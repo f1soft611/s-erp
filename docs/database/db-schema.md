@@ -1416,6 +1416,19 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 - 초기 데이터: 사용 중 매입 단가가 있는 사용 중 거래처가 정확히 1곳인 품목만 자동 지정한다.
 - [적용 SQL](20261120/20261120_006_create_item_default_supplier.sql), [롤백 SQL](20261120/20261120_006_rollback_create_item_default_supplier.sql), [변경 이력](20261120/20261120_006_change_create_item_default_supplier.md), [backend 사본](../../backend/DATABASE/20261120)
 
+
+### 그룹웨어 협업공간: tb_groupware_workspace_*
+
+| 테이블 | 주요 컬럼 | 설명 |
+| --- | --- | --- |
+| tb_groupware_workspace_room | room_id, tenant_id, room_nm, default_view(kanban/feed/list/file), created_by, updated_at | 협업방. `updated_at`은 방 설정 동시 저장 검사(409)에 사용 |
+| tb_groupware_workspace_column | column_id, tenant_id, room_id, column_nm, column_color, sort_order, deleted_yn | 칸반 컬럼(소프트 삭제) |
+| tb_groupware_workspace_group | group_id, tenant_id, room_id, group_nm, access_level(read/write/admin), sort_order | 방 권한 그룹. 설정 저장 시 전체 교체 |
+| tb_groupware_workspace_member | member_id, tenant_id, group_id, member_type(USER/DEPARTMENT), user_id, department_id | 그룹 구성원. 부서는 직속 소속만 조회 시점에 판정 |
+| tb_groupware_workspace_post | post_id, tenant_id, room_id, column_id(NULL 허용), title, contents_html, writer_id, writer_name | 글(칸반 카드). 삭제 기능 없음 |
+
+- 댓글은 `tb_common_comment`(owner_type `WORKSPACE`), 첨부는 `tb_common_file`(글 `WORKSPACE`, 댓글 `WORKSPACE_COMMENT`)을 재사용한다.
+- 권한: 메뉴 read(진입)·create(방 만들기) 외 쓰기는 방 권한 그룹 수준(read<write<admin)으로 판정한다.
 ## 변경 이력
 
 - 2026-11-23: 단가 공통단가(거래처 없는 단가)를 폐지하는 `20261123_002`를 정의했다. 공통단가 행 백업·삭제, `tb_item_partner_price.customer_id` NOT NULL, 공통단가 전용 유니크 인덱스 삭제, 거래처 2곳 이상인데 기본 거래처가 없는 매입 품목의 기본 거래처 보정을 포함한다. [docs/database/20261123](20261123) 및 [backend 사본](../../backend/DATABASE/20261123) 참고. 적용 전, 격리된 PGlite에서 실행·재실행·롤백을 검증했다.
@@ -1476,6 +1489,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 - 2026-09-16: 공통 첨부/댓글 스키마 추가로 `tb_common_file`, `tb_common_comment` 신규 테이블 생성. 공통 서비스는 `owner_type + owner_id` 기준으로 notice, board, approval, feed를 모두 재사용할 수 있도록 정리. 적용 스크립트는 [backend/DATABASE/20260916](../../backend/DATABASE/20260916) 및 [docs/database/2026-09-16](2026-09-16) 참고.
 - 2026-09-18: 공지사항 본문 이미지와 일반 첨부파일을 구분하기 위해 `tb_common_file.file_usage_type` 컬럼 및 허용값 제약을 추가. 적용 스크립트는 [backend/DATABASE/20260918](../../backend/DATABASE/20260918) 및 [docs/database/20260918](20260918) 참고.
 - 2026-09-16: 공지사항 본문은 `contents_html`/`contents_json`/`contents_text` 3중 저장 구조로 정교화하고, MinIO 첨부 메타 연동을 위해 `tb_board_file` 및 `tb_board_post` 보강, NOTICE 타입 보장. 적용 스크립트는 [backend/DATABASE/20260916](../../backend/DATABASE/20260916) 및 [docs/database/2026-09-16](2026-09-16) 참고.
+- 2026-11-30: 그룹웨어 협업공간 백엔드 연동으로 `tb_groupware_workspace_room/column/group/member/post` 5개 테이블을 추가했다(20261130_001, 사용자 적용 완료). [backend/DATABASE/20261130](../../backend/DATABASE/20261130) 참고.
 - 2026-11-20: 인사관리 3단계 인사명령으로 `tb_hr_order_hd`(명령 1건: 명령일·유형·출처·비고·처리자)·`tb_hr_order_dt`(사원별 변경항목 명령 전/후 값) 2개 테이블을 추가하고 `HR_INFO_ORDER` 인사명령 메뉴를 등록했다(20261120_006). 스크립트 작성, 적용 전. [backend/DATABASE/20261120](../../backend/DATABASE/20261120) 참고.
 - 2026-11-20: 인사관리 메뉴 `HR_INFO_EMPLOYEE`의 이름을 사원등록에서 사원관리로 변경했다(20261120_005, 스키마 변경 없음). 스크립트 작성, 적용 전. [backend/DATABASE/20261120](../../backend/DATABASE/20261120) 참고.
 - 2026-11-20: 창고 미사용 관리로 `tb_warehouse`에 `use_at`(사용여부, 기본 Y, Y/N 제약)을 추가하고(20261120_003) 점검 창고 3건을 불용창고 해제·미사용으로 정리했다(20261120_004). 불용창고(`disuse_at`, 불용재고 보관·처분 창고)와는 다른 개념이다. 스크립트 작성, 적용 전. [backend/DATABASE/20261120](../../backend/DATABASE/20261120) 및 [docs/database/20261120](20261120) 참고.

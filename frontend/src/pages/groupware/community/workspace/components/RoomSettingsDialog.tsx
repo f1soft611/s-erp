@@ -16,7 +16,7 @@ import {
 } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { useCommonConfirmDialog } from '../../../../../shared/hooks/useCommonConfirmDialog';
-import type { WorkspaceRoom, WorkspaceUser, WorkspaceViewMode } from '../types/workspace.types';
+import type { WorkspaceMember, WorkspaceRoom, WorkspaceViewMode } from '../types/workspace.types';
 import { PermissionGroupTable } from './PermissionGroupTable';
 import { WorkspaceColorPicker } from './WorkspaceColorPicker';
 
@@ -24,8 +24,8 @@ type RoomSettingsDialogProps = {
   open: boolean;
   /** null이면 새 방을 만든다. */
   room: WorkspaceRoom | null;
-  users: WorkspaceUser[];
-  currentUserId: string;
+  /** 새 방의 기본 방 관리자(로그인 사용자). 없으면 구성원을 직접 추가한다. */
+  defaultMember: WorkspaceMember | null;
   onClose: () => void;
   onSave: (room: WorkspaceRoom) => Promise<unknown>;
 };
@@ -36,7 +36,7 @@ const newId = (prefix: string) => {
   return `${prefix}-${Date.now().toString(36)}-${seq}`;
 };
 
-const createDraft = (room: WorkspaceRoom | null, currentUserId: string): WorkspaceRoom =>
+const createDraft = (room: WorkspaceRoom | null, defaultMember: WorkspaceMember | null): WorkspaceRoom =>
   room
     ? JSON.parse(JSON.stringify(room))
     : {
@@ -45,12 +45,12 @@ const createDraft = (room: WorkspaceRoom | null, currentUserId: string): Workspa
         defaultView: 'feed',
         columns: [],
         groups: [
-          { id: newId('g'), name: '방 관리자', level: 'admin', members: [{ kind: 'user', userId: currentUserId }] },
+          { id: newId('g'), name: '방 관리자', level: 'admin', members: defaultMember ? [defaultMember] : [] },
         ],
       };
 
-export function RoomSettingsDialog({ open, room, users, currentUserId, onClose, onSave }: RoomSettingsDialogProps) {
-  const initial = useMemo(() => createDraft(room, currentUserId), [room, currentUserId, open]); // eslint-disable-line react-hooks/exhaustive-deps
+export function RoomSettingsDialog({ open, room, defaultMember, onClose, onSave }: RoomSettingsDialogProps) {
+  const initial = useMemo(() => createDraft(room, defaultMember), [room, defaultMember, open]); // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = useState<WorkspaceRoom>(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -236,7 +236,7 @@ export function RoomSettingsDialog({ open, room, users, currentUserId, onClose, 
 
           <Stack spacing={1}>
             <Typography variant="subtitle2">권한 그룹</Typography>
-            <PermissionGroupTable groups={draft.groups} users={users} onChange={(groups) => setDraft({ ...draft, groups })} />
+            <PermissionGroupTable groups={draft.groups} onChange={(groups) => setDraft({ ...draft, groups })} />
             <Typography variant="caption" color="text.secondary">
               방 설정 권한 그룹은 최소 1개 필요합니다. 저장 권한이 있는 그룹만 글·댓글을 쓰고 카드를 옮길 수 있습니다.
             </Typography>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  WORKSPACE_POST_PAGE_SIZE,
   addComment as addCommentRequest,
   createPost as createPostRequest,
   deleteComment as deleteCommentRequest,
@@ -8,102 +9,222 @@ import {
   updateComment as updateCommentRequest,
   updatePost as updatePostRequest,
 } from '../services/workspace.service';
-import type { WorkspaceAttachment, WorkspacePost } from '../types/workspace.types';
+import type { WorkspacePost } from '../types/workspace.types';
 
 export type NewPostInput = {
   title: string;
   body: string;
   columnId: string | null;
-  attachments: WorkspaceAttachment[];
+  /** 새로 올릴 첨부 파일. */
+  files: File[];
+  /** 수정 창에서 지운 기존 첨부의 파일 ID. */
+  removedAttachmentIds: string[];
 };
 
-export function useWorkspacePosts(roomId: string | null, userId: string) {
-  const [posts, setPosts] = useState<WorkspacePost[]>([]);
+/** flat: 방 전체를 한 목록으로(피드·리스트·첨부·컬럼 없는 칸반), columns: 칸반 컬럼별 목록. */
+export type WorkspacePostsMode = 'flat' | 'columns';
+
+export type WorkspacePostsSection = {
+  totalCount: number;
+  hasMore: boolean;
+  loadingMore: boolean;
+  error: string | null;
+};
+
+type Section = {
+  items: WorkspacePost[];
+  nextCursor: string | null;
+  totalCount: number;
+  loadingMore: boolean;
+  error: string | null;
+};
+
+const FLAT = '';
+const MAX_REFRESH_SIZE = 50;
+const EMPTY_SECTION: WorkspacePostsSection = { totalCount: 0, hasMore: false, loadingMore: false, error: null };
+
+const summarize = (section: Section | undefined): WorkspacePostsSection =>
+  section
+    ? { totalCount: section.totalCount, hasMore: section.nextCursor !== null, loadingMore: section.loadingMore, error: section.error }
+    : EMPTY_SECTION;
+
+/**
+ * 협업방 글을 20건씩 불러온다. 글·댓글을 바꾼 뒤에는 이미 불러온 건수(최대 50)만큼 처음부터 다시 조회해
+ * 순서·건수·이동한 카드가 서버와 항상 일치하게 한다.
+ */
+export function useWorkspacePosts(roomId: string | null, mode: WorkspacePostsMode = 'flat', columnIds: string[] = []) {
+  const [sections, setSections] = useState<Record<string, Section>>({});
   const [loading, setLoading] = useState(roomId !== null);
   const [error, setError] = useState<string | null>(null);
-  const requestRef = useRef(0);
+  const generationRef = useRef(0);
+  const sectionsRef = useRef(sections);
+  useEffect(() => {
+    sectionsRef.current = sections;
+  }, [sections]);
 
-  const reload = useCallback(async () => {
-    const request = (requestRef.current += 1);
+  const columnKey = columnIds.join(',');
+  const keys = mode === 'flat' ? [FLAT] : columnKey ? columnKey.split(',') : [];
+  const keysSignature = `${mode}:${columnKey}`;
+
+  const load = useCallback(async () => {
+    const generation = (generationRef.current += 1);
     if (roomId === null) {
-      setPosts([]);
+      setSections({});
       setLoading(false);
       return;
     }
+    const current = sectionsRef.current;
+    const targets = mode === 'flat' ? [FLAT] : columnKey ? columnKey.split(',') : [];
     try {
-      const next = await listPosts(roomId);
-      if (request !== requestRef.current) return;
-      setPosts(next);
+      const entries = await Promise.all(
+        targets.map(async (key) => {
+          const loaded = current[key]?.items.length ?? 0;
+          const size = Math.min(MAX_REFRESH_SIZE, Math.max(WORKSPACE_POST_PAGE_SIZE, loaded));
+          const result = await listPosts(roomId, { size, cursor: null, columnId: key === FLAT ? null : key });
+          const section: Section = {
+            items: result.items,
+            nextCursor: result.nextCursor,
+            totalCount: result.totalCount,
+            loadingMore: false,
+            error: null,
+          };
+          return [key, section] as const;
+        }),
+      );
+      if (generation !== generationRef.current) return;
+      const next: Record<string, Section> = {};
+      entries.forEach(([key, section]) => {
+        next[key] = section;
+      });
+      setSections(next);
       setError(null);
     } catch (reason) {
-      if (request !== requestRef.current) return;
+      if (generation !== generationRef.current) return;
       setError(reason instanceof Error ? reason.message : '글 목록을 불러오지 못했습니다.');
     } finally {
-      if (request === requestRef.current) setLoading(false);
+      if (generation === generationRef.current) setLoading(false);
     }
-  }, [roomId]);
+  }, [roomId, mode, columnKey]);
 
   // 변경 요청이 끝나는 시점에는 사용자가 이미 다른 방으로 옮겼을 수 있으므로, 항상 최신 방 기준으로 다시 불러온다.
-  const reloadRef = useRef(reload);
+  const reloadRef = useRef(load);
   useEffect(() => {
-    reloadRef.current = reload;
-  }, [reload]);
+    reloadRef.current = load;
+  }, [load]);
 
+  // 방·보기 방식·컬럼 구성이 바뀌면 처음부터 다시 불러온다(이전 보기의 목록은 쓰지 않는다).
   useEffect(() => {
+    sectionsRef.current = {};
+    setSections({});
     setLoading(roomId !== null);
-    void reload();
-  }, [reload, roomId]);
+    void load();
+  }, [load, roomId, keysSignature]);
 
-  // 변경 함수는 실패를 호출한 쪽(알림/다이얼로그)이 보여주도록 그대로 던진다.
-  const createPost = useCallback(
-    async (input: NewPostInput) => {
-      if (roomId === null) throw new Error('방을 선택하세요.');
-      const created = await createPostRequest({ ...input, roomId, authorId: userId }, userId);
-      await reloadRef.current();
-      return created;
+  const loadMore = useCallback(
+    async (columnId?: string) => {
+      if (roomId === null) return;
+      const key = columnId ?? FLAT;
+      const section = sectionsRef.current[key];
+      if (!section || section.nextCursor === null || section.loadingMore) return;
+      const generation = generationRef.current;
+      const cursor = section.nextCursor;
+      setSections((current) => (current[key] ? { ...current, [key]: { ...current[key], loadingMore: true, error: null } } : current));
+      try {
+        const result = await listPosts(roomId, { size: WORKSPACE_POST_PAGE_SIZE, cursor, columnId: key === FLAT ? null : key });
+        if (generation !== generationRef.current) return;
+        setSections((current) => {
+          const base = current[key];
+          if (!base) return current;
+          const known = new Set(base.items.map((item) => item.id));
+          return {
+            ...current,
+            [key]: {
+              ...base,
+              items: [...base.items, ...result.items.filter((item) => !known.has(item.id))],
+              nextCursor: result.nextCursor,
+              totalCount: result.totalCount,
+              loadingMore: false,
+              error: null,
+            },
+          };
+        });
+      } catch (reason) {
+        if (generation !== generationRef.current) return;
+        const message = reason instanceof Error && reason.message ? reason.message : '다음 글을 불러오지 못했습니다.';
+        setSections((current) =>
+          current[key] ? { ...current, [key]: { ...current[key], loadingMore: false, error: message } } : current,
+        );
+      }
     },
-    [roomId, userId],
+    [roomId],
+  );
+
+  const posts = keys.flatMap((key) => sections[key]?.items ?? []);
+  const columns: Record<string, WorkspacePostsSection> = {};
+  if (mode === 'columns') keys.forEach((key) => { columns[key] = summarize(sections[key]); });
+  const flat = summarize(sections[FLAT]);
+
+  const reload = useCallback(() => reloadRef.current(), []);
+
+  // 글·댓글은 저장됐는데 첨부 업로드만 실패할 수 있으므로 성공·실패와 관계없이 다시 불러온다.
+  // 변경 함수는 실패를 호출한 쪽(알림/다이얼로그)이 보여주도록 그대로 던진다.
+  const mutate = useCallback(async <T,>(action: () => Promise<T>): Promise<T> => {
+    try {
+      return await action();
+    } finally {
+      await reloadRef.current();
+    }
+  }, []);
+
+  const createPost = useCallback(
+    (input: NewPostInput) => {
+      if (roomId === null) return Promise.reject(new Error('방을 선택하세요.'));
+      return mutate(() => createPostRequest({ roomId, title: input.title, body: input.body, columnId: input.columnId, files: input.files }));
+    },
+    [mutate, roomId],
   );
 
   const updatePost = useCallback(
     async (postId: string, input: NewPostInput) => {
-      await updatePostRequest(postId, input, userId);
-      await reloadRef.current();
+      await mutate(() => updatePostRequest(postId, input));
     },
-    [userId],
+    [mutate],
   );
 
   const movePost = useCallback(
     async (postId: string, columnId: string | null) => {
-      await movePostRequest(postId, columnId, userId);
-      await reloadRef.current();
+      await mutate(() => movePostRequest(postId, columnId));
     },
-    [userId],
+    [mutate],
   );
 
   const addComment = useCallback(
-    async (postId: string, parentCommentId: string | null, body: string, attachments: WorkspaceAttachment[] = []) => {
-      await addCommentRequest(postId, parentCommentId, body, userId, attachments);
-      await reloadRef.current();
+    async (
+      postId: string,
+      parentCommentId: string | null,
+      body: string,
+      files: File[] = [],
+      mentionedUserIds: number[] = [],
+      mentionAll = false,
+    ) => {
+      await mutate(() => addCommentRequest(postId, parentCommentId, body, files, mentionedUserIds, mentionAll));
     },
-    [userId],
+    [mutate],
   );
 
   const updateComment = useCallback(
-    async (postId: string, commentId: string, body: string, attachments?: WorkspaceAttachment[]) => {
-      await updateCommentRequest(postId, commentId, body, userId, attachments);
-      await reloadRef.current();
+    async (postId: string, commentId: string, body: string, files: File[] = []) => {
+      await mutate(() => updateCommentRequest(postId, commentId, body, files));
     },
-    [userId],
+    [mutate],
   );
 
   const deleteComment = useCallback(
     async (postId: string, commentId: string) => {
-      await deleteCommentRequest(postId, commentId, userId);
-      await reloadRef.current();
+      await mutate(() => deleteCommentRequest(postId, commentId));
     },
-    [userId],
+    [mutate],
   );
 
-  return { posts, loading, error, reload, createPost, updatePost, movePost, addComment, updateComment, deleteComment };
+  return { posts, flat, columns, loadMore, loading, error, reload, createPost, updatePost, movePost, addComment, updateComment, deleteComment };
 }

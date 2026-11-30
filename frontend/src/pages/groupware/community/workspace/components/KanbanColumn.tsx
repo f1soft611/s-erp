@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from 'react';
 import UnfoldMoreRounded from '@mui/icons-material/UnfoldMoreRounded';
-import { Box, ButtonBase, Stack, Typography } from '@mui/material';
+import { Box, Button, ButtonBase, Stack, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import type { WorkspaceColumn, WorkspacePost } from '../types/workspace.types';
 import { PostCard } from './PostCard';
@@ -19,6 +19,13 @@ type KanbanColumnProps = {
   onToggleCollapse?: (columnId: string) => void;
   /** 좁은 화면의 탭 보기에서 한 컬럼을 화면 폭 전체로 보여준다. */
   fullWidth?: boolean;
+  /** 서버가 알려 준 컬럼 전체 글 건수. 없으면 불러온 글 수를 보여준다. */
+  totalCount?: number;
+  /** 아직 불러오지 않은 글이 더 있다. */
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  loadMoreError?: string | null;
+  onLoadMore?: (columnId: string) => void;
 };
 
 export function KanbanColumn({
@@ -33,6 +40,11 @@ export function KanbanColumn({
   onEditPost,
   onToggleCollapse,
   fullWidth = false,
+  totalCount,
+  hasMore = false,
+  loadingMore = false,
+  loadMoreError = null,
+  onLoadMore,
 }: KanbanColumnProps) {
   const theme = useTheme();
   const [dragOver, setDragOver] = useState(false);
@@ -95,7 +107,7 @@ export function KanbanColumn({
         >
           {column.name}
           <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: collapsed ? 0 : 0.75, mt: collapsed ? 0.5 : 0 }}>
-            {posts.length}
+            {totalCount ?? posts.length}
           </Typography>
         </Typography>
         {onToggleCollapse ? (
@@ -127,6 +139,23 @@ export function KanbanColumn({
               />
             ))
           )}
+          {hasMore && onLoadMore ? (
+            <Stack spacing={0.5} sx={{ alignItems: 'center', pt: 0.5 }}>
+              {loadMoreError ? (
+                <Typography variant="caption" color="error" role="alert">
+                  {loadMoreError}
+                </Typography>
+              ) : null}
+              <Button
+                size="small"
+                disabled={loadingMore}
+                onClick={() => onLoadMore(column.id)}
+                aria-label={`${column.name} 컬럼 글 더 보기`}
+              >
+                {loadingMore ? '불러오는 중...' : loadMoreError ? '다시 시도' : '더 보기'}
+              </Button>
+            </Stack>
+          ) : null}
         </Stack>
       )}
     </Box>

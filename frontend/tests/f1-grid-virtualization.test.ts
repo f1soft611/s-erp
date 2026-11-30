@@ -4,6 +4,7 @@ import {
   DEFAULT_GRID_ROW_OVERSCAN,
   getVirtualColumnIndexes,
   getVirtualRowWindow,
+  isRowWindowStillCovering,
 } from '../src/shared/components/f1-grid/core/GridVirtualization';
 import {
   createGridCellRange,
@@ -11,8 +12,47 @@ import {
 } from '../src/shared/components/f1-grid/selection/GridSelection';
 
 describe('F1Grid virtualization engine', () => {
-  it('uses a tighter default row overscan for large data rendering', () => {
-    expect(DEFAULT_GRID_ROW_OVERSCAN).toBe(4);
+  it('uses a default row overscan wide enough to hide blank areas while scrolling', () => {
+    expect(DEFAULT_GRID_ROW_OVERSCAN).toBe(10);
+  });
+
+  it('keeps the window start stable between overscan-sized scroll steps so rendered rows keep their grid row', () => {
+    const starts = new Set<number>();
+    for (let scrollTop = 3_200; scrollTop < 3_200 + 32 * 9; scrollTop += 8) {
+      starts.add(
+        getVirtualRowWindow({ rowCount: 1_000, rowHeight: 32, scrollTop, viewportHeight: 320, overscan: 10 }).startIndex,
+      );
+    }
+    expect(starts.size).toBeLessThanOrEqual(2);
+  });
+
+  it('honors a larger row overscan instead of clamping it to the default', () => {
+    const window = getVirtualRowWindow({
+      rowCount: 1_000,
+      rowHeight: 32,
+      scrollTop: 3_200,
+      viewportHeight: 320,
+      overscan: 20,
+    });
+    expect(window.startIndex).toBe(80);
+    expect(window.endIndex).toBe(140);
+  });
+
+  it('skips row state updates until the viewport nears the rendered buffer edge', () => {
+    const base = {
+      renderedStartIndex: 90,
+      renderedEndIndex: 130,
+      rowCount: 1_000,
+      rowHeight: 32,
+      viewportHeight: 320,
+      overscan: 10,
+    };
+    expect(isRowWindowStillCovering({ ...base, scrollTop: 3_200 })).toBe(true);
+    expect(isRowWindowStillCovering({ ...base, scrollTop: 3_200 + 32 * 20 })).toBe(false);
+    expect(isRowWindowStillCovering({ ...base, scrollTop: 3_200 - 32 * 10 })).toBe(false);
+    expect(
+      isRowWindowStillCovering({ ...base, renderedStartIndex: 0, scrollTop: 0 }),
+    ).toBe(true);
   });
 
   it('calculates a fixed-height window without scanning 100,000 rows', () => {
@@ -26,9 +66,9 @@ describe('F1Grid virtualization engine', () => {
 
     expect(window).toEqual({
       startIndex: 9_996,
-      endIndex: 10_014,
+      endIndex: 10_016,
       topPadding: 319_872,
-      bottomPadding: 2_879_552,
+      bottomPadding: 2_879_488,
     });
   });
 

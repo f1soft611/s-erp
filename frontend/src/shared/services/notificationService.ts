@@ -17,6 +17,8 @@ function isNotificationItem(value: unknown): value is NotificationItem {
   const allowedPair =
     (value.eventType === 'APPROVAL_COMMENT_MENTION'
       && value.sourceType === 'APPROVAL_COMMENT')
+    || (value.eventType === 'WORKSPACE_COMMENT_MENTION'
+      && value.sourceType === 'WORKSPACE_COMMENT')
     || (value.eventType === 'DIRECT_MESSAGE_RECEIVED'
       && value.sourceType === 'DIRECT_MESSAGE')
     || (value.eventType === 'APPROVAL_WORKFLOW'

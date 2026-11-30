@@ -16,6 +16,9 @@ type KanbanBoardProps = {
   currentUserId?: string;
   onEditPost?: (postId: string) => void;
   onToggleCollapse?: (columnId: string) => void;
+  /** 컬럼별 서버 건수·더 보기 상태(컬럼 ID 기준). */
+  columnStats?: Record<string, { totalCount: number; hasMore: boolean; loadingMore: boolean; error: string | null }>;
+  onLoadMore?: (columnId: string) => void;
   /** board: 가로 스크롤 보드, tabs: 좁은 화면에서 컬럼 탭으로 한 컬럼씩 보기 */
   layout?: 'board' | 'tabs';
   /** 남은 높이를 채운다. 컬럼이 아래까지 늘어나고 가로 스크롤바가 보드 아래(화면 아래)에 놓인다. */
@@ -42,6 +45,8 @@ export function KanbanBoard({
   currentUserId,
   onEditPost,
   onToggleCollapse,
+  columnStats,
+  onLoadMore,
   layout = 'board',
   fillHeight = false,
 }: KanbanBoardProps) {
@@ -98,7 +103,7 @@ export function KanbanBoard({
             <Tab
               key={column.id}
               value={column.id}
-              label={`${column.name} ${columnPosts(column.id).length}`}
+              label={`${column.name} ${columnStats?.[column.id]?.totalCount ?? columnPosts(column.id).length}`}
               sx={{ minHeight: 40, textTransform: 'none' }}
             />
           ))}
@@ -115,6 +120,11 @@ export function KanbanBoard({
             onOpenPost={onOpenPost}
             currentUserId={currentUserId}
             onEditPost={onEditPost}
+            totalCount={columnStats?.[active.id]?.totalCount}
+            hasMore={columnStats?.[active.id]?.hasMore}
+            loadingMore={columnStats?.[active.id]?.loadingMore}
+            loadMoreError={columnStats?.[active.id]?.error}
+            onLoadMore={onLoadMore}
           />
         ) : null}
       </Box>
@@ -159,6 +169,11 @@ export function KanbanBoard({
             currentUserId={currentUserId}
             onEditPost={onEditPost}
           onToggleCollapse={onToggleCollapse}
+          totalCount={columnStats?.[column.id]?.totalCount}
+          hasMore={columnStats?.[column.id]?.hasMore}
+          loadingMore={columnStats?.[column.id]?.loadingMore}
+          loadMoreError={columnStats?.[column.id]?.error}
+          onLoadMore={onLoadMore}
         />
       ))}
     </Box>

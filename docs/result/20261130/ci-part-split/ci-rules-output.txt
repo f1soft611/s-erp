@@ -2,6 +2,42 @@
 > frontend@0.0.0 ci:rules
 > node scripts/ci-rules/run.mjs
 
+[WARNING ] API-002 frontend/src/pages/groupware/community/notice/components/NoticeComposerDialog.tsx:23
+    apiClient 를 화면에서 직접 import 합니다. 기능의 services/ 함수를 거치세요
+    수정: 기능 폴더의 services/ 에 함수를 만들고 화면에서는 그 함수를 호출하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] API-002 frontend/src/pages/groupware/community/notice/components/NoticeFeedList.tsx:27
+    apiClient 를 화면에서 직접 import 합니다. 기능의 services/ 함수를 거치세요
+    수정: 기능 폴더의 services/ 에 함수를 만들고 화면에서는 그 함수를 호출하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] API-002 frontend/src/pages/groupware/community/notice/components/NoticeLoginPopupHost.tsx:11
+    apiClient 를 화면에서 직접 import 합니다. 기능의 services/ 함수를 거치세요
+    수정: 기능 폴더의 services/ 에 함수를 만들고 화면에서는 그 함수를 호출하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] API-002 frontend/src/pages/groupware/community/notice/components/NoticePopupBody.tsx:4
+    apiClient 를 화면에서 직접 import 합니다. 기능의 services/ 함수를 거치세요
+    수정: 기능 폴더의 services/ 에 함수를 만들고 화면에서는 그 함수를 호출하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] ARCH-003 frontend/src/shared/components/MessageCenter.tsx:7
+    shared 가 pages 를 import 합니다(../../pages/groupware/messages/services/messageService). 공통 코드는 shared 안에 두세요
+    수정: 공통으로 쓰는 코드를 shared로 옮기거나 의존 방향을 뒤집으세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] ARCH-003 frontend/src/shared/components/common-code/CommonCodeItemHelpDialog.tsx:15
+    shared 가 pages 를 import 합니다(../../../pages/co/master/common-code/types/commonCodeManagement.types). 공통 코드는 shared 안에 두세요
+    수정: 공통으로 쓰는 코드를 shared로 옮기거나 의존 방향을 뒤집으세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] ARCH-003 frontend/src/shared/components/feed/FeedLinkPreviews.tsx:16
+    shared 가 pages 를 import 합니다(../../../pages/groupware/shared/components/SharedContentDetailPanel). 공통 코드는 shared 안에 두세요
+    수정: 공통으로 쓰는 코드를 shared로 옮기거나 의존 방향을 뒤집으세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] ARCH-003 frontend/src/shared/services/authService.ts:1
+    shared 가 pages 를 import 합니다(../../pages/auth/types/auth). 공통 코드는 shared 안에 두세요
+    수정: 공통으로 쓰는 코드를 shared로 옮기거나 의존 방향을 뒤집으세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] ARCH-004 frontend/src/pages/groupware/community/workspace/services/workspace.service.ts:10
+    groupware 화면이 dashboard 업무를 직접 import 합니다(../../../../dashboard/services/profileSettings.service). 공통이면 shared 로 승격하세요
+    수정: 여러 업무가 쓰면 shared로 승격하세요. 업무 간 결합이 필요하면 사양에 사유를 남기세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] BE-002 backend/src/main/java/egovframework/let/groupware/community/workspace/domain/model/WorkspaceCommentSaveRequestVO.java:1
+    WorkspaceCommentSaveRequestVO 은(는) 컨트롤러가 사용하는 VO 인데 @Schema 가 없습니다. 클래스·필드에 Swagger @Schema 를 작성하세요
+    수정: 같은 역할의 기존 모델을 기준으로 클래스와 필드에 @Schema 를 작성하세요.  (검사: ci-rules(패턴 검사))
+[WARNING ] BE-002 backend/src/main/java/egovframework/let/groupware/community/workspace/domain/model/WorkspacePostSaveRequestVO.java:1
+    WorkspacePostSaveRequestVO 은(는) 컨트롤러가 사용하는 VO 인데 @Schema 가 없습니다. 클래스·필드에 Swagger @Schema 를 작성하세요
+    수정: 같은 역할의 기존 모델을 기준으로 클래스와 필드에 @Schema 를 작성하세요.  (검사: ci-rules(패턴 검사))
+[WARNING ] BE-002 backend/src/main/java/egovframework/let/groupware/community/workspace/domain/model/WorkspaceRoomSaveRequestVO.java:1
+    WorkspaceRoomSaveRequestVO 은(는) 컨트롤러가 사용하는 VO 인데 @Schema 가 없습니다. 클래스·필드에 Swagger @Schema 를 작성하세요
+    수정: 같은 역할의 기존 모델을 기준으로 클래스와 필드에 @Schema 를 작성하세요.  (검사: ci-rules(패턴 검사))
 [WARNING ] CODE-004 frontend/src/pages/groupware/community/workspace/components/RoomSettingsDialog.tsx:53
     lint 비활성화 주석에는 대상 규칙과 ` -- 사유`가 필요합니다
     수정: disable 주석에 규칙 이름과 ` -- 사유`를 추가하세요.  (검사: ci-rules(주석 검사))
@@ -17,5 +53,50 @@
 [WARNING ] SEC-003 frontend/src/shared/components/feed/TiptapCommentThread.tsx:710
     dangerouslySetInnerHTML 사용: 입력 정제 여부를 검토하세요
     수정: 사용자 입력이 들어가는 HTML은 정제 후 사용하고, 검토를 마치면 사유와 함께 예외로 등록하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] UI-005 frontend/src/pages/co/master/item-partner-prices/components/ItemPartnerPriceImportDialog.tsx:218
+    CircularProgress 직접 사용: 공통 로딩 AppLoadingSpinner를 사용하세요
+    수정: 공통 알림·로딩을 사용하세요. 작은 인라인 로딩 표시가 필요하면 공통 컴포넌트 확장을 검토하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] UI-005 frontend/src/pages/co/master/item-partner-prices/components/ItemPartnerPriceImportDialog.tsx:248
+    CircularProgress 직접 사용: 공통 로딩 AppLoadingSpinner를 사용하세요
+    수정: 공통 알림·로딩을 사용하세요. 작은 인라인 로딩 표시가 필요하면 공통 컴포넌트 확장을 검토하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] UI-005 frontend/src/pages/dashboard/DashboardPage.tsx:823
+    Snackbar 직접 사용: 공통 알림 useNotification()를 사용하세요
+    수정: 공통 알림·로딩을 사용하세요. 작은 인라인 로딩 표시가 필요하면 공통 컴포넌트 확장을 검토하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] UI-005 frontend/src/pages/dashboard/components/DashboardMenuTree.tsx:407
+    Snackbar 직접 사용: 공통 알림 useNotification()를 사용하세요
+    수정: 공통 알림·로딩을 사용하세요. 작은 인라인 로딩 표시가 필요하면 공통 컴포넌트 확장을 검토하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] UI-005 frontend/src/pages/groupware/messages/MessageInboxPage.tsx:426
+    CircularProgress 직접 사용: 공통 로딩 AppLoadingSpinner를 사용하세요
+    수정: 공통 알림·로딩을 사용하세요. 작은 인라인 로딩 표시가 필요하면 공통 컴포넌트 확장을 검토하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] UI-005 frontend/src/pages/groupware/messages/MessageInboxPage.tsx:493
+    CircularProgress 직접 사용: 공통 로딩 AppLoadingSpinner를 사용하세요
+    수정: 공통 알림·로딩을 사용하세요. 작은 인라인 로딩 표시가 필요하면 공통 컴포넌트 확장을 검토하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] UI-005 frontend/src/pages/groupware/messages/components/MessageChatView.tsx:187
+    CircularProgress 직접 사용: 공통 로딩 AppLoadingSpinner를 사용하세요
+    수정: 공통 알림·로딩을 사용하세요. 작은 인라인 로딩 표시가 필요하면 공통 컴포넌트 확장을 검토하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] UI-005 frontend/src/pages/groupware/notifications/NotificationInboxPage.tsx:301
+    CircularProgress 직접 사용: 공통 로딩 AppLoadingSpinner를 사용하세요
+    수정: 공통 알림·로딩을 사용하세요. 작은 인라인 로딩 표시가 필요하면 공통 컴포넌트 확장을 검토하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] UI-005 frontend/src/pages/pr/process/components/ProcessPickerDialog.tsx:40
+    CircularProgress 직접 사용: 공통 로딩 AppLoadingSpinner를 사용하세요
+    수정: 공통 알림·로딩을 사용하세요. 작은 인라인 로딩 표시가 필요하면 공통 컴포넌트 확장을 검토하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] UI-005 frontend/src/pages/search/UnifiedSearchPage.tsx:157
+    CircularProgress 직접 사용: 공통 로딩 AppLoadingSpinner를 사용하세요
+    수정: 공통 알림·로딩을 사용하세요. 작은 인라인 로딩 표시가 필요하면 공통 컴포넌트 확장을 검토하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] UI-005 frontend/src/pages/settings/system/policies/SystemPolicyPage.tsx:120
+    CircularProgress 직접 사용: 공통 로딩 AppLoadingSpinner를 사용하세요
+    수정: 공통 알림·로딩을 사용하세요. 작은 인라인 로딩 표시가 필요하면 공통 컴포넌트 확장을 검토하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] UI-006 frontend/src/pages/sales/order/status/components/SalesOrderEditorDialog.tsx:101
+    disableBodyGutters 를 쓰면 스크롤 영역에 COMMON_DIALOG_BODY_PADDING(commonDialogLayout.ts)을 적용하세요
+    수정: 스크롤 영역에 COMMON_DIALOG_BODY_PADDING(shared/components/commonDialogLayout.ts)을 적용하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] UI-006 frontend/src/pages/sales/quotation/status/components/QuotationEditorDialog.tsx:74
+    disableBodyGutters 를 쓰면 스크롤 영역에 COMMON_DIALOG_BODY_PADDING(commonDialogLayout.ts)을 적용하세요
+    수정: 스크롤 영역에 COMMON_DIALOG_BODY_PADDING(shared/components/commonDialogLayout.ts)을 적용하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] UI-006 frontend/src/pages/sales/shipment/delivery/status/components/DeliveryEditorDialog.tsx:42
+    disableBodyGutters 를 쓰면 스크롤 영역에 COMMON_DIALOG_BODY_PADDING(commonDialogLayout.ts)을 적용하세요
+    수정: 스크롤 영역에 COMMON_DIALOG_BODY_PADDING(shared/components/commonDialogLayout.ts)을 적용하세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] UI-006 frontend/src/pages/sales/shipment/statement/status/components/StatementEditorDialog.tsx:42
+    disableBodyGutters 를 쓰면 스크롤 영역에 COMMON_DIALOG_BODY_PADDING(commonDialogLayout.ts)을 적용하세요
+    수정: 스크롤 영역에 COMMON_DIALOG_BODY_PADDING(shared/components/commonDialogLayout.ts)을 적용하세요.  (검사: ci-rules(TypeScript AST))
 
-✓ 규칙 12개, 파일 1354개 통과 (경고 5건)
+✓ 규칙 28개, 파일 1433개 통과 (경고 32건)

@@ -8,19 +8,13 @@ import {
   toFileItems,
   toListItems,
 } from '../src/pages/groupware/community/workspace/data/workspaceFeedAdapter';
-import {
-  MAX_INLINE_FILE_BYTES,
-  dataUrlToBlob,
-  MAX_INLINE_IMAGE_BYTES,
-  fileToAttachment,
-  imageToEditorImage,
-} from '../src/pages/groupware/community/workspace/data/workspaceFiles';
-import { createSampleStore } from '../src/pages/groupware/community/workspace/data/workspaceSamples';
+import { attachment as fixtureAttachment, createFixtureStore } from './fixtures/workspace';
 import type { WorkspaceComment } from '../src/pages/groupware/community/workspace/types/workspace.types';
 
 const comment = (overrides: Partial<WorkspaceComment> = {}): WorkspaceComment => ({
   id: 'c1',
   authorId: 'u1',
+  authorName: '김민수',
   body: '<p>안녕하세요</p>',
   createdAt: '2026-11-26T09:00:00',
   replies: [],
@@ -85,15 +79,16 @@ describe('toFeedComments', () => {
   const options = { currentUserId: 'u1', canEdit: true, getAttachmentUrl: () => undefined };
 
   it('maps author name, time, html content and nested replies', () => {
-    const [item] = toFeedComments([comment({ replies: [comment({ id: 'c2', authorId: 'u2' })] })], options);
+    const [item] = toFeedComments([comment({ replies: [comment({ id: 'c2', authorId: 'u2', authorName: '이서연' })] })], options);
     expect(item).toMatchObject({ id: 'c1', author: '김민수', content: '<p>안녕하세요</p>' });
     expect(item.time).not.toBe('');
+    expect(toFeedComments([comment({ authorProfileImage: '/img/a.png' })], options)[0].authorProfileImageUrl).toBe('/img/a.png');
     expect(item.replies?.[0]).toMatchObject({ id: 'c2', author: '이서연' });
   });
 
   it('lets only the author edit, and only with write permission', () => {
     const own = toFeedComments([comment()], options)[0];
-    const other = toFeedComments([comment({ authorId: 'u2' })], options)[0];
+    const other = toFeedComments([comment({ authorId: 'u2', authorName: '이서연' })], options)[0];
     const readOnly = toFeedComments([comment()], { ...options, canEdit: false })[0];
     expect(own.isEditable).toBe(true);
     expect(other.isEditable).toBe(false);
@@ -106,7 +101,7 @@ describe('toFeedComments', () => {
   });
 
   it('exposes attachment preview urls for images', () => {
-    const attachment = { name: 'a.png', size: 3, type: 'image/png', dataUrl: 'data:image/png;base64,AAAA' };
+    const attachment = fixtureAttachment('77', 'a.png', 3, 'image/png');
     const [item] = toFeedComments([comment({ attachments: [attachment] })], {
       ...options,
       getAttachmentUrl: () => 'blob:preview',
@@ -115,37 +110,14 @@ describe('toFeedComments', () => {
   });
 });
 
-describe('fileToAttachment', () => {
-  it('stores small files as data urls so they can be previewed and downloaded', async () => {
-    const attachment = await fileToAttachment(new File(['hello'], 'a.txt', { type: 'text/plain' }));
-    expect(attachment).toMatchObject({ name: 'a.txt', size: 5, type: 'text/plain' });
-    expect(attachment.dataUrl?.startsWith('data:')).toBe(true);
-  });
-
-  it('keeps only the metadata for files over the inline limit', async () => {
-    const big = new File([new Uint8Array(MAX_INLINE_FILE_BYTES + 1)], 'big.bin');
-    const attachment = await fileToAttachment(big);
-    expect(attachment.dataUrl).toBeUndefined();
-    expect(attachment.size).toBe(MAX_INLINE_FILE_BYTES + 1);
-  });
-});
-
-describe('dataUrlToBlob', () => {
-  it('decodes a base64 data url into a blob with its type', async () => {
-    const blob = dataUrlToBlob('data:text/plain;base64,aGVsbG8=');
-    expect(blob.type).toBe('text/plain');
-    expect(blob.size).toBe(5);
-  });
-});
-
 describe('toListItems', () => {
-  const store = createSampleStore();
+  const store = createFixtureStore();
   const room = store.rooms[0];
   const posts = store.posts.filter((post) => post.roomId === room.id);
 
   it('maps posts to list rows with the column as status and the comment count as category', () => {
     const items = toListItems(posts, room);
-    const contract = items.find((item) => item.id === 'post-2');
+    const contract = items.find((item) => item.id === '1002');
     expect(contract).toMatchObject({
       title: '계약서 검토',
       authorLabel: '박지훈',
@@ -153,7 +125,7 @@ describe('toListItems', () => {
       statusLabel: '진행중',
       categoryLabel: '댓글 2',
     });
-    const shipped = items.find((item) => item.id === 'post-3');
+    const shipped = items.find((item) => item.id === '1003');
     expect(shipped?.categoryLabel).toBeUndefined();
   });
 
@@ -166,28 +138,12 @@ describe('toListItems', () => {
 
 describe('toFileItems', () => {
   it('lists post and comment attachments with owner, date and size', () => {
-    const store = createSampleStore();
-    const posts = store.posts.filter((post) => post.roomId === 'room-sales');
+    const store = createFixtureStore();
+    const posts = store.posts.filter((post) => post.roomId === '1');
     const items = toFileItems(posts);
     const quote = items.find((item) => item.name === 'A사_견적요청.xlsx');
     expect(quote).toMatchObject({ ownerLabel: '이서연', dateLabel: '2026.11.25', description: '견적 문의 - A사' });
     expect(quote?.sizeLabel).toContain('B');
     expect(items.every((item) => typeof item.id === 'string')).toBe(true);
-  });
-});
-
-describe('imageToEditorImage', () => {
-  it('turns a small image into an editor image with a data url and its name as alt', async () => {
-    const image = await imageToEditorImage(new File([new Uint8Array([1, 2, 3])], 'site.png', { type: 'image/png' }));
-    expect(image.alt).toBe('site.png');
-    expect(image.src?.startsWith('data:image/png;base64,')).toBe(true);
-  });
-
-  it('rejects unsupported formats and images over the size limit', async () => {
-    await expect(imageToEditorImage(new File(['<svg/>'], 'a.svg', { type: 'image/svg+xml' }))).rejects.toThrow(
-      '지원하지 않는 이미지 형식입니다.',
-    );
-    const big = new File([new Uint8Array(MAX_INLINE_IMAGE_BYTES + 1)], 'big.png', { type: 'image/png' });
-    await expect(imageToEditorImage(big)).rejects.toThrow('2MB 이하');
   });
 });

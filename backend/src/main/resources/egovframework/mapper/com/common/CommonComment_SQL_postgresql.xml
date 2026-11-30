@@ -714,7 +714,7 @@
           AND comment_id = #{commentId}
           AND writer_id = #{actorId}
           AND comment_type = 'USER'
-          AND COALESCE(UPPER(owner_type), '') &lt;&gt; 'APPROVAL'
+          AND COALESCE(UPPER(owner_type), '') NOT IN ('APPROVAL', 'WORKSPACE')
           AND deleted_yn = 'N'
     </update>
 
@@ -743,7 +743,7 @@
           AND comment_id = #{commentId}
           AND writer_id = #{actorId}
           AND comment_type = 'USER'
-          AND COALESCE(UPPER(owner_type), '') &lt;&gt; 'APPROVAL'
+          AND COALESCE(UPPER(owner_type), '') NOT IN ('APPROVAL', 'WORKSPACE')
           AND deleted_yn = 'N'
     </update>
 

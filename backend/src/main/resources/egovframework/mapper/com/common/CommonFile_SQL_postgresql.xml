@@ -127,7 +127,7 @@
         WHERE tenant_id = #{tenantId}
           AND file_id = #{fileId}
           AND deleted_yn = 'N'
-          AND COALESCE(UPPER(owner_type), '') NOT IN ('APPROVAL', 'APPROVAL_COMMENT')
+          AND COALESCE(UPPER(owner_type), '') NOT IN ('APPROVAL', 'APPROVAL_COMMENT', 'WORKSPACE', 'WORKSPACE_COMMENT')
     </select>
 
     <select id="selectCommonFileByIdAndOwner" parameterType="map" resultMap="commonFileMap">
@@ -215,7 +215,7 @@
             updated_at = CURRENT_TIMESTAMP
         WHERE tenant_id = #{tenantId}
           AND file_id = #{fileId}
-          AND COALESCE(UPPER(owner_type), '') NOT IN ('APPROVAL', 'APPROVAL_COMMENT')
+          AND COALESCE(UPPER(owner_type), '') NOT IN ('APPROVAL', 'APPROVAL_COMMENT', 'WORKSPACE', 'WORKSPACE_COMMENT')
     </update>
 
     <update id="softDeleteCommonFileByOwner" parameterType="map">

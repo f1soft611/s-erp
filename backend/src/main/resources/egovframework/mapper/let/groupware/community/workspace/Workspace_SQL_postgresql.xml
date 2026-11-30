@@ -1,0 +1,448 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="WorkspaceDAO">
+
+    <resultMap id="workspaceUserMap" type="egovframework.let.groupware.community.workspace.domain.model.WorkspaceUserVO">
+        <result property="userId" column="user_id"/>
+        <result property="departmentId" column="department_id"/>
+        <result property="loginCode" column="login_code"/>
+        <result property="userName" column="user_nm"/>
+    </resultMap>
+
+    <resultMap id="workspaceRoomMap" type="egovframework.let.groupware.community.workspace.domain.model.WorkspaceRoomVO">
+        <id property="roomId" column="room_id"/>
+        <result property="name" column="room_nm"/>
+        <result property="defaultView" column="default_view"/>
+        <result property="updatedAt" column="updated_at_text"/>
+    </resultMap>
+
+    <resultMap id="workspaceColumnMap" type="egovframework.let.groupware.community.workspace.domain.model.WorkspaceColumnVO">
+        <id property="columnId" column="column_id"/>
+        <result property="name" column="column_nm"/>
+        <result property="color" column="column_color"/>
+        <result property="sortOrder" column="sort_order"/>
+    </resultMap>
+
+    <resultMap id="workspaceGroupMap" type="egovframework.let.groupware.community.workspace.domain.model.WorkspaceGroupVO">
+        <id property="groupId" column="group_id"/>
+        <result property="name" column="group_nm"/>
+        <result property="level" column="access_level"/>
+    </resultMap>
+
+    <resultMap id="workspacePostMap" type="egovframework.let.groupware.community.workspace.domain.model.WorkspacePostVO">
+        <id property="postId" column="post_id"/>
+        <result property="roomId" column="room_id"/>
+        <result property="title" column="title"/>
+        <result property="body" column="contents_html"/>
+        <result property="columnId" column="column_id"/>
+        <result property="writerId" column="writer_id"/>
+        <result property="writerName" column="writer_name"/>
+        <result property="writerProfileImage" column="writer_profile_image"/>
+        <result property="createdAt" column="created_at_text"/>
+        <result property="updatedAt" column="updated_at_text"/>
+        <result property="createdAtCursor" column="created_at_cursor"/>
+    </resultMap>
+
+    <resultMap id="workspaceCommentMap" type="egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentVO">
+        <id property="commentId" column="comment_id"/>
+        <result property="postId" column="owner_id"/>
+        <result property="parentCommentId" column="parent_comment_id"/>
+        <result property="writerId" column="writer_id"/>
+        <result property="writerName" column="writer_name"/>
+        <result property="writerProfileImage" column="writer_profile_image"/>
+        <result property="body" column="content"/>
+        <result property="createdAt" column="created_at_text"/>
+        <result property="deleted" column="deleted"/>
+    </resultMap>
+
+    <sql id="levelRankSql">
+        (SELECT MAX(CASE g.access_level WHEN 'admin' THEN 3 WHEN 'write' THEN 2 ELSE 1 END)
+           FROM tb_groupware_workspace_group g
+           JOIN tb_groupware_workspace_member m
+             ON m.tenant_id = g.tenant_id AND m.group_id = g.group_id
+          WHERE g.tenant_id = r.tenant_id
+            AND g.room_id = r.room_id
+            AND ((m.member_type = 'USER' AND m.user_id = #{userId, jdbcType=BIGINT})
+              OR (m.member_type = 'DEPARTMENT' AND m.department_id = #{departmentId, jdbcType=BIGINT})))
+    </sql>
+
+    <select id="selectUserContext" parameterType="map" resultMap="workspaceUserMap">
+        SELECT u.user_id, u.department_id, la.login_code, u.user_nm
+        FROM tb_login_account la
+        JOIN tb_user u
+          ON u.login_id = la.login_id
+         AND u.tenant_id = la.tenant_id
+        WHERE la.tenant_id = #{tenantId}
+          AND la.login_code = #{loginCode}
+          AND la.use_at = 'Y'
+    </select>
+
+    <select id="selectAccessibleRooms" parameterType="map" resultMap="workspaceRoomMap">
+        SELECT t.room_id, t.room_nm, t.default_view, t.updated_at_text
+        FROM (
+            SELECT r.room_id, r.tenant_id, r.room_nm, r.default_view,
+                   to_char(r.updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') AS updated_at_text,
+                   <include refid="levelRankSql"/> AS level_rank
+            FROM tb_groupware_workspace_room r
+            WHERE r.tenant_id = #{tenantId}
+        ) t
+        WHERE t.level_rank IS NOT NULL
+        ORDER BY t.room_nm, t.room_id
+    </select>
+
+    <select id="selectRoomById" parameterType="map" resultMap="workspaceRoomMap">
+        SELECT r.room_id, r.room_nm, r.default_view,
+               to_char(r.updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') AS updated_at_text
+        FROM tb_groupware_workspace_room r
+        WHERE r.tenant_id = #{tenantId}
+          AND r.room_id = #{roomId}
+    </select>
+
+    <select id="selectRoomLevelRank" parameterType="map" resultType="java.lang.Integer">
+        SELECT <include refid="levelRankSql"/>
+        FROM tb_groupware_workspace_room r
+        WHERE r.tenant_id = #{tenantId}
+          AND r.room_id = #{roomId}
+    </select>
+
+    <select id="selectColumns" parameterType="map" resultMap="workspaceColumnMap">
+        SELECT column_id, column_nm, column_color, sort_order
+        FROM tb_groupware_workspace_column
+        WHERE tenant_id = #{tenantId}
+          AND room_id = #{roomId}
+          AND deleted_yn = 'N'
+        ORDER BY sort_order, column_id
+    </select>
+
+    <select id="selectGroups" parameterType="map" resultMap="workspaceGroupMap">
+        SELECT group_id, group_nm, access_level
+        FROM tb_groupware_workspace_group
+        WHERE tenant_id = #{tenantId}
+          AND room_id = #{roomId}
+        ORDER BY sort_order, group_id
+    </select>
+
+    <select id="selectMembers" parameterType="map" resultType="map">
+        SELECT m.group_id AS "groupId",
+               m.member_type AS "type",
+               COALESCE(m.user_id, m.department_id) AS "id",
+               COALESCE(u.user_nm, d.department_nm) AS "name"
+        FROM tb_groupware_workspace_member m
+        JOIN tb_groupware_workspace_group g
+          ON g.tenant_id = m.tenant_id AND g.group_id = m.group_id
+        LEFT JOIN tb_user u
+          ON m.member_type = 'USER' AND u.user_id = m.user_id AND u.tenant_id = m.tenant_id
+        LEFT JOIN tb_department d
+          ON m.member_type = 'DEPARTMENT' AND d.department_id = m.department_id AND d.tenant_id = m.tenant_id
+        WHERE m.tenant_id = #{tenantId}
+          AND g.room_id = #{roomId}
+        ORDER BY m.group_id, m.member_id
+    </select>
+
+    <select id="insertRoom" parameterType="map" resultType="long">
+        INSERT INTO tb_groupware_workspace_room (
+            tenant_id, room_nm, default_view, created_by, created_by_name, last_modified_by, last_modified_by_name
+        ) VALUES (
+            #{tenantId}, #{name}, #{defaultView}, #{actorId}, #{actorName}, #{actorId}, #{actorName}
+        )
+        RETURNING room_id
+    </select>
+
+    <update id="updateRoom" parameterType="map">
+        UPDATE tb_groupware_workspace_room
+        SET room_nm = #{name},
+            default_view = #{defaultView},
+            last_modified_by = #{actorId},
+            last_modified_by_name = #{actorName},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId}
+          AND room_id = #{roomId}
+        <if test="expectedUpdatedAt != null">
+          AND to_char(updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') = #{expectedUpdatedAt}
+        </if>
+    </update>
+
+    <select id="insertColumn" parameterType="map" resultType="long">
+        INSERT INTO tb_groupware_workspace_column (
+            tenant_id, room_id, column_nm, column_color, sort_order, created_by, last_modified_by
+        ) VALUES (
+            #{tenantId}, #{roomId}, #{name}, #{color, jdbcType=VARCHAR}, #{sortOrder}, #{actorId}, #{actorId}
+        )
+        RETURNING column_id
+    </select>
+
+    <update id="updateColumn" parameterType="map">
+        UPDATE tb_groupware_workspace_column
+        SET column_nm = #{name},
+            column_color = #{color, jdbcType=VARCHAR},
+            sort_order = #{sortOrder},
+            last_modified_by = #{actorId},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId}
+          AND room_id = #{roomId}
+          AND column_id = #{columnId}
+          AND deleted_yn = 'N'
+    </update>
+
+    <update id="softDeleteColumn" parameterType="map">
+        UPDATE tb_groupware_workspace_column
+        SET deleted_yn = 'Y',
+            last_modified_by = #{actorId},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId}
+          AND room_id = #{roomId}
+          AND column_id = #{columnId}
+          AND deleted_yn = 'N'
+    </update>
+
+    <select id="countPostsInColumn" parameterType="map" resultType="int">
+        SELECT COUNT(*)
+        FROM tb_groupware_workspace_post
+        WHERE tenant_id = #{tenantId}
+          AND room_id = #{roomId}
+          AND column_id = #{columnId}
+    </select>
+
+    <update id="assignUnplacedPostsToColumn" parameterType="map">
+        UPDATE tb_groupware_workspace_post
+        SET column_id = #{columnId}
+        WHERE tenant_id = #{tenantId}
+          AND room_id = #{roomId}
+          AND column_id IS NULL
+    </update>
+
+    <delete id="deleteGroupsByRoom" parameterType="map">
+        DELETE FROM tb_groupware_workspace_group
+        WHERE tenant_id = #{tenantId}
+          AND room_id = #{roomId}
+    </delete>
+
+    <select id="insertGroup" parameterType="map" resultType="long">
+        INSERT INTO tb_groupware_workspace_group (
+            tenant_id, room_id, group_nm, access_level, sort_order, created_by
+        ) VALUES (
+            #{tenantId}, #{roomId}, #{name}, #{level}, #{sortOrder}, #{actorId}
+        )
+        RETURNING group_id
+    </select>
+
+    <insert id="insertMember" parameterType="map">
+        INSERT INTO tb_groupware_workspace_member (
+            tenant_id, group_id, member_type, user_id, department_id
+        ) VALUES (
+            #{tenantId}, #{groupId}, #{type},
+            #{userId, jdbcType=BIGINT}, #{departmentId, jdbcType=BIGINT}
+        )
+    </insert>
+
+    <select id="selectExistingUserIds" parameterType="map" resultType="long">
+        SELECT user_id
+        FROM tb_user
+        WHERE tenant_id = #{tenantId}
+          AND user_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="selectExistingDepartmentIds" parameterType="map" resultType="long">
+        SELECT department_id
+        FROM tb_department
+        WHERE tenant_id = #{tenantId}
+          AND department_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <sql id="postColumns">
+        p.post_id, p.room_id, p.title, p.contents_html, p.column_id, p.writer_id, p.writer_name,
+        la.profile_image AS writer_profile_image,
+        to_char(p.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS created_at_text,
+        to_char(p.updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') AS updated_at_text,
+        to_char(p.created_at, 'YYYY-MM-DD HH24:MI:SS.US') AS created_at_cursor
+    </sql>
+
+    <sql id="postPageFilter">
+        WHERE p.tenant_id = #{tenantId}
+          AND p.room_id = #{roomId}
+        <if test="columnId != null">
+          AND p.column_id = #{columnId}
+        </if>
+    </sql>
+
+    <select id="selectPosts" parameterType="map" resultMap="workspacePostMap">
+        SELECT <include refid="postColumns"/>
+        FROM tb_groupware_workspace_post p
+        LEFT JOIN public.tb_login_account la ON la.tenant_id = p.tenant_id AND la.login_code = p.writer_id
+        <include refid="postPageFilter"/>
+        <if test="cursorCreatedAt != null">
+          AND (p.created_at, p.post_id) &lt; (CAST(#{cursorCreatedAt, jdbcType=VARCHAR} AS TIMESTAMP), #{cursorPostId, jdbcType=BIGINT})
+        </if>
+        ORDER BY p.created_at DESC, p.post_id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectPostCount" parameterType="map" resultType="long">
+        SELECT COUNT(*)
+        FROM tb_groupware_workspace_post p
+        <include refid="postPageFilter"/>
+    </select>
+
+    <select id="selectColumnPostCounts" parameterType="map" resultType="egovframework.let.groupware.community.workspace.domain.model.WorkspaceColumnCountVO">
+        SELECT p.column_id AS columnId, COUNT(*) AS totalCount
+        FROM tb_groupware_workspace_post p
+        WHERE p.tenant_id = #{tenantId}
+          AND p.room_id = #{roomId}
+          AND p.column_id IS NOT NULL
+        GROUP BY p.column_id
+    </select>
+
+    <select id="selectPostById" parameterType="map" resultMap="workspacePostMap">
+        SELECT <include refid="postColumns"/>
+        FROM tb_groupware_workspace_post p
+        LEFT JOIN public.tb_login_account la ON la.tenant_id = p.tenant_id AND la.login_code = p.writer_id
+        WHERE p.tenant_id = #{tenantId}
+          AND p.post_id = #{postId}
+    </select>
+
+    <select id="insertPost" parameterType="map" resultType="long">
+        INSERT INTO tb_groupware_workspace_post (
+            tenant_id, room_id, column_id, title, contents_html, writer_id, writer_name,
+            last_modified_by, last_modified_by_name
+        ) VALUES (
+            #{tenantId}, #{roomId}, #{columnId, jdbcType=BIGINT}, #{title}, #{body, jdbcType=VARCHAR},
+            #{actorId}, #{actorName}, #{actorId}, #{actorName}
+        )
+        RETURNING post_id
+    </select>
+
+    <update id="updatePost" parameterType="map">
+        UPDATE tb_groupware_workspace_post
+        SET title = #{title},
+            contents_html = #{body, jdbcType=VARCHAR},
+            column_id = #{columnId, jdbcType=BIGINT},
+            last_modified_by = #{actorId},
+            last_modified_by_name = #{actorName},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId}
+          AND post_id = #{postId}
+          AND writer_id = #{actorId}
+    </update>
+
+    <update id="updatePostColumn" parameterType="map">
+        UPDATE tb_groupware_workspace_post
+        SET column_id = #{columnId, jdbcType=BIGINT},
+            last_modified_by = #{actorId},
+            last_modified_by_name = #{actorName},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId}
+          AND post_id = #{postId}
+    </update>
+
+    <sql id="commentColumns">
+        c.comment_id, c.owner_id, c.parent_comment_id, c.writer_id, c.writer_name,
+        CASE WHEN c.deleted_yn = 'Y' THEN NULL ELSE la.profile_image END AS writer_profile_image,
+        CASE WHEN c.deleted_yn = 'Y' THEN NULL ELSE c.content END AS content,
+        to_char(c.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS created_at_text,
+        (c.deleted_yn = 'Y') AS deleted
+    </sql>
+
+    <select id="selectRoomAudienceUserIds" parameterType="map" resultType="long">
+        SELECT DISTINCT u.user_id
+        FROM tb_user u
+        JOIN tb_login_account la
+          ON la.login_id = u.login_id
+         AND la.tenant_id = u.tenant_id
+         AND la.use_at = 'Y'
+        WHERE u.tenant_id = #{tenantId}
+          AND u.use_at = 'Y'
+          AND EXISTS (
+              SELECT 1
+              FROM tb_groupware_workspace_group g
+              JOIN tb_groupware_workspace_member m
+                ON m.tenant_id = g.tenant_id AND m.group_id = g.group_id
+              WHERE g.tenant_id = u.tenant_id
+                AND g.room_id = #{roomId}
+                AND ((m.member_type = 'USER' AND m.user_id = u.user_id)
+                  OR (m.member_type = 'DEPARTMENT' AND m.department_id = u.department_id))
+          )
+        ORDER BY u.user_id
+    </select>
+
+    <select id="selectComments" parameterType="map" resultMap="workspaceCommentMap">
+        SELECT <include refid="commentColumns"/>
+        FROM tb_common_comment c
+        LEFT JOIN public.tb_login_account la ON la.tenant_id = c.tenant_id AND la.login_code = c.writer_id
+        WHERE c.tenant_id = #{tenantId}
+          AND c.owner_type = 'WORKSPACE'
+          AND c.comment_type = 'USER'
+          AND c.owner_id IN
+        <foreach collection="postIds" item="postId" open="(" separator="," close=")">#{postId}</foreach>
+        ORDER BY c.created_at, c.comment_id
+    </select>
+
+    <resultMap id="workspaceCommentLocationMap" type="egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentLocationVO">
+        <result property="roomId" column="room_id"/>
+        <result property="postId" column="post_id"/>
+    </resultMap>
+
+    <select id="selectCommentLocation" parameterType="map" resultMap="workspaceCommentLocationMap">
+        SELECT p.room_id, p.post_id
+        FROM tb_common_comment c
+        JOIN tb_groupware_workspace_post p
+          ON p.tenant_id = c.tenant_id AND p.post_id = c.owner_id
+        WHERE c.tenant_id = #{tenantId}
+          AND c.owner_type = 'WORKSPACE'
+          AND c.comment_type = 'USER'
+          AND c.deleted_yn = 'N'
+          AND c.comment_id = #{commentId}
+    </select>
+
+    <select id="selectCommentById" parameterType="map" resultMap="workspaceCommentMap">
+        SELECT <include refid="commentColumns"/>
+        FROM tb_common_comment c
+        LEFT JOIN public.tb_login_account la ON la.tenant_id = c.tenant_id AND la.login_code = c.writer_id
+        WHERE c.tenant_id = #{tenantId}
+          AND c.owner_type = 'WORKSPACE'
+          AND c.owner_id = #{postId}
+          AND c.comment_id = #{commentId}
+          AND c.comment_type = 'USER'
+    </select>
+
+    <select id="insertComment" parameterType="map" resultType="long">
+        INSERT INTO tb_common_comment (
+            tenant_id, owner_type, owner_id, parent_comment_id, content,
+            comment_type, writer_id, writer_name, last_modified_by, last_modified_by_name, deleted_yn
+        ) VALUES (
+            #{tenantId}, 'WORKSPACE', #{postId}, #{parentCommentId, jdbcType=BIGINT}, #{body},
+            'USER', #{actorId}, #{actorName}, #{actorId}, #{actorName}, 'N'
+        )
+        RETURNING comment_id
+    </select>
+
+    <update id="updateComment" parameterType="map">
+        UPDATE tb_common_comment
+        SET content = #{body},
+            last_modified_by = #{actorId},
+            last_modified_by_name = #{actorName},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId}
+          AND owner_type = 'WORKSPACE'
+          AND owner_id = #{postId}
+          AND comment_id = #{commentId}
+          AND writer_id = #{actorId}
+          AND comment_type = 'USER'
+          AND deleted_yn = 'N'
+    </update>
+
+    <update id="softDeleteComment" parameterType="map">
+        UPDATE tb_common_comment
+        SET deleted_yn = 'Y',
+            last_modified_by = #{actorId},
+            last_modified_by_name = #{actorName},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId}
+          AND owner_type = 'WORKSPACE'
+          AND owner_id = #{postId}
+          AND comment_id = #{commentId}
+          AND comment_type = 'USER'
+          AND deleted_yn = 'N'
+    </update>
+</mapper>

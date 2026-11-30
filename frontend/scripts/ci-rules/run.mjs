@@ -2,7 +2,8 @@
 // - 규칙은 rules/<규칙ID>.mjs (export id, check(file, options)) 이고, 이름·수준·수정 가이드는 catalog.json 에서 가져온다.
 // - 수준 변경(warning → blocking)은 rules.config.json 의 `<규칙ID>.level`, 예외는 exceptions.json 에서만 관리한다.
 // - blocking 위반이 있으면 종료 코드 1, warning 만 있으면 0 이다.
-import { appendFileSync, existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseSource } from './lib/ast.mjs';
@@ -22,7 +23,7 @@ function walkFiles(dir, extensions, out) {
 
 // 저장소 루트에서 frontend/src(ts, tsx)와 backend/src/main/java(java)를 읽는다.
 // frontend 파일의 path 는 `src/...`(frontend 기준), repoPath 는 저장소 루트 기준이다.
-export function collectFiles(repoRoot) {
+export function collectFiles(repoRoot, scannable = null) {
   const toRel = (base, full) => full.slice(base.length).replace(/\\/g, '/').replace(/^\/+/, '');
   const files = [];
   const frontend = join(repoRoot, 'frontend');
@@ -39,7 +40,40 @@ export function collectFiles(repoRoot) {
       files.push({ ...parseSource(path, readFileSync(full, 'utf8')), repoPath: path });
     }
   }
-  return files;
+  // 백엔드 설정(properties)과 Mapper XML 은 텍스트로 읽는다(규칙이 path 로 대상을 고른다).
+  const resources = join(repoRoot, 'backend', 'src', 'main', 'resources');
+  if (existsSync(resources)) {
+    const texts = readdirSync(resources).filter((n) => n.endsWith('.properties')).map((n) => join(resources, n));
+    const mapperRoot = join(resources, 'egovframework', 'mapper');
+    if (existsSync(mapperRoot)) texts.push(...walkFiles(mapperRoot, ['.xml'], []));
+    for (const full of texts.sort()) {
+      const path = toRel(repoRoot, full);
+      files.push({ ...parseSource(path, readFileSync(full, 'utf8')), repoPath: path });
+    }
+  }
+  // scannable 이 주어지면 그 집합에 없는 파일(.gitignore 로 무시되는 로컬 전용 파일 등)은 검사하지 않는다.
+  return scannable ? files.filter((f) => scannable.has(f.repoPath)) : files;
+}
+
+// 검사 대상 경로: git 이 추적하거나 아직 추적 전이지만 무시되지 않은 파일. git 저장소가 아니면 null(필터 없음).
+// .gitignore 대상 파일(application-dev.properties 등)은 CI 체크아웃에 없으므로 로컬 결과와 CI 결과가 같도록 제외한다.
+export function listScannablePaths(repoRoot) {
+  try {
+    const out = execFileSync('git', ['-c', 'core.quotepath=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
+    return new Set(out.split('\0').filter(Boolean));
+  } catch {
+    return null;
+  }
+}
+
+// git 이 추적하는 모든 경로(경로 규칙 입력). git 저장소가 아니거나 git 이 없으면 빈 목록.
+export function listTrackedPaths(repoRoot) {
+  try {
+    const out = execFileSync('git', ['-c', 'core.quotepath=false', 'ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
+    return out.split('\0').filter(Boolean);
+  } catch {
+    return [];
+  }
 }
 
 // rules/*.mjs 를 이름순으로 불러온다. 폴더가 없으면 빈 목록.
@@ -49,7 +83,7 @@ export async function loadRules(rulesDir) {
   const rules = [];
   for (const name of names) {
     const mod = await import(pathToFileURL(join(rulesDir, name)).href);
-    rules.push({ id: mod.id, check: mod.check });
+    rules.push({ id: mod.id, check: mod.check, appliesTo: mod.appliesTo ?? 'source' });
   }
   return rules;
 }
@@ -62,10 +96,20 @@ function normalizeRepoPath(path) {
 
 // 규칙을 모든 파일에 적용하고 설정(수준 변경)·중앙 예외를 반영한 위반 목록을 돌려준다.
 // Violation = { rule, level('blocking'|'warning'), file, line, message, fix, tool }
-export function runRules({ files, rules, config, catalog, exceptions }) {
+// - 규칙의 appliesTo 가 'paths' 이면 git 추적 경로 항목(pathOnly)만, 아니면 소스 파일만 받는다. 경로 규칙은 3번째 인자 ctx.allPaths 로 전체 경로를 볼 수 있다.
+// - config[규칙ID].baseline 이 true 이면 baseline[규칙ID] 에 적힌 기존 위반 파일은 동결(무시)하고 신규 위반만 보고한다.
+//   위반이 사라진 baseline 항목은 EXC-003(warning)으로 정리를 안내한다.
+export function runRules({ files, rules, config, catalog, exceptions, baseline = {} }) {
   const byId = new Map(catalog.map((c) => [c.id, c]));
   const found = [];
   const offRules = new Set();
+  const ctx = {
+    allPaths: new Set(files.filter((f) => f.pathOnly).map((f) => f.path)),
+    // 컨트롤러 소스(주석·문자열 제외)에 나타난 모든 타입 이름: 컨트롤러가 API 로 노출하는 VO 를 가려내는 데 쓴다.
+    controllerTypes: new Set(
+      files.filter((f) => f.code !== null && f.path.includes('/controller/') && f.path.endsWith('.java')).flatMap((f) => f.code.match(/\b[A-Z][A-Za-z0-9_]*\b/g) ?? []),
+    ),
+  };
   for (const rule of rules) {
     const entry = byId.get(rule.id) ?? {};
     const level = config[rule.id]?.level ?? entry.level ?? 'blocking';
@@ -77,8 +121,10 @@ export function runRules({ files, rules, config, catalog, exceptions }) {
       offRules.add(rule.id);
       continue;
     }
+    const wantsPaths = rule.appliesTo === 'paths';
     for (const file of files) {
-      for (const hit of rule.check(file, config[rule.id] ?? {})) {
+      if (Boolean(file.pathOnly) !== wantsPaths) continue;
+      for (const hit of rule.check(file, config[rule.id] ?? {}, ctx)) {
         found.push({
           rule: rule.id,
           level,
@@ -105,8 +151,28 @@ export function runRules({ files, rules, config, catalog, exceptions }) {
       });
     }
   }
+  // 기준선(baseline): 동결된 기존 위반 파일은 제외한다.
+  const frozen = (ruleId) => (config[ruleId]?.baseline === true ? new Set((baseline[ruleId] ?? []).map(normalizeRepoPath)) : new Set());
+  const stillViolating = new Map();
   for (const v of found) {
-    const covering = validExceptions.find(({ ex }) => ex.rule === v.rule && normalizeRepoPath(ex.file) === normalizeRepoPath(v.file) && (ex.line === undefined || ex.line === v.line));
+    if (!stillViolating.has(v.rule)) stillViolating.set(v.rule, new Set());
+    stillViolating.get(v.rule).add(normalizeRepoPath(v.file));
+  }
+  const afterBaseline = found.filter((v) => !frozen(v.rule).has(normalizeRepoPath(v.file)));
+  for (const ruleId of Object.keys(baseline)) {
+    if (config[ruleId]?.baseline !== true || offRules.has(ruleId)) continue;
+    for (const path of baseline[ruleId]) {
+      if (!stillViolating.get(ruleId)?.has(normalizeRepoPath(path))) {
+        result.push({
+          rule: 'EXC-003', level: 'warning', file: 'frontend/scripts/ci-rules/baseline.json', line: 1,
+          message: `기준선 항목이 더 이상 위반이 아닙니다: ${ruleId} ${path}`,
+          fix: 'baseline.json 에서 삭제하거나 `npm run ci:rules -- --write-baseline` 으로 다시 만드세요.', tool: 'ci-rules',
+        });
+      }
+    }
+  }
+  for (const v of afterBaseline) {
+    const covering =validExceptions.find(({ ex }) => ex.rule === v.rule && normalizeRepoPath(ex.file) === normalizeRepoPath(v.file) && (ex.line === undefined || ex.line === v.line));
     if (covering) used.add(covering.index);
     else result.push(v);
   }
@@ -170,17 +236,34 @@ async function main(argv) {
   const exceptions = existsSync(exceptionsPath) ? readJson(exceptionsPath) : [];
   const catalog = readJson(join(SCRIPT_DIR, 'catalog.json'));
   const rules = await loadRules(join(SCRIPT_DIR, 'rules'));
-  const files = collectFiles(root);
+  const trackedPaths = listTrackedPaths(root).map((path) => ({ path, repoPath: path, text: '', ast: null, code: null, pathOnly: true }));
+  const sourceFiles = collectFiles(root, listScannablePaths(root));
+  const files = [...sourceFiles, ...trackedPaths];
+  const baselinePath = argValue(argv, '--baseline') ?? join(SCRIPT_DIR, 'baseline.json');
 
-  const violations = runRules({ files, rules, config, catalog, exceptions });
+  // 기준선 생성: baseline:true 규칙의 현재 위반 파일을 baseline.json 에 기록한다(기존 위반 동결).
+  if (argv.includes('--write-baseline')) {
+    const current = runRules({ files, rules, config, catalog, exceptions: [], baseline: {} });
+    const out = {};
+    for (const v of current) {
+      if (config[v.rule]?.baseline === true) (out[v.rule] ??= new Set()).add(v.file);
+    }
+    const sorted = Object.fromEntries(Object.keys(out).sort().map((id) => [id, [...out[id]].sort()]));
+    writeFileSync(baselinePath, `${JSON.stringify(sorted, null, 2)}\n`);
+    console.log(`기준선을 기록했습니다: ${baselinePath} (${Object.keys(sorted).map((id) => `${id} ${sorted[id].length}건`).join(', ') || '없음'})`);
+    return;
+  }
+  const baseline = existsSync(baselinePath) ? readJson(baselinePath) : {};
+
+  const violations = runRules({ files, rules, config, catalog, exceptions, baseline });
   for (const v of violations) console.log(formatViolation(v));
   if (process.env.GITHUB_ACTIONS) for (const v of violations) console.log(toAnnotation(v));
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, toSummary(violations, { rules: rules.length, files: files.length }));
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, toSummary(violations, { rules: rules.length, files: sourceFiles.length }));
 
   const blocking = violations.filter((v) => v.level === 'blocking').length;
   const warning = violations.length - blocking;
-  if (blocking > 0) console.log(`\n✗ 차단 ${blocking}건, 경고 ${warning}건 (규칙 ${rules.length}개, 파일 ${files.length}개)`);
-  else console.log(`\n✓ 규칙 ${rules.length}개, 파일 ${files.length}개 통과 (경고 ${warning}건)`);
+  if (blocking > 0) console.log(`\n✗ 차단 ${blocking}건, 경고 ${warning}건 (규칙 ${rules.length}개, 파일 ${sourceFiles.length}개)`);
+  else console.log(`\n✓ 규칙 ${rules.length}개, 파일 ${sourceFiles.length}개 통과 (경고 ${warning}건)`);
   process.exitCode = exitCodeOf(violations);
 }
 

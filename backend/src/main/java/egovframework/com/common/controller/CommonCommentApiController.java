@@ -129,8 +129,10 @@ public class CommonCommentApiController {
     }
 
     private void requireNonApprovalOwnerType(String ownerType) {
-        if ("APPROVAL".equalsIgnoreCase(ownerType.trim())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "전자결재 댓글은 전용 권한 확인 경로를 사용해야 합니다.");
+        String normalized = ownerType.trim().toUpperCase();
+        if ("APPROVAL".equals(normalized) || "APPROVAL_COMMENT".equals(normalized)
+                || "WORKSPACE".equals(normalized) || "WORKSPACE_COMMENT".equals(normalized)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "전용 권한 확인 경로가 필요한 댓글입니다.");
         }
     }
 

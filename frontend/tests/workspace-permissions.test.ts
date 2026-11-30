@@ -1,35 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import {
-  can,
-  resolveLevel,
-} from '../src/pages/groupware/community/workspace/data/workspacePermissions';
-import type { WorkspaceRoom } from '../src/pages/groupware/community/workspace/types/workspace.types';
+import { can } from '../src/pages/groupware/community/workspace/data/workspacePermissions';
 
-const room: WorkspaceRoom = {
-  id: 'r1',
-  name: '테스트 방',
-  defaultView: 'feed',
-  columns: [],
-  groups: [
-    { id: 'g1', name: '읽기', level: 'read', members: [{ kind: 'user', userId: 'u1' }, { kind: 'user', userId: 'u2' }] },
-    { id: 'g2', name: '저장', level: 'write', members: [{ kind: 'user', userId: 'u2' }] },
-  ],
-};
-
+// 방 권한 수준은 서버가 판정해 room.myLevel로 내려준다. 화면은 필요한 수준 이상인지만 비교한다.
 describe('workspace permissions', () => {
-  it('returns the highest level among the groups a user belongs to', () => {
-    expect(resolveLevel(room, 'u2')).toBe('write');
-    expect(resolveLevel(room, 'u1')).toBe('read');
-  });
-
-  it('returns null when the user is in no group', () => {
-    expect(resolveLevel(room, 'nobody')).toBeNull();
-  });
-
   it('treats levels as cumulative', () => {
     expect(can('write', 'read')).toBe(true);
     expect(can('admin', 'write')).toBe(true);
+    expect(can('admin', 'admin')).toBe(true);
     expect(can('read', 'write')).toBe(false);
+    expect(can('write', 'admin')).toBe(false);
+  });
+
+  it('denies when the server gave no level', () => {
     expect(can(null, 'read')).toBe(false);
+    expect(can(undefined, 'read')).toBe(false);
   });
 });

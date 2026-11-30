@@ -41,6 +41,21 @@ class CommonFileApiControllerTest {
             21L, "APPROVAL_COMMENT", 20L, user, new MockHttpServletResponse()));
     }
 
+    @Test
+    void genericFileEndpointsRejectWorkspaceOwnerTypes() {
+        CommonFileApiController controller = new CommonFileApiController(null, null);
+        LoginVO user = new LoginVO();
+        user.setTenantId(1L);
+
+        for (String ownerType : new String[] {"WORKSPACE", "WORKSPACE_COMMENT", "workspace"}) {
+            assertForbidden(() -> controller.listFiles(ownerType, 10L, user));
+            assertForbidden(() -> controller.uploadFile(ownerType, 10L, null,
+                new MockMultipartFile("file", "a.txt", "text/plain", "body".getBytes()), user));
+            assertForbidden(() -> controller.deleteFile(20L, ownerType, 10L, user));
+            assertForbidden(() -> controller.downloadFile(20L, ownerType, 10L, user, new MockHttpServletResponse()));
+        }
+    }
+
     private void assertForbidden(org.assertj.core.api.ThrowableAssert.ThrowingCallable action) {
         assertThatThrownBy(action)
             .isInstanceOfSatisfying(ResponseStatusException.class,

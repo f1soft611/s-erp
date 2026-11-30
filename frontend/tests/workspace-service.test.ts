@@ -1,267 +1,375 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const api = vi.hoisted(() => ({
+  apiGet: vi.fn(),
+  apiPost: vi.fn(),
+  apiPut: vi.fn(),
+  apiDelete: vi.fn(),
+  apiPostFormData: vi.fn(),
+  apiDownload: vi.fn(),
+  apiGetBlob: vi.fn(),
+}));
+vi.mock('../src/shared/services/apiClient', () => api);
+
+
 import {
   addComment,
   createPost,
   deleteComment,
+  downloadAttachment,
+  fetchAttachmentBlob,
+  fetchCurrentMember,
+  getPost,
+  locateComment,
+  listMentionCandidates,
+  listMentionUserIds,
   listPosts,
   listRooms,
   loadPrefs,
   movePost,
-  resetWorkspaceStore,
   savePrefs,
   saveRoom,
   updateComment,
   updatePost,
 } from '../src/pages/groupware/community/workspace/services/workspace.service';
+import type { WorkspaceRoom } from '../src/pages/groupware/community/workspace/types/workspace.types';
 
-// u1: 영업 admin, u2/u3: 영업 write, u4: 영업 read (workspaceSamples 기준)
-const newPost = (overrides = {}) => ({
-  roomId: 'room-sales',
-  title: '새 글',
-  body: '본문',
-  authorId: 'u2',
-  columnId: 'col-request',
-  attachments: [],
-  ...overrides,
-});
+const BASE = '/api/v1/groupware/workspace';
+
+const roomApi = {
+  roomId: 7,
+  name: '영업팀 협업',
+  defaultView: 'kanban',
+  myLevel: 'admin',
+  updatedAt: '2026-11-30T09:00:00',
+  columns: [
+    { columnId: 11, name: '요청', color: '#ef4444' },
+    { columnId: 12, name: '진행중', color: null },
+  ],
+  groups: [
+    {
+      groupId: 101,
+      name: '관리자',
+      level: 'admin',
+      members: [
+        { type: 'USER', id: 3, name: '박지훈' },
+        { type: 'DEPARTMENT', id: 9, name: '생산팀' },
+      ],
+    },
+  ],
+};
+
+const attachmentApi = { fileId: 55, name: 'a.pdf', size: 10, type: 'application/pdf', downloadUrl: `${BASE}/posts/1/attachments/55/download` };
 
 describe('workspace service', () => {
   beforeEach(() => {
+    Object.values(api).forEach((mock) => mock.mockReset());
     localStorage.clear();
-    resetWorkspaceStore();
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-    vi.useRealTimers();
-  });
-
-  it('lists only rooms the user can read', async () => {
-    const rooms = await listRooms('u4');
-    expect(rooms.map((room) => room.id).sort()).toEqual(['room-design', 'room-free', 'room-sales']);
-    const none = await listRooms('nobody');
-    expect(none).toEqual([]);
-  });
-
-  it('rejects creating a post for a read-only user', async () => {
-    await expect(createPost(newPost({ authorId: 'u4' }), 'u4')).rejects.toThrow('저장 권한이 없습니다.');
-  });
-
-  it('creates a post and puts it first in the list', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-11-27T00:00:00Z'));
-    const created = await createPost(newPost(), 'u2');
-    const posts = await listPosts('room-sales');
-    expect(posts[0].id).toBe(created.id);
-    expect(created.comments).toEqual([]);
-  });
-
-  it('falls back to the first column when the column is missing in a room with columns', async () => {
-    const created = await createPost(newPost({ columnId: null }), 'u2');
-    expect(created.columnId).toBe('col-request');
-  });
-
-  it('lets only the author update a post and keeps comments and author', async () => {
-    const created = await createPost(newPost(), 'u2');
-    const input = { title: ' 수정 제목 ', body: '<p>수정</p>', columnId: 'col-done', attachments: [] };
-    await expect(updatePost(created.id, input, 'u3')).rejects.toThrow('수정 권한이 없습니다.');
-    await expect(updatePost(created.id, { ...input, title: ' ' }, 'u2')).rejects.toThrow('제목을 입력하세요.');
-    const updated = await updatePost(created.id, input, 'u2');
-    expect(updated).toMatchObject({ title: '수정 제목', body: '<p>수정</p>', columnId: 'col-done', authorId: 'u2' });
-    expect(updated.createdAt).toBe(created.createdAt);
-    const stored = (await listPosts('room-sales')).find((post) => post.id === created.id);
-    expect(stored?.title).toBe('수정 제목');
-  });
-
-  it('moves a post and every user sees the same column', async () => {
-    await movePost('post-1', 'col-done', 'u2');
-    const asAdmin = (await listPosts('room-sales')).find((post) => post.id === 'post-1');
-    expect(asAdmin?.columnId).toBe('col-done');
-    await expect(movePost('post-1', 'col-done', 'u4')).rejects.toThrow('저장 권한이 없습니다.');
-    await expect(movePost('post-1', 'unknown', 'u2')).rejects.toThrow();
-  });
-
-  it('adds a comment and a nested reply', async () => {
-    const comment = await addComment('post-3', null, '첫 댓글', 'u3');
-    await addComment('post-3', comment.id, '답글', 'u2');
-    const post = (await listPosts('room-sales')).find((item) => item.id === 'post-3');
-    expect(post?.comments[0].replies[0].body).toBe('답글');
-    await expect(addComment('post-3', null, '   ', 'u3')).rejects.toThrow();
-  });
-
-  it('stores comment attachments and accepts an attachment-only comment', async () => {
-    const file = { name: 'a.png', size: 3, type: 'image/png', dataUrl: 'data:image/png;base64,AAAA' };
-    const created = await addComment('post-3', null, '<p></p>', 'u3', [file]);
-    expect(created.attachments).toEqual([file]);
-    await expect(addComment('post-3', null, '<p> </p>', 'u3')).rejects.toThrow('댓글 내용을 입력하세요.');
-  });
-
-  it('lets only the author edit a comment', async () => {
-    const created = await addComment('post-3', null, '<p>원본</p>', 'u3');
-    await expect(updateComment('post-3', created.id, '<p>남의 수정</p>', 'u2')).rejects.toThrow('수정 권한이 없습니다.');
-    const updated = await updateComment('post-3', created.id, '<p>수정본</p>', 'u3');
-    expect(updated.body).toBe('<p>수정본</p>');
-    const post = (await listPosts('room-sales')).find((item) => item.id === 'post-3');
-    expect(post?.comments[0].body).toBe('<p>수정본</p>');
-  });
-
-  it('deletes a comment by marking it and keeping its replies', async () => {
-    const parent = await addComment('post-3', null, '<p>부모</p>', 'u3');
-    await addComment('post-3', parent.id, '<p>답글</p>', 'u2');
-    await expect(deleteComment('post-3', parent.id, 'u2')).rejects.toThrow('삭제 권한이 없습니다.');
-    await deleteComment('post-3', parent.id, 'u3');
-    const post = (await listPosts('room-sales')).find((item) => item.id === 'post-3');
-    expect(post?.comments[0]).toMatchObject({ deleted: true, body: '' });
-    expect(post?.comments[0].replies[0].body).toBe('<p>답글</p>');
-  });
-
-  it('lets a room admin delete a comment written by someone else', async () => {
-    const created = await addComment('post-3', null, '<p>삭제 대상</p>', 'u3');
-    await deleteComment('post-3', created.id, 'u1');
-    const post = (await listPosts('room-sales')).find((item) => item.id === 'post-3');
-    expect(post?.comments[0].deleted).toBe(true);
-  });
-
-  it('rejects room settings changes from a non-admin', async () => {
-    const [room] = (await listRooms('u2')).filter((item) => item.id === 'room-sales');
-    await expect(saveRoom({ ...room, name: '변경' }, 'u2')).rejects.toThrow('방 설정 권한이 없습니다.');
-  });
-
-  it('rejects deleting a column that still has cards', async () => {
-    const [room] = (await listRooms('u1')).filter((item) => item.id === 'room-sales');
-    const withoutRequest = { ...room, columns: room.columns.filter((column) => column.id !== 'col-request') };
-    await expect(saveRoom(withoutRequest, 'u1')).rejects.toThrow('카드가 있는 컬럼은 삭제할 수 없습니다.');
-  });
-
-  it('rejects a save that leaves no admin group', async () => {
-    const [room] = (await listRooms('u1')).filter((item) => item.id === 'room-sales');
-    const noAdmin = { ...room, groups: room.groups.filter((group) => group.level !== 'admin') };
-    await expect(saveRoom(noAdmin, 'u1')).rejects.toThrow('방 설정 권한 그룹은 최소 1개 필요합니다.');
-  });
-
-  it('forces the feed view when a room has no columns', async () => {
-    const [room] = (await listRooms('u2')).filter((item) => item.id === 'room-design');
-    const saved = await saveRoom({ ...room, defaultView: 'kanban' }, 'u2');
-    expect(saved.defaultView).toBe('feed');
-  });
-
-  it('creates a new room with at least one admin group', async () => {
-    const saved = await saveRoom(
-      {
-        id: 'room-new',
-        name: '새 방',
-        defaultView: 'feed',
-        columns: [],
-        groups: [{ id: 'g-new', name: '관리자', level: 'admin', members: [{ kind: 'user', userId: 'u3' }] }],
-      },
-      'u3',
-    );
-    expect((await listRooms('u3')).some((room) => room.id === saved.id)).toBe(true);
-  });
-
-  it('rejects a save whose only admin group has no members', async () => {
-    const [room] = (await listRooms('u1')).filter((item) => item.id === 'room-sales');
-    const emptied = {
-      ...room,
-      groups: room.groups.map((group) => (group.level === 'admin' ? { ...group, members: [] } : group)),
-    };
-    await expect(saveRoom(emptied, 'u1')).rejects.toThrow('방 설정 권한 그룹에는 구성원이 1명 이상 필요합니다.');
-  });
-
-  it('rejects a save that would remove the actor’s own admin access', async () => {
-    const [room] = (await listRooms('u1')).filter((item) => item.id === 'room-sales');
-    const handedOver = {
-      ...room,
-      groups: room.groups.map((group) =>
-        group.level === 'admin' ? { ...group, members: [{ kind: 'user' as const, userId: 'u2' }] } : group,
-      ),
-    };
-    await expect(saveRoom(handedOver, 'u1')).rejects.toThrow('본인의 방 설정 권한을 제거할 수 없습니다.');
-  });
-
-  it('rejects creating a room in which the creator is not an admin', async () => {
-    await expect(
-      saveRoom(
+  it('maps rooms from the server with string ids, member kinds and the server-decided level', async () => {
+    api.apiGet.mockResolvedValue({ items: [roomApi] });
+    const [room] = await listRooms();
+    expect(api.apiGet).toHaveBeenCalledWith(`${BASE}/rooms`);
+    expect(room).toEqual({
+      id: '7',
+      name: '영업팀 협업',
+      defaultView: 'kanban',
+      myLevel: 'admin',
+      updatedAt: '2026-11-30T09:00:00',
+      columns: [
+        { id: '11', name: '요청', color: '#ef4444' },
+        { id: '12', name: '진행중' },
+      ],
+      groups: [
         {
-          id: 'room-orphan',
-          name: '남의 방',
-          defaultView: 'feed',
-          columns: [],
-          groups: [{ id: 'g-x', name: '관리자', level: 'admin', members: [{ kind: 'user', userId: 'u2' }] }],
+          id: '101',
+          name: '관리자',
+          level: 'admin',
+          members: [
+            { kind: 'user', userId: '3', name: '박지훈' },
+            { kind: 'department', departmentId: '9', name: '생산팀' },
+          ],
         },
-        'u3',
-      ),
-    ).rejects.toThrow('본인의 방 설정 권한을 제거할 수 없습니다.');
-  });
-
-  it('moves feed posts into the first column when a room gains its first columns', async () => {
-    const [room] = (await listRooms('u2')).filter((item) => item.id === 'room-design');
-    await saveRoom({ ...room, columns: [{ id: 'col-new', name: '접수' }] }, 'u2');
-    const posts = await listPosts('room-design');
-    expect(posts.length).toBeGreaterThan(0);
-    expect(posts.every((post) => post.columnId === 'col-new')).toBe(true);
-  });
-
-  it('keeps changes visible when writing to localStorage fails', async () => {
-    await createPost(newPost({ title: '먼저 저장된 글' }), 'u2');
-    expect(localStorage.getItem('s-erp:workspace:data')).not.toBeNull();
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('quota exceeded');
+      ],
     });
-    const created = await createPost(newPost({ title: '저장 실패해도 보임' }), 'u2');
-    const posts = await listPosts('room-sales');
-    expect(posts.some((post) => post.id === created.id)).toBe(true);
   });
 
-  it('keeps a valid column color and rejects a malformed one', async () => {
-    const [room] = (await listRooms('u1')).filter((item) => item.id === 'room-sales');
-    const colored = { ...room, columns: room.columns.map((column, index) => (index === 0 ? { ...column, color: '#EF4444' } : column)) };
-    const saved = await saveRoom(colored, 'u1');
-    expect(saved.columns[0].color).toBe('#EF4444');
-    const broken = { ...room, columns: room.columns.map((column, index) => (index === 0 ? { ...column, color: 'red' } : column)) };
-    await expect(saveRoom(broken, 'u1')).rejects.toThrow('컬럼 색상 형식이 올바르지 않습니다.');
-  });
-
-  it('ignores malformed personal colors when loading prefs', async () => {
-    const [room] = (await listRooms('u1')).filter((item) => item.id === 'room-sales');
-    localStorage.setItem(
-      's-erp:workspace:u1:prefs:room-sales',
-      JSON.stringify({ columnColors: { 'col-doing': '#3b82f6', 'col-done': 'javascript:alert(1)', gone: '#ef4444' } }),
-    );
-    expect(loadPrefs('u1', room).columnColors).toEqual({ 'col-doing': '#3b82f6' });
-  });
-
-  it('falls back to samples when stored data is corrupt', async () => {
-    localStorage.setItem('s-erp:workspace:data', '{깨진');
-    const rooms = await listRooms('u4');
-    expect(rooms).toHaveLength(3);
-  });
-
-  it('keeps working when localStorage throws', async () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new Error('blocked');
+  it('creates a new room with POST, sending temporary ids as null and members as type/id', async () => {
+    api.apiPost.mockResolvedValue({ item: roomApi });
+    const draft: WorkspaceRoom = {
+      id: 'room-temp-1',
+      name: ' 새 방 ',
+      defaultView: 'kanban',
+      columns: [
+        { id: 'col-temp-1', name: '할 일', color: '#22c55e' },
+        { id: 'col-temp-2', name: '메모', color: 'red' },
+      ],
+      groups: [
+        {
+          id: 'g-temp',
+          name: '관리자',
+          level: 'admin',
+          members: [
+            { kind: 'user', userId: '3', name: '박지훈' },
+            { kind: 'department', departmentId: '9', name: '생산팀' },
+          ],
+        },
+      ],
+    };
+    const saved = await saveRoom(draft);
+    expect(api.apiPut).not.toHaveBeenCalled();
+    expect(api.apiPost).toHaveBeenCalledWith(`${BASE}/rooms`, {
+      name: '새 방',
+      defaultView: 'kanban',
+      columns: [
+        { columnId: null, name: '할 일', color: '#22c55e' },
+        { columnId: null, name: '메모', color: null },
+      ],
+      groups: [
+        {
+          name: '관리자',
+          level: 'admin',
+          members: [
+            { type: 'USER', id: 3 },
+            { type: 'DEPARTMENT', id: 9 },
+          ],
+        },
+      ],
     });
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('blocked');
-    });
-    const rooms = await listRooms('u4');
-    expect(rooms).toHaveLength(3);
-    await expect(createPost(newPost(), 'u2')).resolves.toBeTruthy();
+    expect(saved.id).toBe('7');
   });
 
-  it('saves per-user prefs and reconciles them against removed columns', async () => {
-    const [room] = (await listRooms('u1')).filter((item) => item.id === 'room-sales');
-    savePrefs('u1', room.id, {
-      hiddenColumnIds: ['col-done', 'col-gone'],
+  it('updates an existing room with PUT, keeping server column ids and the updatedAt for the conflict check', async () => {
+    api.apiPut.mockResolvedValue({ item: roomApi });
+    api.apiGet.mockResolvedValue({ items: [roomApi] });
+    const [room] = await listRooms();
+    await saveRoom({ ...room, columns: [] });
+    const [path, body] = api.apiPut.mock.calls[0];
+    expect(path).toBe(`${BASE}/rooms/7`);
+    expect(body).toMatchObject({ updatedAt: '2026-11-30T09:00:00', columns: [], defaultView: 'feed' });
+    await saveRoom(room);
+    expect(api.apiPut.mock.calls[1][1].columns).toEqual([
+      { columnId: 11, name: '요청', color: '#ef4444' },
+      { columnId: 12, name: '진행중', color: null },
+    ]);
+  });
+
+  it('lets the server message reach the caller when saving a room is rejected', async () => {
+    api.apiPut.mockRejectedValue(new Error('다른 사용자가 방 설정을 먼저 저장했습니다. 다시 열어 주세요.'));
+    await expect(saveRoom({ ...roomWithId(), id: '7' })).rejects.toThrow('다른 사용자가');
+  });
+
+  it('maps posts with writer, comments, replies, deleted markers and attachments', async () => {
+    api.apiGet.mockResolvedValue({
+      items: [
+        {
+          postId: 1001,
+          roomId: 7,
+          title: '글',
+          body: '<p>본문</p>',
+          columnId: null,
+          writerId: 'kim',
+          writerName: '김민수',
+          writerProfileImage: '/img/kim.png',
+          createdAt: '2026-11-26T09:12:00',
+          attachments: [attachmentApi],
+          comments: [
+            {
+              commentId: 9001,
+              parentCommentId: null,
+              writerId: 'lee',
+              writerName: '이서연',
+              body: '',
+              createdAt: '2026-11-26T09:40:00',
+              deleted: true,
+              attachments: [],
+              replies: [{ commentId: 9002, parentCommentId: 9001, writerId: 'kim', writerName: '김민수', body: '답', createdAt: '2026-11-26T09:50:00', attachments: [attachmentApi], replies: [] }],
+            },
+          ],
+        },
+      ],
+    });
+    const page = await listPosts('7');
+    const [post] = page.items;
+    expect(api.apiGet).toHaveBeenCalledWith(`${BASE}/rooms/7/posts?size=20`);
+    expect(page).toMatchObject({ nextCursor: null, totalCount: 0, columnCounts: [] });
+    expect(post).toMatchObject({ id: '1001', roomId: '7', columnId: null, authorId: 'kim', authorName: '김민수', authorProfileImage: '/img/kim.png' });
+    expect(post.attachments[0]).toEqual({ fileId: '55', name: 'a.pdf', size: 10, type: 'application/pdf', downloadUrl: attachmentApi.downloadUrl });
+    expect(post.comments[0]).toMatchObject({ id: '9001', deleted: true, authorId: 'lee' });
+    expect(post.comments[0].replies[0]).toMatchObject({ id: '9002' });
+    expect(post.comments[0].replies[0].attachments?.[0].fileId).toBe('55');
+  });
+
+  it('locates a comment and fetches one post with its comments and attachments', async () => {
+    api.apiGet.mockResolvedValueOnce({ roomId: 1, postId: 32 });
+    await expect(locateComment('542')).resolves.toEqual({ roomId: '1', postId: '32' });
+    expect(api.apiGet).toHaveBeenLastCalledWith(`${BASE}/comments/542/location`);
+
+    api.apiGet.mockResolvedValueOnce({
+      item: {
+        postId: 32, roomId: 1, title: '글', body: '<p>본문</p>', columnId: 2, writerId: 'kim', writerName: '김민수',
+        createdAt: '2026-11-30T10:00:00', attachments: [attachmentApi],
+        comments: [{ commentId: 542, writerId: 'lee', body: '<p>댓글</p>', createdAt: '2026-11-30T10:05:00', replies: [] }],
+      },
+    });
+    const post = await getPost('32');
+    expect(api.apiGet).toHaveBeenLastCalledWith(`${BASE}/posts/32`);
+    expect(post).toMatchObject({ id: '32', roomId: '1', columnId: '2', authorName: '김민수' });
+    expect(post.attachments[0].fileId).toBe('55');
+    expect(post.comments[0]).toMatchObject({ id: '542', authorId: 'lee' });
+  });
+
+  it('requests a page with size, cursor and column and maps cursor, totals and column counts', async () => {
+    api.apiGet.mockResolvedValue({ items: [], nextCursor: 'abc', totalCount: 45, columnCounts: [{ columnId: 11, totalCount: 7 }] });
+    const page = await listPosts('7', { size: 20, cursor: 'c1', columnId: '11' });
+    expect(api.apiGet).toHaveBeenLastCalledWith(`${BASE}/rooms/7/posts?size=20&cursor=c1&columnId=11`);
+    expect(page).toEqual({ items: [], nextCursor: 'abc', totalCount: 45, columnCounts: [{ columnId: '11', totalCount: 7 }] });
+  });
+
+  it('creates a post, then uploads its files as multipart and returns them on the post', async () => {
+    api.apiPost
+      .mockResolvedValueOnce({ item: { postId: 20, roomId: 7, title: '새 글', body: '본문', columnId: 11, writerId: 'kim', createdAt: '2026-11-30T10:00:00' } });
+    api.apiPostFormData.mockResolvedValue({ items: [attachmentApi] });
+    const file = new File(['hello'], 'a.pdf', { type: 'application/pdf' });
+    const created = await createPost({ roomId: '7', title: ' 새 글 ', body: '본문', columnId: '11', files: [file] });
+    expect(api.apiPost).toHaveBeenCalledWith(`${BASE}/rooms/7/posts`, { title: '새 글', body: '본문', columnId: 11 });
+    const [path, formData] = api.apiPostFormData.mock.calls[0];
+    expect(path).toBe(`${BASE}/posts/20/attachments`);
+    expect((formData as FormData).getAll('files')).toEqual([file]);
+    expect(created.attachments.map((item) => item.fileId)).toEqual(['55']);
+  });
+
+  it('does not call the upload API when there are no files', async () => {
+    api.apiPost.mockResolvedValue({ item: { postId: 20, roomId: 7, title: 't', columnId: null, writerId: 'kim', createdAt: 'x' } });
+    await createPost({ roomId: '7', title: 't', body: '', columnId: null, files: [] });
+    expect(api.apiPostFormData).not.toHaveBeenCalled();
+  });
+
+  it('tells the user the post was saved when only the attachment upload fails', async () => {
+    api.apiPost.mockResolvedValue({ item: { postId: 20, roomId: 7, title: 't', columnId: null, writerId: 'kim', createdAt: 'x' } });
+    api.apiPostFormData.mockRejectedValue(new Error('용량 초과'));
+    await expect(
+      createPost({ roomId: '7', title: 't', body: '', columnId: null, files: [new File(['x'], 'big.bin')] }),
+    ).rejects.toThrow('글은 저장했지만 첨부 파일을 올리지 못했습니다. 용량 초과');
+  });
+
+  it('updates a post, deletes removed attachments and uploads new ones', async () => {
+    api.apiPut.mockResolvedValue({ item: { postId: 20, roomId: 7, title: '수정', columnId: 12, writerId: 'kim', createdAt: 'x', attachments: [attachmentApi, { ...attachmentApi, fileId: 56 }] } });
+    api.apiPostFormData.mockResolvedValue({ items: [{ ...attachmentApi, fileId: 57 }] });
+    const updated = await updatePost('20', {
+      title: ' 수정 ',
+      body: '<p>수정</p>',
+      columnId: '12',
+      files: [new File(['n'], 'new.txt')],
+      removedAttachmentIds: ['56'],
+    });
+    expect(api.apiPut).toHaveBeenCalledWith(`${BASE}/posts/20`, { title: '수정', body: '<p>수정</p>', columnId: 12 });
+    expect(api.apiDelete).toHaveBeenCalledWith(`${BASE}/posts/20/attachments/56`);
+    expect(updated.attachments.map((item) => item.fileId)).toEqual(['55', '57']);
+  });
+
+  it('moves a card with the column endpoint', async () => {
+    api.apiPut.mockResolvedValue({ item: { postId: 20, roomId: 7, title: 't', columnId: 12, writerId: 'kim', createdAt: 'x' } });
+    const moved = await movePost('20', '12');
+    expect(api.apiPut).toHaveBeenCalledWith(`${BASE}/posts/20/column`, { columnId: 12 });
+    expect(moved.columnId).toBe('12');
+  });
+
+  it('adds a comment or reply and uploads the comment attachments to the comment', async () => {
+    api.apiPost.mockResolvedValue({ item: { commentId: 31, parentCommentId: 30, writerId: 'kim', body: '답글', createdAt: 'x', replies: [] } });
+    api.apiPostFormData.mockResolvedValue({ items: [attachmentApi] });
+    const created = await addComment('20', '30', ' 답글 ', [new File(['x'], 'a.pdf')]);
+    expect(api.apiPost).toHaveBeenCalledWith(`${BASE}/posts/20/comments`, { parentCommentId: 30, body: '답글', hasAttachments: true, mentionedUserIds: [], mentionAll: false });
+    expect(api.apiPostFormData.mock.calls[0][0]).toBe(`${BASE}/posts/20/comments/31/attachments`);
+    expect(created.attachments?.[0].fileId).toBe('55');
+    await addComment('20', null, '최상위');
+    expect(api.apiPost).toHaveBeenLastCalledWith(`${BASE}/posts/20/comments`, { parentCommentId: null, body: '최상위', hasAttachments: false, mentionedUserIds: [], mentionAll: false });
+  });
+
+  it('edits and deletes a comment through the post comment endpoints', async () => {
+    api.apiPut.mockResolvedValue({ item: { commentId: 31, writerId: 'kim', body: '수정본', createdAt: 'x', replies: [] } });
+    const updated = await updateComment('20', '31', '<p>수정본</p>');
+    expect(api.apiPut).toHaveBeenCalledWith(`${BASE}/posts/20/comments/31`, { body: '<p>수정본</p>' });
+    expect(updated.body).toBe('수정본');
+    await deleteComment('20', '31');
+    expect(api.apiDelete).toHaveBeenCalledWith(`${BASE}/posts/20/comments/31`);
+  });
+
+  it('downloads and previews an attachment through its authenticated download url', async () => {
+    const attachment = { fileId: '55', name: 'a.pdf', size: 10, type: 'application/pdf', downloadUrl: attachmentApi.downloadUrl };
+    await downloadAttachment(attachment);
+    expect(api.apiDownload).toHaveBeenCalledWith(attachmentApi.downloadUrl, 'a.pdf');
+    api.apiGetBlob.mockResolvedValue(new Blob(['x']));
+    await fetchAttachmentBlob(attachment);
+    expect(api.apiGetBlob).toHaveBeenCalledWith(attachmentApi.downloadUrl);
+  });
+
+  it('uses the profile employee id as the default admin member only when it is a user id', async () => {
+    api.apiGet.mockResolvedValue({ userId: 'kim', employeeId: 42, name: '김민수' });
+    await expect(fetchCurrentMember()).resolves.toEqual({ kind: 'user', userId: '42', name: '김민수' });
+    expect(api.apiGet).toHaveBeenLastCalledWith('/api/v1/users/me/profile');
+    api.apiGet.mockResolvedValue({ userId: 'kim', employeeId: '', name: '김민수' });
+    await expect(fetchCurrentMember()).resolves.toBeNull();
+  });
+
+  it('keeps no workspace data in localStorage; only per-login-user view prefs are stored', async () => {
+    api.apiGet.mockResolvedValue({ items: [roomApi] });
+    const [room] = await listRooms();
+    savePrefs('kim', room.id, {
+      hiddenColumnIds: ['12', 'gone'],
       collapsedColumnIds: [],
-      columnOrder: ['col-done', 'col-gone', 'col-request', 'col-doing'],
+      columnOrder: ['12', 'gone', '11'],
       columnColors: {},
       onlyMine: true,
       keyword: '',
     });
-    const mine = loadPrefs('u1', room);
-    expect(mine.hiddenColumnIds).toEqual(['col-done']);
-    expect(mine.columnOrder).toEqual(['col-done', 'col-request', 'col-doing']);
-    expect(loadPrefs('u2', room).onlyMine).toBe(false);
+    expect(Object.keys(localStorage)).toEqual(['s-erp:workspace:kim:prefs:7']);
+    const mine = loadPrefs('kim', room);
+    expect(mine.hiddenColumnIds).toEqual(['12']);
+    expect(mine.columnOrder).toEqual(['12', '11']);
+    expect(loadPrefs('lee', room).onlyMine).toBe(false);
+  });
+
+  it('ignores malformed personal colors when loading prefs', async () => {
+    api.apiGet.mockResolvedValue({ items: [roomApi] });
+    const [room] = await listRooms();
+    localStorage.setItem(
+      's-erp:workspace:kim:prefs:7',
+      JSON.stringify({ columnColors: { 12: '#3b82f6', 11: 'javascript:alert(1)', gone: '#ef4444' } }),
+    );
+    expect(loadPrefs('kim', room).columnColors).toEqual({ 12: '#3b82f6' });
+  });
+});
+
+function roomWithId(): WorkspaceRoom {
+  return { id: 'x', name: '방', defaultView: 'feed', columns: [], groups: [] };
+}
+
+describe('workspace service mentions', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('loads the mentionable user ids of a room as numbers', async () => {
+    api.apiGet.mockResolvedValue({ resultList: [8, '9', 'x', -1] });
+    await expect(listMentionUserIds('7')).resolves.toEqual([8, 9]);
+    expect(api.apiGet).toHaveBeenCalledWith(`${BASE}/rooms/7/mention-users`);
+  });
+
+  it('loads mention candidates from the employee option API and drops rows without a numeric id', async () => {
+    api.apiGet.mockResolvedValue({ resultList: [{ userId: '8', userNm: '이서연', departmentNm: '영업' }, { userId: 'x', userNm: '무효' }] });
+    await expect(listMentionCandidates()).resolves.toEqual([{ userId: 8, name: '이서연', departmentName: '영업' }]);
+    expect(api.apiGet).toHaveBeenCalledWith('/api/v1/co/workflow/forms/users');
+  });
+
+  it('sends the mentioned user ids and the mention-all flag with a comment', async () => {
+    api.apiPost.mockResolvedValue({ item: { commentId: 31, writerId: 'kim', body: 'x', createdAt: 'x', replies: [] } });
+    await addComment('20', null, '<p>@a</p>', [], [8, 9], true);
+    expect(api.apiPost).toHaveBeenCalledWith(`${BASE}/posts/20/comments`, {
+      parentCommentId: null,
+      body: '<p>@a</p>',
+      hasAttachments: false,
+      mentionedUserIds: [8, 9],
+      mentionAll: true,
+    });
   });
 });

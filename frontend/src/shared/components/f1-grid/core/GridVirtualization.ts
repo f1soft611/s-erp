@@ -1,5 +1,13 @@
-export const DEFAULT_GRID_ROW_OVERSCAN = 4;
-export const DEFAULT_GRID_COLUMN_OVERSCAN = 2;
+export const DEFAULT_GRID_ROW_OVERSCAN = 10;
+export const DEFAULT_GRID_COLUMN_OVERSCAN = 3;
+export const MAX_GRID_ROW_OVERSCAN = 60;
+
+export function normalizeGridRowOverscan(overscan: number | undefined): number {
+  if (overscan === undefined || !Number.isFinite(overscan)) {
+    return DEFAULT_GRID_ROW_OVERSCAN;
+  }
+  return Math.max(2, Math.min(MAX_GRID_ROW_OVERSCAN, Math.floor(overscan)));
+}
 
 export type GridViewportMetrics = {
   scrollTop: number;
@@ -31,21 +39,31 @@ export function getVirtualRowWindow({
 }): GridRowWindow {
   const normalizedRowCount = Math.max(0, Math.floor(rowCount));
   const normalizedRowHeight = Math.max(1, rowHeight);
-  const normalizedOverscan = Math.max(
-    2,
-    Math.min(DEFAULT_GRID_ROW_OVERSCAN, Math.max(0, Math.floor(overscan))),
-  );
+  const normalizedOverscan = normalizeGridRowOverscan(overscan);
   const normalizedScrollTop = Math.max(0, scrollTop);
   const normalizedViewportHeight = Math.max(0, viewportHeight);
+  // 창 시작/끝을 overscan 단위로 정렬한다. 시작 인덱스가 행마다 바뀌면 모든 행의
+  // renderIndex(grid row)가 달라져 memo된 행·셀이 전부 다시 렌더되므로,
+  // 시작 인덱스는 overscan 행 스크롤마다 한 번만 바뀌게 한다.
   const startIndex = Math.max(
     0,
-    Math.floor(normalizedScrollTop / normalizedRowHeight) - normalizedOverscan,
+    Math.floor(
+      Math.max(
+        0,
+        Math.floor(normalizedScrollTop / normalizedRowHeight) -
+          normalizedOverscan,
+      ) / normalizedOverscan,
+    ) * normalizedOverscan,
   );
   const endIndex = Math.min(
     normalizedRowCount,
     Math.ceil(
-      (normalizedScrollTop + normalizedViewportHeight) / normalizedRowHeight,
-    ) + normalizedOverscan,
+      (Math.ceil(
+        (normalizedScrollTop + normalizedViewportHeight) / normalizedRowHeight,
+      ) +
+        normalizedOverscan) /
+        normalizedOverscan,
+    ) * normalizedOverscan,
   );
 
   return {
@@ -55,6 +73,40 @@ export function getVirtualRowWindow({
     bottomPadding:
       Math.max(0, normalizedRowCount - endIndex) * normalizedRowHeight,
   };
+}
+
+/**
+ * 고정 행 높이 모드에서 현재 렌더된 행 범위가 뷰포트를 충분히 덮고 있으면
+ * 세로 스크롤 위치만으로 React 상태를 갱신하지 않도록 판단한다.
+ * 버퍼를 끝까지 소진하기 전(overscan 절반 지점)에 미리 갱신해 빈 영역을 막는다.
+ */
+export function isRowWindowStillCovering({
+  renderedStartIndex,
+  renderedEndIndex,
+  rowCount,
+  rowHeight,
+  scrollTop,
+  viewportHeight,
+  overscan,
+}: {
+  renderedStartIndex: number;
+  renderedEndIndex: number;
+  rowCount: number;
+  rowHeight: number;
+  scrollTop: number;
+  viewportHeight: number;
+  overscan: number;
+}): boolean {
+  const height = Math.max(1, rowHeight);
+  const margin = Math.max(1, Math.floor(normalizeGridRowOverscan(overscan) / 2));
+  const top = Math.max(0, scrollTop);
+  const firstVisible = Math.floor(top / height);
+  const lastVisible = Math.ceil((top + viewportHeight) / height);
+  const coversTop =
+    renderedStartIndex === 0 || firstVisible - margin >= renderedStartIndex;
+  const coversBottom =
+    renderedEndIndex >= rowCount || lastVisible + margin <= renderedEndIndex;
+  return coversTop && coversBottom;
 }
 
 export function getVirtualColumnIndexes({

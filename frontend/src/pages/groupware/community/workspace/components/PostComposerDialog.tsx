@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react';
 import AttachFileOutlined from '@mui/icons-material/AttachFileOutlined';
 import type { Editor } from '@tiptap/react';
-import { Alert, Box, Button, IconButton, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, IconButton, Stack, TextField } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { AttachmentList } from '../../../../../shared/components/feed/AttachmentList';
 import { RichTextEditor, RichTextEditorToolbar } from '../../../../../shared/components/rich-text-editor/RichTextEditor';
 import { richTextEditorIconButtonSx } from '../../../../../shared/components/rich-text-editor/richTextEditorToolbarStyles';
 import { useCommonConfirmDialog } from '../../../../../shared/hooks/useCommonConfirmDialog';
-import { fileToAttachment } from '../data/workspaceFiles';
 import type { NewPostInput } from '../hooks/useWorkspacePosts';
 import type { WorkspaceAttachment, WorkspacePost, WorkspaceRoom } from '../types/workspace.types';
 
@@ -103,9 +102,10 @@ export function PostComposerDialog({ open, room, post = null, onClose, onSubmit 
     setSaving(true);
     setError(null);
     try {
-      const attachments = await Promise.all(files.map(fileToAttachment));
       const body = editor && !editor.isEmpty ? editor.getHTML() : '';
-      await onSubmit({ title: title.trim(), body, columnId, attachments: [...keptAttachments, ...attachments] });
+      const keptIds = new Set(keptAttachments.map((attachment) => attachment.fileId));
+      const removedAttachmentIds = (post?.attachments ?? []).filter((attachment) => !keptIds.has(attachment.fileId)).map((attachment) => attachment.fileId);
+      await onSubmit({ title: title.trim(), body, columnId, files, removedAttachmentIds });
       onClose();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '글을 등록하지 못했습니다.');
@@ -285,9 +285,6 @@ export function PostComposerDialog({ open, room, post = null, onClose, onSubmit 
                   }
                 }}
               />
-              <Typography variant="caption" color="text.secondary">
-                백엔드 연동 전에는 1MB 이하 파일만 보관되어 내려받을 수 있습니다. 더 큰 파일은 이름과 크기만 기록됩니다.
-              </Typography>
             </Stack>
           ) : null}
         </Box>

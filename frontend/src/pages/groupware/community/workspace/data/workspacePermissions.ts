@@ -1,18 +1,8 @@
-import type { WorkspaceLevel, WorkspaceRoom } from '../types/workspace.types';
+import type { WorkspaceLevel } from '../types/workspace.types';
 
 const LEVEL_RANK: Record<WorkspaceLevel, number> = { read: 1, write: 2, admin: 3 };
 
-export function resolveLevel(room: WorkspaceRoom, userId: string): WorkspaceLevel | null {
-  let best: WorkspaceLevel | null = null;
-  room.groups.forEach((group) => {
-    const isMember = group.members.some((member) => member.kind === 'user' && member.userId === userId);
-    if (isMember && (best === null || LEVEL_RANK[group.level] > LEVEL_RANK[best])) {
-      best = group.level;
-    }
-  });
-  return best;
-}
-
-export function can(level: WorkspaceLevel | null, need: WorkspaceLevel): boolean {
-  return level !== null && LEVEL_RANK[level] >= LEVEL_RANK[need];
+/** 방 권한 수준은 서버가 판정해 `room.myLevel`로 준다. 여기서는 필요한 수준 이상인지만 비교한다. */
+export function can(level: WorkspaceLevel | null | undefined, need: WorkspaceLevel): boolean {
+  return level != null && LEVEL_RANK[level] >= LEVEL_RANK[need];
 }

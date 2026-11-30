@@ -17,7 +17,7 @@
                n.event_type AS eventType,
                n.source_type AS sourceType,
                n.source_id AS sourceId,
-               c.owner_id AS targetId,
+               COALESCE(c.owner_id, wp.room_id) AS targetId,
                n.title,
                n.summary,
                n.created_at AS createdAt,
@@ -28,6 +28,14 @@
          AND c.tenant_id = n.tenant_id
          AND c.comment_id = n.source_id
          AND c.owner_type = 'APPROVAL'
+        LEFT JOIN public.tb_common_comment wc
+          ON n.source_type = 'WORKSPACE_COMMENT'
+         AND wc.tenant_id = n.tenant_id
+         AND wc.comment_id = n.source_id
+         AND wc.owner_type = 'WORKSPACE'
+        LEFT JOIN public.tb_groupware_workspace_post wp
+          ON wp.tenant_id = wc.tenant_id
+         AND wp.post_id = wc.owner_id
         WHERE n.tenant_id = #{tenantId}
           AND n.recipient_user_id = #{userId}
           AND n.archived_at IS NULL
@@ -50,7 +58,7 @@
                n.event_type AS eventType,
                n.source_type AS sourceType,
                n.source_id AS sourceId,
-               c.owner_id AS targetId,
+               COALESCE(c.owner_id, wp.room_id) AS targetId,
                n.title,
                n.summary,
                n.created_at AS createdAt,
@@ -61,6 +69,14 @@
          AND c.tenant_id = n.tenant_id
          AND c.comment_id = n.source_id
          AND c.owner_type = 'APPROVAL'
+        LEFT JOIN public.tb_common_comment wc
+          ON n.source_type = 'WORKSPACE_COMMENT'
+         AND wc.tenant_id = n.tenant_id
+         AND wc.comment_id = n.source_id
+         AND wc.owner_type = 'WORKSPACE'
+        LEFT JOIN public.tb_groupware_workspace_post wp
+          ON wp.tenant_id = wc.tenant_id
+         AND wp.post_id = wc.owner_id
         WHERE n.tenant_id = #{tenantId}
           AND n.recipient_user_id = #{userId}
           AND n.notification_id = #{notificationId}
