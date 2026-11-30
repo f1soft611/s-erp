@@ -23,7 +23,7 @@ function walkFiles(dir, extensions, out) {
 
 // 저장소 루트에서 frontend/src(ts, tsx)와 backend/src/main/java(java)를 읽는다.
 // frontend 파일의 path 는 `src/...`(frontend 기준), repoPath 는 저장소 루트 기준이다.
-export function collectFiles(repoRoot) {
+export function collectFiles(repoRoot, scannable = null) {
   const toRel = (base, full) => full.slice(base.length).replace(/\\/g, '/').replace(/^\/+/, '');
   const files = [];
   const frontend = join(repoRoot, 'frontend');
@@ -51,7 +51,19 @@ export function collectFiles(repoRoot) {
       files.push({ ...parseSource(path, readFileSync(full, 'utf8')), repoPath: path });
     }
   }
-  return files;
+  // scannable 이 주어지면 그 집합에 없는 파일(.gitignore 로 무시되는 로컬 전용 파일 등)은 검사하지 않는다.
+  return scannable ? files.filter((f) => scannable.has(f.repoPath)) : files;
+}
+
+// 검사 대상 경로: git 이 추적하거나 아직 추적 전이지만 무시되지 않은 파일. git 저장소가 아니면 null(필터 없음).
+// .gitignore 대상 파일(application-dev.properties 등)은 CI 체크아웃에 없으므로 로컬 결과와 CI 결과가 같도록 제외한다.
+export function listScannablePaths(repoRoot) {
+  try {
+    const out = execFileSync('git', ['-c', 'core.quotepath=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
+    return new Set(out.split('\0').filter(Boolean));
+  } catch {
+    return null;
+  }
 }
 
 // git 이 추적하는 모든 경로(경로 규칙 입력). git 저장소가 아니거나 git 이 없으면 빈 목록.
@@ -225,7 +237,7 @@ async function main(argv) {
   const catalog = readJson(join(SCRIPT_DIR, 'catalog.json'));
   const rules = await loadRules(join(SCRIPT_DIR, 'rules'));
   const trackedPaths = listTrackedPaths(root).map((path) => ({ path, repoPath: path, text: '', ast: null, code: null, pathOnly: true }));
-  const sourceFiles = collectFiles(root);
+  const sourceFiles = collectFiles(root, listScannablePaths(root));
   const files = [...sourceFiles, ...trackedPaths];
   const baselinePath = argValue(argv, '--baseline') ?? join(SCRIPT_DIR, 'baseline.json');
 
