@@ -44,6 +44,10 @@ const notificationTypeIndicators: Record<NotificationEventType, { label: string;
     label: '문서 멘션',
     icon: <DescriptionOutlined fontSize="small" />,
   },
+  WORKSPACE_COMMENT_MENTION: {
+    label: '협업공간 멘션',
+    icon: <DescriptionOutlined fontSize="small" />,
+  },
   APPROVAL_WORKFLOW: {
     label: '전자결재',
     icon: <DescriptionOutlined fontSize="small" />,
@@ -271,6 +275,7 @@ export function NotificationInboxPage() {
               options={[
                 { value: 'ALL', label: '전체 유형' },
                 { value: 'APPROVAL_COMMENT_MENTION', label: '문서 멘션' },
+                { value: 'WORKSPACE_COMMENT_MENTION', label: '협업공간 멘션' },
                 { value: 'APPROVAL_WORKFLOW', label: '전자결재' },
                 { value: 'DIRECT_MESSAGE_RECEIVED', label: '새 쪽지' },
               ]}

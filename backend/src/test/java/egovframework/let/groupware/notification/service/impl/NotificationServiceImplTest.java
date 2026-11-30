@@ -45,6 +45,16 @@ class NotificationServiceImplTest {
 
 
     @Test
+    void acceptsWorkspaceCommentMentionEvent() throws Exception {
+        when(notificationDAO.insertNotification(anyMap())).thenReturn(1);
+        when(notificationDAO.selectNotificationId(anyMap())).thenReturn(80L);
+
+        service.createEvent(4L, 19L, "WORKSPACE_COMMENT_MENTION", "WORKSPACE_COMMENT", 91L, "Title", "Summary");
+
+        verify(pushDeliveryService).enqueue(80L);
+    }
+
+    @Test
     void insertsOneOutboxForNewNotificationUsingItsUniqueTupleInOrder() throws Exception {
         when(notificationDAO.insertNotification(anyMap())).thenReturn(1);
         when(notificationDAO.selectNotificationId(anyMap())).thenReturn(73L);

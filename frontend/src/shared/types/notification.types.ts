@@ -1,10 +1,12 @@
 export type NotificationEventType =
   | 'APPROVAL_COMMENT_MENTION'
+  | 'WORKSPACE_COMMENT_MENTION'
   | 'APPROVAL_WORKFLOW'
   | 'DIRECT_MESSAGE_RECEIVED';
 
 export type NotificationSourceType =
   | 'APPROVAL_COMMENT'
+  | 'WORKSPACE_COMMENT'
   | 'APPROVAL_STATUS_EVENT'
   | 'DIRECT_MESSAGE';
 

@@ -67,6 +67,7 @@ describe('NotificationInboxPage', () => {
     ['DIRECT_MESSAGE_RECEIVED', 'DIRECT_MESSAGE', null, '/groupware/messages?messageId=82'],
     ['APPROVAL_COMMENT_MENTION', 'APPROVAL_COMMENT', 29, '/groupware/doc/write?approvalId=29'],
     ['APPROVAL_WORKFLOW', 'APPROVAL_STATUS_EVENT', 42, '/groupware/doc/write?approvalId=42'],
+    ['WORKSPACE_COMMENT_MENTION', 'WORKSPACE_COMMENT', 3, '/groupware/community/workspace?roomId=3'],
   ])('opens the authorized %s detail after a push click', async (eventType, sourceType, targetId, path) => {
     mocks.markNotificationRead.mockResolvedValue({
       notificationId: 14, eventType, sourceType, sourceId: 82, targetId,
