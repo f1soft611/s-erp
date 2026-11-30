@@ -23,6 +23,7 @@ function normalizeCompanyInfo(source: ApiRow): CompanyInfo {
     telephoneNo: toText(source.telephoneNo),
     facsimileNo: toText(source.facsimileNo),
     stampImage: toText(source.stampImage),
+    ...(toText(source.headquartersCustomerName) ? { headquartersCustomerName: toText(source.headquartersCustomerName) } : {}),
   };
 }
 

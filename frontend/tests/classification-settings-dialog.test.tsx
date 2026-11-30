@@ -36,6 +36,17 @@ beforeEach(() => {
 });
 
 describe('classification F1Tree settings', () => {
+  it('locks the name and use flag of system partner classifications but keeps the sort order editable', async () => {
+    service.fetchClassifications.mockResolvedValue([{ ...root, name: '본사', systemCode: 'HQ' }, { ...child, parentId: 1 }]);
+    show({ kind: 'partner' });
+    await screen.findByText('본사', { exact: true });
+    expect(screen.getByText(/시스템 분류\(본사·지사·매입처·매출처·매입\/매출\)는 이름과 사용여부를 바꿀 수 없고/)).toBeInTheDocument();
+    fireEvent.doubleClick(within(rowElement(1)).getAllByRole('gridcell')[0]);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    fireEvent.doubleClick(within(rowElement(2)).getAllByRole('gridcell')[0]);
+    expect(screen.getByRole('textbox')).toBeInTheDocument();
+  });
+
   it.each(['item', 'partner'] as const)('persists the %s layout separately', async (kind) => {
     const key = `classification-settings-${kind}-v1`;
     localStorage.removeItem(key);

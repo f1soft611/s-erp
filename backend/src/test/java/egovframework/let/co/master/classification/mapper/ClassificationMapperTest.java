@@ -76,6 +76,19 @@ class ClassificationMapperTest {
                 .containsExactly("name", "sortSeq", "useAt", "actorId", "tenantId", "id");
     }
 
+    @org.junit.jupiter.api.Test
+    void partnerSystemCodeLockIsTenantScopedAndNotCached() {
+        MappedStatement statement = configuration.getMappedStatement("ClassificationDAO.Partner_selectBySystemCodeForUpdate");
+        BoundSql bound = statement.getBoundSql(Collections.emptyMap());
+        assertThat(sql(bound)).contains("FROM tb_cls_partner", "tenant_id = ?", "system_code = ?").endsWith("FOR UPDATE");
+        assertThat(bound.getParameterMappings()).extracting(parameter -> parameter.getProperty())
+                .containsExactly("tenantId", "systemCode");
+        assertThat(statement.isUseCache()).isFalse();
+        assertThat(statement.isFlushCacheRequired()).isTrue();
+        assertThat(sql(statement(ClassificationKind.ITEM, "selectList").getBoundSql(Collections.emptyMap())))
+                .contains("CAST(NULL AS VARCHAR) AS system_code");
+    }
+
     private MappedStatement statement(ClassificationKind kind, String operation) {
         return configuration.getMappedStatement("ClassificationDAO." + kind.getStatementPrefix() + "_" + operation);
     }

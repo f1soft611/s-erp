@@ -31,6 +31,18 @@ public class CustomerInfoSearchCondition implements Serializable {
     @Schema(description = "종목 부분 검색어")
     private String businessItem1;
 
+    @Schema(description = "분류1 ID 일치 검색")
+    private Long businessKind1;
+
+    @Schema(description = "분류2 ID 일치 검색")
+    private Long businessKind2;
+
+    @Schema(description = "국가 공통코드 일치 검색")
+    private String countryCode;
+
+    @Schema(description = "영업담당자 사원명 부분 검색어")
+    private String salesManagerName;
+
     @Schema(description = "사용 여부. 미입력 시 사용/미사용 모두 조회", allowableValues = { "Y", "N" }, example = "Y")
     private String useAt;
 }

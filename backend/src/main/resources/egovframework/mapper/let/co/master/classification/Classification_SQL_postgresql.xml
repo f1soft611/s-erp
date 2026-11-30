@@ -8,15 +8,16 @@
         <result property="parentId" column="parent_id"/>
         <result property="sortSeq" column="sort_seq"/>
         <result property="useAt" column="use_at"/>
+        <result property="systemCode" column="system_code"/>
     </resultMap>
 
     <sql id="itemColumns">
         item_cls_id AS id, item_cls_nm AS name, item_cls_lvl AS level,
-        upper_item_cls_id AS parent_id, sort_seq, use_at
+        upper_item_cls_id AS parent_id, sort_seq, use_at, CAST(NULL AS VARCHAR) AS system_code
     </sql>
     <sql id="partnerColumns">
         partner_cls_id AS id, partner_cls_nm AS name, partner_cls_lvl AS level,
-        upper_partner_cls_id AS parent_id, sort_seq, use_at
+        upper_partner_cls_id AS parent_id, sort_seq, use_at, system_code
     </sql>
 
     <select id="Item_selectList" parameterType="map" resultMap="classificationMap">
@@ -46,6 +47,12 @@
     <select id="Partner_selectForUpdate" parameterType="map" resultMap="classificationMap" flushCache="true" useCache="false">
         SELECT <include refid="partnerColumns"/> FROM tb_cls_partner
         WHERE tenant_id = #{tenantId} AND partner_cls_id = #{id}
+        FOR UPDATE
+    </select>
+
+    <select id="Partner_selectBySystemCodeForUpdate" parameterType="map" resultMap="classificationMap" flushCache="true" useCache="false">
+        SELECT <include refid="partnerColumns"/> FROM tb_cls_partner
+        WHERE tenant_id = #{tenantId} AND system_code = #{systemCode}
         FOR UPDATE
     </select>
 

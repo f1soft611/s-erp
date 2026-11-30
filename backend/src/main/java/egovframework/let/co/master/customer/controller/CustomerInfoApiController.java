@@ -68,6 +68,10 @@ public class CustomerInfoApiController {
             @RequestParam(required = false) String juridNo,
             @RequestParam(required = false) String businessStatus1,
             @RequestParam(required = false) String businessItem1,
+            @RequestParam(required = false) Long businessKind1,
+            @RequestParam(required = false) Long businessKind2,
+            @RequestParam(required = false) String countryCode,
+            @RequestParam(required = false) String salesManagerName,
             @RequestParam(required = false) String useAt,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         CustomerInfoSearchCondition condition = new CustomerInfoSearchCondition();
@@ -77,11 +81,16 @@ public class CustomerInfoApiController {
         condition.setJuridNo(juridNo);
         condition.setBusinessStatus1(businessStatus1);
         condition.setBusinessItem1(businessItem1);
+        condition.setBusinessKind1(businessKind1);
+        condition.setBusinessKind2(businessKind2);
+        condition.setCountryCode(countryCode);
+        condition.setSalesManagerName(salesManagerName);
         condition.setUseAt(useAt);
         Map<String, Object> resultMap = new HashMap<>();
         if (hasSearchValue(keyword) || hasSearchValue(presidentName) || hasSearchValue(businessNo)
                 || hasSearchValue(juridNo) || hasSearchValue(businessStatus1)
-                || hasSearchValue(businessItem1) || hasSearchValue(useAt)) {
+                || hasSearchValue(businessItem1) || businessKind1 != null || businessKind2 != null
+                || hasSearchValue(countryCode) || hasSearchValue(salesManagerName) || hasSearchValue(useAt)) {
             resultMap.put("resultList", customerInfoService.listCustomers(user.getTenantId(), condition));
         } else {
             resultMap.put("resultList", customerInfoService.listCustomers(user.getTenantId()));

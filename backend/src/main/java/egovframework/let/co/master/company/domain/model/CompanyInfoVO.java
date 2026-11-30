@@ -42,4 +42,7 @@ public class CompanyInfoVO implements Serializable {
 
     @Schema(description = "회사 직인 이미지 데이터 URL")
     private String stampImage;
+
+    @Schema(description = "연동 중인 본사 거래처명. 조회 응답에만 채워지며 저장 요청에서는 무시된다. 본사 거래처가 없으면 null")
+    private String headquartersCustomerName;
 }

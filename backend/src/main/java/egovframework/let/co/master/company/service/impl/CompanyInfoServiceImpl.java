@@ -20,14 +20,17 @@ import org.springframework.web.server.ResponseStatusException;
 import egovframework.let.co.master.company.domain.model.CompanyInfoVO;
 import egovframework.let.co.master.company.domain.repository.CompanyInfoDAO;
 import egovframework.let.co.master.company.service.CompanyInfoService;
+import egovframework.let.co.master.customer.service.HeadquartersCompanySyncService;
 
 @Service("companyInfoService")
 public class CompanyInfoServiceImpl extends EgovAbstractServiceImpl implements CompanyInfoService {
 
     private final CompanyInfoDAO companyInfoDAO;
+    private final HeadquartersCompanySyncService headquarters;
 
-    public CompanyInfoServiceImpl(CompanyInfoDAO companyInfoDAO) {
+    public CompanyInfoServiceImpl(CompanyInfoDAO companyInfoDAO, HeadquartersCompanySyncService headquarters) {
         this.companyInfoDAO = companyInfoDAO;
+        this.headquarters = headquarters;
     }
 
     @Override
@@ -37,14 +40,17 @@ public class CompanyInfoServiceImpl extends EgovAbstractServiceImpl implements C
         if (companyInfo == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "회사정보를 찾을 수 없습니다.");
         }
+        companyInfo.setHeadquartersCustomerName(headquarters.findHeadquartersCustomerName(tenantId));
         return companyInfo;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public CompanyInfoVO updateCompanyInfo(Long tenantId, CompanyInfoVO payload) throws Exception {
+    public CompanyInfoVO updateCompanyInfo(Long tenantId, Long currentUserId, CompanyInfoVO payload) throws Exception {
         validateTenantId(tenantId);
         validatePayload(payload);
+        Long headquartersId = headquarters.lockHeadquartersClassification(tenantId);
+        headquarters.pullFromCompany(tenantId, currentUserId, headquartersId, payload);
 
         Map<String, Object> params = new HashMap<String, Object>();
         params.put("tenantId", tenantId);

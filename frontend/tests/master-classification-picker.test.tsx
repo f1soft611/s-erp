@@ -58,7 +58,7 @@ async function openPicker(kind: 'item' | 'partner', field: string) {
   fireEvent.doubleClick(within(row).getAllByRole('gridcell')[index]);
   fireEvent.click(screen.getByRole('button', { name: '코드 선택' }));
   return screen.findByRole('dialog', { name: kind === 'item' ? '품목분류 선택'
-    : field === 'businessKind1' ? '거래처 대분류 선택' : '거래처 소분류 선택' });
+    : field === 'businessKind1' ? '거래처 분류1 선택' : '거래처 분류2 선택' });
 }
 async function choose(id: number) {
   const tree = await screen.findByRole('grid', { name: '분류 선택 트리' });
