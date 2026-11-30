@@ -75,7 +75,7 @@
 - 상태는 `shared/hooks/useInitialLoadState.ts`로 관리합니다. 조회 시작 `start()`, 성공 `succeed()`, 실패 `fail(cause)`를 호출하고, 기존 화면 내 오류 메시지를 유지해야 하는 화면은 `useInitialLoadState({ networkOnly: true })`로 서버 연결 실패만 페이지 오류 화면으로 처리합니다. 오류 종류는 `toPageLoadError(cause)`로 구분하며, 모든 실패를 `'server'`로 고정하지 않습니다.
 - 소수점 정책을 쓰는 화면은 `usePolicyDecimalStatus()`의 `network`를 `PageLoadBoundary`의 `error`(`'network'`)에 연결하고, 다시 시도에서 `resetGridDecimalPolicyCache()`를 호출합니다. `SalesDecimalPolicyError`에는 `network`를 넘겨 중복 표시를 막습니다.
 - 페이지 오류 화면이 표시될 때는 다른 메시지(오류·성공 알림, 검색 결과 건수, 입력 검증 메시지)가 함께 보이면 안 됩니다. `PageMessageArea`, `Alert`, `SearchResultMessage` 등 모든 메시지 영역을 `PageLoadBoundary` 내부에 둡니다. 오류 화면이 보이는 동안 메시지 영역은 함께 렌더링되지 않습니다.
-- 페이지 오류 화면은 **첫 조회에만** 씁니다. 한 번 조회된 뒤의 조회 실패(서버 연결 실패 포함)는 보던 데이터를 유지한 채 **상단 메시지 영역**에 표시합니다. 이를 위해 조회 실패 시 `fail(cause)`와 함께 메시지를 **항상** 저장합니다(`setError(...)`). `isApiNetworkError(cause)`라는 이유로 메시지 저장을 건너뛰지 않습니다. 조회 시작 시 이전 메시지를 지워, 다시 불러오기에 성공한 뒤 이전 연결 실패 문구가 남지 않게 합니다. 이후 실패 메시지에 별도 다시 시도 버튼은 추가하지 않습니다(2026-11-30 확정).
+- 페이지 오류 화면은 **첫 조회에만** 씁니다. 한 번 조회된 뒤의 조회 실패(서버 연결 실패 포함)는 보던 데이터를 유지한 채 **상단 메시지 영역**에 표시합니다. 이를 위해 조회 실패 시 `fail(cause)`와 함께 메시지를 **항상** 저장합니다(`setError(...)`). `isApiNetworkError(cause)`라는 이유로 메시지 저장을 건너뛰지 않습니다. 조회 시작 시 이전 메시지를 지워, 다시 불러오기에 성공한 뒤 이전 연결 실패 문구가 남지 않게 합니다. 이후 실패 메시지에 별도 다시 시도 버튼은 추가하지 않습니다(2026-11-30 확정). CI 규칙 `UX-001`(`npm run ci:rules`)가 건너뛰는 분기를 검사합니다.
 
 | 상황 | 표시 |
 | --- | --- |
@@ -210,6 +210,7 @@ npm run test
 - `npm run dev`: Vite 개발 서버 실행
 - `npm run build`: TypeScript + Vite 빌드
 - `npm run test`: Vitest 단일 실행
+- `npm run ci:rules`: 공통 개발 규칙 검사(CI `frontend-rules`와 동일). 규칙 ID 목록·예외·확장 방법은 [docs/ci/ci-rules.md](../docs/ci/ci-rules.md)를 따릅니다. 새 규칙 예외는 `scripts/ci-rules/exceptions.json`에 사유와 함께만 등록하고, 코드 안에서 규칙을 우회하지 않습니다.
 - 테스트 제한 시간: `CI` 환경 변수가 있으면(GitHub Actions) 기본 5초, 없으면(로컬) 20초입니다(`vite.config.ts`의 `testTimeout`). 로컬 병렬 실행 부하로 인한 시간 초과만 완화하기 위한 설정이므로, 개별 테스트에 시간 초과 값을 따로 늘려 실패를 감추지 않습니다. CI 기준 확인은 `npm run test:ci`로 합니다.
 
 ## 브라우저 테스트 포트

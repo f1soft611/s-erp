@@ -1,0 +1,160 @@
+# 공통 개발 규칙 자동 검사 (CI)
+
+이 문서는 **실제로 구축된 시스템** 기준입니다. 구현되지 않은 항목은 "미구축"으로 표시합니다.
+규칙의 이름·설명·위반/허용 사례·수정 가이드의 단일 출처는 `frontend/scripts/ci-rules/catalog.json` 이며,
+이 문서의 규칙 ID 표는 그 목록과 일치해야 합니다(`frontend/tests/ci-rules/runner.test.ts`가 검사).
+
+## 1. 개요
+
+| 구분 | 내용 |
+| --- | --- |
+| 목적 | 팀 공통 개발 규칙 위반을 사람이 리뷰하기 전에 CI가 탐지해 PR에 표시 |
+| 실행 위치 | GitHub Actions `Frontend CI`(`.github/workflows/frontend-ci.yml`), `Backend CI`(`.github/workflows/backend-ci.yml`) |
+| 로컬 실행 | `cd frontend && npm run ci:rules` |
+| 검사 방식 | 도구가 있는 규칙은 도구(oxlint, tsc, vitest), 구조 규칙은 `frontend/scripts/ci-rules/` 규칙 스크립트(TypeScript AST) |
+| 추가 의존성 | 없음(이미 설치된 `typescript` 컴파일러 API 사용, ESLint는 oxlint와 중복이라 도입하지 않음) |
+
+## 2. CI 실행 구조
+
+| 체크 이름 | 명령 | 성격 |
+| --- | --- | --- |
+| `frontend-lint` | `npm run lint` (oxlint) | 필수 (Ruleset) |
+| `frontend-build` | `npm run typecheck && npm run build` | 필수 (Ruleset) |
+| `frontend-tests` | `npm run test:ci` (vitest) | 필수 (Ruleset) |
+| `frontend-rules` | `npm run ci:rules` | `frontend-required`에 포함되어 blocking 위반 시 병합 차단 |
+| `frontend-security` | `npm audit --omit=dev --audit-level=high` | 경고만(병합 차단 안 함) |
+| `frontend-required` | 위 체크의 성공 집계 | 필수 (Ruleset) |
+| `backend-test` / `backend-required` | `mvn -B -ntp test` (JDK 17) | 새 워크플로. Ruleset 필수 체크에는 **아직 미등록** |
+
+- GitHub Ruleset `main-branch-protection`은 `frontend-tests`, `frontend-required`, `frontend-lint`, `frontend-build`를 필수 체크로 지정합니다. 이 이름을 바꾸면 PR이 영구 차단되므로 유지합니다. 새 규칙 검사는 `frontend-required` 집계에 포함되어 Ruleset 수정 없이 차단됩니다.
+- `backend-required`를 필수로 만들려면 저장소 관리자가 Ruleset에 체크를 추가해야 합니다(미적용).
+
+### 실패 결과 확인
+- `frontend-rules` 로그와 PR "Files changed"의 어노테이션, 체크 요약(Summary)에 **규칙 ID, 파일:줄, 내용, 수정 방법, 검사 도구**가 표시됩니다.
+- blocking 위반이 있으면 종료 코드 1, warning만 있으면 0입니다.
+
+## 3. 규칙 분류와 운영 수준
+
+| 수준 | 의미 | PR 영향 |
+| --- | --- | --- |
+| Blocking | 기계적으로 판별 가능하고 위반이 명확 | CI 실패, 병합 차단 |
+| Warning | 위반 가능성은 탐지되나 예외가 있을 수 있음 | 경고 표시만 |
+| AI | 문맥·설계 의도 판단 필요 | **AI 리뷰 시스템은 미구축.** 현재는 사람 리뷰 항목으로 관리 |
+| Manual | 담당자 판단·승인 필요 | 사람 검토 |
+| Pending | 기준이 문서에 없어 아직 강제하지 않음 | 없음 |
+
+## 4. 규칙 ID 목록
+
+### Blocking (자동 검사, 구현됨)
+
+| ID | 규칙 | 검사 도구 |
+| --- | --- | --- |
+| API-001 | 직접 API 호출 금지(`shared/services` 밖의 fetch·axios·XHR) | ci-rules |
+| UI-001 | 공통 Dialog 사용(`CommonDialog`) | ci-rules |
+| UI-002 | 공통 Grid 사용(Grid 라이브러리 직접 import 금지) | ci-rules |
+| UI-003 | 브라우저 기본 대화상자(`window.alert/confirm/prompt`) 금지 | ci-rules |
+| UX-001 | 서버 연결 실패라고 메시지 저장을 건너뛰지 않음 | ci-rules |
+| ARCH-001 | 출하관리 소스 구조(`sales/shipment/...`) 준수 | ci-rules |
+| LIB-001 | 금지 라이브러리(**목록 현재 비어 있음, 팀 확정 필요**) | ci-rules |
+| JAVA8-001 | Java 9+ API·문법 금지(백엔드, 대표 패턴만) | ci-rules |
+| TS-001 | `any` 금지(`src`) | oxlint |
+| TS-002 | `@ts-ignore` 등 TS 억제 주석 금지(`src`) | oxlint |
+| TS-003 | 타입 오류·미사용 변수/파라미터 | tsc (`frontend-build`) |
+| TEST-001 | 기능 테스트·소수점 계약 가드 | vitest (`frontend-tests`) |
+
+### Warning
+
+| ID | 규칙 | 검사 도구 |
+| --- | --- | --- |
+| SEC-001 | Secret 하드코딩 의심 | ci-rules |
+| SEC-002 | 민감 정보 로그 출력 | ci-rules |
+| SEC-003 | `dangerouslySetInnerHTML`·`eval`·`innerHTML` 등 위험 패턴 | ci-rules |
+| CODE-004 | lint 비활성화 주석에 규칙·사유 필수 | ci-rules |
+| SEC-004 | 의존성 취약점(high 이상) | npm audit |
+
+`tests/` 폴더의 `any`·TS 억제 주석은 oxlint warning으로 운영합니다(`src`는 error).
+
+### AI 리뷰 / 수동 검토 (자동 검사 없음)
+
+| ID | 항목 | 수준 |
+| --- | --- | --- |
+| ERP-001 | 테넌트(업체) 데이터 분리 | AI(미구축) |
+| ERP-002 | 권한 처리 | AI(미구축) |
+| REVIEW-001 | 공통 컴포넌트 재사용·중복 코드 | AI(미구축) |
+| REVIEW-002 | 비즈니스 로직 정합성(테스트와 리뷰) | AI(미구축) |
+| MANUAL-001 | DB 구조 변경(날짜별 SQL·이력·롤백) | Manual |
+| MANUAL-002 | 아키텍처·공통 규칙·신규 기술·보안 정책 변경 | Manual |
+
+AI 코드 리뷰는 코드를 외부 서비스로 보내는 결정이므로 팀 합의 후 별도로 도입합니다. 도입해도 초기에는 의견·경고 전용이며 AI 결과만으로 병합을 차단하지 않습니다.
+
+### Pending (기준 미확정, 강제하지 않음)
+
+| ID | 항목 | 필요한 것 |
+| --- | --- | --- |
+| CODE-001 | 파일·변수·컴포넌트 명명 규칙 | 팀이 확정한 명명 기준 |
+| CODE-002 | 소스코드 주석 필수 범위 | 팀이 확정한 주석 기준 |
+| UI-004 | 디자인 시스템·토큰 규칙 | 팀이 확정한 토큰 규칙 |
+
+## 5. 예외 처리 정책
+
+- 예외는 최소화하고 **중앙 파일 `frontend/scripts/ci-rules/exceptions.json`에서만** 관리합니다. 코드 안의 규칙 우회 주석(`ci-rule-ignore`)은 지원하지 않습니다.
+- 항목 형식: `{ "rule": "SEC-003", "file": "frontend/src/...", "line": 79, "reason": "정제 확인: ..." }` (`line`은 선택, 저장소 루트 기준 경로)
+- `reason`이 비어 있으면 `EXC-001`(blocking)로 실패합니다. 더 이상 해당하지 않는 예외는 `EXC-002`(warning)로 알려 줍니다.
+- lint 비활성화 주석은 `// oxlint-disable-next-line <규칙> -- <사유>` 형식만 허용합니다(CODE-004).
+- 예외 추가는 리뷰어 승인을 받습니다.
+
+## 6. 규칙 추가·변경 방법
+
+1. `frontend/scripts/ci-rules/catalog.json`에 항목 추가(ID, 이름, 설명, 범위, 수준, 검사 방법, 위반/허용 예, 수정 가이드). `implemented`가 `runner`이면 규칙 파일이 필요합니다.
+2. `frontend/scripts/ci-rules/rules/<규칙ID>.mjs` 작성: `export const id`, `export function check(file, options)` → `[{ line, message }]`. TS 파일은 `file.ast`(TypeScript AST), Java 파일은 `file.code`(주석·문자열 제거본)를 사용합니다.
+3. `frontend/tests/ci-rules/`에 위반 샘플과 허용 샘플 테스트를 **먼저** 작성합니다.
+4. 허용/금지 목록은 `rules.config.json`의 `<규칙ID>` 항목에서 관리합니다(코드 수정 불필요).
+5. 이 문서의 규칙 ID 표를 갱신합니다(테스트가 누락을 검사).
+
+### 정보가 확정되었을 때 채우는 곳
+| 확정될 정보 | 수정 위치 |
+| --- | --- |
+| 금지 라이브러리 목록 | `rules.config.json` → `LIB-001.modules` |
+| 공통 Grid 외 금지 목록 | `rules.config.json` → `UI-002.modules` (현재 값은 후보) |
+| 대체해야 할 공통 컴포넌트 | `rules.config.json` → `UI-001.replacements` |
+| 과거 경로 금지 | `rules.config.json` → `ARCH-001.forbiddenPrefixes` |
+| 명명·주석·디자인 토큰·권한·테넌트 기준 | `catalog.json` 항목 갱신 + 규칙 파일 추가 |
+
+## 7. Blocking 전환 정책
+
+1. 규칙 선정 → 2. 검사 구현 + 테스트 → 3. 기존 코드 전체 검사 → 4. 위반·오탐 분석 → 5. Warning 운영 → 6. 안정성 확인 → 7. Blocking 전환.
+- 전환은 `rules.config.json`의 `"<규칙ID>": { "level": "blocking" }` 한 줄로 합니다. 반대로 `"warning"` 또는 `"off"`로 낮출 수도 있습니다.
+- 문서에 이미 명시되고 현재 코드에 위반이 없는 규칙(API-001, UI-001, UI-003, UX-001, ARCH-001, JAVA8-001)은 처음부터 Blocking입니다. 휴리스틱 규칙(SEC-001~003, CODE-004)은 Warning으로 시작합니다.
+
+## 8. CI 실패 시 조치
+
+| 증상 | 조치 |
+| --- | --- |
+| `frontend-rules` 실패 | 로그의 `규칙ID 파일:줄`과 "수정" 안내를 따라 코드를 고칩니다. 정당한 예외면 `exceptions.json`에 사유와 함께 등록(리뷰 승인) |
+| `frontend-lint` 실패 | `npm run lint` 출력 확인 |
+| `frontend-build` 실패 | `npm run typecheck` 출력 확인 |
+| `frontend-tests` 실패 | `npm run test:ci` 출력 확인 |
+| `frontend-security` 경고 | `npm audit` 결과 확인 후 의존성 갱신 계획 수립 |
+| `backend-test` 실패 | `cd backend && mvn test` 출력 확인 |
+
+## 9. 현재 상태(2026-11-30 기준선)
+
+- 검사 규모: 규칙 12개, 파일 1,354개(프론트 `src` + 백엔드 `src/main/java`), 약 5초.
+- Blocking 위반 0건. Warning 5건: CODE-004 3건(사유 없는 `eslint-disable`), SEC-003 2건(`dangerouslySetInnerHTML`, 입력 정제 여부 검토 필요). 이 5건은 임의로 예외 처리하지 않았습니다.
+- 알려진 한계: UI-003은 전역 `confirm()` 단독 호출을 검사하지 않습니다(`useCommonConfirmDialog`의 `confirm`과 이름이 같음). JAVA8-001은 대표 패턴만 검사하며 Java 8 호환성 전체를 보증하지 않습니다. SEC-001~003은 휴리스틱이라 오탐·미탐이 있을 수 있습니다.
+- 추가 한계(독립 리뷰 결과):
+  - API-001·UI-003은 같은 이름의 매개변수·변수·import가 파일 어디든 선언되어 있으면 가려진 것으로 보아 검사하지 않습니다(오탐으로 병합이 막히지 않게 하려는 보수적 선택). 그 대신 같은 파일에 같은 이름의 지역 선언이 있으면 실제 전역 호출을 놓칠 수 있습니다.
+  - API-001은 `const f = window.fetch; f()`, `globalThis['fetch']()`, `new window.XMLHttpRequest()` 같은 간접 형태를 놓칩니다. UI-001은 `import * as M from '@mui/material'` 후 `<M.Dialog/>`, 동적 `import('@mui/material/Dialog')`를 놓칩니다.
+  - UX-001은 문서에 명시된 `if (!isApiNetworkError(e)) setXxx(...)` 형태(else 분기에서 저장하면 제외)만 검사합니다. `if (isApiNetworkError(e)) return; setError()` 같은 조기 반환 형태는 첫 조회 전용 화면에서 정당할 수 있어 검사하지 않습니다.
+  - SEC-002는 식별자 이름의 부분 문자열(`token`, `password` 등)로 판정해 `tokenCount` 같은 이름도 경고할 수 있고, 문자열 인자(`console.log('Authorization', headers)`)는 놓칩니다. CODE-004는 주석 범위가 아니라 줄 단위로 검사해 문자열 안의 `// eslint-disable...` 텍스트도 경고할 수 있습니다.
+  - 줄을 지정한 예외(`line`)는 코드가 밀리면 무효가 되어 위반이 다시 나타납니다. 그때 `exceptions.json`의 줄 번호를 갱신하거나 줄 없이 파일 단위로 등록합니다.
+  - ARCH-001은 백엔드 Mapper 리소스(`src/main/resources/.../mapper`)와 백엔드 테스트(`src/test/java`)의 과거 경로는 검사하지 않습니다.
+  - `frontend-security`는 `npm audit` 자체가 실패한 경우(네트워크·레지스트리 오류)도 "취약점 발견" 경고로 표시합니다. 병합은 막지 않습니다.
+- 이월한 개선 후보: `backend-ci`에서 `-Dmaven.compiler.release=8`로 컴파일해 javac가 Java 8 API 호환성을 직접 검사하게 하는 방안(현재 pom은 source/target 1.8만 지정해 JDK 17 컴파일이 Java 9+ API를 막지 않음. 빌드 설정 변경이라 별도 작업으로 검토), 문서 표의 수준과 카탈로그 수준 일치 검사.
+- `backend-test`는 이 저장소의 커밋된 상태를 새로 복제한 로컬 환경에서 `mvn -B -ntp test`로 1,648개 테스트(스킵 9) 통과를 확인했습니다. GitHub 러너에서의 실행은 첫 PR에서 확인해야 합니다.
+- 별도 권장: GitHub Secret Scanning 활성화(저장소 설정, 이번 작업에서 변경하지 않음).
+
+## 10. 유지보수
+
+- 규칙 스크립트 자체는 `frontend/tests/ci-rules/`의 단위·CLI 테스트로 검증합니다(위반 샘플은 탐지, 정상 샘플은 통과).
+- 규칙을 바꾼 뒤에는 `npm run ci:rules`로 기존 코드 전체의 결과를 확인하고, 새 위반이 대량으로 나오면 Warning으로 시작해 정리합니다.
