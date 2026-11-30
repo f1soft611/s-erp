@@ -291,4 +291,32 @@ describe('NotificationInboxPage', () => {
     });
     expect(screen.getByRole('button', { name: '읽은 알림 정리' })).toBeDisabled();
   });
+
+  it('shows the page connection error when the first inbox load cannot reach the server', async () => {
+    const { ApiNetworkError } = await import('../src/shared/services/apiErrors');
+    mocks.listNotifications.mockRejectedValueOnce(new ApiNetworkError());
+    render(<MemoryRouter><NotificationInboxPage /></MemoryRouter>);
+    expect(await screen.findByText(/서버에 연결하지 못했습니다/)).toBeInTheDocument();
+    expect(screen.queryByText('알림함을 불러오지 못했습니다.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '알림함 다시 불러오기' }));
+    expect(await screen.findByText('문서 댓글 멘션')).toBeInTheDocument();
+    expect(screen.queryByText('알림함을 불러오지 못했습니다.')).not.toBeInTheDocument();
+  });
+
+  it('shows a reload connection failure in the top message area after the inbox was loaded', async () => {
+    const { ApiNetworkError } = await import('../src/shared/services/apiErrors');
+    render(<MemoryRouter><NotificationInboxPage /></MemoryRouter>);
+    await screen.findByText('문서 댓글 멘션');
+    mocks.listNotifications.mockRejectedValueOnce(new ApiNetworkError());
+    fireEvent.click(screen.getByRole('button', { name: '읽지 않음' }));
+    expect(await screen.findByText('알림함을 불러오지 못했습니다.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '알림함 다시 불러오기' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the in-page retry alert for a non-network inbox load error', async () => {
+    mocks.listNotifications.mockRejectedValueOnce(new Error('boom'));
+    render(<MemoryRouter><NotificationInboxPage /></MemoryRouter>);
+    expect(await screen.findByText('알림함을 불러오지 못했습니다.')).toBeInTheDocument();
+    expect(screen.queryByText(/서버에 연결하지 못했습니다/)).not.toBeInTheDocument();
+  });
 });

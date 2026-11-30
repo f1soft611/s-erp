@@ -167,6 +167,19 @@ describe('unified search', () => {
     await screen.findByRole('tab', { name: '전체 25' });
   });
 
+  it('shows the page connection error in the result area and keeps the search input', async () => {
+    const { ApiNetworkError } = await import('../src/shared/services/apiErrors');
+    api.apiGet.mockRejectedValueOnce(new ApiNetworkError());
+    setup('/search?keyword=공지&type=ALL&page=1');
+    const retry = await screen.findByRole('button', { name: '통합검색 결과 다시 불러오기' });
+    expect(screen.getByText(/서버에 연결하지 못했습니다/)).toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: '검색 유형' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '재시도' })).not.toBeInTheDocument();
+    expect(screen.getAllByLabelText('통합검색 검색어').length).toBeGreaterThan(0);
+    fireEvent.click(retry);
+    await screen.findByRole('tab', { name: '전체 25' });
+  });
+
   it('shows an explicit empty state per category', async () => {
     api.apiGet.mockResolvedValue({ item: { groups: response().item.groups.map((group) => ({
       ...group, items: [], totalCount: 0,

@@ -1,6 +1,5 @@
 import { useNotification } from '../../../../../shared/context/notification';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { isApiNetworkError } from '../../../../../shared/services/apiErrors';
 import { Alert, Box, Button, Chip, Divider, IconButton, Link, Menu, MenuItem, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
@@ -82,6 +81,8 @@ export function SalesDeliveryPlanStatusPage({
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailLoaded, setDetailLoaded] = useState(false);
   const [error, setError] = useState('');
+  // 상세 패널의 조회 오류는 패널 안에만 표시한다(페이지 상단 메시지와 공유하지 않음).
+  const [detailError, setDetailError] = useState('');
   // 수정 창 안에서만 보여 줄 실패 메시지(현황 화면 메시지 영역과 분리)
   const [dialogError, setDialogError] = useState('');
   const { showSuccess } = useNotification();
@@ -99,7 +100,7 @@ export function SalesDeliveryPlanStatusPage({
     setError('');
     startLoad();
     try { setRows(await getDeliveryPlanStatus(next)); setAppliedKeyword(next.keyword.trim()); succeedLoad(); }
-    catch (cause) { failLoad(cause); if (!isApiNetworkError(cause)) setError(cause instanceof Error ? cause.message : '출하계획 현황 조회에 실패했습니다.'); }
+    catch (cause) { failLoad(cause); setError(cause instanceof Error ? cause.message : '출하계획 현황 조회에 실패했습니다.'); }
     finally { if (!quiet) setLoading(false); }
   }, [startLoad, succeedLoad, failLoad]);
 
@@ -112,7 +113,7 @@ export function SalesDeliveryPlanStatusPage({
       .catch((cause) => {
         if (!active) return;
         failLoad(cause);
-        if (!isApiNetworkError(cause)) setError(cause instanceof Error ? cause.message : '출하계획 현황 조회에 실패했습니다.');
+        setError(cause instanceof Error ? cause.message : '출하계획 현황 조회에 실패했습니다.');
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -124,7 +125,7 @@ export function SalesDeliveryPlanStatusPage({
     setEditRows([]);
     setDetailLoading(true);
     setDetailLoaded(false);
-    setError('');
+    setDetailError('');
     setDialogMode(null);
     try {
       const item = await getDeliveryPlan(row.salesDeliveryPlanId);
@@ -132,7 +133,7 @@ export function SalesDeliveryPlanStatusPage({
       setDetails(item.details);
       setEditRows(planRowsFromDetails(item.details));
       setDetailLoaded(true);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : '출하계획 상세 조회에 실패했습니다.'); }
+    } catch (cause) { setDetailError(cause instanceof Error ? cause.message : '출하계획 상세 조회에 실패했습니다.'); }
     finally { setDetailLoading(false); }
   }, []);
 
@@ -294,7 +295,8 @@ export function SalesDeliveryPlanStatusPage({
       {selected ? <PageAreaOverlay onClose={() => setSelected(null)}>
       <PostDetailPanel title="출하계획 상세" subtitle={`계획번호: ${selected.planNo}`}
         onClose={() => setSelected(null)} isLoading={detailLoading} loadingLabel="출하계획 상세를 불러오는 중입니다.">
-        <PageMessageArea message={error} onClose={() => setError('')} />
+        {/* 패널 안 오류는 패널 본문 폭에 맞춰 Alert을 바로 둔다(페이지용 PageMessageArea 여백을 쓰지 않음). */}
+        {detailError ? <Alert severity="error" onClose={() => setDetailError('')} sx={{ mb: 2, overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{detailError}</Alert> : null}
         <Stack spacing={2} sx={{ minWidth: 0 }}>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 1, minWidth: 0 }}>
             <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0, flex: '1 1 220px' }}>

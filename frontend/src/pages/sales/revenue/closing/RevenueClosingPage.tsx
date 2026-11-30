@@ -1,6 +1,5 @@
 import { useNotification } from '../../../../shared/context/notification';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isApiNetworkError } from '../../../../shared/services/apiErrors';
 import ClearIcon from '@mui/icons-material/Clear';
 import TaskAltIcon from '@mui/icons-material/TaskAlt';
 import SearchIcon from '@mui/icons-material/Search';
@@ -185,7 +184,7 @@ export function RevenueClosingPage(props: Props) {
       failLoad(searchError);
       setDetails(emptyDetails);
       setCustomerSummaries(emptyCustomerSummaries);
-      if (!isApiNetworkError(searchError)) setError(searchError instanceof Error ? searchError.message : '매출마감 조회에 실패했습니다.');
+      setError(searchError instanceof Error ? searchError.message : '매출마감 조회에 실패했습니다.');
     }).finally(() => {
       if (requestId === searchRequestIdRef.current) setLoading(false);
     });

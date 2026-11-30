@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { F1GridChanges, F1TreeRef } from '../../../../shared/components/f1-grid';
+import { useNotification } from '../../../../shared/context/notification';
+import { useInitialLoadState } from '../../../../shared/hooks/useInitialLoadState';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import { createLinkRow, createWorkplaceRow } from '../data/processManagement.data';
 import { fetchProcessMasters, fetchProcesses, saveProcesses } from '../services/processManagement.service';
@@ -22,32 +24,44 @@ export function useProcessManagement() {
   const [masters, setMasters] = useState<ProcessRow[]>([]);
   const [mastersLoading, setMastersLoading] = useState(false);
   const [mastersError, setMastersError] = useState('');
+  const { showSuccess } = useNotification();
   useUnsavedChangesBeforeUnload(dirty);
+
+  /** silent이면 로딩 표시와 기존 오류 메시지 초기화 없이 조용히 다시 조회한다. */
+  const { start, succeed, fail, ...initialLoad } = useInitialLoadState({ networkOnly: true });
+  /** 조회 실패 처리: 첫 조회 연결 실패는 페이지 오류 화면, 그 뒤의 실패는 상단 메시지로 표시한다. */
+  const failLoad = useCallback((cause: unknown) => {
+    fail(cause);
+    setError(cause instanceof Error ? cause.message : '공정 조회에 실패했습니다.');
+  }, [fail]);
 
   /** silent이면 로딩 표시와 기존 오류 메시지 초기화 없이 조용히 다시 조회한다. */
   const reload = useCallback(async (options: { silent?: boolean } = {}) => {
     if (!options.silent) setLoading(true);
     if (!options.silent) setError('');
+    start();
     try {
       setRows(await fetchProcesses());
+      succeed();
       setDirty(false);
       setSelected([]);
       setParentId(null);
       setVersion((value) => value + 1);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '공정 조회에 실패했습니다.');
+      failLoad(cause);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [start, succeed, failLoad]);
 
   useEffect(() => {
     let active = true;
-    fetchProcesses().then((items) => { if (active) setRows(items); })
-      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : '공정 조회에 실패했습니다.'); })
+    start();
+    fetchProcesses().then((items) => { if (active) { setRows(items); succeed(); } })
+      .catch((cause: unknown) => { if (active) failLoad(cause); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [start, succeed, failLoad]);
 
   const visibleRows = useMemo(() => {
     const keyword = appliedQuery.trim().toLowerCase();
@@ -103,6 +117,7 @@ export function useProcessManagement() {
       setSelected([]);
       setParentId(null);
       setVersion((value) => value + 1);
+      showSuccess('공정관리 변경 내용을 저장했습니다.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '공정 저장에 실패했습니다.');
     } finally {
@@ -115,7 +130,7 @@ export function useProcessManagement() {
 
   return {
     treeRef, visibleRows, selected, parentId, query, setQuery, appliedQuery, setAppliedQuery,
-    error, setError, loading, saving, dirty, version, onChanges, onSelection, addWorkplace, addProcess,
+    error, setError, loading, saving, dirty, version, initialLoad, onChanges, onSelection, addWorkplace, addProcess,
     addProcessUnder, save, reload,
     settingsOpen, openSettings: () => setSettingsOpen(true), closeSettings: () => setSettingsOpen(false),
     pickerWorkplaceId, closePicker, confirmPicker, masters, mastersLoading, mastersError,

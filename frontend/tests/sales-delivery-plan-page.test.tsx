@@ -127,6 +127,32 @@ it('sends the loaded policy when saving a delivery plan', async () => {
   } finally { policy.mockRestore(); }
 });
 
+// 창·패널 안 오류는 창 본문에 Alert을 바로 둔다(페이지용 PageMessageArea 바깥 여백 없음).
+// PageMessageArea는 Alert 하나만 담은 여백 상자로 감싸므로, 부모가 다른 본문 내용과 같은 상자인지 확인한다.
+function expectAlertWithoutPageGutter(alert: HTMLElement) {
+  expect(alert.parentElement!.children.length).toBeGreaterThan(1);
+}
+
+it('keeps an order picker search failure inside the picker dialog only', async () => {
+  vi.mocked(searchPlanSourceOrders).mockRejectedValueOnce(new Error('수주 조회 실패'));
+  await renderReady(<SalesDeliveryPlanCreatePage {...props} deliveryPlanMode="AUTO" />);
+  await waitFor(() => expect(screen.getByRole('button', { name: '수주 선택' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: '수주 선택' }));
+  const dialog = await screen.findByRole('dialog', { name: '계획대상 수주 품목 선택' });
+  fireEvent.click(within(dialog).getByRole('button', { name: '검색', exact: true }));
+  const pickerMessage = await within(dialog).findByText('수주 조회 실패');
+  expectAlertWithoutPageGutter(pickerMessage.closest('[role="alert"]') as HTMLElement);
+  expect(screen.getAllByText('수주 조회 실패')).toHaveLength(1);
+
+  const closeButtons = within(dialog).getAllByRole('button', { name: '닫기' });
+  fireEvent.click(closeButtons[closeButtons.length - 1]);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(screen.queryByText('수주 조회 실패')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '수주 선택' }));
+  const reopened = await screen.findByRole('dialog', { name: '계획대상 수주 품목 선택' });
+  expect(within(reopened).queryByText('수주 조회 실패')).not.toBeInTheDocument();
+});
+
 it('uses the planned quantity column override for input and saving', async () => {
   const rule = { places: 0, trailingZeros: 'FIXED', rounding: 'DOWN' } as const;
   const decimalPolicy = { number: rule, decimal: { ...rule, places: 3 }, currency: { ...rule, places: 3 } };
@@ -454,6 +480,19 @@ it('opens and closes the standard status detail panel', async () => {
   expect(await screen.findByLabelText('출하계획 상세')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: '상세 닫기' }));
   expect(screen.queryByLabelText('출하계획 상세')).not.toBeInTheDocument();
+});
+
+it('keeps a detail lookup failure inside the detail panel only', async () => {
+  vi.mocked(getDeliveryPlan).mockRejectedValueOnce(new Error('상세 조회 실패'));
+  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
+  const panel = await screen.findByLabelText('출하계획 상세');
+  const panelMessage = await within(panel).findByText('상세 조회 실패');
+  expectAlertWithoutPageGutter(panelMessage.closest('[role="alert"]') as HTMLElement);
+  expect(screen.getAllByText('상세 조회 실패')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: '상세 닫기' }));
+  await waitFor(() => expect(screen.queryByLabelText('출하계획 상세')).not.toBeInTheDocument());
+  expect(screen.queryByText('상세 조회 실패')).not.toBeInTheDocument();
 });
 
 it('loads and updates an existing AUTO plan instead of creating another plan', async () => {

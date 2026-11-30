@@ -24,6 +24,7 @@ import type { MyProfile } from './types/profileSettings';
 import { PageLoadBoundary } from '../../shared/components/PageLoadBoundary';
 import { AppSaveButton } from '../../shared/components/AppSaveButton';
 import { useInitialLoadState } from '../../shared/hooks/useInitialLoadState';
+import { useNotification } from '../../shared/context/notification';
 import {
   disablePushOnCurrentDevice,
   enablePushOnCurrentDevice,
@@ -166,7 +167,7 @@ function ProfileSettingsPage() {
   const [profileImage, setProfileImage] = useState<string | null>(null);
   const [stampImage, setStampImage] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const { showSuccess } = useNotification();
   const [saving, setSaving] = useState(false);
   const [pushStatus, setPushStatus] = useState<PushDeviceStatus>({ state: 'loading' });
   const [pushBusy, setPushBusy] = useState(false);
@@ -234,7 +235,7 @@ function ProfileSettingsPage() {
       setEmail(nextProfile.email ?? email.trim());
       setProfileImage(nextProfile.profileImage ?? profileImage);
       setStampImage(nextProfile.stampImage ?? stampImage);
-      setNotice('내 정보가 저장되었습니다.');
+      showSuccess('내 정보가 저장되었습니다.');
     } catch (requestError: unknown) {
       setError(
         requestError instanceof Error
@@ -313,7 +314,6 @@ function ProfileSettingsPage() {
         <PageLoadBoundary {...initialLoad} label="내 정보"
           onRetry={() => setRetryToken((current) => current + 1)}>
         {error ? <Alert severity="error">{error}</Alert> : null}
-        {notice ? <Alert severity="success">{notice}</Alert> : null}
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
           <Stack spacing={2}>
             <Typography variant="h6" sx={{ fontWeight: 800 }}>

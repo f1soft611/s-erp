@@ -18,6 +18,8 @@ import { useSearchParams } from 'react-router-dom';
 import { CommonDialog } from '../../../shared/components/CommonDialog';
 import { fetchDraftFormUsers } from '../../co/workflow/form/services/draftFormManagement.service';
 import { useNotification } from '../../../shared/context/notification';
+import { PageLoadBoundary } from '../../../shared/components/PageLoadBoundary';
+import { useInitialLoadState } from '../../../shared/hooks/useInitialLoadState';
 import { useRealtimeRefresh } from '../../../shared/hooks/useRealtimeRefresh';
 import {
   InboxEmptyState,
@@ -67,6 +69,7 @@ export function MessageInboxPage() {
   const [loadingThreads, setLoadingThreads] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [threadError, setThreadError] = useState('');
+  const { start, succeed, fail, ...initialLoad } = useInitialLoadState({ networkOnly: true });
   const [messageError, setMessageError] = useState('');
   const [replyText, setReplyText] = useState('');
   const [replying, setReplying] = useState(false);
@@ -115,15 +118,22 @@ export function MessageInboxPage() {
     const request = ++listRequestRef.current;
     if (!options?.silent) setLoadingThreads(true);
     setThreadError('');
+    start();
     try {
       const page = await listMessageThreads('ALL');
-      if (mountedRef.current && request === listRequestRef.current) setThreads(page.resultList);
-    } catch {
-      if (mountedRef.current && request === listRequestRef.current) setThreadError('쪽지함을 불러오지 못했습니다.');
+      if (mountedRef.current && request === listRequestRef.current) {
+        setThreads(page.resultList);
+        succeed();
+      }
+    } catch (cause) {
+      if (mountedRef.current && request === listRequestRef.current) {
+        fail(cause);
+        setThreadError('쪽지함을 불러오지 못했습니다.');
+      }
     } finally {
       if (mountedRef.current && request === listRequestRef.current && !options?.silent) setLoadingThreads(false);
     }
-  }, []);
+  }, [start, succeed, fail]);
 
   useEffect(() => {
     void loadThreads();
@@ -387,6 +397,7 @@ export function MessageInboxPage() {
         </Button>
       }
     >
+      <PageLoadBoundary {...initialLoad} label="쪽지함" onRetry={() => void loadThreads()}>
       {threadError && (
         <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void loadThreads()}>다시 시도</Button>}>
           {threadError}
@@ -561,6 +572,7 @@ export function MessageInboxPage() {
           )}
         </InboxPanel>
       </Box>
+      </PageLoadBoundary>
 
       <CommonDialog
         open={deleteOpen}

@@ -326,6 +326,26 @@ describe('quotation create page', () => {
       .not.toHaveAttribute('aria-disabled', 'true'));
   });
 
+  it('shows only the highest priority top message when several lookups fail together', async () => {
+    const lookup = apiGetMock.getMockImplementation()!;
+    apiGetMock.mockImplementation((path: string) => {
+      if (path === '/api/v1/common/system-date') return Promise.reject(new Error('업무일자 조회 실패'));
+      if (path.includes('common-code')) return Promise.reject(new Error('코드 조회 실패'));
+      return lookup(path);
+    });
+    const router = createMemoryRouter([{ path: '/', element: (
+      <QuotationCreatePage selectedModule={moduleItem} currentMenuName="견적서작성"
+        content={{ title: '견적서작성', description: '', cards: [], items: [] }}
+        breadcrumbItems={[]} selectedMenuPermissions={{ read: true, create: true }} />
+    ) }]);
+    render(<RouterProvider router={router} />);
+    expect(await screen.findByText('업무일자 조회 실패')).toBeInTheDocument();
+    await waitFor(() => expect(apiGetMock.mock.calls.some(([path]) => String(path).includes('common-code'))).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText('코드 조회 실패')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
   it('marks an invalid optional submit date and blocks saving', async () => {
     const router = createMemoryRouter([{
       path: '/',

@@ -1,7 +1,6 @@
 import { COMMON_DIALOG_BODY_PADDING } from '../../../../shared/components/commonDialogLayout';
 import { useNotification } from '../../../../shared/context/notification';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isApiNetworkError } from '../../../../shared/services/apiErrors';
 import { useBlocker } from 'react-router-dom';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteForeverOutlinedIcon from '@mui/icons-material/DeleteForeverOutlined';
@@ -40,6 +39,7 @@ import type {
 import { getSystemDate } from '../../../../shared/services/systemDateService';
 import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
 import { SalesDecimalPolicyError } from '../../shared/SalesDecimalPolicyError';
+import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import { formatSalesOrderAmount, type SalesAmountRule } from '../../order/create/data/salesOrderAmounts';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../shared/services/decimalColumnContract';
 import { searchQuotationCustomers, searchQuotationMaterials } from './services/quotationMaster.service';
@@ -251,7 +251,7 @@ export function QuotationCreatePage({
       .catch((loadError: unknown) => {
         if (!active) return;
         failCodes(loadError);
-        if (!isApiNetworkError(loadError)) setCodesError(
+        setCodesError(
           loadError instanceof Error ? loadError.message : '견적 공통코드를 불러오지 못했습니다.',
         );
       })
@@ -354,7 +354,7 @@ export function QuotationCreatePage({
         if (!active) return;
         failLoad(loadError);
         setIsLocked(true);
-        if (!isApiNetworkError(loadError)) setError(loadError instanceof Error ? loadError.message : '견적을 불러오지 못했습니다.');
+        setError(loadError instanceof Error ? loadError.message : '견적을 불러오지 못했습니다.');
       })
       .finally(() => { if (active) setIsLoadingQuotation(false); });
     return () => { active = false; };
@@ -599,6 +599,8 @@ export function QuotationCreatePage({
           ...(embedded ? COMMON_DIALOG_BODY_PADDING : { px: 2, pt: 2, pb: 2 }),
         }}
       >
+        {/* 상단 메시지는 우선순위대로 하나만: 기준일 → 공통코드 → 소수점 정책 → 처리 오류 → 입력 검증 */}
+        <PageMessageSlot>
         {dateError ? (
           <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => setDateRetry((value) => value + 1)}>다시 시도</Button>}>
             {dateError}
@@ -615,13 +617,15 @@ export function QuotationCreatePage({
             {codesError || `선택 가능한 공통코드가 없습니다: ${missingCodes.join(', ')}. 공통코드 등록 및 사용 여부를 확인해 주세요.`}
           </Alert>
         ) : null}
+        {policyState.status === 'error' && !policyState.network
+          ? <SalesDecimalPolicyError status={policyState.status} network={policyState.network} /> : null}
+        {error ? <Alert severity="error" onClose={() => setError('')}>{error}</Alert> : null}
         {validationMessages.length ? (
           <Alert severity="error">
             <Box component="ul" sx={{ my: 0, pl: 2 }}>{validationMessages.map((message) => <li key={message}>{message}</li>)}</Box>
           </Alert>
         ) : null}
-        <SalesDecimalPolicyError status={policyState.status} network={policyState.network} />
-        {error && <Alert severity="error" onClose={() => setError('')}>{error}</Alert>}
+        </PageMessageSlot>
         <Paper variant="outlined" sx={{ p: 2, minWidth: 0, borderRadius: 1 }}>
           <Typography variant="subtitle1" sx={{ mb: 2, fontWeight: 700 }}>견적 기본정보</Typography>
           <Box sx={{

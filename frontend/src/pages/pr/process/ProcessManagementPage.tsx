@@ -5,6 +5,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import SettingsIcon from '@mui/icons-material/Settings';
 import { Box, TextField } from '@mui/material';
 import { PageHeader } from '../../../shared/components/PageHeader';
+import { PageLoadBoundary } from '../../../shared/components/PageLoadBoundary';
 import { PageMessageArea } from '../../../shared/components/PageMessageArea';
 import { PageSearchArea } from '../../../shared/components/PageSearchArea';
 import type { MenuPermission, ModuleItem, PageContent } from '../../dashboard/types/dashboard';
@@ -52,6 +53,7 @@ export function ProcessManagementPage({ selectedModule, currentMenuName, content
           ] },
           { key: 'delete', actions: [{ label: '삭제', icon: DeleteOutlineIcon, visible: canDelete, disabled: management.saving || management.selected.length === 0, onClick: () => management.treeRef.current?.deleteSelectedRows() }] },
         ]} />
+      <PageLoadBoundary {...management.initialLoad} label="공정 목록" onRetry={() => void management.reload()}>
       <PageSearchArea searchField={<TextField size="small" margin="none" value={management.query} placeholder="작업장 / 공정 검색"
         disabled={management.dirty || management.loading || management.saving} onChange={(event) => management.setQuery(event.target.value)}
         onKeyDown={(event) => { if (event.key === 'Enter') management.setAppliedQuery(management.query); }}
@@ -74,6 +76,7 @@ export function ProcessManagementPage({ selectedModule, currentMenuName, content
           onChanges={management.onChanges} onError={management.setError} onAddWorkplace={management.addWorkplace}
           onAddProcess={management.addProcessUnder} />
       </Box>
+      </PageLoadBoundary>
       {confirmDialog}
       {management.settingsOpen && (
         <ProcessMasterDialog canCreate={canCreate} canUpdate={canUpdate} canDelete={canDelete}

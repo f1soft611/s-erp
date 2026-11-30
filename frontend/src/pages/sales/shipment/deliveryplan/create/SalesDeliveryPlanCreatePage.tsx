@@ -8,12 +8,12 @@ import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { resetGridDecimalPolicyCache } from '../../../../../shared/services/gridDecimalPolicy.service';
 import { PageLoadBoundary } from '../../../../../shared/components/PageLoadBoundary';
 import { PageHeader } from '../../../../../shared/components/PageHeader';
-import { PageMessageArea } from '../../../../../shared/components/PageMessageArea';
 import { F1Grid, type F1GridColumn, type F1GridRef } from '../../../../../shared/components/f1-grid';
 import { usePolicyDecimalStatus } from '../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
 import type { GridDecimalModuleRule } from '../../../../../shared/services/gridDecimalPolicy.service';
 import { decimalColumnOptions, getDecimalColumnContract, resolveDecimalColumn } from '../../../../../shared/services/decimalColumnContract';
 import { SalesDecimalPolicyError } from '../../../shared/SalesDecimalPolicyError';
+import { PageMessageSlot } from '../../../../../shared/components/PageMessageSlot';
 import { addExactSalesDecimals, addSalesOrderAmounts } from '../../../order/create/data/salesOrderAmounts';
 import { compareGridExactDecimals } from '../../../../../shared/components/f1-grid/utils/gridExactDecimal';
 import { DeliveryPlanForm } from '../components/DeliveryPlanForm';
@@ -54,6 +54,8 @@ export function SalesDeliveryPlanCreatePage({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  // 수주 품목 선택 창의 조회 오류는 창 안에만 표시한다(페이지 상단 메시지와 공유하지 않음).
+  const [sourceError, setSourceError] = useState('');
   const { showSuccess } = useNotification();
   const [planNo, setPlanNo] = useState('');
   const [planId, setPlanId] = useState<number | null>(null);
@@ -67,12 +69,12 @@ export function SalesDeliveryPlanCreatePage({
     sourceGridRef.current?.clearSelection();
     setSelectedSourceKeys([]);
     setLoading(true);
-    setError('');
+    setSourceError('');
     try {
       const result = await searchPlanSourceOrders(keyword);
       setSourceRows(result.map((row) => ({ ...row, selectionKey: sourceKey(row) })));
     }
-    catch (cause) { setError(cause instanceof Error ? cause.message : '수주 조회에 실패했습니다.'); }
+    catch (cause) { setSourceError(cause instanceof Error ? cause.message : '수주 조회에 실패했습니다.'); }
     finally { setLoading(false); }
   };
 
@@ -180,6 +182,7 @@ export function SalesDeliveryPlanCreatePage({
   const openSourcePicker = () => {
     setSelectedSourceKeys([]);
     sourceGridRef.current?.clearSelection();
+    setSourceError('');
     setSourceOpen(true);
   };
   const sourceColumns: F1GridColumn<PlanSourceOrderRow>[] = [
@@ -205,8 +208,12 @@ export function SalesDeliveryPlanCreatePage({
     <Box role="region" aria-label="출하계획 입력 내용"
       sx={{ px: 2, pt: 2, pb: 2,
         display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, flex: 1, overflowX: 'hidden', overflowY: 'auto', gap: 2 }}>
-      <SalesDecimalPolicyError status={policyState.status} network={policyState.network} />
-      {error && <Alert severity="error" onClose={() => setError('')}>{error}</Alert>}
+      {/* 상단 메시지는 우선순위대로 하나만: 소수점 정책 → 처리 오류 */}
+      <PageMessageSlot>
+        {policyState.status === 'error' && !policyState.network
+          ? <SalesDecimalPolicyError status={policyState.status} network={policyState.network} /> : null}
+        {error ? <Alert severity="error" onClose={() => setError('')}>{error}</Alert> : null}
+      </PageMessageSlot>
       <DeliveryPlanForm key={formVersion} gridRef={gridRef} storageKey="sales-delivery-plan-create-details-v1" planNo={planNo} orderNo={selectedOrderNo} orderDt={selectedOrderDates}
         customerName={selectedCustomers} rows={rows} setRows={setRows} editable={canWrite}
         canSelectOrder={canSelectOrder && planId === null} onSelectOrder={openSourcePicker} />
@@ -228,7 +235,8 @@ export function SalesDeliveryPlanCreatePage({
         <Button type="submit" variant="contained" disabled={loading} startIcon={<SearchIcon />}
           sx={{ flexShrink: 0, minWidth: 88, height: 40, minHeight: 40 }}>검색</Button>
       </Box>
-      <PageMessageArea message={error} />
+      {/* 창 안 오류는 창 본문에 Alert을 바로 둔다(페이지용 PageMessageArea 여백을 쓰지 않음). */}
+      {sourceError ? <Alert severity="error" sx={{ overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{sourceError}</Alert> : null}
       <Box sx={{ flex: 1, minWidth: 0, minHeight: 240, overflow: 'hidden' }}>
         <F1Grid ref={sourceGridRef} storageKey="sales-delivery-plan-source-order-picker-v1" ariaLabel="계획대상 수주 품목 목록" rows={sourceRows} columns={sourceColumns} rowKey="selectionKey"
           loading={loading} showCheckbox={deliveryPlanMode === 'MANUAL'} multiSelect={deliveryPlanMode === 'MANUAL'}

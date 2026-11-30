@@ -1,7 +1,6 @@
 import { COMMON_DIALOG_BODY_PADDING } from '../../../../shared/components/commonDialogLayout';
 import { useNotification } from '../../../../shared/context/notification';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isApiNetworkError } from '../../../../shared/services/apiErrors';
 import { useBlocker } from 'react-router-dom';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteForeverOutlinedIcon from '@mui/icons-material/DeleteForeverOutlined';
@@ -49,6 +48,7 @@ import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../shar
 import { formatSalesOrderAmount, sumExactSalesAmounts, type SalesAmountRule } from './data/salesOrderAmounts';
 import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
 import { SalesDecimalPolicyError } from '../../shared/SalesDecimalPolicyError';
+import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import { getSalesOrderCodeLabel } from '../services/salesOrderCommonCode.service';
 import { useSalesOrderCommonCodes } from '../hooks/useSalesOrderCommonCodes';
 import {
@@ -348,7 +348,7 @@ export function SalesOrderCreatePage({
       .catch((cause: unknown) => {
         if (!active) return;
         failLoad(cause);
-        if (!isApiNetworkError(cause)) setError(cause instanceof Error
+        setError(cause instanceof Error
           ? `서버 기준일을 불러오지 못했습니다. ${cause.message}`
           : '서버 기준일을 불러오지 못했습니다.');
       });
@@ -368,7 +368,7 @@ export function SalesOrderCreatePage({
         if (!active) return;
         failLoad(loadError);
         setIsLocked(true);
-        if (!isApiNetworkError(loadError)) setError(
+        setError(
           loadError instanceof Error
             ? loadError.message
             : '수주를 불러오지 못했습니다.',
@@ -753,16 +753,8 @@ export function SalesOrderCreatePage({
           ...(embedded ? COMMON_DIALOG_BODY_PADDING : { px: 2, pt: 2, pb: 2 }),
         }}
       >
-        {validationMessages.length > 0 && (
-          <Alert severity="error">
-            <Box component="ul" sx={{ my: 0, pl: 2 }}>
-              {validationMessages.map((message, index) => (
-                <li key={`${index}-${message}`}>{message}</li>
-              ))}
-            </Box>
-          </Alert>
-        )}
-        <SalesDecimalPolicyError status={policyState.status} network={policyState.network} />
+        {/* 상단 메시지는 우선순위대로 하나만: 공통코드 → 소수점 정책 → 처리 오류 → 입력 검증 */}
+        <PageMessageSlot>
         {commonCodesError || missingCommonCodes ? (
           <Alert
             severity="error"
@@ -776,7 +768,19 @@ export function SalesOrderCreatePage({
               '수주 공통코드가 등록되지 않았습니다. 공통코드를 등록한 뒤 다시 불러와 주세요.'}
           </Alert>
         ) : null}
-        {error && <Alert severity="error" onClose={() => setError('')}>{error}</Alert>}
+        {policyState.status === 'error' && !policyState.network
+          ? <SalesDecimalPolicyError status={policyState.status} network={policyState.network} /> : null}
+        {error ? <Alert severity="error" onClose={() => setError('')}>{error}</Alert> : null}
+        {validationMessages.length > 0 ? (
+          <Alert severity="error">
+            <Box component="ul" sx={{ my: 0, pl: 2 }}>
+              {validationMessages.map((message, index) => (
+                <li key={`${index}-${message}`}>{message}</li>
+              ))}
+            </Box>
+          </Alert>
+        ) : null}
+        </PageMessageSlot>
         <Paper
           variant="outlined"
           sx={{ p: 2, minWidth: 0, borderRadius: 1 }}

@@ -1,6 +1,5 @@
 import { useNotification } from '../../../../../../shared/context/notification';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isApiNetworkError } from '../../../../../../shared/services/apiErrors';
 import { useBlocker } from 'react-router-dom';
 import { useCommonConfirmDialog } from '../../../../../../shared/hooks/useCommonConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../../../shared/hooks/useUnsavedChangesBeforeUnload';
@@ -86,7 +85,7 @@ export function useSalesStatementCreate({
       .catch((cause: unknown) => {
         if (!active) return;
         failLoad(cause);
-        if (!isApiNetworkError(cause)) setError(cause instanceof Error
+        setError(cause instanceof Error
           ? `서버 기준일을 불러오지 못했습니다. ${cause.message}`
           : '서버 기준일을 불러오지 못했습니다.');
       });
@@ -122,7 +121,7 @@ export function useSalesStatementCreate({
       .catch((cause) => {
         if (!active) return;
         failLoad(cause);
-        if (!isApiNetworkError(cause)) setError(cause instanceof Error ? cause.message : '명세서 조회에 실패했습니다.');
+        setError(cause instanceof Error ? cause.message : '명세서 조회에 실패했습니다.');
       })
       .finally(() => { if (active) setPending(false); });
     return () => { active = false; };

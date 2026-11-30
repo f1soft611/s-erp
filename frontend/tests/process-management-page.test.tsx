@@ -7,6 +7,7 @@ import {
 } from '../src/pages/pr/process/services/processManagement.service';
 import { AppSettingsProvider } from '../src/shared/context/AppSettingsContext';
 import { NotificationContext } from '../src/shared/context/notification';
+import { ApiNetworkError } from '../src/shared/services/apiErrors';
 
 const flags = {
   inactive: false, productionOutsource: false, purchaseOutsource: false, inspection: false, packing: false,
@@ -72,6 +73,52 @@ describe('공정관리', () => {
     fireEvent.click(screen.getByRole('button', { name: '작업장 추가' }));
     await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeEnabled());
     expect(saveProcesses).not.toHaveBeenCalled();
+  }, 30000);
+
+  it('shows the save success as a toast', async () => {
+    const showSuccess = vi.fn();
+    render(
+      <NotificationContext.Provider value={{ showSuccess, showWarning: vi.fn(), showError: vi.fn() }}>
+        <MemoryRouter>
+          <ProcessManagementPage selectedModule={{ id: 'pr', name: '생산관리' } as never}
+            currentMenuName="공정관리" content={{ description: '' } as never}
+            breadcrumbItems={['생산관리', '기준정보', '공정관리']} selectedMenuPermissions={full} />
+        </MemoryRouter>
+      </NotificationContext.Provider>,
+    );
+    fireEvent.click(await screen.findByText('가공'));
+    fireEvent.click(screen.getByRole('button', { name: '공정 추가' }));
+    const dialog = await screen.findByRole('dialog', { name: '공정 선택' });
+    fireEvent.click(await within(dialog).findByRole('checkbox', { name: '포장 선택' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '추가' }));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(showSuccess).toHaveBeenCalledWith('공정관리 변경 내용을 저장했습니다.'));
+  }, 30000);
+
+  it('shows the page connection error when the first process load cannot reach the server', async () => {
+    vi.mocked(fetchProcesses).mockRejectedValueOnce(new ApiNetworkError());
+    renderPage();
+    expect(await screen.findByText(/서버에 연결하지 못했습니다/)).toBeInTheDocument();
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '공정 목록 다시 불러오기' }));
+    expect(await screen.findByText('가공')).toBeInTheDocument();
+    expect(screen.queryByText(/서버에 연결하지 못했습니다/)).not.toBeInTheDocument();
+  }, 30000);
+
+  it('shows a reload connection failure in the top message area after processes were loaded', async () => {
+    renderPage();
+    await screen.findByText('가공');
+    vi.mocked(fetchProcesses).mockRejectedValueOnce(new ApiNetworkError());
+    fireEvent.click(screen.getByRole('button', { name: '조회' }));
+    expect(await screen.findByText(/서버에 연결하지 못했습니다/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '공정 목록 다시 불러오기' })).not.toBeInTheDocument();
+  }, 30000);
+
+  it('keeps the in-page message for a non-network process load error', async () => {
+    vi.mocked(fetchProcesses).mockRejectedValueOnce(new Error('공정 조회 오류'));
+    renderPage();
+    expect(await screen.findByText('공정 조회 오류')).toBeInTheDocument();
+    expect(screen.queryByText(/서버에 연결하지 못했습니다/)).not.toBeInTheDocument();
   }, 30000);
 
   it('does not let a linked process be edited in the workplace tree', async () => {

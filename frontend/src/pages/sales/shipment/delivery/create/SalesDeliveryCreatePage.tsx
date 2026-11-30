@@ -28,6 +28,7 @@ import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../s
 import { usePolicyDecimalStatus } from '../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
 import { useSalesOrderCommonCodes } from '../../../order/hooks/useSalesOrderCommonCodes';
 import { SalesDecimalPolicyError } from '../../../shared/SalesDecimalPolicyError';
+import { PageMessageSlot } from '../../../../../shared/components/PageMessageSlot';
 import { DeliveryDetailGrid } from './components/DeliveryDetailGrid';
 import { activeDeliveryRows } from './data/deliveryDetailRows';
 import { SourceOrderPicker } from './components/SourceOrderPicker';
@@ -258,8 +259,12 @@ export function SalesDeliveryCreatePage({
         display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, flex: 1, overflowX: 'hidden', overflowY: 'auto', gap: 2 }}>
       <PageLoadBoundary loading={loading} error={loadError ?? (policyState.network ? 'network' : null)} label="출하등록"
         onRetry={() => { if (policyState.network) resetGridDecimalPolicyCache(); if (savedId) void load(savedId); else setDateRetry((value) => value + 1); }}>
-      <SalesDecimalPolicyError status={policyState.status} network={policyState.network} />
-      {error && <Alert severity="error" onClose={() => setError('')}>{error}</Alert>}
+      {/* 상단 메시지는 우선순위대로 하나만: 소수점 정책 → 처리 오류 */}
+      <PageMessageSlot>
+        {policyState.status === 'error' && !policyState.network
+          ? <SalesDecimalPolicyError status={policyState.status} network={policyState.network} /> : null}
+        {error ? <Alert severity="error" onClose={() => setError('')}>{error}</Alert> : null}
+      </PageMessageSlot>
       {locked && savedId ? <Button startIcon={<SearchIcon />} disabled={pending || loading} onClick={() => void load(savedId)}>재조회</Button> : null}
       {loading ? <Typography role="status">출하를 불러오는 중입니다.</Typography> : null}
         <Paper variant="outlined" sx={{ p: 2, minWidth: 0, borderRadius: 1 }}>

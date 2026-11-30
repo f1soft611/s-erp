@@ -402,3 +402,19 @@ it('shows amount totals under the statement detail grid without a row-number col
   expect(within(totals).getByText('총 합계')).toBeInTheDocument();
   expect(screen.queryByRole('columnheader', { name: 'No' })).not.toBeInTheDocument();
 }, 15000);
+
+// 창·패널 안 오류는 창 본문에 Alert을 바로 둔다(페이지용 PageMessageArea 바깥 여백 없음).
+// PageMessageArea는 Alert 하나만 담은 여백 상자로 감싸므로, 부모가 다른 본문 내용과 같은 상자인지 확인한다.
+function expectAlertWithoutPageGutter(alert: HTMLElement) {
+  expect(alert.parentElement!.children.length).toBeGreaterThan(1);
+}
+
+it('shows a shipment picker search failure with the dialog content width', async () => {
+  vi.mocked(searchStatementSources).mockRejectedValueOnce(new Error('출하 조회 실패'));
+  mount(<SalesStatementCreatePage {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: '출하 선택' }));
+  const picker = screen.getByRole('dialog', { name: '출하 선택' });
+  await searchPicker(picker);
+  const message = await within(picker).findByText('출하 조회 실패');
+  expectAlertWithoutPageGutter(message.closest('[role="alert"]') as HTMLElement);
+});
