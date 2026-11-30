@@ -19,6 +19,8 @@ import {
   downloadAttachment,
   fetchAttachmentBlob,
   fetchCurrentMember,
+  getPost,
+  locateComment,
   listMentionCandidates,
   listMentionUserIds,
   listPosts,
@@ -197,6 +199,25 @@ describe('workspace service', () => {
     expect(post.comments[0]).toMatchObject({ id: '9001', deleted: true, authorId: 'lee' });
     expect(post.comments[0].replies[0]).toMatchObject({ id: '9002' });
     expect(post.comments[0].replies[0].attachments?.[0].fileId).toBe('55');
+  });
+
+  it('locates a comment and fetches one post with its comments and attachments', async () => {
+    api.apiGet.mockResolvedValueOnce({ roomId: 1, postId: 32 });
+    await expect(locateComment('542')).resolves.toEqual({ roomId: '1', postId: '32' });
+    expect(api.apiGet).toHaveBeenLastCalledWith(`${BASE}/comments/542/location`);
+
+    api.apiGet.mockResolvedValueOnce({
+      item: {
+        postId: 32, roomId: 1, title: '글', body: '<p>본문</p>', columnId: 2, writerId: 'kim', writerName: '김민수',
+        createdAt: '2026-11-30T10:00:00', attachments: [attachmentApi],
+        comments: [{ commentId: 542, writerId: 'lee', body: '<p>댓글</p>', createdAt: '2026-11-30T10:05:00', replies: [] }],
+      },
+    });
+    const post = await getPost('32');
+    expect(api.apiGet).toHaveBeenLastCalledWith(`${BASE}/posts/32`);
+    expect(post).toMatchObject({ id: '32', roomId: '1', columnId: '2', authorName: '김민수' });
+    expect(post.attachments[0].fileId).toBe('55');
+    expect(post.comments[0]).toMatchObject({ id: '542', authorId: 'lee' });
   });
 
   it('requests a page with size, cursor and column and maps cursor, totals and column counts', async () => {

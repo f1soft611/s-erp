@@ -70,6 +70,17 @@ vi.mock('../src/pages/groupware/community/workspace/services/workspace.service',
         columnCounts: [],
       };
     }),
+    // 알림에서 글 상세를 열 때 쓰는 위치 조회와 단건 조회(서버처럼 없으면 오류).
+    locateComment: vi.fn(async (commentId: string) => {
+      const post = fake.store.posts.find((item: any) => findComment(item.comments, commentId));
+      if (!post) throw new Error('댓글을 찾을 수 없습니다.');
+      return { roomId: post.roomId, postId: post.id };
+    }),
+    getPost: vi.fn(async (postId: string) => {
+      const post = findPost(postId);
+      if (!post) throw new Error('글을 찾을 수 없습니다.');
+      return structuredClone(post);
+    }),
     createPost: vi.fn(async (input: any) => {
       const room = fake.store.rooms.find((item: any) => item.id === input.roomId);
       const post = {
@@ -560,6 +571,65 @@ describe('Workspace page', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  const rerenderWorkspace = (view: ReturnType<typeof renderWorkspace>) =>
+    view.rerender(
+      <DashboardContent
+        selectedModule={moduleItem}
+        currentMenuName="협업공간"
+        currentPageKey="workspace"
+        breadcrumbItems={['그룹웨어', '협업공간']}
+        content={pageContentMap.workspace}
+        selectedMenuPermissions={fullPermissions}
+        isTenantAdmin
+      />,
+    );
+
+  it('opens the detail panel of the commented post from a notification link, even outside the first 20', async () => {
+    // 요청 컬럼 글이 더 최신으로 25건 쌓여 알림의 글(1001)이 첫 20건 밖에 있다.
+    for (let i = 0; i < 25; i += 1) {
+      fake.store.posts.push({
+        id: String(7000 + i), roomId: '1', title: `최신 글 ${i}`, body: '<p>본문</p>', authorId: 'u2', authorName: '이서연',
+        createdAt: `2026-11-30T09:${String(i).padStart(2, '0')}:00`, columnId: '11', attachments: [], comments: [],
+      });
+    }
+    window.history.replaceState({}, '', '/?roomId=1&commentId=9001');
+    try {
+      renderWorkspace(fullPermissions, 'u2');
+      const panel = await screen.findByRole('region', { name: '글 상세' });
+      expect(within(panel).getByText('견적 문의 - A사')).toBeTruthy();
+      expect(within(panel).getByText('지난달 단가표 기준으로 산출해 보겠습니다.')).toBeTruthy();
+      // 첫 20건 밖의 글이라 목록 카드는 없고 상세 패널에만 한 번 보인다.
+      expect(screen.getAllByText('견적 문의 - A사')).toHaveLength(1);
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
+  });
+
+  it('tells the user and keeps the room open when the notified comment cannot be opened', async () => {
+    notify.showError.mockClear();
+    window.history.replaceState({}, '', '/?roomId=1&commentId=9999');
+    try {
+      renderWorkspace(fullPermissions, 'u2');
+      await openRoom();
+      await waitFor(() => expect(notify.showError).toHaveBeenCalledWith('댓글을 찾을 수 없습니다.'));
+      expect(screen.queryByRole('region', { name: '글 상세' })).toBeNull();
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
+  });
+
+  it('opens the post when a notification changes ?commentId= while the page stays open', async () => {
+    window.history.replaceState({}, '', '/?roomId=1');
+    const view = renderWorkspace(fullPermissions, 'u2');
+    await openRoom();
+    expect(screen.queryByRole('region', { name: '글 상세' })).toBeNull();
+    window.history.pushState({}, '', '/?roomId=1&commentId=9001');
+    rerenderWorkspace(view);
+    const panel = await screen.findByRole('region', { name: '글 상세' });
+    expect(within(panel).getByText('견적 문의 - A사')).toBeTruthy();
+    window.history.replaceState({}, '', '/');
   });
 
   it('selects another room when the notification link changes ?roomId= while the page stays open', async () => {

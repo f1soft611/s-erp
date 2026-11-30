@@ -17,7 +17,10 @@ export function resolveNotificationPath(item: NotificationItem): string | null {
       : `${DOCUMENT_WRITE_PATH}?approvalId=${item.targetId}`;
   }
   if (item.sourceType === 'WORKSPACE_COMMENT') {
-    return item.targetId === null ? null : `${WORKSPACE_PATH}?roomId=${item.targetId}`;
+    if (item.targetId === null) return null;
+    const room = `${WORKSPACE_PATH}?roomId=${item.targetId}`;
+    // sourceId는 댓글 ID다. 올바른 값이면 그 댓글이 달린 글 상세까지 연다.
+    return Number.isSafeInteger(item.sourceId) && item.sourceId > 0 ? `${room}&commentId=${item.sourceId}` : room;
   }
   return `${MESSAGE_INBOX_PATH}?messageId=${item.sourceId}`;
 }

@@ -209,6 +209,18 @@ export async function listPosts(roomId: string, query: WorkspacePostPageQuery = 
   };
 }
 
+/** 알림의 댓글이 달린 방·글을 찾는다. 삭제됐거나 읽을 수 없는 방이면 서버가 404를 준다. */
+export async function locateComment(commentId: string): Promise<{ roomId: string; postId: string }> {
+  const result = await apiGet<{ roomId: Id; postId: Id }>(`${API}/comments/${commentId}/location`);
+  return { roomId: String(result.roomId), postId: String(result.postId) };
+}
+
+/** 글 한 건(댓글·첨부 포함). 목록의 첫 페이지 밖에 있는 글도 열 수 있다. */
+export async function getPost(postId: string): Promise<WorkspacePost> {
+  const result = await apiGet<{ item: PostApi }>(`${API}/posts/${postId}`);
+  return toPost(result.item);
+}
+
 const UPLOAD_FAILED = '첨부 파일을 올리지 못했습니다.';
 const errorText = (reason: unknown) => (reason instanceof Error && reason.message ? reason.message : UPLOAD_FAILED);
 

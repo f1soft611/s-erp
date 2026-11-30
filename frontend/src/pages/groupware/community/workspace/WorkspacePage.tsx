@@ -33,6 +33,7 @@ import { useWorkspacePosts, type NewPostInput } from './hooks/useWorkspacePosts'
 import { useWorkspaceMentionOptions } from './hooks/useWorkspaceMentionOptions';
 import { useWorkspaceRooms } from './hooks/useWorkspaceRooms';
 import { useWorkspaceViewPrefs } from './hooks/useWorkspaceViewPrefs';
+import { useWorkspaceNotifiedPost } from './hooks/useWorkspaceNotifiedPost';
 import { downloadAttachment, fetchCurrentMember } from './services/workspace.service';
 import type { WorkspaceAttachment, WorkspaceMember, WorkspaceRoom } from './types/workspace.types';
 
@@ -46,6 +47,16 @@ type WorkspacePageProps = {
 const readRequestedRoomId = (): string | null => {
   try {
     return new URLSearchParams(window.location.search).get('roomId');
+  } catch {
+    return null;
+  }
+};
+
+// 알림에서 넘어오면 `?commentId=`로 그 댓글이 달린 글 상세까지 연다.
+const readRequestedCommentId = (): string | null => {
+  try {
+    const value = new URLSearchParams(window.location.search).get('commentId');
+    return value && /^[1-9][0-9]*$/.test(value) ? value : null;
   } catch {
     return null;
   }
@@ -65,6 +76,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
   const [defaultMember, setDefaultMember] = useState<WorkspaceMember | null>(null);
   // 알림에서 넘어오면 `?roomId=`로 해당 방을 먼저 선택한다(없으면 첫 방).
   const requestedRoomId = readRequestedRoomId();
+  const requestedCommentId = readRequestedCommentId();
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(requestedRoomId);
   // 협업공간이 이미 열려 있을 때 같은 화면으로 다시 알림 이동하면 `?roomId=`만 바뀐다. 값이 바뀐 시점에 그 방을 선택한다.
   const lastRequestedRoomIdRef = useRef(requestedRoomId);
@@ -203,9 +215,25 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
     showSuccess('방 설정을 저장했습니다.');
   };
 
-  const editingPost = postsState.posts.find((post) => post.id === editingPostId) ?? null;
-  const detailPost = postsState.posts.find((post) => post.id === detailPostId) ?? null;
-  const closeDetail = () => setDetailPostId(null);
+  // 알림에서 넘어온 글은 최신 20건 밖일 수 있어 단건으로 가져온 글도 같이 찾는다(선택한 방의 글만).
+  const notified = useWorkspaceNotifiedPost({
+    requestedCommentId,
+    listedPosts: postsState.posts,
+    onOpen: (roomId, postId) => {
+      setSelectedRoomId(roomId);
+      setDetailPostId(postId);
+    },
+    onError: showError,
+  });
+  const findPost = (postId: string | null) =>
+    postsState.posts.find((post) => post.id === postId) ??
+    (notified.post && notified.post.id === postId && notified.post.roomId === room?.id ? notified.post : null);
+  const editingPost = findPost(editingPostId);
+  const detailPost = findPost(detailPostId);
+  const closeDetail = () => {
+    setDetailPostId(null);
+    notified.clear();
+  };
 
   const pageActionGroups: PermissionActionGroupDefinition[] = [
     ...(room && canWrite
