@@ -33,6 +33,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @Tag(name = "CommonFileApiController", description = "공통 파일 API")
 public class CommonFileApiController {
 
+    private static final java.util.Set<String> PROTECTED_OWNER_TYPES = new java.util.HashSet<>(
+            java.util.Arrays.asList("APPROVAL", "APPROVAL_COMMENT", "WORKSPACE", "WORKSPACE_COMMENT"));
+
     private final ResultVoHelper resultVoHelper;
     private final CommonFileService commonFileService;
 
@@ -130,9 +133,8 @@ public class CommonFileApiController {
 
     private void requireNonApprovalOwnerType(String ownerType) {
         if (StringUtils.hasText(ownerType)
-                && ("APPROVAL".equalsIgnoreCase(ownerType.trim())
-                    || "APPROVAL_COMMENT".equalsIgnoreCase(ownerType.trim()))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "전자결재 첨부는 전용 권한 확인 경로를 사용해야 합니다.");
+                && PROTECTED_OWNER_TYPES.contains(ownerType.trim().toUpperCase())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "전용 권한 확인 경로가 필요한 첨부입니다.");
         }
     }
 }
