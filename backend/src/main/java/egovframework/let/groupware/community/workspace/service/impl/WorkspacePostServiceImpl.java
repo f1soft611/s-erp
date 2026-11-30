@@ -1,6 +1,7 @@
 package egovframework.let.groupware.community.workspace.service.impl;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,6 +23,7 @@ import egovframework.com.common.service.RichTextDocumentSanitizer;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceAttachmentVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceColumnCountVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceColumnVO;
+import egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentLocationVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentSaveRequestVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspacePostPageVO;
@@ -40,6 +42,7 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
     static final String COMMENT_FILE_OWNER = "WORKSPACE_COMMENT";
     private static final String API_BASE = "/api/v1/groupware/workspace";
     private static final String SAVE_DENIED = "저장 권한이 없습니다.";
+    private static final String COMMENT_NOT_FOUND = "댓글을 찾을 수 없습니다.";
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 50;
     private static final String BAD_CURSOR = "조회 위치가 올바르지 않습니다.";
@@ -60,6 +63,33 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         this.commonFileService = commonFileService;
         this.sanitizer = sanitizer;
         this.notificationService = notificationService;
+    }
+
+    @Override
+    public WorkspacePostVO getPost(LoginVO user, Long postId) throws Exception {
+        accessService.requireMenuPermission(user);
+        WorkspaceUserVO me = accessService.requireUser(user);
+        WorkspacePostVO post = requirePost(user, me, postId, WorkspaceAccessService.LEVEL_READ, "").post;
+        return withCommentsAndFiles(user, new ArrayList<>(Collections.singletonList(post))).get(0);
+    }
+
+    @Override
+    public WorkspaceCommentLocationVO locateComment(LoginVO user, Long commentId) throws Exception {
+        accessService.requireMenuPermission(user);
+        WorkspaceUserVO me = accessService.requireUser(user);
+        WorkspaceCommentLocationVO location = commentId == null
+                ? null
+                : workspaceDAO.selectCommentLocation(params(user, "commentId", commentId));
+        if (location == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, COMMENT_NOT_FOUND);
+        }
+        try {
+            accessService.requireRoomLevel(user, me, location.getRoomId(), WorkspaceAccessService.LEVEL_READ, "");
+        } catch (ResponseStatusException e) {
+            // 방을 읽을 수 없는 사용자에게 댓글의 존재 여부를 알리지 않는다.
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, COMMENT_NOT_FOUND);
+        }
+        return location;
     }
 
     @Override
@@ -103,46 +133,7 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
             WorkspacePostVO last = posts.get(posts.size() - 1);
             page.setNextCursor(encodeCursor(last));
         }
-        List<Long> postIds = new ArrayList<>();
-        for (WorkspacePostVO post : posts) {
-            postIds.add(post.getPostId());
-        }
-        Map<String, Object> commentParams = params(user, "postIds", postIds);
-        List<WorkspaceCommentVO> comments = workspaceDAO.selectComments(commentParams);
-        List<Long> commentIds = new ArrayList<>();
-        if (comments != null) {
-            for (WorkspaceCommentVO comment : comments) {
-                if (!comment.isDeleted()) {
-                    commentIds.add(comment.getCommentId());
-                }
-            }
-        }
-        Map<Long, List<CommonFileVO>> postFiles = commonFileService.listFilesByOwnerIds(user.getTenantId(), POST_FILE_OWNER, postIds);
-        Map<Long, List<CommonFileVO>> commentFiles = commonFileService.listFilesByOwnerIds(user.getTenantId(), COMMENT_FILE_OWNER, commentIds);
-
-        Map<Long, WorkspacePostVO> byId = new LinkedHashMap<>();
-        for (WorkspacePostVO post : posts) {
-            post.setAttachments(toAttachments(postFiles.get(post.getPostId()), post.getPostId(), null));
-            byId.put(post.getPostId(), post);
-        }
-        Map<Long, WorkspaceCommentVO> commentById = new HashMap<>();
-        if (comments != null) {
-            for (WorkspaceCommentVO comment : comments) {
-                if (!comment.isDeleted()) {
-                    comment.setAttachments(toAttachments(commentFiles.get(comment.getCommentId()), comment.getPostId(), comment.getCommentId()));
-                }
-                commentById.put(comment.getCommentId(), comment);
-            }
-            for (WorkspaceCommentVO comment : comments) {
-                WorkspaceCommentVO parent = comment.getParentCommentId() == null ? null : commentById.get(comment.getParentCommentId());
-                if (parent != null) {
-                    parent.getReplies().add(comment);
-                } else if (byId.containsKey(comment.getPostId())) {
-                    byId.get(comment.getPostId()).getComments().add(comment);
-                }
-            }
-        }
-        page.setItems(new ArrayList<>(byId.values()));
+        page.setItems(withCommentsAndFiles(user, posts));
         return page;
     }
 
@@ -465,6 +456,50 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
                     commonFileService.listFiles(user.getTenantId(), COMMENT_FILE_OWNER, commentId), postId, commentId));
         }
         return comment;
+    }
+
+    /** 글 목록에 댓글 트리와 글·댓글 첨부를 붙인다(목록·단건 조회 공용). */
+    private List<WorkspacePostVO> withCommentsAndFiles(LoginVO user, List<WorkspacePostVO> posts) throws Exception {
+        List<Long> postIds = new ArrayList<>();
+        for (WorkspacePostVO post : posts) {
+            postIds.add(post.getPostId());
+        }
+        Map<String, Object> commentParams = params(user, "postIds", postIds);
+        List<WorkspaceCommentVO> comments = workspaceDAO.selectComments(commentParams);
+        List<Long> commentIds = new ArrayList<>();
+        if (comments != null) {
+            for (WorkspaceCommentVO comment : comments) {
+                if (!comment.isDeleted()) {
+                    commentIds.add(comment.getCommentId());
+                }
+            }
+        }
+        Map<Long, List<CommonFileVO>> postFiles = commonFileService.listFilesByOwnerIds(user.getTenantId(), POST_FILE_OWNER, postIds);
+        Map<Long, List<CommonFileVO>> commentFiles = commonFileService.listFilesByOwnerIds(user.getTenantId(), COMMENT_FILE_OWNER, commentIds);
+
+        Map<Long, WorkspacePostVO> byId = new LinkedHashMap<>();
+        for (WorkspacePostVO post : posts) {
+            post.setAttachments(toAttachments(postFiles.get(post.getPostId()), post.getPostId(), null));
+            byId.put(post.getPostId(), post);
+        }
+        Map<Long, WorkspaceCommentVO> commentById = new HashMap<>();
+        if (comments != null) {
+            for (WorkspaceCommentVO comment : comments) {
+                if (!comment.isDeleted()) {
+                    comment.setAttachments(toAttachments(commentFiles.get(comment.getCommentId()), comment.getPostId(), comment.getCommentId()));
+                }
+                commentById.put(comment.getCommentId(), comment);
+            }
+            for (WorkspaceCommentVO comment : comments) {
+                WorkspaceCommentVO parent = comment.getParentCommentId() == null ? null : commentById.get(comment.getParentCommentId());
+                if (parent != null) {
+                    parent.getReplies().add(comment);
+                } else if (byId.containsKey(comment.getPostId())) {
+                    byId.get(comment.getPostId()).getComments().add(comment);
+                }
+            }
+        }
+        return new ArrayList<>(byId.values());
     }
 
     private String encodeCursor(WorkspacePostVO last) {

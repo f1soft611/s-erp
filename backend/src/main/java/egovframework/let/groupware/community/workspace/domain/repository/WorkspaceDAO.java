@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceColumnVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceColumnCountVO;
+import egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentLocationVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceGroupVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceMemberVO;
@@ -131,6 +132,10 @@ public class WorkspaceDAO extends EgovAbstractMapper {
 
     public List<WorkspaceCommentVO> selectComments(Map<String, Object> params) throws Exception {
         return selectList("WorkspaceDAO.selectComments", params);
+    }
+
+    public WorkspaceCommentLocationVO selectCommentLocation(Map<String, Object> params) throws Exception {
+        return selectOne("WorkspaceDAO.selectCommentLocation", params);
     }
 
     public WorkspaceCommentVO selectCommentById(Map<String, Object> params) throws Exception {

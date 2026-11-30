@@ -378,6 +378,23 @@
         ORDER BY c.created_at, c.comment_id
     </select>
 
+    <resultMap id="workspaceCommentLocationMap" type="egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentLocationVO">
+        <result property="roomId" column="room_id"/>
+        <result property="postId" column="post_id"/>
+    </resultMap>
+
+    <select id="selectCommentLocation" parameterType="map" resultMap="workspaceCommentLocationMap">
+        SELECT p.room_id, p.post_id
+        FROM tb_common_comment c
+        JOIN tb_groupware_workspace_post p
+          ON p.tenant_id = c.tenant_id AND p.post_id = c.owner_id
+        WHERE c.tenant_id = #{tenantId}
+          AND c.owner_type = 'WORKSPACE'
+          AND c.comment_type = 'USER'
+          AND c.deleted_yn = 'N'
+          AND c.comment_id = #{commentId}
+    </select>
+
     <select id="selectCommentById" parameterType="map" resultMap="workspaceCommentMap">
         SELECT <include refid="commentColumns"/>
         FROM tb_common_comment c

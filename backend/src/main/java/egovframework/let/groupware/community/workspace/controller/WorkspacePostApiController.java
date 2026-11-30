@@ -23,6 +23,7 @@ import egovframework.com.cmm.LoginVO;
 import egovframework.com.cmm.ResponseCode;
 import egovframework.com.cmm.service.ResultVO;
 import egovframework.com.cmm.util.ResultVoHelper;
+import egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentLocationVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentSaveRequestVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspacePostPageVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspacePostSaveRequestVO;
@@ -51,6 +52,26 @@ public class WorkspacePostApiController {
             throws Exception {
         HashMap<String, Object> result = new HashMap<>();
         result.put("resultList", postService.listMentionUserIds(user, roomId));
+        return resultVoHelper.buildFromMap(result, ResponseCode.SUCCESS);
+    }
+
+    @Operation(summary = "협업방 댓글 위치 조회(알림용)", security = @SecurityRequirement(name = "Authorization"))
+    @GetMapping("/comments/{commentId}/location")
+    public ResultVO locateComment(@PathVariable Long commentId, @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user)
+            throws Exception {
+        WorkspaceCommentLocationVO location = postService.locateComment(user, commentId);
+        HashMap<String, Object> result = new HashMap<>();
+        result.put("roomId", location.getRoomId());
+        result.put("postId", location.getPostId());
+        return resultVoHelper.buildFromMap(result, ResponseCode.SUCCESS);
+    }
+
+    @Operation(summary = "협업방 글 단건 조회", security = @SecurityRequirement(name = "Authorization"))
+    @GetMapping("/posts/{postId}")
+    public ResultVO getPost(@PathVariable Long postId, @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user)
+            throws Exception {
+        HashMap<String, Object> result = new HashMap<>();
+        result.put("item", postService.getPost(user, postId));
         return resultVoHelper.buildFromMap(result, ResponseCode.SUCCESS);
     }
 

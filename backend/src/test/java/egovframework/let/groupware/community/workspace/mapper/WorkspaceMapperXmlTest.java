@@ -95,6 +95,12 @@ class WorkspaceMapperXmlTest {
     }
 
     @Test
+    void commentLocationOnlyResolvesLiveWorkspaceUserComments() throws Exception {
+        String sql = sql(parse(), "selectCommentLocation");
+        assertThat(sql).contains("'WORKSPACE'", "c.comment_type = 'USER'", "c.deleted_yn = 'N'", "p.room_id", "c.comment_id = ?");
+    }
+
+    @Test
     void roomVisibilityComesFromUserOrDepartmentMembership() throws Exception {
         Configuration configuration = parse();
         String sql = sql(configuration, "selectAccessibleRooms");

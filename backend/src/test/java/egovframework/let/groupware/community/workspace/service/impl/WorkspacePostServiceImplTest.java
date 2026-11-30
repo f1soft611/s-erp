@@ -34,6 +34,7 @@ import egovframework.com.common.domain.model.CommonFileVO;
 import egovframework.com.common.service.CommonFileService;
 import egovframework.com.common.service.RichTextDocumentSanitizer;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceColumnVO;
+import egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentLocationVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentSaveRequestVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspacePostSaveRequestVO;
@@ -70,6 +71,68 @@ class WorkspacePostServiceImplTest {
         when(dao.insertComment(anyMap())).thenReturn(50L);
         when(dao.selectCommentById(anyMap())).thenReturn(comment(50L, 5L, "login1", false));
         when(files.listFiles(anyLong(), anyString(), anyLong())).thenReturn(Collections.<CommonFileVO>emptyList());
+    }
+
+    @Test
+    void getPostAssemblesCommentsRepliesAndFilesForOnePost() throws Exception {
+        WorkspaceCommentVO parent = comment(50L, 5L, "login1", false);
+        WorkspaceCommentVO reply = comment(51L, 5L, "login2", false);
+        reply.setParentCommentId(50L);
+        when(dao.selectComments(anyMap())).thenReturn(new ArrayList<>(Arrays.asList(parent, reply)));
+        when(files.listFilesByOwnerIds(anyLong(), anyString(), anyList()))
+                .thenReturn(new HashMap<Long, List<CommonFileVO>>());
+
+        WorkspacePostVO found = service.getPost(user, 5L);
+
+        assertThat(found.getPostId()).isEqualTo(5L);
+        assertThat(found.getComments()).hasSize(1);
+        assertThat(found.getComments().get(0).getReplies()).hasSize(1);
+        verify(access).requireRoomLevel(eq(user), eq(me), eq(10L), eq(WorkspaceAccessService.LEVEL_READ), anyString());
+    }
+
+    @Test
+    void getPostIsNotFoundWhenMissingOrRoomIsHidden() throws Exception {
+        when(dao.selectPostById(anyMap())).thenReturn(null);
+        assertThat(thrown(() -> service.getPost(user, 5L)).getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        when(dao.selectPostById(anyMap())).thenReturn(post(5L, "login1", 100L));
+        when(access.requireRoomLevel(any(), any(), anyLong(), anyInt(), anyString()))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "방을 찾을 수 없습니다."));
+        assertThat(thrown(() -> service.getPost(user, 5L)).getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void locateCommentReturnsRoomAndPostForReadableRoom() throws Exception {
+        WorkspaceCommentLocationVO location = new WorkspaceCommentLocationVO();
+        location.setRoomId(10L);
+        location.setPostId(5L);
+        when(dao.selectCommentLocation(anyMap())).thenReturn(location);
+
+        WorkspaceCommentLocationVO result = service.locateComment(user, 50L);
+
+        assertThat(result.getRoomId()).isEqualTo(10L);
+        assertThat(result.getPostId()).isEqualTo(5L);
+        ArgumentCaptor<Map<String, Object>> captor = mapCaptor();
+        verify(dao).selectCommentLocation(captor.capture());
+        assertThat(captor.getValue()).containsEntry("tenantId", 1L).containsEntry("commentId", 50L);
+    }
+
+    @Test
+    void locateCommentHidesMissingDeletedOrUnreadableComments() throws Exception {
+        when(dao.selectCommentLocation(anyMap())).thenReturn(null);
+        ResponseStatusException missing = thrown(() -> service.locateComment(user, 50L));
+        assertThat(missing.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(missing.getReason()).isEqualTo("댓글을 찾을 수 없습니다.");
+
+        WorkspaceCommentLocationVO location = new WorkspaceCommentLocationVO();
+        location.setRoomId(10L);
+        location.setPostId(5L);
+        when(dao.selectCommentLocation(anyMap())).thenReturn(location);
+        when(access.requireRoomLevel(any(), any(), anyLong(), anyInt(), anyString()))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "방을 찾을 수 없습니다."));
+        ResponseStatusException hidden = thrown(() -> service.locateComment(user, 50L));
+        assertThat(hidden.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(hidden.getReason()).isEqualTo("댓글을 찾을 수 없습니다.");
     }
 
     private WorkspacePostVO post(Long id, String writer, Long columnId) {

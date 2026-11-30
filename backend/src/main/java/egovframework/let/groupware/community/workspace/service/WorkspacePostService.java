@@ -8,6 +8,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import egovframework.com.cmm.LoginVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceAttachmentVO;
+import egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentLocationVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentSaveRequestVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspacePostPageVO;
@@ -22,6 +23,12 @@ public interface WorkspacePostService {
 
     /** size 기본 20(최대 50), cursor는 이전 응답의 nextCursor, columnId가 있으면 그 컬럼 글만. */
     WorkspacePostPageVO listPosts(LoginVO user, Long roomId, Integer size, String cursor, Long columnId) throws Exception;
+
+    /** 글 한 건(댓글·답글·첨부 포함). 없거나 방을 읽을 수 없으면 404. */
+    WorkspacePostVO getPost(LoginVO user, Long postId) throws Exception;
+
+    /** 알림에서 글 상세를 열기 위한 댓글 위치. 없음·삭제됨·방 읽기 불가는 모두 404. */
+    WorkspaceCommentLocationVO locateComment(LoginVO user, Long commentId) throws Exception;
 
     WorkspacePostVO createPost(LoginVO user, Long roomId, WorkspacePostSaveRequestVO request) throws Exception;
 
