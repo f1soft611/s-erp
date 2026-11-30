@@ -129,6 +129,21 @@ describe('catalog consistency', () => {
 });
 
 describe('CLI', () => {
+  it('does not ignore the default rule runner configuration files', () => {
+    const root = join(__dirname, '..', '..', '..');
+    const ignoreRules = spawnSync('git', [
+      'check-ignore',
+      '--no-index',
+      '--verbose',
+      'frontend/scripts/ci-rules/catalog.json',
+      'frontend/scripts/ci-rules/rules.config.json',
+      'frontend/scripts/ci-rules/exceptions.json',
+    ], { cwd: root, encoding: 'utf8' });
+
+    expect(ignoreRules.stdout).toContain('!scripts/ci-rules/*.json');
+    expect(ignoreRules.stdout.trim().split(/\r?\n/)).toHaveLength(3);
+  });
+
   const cli = (root: string, files: Record<string, string>, config = '{}') => {
     for (const [path, text] of Object.entries(files)) {
       mkdirSync(join(root, path, '..'), { recursive: true });
