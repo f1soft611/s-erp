@@ -8,7 +8,11 @@ import {
   Alert, Box, Button, FormControl, FormControlLabel, InputLabel, MenuItem, Paper, Select, Switch, TextField, Typography,
 } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
-import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
+import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
+import { useNotification } from '../../../../shared/context/notification';
+import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
+import { useInitialLoadTracker } from '../../../../shared/hooks/useInitialLoadTracker';
+import { resetGridDecimalPolicyCache } from '../../../../shared/services/gridDecimalPolicy.service';
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
@@ -16,7 +20,8 @@ import { F1Grid, type F1GridChanges, type F1GridRef } from '../../../../shared/c
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import type { MenuPermission, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
 import { fetchWarehouseOptions } from '../../request/confirm/services/purchaseRequestConfirm.service';
-import { isTaxable, sumOrderAmounts } from '../../order/create/data/purchaseOrderAmounts';
+import { isTaxable, resolvePurchaseAmountRules, sumOrderAmounts } from '../../order/create/data/purchaseOrderAmounts';
+import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
 import { DEFAULT_CURRENCY, fetchTaxTypeOptions } from '../../order/create/services/purchaseOrder.service';
 import type { PurchaseOrderSelectOption, PurchaseOrderTaxType } from '../../order/create/types/purchaseOrder.types';
 import { PurchaseReceiptInspectionPicker } from './components/PurchaseReceiptInspectionPicker';
@@ -125,8 +130,9 @@ export function PurchaseReceiptCreatePage({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const {
-    validationMessages, setValidationMessages, notice, setNotice, error, setError, clearMessages,
+    validationMessages, setValidationMessages, error, setError, clearMessages,
   } = usePageMessages();
+  const { showSuccess } = useNotification();
   /** 열린 저장 입고. null이면 신규 등록(수입검사 합격분 불러오기) */
   const [loaded, setLoaded] = useState<PurchaseReceiptItem | null>(null);
   /** 조회 조건과 무관한 입고 가능 수입검사 합격분 건수. 신규 등록 화면의 안내에 쓴다(null이면 아직 모름). */
@@ -150,7 +156,9 @@ export function PurchaseReceiptCreatePage({
     onDirtyChange?.(hasUnsavedChanges);
   }, [hasUnsavedChanges, onDirtyChange]);
 
-  const totals = useMemo(() => sumOrderAmounts(activeRows), [activeRows]);
+  const policyState = usePolicyDecimalStatus();
+  const amountRules = useMemo(() => resolvePurchaseAmountRules(policyState.rule, 'materials.receipt'), [policyState.rule]);
+  const totals = useMemo(() => sumOrderAmounts(activeRows, amountRules), [activeRows, amountRules]);
   const linkedNoInspectionCount = useMemo(
     () => (loaded?.details ?? []).filter(isLinkedNoInspection).length,
     [loaded],
@@ -167,16 +175,19 @@ export function PurchaseReceiptCreatePage({
     refreshWaitingTotal();
   }, [purchaseReceiptId, mode, refreshWaitingTotal]);
 
+  const initialLoad = useInitialLoadTracker();
+  const { track: trackLoad, version: loadVersion } = initialLoad;
+
   useEffect(() => {
     let active = true;
-    fetchWarehouseOptions()
+    trackLoad(fetchWarehouseOptions())
       .then((options) => { if (active) setWarehouseOptions(options); })
       .catch(() => { if (active) setError('입고창고 목록을 불러오지 못했습니다.'); });
     fetchTaxTypeOptions()
       .then((options) => { if (active && options.length > 0) setTaxTypeOptions(options); })
       .catch(() => { /* 공통코드가 없으면 기본 3종을 쓴다 */ });
     return () => { active = false; };
-  }, [setError]);
+  }, [setError, trackLoad, loadVersion]);
 
   const resetGrid = useCallback((rows: PurchaseReceiptRow[]) => {
     setBaselineRows(rows);
@@ -216,14 +227,14 @@ export function PurchaseReceiptCreatePage({
   useEffect(() => {
     if (purchaseReceiptId == null) return undefined;
     let active = true;
-    getPurchaseReceipt(purchaseReceiptId)
+    trackLoad(getPurchaseReceipt(purchaseReceiptId))
       .then((item) => { if (active) applyLoaded(item); })
       .catch((loadError: unknown) => {
         if (active) setError(loadError instanceof Error ? loadError.message : '입고를 불러오지 못했습니다.');
       })
       .finally(() => { if (active) setIsLoading(false); });
     return () => { active = false; };
-  }, [applyLoaded, purchaseReceiptId, setError]);
+  }, [applyLoaded, purchaseReceiptId, setError, trackLoad, loadVersion]);
 
   const runBusy = useCallback(async (work: () => Promise<void>) => {
     if (busyRef.current) return;
@@ -241,6 +252,7 @@ export function PurchaseReceiptCreatePage({
   }, [clearMessages, setError]);
 
   const { markTouched: markDateTouched, reload: reloadServerDate } = useServerDateDefault({
+    tracker: initialLoad,
     enabled: purchaseReceiptId == null,
     onDate: setReceiptDt,
     onError: setError,
@@ -297,14 +309,14 @@ export function PurchaseReceiptCreatePage({
     const existingIds = new Set(existing.map((row) => row.qualityInspectionDetailId));
     const added = candidates
       .filter((candidate) => !existingIds.has(candidate.qualityInspectionDetailId))
-      .map((candidate) => candidateToRow(candidate, nextTax, nextIncluded));
+      .map((candidate) => candidateToRow(candidate, nextTax, nextIncluded, amountRules));
     setSupplier(nextSupplier);
     setCurrencyCode(nextCurrency);
     setTaxType(nextTax);
     setVatIncluded(nextIncluded);
     resetGrid([...existing, ...added]);
     clearMessages();
-  }, [clearMessages, currencyCode, currentRows, hasRows, resetGrid, setError, supplier, taxType, vatIncluded]);
+  }, [amountRules, clearMessages, currencyCode, currentRows, hasRows, resetGrid, setError, supplier, taxType, vatIncluded]);
 
   /** 체크한 품목 행만 뺀다. 입력한 값은 남은 행에 그대로 유지한다. */
   const removeSelectedRows = useCallback(() => {
@@ -333,15 +345,15 @@ export function PurchaseReceiptCreatePage({
     setDirty(true);
     setTaxType(next);
     setVatIncluded(nextIncluded);
-    resetGrid(currentRows().map((row) => recalculateRow(row, next, nextIncluded)));
-  }, [clearMessages, currentRows, resetGrid, vatIncluded]);
+    resetGrid(currentRows().map((row) => recalculateRow(row, next, nextIncluded, amountRules)));
+  }, [amountRules, clearMessages, currentRows, resetGrid, vatIncluded]);
 
   const changeVatIncluded = useCallback((next: boolean) => {
     clearMessages();
     setDirty(true);
     setVatIncluded(next);
-    resetGrid(currentRows().map((row) => recalculateRow(row, taxType, next)));
-  }, [clearMessages, currentRows, resetGrid, taxType]);
+    resetGrid(currentRows().map((row) => recalculateRow(row, taxType, next, amountRules)));
+  }, [amountRules, clearMessages, currentRows, resetGrid, taxType]);
 
   const handleSave = useCallback(async () => {
     if (!editable) return;
@@ -362,7 +374,7 @@ export function PurchaseReceiptCreatePage({
         const created = await createPurchaseReceipt(createPayload);
         resetToNew();
         refreshWaitingTotal();
-        setNotice(`입고를 등록했습니다. 입고번호: ${created.receiptNo}`);
+        showSuccess(`입고를 등록했습니다. 입고번호: ${created.receiptNo}`);
         onSaved?.(created);
       });
       return;
@@ -379,10 +391,10 @@ export function PurchaseReceiptCreatePage({
     void runBusy(async () => {
       const saved = await updatePurchaseReceipt(loaded.purchaseReceiptId, payload);
       applyLoaded(saved);
-      setNotice(`입고를 수정했습니다. 입고번호: ${saved.receiptNo}`);
+      showSuccess(`입고를 수정했습니다. 입고번호: ${saved.receiptNo}`);
       onSaved?.(saved);
     });
-  }, [applyLoaded, clearMessages, confirm, currentRows, editable, loaded, onSaved, receiptDt, refreshWaitingTotal, remark, resetToNew, runBusy, setNotice, setValidationMessages, taxType, vatIncluded]);
+  }, [applyLoaded, clearMessages, confirm, currentRows, editable, loaded, onSaved, receiptDt, refreshWaitingTotal, remark, resetToNew, runBusy, showSuccess, setValidationMessages, taxType, vatIncluded]);
 
   /** 입고 전체를 취소한다. 무검사 품목은 가입고도 함께 정리되므로 확인창에서 먼저 알린다. */
   const handleCancelReceipt = useCallback(async () => {
@@ -394,10 +406,10 @@ export function PurchaseReceiptCreatePage({
     void runBusy(async () => {
       await cancelPurchaseReceipt(loaded.purchaseReceiptId);
       setDirty(false);
-      setNotice(`입고를 취소했습니다. 입고번호: ${loaded.receiptNo}`);
+      showSuccess(`입고를 취소했습니다. 입고번호: ${loaded.receiptNo}`);
       onCanceled?.();
     });
-  }, [confirm, editable, loaded, onCanceled, runBusy, setNotice]);
+  }, [confirm, editable, loaded, onCanceled, runBusy, showSuccess]);
 
   const isEditing = loaded !== null;
   const saveDisabled = !editable || (isEditing ? !dirty : !hasRows);
@@ -452,7 +464,8 @@ export function PurchaseReceiptCreatePage({
     taxType,
     vatIncluded,
     warehouseOptions,
-  }), [editable, taxType, vatIncluded, warehouseOptions]);
+    amountRules,
+  }), [amountRules, editable, taxType, vatIncluded, warehouseOptions]);
 
   const readOnlyField = { input: { readOnly: true }, inputLabel: { shrink: true } };
   const taxable = isTaxable(taxType);
@@ -466,209 +479,212 @@ export function PurchaseReceiptCreatePage({
           actionGroups={actions}
         />
       )}
-      <Box
-        role="region"
-        aria-label="입고 등록 내용"
-        aria-busy={busy || isLoading}
-        sx={{
-          display: 'flex',
-          flex: 1,
-          flexDirection: 'column',
-          gap: 2,
-          minHeight: 0,
-          minWidth: 0,
-          overflowX: 'hidden',
-          overflowY: 'auto',
-          px: embedded ? 0 : { xs: 1, sm: 2 },
-          pt: embedded ? 0 : 1,
-          pb: embedded ? 0 : 2,
-        }}
-      >
-        {validationMessages.length > 0 && (
-          <Alert severity="error">
-            <Box component="ul" sx={{ my: 0, pl: 2 }}>
-              {validationMessages.map((message) => <li key={message}>{message}</li>)}
-            </Box>
-          </Alert>
-        )}
-        {notice && <Alert severity="success">{notice}</Alert>}
-        <PageMessageArea message={error} onClose={() => setError('')} severity="error" compact />
-        {!isEditing ? (
-          <Alert severity="info">
-            {waitingTotal === null ? '' : (waitingTotal > 0
-              ? `입고 가능한 수입검사 합격분 ${waitingTotal}건이 있습니다. 수입검사 불러오기로 입고할 품목을 담으세요. `
-              : '입고 가능한 수입검사 합격분이 없습니다. ')}
-            무검사 품목은 가입고를 저장하면 입고가 자동으로 등록됩니다. 등록된 입고는 입고현황에서 조회·수정합니다.
-          </Alert>
-        ) : null}
-        {isEditing && loaded?.useAt !== 'N' && closedRowCount === 0 && linkedNoInspectionCount > 0 ? (
-          <Alert severity="info">
-            무검사 품목({linkedNoInspectionCount}건)의 수량·단가·창고·제조일·소비기한 수정은 가입고에도 함께 반영됩니다.
-          </Alert>
-        ) : null}
-        {loaded?.useAt === 'N' ? (
-          <Alert severity="info">취소된 입고입니다. 조회만 할 수 있습니다.</Alert>
-        ) : null}
-        {loaded && loaded.useAt !== 'N' && closedRowCount > 0 ? (
-          <Alert severity="warning">
-            {`매입마감된 입고입니다(마감 ${closedRowCount}건, 마감월 ${closedMonths.map((month) => `${month.slice(0, 4)}-${month.slice(4)}`).join(', ')}). 수정·취소하려면 매입마감처리에서 마감을 해제하세요.`}
-          </Alert>
-        ) : null}
-        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, minWidth: 0, borderRadius: 1 }}>
-          <Typography variant="subtitle1" sx={{ mb: 2, fontWeight: 700 }}>입고 기본정보</Typography>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: 'minmax(0, 1fr)',
-                sm: 'repeat(2, minmax(0, 1fr))',
-                lg: 'repeat(4, minmax(0, 1fr))',
-              },
-              columnGap: 2,
-              rowGap: 1,
-              '& > .MuiFormControl-root': { m: 0 },
-            }}
-          >
-            <TextField label="입고번호" size="small" value={loaded?.receiptNo ?? ''} slotProps={readOnlyField} />
-            <FormDateField
-              label="입고일"
-              value={receiptDt}
-              disabled={!editable}
-              onChange={(value) => { markDateTouched(); setReceiptDt(value); setDirty(true); clearMessages(); }}
-            />
-            <TextField
-              label="구매처"
-              size="small"
-              value={supplier ? `${supplier.name} (${supplier.code})` : ''}
-              slotProps={readOnlyField}
-            />
-            <TextField label="담당자" size="small" value={loaded ? (loaded.receiverName ?? '') : '로그인 사용자'} slotProps={readOnlyField} />
-            <FormControl size="small" required disabled={!editable}>
-              <InputLabel shrink id="receipt-tax-label">부가세구분</InputLabel>
-              <Select
-                labelId="receipt-tax-label"
-                label="부가세구분"
-                notched
-                value={taxType}
-                onChange={(event) => changeTaxType(event.target.value as PurchaseOrderTaxType)}
-              >
-                {taxTypeOptions.map((option) => (
-                  <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-            <FormControlLabel
-              sx={{ m: 0, minHeight: 40 }}
-              control={(
-                <Switch
-                  checked={taxable && vatIncluded}
-                  disabled={!editable || !taxable}
-                  onChange={(event) => changeVatIncluded(event.target.checked)}
-                  slotProps={{ input: { 'aria-label': '부가세 포함' } }}
-                />
-              )}
-              label={taxable ? (vatIncluded ? '부가세 포함' : '부가세 미포함') : '부가세 없음(미포함 고정)'}
-            />
-            <TextField label="통화" size="small" value={currencyCode} slotProps={readOnlyField} />
-            <TextField
-              label="비고"
-              size="small"
-              value={remark}
-              onChange={(event) => { setRemark(event.target.value); setDirty(true); clearMessages(); }}
-              disabled={!editable}
-              slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: 500 } }}
-            />
-            <TextField
-              label="공급가액"
-              size="small"
-              value={hasRows ? formatAmount(totals.supplyAmt) : ''}
-              slotProps={{ ...readOnlyField, htmlInput: { style: { textAlign: 'right' } } }}
-            />
-            <TextField
-              label="부가세액"
-              size="small"
-              value={hasRows ? formatAmount(totals.vatAmt) : ''}
-              slotProps={{ ...readOnlyField, htmlInput: { style: { textAlign: 'right' } } }}
-            />
-            <TextField
-              label="합계액"
-              size="small"
-              value={hasRows ? formatAmount(totals.totalAmt) : ''}
-              slotProps={{ ...readOnlyField, htmlInput: { style: { textAlign: 'right' } } }}
-            />
-          </Box>
-        </Paper>
-        <Paper
-          variant="outlined"
+      <PageLoadBoundary error={initialLoad.error ?? (policyState.network ? 'network' : null)} loading={initialLoad.loading} label="입고 등록" onRetry={() => { clearMessages(); if (policyState.network) resetGridDecimalPolicyCache(); initialLoad.retry(); }}>
+        <Box
+          role="region"
+          aria-label="입고 등록 내용"
+          aria-busy={busy || isLoading}
           sx={{
             display: 'flex',
-            flex: '1 0 auto',
+            flex: 1,
             flexDirection: 'column',
-            minHeight: 320,
+            gap: 2,
+            minHeight: 0,
             minWidth: 0,
-            overflow: 'hidden',
-            borderRadius: 1,
+            overflowX: 'hidden',
+            overflowY: 'auto',
+            px: embedded ? 0 : 2,
+            pt: embedded ? 0 : 2,
+            pb: embedded ? 0 : 2,
           }}
         >
-          <Box
+          <PageMessageSlot>
+            {error ? <Alert severity="error" onClose={() => setError('')}>{error}</Alert> : null}
+            {validationMessages.length > 0 ? (
+              <Alert severity="error">
+                <Box component="ul" sx={{ my: 0, pl: 2 }}>
+                  {validationMessages.map((message) => <li key={message}>{message}</li>)}
+                </Box>
+              </Alert>
+            ) : null}
+            {loaded?.useAt === 'N' ? (
+              <Alert severity="info">취소된 입고입니다. 조회만 할 수 있습니다.</Alert>
+            ) : null}
+            {loaded && loaded.useAt !== 'N' && closedRowCount > 0 ? (
+              <Alert severity="warning">
+                {`매입마감된 입고입니다(마감 ${closedRowCount}건, 마감월 ${closedMonths.map((month) => `${month.slice(0, 4)}-${month.slice(4)}`).join(', ')}). 수정·취소하려면 매입마감처리에서 마감을 해제하세요.`}
+              </Alert>
+            ) : null}
+            {isEditing && loaded?.useAt !== 'N' && closedRowCount === 0 && linkedNoInspectionCount > 0 ? (
+              <Alert severity="info">
+                무검사 품목({linkedNoInspectionCount}건)의 수량·단가·창고·제조일·소비기한 수정은 가입고에도 함께 반영됩니다.
+              </Alert>
+            ) : null}
+            {!isEditing ? (
+              <Alert severity="info">
+                {waitingTotal === null ? '' : (waitingTotal > 0
+                  ? `입고 가능한 수입검사 합격분 ${waitingTotal}건이 있습니다. 수입검사 불러오기로 입고할 품목을 담으세요. `
+                  : '입고 가능한 수입검사 합격분이 없습니다. ')}
+                무검사 품목은 가입고를 저장하면 입고가 자동으로 등록됩니다. 등록된 입고는 입고현황에서 조회·수정합니다.
+              </Alert>
+            ) : null}
+          </PageMessageSlot>
+          <Paper variant="outlined" sx={{ p: 2, minWidth: 0, borderRadius: 1 }}>
+            <Typography variant="subtitle1" sx={{ mb: 2, fontWeight: 700 }}>입고 기본정보</Typography>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: 'minmax(0, 1fr)',
+                  sm: 'repeat(2, minmax(0, 1fr))',
+                  lg: 'repeat(4, minmax(0, 1fr))',
+                },
+                columnGap: 2,
+                rowGap: 1,
+                '& > .MuiFormControl-root': { m: 0 },
+              }}
+            >
+              <TextField label="입고번호" size="small" value={loaded?.receiptNo ?? ''} slotProps={readOnlyField} />
+              <FormDateField
+                label="입고일"
+                value={receiptDt}
+                disabled={!editable}
+                onChange={(value) => { markDateTouched(); setReceiptDt(value); setDirty(true); clearMessages(); }}
+              />
+              <TextField
+                label="구매처"
+                size="small"
+                value={supplier ? `${supplier.name} (${supplier.code})` : ''}
+                slotProps={readOnlyField}
+              />
+              <TextField label="담당자" size="small" value={loaded ? (loaded.receiverName ?? '') : '로그인 사용자'} slotProps={readOnlyField} />
+              <FormControl size="small" required disabled={!editable}>
+                <InputLabel shrink id="receipt-tax-label">부가세구분</InputLabel>
+                <Select
+                  labelId="receipt-tax-label"
+                  label="부가세구분"
+                  notched
+                  value={taxType}
+                  onChange={(event) => changeTaxType(event.target.value as PurchaseOrderTaxType)}
+                >
+                  {taxTypeOptions.map((option) => (
+                    <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <FormControlLabel
+                sx={{ m: 0, minHeight: 40 }}
+                control={(
+                  <Switch
+                    checked={taxable && vatIncluded}
+                    disabled={!editable || !taxable}
+                    onChange={(event) => changeVatIncluded(event.target.checked)}
+                    slotProps={{ input: { 'aria-label': '부가세 포함' } }}
+                  />
+                )}
+                label={taxable ? (vatIncluded ? '부가세 포함' : '부가세 미포함') : '부가세 없음(미포함 고정)'}
+              />
+              <TextField label="통화" size="small" value={currencyCode} slotProps={readOnlyField} />
+              <TextField
+                label="비고"
+                size="small"
+                value={remark}
+                onChange={(event) => { setRemark(event.target.value); setDirty(true); clearMessages(); }}
+                disabled={!editable}
+                slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: 500 } }}
+              />
+              <TextField
+                label="공급가액"
+                size="small"
+                value={hasRows ? formatAmount(totals.supplyAmt) : ''}
+                slotProps={{ ...readOnlyField, htmlInput: { style: { textAlign: 'right' } } }}
+              />
+              <TextField
+                label="부가세액"
+                size="small"
+                value={hasRows ? formatAmount(totals.vatAmt) : ''}
+                slotProps={{ ...readOnlyField, htmlInput: { style: { textAlign: 'right' } } }}
+              />
+              <TextField
+                label="합계액"
+                size="small"
+                value={hasRows ? formatAmount(totals.totalAmt) : ''}
+                slotProps={{ ...readOnlyField, htmlInput: { style: { textAlign: 'right' } } }}
+              />
+            </Box>
+          </Paper>
+          <Paper
+            variant="outlined"
             sx={{
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 1,
-              p: { xs: 1.5, sm: 2 },
-              pb: 1,
+              flex: '1 0 auto',
+              flexDirection: 'column',
+              minHeight: 320,
+              minWidth: 0,
+              overflow: 'hidden',
+              borderRadius: 1,
             }}
           >
-            <Box>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>입고 상세</Typography>
-              <Typography variant="caption" color="text.secondary">
-                {isEditing
-                  ? (editable
-                    ? '값을 고치거나 잘못 담긴 행을 체크해 뺀 뒤 저장하세요. 수량이 발주 잔량을 넘으면 저장 전에 확인을 묻습니다. 모든 행을 빼려면 입고 취소를 쓰세요.'
-                    : '입고 품목 내역입니다.')
-                  : (hasRows
-                    ? '입고수량은 입고 가능량(합격량 − 기입고)을 넘을 수 없습니다. 단가·창고·제조일·소비기한은 가입고 값으로 채워져 있으며 고칠 수 있습니다.'
-                    : '입고할 품목이 없습니다.')}
-              </Typography>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 1,
+                p: 2,
+                pb: 1,
+              }}
+            >
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>입고 상세</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {isEditing
+                    ? (editable
+                      ? '값을 고치거나 잘못 담긴 행을 체크해 뺀 뒤 저장하세요. 수량이 발주 잔량을 넘으면 저장 전에 확인을 묻습니다. 모든 행을 빼려면 입고 취소를 쓰세요.'
+                      : '입고 품목 내역입니다.')
+                    : (hasRows
+                      ? '입고수량은 입고 가능량(합격량 − 기입고)을 넘을 수 없습니다. 단가·창고·제조일·소비기한은 가입고 값으로 채워져 있으며 고칠 수 있습니다.'
+                      : '입고할 품목이 없습니다.')}
+                </Typography>
+              </Box>
+              {editable && hasRows ? (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="inherit"
+                  startIcon={<PlaylistRemoveIcon fontSize="small" />}
+                  disabled={selectedRowIds.length === 0}
+                  onClick={removeSelectedRows}
+                >
+                  선택 행 빼기
+                </Button>
+              ) : null}
             </Box>
-            {editable && hasRows ? (
-              <Button
-                size="small"
-                variant="outlined"
-                color="inherit"
-                startIcon={<PlaylistRemoveIcon fontSize="small" />}
-                disabled={selectedRowIds.length === 0}
-                onClick={removeSelectedRows}
-              >
-                선택 행 빼기
-              </Button>
-            ) : null}
-          </Box>
-          <Box sx={{ flex: '1 0 260px', minHeight: 260, minWidth: 0, overflow: 'hidden', px: 1, pb: 1 }}>
-            <F1Grid
-              key={gridKey}
-              ref={gridRef}
-              ariaLabel="입고 상세 목록"
-              storageKey={purchaseReceiptId == null ? 'materials-purchase-receipt-create-grid-v1' : 'materials-purchase-receipt-detail-grid-v1'}
-              rows={baselineRows}
-              columns={columns}
-              rowKey="rowId"
-              onChangesChange={handleChangesChange}
-              onSelectionChange={setSelectedRowIds}
-              showCheckbox={editable && hasRows}
-              multiSelect
-              height="100%"
-              minHeight={260}
-              allowAddRowInContextMenu={false}
-              allowDuplicateRowInContextMenu={false}
-              allowDeleteRowInContextMenu={false}
-              canExportExcel={false}
-            />
-          </Box>
-        </Paper>
-      </Box>
+            <Box sx={{ flex: '1 0 260px', minHeight: 260, minWidth: 0, overflow: 'hidden', px: 2, pb: 1 }}>
+              <F1Grid
+                key={gridKey}
+                ref={gridRef}
+                ariaLabel="입고 상세 목록"
+                storageKey={purchaseReceiptId == null ? 'materials-purchase-receipt-create-grid-v1' : 'materials-purchase-receipt-detail-grid-v1'}
+                rows={baselineRows}
+                columns={columns}
+                rowKey="rowId"
+                onChangesChange={handleChangesChange}
+                onSelectionChange={setSelectedRowIds}
+                showCheckbox={editable && hasRows}
+                multiSelect
+                height="100%"
+                minHeight={260}
+                allowAddRowInContextMenu={false}
+                allowDuplicateRowInContextMenu={false}
+                allowDeleteRowInContextMenu={false}
+                canExportExcel={false}
+              />
+            </Box>
+          </Paper>
+        </Box>
+      </PageLoadBoundary>
       <PurchaseReceiptInspectionPicker
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}

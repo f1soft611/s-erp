@@ -6,5 +6,6 @@ public interface CompanyInfoService {
 
     CompanyInfoVO getCompanyInfo(Long tenantId) throws Exception;
 
-    CompanyInfoVO updateCompanyInfo(Long tenantId, CompanyInfoVO payload) throws Exception;
+    /** 본사 거래처가 있으면 같은 트랜잭션에서 겹치는 항목을 그 거래처에도 반영한다. */
+    CompanyInfoVO updateCompanyInfo(Long tenantId, Long currentUserId, CompanyInfoVO payload) throws Exception;
 }

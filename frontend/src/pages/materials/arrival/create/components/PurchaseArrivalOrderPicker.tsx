@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SearchIcon from '@mui/icons-material/Search';
 import { Alert, Box, Button, Chip, TextField } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
-import { PageMessageArea } from '../../../../../shared/components/PageMessageArea';
 import { PickerDateRangeFields } from '../../../../../shared/components/PickerDateRangeFields';
 import { usePickerDateRange } from '../../../../../shared/hooks/usePickerDateRange';
 import { F1Grid, type F1GridColumn, type F1GridRef } from '../../../../../shared/components/f1-grid';
 import { distinctCandidateCurrencies, searchArrivalCandidates } from '../services/purchaseArrival.service';
 import type { PurchaseArrivalCandidate } from '../types/purchaseArrival.types';
+import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+
+const DECIMAL_COLUMNS = getDecimalColumnContract('materials.arrival');
 
 const SEARCH_CONTROL_HEIGHT = 40;
 
@@ -119,9 +121,9 @@ export function PurchaseArrivalOrderPicker({ open, onClose, onSelect }: {
     { field: 'materialName', headerName: '품목명', width: 180 },
     { field: 'materialSpec', headerName: '규격', width: 110 },
     { field: 'unit', headerName: '단위', width: 64, align: 'center' },
-    { field: 'orderQty', headerName: '발주수량', type: 'decimal', width: 96, align: 'right' },
-    { field: 'arrivedQty', headerName: '기가입고', type: 'decimal', width: 90, align: 'right' },
-    { field: 'remainQty', headerName: '잔량', type: 'decimal', width: 90, align: 'right' },
+    { field: 'orderQty', headerName: '발주수량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'arrivalQty'), width: 96, align: 'right' },
+    { field: 'arrivedQty', headerName: '기가입고', ...decimalColumnOptions(DECIMAL_COLUMNS, 'arrivalQty'), width: 90, align: 'right' },
+    { field: 'remainQty', headerName: '잔량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'arrivalQty'), width: 90, align: 'right' },
     { field: 'deliveryDt', headerName: '납기일', type: 'date', width: 104, align: 'center' },
     { field: 'warehouseName', headerName: '입고창고', width: 110, align: 'center' },
     {
@@ -213,7 +215,7 @@ export function PurchaseArrivalOrderPicker({ open, onClose, onSelect }: {
           )}
         </Box>
         {lockNotice ? <Alert severity="info" sx={{ py: 0 }}>{lockNotice}</Alert> : null}
-        <PageMessageArea message={error} />
+        {error ? <Alert severity="error">{error}</Alert> : null}
         <Box sx={{ flex: 1, minWidth: 0, minHeight: 240, overflow: 'hidden' }}>
           <F1Grid
             ref={gridRef}

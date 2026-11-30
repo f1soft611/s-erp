@@ -71,6 +71,9 @@ export const SalesStatementStatusPage = lazyPage(() => import('../../sales/shipm
 export const RevenueClosingPage = lazyPage(() => import('../../sales/revenue/closing/RevenueClosingPage'), 'RevenueClosingPage');
 export const PurchaseRequestCreatePage = lazyPage(() => import('../../materials/request/create/PurchaseRequestCreatePage'), 'PurchaseRequestCreatePage');
 export const PurchaseRequestStatusPage = lazyPage(() => import('../../materials/request/status/PurchaseRequestStatusPage'), 'PurchaseRequestStatusPage');
+export const PurchaseOutboundRequestCreatePage = lazyPage(() => import('../../materials/outbound/request/PurchaseOutboundRequestCreatePage'), 'PurchaseOutboundRequestCreatePage');
+export const PurchaseOutboundCreatePage = lazyPage(() => import('../../materials/outbound/create/PurchaseOutboundCreatePage'), 'PurchaseOutboundCreatePage');
+export const PurchaseOutboundStatusPage = lazyPage(() => import('../../materials/outbound/status/PurchaseOutboundStatusPage'), 'PurchaseOutboundStatusPage');
 export const PurchaseOrderCreatePage = lazyPage(() => import('../../materials/order/create/PurchaseOrderCreatePage'), 'PurchaseOrderCreatePage');
 export const PurchaseOrderStatusPage = lazyPage(() => import('../../materials/order/status/PurchaseOrderStatusPage'), 'PurchaseOrderStatusPage');
 export const PurchaseArrivalCreatePage = lazyPage(() => import('../../materials/arrival/create/PurchaseArrivalCreatePage'), 'PurchaseArrivalCreatePage');

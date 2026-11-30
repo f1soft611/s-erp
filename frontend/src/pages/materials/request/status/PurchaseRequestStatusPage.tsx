@@ -7,6 +7,7 @@ import type { F1GridOption } from '../../../../shared/components/f1-grid/types/g
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
+import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import { SearchResultMessage } from '../../../../shared/components/SearchResultMessage';
@@ -194,18 +195,23 @@ export function PurchaseRequestStatusPage({
             }}
             detailLoading={search.defaultsLoading || list.loading || !search.defaultsInitialized}
           />
-          <PageMessageArea
-            message={search.defaultsError ?? list.error}
-            onClose={list.clearError}
-            horizontalPadding="grid"
-          />
-          {showSearchResultMessage ? (
-            <SearchResultMessage resultCount={list.rows.length} horizontalPadding="grid" />
-          ) : null}
+          <PageMessageSlot>
+            {(search.defaultsError ?? list.error) ? (
+              <PageMessageArea
+                message={search.defaultsError ?? list.error}
+                onClose={list.clearError}
+                horizontalPadding="grid"
+                pageSpacing="outer"
+              />
+            ) : null}
+            {showSearchResultMessage ? (
+              <SearchResultMessage resultCount={list.rows.length} horizontalPadding="grid" pageSpacing="outer" />
+            ) : null}
+          </PageMessageSlot>
           <Box
             sx={{
-              px: { xs: 1, sm: 2 },
-              pt: showSearchResultMessage ? 0 : 1,
+              px: 2,
+              pt: showSearchResultMessage ? 0 : 2,
               pb: 2,
               display: 'flex',
               flexDirection: 'column',

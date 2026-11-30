@@ -1,6 +1,9 @@
 import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
 import type { MasterPickerOption } from '../../../../../shared/components/master-picker/masterPicker.types';
 import type { ConfirmSelectOption } from '../types/purchaseRequestConfirm.types';
+import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+
+const DECIMAL_COLUMNS = getDecimalColumnContract('materials.request');
 
 /** 확정 그리드 행. select 컬럼 값은 문자열로 다룬다. */
 export type PurchaseRequestConfirmRow = {
@@ -96,18 +99,18 @@ export function createPurchaseRequestConfirmColumns({
     { field: 'requestNo', headerName: '구매요청번호', type: 'text', width: 150, align: 'center', pinned: 'left', mergeRows: true, ...readOnly },
     { field: 'requestDt', headerName: '요청일', type: 'date', width: 100, align: 'center', mergeRows: true, ...readOnly },
     { field: 'requesterName', headerName: '요청자', type: 'text', width: 90, align: 'center', mergeRows: true, ...readOnly },
-    { field: 'lineNo', headerName: '순번', type: 'number', decimalPlaces: 0, width: 56, align: 'center', ...readOnly },
+    { field: 'lineNo', headerName: '순번', type: 'number', width: 56, align: 'center', ...readOnly },
     { field: 'materialCode', headerName: '품목코드', type: 'text', width: 110, ...readOnly },
     { field: 'materialName', headerName: '품목명', type: 'text', width: 170, ...readOnly },
     { field: 'materialSpec', headerName: '규격', type: 'text', width: 110, ...readOnly },
     { field: 'unit', headerName: '단위', type: 'text', width: 64, align: 'center', ...readOnly },
-    { field: 'requestQty', headerName: '요청수량', type: 'decimal', width: 96, align: 'right', ...readOnly },
+    { field: 'requestQty', headerName: '요청수량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'requestQty'), width: 96, align: 'right', ...readOnly },
     { field: 'requestDeliveryDt', headerName: '요청납기일', type: 'date', width: 110, ...readOnly },
     { field: 'useTypeName', headerName: '사용용도', type: 'text', width: 96, align: 'center', ...readOnly },
     {
       field: 'confirmQty',
       headerName: '확정수량',
-      type: 'decimal',
+      ...decimalColumnOptions(DECIMAL_COLUMNS, 'confirmQty'),
       width: 100,
       align: 'right',
       editable: confirmEditable,
@@ -172,7 +175,7 @@ export function createPurchaseRequestConfirmColumns({
     {
       field: 'unitPrice',
       headerName: '단가',
-      type: 'decimal',
+      ...decimalColumnOptions(DECIMAL_COLUMNS, 'unitPrice'),
       width: 110,
       align: 'right',
       editable: confirmEditable,
@@ -226,7 +229,7 @@ export function createPurchaseRequestConfirmColumns({
       validate: (value, row) => (value === 'Y' && row.taxType !== 'TAXABLE'
         ? '부가세 포함은 과세일 때만 선택할 수 있습니다.' : true),
     },
-    { field: 'amount', headerName: '금액', type: 'decimal', decimalPlaces: 2, width: 120, align: 'right', ...readOnly },
+    { field: 'amount', headerName: '금액', ...decimalColumnOptions(DECIMAL_COLUMNS, 'amount'), width: 120, align: 'right', ...readOnly },
     {
       field: 'confirmRemark',
       headerName: '확정비고',

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
-  Alert, Box, Button, Stack, useMediaQuery,
+  Alert, Box, Button, Stack, Typography, useMediaQuery,
 } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { AppSaveButton } from '../../../../../shared/components/AppSaveButton';
@@ -83,11 +83,12 @@ function SettingsContent({ kind, canCreate, canUpdate, onClose }: Omit<Props, 'o
   const changed = (row: Classification) => !sameValues(row, baseline.current.get(row.id));
   const editable = (row: Classification) =>
     !busy && !loadError && (row.id < 0 ? canCreate : canUpdate);
+  const lockedEditable = (row: Classification) => editable(row) && !row.systemCode;
   const columns: F1GridColumn<Classification>[] = [
-    { field: 'name', headerName: '분류명', width: 240, flex: 1, editable, required: true },
+    { field: 'name', headerName: '분류명', width: 240, flex: 1, editable: lockedEditable, required: true },
     { field: 'sortSeq', headerName: '정렬순서', width: 100, ...decimalColumnOptions(getDecimalColumnContract('co.classification'), 'sortSeq'), editable },
     {
-      field: 'useAt', headerName: '사용여부', width: 90, type: 'checkbox', editable, align: 'center',
+      field: 'useAt', headerName: '사용여부', width: 90, type: 'checkbox', editable: lockedEditable, align: 'center',
       getValue: (row) => row.useAt === 'Y',
       onValueChange: (_row, value) => ({ useAt: value ? 'Y' : 'N' }),
       headerCheckbox: false, syncWithTreeCheckbox: false,
@@ -206,6 +207,11 @@ function SettingsContent({ kind, canCreate, canUpdate, onClose }: Omit<Props, 'o
           <Button color="inherit" disabled={busy} onClick={() => void reload()}>다시 조회</Button>
         }>{loadError}</Alert>}
         {saveError && <Alert severity="error" sx={{ mb: 2 }}>{saveError}</Alert>}
+        {kind === 'partner' && rows.some((row) => row.systemCode) && (
+          <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1 }}>
+            시스템 분류(본사·지사·매입처·매출처·매입/매출)는 이름과 사용여부를 바꿀 수 없고 정렬순서만 바꿀 수 있습니다.
+          </Typography>
+        )}
         {canCreate && <Stack direction="row" spacing={1} useFlexGap sx={{ mb: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           <Button variant="outlined" disabled={busy || Boolean(loadError)} onClick={() => add()}>최상위 추가</Button>
           <Button variant="outlined" disabled={busy || Boolean(loadError) || !selected ||

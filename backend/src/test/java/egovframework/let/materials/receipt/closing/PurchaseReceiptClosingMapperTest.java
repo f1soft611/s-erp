@@ -67,6 +67,16 @@ class PurchaseReceiptClosingMapperTest {
     }
 
     @Test
+    void rowListExposesOrderAndInspectionIdsForDetailPanelLinks() {
+        String sql = sql("selectRows", params("ALL"));
+        assertThat(sql).contains("oh.purchase_order_id AS purchaseOrderId", "ih.quality_inspection_id AS inspectionId",
+                "LEFT JOIN tb_quality_inspection_dt idt",
+                "ON idt.quality_inspection_detail_id = rd.quality_inspection_detail_id",
+                "LEFT JOIN tb_quality_inspection_hd ih", "ON ih.quality_inspection_id = idt.quality_inspection_id",
+                "AND ih.tenant_id = idt.tenant_id");
+    }
+
+    @Test
     void rowListOptionalFiltersAreAppliedOnlyWhenGiven() {
         Map<String, Object> bare = params("ALL");
         assertThat(sql("selectRows", bare)).doesNotContain("rh.supplier_id =", "oh.order_no ILIKE", "m.material_code ILIKE");

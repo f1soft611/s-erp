@@ -3,6 +3,9 @@ import type { F1GridColumn } from '../../../../../shared/components/f1-grid/type
 import { PURCHASE_RECEIPT_STATUS_OPTIONS } from '../services/purchaseReceiptStatus.service';
 import type { PurchaseReceiptStatusRow } from '../types/purchaseReceiptStatus.types';
 import { F1GridHighlightText } from '../../../../../shared/components/f1-grid';
+import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+
+const DECIMAL_COLUMNS = getDecimalColumnContract('materials.receipt');
 
 export type PurchaseReceiptStatusColumnOptions = {
   onOpenReceipt?: (row: PurchaseReceiptStatusRow) => void;
@@ -18,7 +21,7 @@ const quantityColumn = (
 ): F1GridColumn<PurchaseReceiptStatusRow> => ({
   field,
   headerName,
-  type: 'decimal',
+  ...decimalColumnOptions(DECIMAL_COLUMNS, String(field) === 'unitPrice' ? 'unitPrice' : 'receiptQty'),
   width,
   align: 'right',
   editable: false,
@@ -33,8 +36,7 @@ const amountColumn = (
 ): F1GridColumn<PurchaseReceiptStatusRow> => ({
   field,
   headerName,
-  type: 'decimal',
-  decimalPlaces: 2,
+  ...decimalColumnOptions(DECIMAL_COLUMNS, String(field)),
   width,
   align: 'right',
   editable: false,
@@ -149,7 +151,7 @@ export function createPurchaseReceiptStatusColumns({
       mergeRows: true,
       search: { label: '상태', order: 7, span: 1, group: '선택', required: true, allowEmpty: false },
     },
-    { field: 'lineNo', headerName: '순번', type: 'number', decimalPlaces: 0, width: 50, align: 'center', editable: false, search: { hidden: true } },
+    { field: 'lineNo', headerName: '순번', type: 'number', width: 50, align: 'center', editable: false, search: { hidden: true } },
     {
       field: 'arrivalNo',
       headerName: '가입고번호',

@@ -1,7 +1,6 @@
 package egovframework.let.materials.request.create.service.impl;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,6 +27,9 @@ import egovframework.let.materials.request.create.domain.model.PurchaseRequestSa
 import egovframework.let.materials.request.create.domain.model.PurchaseRequestVO;
 import egovframework.let.materials.request.create.domain.repository.PurchaseRequestDAO;
 import egovframework.let.materials.request.create.service.PurchaseRequestService;
+import egovframework.com.cmm.DecimalColumnContract;
+import egovframework.com.cmm.DecimalPolicy;
+import egovframework.let.system.policies.service.SystemPolicyService;
 
 /**
  * 구매요청 검증, 채번 및 저장을 처리하는 서비스 구현 클래스.
@@ -42,8 +44,6 @@ public class PurchaseRequestServiceImpl extends EgovAbstractServiceImpl implemen
     static final String STATUS_REQUESTED = "REQUESTED";
     private static final String REQUEST_NO_GENERATOR_KEY = "MATERIAL_REQUEST_NO";
     private static final int REQUEST_NO_MAX_LENGTH = 30;
-    private static final int MAX_NUMERIC_PRECISION = 15;
-    private static final int QTY_SCALE = 2;
     private static final int REMARK_MAX_LENGTH = 500;
     /** 구매요청 가능 품목계정(ITEM_TYPE): 원재료, 부재료, 소모품. */
     static final Set<String> PURCHASABLE_MATERIAL_TYPE_CODES =
@@ -51,11 +51,13 @@ public class PurchaseRequestServiceImpl extends EgovAbstractServiceImpl implemen
 
     private final PurchaseRequestDAO purchaseRequestDAO;
     private final IdSequenceService idSequenceService;
+    private final SystemPolicyService systemPolicyService;
 
     public PurchaseRequestServiceImpl(PurchaseRequestDAO purchaseRequestDAO,
-            IdSequenceService idSequenceService) {
+            IdSequenceService idSequenceService, SystemPolicyService systemPolicyService) {
         this.purchaseRequestDAO = purchaseRequestDAO;
         this.idSequenceService = idSequenceService;
+        this.systemPolicyService = systemPolicyService;
     }
 
     @Override
@@ -232,14 +234,17 @@ public class PurchaseRequestServiceImpl extends EgovAbstractServiceImpl implemen
 
     private List<PreparedDetail> prepareDetails(Long tenantId, PurchaseRequestSaveRequestVO payload)
             throws Exception {
+        DecimalPolicy decimalPolicy = DecimalPolicy.forModule("MATERIALS", systemPolicyService.getGridDecimals(tenantId),
+                DecimalColumnContract.forDocument("materials.request"));
         List<PreparedDetail> prepared = new ArrayList<PreparedDetail>();
         for (PurchaseRequestDetailSaveRequestVO detail : payload.getDetails()) {
-            prepared.add(prepareDetail(tenantId, detail));
+            prepared.add(prepareDetail(tenantId, detail, decimalPolicy));
         }
         return prepared;
     }
 
-    private PreparedDetail prepareDetail(Long tenantId, PurchaseRequestDetailSaveRequestVO detail)
+    private PreparedDetail prepareDetail(Long tenantId, PurchaseRequestDetailSaveRequestVO detail,
+            DecimalPolicy decimalPolicy)
             throws Exception {
         if (detail == null || detail.getMaterialId() == null || detail.getMaterialId() < 1L) {
             throw badRequest("품목을 선택해 주세요.");
@@ -255,7 +260,7 @@ public class PurchaseRequestServiceImpl extends EgovAbstractServiceImpl implemen
             throw badRequest("사용용도를 선택해 주세요.");
         }
         validateText(detail.getRequestRemark(), REMARK_MAX_LENGTH, "비고");
-        BigDecimal requestQty = quantity(detail.getRequestQty());
+        BigDecimal requestQty = decimalPolicy.input("requestQty", detail.getRequestQty(), "요청수량");
 
         String materialTypeCode = purchaseRequestDAO.selectMaterialTypeCode(
                 referenceParams(tenantId, "id", detail.getMaterialId()));
@@ -297,19 +302,6 @@ public class PurchaseRequestServiceImpl extends EgovAbstractServiceImpl implemen
             throw badRequest("요청일과 상세 품목을 입력해 주세요.");
         }
         validateText(payload.getRemark(), REMARK_MAX_LENGTH, "비고");
-    }
-
-    private BigDecimal quantity(BigDecimal value) {
-        BigDecimal normalized;
-        try {
-            normalized = value.setScale(QTY_SCALE, RoundingMode.UNNECESSARY);
-        } catch (ArithmeticException exception) {
-            throw badRequest("요청수량은 소수 둘째 자리까지 입력할 수 있습니다.");
-        }
-        if (normalized.precision() > MAX_NUMERIC_PRECISION) {
-            throw badRequest("요청수량이 허용 범위를 초과했습니다.");
-        }
-        return normalized;
     }
 
     private void validateText(String value, int maxLength, String label) {

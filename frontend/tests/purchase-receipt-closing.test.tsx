@@ -3,6 +3,7 @@ import { Profiler, useLayoutEffect } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiGet, apiPost } from '../src/shared/services/apiClient';
+import { NotificationProvider } from '../src/shared/context/NotificationContext';
 import { PurchaseReceiptClosingPage } from '../src/pages/materials/receipt/closing/PurchaseReceiptClosingPage';
 import {
   createClosingRowColumns,
@@ -302,7 +303,7 @@ describe('PurchaseReceiptClosingPage', () => {
     });
     await screen.findByText('MI-A-1');
     const rowGrid = () => screen.getByRole('grid', { name: '매입마감 입고 행' });
-    fireEvent.click(within(screen.getByRole('grid', { name: '구매처별 매입마감 요약' })).getByText('구매처A'));
+    fireEvent.click(within(screen.getByLabelText('구매처별 매입마감 요약')).getByText('구매처A'));
     const row = within(rowGrid()).getByText('MI-A-1').closest('[role="row"]') as HTMLElement;
     const body = within(rowGrid()).getByTestId('f1-grid-body-scroll');
     body.scrollLeft = 1000;
@@ -344,8 +345,7 @@ describe('PurchaseReceiptClosingPage', () => {
     expect(supplierCall).not.toContain('closeType');
     const rowCall = paths.find((path) => path.startsWith('/api/v1/materials/purchase-closings?'))!;
     expect(rowCall).toContain('closeType=ALL');
-    expect(screen.getByRole('grid', { name: '구매처별 매입마감 요약' })).toBeInTheDocument();
-    expect(screen.getByRole('separator', { name: '구매처 요약과 입고 행 분리기' })).toBeInTheDocument();
+    expect(screen.getByLabelText('구매처별 매입마감 요약')).toBeInTheDocument();
   });
 
   it('shows only the selected supplier rows and clears the selection from the chip', async () => {
@@ -354,7 +354,7 @@ describe('PurchaseReceiptClosingPage', () => {
     expect(within(rowGrid()).getByText('MI-A-1')).toBeInTheDocument();
     expect(within(rowGrid()).getByText('MI-B-1')).toBeInTheDocument();
 
-    fireEvent.click(within(screen.getByRole('grid', { name: '구매처별 매입마감 요약' })).getByText('구매처B'));
+    fireEvent.click(within(screen.getByLabelText('구매처별 매입마감 요약')).getByText('구매처B'));
     await waitFor(() => expect(within(rowGrid()).queryByText('MI-A-1')).not.toBeInTheDocument());
     expect(within(rowGrid()).getByText('MI-B-1')).toBeInTheDocument();
 
@@ -417,6 +417,60 @@ describe('PurchaseReceiptClosingPage', () => {
     expect(screen.queryByRole('button', { name: '마감' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '해제' })).not.toBeInTheDocument();
   });
+
+  it('opens receipt, order and inspection detail panels from the closing grid links', async () => {
+    apiGetMock.mockImplementation(async (path: string) => {
+      if (path.startsWith('/api/v1/materials/purchase-closings/suppliers')) return { resultList: suppliers() };
+      if (path.startsWith('/api/v1/materials/purchase-closings')) {
+        return {
+          resultList: [closingRow(201, {
+            receiptNo: 'MI-201', purchaseReceiptId: 1201,
+            purchaseOrderId: 601, orderNo: 'PO-201',
+            inspectionId: 301, inspectionNo: 'QI-201',
+          })],
+        };
+      }
+      if (path === '/api/v1/materials/purchase-receipts/1201') {
+        return {
+          item: {
+            purchaseReceiptId: 1201, receiptNo: 'MI-201', receiptDt: '2026-11-17',
+            supplierName: '구매처A', currencyCode: 'KRW', supplyAmt: 10000, vatAmt: 1000, totalAmt: 11000,
+          },
+        };
+      }
+      if (path === '/api/v1/materials/purchase-orders/601') {
+        return {
+          item: {
+            purchaseOrderId: 601, orderNo: 'PO-201', orderDt: '2026-11-01', supplierName: '구매처A',
+            currencyCode: 'KRW', sourceType: 'DIRECT', supplyAmt: 10000, vatAmt: 1000, totalAmt: 11000,
+          },
+        };
+      }
+      if (path === '/api/v1/quality/quality-inspections/301') {
+        return { item: { qualityInspectionId: 301, inspectionNo: 'QI-201', inspectionDt: '2026-11-15' } };
+      }
+      return { resultList: [] };
+    });
+    renderPage(true);
+    await screen.findByText('MI-201');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'MI-201 입고 상세 보기' }));
+    const receiptPanel = await screen.findByRole('region', { name: '입고 상세' });
+    expect(await within(receiptPanel).findByText('입고번호: MI-201')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'PO-201 발주 상세 보기' }));
+    const orderPanel = await screen.findByRole('region', { name: '발주 상세' });
+    expect(await within(orderPanel).findByText('발주번호: PO-201')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '입고 상세' })).not.toBeInTheDocument();
+
+    const rowGridBody = screen.getByTestId('f1-grid-body-scroll');
+    rowGridBody.scrollLeft = 1000;
+    fireEvent.scroll(rowGridBody);
+    fireEvent.click(await screen.findByRole('button', { name: 'QI-201 검사 상세 보기' }));
+    const inspectionPanel = await screen.findByRole('region', { name: '검사 상세' });
+    expect(await within(inspectionPanel).findByText('검사번호: QI-201')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '발주 상세' })).not.toBeInTheDocument();
+  }, 15000);
 });
 
 function renderPage(update: boolean, onCommit?: () => void) {
@@ -437,7 +491,7 @@ function renderPage(update: boolean, onCommit?: () => void) {
     ],
     { initialEntries: ['/'] },
   );
-  const page = <RouterProvider router={router} />;
+  const page = <NotificationProvider><RouterProvider router={router} /></NotificationProvider>;
   return render(onCommit ? <Profiler id="closing-reload" onRender={onCommit}>{page}</Profiler> : page);
 }
 
@@ -473,7 +527,9 @@ function closingRow(id: number, overrides: Partial<PurchaseReceiptClosingRow> = 
     materialName: '볼트',
     materialSpec: 'M8',
     unit: 'EA',
+    purchaseOrderId: 500 + id,
     orderNo: 'PO-1',
+    inspectionId: null,
     inspectionNo: null,
     receiptQty: 10,
     unitPrice: 1000,

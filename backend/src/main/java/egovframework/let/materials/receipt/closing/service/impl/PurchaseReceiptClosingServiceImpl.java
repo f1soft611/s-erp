@@ -1,7 +1,6 @@
 package egovframework.let.materials.receipt.closing.service.impl;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -29,6 +28,9 @@ import egovframework.let.materials.receipt.closing.domain.model.PurchaseReceiptC
 import egovframework.let.materials.receipt.closing.domain.model.PurchaseReceiptClosingSupplierVO;
 import egovframework.let.materials.receipt.closing.domain.repository.PurchaseReceiptClosingDAO;
 import egovframework.let.materials.receipt.closing.service.PurchaseReceiptClosingService;
+import egovframework.com.cmm.DecimalColumnContract;
+import egovframework.com.cmm.DecimalPolicy;
+import egovframework.let.system.policies.service.SystemPolicyService;
 
 /**
  * 입고 행 매입마감 서비스 구현 클래스.
@@ -52,9 +54,12 @@ public class PurchaseReceiptClosingServiceImpl extends EgovAbstractServiceImpl
     private static final String CLOSED = "CLOSED";
 
     private final PurchaseReceiptClosingDAO closingDAO;
+    private final SystemPolicyService systemPolicyService;
 
-    public PurchaseReceiptClosingServiceImpl(PurchaseReceiptClosingDAO closingDAO) {
+    public PurchaseReceiptClosingServiceImpl(PurchaseReceiptClosingDAO closingDAO,
+            SystemPolicyService systemPolicyService) {
         this.closingDAO = closingDAO;
+        this.systemPolicyService = systemPolicyService;
     }
 
     @Override
@@ -124,14 +129,16 @@ public class PurchaseReceiptClosingServiceImpl extends EgovAbstractServiceImpl
             }
         }
 
+        DecimalPolicy decimalPolicy = DecimalPolicy.forModule("MATERIALS", systemPolicyService.getGridDecimals(tenantId),
+                DecimalColumnContract.forDocument("materials.receipt"));
         int count = 0;
         for (Map.Entry<Long, PurchaseReceiptClosingRequestVO.Row> entry : requested.entrySet()) {
             PurchaseReceiptClosingRowVO current = locked.get(entry.getKey());
             PurchaseReceiptClosingRequestVO.Row row = entry.getValue();
-            BigDecimal unitPrice = row.getUnitPrice().setScale(2, RoundingMode.HALF_UP);
+            BigDecimal unitPrice = decimalPolicy.amount("unitPrice", row.getUnitPrice(), "단가");
             String taxType = row.getTaxType().trim();
             boolean vatIncluded = "Y".equals(vatIncludedAt(row));
-            PurchaseOrderAmountCalculator.Amounts amounts = PurchaseOrderAmountCalculator.calculate(
+            PurchaseOrderAmountCalculator.Amounts amounts = PurchaseOrderAmountCalculator.calculate(decimalPolicy,
                     current.getReceiptQty(), unitPrice, taxType, vatIncluded, null);
             if (amounts.getTotalAmt().compareTo(MAX_AMOUNT) > 0) {
                 throw badRequest("금액이 너무 큽니다. 입고 " + current.getReceiptNo());

@@ -27,7 +27,9 @@ export type PurchaseReceiptClosingRow = {
   materialName: string | null;
   materialSpec: string | null;
   unit: string | null;
+  purchaseOrderId: number | null;
   orderNo: string | null;
+  inspectionId: number | null;
   inspectionNo: string | null;
   receiptQty: number;
   unitPrice: number;

@@ -9,7 +9,11 @@ import {
   Alert, Box, Button, FormControl, FormControlLabel, InputLabel, MenuItem, Paper, Select, Switch, TextField, Typography,
 } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
-import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
+import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
+import { useNotification } from '../../../../shared/context/notification';
+import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
+import { useInitialLoadTracker } from '../../../../shared/hooks/useInitialLoadTracker';
+import { resetGridDecimalPolicyCache } from '../../../../shared/services/gridDecimalPolicy.service';
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
@@ -28,7 +32,8 @@ import {
 import type { PurchaseMaterialOption } from '../../request/create/data/purchaseRequestDetail';
 import { fetchPurchaseUseTypeOptions, searchPurchaseMaterials } from '../../request/create/services/purchaseRequest.service';
 import { PurchaseOrderConfirmPicker } from './components/PurchaseOrderConfirmPicker';
-import { calculateOrderAmounts, isTaxable, sumOrderAmounts } from './data/purchaseOrderAmounts';
+import { calculateOrderAmounts, isTaxable, resolvePurchaseAmountRules, sumOrderAmounts } from './data/purchaseOrderAmounts';
+import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
 import {
   buildDiffNote,
   createPurchaseOrderColumns,
@@ -148,8 +153,9 @@ export function PurchaseOrderCreatePage({
   const [materialPickerOpen, setMaterialPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const {
-    validationMessages, setValidationMessages, notice, setNotice, warning, setWarning, error, setError, clearMessages,
+    validationMessages, setValidationMessages, warning, setWarning, error, setError, clearMessages,
   } = usePageMessages();
+  const { showSuccess } = useNotification();
   /** 열린 저장 발주. null이면 신규 등록 */
   const [loaded, setLoaded] = useState<PurchaseOrderItem | null>(null);
   const [isLoading, setIsLoading] = useState(purchaseOrderId != null);
@@ -175,28 +181,33 @@ export function PurchaseOrderCreatePage({
     onDirtyChange?.(hasUnsavedChanges);
   }, [hasUnsavedChanges, onDirtyChange]);
 
-  const totals = useMemo(() => sumOrderAmounts(activeRows), [activeRows]);
+  const policyState = usePolicyDecimalStatus();
+  const amountRules = useMemo(() => resolvePurchaseAmountRules(policyState.rule, 'materials.order'), [policyState.rule]);
+  const totals = useMemo(() => sumOrderAmounts(activeRows, amountRules), [activeRows, amountRules]);
   const diffCount = useMemo(() => activeRows.filter((row) => row.diffNote).length, [activeRows]);
   /** 가입고가 있는 행 수. 있으면 그 행과 헤더(발주일·부가세 설정)는 수정할 수 없고 비고만 고칠 수 있다. */
   const arrivedRowCount = useMemo(() => activeRows.filter((row) => row.arrivedQty > 0).length, [activeRows]);
   const headerLocked = loaded !== null && arrivedRowCount > 0;
 
+  const initialLoad = useInitialLoadTracker();
+  const { track: trackLoad, version: loadVersion } = initialLoad;
+
   useEffect(() => {
     let active = true;
-    fetchWarehouseOptions()
+    trackLoad(fetchWarehouseOptions())
       .then((options) => { if (active) setWarehouseOptions(options); })
       .catch(() => { if (active) setError('입고창고 목록을 불러오지 못했습니다.'); });
-    fetchOrderTypeOptions()
+    trackLoad(fetchOrderTypeOptions())
       .then((options) => { if (active) setOrderTypeOptions(options); })
       .catch(() => { if (active) setError('발주구분 공통코드를 불러오지 못했습니다.'); });
-    fetchPurchaseUseTypeOptions()
+    trackLoad(fetchPurchaseUseTypeOptions())
       .then((options) => { if (active) setUseTypeOptions(options); })
       .catch(() => { if (active) setError('사용용도 공통코드를 불러오지 못했습니다.'); });
     fetchTaxTypeOptions()
       .then((options) => { if (active && options.length > 0) setTaxTypeOptions(options); })
       .catch(() => { /* 공통코드가 없으면 기본 3종을 쓴다 */ });
     return () => { active = false; };
-  }, [setError]);
+  }, [setError, trackLoad, loadVersion]);
 
   const resetGrid = useCallback((rows: PurchaseOrderRow[]) => {
     setBaselineRows(rows);
@@ -237,16 +248,17 @@ export function PurchaseOrderCreatePage({
   useEffect(() => {
     if (purchaseOrderId == null) return undefined;
     let active = true;
-    getPurchaseOrder(purchaseOrderId)
+    trackLoad(getPurchaseOrder(purchaseOrderId))
       .then((item) => { if (active) applyLoaded(item); })
       .catch((loadError: unknown) => {
         if (active) setError(loadError instanceof Error ? loadError.message : '발주를 불러오지 못했습니다.');
       })
       .finally(() => { if (active) setIsLoading(false); });
     return () => { active = false; };
-  }, [applyLoaded, purchaseOrderId, setError]);
+  }, [applyLoaded, purchaseOrderId, setError, trackLoad, loadVersion]);
 
   const { markTouched: markDateTouched, reload: reloadServerDate } = useServerDateDefault({
+    tracker: initialLoad,
     enabled: purchaseOrderId == null,
     onDate: setOrderDt,
     onError: setError,
@@ -336,13 +348,13 @@ export function PurchaseOrderCreatePage({
     const existingIds = new Set(existing.map((row) => row.purchaseRequestDetailId));
     const added = candidates
       .filter((candidate) => !existingIds.has(candidate.purchaseRequestDetailId))
-      .map((candidate) => candidateToRow(candidate, nextTaxType, nextVatIncluded, nextSupplier.id));
+      .map((candidate) => candidateToRow(candidate, nextTaxType, nextVatIncluded, nextSupplier.id, amountRules));
     setSupplier(nextSupplier);
     setCurrencyCode(nextCurrency);
     setTaxType(nextTaxType);
     setVatIncluded(nextVatIncluded);
     resetGrid([...existing, ...added]);
-  }, [clearMessages, currencyCode, currentRows, hasRows, resetGrid, setError, sourceType, supplier, taxType, vatIncluded]);
+  }, [amountRules, clearMessages, currencyCode, currentRows, hasRows, resetGrid, setError, sourceType, supplier, taxType, vatIncluded]);
 
   /** 체크한 품목 행만 뺀다. 입력한 값은 남은 행에 그대로 유지한다. */
   const removeSelectedRows = useCallback(() => {
@@ -377,15 +389,15 @@ export function PurchaseOrderCreatePage({
     setDirty(true);
     setTaxType(next);
     setVatIncluded(nextIncluded);
-    resetGrid(currentRows().map((row) => recalculateRow(row, next, nextIncluded, supplier?.id ?? null)));
-  }, [clearMessages, currentRows, resetGrid, supplier, vatIncluded]);
+    resetGrid(currentRows().map((row) => recalculateRow(row, next, nextIncluded, supplier?.id ?? null, amountRules)));
+  }, [amountRules, clearMessages, currentRows, resetGrid, supplier, vatIncluded]);
 
   const changeVatIncluded = useCallback((next: boolean) => {
     clearMessages();
     setDirty(true);
     setVatIncluded(next);
-    resetGrid(currentRows().map((row) => recalculateRow(row, taxType, next, supplier?.id ?? null)));
-  }, [clearMessages, currentRows, resetGrid, supplier, taxType]);
+    resetGrid(currentRows().map((row) => recalculateRow(row, taxType, next, supplier?.id ?? null, amountRules)));
+  }, [amountRules, clearMessages, currentRows, resetGrid, supplier, taxType]);
 
   const changeWarehouse = useCallback((next: string) => {
     clearMessages();
@@ -412,11 +424,11 @@ export function PurchaseOrderCreatePage({
         }
         const price = await fetchDefaultUnitPrice(row.materialId, next.id, orderDt);
         const unitPrice = price ? Number(price.unitPrice) : null;
-        return recalculateRow({ ...row, unitPrice }, taxType, vatIncluded, next.id);
+        return recalculateRow({ ...row, unitPrice }, taxType, vatIncluded, next.id, amountRules);
       }));
       resetGrid(nextRows);
     });
-  }, [clearMessages, currentRows, orderDt, resetGrid, runBusy, taxType, vatIncluded]);
+  }, [amountRules, clearMessages, currentRows, orderDt, resetGrid, runBusy, taxType, vatIncluded]);
 
   const openMaterialPicker = useCallback(() => {
     clearMessages();
@@ -482,11 +494,11 @@ export function PurchaseOrderCreatePage({
           setWarning('단가 정보(부가세구분·부가세포함)가 발주서 설정과 다릅니다. 단가를 직접 확인해 주세요.');
         }
       }
-      const amounts = calculateOrderAmounts(base.orderQty, base.unitPrice, rowTaxType, rowVatIncluded);
+      const amounts = calculateOrderAmounts(base.orderQty, base.unitPrice, rowTaxType, rowVatIncluded, null, amountRules);
       if (!hasRows && price?.currency) setCurrencyCode(price.currency);
       resetGrid([...currentRows(), { ...base, ...amounts }]);
     });
-  }, [currencyCode, currentRows, hasRows, orderDt, resetGrid, runBusy, setError, setWarning, supplier, taxType, vatIncluded, warehouseId]);
+  }, [amountRules, currencyCode, currentRows, hasRows, orderDt, resetGrid, runBusy, setError, setWarning, supplier, taxType, vatIncluded, warehouseId]);
 
   const handleSave = useCallback(async () => {
     if (closeEditable && loaded) {
@@ -496,7 +508,7 @@ export function PurchaseOrderCreatePage({
       void runBusy(async () => {
         const saved = await savePurchaseOrderReceiptClose(loaded.purchaseOrderId, closePayload);
         applyLoaded(saved);
-        setNotice(`입고대기마감을 저장했습니다. 발주번호: ${saved.orderNo}`);
+        showSuccess(`입고대기마감을 저장했습니다. 발주번호: ${saved.orderNo}`);
         onSaved?.(saved);
       });
       return;
@@ -536,18 +548,18 @@ export function PurchaseOrderCreatePage({
       if (loaded) {
         const saved = await updatePurchaseOrder(loaded.purchaseOrderId, payload);
         applyLoaded(saved);
-        setNotice(`발주를 수정했습니다. 발주번호: ${saved.orderNo}`);
+        showSuccess(`발주를 수정했습니다. 발주번호: ${saved.orderNo}`);
         over(saved);
         onSaved?.(saved);
         return;
       }
       const saved = await createPurchaseOrder(payload);
       resetToNew();
-      setNotice(`발주를 등록했습니다. 발주번호: ${saved.orderNo}`);
+      showSuccess(`발주를 등록했습니다. 발주번호: ${saved.orderNo}`);
       over(saved);
       onSaved?.(saved);
     });
-  }, [applyLoaded, baselineRows, clearMessages, closeEditable, confirm, currencyCode, currentRows, editable, loaded, onSaved, orderDt, orderType, remark, resetToNew, runBusy, setNotice, setValidationMessages, setWarning, sourceType, supplier, taxType, useType, vatIncluded, warehouseId]);
+  }, [applyLoaded, baselineRows, clearMessages, closeEditable, confirm, currencyCode, currentRows, editable, loaded, onSaved, orderDt, orderType, remark, resetToNew, runBusy, showSuccess, setValidationMessages, setWarning, sourceType, supplier, taxType, useType, vatIncluded, warehouseId]);
 
   /** 발주서 전체를 취소한다. 확정 불러오기 발주는 확정 잔량이 복원되고, 직접 발주는 자동 생성된 확정·구매요청도 정리된다. */
   const handleCancelOrder = useCallback(async () => {
@@ -559,10 +571,10 @@ export function PurchaseOrderCreatePage({
     void runBusy(async () => {
       await cancelPurchaseOrder(loaded.purchaseOrderId);
       setDirty(false);
-      setNotice(`발주를 취소했습니다. 발주번호: ${loaded.orderNo}`);
+      showSuccess(`발주를 취소했습니다. 발주번호: ${loaded.orderNo}`);
       onCanceled?.();
     });
-  }, [confirm, editable, loaded, onCanceled, runBusy, setNotice]);
+  }, [confirm, editable, loaded, onCanceled, runBusy, showSuccess]);
 
   const isEditing = loaded !== null;
   const saveDisabled = isCloseMode ? (!closeEditable || closeChangeCount === 0) : (!editable || (isEditing ? !dirty : !hasRows));
@@ -625,7 +637,8 @@ export function PurchaseOrderCreatePage({
     vatIncluded,
     supplierId: supplier?.id ?? null,
     warehouseOptions,
-  }), [closeEditable, editable, purchaseOrderId, supplier, taxType, vatIncluded, warehouseOptions]);
+    amountRules,
+  }), [amountRules, closeEditable, editable, purchaseOrderId, supplier, taxType, vatIncluded, warehouseOptions]);
 
   const readOnlyField = { input: { readOnly: true }, inputLabel: { shrink: true } };
   const taxable = isTaxable(taxType);
@@ -639,286 +652,289 @@ export function PurchaseOrderCreatePage({
           actionGroups={actions}
         />
       )}
-      <Box
-        role="region"
-        aria-label="발주 등록 내용"
-        aria-busy={busy || isLoading}
-        sx={{
-          display: 'flex',
-          flex: 1,
-          flexDirection: 'column',
-          gap: 2,
-          minHeight: 0,
-          minWidth: 0,
-          overflowX: 'hidden',
-          overflowY: 'auto',
-          px: embedded ? 0 : { xs: 1, sm: 2 },
-          pt: embedded ? 0 : 1,
-          pb: embedded ? 0 : 2,
-        }}
-      >
-        {validationMessages.length > 0 && (
-          <Alert severity="error">
-            <Box component="ul" sx={{ my: 0, pl: 2 }}>
-              {validationMessages.map((message) => <li key={message}>{message}</li>)}
-            </Box>
-          </Alert>
-        )}
-        {notice && <Alert severity="success">{notice}</Alert>}
-        {warning && <Alert severity="warning" onClose={() => setWarning('')}>{warning}</Alert>}
-        <PageMessageArea message={error} onClose={() => setError('')} severity="error" compact />
-        {!isEditing && !hasRows ? (
-          <Alert severity="info">
-            확정 불러오기로 확정된 품목을 담거나, 구매처를 고른 뒤 품목 추가로 직접 발주할 품목을 고르세요.
-          </Alert>
-        ) : null}
-        {loaded?.useAt === 'N' ? (
-          <Alert severity="info">취소된 발주입니다. 조회만 할 수 있습니다.</Alert>
-        ) : null}
-        {loaded?.printAt === 'Y' && editable ? (
-          <Alert severity="warning">이미 출력된 발주서입니다. 내용을 바꾸면 출력본과 달라집니다. 저장은 가능합니다.</Alert>
-        ) : null}
-        {headerLocked && editable ? (
-          <Alert severity="info">
-            가입고가 있는 행 {arrivedRowCount}건은 수량·단가·납기·창고·검사대상을 바꿀 수 없습니다. 발주일·부가세 설정도 바꿀 수 없고 비고만 수정할 수 있습니다. 가입고를 취소하면 수정할 수 있습니다.
-          </Alert>
-        ) : null}
-        {diffCount > 0 ? (
-          <Alert severity="warning">확정과 다른 행이 {diffCount}건 있습니다. 저장은 가능합니다.</Alert>
-        ) : null}
-        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, minWidth: 0, borderRadius: 1 }}>
-          <Typography variant="subtitle1" sx={{ mb: 2, fontWeight: 700 }}>발주 기본정보</Typography>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: 'minmax(0, 1fr)',
-                sm: 'repeat(2, minmax(0, 1fr))',
-                lg: 'repeat(4, minmax(0, 1fr))',
-              },
-              columnGap: 2,
-              rowGap: 1,
-              '& > .MuiFormControl-root': { m: 0 },
-            }}
-          >
-            <TextField
-              label="발주번호"
-              size="small"
-              value={loaded?.orderNo ?? (hasRows ? '저장 시 자동 채번' : '')}
-              slotProps={readOnlyField}
-            />
-            <FormDateField
-              label="발주일"
-              value={orderDt}
-              disabled={!editable || headerLocked}
-              onChange={(value) => { markDateTouched(); setOrderDt(value); setDirty(true); clearMessages(); }}
-            />
-            <TextField
-              label="구매처"
-              size="small"
-              required
-              value={supplier ? `${supplier.name} (${supplier.code})` : ''}
-              disabled={!editable || isEditing}
-              onClick={() => { if (editable && !isEditing) setSupplierPickerOpen(true); }}
-              slotProps={{ input: { readOnly: true }, inputLabel: { shrink: true } }}
-              placeholder="클릭해서 구매처 선택"
-            />
-            {isEditing ? (
+      <PageLoadBoundary error={initialLoad.error ?? (policyState.network ? 'network' : null)} loading={initialLoad.loading} label="발주 등록" onRetry={() => { clearMessages(); if (policyState.network) resetGridDecimalPolicyCache(); initialLoad.retry(); }}>
+        <Box
+          role="region"
+          aria-label="발주 등록 내용"
+          aria-busy={busy || isLoading}
+          sx={{
+            display: 'flex',
+            flex: 1,
+            flexDirection: 'column',
+            gap: 2,
+            minHeight: 0,
+            minWidth: 0,
+            overflowX: 'hidden',
+            overflowY: 'auto',
+            px: embedded ? 0 : 2,
+            pt: embedded ? 0 : 2,
+            pb: embedded ? 0 : 2,
+          }}
+        >
+          <PageMessageSlot>
+            {error ? <Alert severity="error" onClose={() => setError('')}>{error}</Alert> : null}
+            {warning ? <Alert severity="warning" onClose={() => setWarning('')}>{warning}</Alert> : null}
+            {validationMessages.length > 0 ? (
+              <Alert severity="error">
+                <Box component="ul" sx={{ my: 0, pl: 2 }}>
+                  {validationMessages.map((message) => <li key={message}>{message}</li>)}
+                </Box>
+              </Alert>
+            ) : null}
+            {loaded?.useAt === 'N' ? (
+              <Alert severity="info">취소된 발주입니다. 조회만 할 수 있습니다.</Alert>
+            ) : null}
+            {headerLocked && editable ? (
+              <Alert severity="info">
+                가입고가 있는 행 {arrivedRowCount}건은 수량·단가·납기·창고·검사대상을 바꿀 수 없습니다. 발주일·부가세 설정도 바꿀 수 없고 비고만 수정할 수 있습니다. 가입고를 취소하면 수정할 수 있습니다.
+              </Alert>
+            ) : null}
+            {loaded?.printAt === 'Y' && editable ? (
+              <Alert severity="warning">이미 출력된 발주서입니다. 내용을 바꾸면 출력본과 달라집니다. 저장은 가능합니다.</Alert>
+            ) : null}
+            {diffCount > 0 ? (
+              <Alert severity="warning">확정과 다른 행이 {diffCount}건 있습니다. 저장은 가능합니다.</Alert>
+            ) : null}
+            {!isEditing && !hasRows ? (
+              <Alert severity="info">
+                확정 불러오기로 확정된 품목을 담거나, 구매처를 고른 뒤 품목 추가로 직접 발주할 품목을 고르세요.
+              </Alert>
+            ) : null}
+          </PageMessageSlot>
+          <Paper variant="outlined" sx={{ p: 2, minWidth: 0, borderRadius: 1 }}>
+            <Typography variant="subtitle1" sx={{ mb: 2, fontWeight: 700 }}>발주 기본정보</Typography>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: 'minmax(0, 1fr)',
+                  sm: 'repeat(2, minmax(0, 1fr))',
+                  lg: 'repeat(4, minmax(0, 1fr))',
+                },
+                columnGap: 2,
+                rowGap: 1,
+                '& > .MuiFormControl-root': { m: 0 },
+              }}
+            >
               <TextField
-                label="상태"
+                label="발주번호"
                 size="small"
-                value={loaded?.useAt === 'N' ? '취소' : '정상'}
+                value={loaded?.orderNo ?? (hasRows ? '저장 시 자동 채번' : '')}
                 slotProps={readOnlyField}
               />
-            ) : (
-              <FormControl size="small" disabled={!editable}>
-                <InputLabel shrink id="order-warehouse-label">입고창고(기본)</InputLabel>
+              <FormDateField
+                label="발주일"
+                value={orderDt}
+                disabled={!editable || headerLocked}
+                onChange={(value) => { markDateTouched(); setOrderDt(value); setDirty(true); clearMessages(); }}
+              />
+              <TextField
+                label="구매처"
+                size="small"
+                required
+                value={supplier ? `${supplier.name} (${supplier.code})` : ''}
+                disabled={!editable || isEditing}
+                onClick={() => { if (editable && !isEditing) setSupplierPickerOpen(true); }}
+                slotProps={{ input: { readOnly: true }, inputLabel: { shrink: true } }}
+                placeholder="클릭해서 구매처 선택"
+              />
+              {isEditing ? (
+                <TextField
+                  label="상태"
+                  size="small"
+                  value={loaded?.useAt === 'N' ? '취소' : '정상'}
+                  slotProps={readOnlyField}
+                />
+              ) : (
+                <FormControl size="small" disabled={!editable}>
+                  <InputLabel shrink id="order-warehouse-label">입고창고(기본)</InputLabel>
+                  <Select
+                    labelId="order-warehouse-label"
+                    label="입고창고(기본)"
+                    notched
+                    displayEmpty
+                    value={warehouseId}
+                    onChange={(event) => changeWarehouse(String(event.target.value))}
+                  >
+                    <MenuItem value=""><em>선택 안 함</em></MenuItem>
+                    {warehouseOptions.map((option) => (
+                      <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              )}
+              <FormControl size="small" required disabled={!editable || headerLocked}>
+                <InputLabel shrink id="order-tax-label">부가세구분</InputLabel>
                 <Select
-                  labelId="order-warehouse-label"
-                  label="입고창고(기본)"
+                  labelId="order-tax-label"
+                  label="부가세구분"
                   notched
-                  displayEmpty
-                  value={warehouseId}
-                  onChange={(event) => changeWarehouse(String(event.target.value))}
+                  value={taxType}
+                  onChange={(event) => changeTaxType(event.target.value as PurchaseOrderTaxType)}
                 >
-                  <MenuItem value=""><em>선택 안 함</em></MenuItem>
-                  {warehouseOptions.map((option) => (
+                  {taxTypeOptions.map((option) => (
                     <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
                   ))}
                 </Select>
               </FormControl>
-            )}
-            <FormControl size="small" required disabled={!editable || headerLocked}>
-              <InputLabel shrink id="order-tax-label">부가세구분</InputLabel>
-              <Select
-                labelId="order-tax-label"
-                label="부가세구분"
-                notched
-                value={taxType}
-                onChange={(event) => changeTaxType(event.target.value as PurchaseOrderTaxType)}
-              >
-                {taxTypeOptions.map((option) => (
-                  <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-            <FormControlLabel
-              sx={{ m: 0, minHeight: 40 }}
-              control={(
-                <Switch
-                  checked={taxable && vatIncluded}
-                  disabled={!editable || !taxable || headerLocked}
-                  onChange={(event) => changeVatIncluded(event.target.checked)}
-                  slotProps={{ input: { 'aria-label': '부가세 포함' } }}
-                />
-              )}
-              label={taxable ? (vatIncluded ? '부가세 포함' : '부가세 미포함') : '부가세 없음(미포함 고정)'}
-            />
-            {sourceType === 'DIRECT' && !isEditing ? (
-              <>
-                <FormControl size="small" required disabled={!editable}>
-                  <InputLabel shrink id="order-type-label">발주구분</InputLabel>
-                  <Select
-                    labelId="order-type-label"
-                    label="발주구분"
-                    notched
-                    displayEmpty
-                    value={orderType}
-                    onChange={(event) => { setOrderType(String(event.target.value)); clearMessages(); }}
-                  >
-                    <MenuItem value=""><em>선택</em></MenuItem>
-                    {orderTypeOptions.map((option) => (
-                      <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-                <FormControl size="small" required disabled={!editable}>
-                  <InputLabel shrink id="use-type-label">사용용도</InputLabel>
-                  <Select
-                    labelId="use-type-label"
-                    label="사용용도"
-                    notched
-                    displayEmpty
-                    value={useType}
-                    onChange={(event) => { setUseType(String(event.target.value)); clearMessages(); }}
-                  >
-                    <MenuItem value=""><em>선택</em></MenuItem>
-                    {useTypeOptions.map((option) => (
-                      <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-              </>
-            ) : null}
-            <TextField
-              label="통화"
-              size="small"
-              value={currencyCode}
-              slotProps={readOnlyField}
-            />
-            <TextField
-              label="비고"
-              size="small"
-              value={remark}
-              onChange={(event) => { setRemark(event.target.value); setDirty(true); clearMessages(); }}
-              disabled={!editable}
-              slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: 500 } }}
-            />
-            <TextField
-              label="공급가액"
-              size="small"
-              value={hasRows ? formatAmount(totals.supplyAmt) : ''}
-              slotProps={{ ...readOnlyField, htmlInput: { style: { textAlign: 'right' } } }}
-            />
-            <TextField
-              label="부가세액"
-              size="small"
-              value={hasRows ? formatAmount(totals.vatAmt) : ''}
-              slotProps={{ ...readOnlyField, htmlInput: { style: { textAlign: 'right' } } }}
-            />
-            <TextField
-              label="합계액"
-              size="small"
-              value={hasRows ? formatAmount(totals.totalAmt) : ''}
-              slotProps={{ ...readOnlyField, htmlInput: { style: { textAlign: 'right' } } }}
-            />
-          </Box>
-        </Paper>
-        <Paper
-          variant="outlined"
-          sx={{
-            display: 'flex',
-            flex: '1 0 auto',
-            flexDirection: 'column',
-            minHeight: 320,
-            minWidth: 0,
-            overflow: 'hidden',
-            borderRadius: 1,
-          }}
-        >
-          <Box
+              <FormControlLabel
+                sx={{ m: 0, minHeight: 40 }}
+                control={(
+                  <Switch
+                    checked={taxable && vatIncluded}
+                    disabled={!editable || !taxable || headerLocked}
+                    onChange={(event) => changeVatIncluded(event.target.checked)}
+                    slotProps={{ input: { 'aria-label': '부가세 포함' } }}
+                  />
+                )}
+                label={taxable ? (vatIncluded ? '부가세 포함' : '부가세 미포함') : '부가세 없음(미포함 고정)'}
+              />
+              {sourceType === 'DIRECT' && !isEditing ? (
+                <>
+                  <FormControl size="small" required disabled={!editable}>
+                    <InputLabel shrink id="order-type-label">발주구분</InputLabel>
+                    <Select
+                      labelId="order-type-label"
+                      label="발주구분"
+                      notched
+                      displayEmpty
+                      value={orderType}
+                      onChange={(event) => { setOrderType(String(event.target.value)); clearMessages(); }}
+                    >
+                      <MenuItem value=""><em>선택</em></MenuItem>
+                      {orderTypeOptions.map((option) => (
+                        <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <FormControl size="small" required disabled={!editable}>
+                    <InputLabel shrink id="use-type-label">사용용도</InputLabel>
+                    <Select
+                      labelId="use-type-label"
+                      label="사용용도"
+                      notched
+                      displayEmpty
+                      value={useType}
+                      onChange={(event) => { setUseType(String(event.target.value)); clearMessages(); }}
+                    >
+                      <MenuItem value=""><em>선택</em></MenuItem>
+                      {useTypeOptions.map((option) => (
+                        <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </>
+              ) : null}
+              <TextField
+                label="통화"
+                size="small"
+                value={currencyCode}
+                slotProps={readOnlyField}
+              />
+              <TextField
+                label="비고"
+                size="small"
+                value={remark}
+                onChange={(event) => { setRemark(event.target.value); setDirty(true); clearMessages(); }}
+                disabled={!editable}
+                slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: 500 } }}
+              />
+              <TextField
+                label="공급가액"
+                size="small"
+                value={hasRows ? formatAmount(totals.supplyAmt) : ''}
+                slotProps={{ ...readOnlyField, htmlInput: { style: { textAlign: 'right' } } }}
+              />
+              <TextField
+                label="부가세액"
+                size="small"
+                value={hasRows ? formatAmount(totals.vatAmt) : ''}
+                slotProps={{ ...readOnlyField, htmlInput: { style: { textAlign: 'right' } } }}
+              />
+              <TextField
+                label="합계액"
+                size="small"
+                value={hasRows ? formatAmount(totals.totalAmt) : ''}
+                slotProps={{ ...readOnlyField, htmlInput: { style: { textAlign: 'right' } } }}
+              />
+            </Box>
+          </Paper>
+          <Paper
+            variant="outlined"
             sx={{
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 1,
-              p: { xs: 1.5, sm: 2 },
-              pb: 1,
+              flex: '1 0 auto',
+              flexDirection: 'column',
+              minHeight: 320,
+              minWidth: 0,
+              overflow: 'hidden',
+              borderRadius: 1,
             }}
           >
-            <Box>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>발주 상세</Typography>
-              <Typography variant="caption" color="text.secondary">
-                {isEditing
-                  ? (isCloseMode
-                  ? (closeEditable ? '입고를 더 받지 않을 행의 입고대기마감을 체크하고 저장하세요. 체크를 풀고 저장하면 마감이 취소됩니다. 다른 값은 바꿀 수 없습니다.' : '발주 품목 내역입니다.')
-                  : editable
-                    ? '값을 고치거나 잘못 담긴 행을 체크해 뺀 뒤 저장하세요. 모든 행을 빼려면 발주 취소를 쓰세요.'
-                    : '발주 품목 내역입니다.')
-                  : sourceType === 'CONFIRM'
-                  ? '확정값이 기본값입니다. 수량·단가·납기일·창고는 고칠 수 있고, 확정과 다르면 경고만 표시됩니다.'
-                  : sourceType === 'DIRECT'
-                    ? '직접 고른 품목입니다. 저장하면 구매요청과 확정이 자동으로 함께 생성됩니다.'
-                    : '발주할 품목이 없습니다.'}
-              </Typography>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 1,
+                p: 2,
+                pb: 1,
+              }}
+            >
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>발주 상세</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {isEditing
+                    ? (isCloseMode
+                    ? (closeEditable ? '입고를 더 받지 않을 행의 입고대기마감을 체크하고 저장하세요. 체크를 풀고 저장하면 마감이 취소됩니다. 다른 값은 바꿀 수 없습니다.' : '발주 품목 내역입니다.')
+                    : editable
+                      ? '값을 고치거나 잘못 담긴 행을 체크해 뺀 뒤 저장하세요. 모든 행을 빼려면 발주 취소를 쓰세요.'
+                      : '발주 품목 내역입니다.')
+                    : sourceType === 'CONFIRM'
+                    ? '확정값이 기본값입니다. 수량·단가·납기일·창고는 고칠 수 있고, 확정과 다르면 경고만 표시됩니다.'
+                    : sourceType === 'DIRECT'
+                      ? '직접 고른 품목입니다. 저장하면 구매요청과 확정이 자동으로 함께 생성됩니다.'
+                      : '발주할 품목이 없습니다.'}
+                </Typography>
+              </Box>
+              {editable && hasRows ? (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="inherit"
+                  startIcon={<PlaylistRemoveIcon fontSize="small" />}
+                  disabled={selectedRowIds.length === 0}
+                  onClick={removeSelectedRows}
+                >
+                  선택 행 빼기
+                </Button>
+              ) : null}
             </Box>
-            {editable && hasRows ? (
-              <Button
-                size="small"
-                variant="outlined"
-                color="inherit"
-                startIcon={<PlaylistRemoveIcon fontSize="small" />}
-                disabled={selectedRowIds.length === 0}
-                onClick={removeSelectedRows}
-              >
-                선택 행 빼기
-              </Button>
-            ) : null}
-          </Box>
-          <Box sx={{ flex: '1 0 260px', minHeight: 260, minWidth: 0, overflow: 'hidden', px: 1, pb: 1 }}>
-            <F1Grid
-              key={gridKey}
-              ref={gridRef}
-              ariaLabel="발주 상세 목록"
-              storageKey={purchaseOrderId == null ? 'materials-purchase-order-create-grid-v1' : 'materials-purchase-order-detail-grid-v1'}
-              rows={baselineRows}
-              columns={columns}
-              rowKey="rowId"
-              onChangesChange={handleChangesChange}
-              onSelectionChange={setSelectedRowIds}
-              showCheckbox={editable && hasRows}
-              multiSelect
-              height="100%"
-              minHeight={260}
-              allowAddRowInContextMenu={false}
-              allowDuplicateRowInContextMenu={false}
-              allowDeleteRowInContextMenu={false}
-              canExportExcel={false}
-            />
-          </Box>
-        </Paper>
-      </Box>
+            <Box sx={{ flex: '1 0 260px', minHeight: 260, minWidth: 0, overflow: 'hidden', px: 2, pb: 1 }}>
+              <F1Grid
+                key={gridKey}
+                ref={gridRef}
+                ariaLabel="발주 상세 목록"
+                storageKey={purchaseOrderId == null ? 'materials-purchase-order-create-grid-v1' : 'materials-purchase-order-detail-grid-v1'}
+                rows={baselineRows}
+                columns={columns}
+                rowKey="rowId"
+                onChangesChange={handleChangesChange}
+                onSelectionChange={setSelectedRowIds}
+                showCheckbox={editable && hasRows}
+                multiSelect
+                height="100%"
+                minHeight={260}
+                allowAddRowInContextMenu={false}
+                allowDuplicateRowInContextMenu={false}
+                allowDeleteRowInContextMenu={false}
+                canExportExcel={false}
+              />
+            </Box>
+          </Paper>
+        </Box>
+      </PageLoadBoundary>
       <PurchaseOrderConfirmPicker
         open={confirmPickerOpen}
         onClose={() => setConfirmPickerOpen(false)}

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SearchIcon from '@mui/icons-material/Search';
-import { Box, Button, MenuItem, TextField } from '@mui/material';
+import { Box, Button, MenuItem, TextField, Alert } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
-import { PageMessageArea } from '../../../../../shared/components/PageMessageArea';
 import { PickerDateRangeFields } from '../../../../../shared/components/PickerDateRangeFields';
 import { usePickerDateRange } from '../../../../../shared/hooks/usePickerDateRange';
 import { F1Grid, type F1GridColumn } from '../../../../../shared/components/f1-grid';
 import { searchPurchaseConfirms } from '../services/purchaseRequestConfirm.service';
 import type { PurchaseConfirmListItem, PurchaseConfirmStatusFilter } from '../types/purchaseRequestConfirm.types';
+import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+
+const DECIMAL_COLUMNS = getDecimalColumnContract('materials.request');
 
 const SEARCH_CONTROL_HEIGHT = 40;
 const STATUS_FILTERS: { value: PurchaseConfirmStatusFilter; label: string }[] = [
@@ -83,7 +85,7 @@ export function PurchaseConfirmPicker({ open, onClose, onSelect }: {
     { field: 'confirmerName', headerName: '확정자', width: 100, align: 'center' },
     { field: 'requestCount', headerName: '요청 건수', type: 'number', width: 84, align: 'right' },
     { field: 'currencyCode', headerName: '통화', width: 64, align: 'center' },
-    { field: 'totalAmt', headerName: '합계금액', type: 'decimal', decimalPlaces: 2, width: 120, align: 'right' },
+    { field: 'totalAmt', headerName: '합계금액', ...decimalColumnOptions(DECIMAL_COLUMNS, 'amount'), width: 120, align: 'right' },
     { field: 'useAt', headerName: '상태', type: 'select', options: USE_AT_OPTIONS, width: 90, align: 'center' },
     { field: 'remark', headerName: '비고', width: 200 },
   ], [onSelect]);
@@ -145,7 +147,7 @@ export function PurchaseConfirmPicker({ open, onClose, onSelect }: {
             검색
           </Button>
         </Box>
-        <PageMessageArea message={error} />
+        {error ? <Alert severity="error">{error}</Alert> : null}
         <Box sx={{ flex: 1, minWidth: 0, minHeight: 240, overflow: 'hidden' }}>
           <F1Grid
             ariaLabel="구매요청확정 목록"

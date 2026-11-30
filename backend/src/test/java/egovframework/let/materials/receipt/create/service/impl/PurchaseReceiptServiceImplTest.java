@@ -36,6 +36,7 @@ import egovframework.let.materials.receipt.create.domain.model.PurchaseReceiptVO
 import egovframework.let.materials.receipt.create.domain.repository.PurchaseReceiptDAO;
 import egovframework.let.materials.request.confirm.domain.repository.PurchaseRequestConfirmDAO;
 import egovframework.let.materials.request.create.domain.repository.PurchaseRequestDAO;
+import egovframework.let.materials.common.DecimalPolicyTestSupport;
 
 class PurchaseReceiptServiceImplTest {
 
@@ -63,7 +64,7 @@ class PurchaseReceiptServiceImplTest {
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new PurchaseReceiptServiceImpl(receiptDAO, arrivalDAO, orderDAO, confirmDAO, requestDAO, idSequenceService);
+        service = new PurchaseReceiptServiceImpl(receiptDAO, arrivalDAO, orderDAO, confirmDAO, requestDAO, idSequenceService, DecimalPolicyTestSupport.policyService());
         when(confirmDAO.existsWarehouse(anyMap())).thenReturn(true);
         when(orderDAO.existsTaxType(anyMap())).thenReturn(true);
         when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);

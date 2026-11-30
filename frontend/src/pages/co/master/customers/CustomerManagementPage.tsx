@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import ClearIcon from '@mui/icons-material/Clear';
 import SaveIcon from '@mui/icons-material/Save';
@@ -10,16 +10,20 @@ import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
+import { EmployeePickerDialog } from '../../../../shared/components/employee-picker';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
+import { loadPostcodeScript, openPostcodeSearch } from '../../../../shared/services/postcode';
 import { usePageSessionState } from '../../../../shared/hooks/usePageSessionState';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import {
+  type F1GridChanges,
   type F1GridRef,
   type F1GridValidationError,
 } from '../../../../shared/components/f1-grid';
 import {
   isPageSearchValues,
   toPageSearchFields,
+  type PageSearchField,
   type PageSearchFieldValue,
 } from '../../../../shared/components/page-search/searchFields';
 import type {
@@ -30,6 +34,8 @@ import type {
 import { CustomerGrid } from './components/CustomerGrid';
 import { createCustomerColumns } from './data/customerGridData';
 import { useCustomerManagement } from './hooks/useCustomerManagement';
+import { useCustomerOptions } from './hooks/useCustomerOptions';
+import { firstHeadquartersNames } from './utils/headquarters';
 import { ClassificationSettingsDialog } from '../classification/components/ClassificationSettingsDialog';
 import { ClassificationPickerDialog } from '../classification/components/ClassificationPickerDialog';
 import type {
@@ -67,9 +73,20 @@ function toCustomerSearchFilters(session: CustomerSearchSession): CustomerFilter
     juridNo: selected(session.detailValues.juridNo) || undefined,
     businessStatus1: selected(session.detailValues.businessStatus1) || undefined,
     businessItem1: selected(session.detailValues.businessItem1) || undefined,
+    businessKind1: positiveId(selected(session.detailValues.searchBusinessKind1)),
+    businessKind2: positiveId(selected(session.detailValues.searchBusinessKind2)),
+    countryCode: selected(session.detailValues.searchCountryCode) || undefined,
+    salesManagerName: selected(session.detailValues.searchSalesManagerName) || undefined,
     useAt: useAt === 'Y' || useAt === 'N' ? useAt : undefined,
   };
 }
+
+function positiveId(value: string): number | undefined {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+}
+
+const messageOf = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message : fallback);
 
 type CustomerManagementPageProps = {
   selectedModule: ModuleItem;
@@ -101,6 +118,8 @@ export function CustomerManagementPage({
   const management = useCustomerManagement(
     searchSession ? toCustomerSearchFilters(searchSession) : {},
   );
+  const { setError } = management;
+  const options = useCustomerOptions();
   useUnsavedChangesBeforeUnload(management.hasChanges);
   const gridRef = useRef<F1GridRef<CustomerRow>>(null);
   const [searchQuery, setSearchQuery] = useState(searchSession?.keyword ?? '');
@@ -114,6 +133,13 @@ export function CustomerManagementPage({
     row: CustomerRow;
     level: 1 | 2;
   } | null>(null);
+  const [salesManagerPicker, setSalesManagerPicker] = useState<{
+    apply: (patch: Partial<CustomerRow>) => void;
+  } | null>(null);
+  const [headquartersConfirm, setHeadquartersConfirm] = useState<{
+    changes: F1GridChanges<CustomerRow>;
+    names: string[];
+  } | null>(null);
   const canCreateClassification = Boolean(selectedMenuPermissions?.create);
   const canUpdateClassification = Boolean(selectedMenuPermissions?.update);
   const [pendingSearch, setPendingSearch] =
@@ -126,12 +152,30 @@ export function CustomerManagementPage({
     excel: Boolean(selectedMenuPermissions?.excel),
   };
   const canWrite = pagePermissions.create || pagePermissions.update;
+  useEffect(() => {
+    // 주소 검색 창을 클릭과 같은 동작 안에서 바로 열 수 있도록(브라우저 팝업 차단 방지) 스크립트를 미리 불러 둔다.
+    if (canWrite) loadPostcodeScript().catch(() => undefined);
+  }, [canWrite]);
   const columns = useMemo(
     () => createCustomerColumns(canWrite && !management.saving,
-      (row, apply, level) => setClassificationPicker({ row, apply, level })),
-    [canWrite, management.saving],
+      (row, apply, level) => setClassificationPicker({ row, apply, level }),
+      {
+        countryOptions: options.countryOptions,
+        onOpenPostcodePicker: (_row, apply) => {
+          openPostcodeSearch((selection) => apply({ postCode: selection.postalCode, address: selection.address }))
+            .catch((cause: unknown) => setError(messageOf(cause, '우편번호 검색 서비스를 불러오지 못했습니다.')));
+        },
+        onOpenSalesManagerPicker: (_row, apply) => setSalesManagerPicker({ apply }),
+      }),
+    [canWrite, management.saving, options.countryOptions, setError],
   );
-  const detailFields = useMemo(() => toPageSearchFields(columns), [columns]);
+  const detailFields = useMemo<PageSearchField[]>(() => [
+    ...toPageSearchFields(columns),
+    { field: 'searchBusinessKind1', label: '분류1', type: 'select', searchSpan: 1, options: options.kind1Options },
+    { field: 'searchBusinessKind2', label: '분류2', type: 'select', searchSpan: 1, options: options.kind2Options },
+    { field: 'searchCountryCode', label: '국가', type: 'select', searchSpan: 1, options: options.countryOptions },
+    { field: 'searchSalesManagerName', label: '영업담당자', type: 'text', searchSpan: 1 },
+  ], [columns, options.kind1Options, options.kind2Options, options.countryOptions]);
 
   const requestSearch = useCallback(
     (filters: CustomerFilters, session: CustomerSearchSession) => {
@@ -165,7 +209,21 @@ export function CustomerManagementPage({
     const grid = gridRef.current;
     if (!grid) return;
     if (!grid.validate()) return;
-    void management.saveChanges(grid.getChanges(), (savedRows) => grid.acceptSavedRows(savedRows));
+    const changes = grid.getChanges();
+    const names = firstHeadquartersNames(changes, management.rows);
+    if (names.length) {
+      setHeadquartersConfirm({ changes, names });
+      return;
+    }
+    void management.saveChanges(changes, (savedRows) => grid.acceptSavedRows(savedRows));
+  };
+
+  const confirmHeadquarters = () => {
+    const pending = headquartersConfirm;
+    const grid = gridRef.current;
+    setHeadquartersConfirm(null);
+    if (!pending || !grid) return;
+    void management.saveChanges(pending.changes, (savedRows) => grid.acceptSavedRows(savedRows));
   };
 
   const handleValidationErrors = (errors: F1GridValidationError[]) => {
@@ -339,23 +397,46 @@ export function CustomerManagementPage({
         onClose={() => setClassificationPicker(null)}
         onSelect={(selection) => {
           if (!classificationPicker) return;
-          if (classificationPicker.level === 1) {
-            const changed = (classificationPicker.row.businessKind1 ?? null) !== (selection?.row.id ?? null);
+          const picked = selection?.row;
+          if (picked?.level === 2) {
+            // 분류2를 고르면 어느 창에서 열었든 분류1도 함께 적용한다.
             classificationPicker.apply({
-              businessKind1: selection?.row.id ?? null,
-              businessKind1Name: selection?.row.name ?? '',
-              ...(changed || !selection ? { businessKind2: null, businessKind2Name: '' } : {}),
-            });
-          } else {
-            classificationPicker.apply({
-              businessKind2: selection?.row.id ?? null, businessKind2Name: selection?.row.name ?? '',
+              businessKind2: picked.id, businessKind2Name: picked.name,
               ...(selection?.parent ? {
                 businessKind1: selection.parent.id, businessKind1Name: selection.parent.name,
+                businessKind1SystemCode: selection.parent.systemCode ?? '',
               } : {}),
             });
+          } else if (classificationPicker.level === 1) {
+            const changed = (classificationPicker.row.businessKind1 ?? null) !== (picked?.id ?? null);
+            classificationPicker.apply({
+              businessKind1: picked?.id ?? null,
+              businessKind1Name: picked?.name ?? '',
+              businessKind1SystemCode: picked?.systemCode ?? '',
+              ...(changed || !picked ? { businessKind2: null, businessKind2Name: '' } : {}),
+            });
+          } else {
+            classificationPicker.apply({ businessKind2: picked?.id ?? null, businessKind2Name: picked?.name ?? '' });
           }
           setClassificationPicker(null);
         }} />
+      <EmployeePickerDialog
+        open={salesManagerPicker !== null}
+        onClose={() => setSalesManagerPicker(null)}
+        onChange={(employee) => salesManagerPicker?.apply({
+          salesManagerUserId: employee.userId, salesManagerUserName: employee.userNm,
+        })}
+        onClear={() => salesManagerPicker?.apply({ salesManagerUserId: null, salesManagerUserName: '' })}
+      />
+      <UnsavedChangesConfirmDialog
+        open={headquartersConfirm !== null}
+        title="본사로 지정"
+        description={`${headquartersConfirm?.names.join(', ') ?? ''} 거래처를 본사로 지정하면 회사정보의 회사명·사업자번호·대표자·업태·업종·우편번호·주소·전화·팩스가 이 거래처 값으로 바뀝니다(거래처 값이 비어 있는 항목은 회사정보 값으로 채웁니다). 계속할까요?`}
+        cancelLabel="취소"
+        continueLabel="계속"
+        onCancel={() => setHeadquartersConfirm(null)}
+        onContinue={confirmHeadquarters}
+      />
       <UnsavedChangesConfirmDialog
         open={refreshConfirmOpen}
         title="저장하지 않은 변경사항"

@@ -1,5 +1,6 @@
+import { Link } from '@mui/material';
 import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
-import { calculateOrderAmounts } from '../../../order/create/data/purchaseOrderAmounts';
+import { calculateOrderAmounts, type PurchaseAmountRules } from '../../../order/create/data/purchaseOrderAmounts';
 import {
   CLOSE_TYPE_OPTIONS,
   formatClosingMonth,
@@ -10,59 +11,56 @@ import type {
   ClosingTaxType,
   PurchaseReceiptClosingRow,
   PurchaseReceiptClosingSearchModel,
-  PurchaseReceiptClosingSupplier,
 } from '../types/purchaseReceiptClosing.types';
+import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+
+const DECIMAL_COLUMNS = getDecimalColumnContract('materials.receipt');
 
 const amount = <T extends object>(
   field: keyof T,
   headerName: string,
   width: number,
+  contractField: string,
   extra: Partial<F1GridColumn<T>> = {},
 ): F1GridColumn<T> => ({
   field,
   headerName,
-  type: 'decimal',
-  decimalPlaces: 2,
+  ...decimalColumnOptions(DECIMAL_COLUMNS, contractField),
   width,
   align: 'right',
   editable: false,
   ...extra,
 });
 
-/** 구매처 요약(왼쪽 그리드). 좁은 영역에 맞춰 열을 줄였다. */
-export function createClosingSupplierColumns(): F1GridColumn<PurchaseReceiptClosingSupplier>[] {
-  return [
-    { field: 'supplierId', headerName: 'No', type: 'rownumber', width: 56, align: 'center', editable: false, pinned: 'left' },
-    { field: 'supplierName', headerName: '구매처', type: 'text', width: 150, editable: false, pinned: 'left' },
-    {
-      field: 'receiptCount', headerName: '입고건', type: 'number', decimal: { places: 0 }, width: 70, align: 'right', editable: false,
-      summaryType: 'sum',
-    },
-    amount('receiptAmount', '입고금액', 120, { summaryType: 'sum' }),
-    {
-      field: 'monthClosedCount', headerName: '해당월 마감건', type: 'number', decimal: { places: 0 }, width: 100, align: 'right',
-      editable: false, summaryType: 'sum',
-    },
-    amount('monthClosedAmount', '해당월 마감금액', 120, { summaryType: 'sum' }),
-    {
-      field: 'openCount', headerName: '미마감건', type: 'number', decimal: { places: 0 }, width: 80, align: 'right', editable: false,
-      summaryType: 'sum',
-      getCellStyle: ({ row }) => (row.openCount > 0 ? { color: '#d32f2f', fontWeight: 600 } : undefined),
-    },
-    { field: 'businessNo', headerName: '사업자번호', type: 'text', width: 120, align: 'center', editable: false },
-  ];
-}
-
 export type ClosingRowColumnOptions = {
   /** 마감·해제 권한이 있을 때만 단가·세금 구분을 고칠 수 있다. */
   canEdit: boolean;
+  /** 정책 금액 규칙. 정책을 읽기 전에는 없다. */
+  amountRules?: PurchaseAmountRules;
+  /** 입고번호 클릭 시 입고 상세를 연다. */
+  onOpenReceipt?: (row: PurchaseReceiptClosingRow) => void;
+  /** 발주번호 클릭 시 발주 상세를 연다. */
+  onOpenOrder?: (row: PurchaseReceiptClosingRow) => void;
+  /** 검사번호 클릭 시 검사 상세를 연다. */
+  onOpenInspection?: (row: PurchaseReceiptClosingRow) => void;
 };
 
 /** 입고 행(오른쪽 그리드). 마감 행은 읽기 전용이다. */
 export function createClosingRowColumns({
   canEdit,
+  amountRules,
+  onOpenReceipt,
+  onOpenOrder,
+  onOpenInspection,
 }: ClosingRowColumnOptions): F1GridColumn<PurchaseReceiptClosingRow>[] {
   const editableOpen = (row: PurchaseReceiptClosingRow) => canEdit && !row.closed;
+  const link = (label: string, ariaLabel: string, onClick: () => void) => (
+    <Link component="button" type="button" underline="hover" aria-label={ariaLabel}
+      onClick={(event) => { event.stopPropagation(); onClick(); }}
+      sx={{ position: 'relative', zIndex: 1, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, fontSize: 'inherit', verticalAlign: 'baseline' }}>
+      {label}
+    </Link>
+  );
   const recalc = (
     row: PurchaseReceiptClosingRow,
     changes: Partial<Pick<PurchaseReceiptClosingRow, 'unitPrice' | 'taxType' | 'vatIncludedAt'>>,
@@ -73,12 +71,16 @@ export function createClosingRowColumns({
     return {
       ...changes,
       vatIncludedAt,
-      ...calculateOrderAmounts(merged.receiptQty, merged.unitPrice, merged.taxType, vatIncludedAt === 'Y'),
+      ...calculateOrderAmounts(merged.receiptQty, merged.unitPrice, merged.taxType, vatIncludedAt === 'Y', null, amountRules),
     };
   };
   return [
     { field: 'purchaseReceiptDetailId', headerName: 'No', type: 'rownumber', width: 56, align: 'center', pinned: 'left' },
-    { field: 'receiptNo', headerName: '입고번호', type: 'text', width: 150, align: 'center', editable: false, pinned: 'left' },
+    {
+      field: 'receiptNo', headerName: '입고번호', type: 'text', width: 150, align: 'center', editable: false, pinned: 'left',
+      renderCell: ({ row }) => onOpenReceipt && row.purchaseReceiptId
+        ? link(row.receiptNo, `${row.receiptNo} 입고 상세 보기`, () => onOpenReceipt(row)) : row.receiptNo,
+    },
     {
       field: 'closed', headerName: '마감', type: 'text', width: 64, align: 'center', editable: false,
       getValue: (row) => (row.closed ? '마감' : ''),
@@ -88,17 +90,21 @@ export function createClosingRowColumns({
       getValue: (row) => formatClosingMonth(row.closingMonth),
     },
     { field: 'receiptDt', headerName: '입고일', type: 'date', width: 100, align: 'center', editable: false },
-    { field: 'orderNo', headerName: '발주번호', type: 'text', width: 150, align: 'center', editable: false },
+    {
+      field: 'orderNo', headerName: '발주번호', type: 'text', width: 150, align: 'center', editable: false,
+      renderCell: ({ row }) => onOpenOrder && row.purchaseOrderId && row.orderNo
+        ? link(row.orderNo, `${row.orderNo} 발주 상세 보기`, () => onOpenOrder(row)) : row.orderNo,
+    },
     { field: 'materialCode', highlightSearch: true, headerName: '품목코드', type: 'text', width: 110, align: 'center', editable: false },
     { field: 'materialName', highlightSearch: true, headerName: '품목명', type: 'text', width: 170, editable: false },
     { field: 'materialSpec', headerName: '규격', type: 'text', width: 110, editable: false },
     { field: 'unit', headerName: '단위', type: 'text', width: 60, align: 'center', editable: false },
-    // 수량은 자릿수를 고정하지 않고 정책 관리의 모듈 소수점 정책을 따른다.
-    amount('receiptQty', '입고수량', 100, { summaryType: 'sum', decimalPlaces: undefined }),
+    // 수량은 자릿수를 고정하지 않고 정책 관리의 모듈 소수점 정책을 따른다. 품목마다 단위가 달라 합계는 내지 않는다.
+    amount('receiptQty', '입고수량', 100, 'receiptQty'),
     {
       field: 'unitPrice',
       headerName: '단가',
-      type: 'decimal',
+      ...decimalColumnOptions(DECIMAL_COLUMNS, 'unitPrice'),
       width: 110,
       align: 'right',
       editable: editableOpen,
@@ -132,11 +138,15 @@ export function createClosingRowColumns({
       editable: (row) => editableOpen(row) && row.taxType === 'TAXABLE',
       onValueChange: (row, value) => recalc(row, { vatIncludedAt: value === 'Y' ? 'Y' : 'N' }),
     },
-    amount('supplyAmt', '공급가', 120, { summaryType: 'sum' }),
-    amount('vatAmt', '부가세', 110, { summaryType: 'sum' }),
-    amount('totalAmt', '합계', 120, { summaryType: 'sum' }),
+    amount('supplyAmt', '공급가', 120, 'supplyAmt', { summaryType: 'sum' }),
+    amount('vatAmt', '부가세', 110, 'vatAmt', { summaryType: 'sum' }),
+    amount('totalAmt', '합계', 120, 'totalAmt', { summaryType: 'sum' }),
     { field: 'warehouseName', headerName: '입고창고', type: 'text', width: 110, align: 'center', editable: false },
-    { field: 'inspectionNo', headerName: '검사번호', type: 'text', width: 150, align: 'center', editable: false },
+    {
+      field: 'inspectionNo', headerName: '검사번호', type: 'text', width: 150, align: 'center', editable: false,
+      renderCell: ({ row }) => onOpenInspection && row.inspectionId && row.inspectionNo
+        ? link(row.inspectionNo, `${row.inspectionNo} 검사 상세 보기`, () => onOpenInspection(row)) : row.inspectionNo,
+    },
     { field: 'remark', headerName: '비고', type: 'text', width: 180, editable: false },
   ];
 }

@@ -23,6 +23,13 @@ describe('classification service', () => {
     );
   });
 
+  it('keeps the system code only when the server sends one', async () => {
+    api.apiGet.mockResolvedValue({ resultList: [{ ...row, systemCode: 'HQ' }, { ...row, id: '13', systemCode: null }] });
+    const [system, plain] = await fetchClassifications('partner');
+    expect(system.systemCode).toBe('HQ');
+    expect(plain).not.toHaveProperty('systemCode');
+  });
+
   it('creates roots and children but only sends mutable fields on update', async () => {
     api.apiPost.mockResolvedValue({ item: row });
     api.apiPut.mockResolvedValue({ item: row });

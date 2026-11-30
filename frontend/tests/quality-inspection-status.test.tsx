@@ -13,6 +13,7 @@ import {
   toQualityInspectionStatusFilters,
 } from '../src/pages/quality/inspect/status/services/qualityInspectionStatus.service';
 import type { QualityInspectionStatusRow } from '../src/pages/quality/inspect/status/types/qualityInspectionStatus.types';
+import { NotificationProvider } from '../src/shared/context/NotificationContext';
 
 vi.mock('../src/shared/services/apiClient', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/shared/services/apiClient')>();
@@ -208,7 +209,7 @@ function renderPage(initialEntry = '/') {
     ],
     { initialEntries: [initialEntry] },
   );
-  return render(<RouterProvider router={router} />);
+  return render(<NotificationProvider><RouterProvider router={router} /></NotificationProvider>);
 }
 
 function row(detailId: number): QualityInspectionStatusRow {

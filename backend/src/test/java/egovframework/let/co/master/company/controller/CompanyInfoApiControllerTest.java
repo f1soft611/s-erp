@@ -80,7 +80,7 @@ class CompanyInfoApiControllerTest {
                 .thenReturn(menuTree(true, true));
         CompanyInfoVO company = new CompanyInfoVO();
         company.setCompanyName("Example Co.");
-        when(companyInfoService.updateCompanyInfo(eq(9L), org.mockito.ArgumentMatchers.any()))
+        when(companyInfoService.updateCompanyInfo(eq(9L), eq(101L), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(company);
 
         mockMvc.perform(put("/api/v1/co/master/company")
@@ -90,7 +90,7 @@ class CompanyInfoApiControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result.item.companyName").value("Example Co."));
 
-        verify(companyInfoService).updateCompanyInfo(eq(9L),
+        verify(companyInfoService).updateCompanyInfo(eq(9L), eq(101L),
                 org.mockito.ArgumentMatchers.argThat(request ->
                         "Example Co.".equals(request.getCompanyName())));
     }
@@ -125,6 +125,7 @@ class CompanyInfoApiControllerTest {
         LoginVO user = new LoginVO();
         user.setTenantId(tenantId);
         user.setId("user-1");
+        user.setUniqId("101");
         user.setRoleCode("TENANT_USER");
         return new UsernamePasswordAuthenticationToken(user, null, Collections.emptyList());
     }

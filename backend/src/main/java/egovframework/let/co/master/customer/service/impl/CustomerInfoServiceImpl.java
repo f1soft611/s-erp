@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
 import org.egovframe.rte.fdl.idgnr.EgovIdGnrService;
@@ -21,6 +22,7 @@ import egovframework.let.co.master.customer.domain.model.CustomerInfoSearchCondi
 import egovframework.let.co.master.customer.domain.model.CustomerInfoVO;
 import egovframework.let.co.master.customer.domain.repository.CustomerInfoDAO;
 import egovframework.let.co.master.customer.service.CustomerInfoService;
+import egovframework.let.co.master.customer.service.HeadquartersCompanySyncService;
 import egovframework.let.co.master.classification.service.ClassificationSelectionValidator;
 
 @Service("customerInfoService")
@@ -31,15 +33,21 @@ public class CustomerInfoServiceImpl extends EgovAbstractServiceImpl implements 
 
     private final CustomerInfoDAO customerInfoDAO;
     private final EgovIdGnrService customerCodeIdGnrService;
+    private static final String DEFAULT_COUNTRY_CODE = "KOR";
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+
     private final ClassificationSelectionValidator classifications;
+    private final HeadquartersCompanySyncService headquarters;
 
     public CustomerInfoServiceImpl(
             CustomerInfoDAO customerInfoDAO,
             @Qualifier("customerCodeIdGnrService") EgovIdGnrService customerCodeIdGnrService,
-            ClassificationSelectionValidator classifications) {
+            ClassificationSelectionValidator classifications,
+            HeadquartersCompanySyncService headquarters) {
         this.customerInfoDAO = customerInfoDAO;
         this.customerCodeIdGnrService = customerCodeIdGnrService;
         this.classifications = classifications;
+        this.headquarters = headquarters;
     }
 
     @Override
@@ -62,6 +70,14 @@ public class CustomerInfoServiceImpl extends EgovAbstractServiceImpl implements 
             putSearchValue(params, "juridNo", condition.getJuridNo());
             putSearchValue(params, "businessStatus1", condition.getBusinessStatus1());
             putSearchValue(params, "businessItem1", condition.getBusinessItem1());
+            putSearchValue(params, "countryCode", condition.getCountryCode());
+            putSearchValue(params, "salesManagerName", condition.getSalesManagerName());
+            if (condition.getBusinessKind1() != null) {
+                params.put("businessKind1", condition.getBusinessKind1());
+            }
+            if (condition.getBusinessKind2() != null) {
+                params.put("businessKind2", condition.getBusinessKind2());
+            }
             putSearchValue(params, "useAt", normalizeSearchUseAt(condition.getUseAt()));
         }
         return customerInfoDAO.selectCustomerList(params);
@@ -81,15 +97,23 @@ public class CustomerInfoServiceImpl extends EgovAbstractServiceImpl implements 
             CustomerInfoSaveRequestVO payload) throws Exception {
         validateTenantId(tenantId);
         validatePayload(payload);
+        Long headquartersId = headquarters.lockHeadquartersClassification(tenantId);
         classifications.partner(tenantId, payload.getBusinessKind1(), payload.getBusinessKind2(), null, null);
         String customerName = requireCustomerName(payload.getCustomerName());
         String useAt = normalizeUseAt(payload.getUseAt(), true);
+        boolean headquartersRow = isHeadquarters(headquartersId, payload.getBusinessKind1());
+        if (headquartersRow) {
+            requireHeadquartersUsable(useAt);
+            headquarters.requireNoOtherHeadquarters(tenantId, headquartersId, null);
+        }
         ensureCustomerNameAvailable(tenantId, customerName, null);
         ensureBusinessNoAvailable(tenantId, payload.getBusinessNo(), null);
         String customerCode = resolveCustomerCode(tenantId);
 
         Map<String, Object> params = buildSaveParams(
                 tenantId, currentUserId, customerCode, customerName, useAt, payload);
+        params.put("countryCode", StringUtils.hasText(payload.getCountryCode())
+                ? payload.getCountryCode().trim() : DEFAULT_COUNTRY_CODE);
         params.put("businessKind1", payload.getBusinessKind1());
         params.put("businessKind2", payload.getBusinessKind2());
         Long customerId;
@@ -101,7 +125,12 @@ public class CustomerInfoServiceImpl extends EgovAbstractServiceImpl implements 
         if (customerId == null) {
             throw new IllegalStateException("거래처 등록 결과를 확인할 수 없습니다.");
         }
-        return findByIdOrThrow(tenantId, customerId);
+        CustomerInfoVO saved = findByIdOrThrow(tenantId, customerId);
+        if (headquartersRow) {
+            headquarters.linkFirstTime(tenantId, currentUserId, saved);
+            saved = findByIdOrThrow(tenantId, customerId);
+        }
+        return saved;
     }
 
     @Override
@@ -116,12 +145,19 @@ public class CustomerInfoServiceImpl extends EgovAbstractServiceImpl implements 
             throw new IllegalArgumentException("거래처 ID가 필요합니다.");
         }
         validatePayload(payload);
+        Long headquartersId = headquarters.lockHeadquartersClassification(tenantId);
         CustomerInfoVO existing = findByIdOrThrow(tenantId, customerId);
         Long first = payload.isBusinessKind1Provided() ? payload.getBusinessKind1() : existing.getBusinessKind1();
         Long second = payload.isBusinessKind2Provided() ? payload.getBusinessKind2() : existing.getBusinessKind2();
         classifications.partner(tenantId, first, second, existing.getBusinessKind1(), existing.getBusinessKind2());
         String customerName = requireCustomerName(payload.getCustomerName());
         String useAt = normalizeUseAt(payload.getUseAt(), false);
+        boolean headquartersRow = isHeadquarters(headquartersId, first);
+        boolean wasHeadquarters = isHeadquarters(headquartersId, existing.getBusinessKind1());
+        if (headquartersRow) {
+            requireHeadquartersUsable(useAt);
+            headquarters.requireNoOtherHeadquarters(tenantId, headquartersId, customerId);
+        }
         ensureCustomerNameAvailable(tenantId, customerName, customerId);
         ensureBusinessNoAvailable(tenantId, payload.getBusinessNo(), customerId);
         Map<String, Object> params = buildSaveParams(
@@ -138,7 +174,24 @@ public class CustomerInfoServiceImpl extends EgovAbstractServiceImpl implements 
         if (updatedRows == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "거래처를 찾을 수 없습니다.");
         }
-        return findByIdOrThrow(tenantId, customerId);
+        CustomerInfoVO saved = findByIdOrThrow(tenantId, customerId);
+        if (headquartersRow && wasHeadquarters) {
+            headquarters.pushToCompany(tenantId, saved);
+        } else if (headquartersRow) {
+            headquarters.linkFirstTime(tenantId, currentUserId, saved);
+            saved = findByIdOrThrow(tenantId, customerId);
+        }
+        return saved;
+    }
+
+    private boolean isHeadquarters(Long headquartersId, Long businessKind1) {
+        return headquartersId != null && headquartersId.equals(businessKind1);
+    }
+
+    private void requireHeadquartersUsable(String useAt) {
+        if (!"Y".equals(useAt)) {
+            throw new IllegalArgumentException("본사 거래처는 미사용으로 바꿀 수 없습니다.");
+        }
     }
 
     private Map<String, Object> buildSaveParams(
@@ -147,7 +200,7 @@ public class CustomerInfoServiceImpl extends EgovAbstractServiceImpl implements 
             String customerCode,
             String customerName,
             String useAt,
-            CustomerInfoSaveRequestVO payload) {
+            CustomerInfoSaveRequestVO payload) throws Exception {
         Map<String, Object> params = new HashMap<>();
         params.put("tenantId", tenantId);
         if (customerCode != null) {
@@ -160,10 +213,17 @@ public class CustomerInfoServiceImpl extends EgovAbstractServiceImpl implements 
         params.put("juridNo", normalizeText(payload.getJuridNo()));
         params.put("businessStatus1", normalizeText(payload.getBusinessStatus1()));
         params.put("businessItem1", normalizeText(payload.getBusinessItem1()));
+        params.put("custNameEng", requireMaxLength("거래처명(영문)", normalizeText(payload.getCustNameEng()), 200));
+        params.put("countryCode", requireMaxLength("국가", normalizeText(payload.getCountryCode()), 6));
         params.put("postCode", normalizeText(payload.getPostCode()));
         params.put("address", normalizeText(payload.getAddress()));
+        params.put("addressDetail", requireMaxLength("상세주소", normalizeText(payload.getAddressDetail()), 200));
+        params.put("addressEng", requireMaxLength("영문주소", normalizeText(payload.getAddressEng()), 300));
         params.put("telephoneNo", normalizeText(payload.getTelephoneNo()));
+        params.put("telephoneNo2", requireMaxLength("전화번호2", normalizeText(payload.getTelephoneNo2()), 50));
         params.put("facsimileNo", normalizeText(payload.getFacsimileNo()));
+        params.put("emailAddress", normalizeEmail(payload.getEmailAddress()));
+        params.put("salesManagerUserId", requireSalesManager(tenantId, payload.getSalesManagerUserId()));
         params.put("custMemo", normalizeText(payload.getCustMemo()));
         params.put("useAt", useAt);
         params.put("createdBy", currentUserId);
@@ -281,6 +341,34 @@ public class CustomerInfoServiceImpl extends EgovAbstractServiceImpl implements 
 
     private String normalizeText(String value) {
         return normalizeFilter(value);
+    }
+
+    private String requireMaxLength(String label, String value, int maxLength) {
+        if (value != null && value.codePointCount(0, value.length()) > maxLength) {
+            throw new IllegalArgumentException(label + "은(는) " + maxLength + "자 이하여야 합니다.");
+        }
+        return value;
+    }
+
+    private String normalizeEmail(String value) {
+        String email = requireMaxLength("이메일", normalizeText(value), 100);
+        if (email != null && !EMAIL_PATTERN.matcher(email).matches()) {
+            throw new IllegalArgumentException("이메일 형식이 올바르지 않습니다.");
+        }
+        return email;
+    }
+
+    private Long requireSalesManager(Long tenantId, Long userId) throws Exception {
+        if (userId == null) {
+            return null;
+        }
+        Map<String, Object> params = new HashMap<>();
+        params.put("tenantId", tenantId);
+        params.put("userId", userId);
+        if (customerInfoDAO.selectUserIdInTenant(params) == null) {
+            throw new IllegalArgumentException("영업담당자로 선택할 수 없는 사원입니다.");
+        }
+        return userId;
     }
 
     private void validatePayload(CustomerInfoSaveRequestVO payload) {

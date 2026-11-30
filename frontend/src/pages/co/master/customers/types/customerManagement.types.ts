@@ -13,10 +13,20 @@ export type CustomerRow = {
   businessKind2?: number | null;
   businessKind1Name?: string;
   businessKind2Name?: string;
+  /** 분류1의 시스템 코드. 본사(HQ)를 알아보는 데 쓴다. */
+  businessKind1SystemCode?: string;
+  custNameEng?: string;
+  countryCode?: string;
   postCode: string;
   address: string;
+  addressDetail?: string;
+  addressEng?: string;
   telephoneNo: string;
+  telephoneNo2?: string;
   facsimileNo: string;
+  emailAddress?: string;
+  salesManagerUserId?: number | null;
+  salesManagerUserName?: string;
   custMemo: string;
   useAt: 'Y' | 'N';
   createdBy?: number;
@@ -32,6 +42,10 @@ export type CustomerFilters = {
   juridNo?: string;
   businessStatus1?: string;
   businessItem1?: string;
+  businessKind1?: number;
+  businessKind2?: number;
+  countryCode?: string;
+  salesManagerName?: string;
   useAt?: 'Y' | 'N';
 };
 
@@ -57,10 +71,17 @@ export type CustomerPayload = Pick<
   | 'businessItem1'
   | 'businessKind1'
   | 'businessKind2'
+  | 'custNameEng'
+  | 'countryCode'
   | 'postCode'
   | 'address'
+  | 'addressDetail'
+  | 'addressEng'
   | 'telephoneNo'
+  | 'telephoneNo2'
   | 'facsimileNo'
+  | 'emailAddress'
+  | 'salesManagerUserId'
   | 'custMemo'
   | 'useAt'
 >;

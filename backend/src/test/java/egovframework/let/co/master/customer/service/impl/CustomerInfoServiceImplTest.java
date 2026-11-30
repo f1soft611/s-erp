@@ -39,6 +39,7 @@ import egovframework.let.co.master.classification.domain.model.ClassificationKin
 import egovframework.let.co.master.classification.domain.model.ClassificationVO;
 import egovframework.let.co.master.classification.domain.repository.ClassificationDAO;
 import egovframework.let.co.master.classification.service.ClassificationSelectionValidator;
+import egovframework.let.co.master.customer.service.HeadquartersCompanySyncService;
 
 @ExtendWith(MockitoExtension.class)
 class CustomerInfoServiceImplTest {
@@ -50,13 +51,15 @@ class CustomerInfoServiceImplTest {
     private EgovIdGnrService customerCodeIdGnrService;
     @Mock
     private ClassificationDAO classificationDao;
+    @Mock
+    private HeadquartersCompanySyncService headquarters;
 
     private CustomerInfoServiceImpl service;
 
     @BeforeEach
     void setUp() throws Exception {
         service = new CustomerInfoServiceImpl(customerInfoDAO, customerCodeIdGnrService,
-                new ClassificationSelectionValidator(classificationDao));
+                new ClassificationSelectionValidator(classificationDao), headquarters);
         org.mockito.Mockito.lenient().when(customerInfoDAO.selectCustomerIdByName(anyMap())).thenReturn(null);
         org.mockito.Mockito.lenient().when(customerInfoDAO.selectCustomerIdByCode(anyMap())).thenReturn(null);
         org.mockito.Mockito.lenient().when(customerInfoDAO.selectCustomerIdByBusinessNo(anyMap())).thenReturn(null);
@@ -400,6 +403,174 @@ class CustomerInfoServiceImplTest {
                 .hasMessage("이미 사용 중인 거래처명입니다.");
     }
 
+    private void stubHeadquartersClassification() throws Exception {
+        when(headquarters.lockHeadquartersClassification(9L)).thenReturn(5L);
+        ClassificationVO root = new ClassificationVO();
+        root.setId(5L); root.setLevel(1); root.setUseAt("Y");
+        when(classificationDao.selectById(ClassificationKind.PARTNER, 9L, 5L)).thenReturn(root);
+    }
+
+    @Test
+    void createCustomerAsHeadquartersChecksSingleHeadquartersAndLinksCompanyInfo() throws Exception {
+        stubHeadquartersClassification();
+        when(customerCodeIdGnrService.getNextStringId()).thenReturn("000001");
+        stubInsertAndReload();
+        CustomerInfoSaveRequestVO request = payload("", "Acme", "Y");
+        request.setBusinessKind1(5L);
+
+        service.createCustomer(9L, 101L, request);
+
+        verify(headquarters).requireNoOtherHeadquarters(9L, 5L, null);
+        verify(headquarters).linkFirstTime(org.mockito.ArgumentMatchers.eq(9L),
+                org.mockito.ArgumentMatchers.eq(101L), org.mockito.ArgumentMatchers.any(CustomerInfoVO.class));
+    }
+
+    @Test
+    void createCustomerAsHeadquartersIsRejectedWhenAnotherHeadquartersExists() throws Exception {
+        stubHeadquartersClassification();
+        org.mockito.Mockito.doThrow(new IllegalArgumentException("이미 본사"))
+                .when(headquarters).requireNoOtherHeadquarters(9L, 5L, null);
+        CustomerInfoSaveRequestVO request = payload("", "Acme", "Y");
+        request.setBusinessKind1(5L);
+
+        assertThatThrownBy(() -> service.createCustomer(9L, 101L, request))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("이미 본사");
+        verify(customerInfoDAO, never()).insertCustomer(anyMap());
+    }
+
+    @Test
+    void updatingAnExistingHeadquartersPushesToCompanyInfoWithoutRelinking() throws Exception {
+        when(headquarters.lockHeadquartersClassification(9L)).thenReturn(5L);
+        CustomerInfoVO existing = new CustomerInfoVO();
+        existing.setBusinessKind1(5L);
+        when(customerInfoDAO.selectCustomerById(anyMap())).thenReturn(existing);
+        when(customerInfoDAO.updateCustomer(anyMap())).thenReturn(1);
+
+        service.updateCustomer(9L, 101L, 12L, payload("", "Acme", "Y"));
+
+        verify(headquarters).requireNoOtherHeadquarters(9L, 5L, 12L);
+        verify(headquarters).pushToCompany(9L, existing);
+        verify(headquarters, never()).linkFirstTime(org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void updatingAnotherCustomerToHeadquartersLinksFirstTime() throws Exception {
+        stubHeadquartersClassification();
+        CustomerInfoVO existing = new CustomerInfoVO();
+        when(customerInfoDAO.selectCustomerById(anyMap())).thenReturn(existing);
+        when(customerInfoDAO.updateCustomer(anyMap())).thenReturn(1);
+        CustomerInfoSaveRequestVO request = payload("", "Acme", "Y");
+        request.setBusinessKind1(5L);
+
+        service.updateCustomer(9L, 101L, 12L, request);
+
+        verify(headquarters).linkFirstTime(9L, 101L, existing);
+        verify(headquarters, never()).pushToCompany(org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void movingAwayFromHeadquartersOnlyDisconnects() throws Exception {
+        when(headquarters.lockHeadquartersClassification(9L)).thenReturn(5L);
+        CustomerInfoVO existing = new CustomerInfoVO();
+        existing.setBusinessKind1(5L);
+        when(customerInfoDAO.selectCustomerById(anyMap())).thenReturn(existing);
+        when(customerInfoDAO.updateCustomer(anyMap())).thenReturn(1);
+        CustomerInfoSaveRequestVO request = payload("", "Acme", "Y");
+        request.setBusinessKind1(null);
+        request.setBusinessKind2(null);
+
+        service.updateCustomer(9L, 101L, 12L, request);
+
+        verify(headquarters, never()).pushToCompany(org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.any());
+        verify(headquarters, never()).linkFirstTime(org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void headquartersCustomerCannotBeSwitchedToUnused() throws Exception {
+        when(headquarters.lockHeadquartersClassification(9L)).thenReturn(5L);
+        CustomerInfoVO existing = new CustomerInfoVO();
+        existing.setBusinessKind1(5L);
+        when(customerInfoDAO.selectCustomerById(anyMap())).thenReturn(existing);
+
+        assertThatThrownBy(() -> service.updateCustomer(9L, 101L, 12L, payload("", "Acme", "N")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("미사용");
+        verify(customerInfoDAO, never()).updateCustomer(anyMap());
+    }
+
+    @Test
+    void createCustomerSavesNewFieldsAndDefaultsCountryToKorea() throws Exception {
+        when(customerCodeIdGnrService.getNextStringId()).thenReturn("000001");
+        stubInsertAndReload();
+        when(customerInfoDAO.selectUserIdInTenant(anyMap())).thenReturn(7L);
+        CustomerInfoSaveRequestVO request = payload("", "Acme", "Y");
+        request.setCustNameEng(" Acme Inc ");
+        request.setAddressDetail(" 999호 ");
+        request.setAddressEng("1 Main St");
+        request.setTelephoneNo2("02-111-2222");
+        request.setEmailAddress(" sales@acme.com ");
+        request.setSalesManagerUserId(7L);
+
+        service.createCustomer(9L, 101L, request);
+
+        ArgumentCaptor<Map<String, Object>> captured = ArgumentCaptor.forClass(Map.class);
+        verify(customerInfoDAO).insertCustomer(captured.capture());
+        assertThat(captured.getValue()).containsEntry("custNameEng", "Acme Inc")
+                .containsEntry("countryCode", "KOR").containsEntry("addressDetail", "999호")
+                .containsEntry("addressEng", "1 Main St")
+                .containsEntry("telephoneNo2", "02-111-2222").containsEntry("emailAddress", "sales@acme.com")
+                .containsEntry("salesManagerUserId", 7L);
+    }
+
+    @Test
+    void createCustomerKeepsAnExplicitCountry() throws Exception {
+        when(customerCodeIdGnrService.getNextStringId()).thenReturn("000001");
+        stubInsertAndReload();
+        CustomerInfoSaveRequestVO request = payload("", "Acme", "Y");
+        request.setCountryCode("JPN");
+
+        service.createCustomer(9L, 101L, request);
+
+        ArgumentCaptor<Map<String, Object>> captured = ArgumentCaptor.forClass(Map.class);
+        verify(customerInfoDAO).insertCustomer(captured.capture());
+        assertThat(captured.getValue()).containsEntry("countryCode", "JPN");
+    }
+
+    @Test
+    void rejectsInvalidEmailAndUnknownSalesManagerBeforeWriting() throws Exception {
+        when(customerCodeIdGnrService.getNextStringId()).thenReturn("000001");
+        CustomerInfoSaveRequestVO badEmail = payload("", "Acme", "Y");
+        badEmail.setEmailAddress("not-an-email");
+        assertThatThrownBy(() -> service.createCustomer(9L, 101L, badEmail))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("이메일");
+        CustomerInfoSaveRequestVO badManager = payload("", "Acme", "Y");
+        badManager.setSalesManagerUserId(99L);
+        when(customerInfoDAO.selectUserIdInTenant(anyMap())).thenReturn(null);
+        assertThatThrownBy(() -> service.createCustomer(9L, 101L, badManager))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("영업담당자");
+        verify(customerInfoDAO, never()).insertCustomer(anyMap());
+    }
+
+    @Test
+    void listCustomersPassesNewSearchConditions() throws Exception {
+        when(customerInfoDAO.selectCustomerList(anyMap())).thenReturn(Collections.emptyList());
+        CustomerInfoSearchCondition condition = new CustomerInfoSearchCondition();
+        condition.setBusinessKind1(5L);
+        condition.setBusinessKind2(6L);
+        condition.setCountryCode(" KOR ");
+        condition.setSalesManagerName(" 김 ");
+
+        service.listCustomers(9L, condition);
+
+        ArgumentCaptor<Map<String, Object>> captured = ArgumentCaptor.forClass(Map.class);
+        verify(customerInfoDAO).selectCustomerList(captured.capture());
+        assertThat(captured.getValue()).containsEntry("businessKind1", 5L).containsEntry("businessKind2", 6L)
+                .containsEntry("countryCode", "KOR").containsEntry("salesManagerName", "김");
+    }
+
     @Test
     void migrationCopiesMatchAndGuardExistingDuplicatesWithoutChangingData() throws Exception {
         Path backendDirectory = Paths.get("DATABASE", "20261023");
@@ -475,6 +646,16 @@ class CustomerInfoServiceImplTest {
         assertThat(configuration.hasStatement("CustomerInfoDAO.selectCustomerIdByBusinessNo")).isTrue();
         assertThat(configuration.hasStatement("CustomerInfoDAO.insertCustomer")).isTrue();
         assertThat(configuration.hasStatement("CustomerInfoDAO.updateCustomer")).isTrue();
+        assertThat(configuration.hasStatement("CustomerInfoDAO.selectCustomerIdsByKind1")).isTrue();
+        assertThat(configuration.hasStatement("CustomerInfoDAO.selectUserIdInTenant")).isTrue();
+        assertThat(configuration.hasStatement("CustomerInfoDAO.updateHeadquartersFields")).isTrue();
+        Map<String, Object> hqParams = new HashMap<>();
+        hqParams.put("tenantId", 9L);
+        hqParams.put("customerId", 77L);
+        String hqSql = configuration.getMappedStatement("CustomerInfoDAO.updateHeadquartersFields")
+                .getBoundSql(hqParams).getSql().replaceAll("\\s+", " ");
+        assertThat(hqSql).contains("tenant_id = ?", "customer_id = ?")
+                .doesNotContain("business_kind", "use_at", "customer_code");
 
         Map<String, Object> params = new HashMap<>();
         params.put("tenantId", 9L);

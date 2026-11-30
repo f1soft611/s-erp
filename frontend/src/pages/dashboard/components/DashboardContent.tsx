@@ -52,6 +52,9 @@ import {
   RevenueClosingPage,
   PurchaseRequestCreatePage,
   PurchaseRequestStatusPage,
+  PurchaseOutboundRequestCreatePage,
+  PurchaseOutboundCreatePage,
+  PurchaseOutboundStatusPage,
   PurchaseOrderCreatePage,
   PurchaseOrderStatusPage,
   PurchaseArrivalCreatePage,
@@ -339,6 +342,21 @@ function DashboardContentView({
   if (selectedModule.id === 'materials' && (currentPageKey === 'order-create' || currentPageKey === 'order-status')) {
     const PurchaseOrderPage = currentPageKey === 'order-create' ? PurchaseOrderCreatePage : PurchaseOrderStatusPage;
     return <PurchaseOrderPage selectedModule={selectedModule} currentMenuName={currentMenuName}
+      content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
+  }
+
+  if (selectedModule.id === 'materials' && currentPageKey === 'outbound-create') {
+    return <PurchaseOutboundCreatePage selectedModule={selectedModule} currentMenuName={currentMenuName}
+      content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
+  }
+
+  if (selectedModule.id === 'materials' && currentPageKey === 'outbound-request-status') {
+    return <PurchaseOutboundStatusPage selectedModule={selectedModule} currentMenuName={currentMenuName}
+      content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
+  }
+
+  if (selectedModule.id === 'materials' && currentPageKey === 'outbound-request-create') {
+    return <PurchaseOutboundRequestCreatePage selectedModule={selectedModule} currentMenuName={currentMenuName}
       content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
   }
 
