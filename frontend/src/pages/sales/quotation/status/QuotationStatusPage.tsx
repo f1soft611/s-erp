@@ -6,6 +6,7 @@ import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
 import { SearchResultMessage } from '../../../../shared/components/SearchResultMessage';
+import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import type {
   MenuPermission,
   MenuTreeNode,
@@ -126,15 +127,20 @@ export function QuotationStatusPage({
             initialized={search.defaultsInitialized}
             loading={search.defaultsLoading || list.loading}
           />
-          {search.searchError ? (
-            <Alert severity="error" onClose={search.clearSearchError}>{search.searchError}</Alert>
-          ) : null}
-          <PageMessageArea
-            message={search.defaultsError ?? list.error}
-            onClose={list.clearError}
-            horizontalPadding="grid"
-            salesSpacing="outer"
-          />
+          {/* 상단 메시지는 우선순위대로 하나만: 조회 오류 → 검색 조건 오류 */}
+          <PageMessageSlot>
+            {search.defaultsError || list.error ? (
+              <PageMessageArea
+                message={search.defaultsError ?? list.error}
+                onClose={list.clearError}
+                horizontalPadding="grid"
+                salesSpacing="outer"
+              />
+            ) : null}
+            {search.searchError ? (
+              <Alert severity="error" onClose={search.clearSearchError}>{search.searchError}</Alert>
+            ) : null}
+          </PageMessageSlot>
           {showSearchResultMessage ? (
             <SearchResultMessage resultCount={list.rows.length} horizontalPadding="grid" salesSpacing="outer" />
           ) : null}

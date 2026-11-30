@@ -434,4 +434,21 @@ describe('MessageInboxPage', () => {
     expect(mocks.deleteThread).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /홍길동/ })).toBeVisible();
   });
+
+  it('shows the page connection error when the first thread list load cannot reach the server', async () => {
+    const { ApiNetworkError } = await import('../src/shared/services/apiErrors');
+    mocks.listMessageThreads.mockRejectedValueOnce(new ApiNetworkError());
+    render(<MemoryRouter><MessageInboxPage /></MemoryRouter>);
+    expect(await screen.findByText(/서버에 연결하지 못했습니다/)).toBeInTheDocument();
+    expect(screen.queryByText('쪽지함을 불러오지 못했습니다.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '쪽지함 다시 불러오기' }));
+    expect(await screen.findByRole('button', { name: /홍길동/ })).toBeInTheDocument();
+  });
+
+  it('keeps the in-page retry alert for a non-network thread list error', async () => {
+    mocks.listMessageThreads.mockRejectedValueOnce(new Error('boom'));
+    render(<MemoryRouter><MessageInboxPage /></MemoryRouter>);
+    expect(await screen.findByText('쪽지함을 불러오지 못했습니다.')).toBeInTheDocument();
+    expect(screen.queryByText(/서버에 연결하지 못했습니다/)).not.toBeInTheDocument();
+  });
 });

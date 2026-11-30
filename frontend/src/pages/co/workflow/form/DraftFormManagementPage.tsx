@@ -9,6 +9,7 @@ import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
+import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import { usePageSessionState } from '../../../../shared/hooks/usePageSessionState';
@@ -360,23 +361,24 @@ export function DraftFormManagementPage({
           detailLoading={management.loading || management.saving}
         />
       </Box>
+      {/* 상단 메시지는 우선순위대로 하나만: 처리 오류 → 분류 없음 안내 */}
+      <PageMessageSlot>
+      {management.error ? (
       <PageMessageArea
         message={management.error}
         onClose={() => management.setError('')}
         pageSpacing="outer"
       />
+      ) : null}
+      {management.optionsLoaded && management.categoryItems.length === 0 && !categoryNoticeDismissed ? (
       <PageMessageArea
-        message={
-          management.optionsLoaded &&
-          management.categoryItems.length === 0 &&
-          !categoryNoticeDismissed
-            ? '분류 항목이 없습니다. 분류를 추가한 뒤 기안양식을 등록할 수 있습니다.'
-            : ''
-        }
+        message="분류 항목이 없습니다. 분류를 추가한 뒤 기안양식을 등록할 수 있습니다."
         severity="info"
         onClose={() => setCategoryNoticeDismissed(true)}
         pageSpacing="outer"
       />
+      ) : null}
+      </PageMessageSlot>
       <Box
         onKeyDownCapture={(event) => {
           // The grid's Delete shortcut bypasses its context-menu delete gate.

@@ -44,6 +44,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./tests/setup.ts'],
+    // CI(GitHub Actions는 CI=true)는 기본 5초를 유지하고, 로컬 병렬 실행의 부하로 인한 시간 초과만 완화한다.
+    testTimeout: process.env.CI ? 5000 : 20000,
     include: ['tests/**/*.{test,spec}.{js,jsx,ts,tsx}'],
     reporters: [
       'default',

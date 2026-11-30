@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isApiNetworkError } from '../../../../../../shared/services/apiErrors';
 import { useInitialLoadState } from '../../../../../../shared/hooks/useInitialLoadState';
 import type { PageSearchFieldValue } from '../../../../../../shared/components/page-search/searchFields';
 import type { MenuPermission, MenuTreeNode } from '../../../../../dashboard/types/dashboard';
@@ -97,7 +96,7 @@ export function useSalesStatementStatus(props: StatementPageProps) {
       .catch((cause) => {
         if (token !== request.current) return;
         fail(cause);
-        if (!isApiNetworkError(cause)) setError(cause instanceof Error ? cause.message : '현황 조회에 실패했습니다.');
+        setError(cause instanceof Error ? cause.message : '현황 조회에 실패했습니다.');
       })
       .finally(() => { if (token === request.current) setLoading(false); });
     return () => { request.current += 1; };

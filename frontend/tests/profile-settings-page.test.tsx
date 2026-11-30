@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ProfileSettingsPage from '../src/pages/dashboard/ProfileSettingsPage';
 import * as profileService from '../src/pages/dashboard/services/profileSettings.service';
 
+const notification = vi.hoisted(() => ({ showSuccess: vi.fn(), showWarning: vi.fn(), showError: vi.fn() }));
+// 저장 성공 문구는 공통 토스트(showSuccess)로 표시된다.
+vi.mock('../src/shared/context/notification', () => ({ useNotification: () => notification }));
+
 vi.mock('../src/pages/dashboard/services/profileSettings.service', () => ({
   fetchMyProfile: vi.fn(),
   updateMyProfile: vi.fn(),
@@ -100,7 +104,8 @@ describe('ProfileSettingsPage', () => {
         stampImage: null,
       });
     });
-    expect(await screen.findByText('내 정보가 저장되었습니다.')).toBeInTheDocument();
+    await waitFor(() => expect(notification.showSuccess).toHaveBeenCalledWith('내 정보가 저장되었습니다.'));
+    expect(screen.queryByText('내 정보가 저장되었습니다.')).not.toBeInTheDocument();
   });
 
   it('shows the employee number and position read-only', async () => {

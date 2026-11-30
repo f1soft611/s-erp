@@ -4,7 +4,6 @@ import ClearIcon from '@mui/icons-material/Clear';
 import { Alert, Box, IconButton, Link, TextField } from '@mui/material';
 import { PageHeader } from '../../../../../shared/components/PageHeader';
 import { toPageLoadError, type PageLoadError } from '../../../../../shared/hooks/useInitialLoadState';
-import { isApiNetworkError } from '../../../../../shared/services/apiErrors';
 import { PageLoadBoundary } from '../../../../../shared/components/PageLoadBoundary';
 import { PageMessageArea } from '../../../../../shared/components/PageMessageArea';
 import { PageSearchArea } from '../../../../../shared/components/PageSearchArea';
@@ -99,7 +98,7 @@ export function SalesDeliveryStatusPage(props: DeliveryPageProps) {
     }).catch((cause) => {
       if (active && token === request.current) {
         setInitialError(toPageLoadError(cause));
-        if (!isApiNetworkError(cause)) setError(cause instanceof Error ? cause.message : '출하현황 조회에 실패했습니다.');
+        setError(cause instanceof Error ? cause.message : '출하현황 조회에 실패했습니다.');
       }
     }).finally(() => { if (active && token === request.current) setLoading(false); });
     return () => { active = false; };

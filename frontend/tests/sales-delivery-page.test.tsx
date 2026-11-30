@@ -769,3 +769,21 @@ it('opens the linked sales order detail panel from the status order number', asy
   const panel = await screen.findByRole('region', { name: '수주 상세' });
   expect(await within(panel).findByText('수주번호: SO-7')).toBeInTheDocument();
 }, 15000);
+
+// 창·패널 안 오류는 창 본문에 Alert을 바로 둔다(페이지용 PageMessageArea 바깥 여백 없음).
+// PageMessageArea는 Alert 하나만 담은 여백 상자로 감싸므로, 부모가 다른 본문 내용과 같은 상자인지 확인한다.
+function expectAlertWithoutPageGutter(alert: HTMLElement) {
+  expect(alert.parentElement!.children.length).toBeGreaterThan(1);
+}
+
+it('shows an order picker search failure with the dialog content width', async () => {
+  vi.mocked(searchSourceOrders).mockRejectedValueOnce(new Error('수주 조회 실패'));
+  mount(<SalesDeliveryCreatePage {...props} />);
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: '출하구분' }));
+  fireEvent.click(screen.getByRole('option', { name: '수주출하' }));
+  fireEvent.click(screen.getByRole('button', { name: '수주 선택', exact: true }));
+  await searchSourceOrderByEnter();
+  const dialog = screen.getByRole('dialog', { name: '수주 선택' });
+  const message = await within(dialog).findByText('수주 조회 실패');
+  expectAlertWithoutPageGutter(message.closest('[role="alert"]') as HTMLElement);
+});

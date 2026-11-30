@@ -14,6 +14,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useNotification } from '../../../shared/context/notification';
 import { CommonDialog } from '../../../shared/components/CommonDialog';
+import { PageLoadBoundary } from '../../../shared/components/PageLoadBoundary';
+import { useInitialLoadState } from '../../../shared/hooks/useInitialLoadState';
 import { useRealtimeRefresh } from '../../../shared/hooks/useRealtimeRefresh';
 import {
   archiveNotification,
@@ -64,6 +66,7 @@ export function NotificationInboxPage() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
+  const { start, succeed, fail, ...initialLoad } = useInitialLoadState({ networkOnly: true });
   const [archivingId, setArchivingId] = useState<number | null>(null);
   const [archivingRead, setArchivingRead] = useState(false);
   const [confirmArchiveRead, setConfirmArchiveRead] = useState(false);
@@ -128,6 +131,7 @@ export function NotificationInboxPage() {
     if (append) setLoadingMore(true);
     else setLoading(true);
     setError('');
+    if (!append) start();
     try {
       const page = await listNotifications({
         limit: 20,
@@ -139,8 +143,10 @@ export function NotificationInboxPage() {
       setItems((current) => append ? [...current, ...page.resultList] : page.resultList);
       setHasNext(page.hasNext);
       setCursor(page.nextBeforeNotificationId);
-    } catch {
+      if (!append) succeed();
+    } catch (cause) {
       if (activeRequestId === requestId.current) {
+        if (!append) fail(cause);
         setError('알림함을 불러오지 못했습니다.');
       }
     } finally {
@@ -149,7 +155,7 @@ export function NotificationInboxPage() {
         setLoadingMore(false);
       }
     }
-  }, []);
+  }, [start, succeed, fail]);
 
   useEffect(() => {
     setItems([]);
@@ -282,6 +288,7 @@ export function NotificationInboxPage() {
         </Box>
       }
     >
+      <PageLoadBoundary {...initialLoad} label="알림함" onRetry={() => void load()}>
       {error ? (
         <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void load()}>다시 시도</Button>}>
           {error}
@@ -339,6 +346,7 @@ export function NotificationInboxPage() {
           </Button>
         </Box>
       )}
+      </PageLoadBoundary>
       <CommonDialog
         open={confirmArchiveRead}
         onClose={() => !archivingRead && setConfirmArchiveRead(false)}

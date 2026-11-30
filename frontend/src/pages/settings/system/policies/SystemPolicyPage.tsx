@@ -5,6 +5,9 @@ import AddIcon from '@mui/icons-material/Add';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { CommonDialog } from '../../../../shared/components/CommonDialog';
 import { PageHeader } from '../../../../shared/components/PageHeader';
+import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
+import { useNotification } from '../../../../shared/context/notification';
+import { useInitialLoadState } from '../../../../shared/hooks/useInitialLoadState';
 import { getStoredAuth } from '../../../../shared/services/authService';
 import { resetGridDecimalPolicyCache } from '../../../../shared/services/gridDecimalPolicy.service';
 import type { MenuPermission } from '../../../dashboard/types/dashboard';
@@ -25,7 +28,8 @@ export function SystemPolicyPage({ isPlatformAdmin, selectedMenuPermissions, bre
   const [policies, setPolicies] = useState<SystemPolicy[]>([]);
   const [loading, setLoading] = useState(canRead);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const { showSuccess } = useNotification();
+  const { start, succeed, fail, ...initialLoad } = useInitialLoadState({ networkOnly: true });
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const [editor, setEditor] = useState<{ policy: SystemPolicy | null } | null>(null);
@@ -40,10 +44,15 @@ export function SystemPolicyPage({ isPlatformAdmin, selectedMenuPermissions, bre
     const id = ++loadId.current;
     setLoading(true);
     setError('');
-    try { const result = await getPolicies(); if (id === loadId.current) setPolicies(result); }
-    catch (cause) { if (id === loadId.current) setError(errorMessage(cause)); }
+    start();
+    try { const result = await getPolicies(); if (id === loadId.current) { setPolicies(result); succeed(); } }
+    catch (cause) {
+      if (id !== loadId.current) return;
+      fail(cause);
+      setError(errorMessage(cause));
+    }
     finally { if (id === loadId.current) setLoading(false); }
-  }, [canRead]);
+  }, [canRead, start, succeed, fail]);
   const invalidateRequests = useCallback(() => { ++loadId.current; ++historyId.current; }, []);
   useEffect(() => {
     let active = true;
@@ -70,7 +79,7 @@ export function SystemPolicyPage({ isPlatformAdmin, selectedMenuPermissions, bre
       if (deleting.policyCode.startsWith('GRID_DECIMAL_')) resetGridDecimalPolicyCache();
       setPolicies((current) => current.filter((policy) => policy.policyId !== deleting.policyId));
       setDeleting(null);
-      setNotice('정책이 삭제되었습니다.');
+      showSuccess('정책이 삭제되었습니다.');
     } catch (cause) { setError(errorMessage(cause)); }
     finally { busy.current = false; setDeleteBusy(false); }
   };
@@ -89,6 +98,7 @@ export function SystemPolicyPage({ isPlatformAdmin, selectedMenuPermissions, bre
           { label: '조회', icon: RefreshIcon, onClick: load, disabled: loading || Boolean(editor) || Boolean(deleting) },
           { label: '정책 추가', icon: AddIcon, visible: Boolean(selectedMenuPermissions?.create), disabled: loading || Boolean(editor) || Boolean(deleting), onClick: () => setEditor({ policy: null }) },
         ] }]} />
+      <PageLoadBoundary {...initialLoad} label="시스템 정책" onRetry={() => void load()}>
       <Stack spacing={2.5} sx={{ flex: 1, minHeight: 0, minWidth: 0, overflowY: 'auto', p: 2 }}>
         <Paper variant="outlined" sx={{ p: 2, borderRadius: 1 }}>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' } }}>
@@ -97,7 +107,6 @@ export function SystemPolicyPage({ isPlatformAdmin, selectedMenuPermissions, bre
           </Stack>
         </Paper>
         {error && !deleting && <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void load()}>다시 조회</Button>}>{error}</Alert>}
-        {notice && <Alert severity="success" onClose={() => setNotice('')}>{notice}</Alert>}
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '180px minmax(0, 1fr)' }, gap: 2 }}>
           <TextField select size="small" label="업무 분류" sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.paper' } }} value={category} onChange={(event) => setCategory(event.target.value)}>
             <MenuItem value="">전체 분류 ({policies.length})</MenuItem>{categories.map((name) => <MenuItem key={name} value={name}>{name} ({categoryCount(name)})</MenuItem>)}
@@ -140,10 +149,11 @@ export function SystemPolicyPage({ isPlatformAdmin, selectedMenuPermissions, bre
         </Box>)}
         <Alert severity="info">새 정책을 추가해도 업무 동작이 자동 생성되지는 않습니다. 해당 업무에서 정책을 읽도록 연동해야 적용됩니다.</Alert>
       </Stack>
+      </PageLoadBoundary>
       {editor && <PolicyEditor policy={editor.policy} onClose={() => setEditor(null)} onSaved={(saved) => {
         if (saved.policyCode.startsWith('GRID_DECIMAL_')) resetGridDecimalPolicyCache();
         setPolicies((current) => current.some((policy) => policy.policyId === saved.policyId) ? current.map((policy) => policy.policyId === saved.policyId ? saved : policy) : [...current, saved]);
-        setNotice('정책이 저장되었습니다.');
+        showSuccess('정책이 저장되었습니다.');
         setEditor(null);
       }} />}
       <CommonDialog

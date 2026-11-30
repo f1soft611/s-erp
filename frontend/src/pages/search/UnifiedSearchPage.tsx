@@ -5,7 +5,10 @@ import {
 } from '@mui/material';
 import ArrowForwardOutlined from '@mui/icons-material/ArrowForwardOutlined';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { PageLoadBoundary } from '../../shared/components/PageLoadBoundary';
+import { PageMessageSlot } from '../../shared/components/PageMessageSlot';
 import { UnifiedSearch } from '../../shared/components/search/UnifiedSearch';
+import { isApiNetworkError } from '../../shared/services/apiErrors';
 import { searchUnified } from '../../shared/services/unifiedSearchService';
 import type { SearchResponse, SearchType } from '../../shared/types/unifiedSearch.types';
 
@@ -13,7 +16,12 @@ const labels: Record<SearchType, string> = {
   ALL: '전체', MENU: '메뉴', DOCUMENT: '문서', NOTICE: '공지',
 };
 const types: SearchType[] = ['ALL', 'MENU', 'DOCUMENT', 'NOTICE'];
-type SearchState = { key: string; data?: SearchResponse; error?: string };
+type SearchState = { key: string; data?: SearchResponse; error?: string; network?: boolean };
+const failedState = (key: string, cause: unknown): SearchState => ({
+  key,
+  error: cause instanceof Error ? cause.message : '검색 결과를 불러오지 못했습니다.',
+  network: isApiNetworkError(cause),
+});
 
 function Highlight({ title, keyword }: { title: string; keyword: string }) {
   const start = title.toLocaleLowerCase().indexOf(keyword.toLocaleLowerCase());
@@ -52,7 +60,7 @@ export function UnifiedSearchPage() {
     void searchUnified(keyword, 'ALL', 0).then(
       (data) => { if (active) setSummary({ key: summaryKey, data }); },
       (cause: unknown) => {
-        if (active) setSummary({ key: summaryKey, error: cause instanceof Error ? cause.message : '검색 결과를 불러오지 못했습니다.' });
+        if (active) setSummary(failedState(summaryKey, cause));
       },
     );
     return () => { active = false; };
@@ -64,7 +72,7 @@ export function UnifiedSearchPage() {
     void searchUnified(keyword, type, (page - 1) * 10).then(
       (data) => { if (active) setDetail({ key: detailKey, data }); },
       (cause: unknown) => {
-        if (active) setDetail({ key: detailKey, error: cause instanceof Error ? cause.message : '검색 결과를 불러오지 못했습니다.' });
+        if (active) setDetail(failedState(detailKey, cause));
       },
     );
     return () => { active = false; };
@@ -73,6 +81,8 @@ export function UnifiedSearchPage() {
   const currentSummary = summary?.key === summaryKey ? summary : null;
   const currentDetail = type === 'ALL' ? currentSummary : detail?.key === detailKey ? detail : null;
   const error = currentSummary?.error || currentDetail?.error;
+  // 서버 연결 실패는 결과 영역 전체를 공통 페이지 오류 화면으로 바꾼다(검색 입력은 유지).
+  const networkError = Boolean(currentSummary?.network || currentDetail?.network);
   const loading = valid && !error && (!currentSummary?.data || !currentDetail?.data);
   const totalCount = currentSummary?.data?.groups.reduce((sum, group) => sum + group.totalCount, 0);
   const groups = currentDetail?.data?.groups ?? [];
@@ -102,7 +112,8 @@ export function UnifiedSearchPage() {
           ) : !valid ? (
             <Alert severity="warning">검색 조건이 올바르지 않습니다. 검색어는 2~100자로 입력하고 유형과 페이지를 확인해 주세요.</Alert>
           ) : (
-            <>
+            <PageLoadBoundary error={networkError ? 'network' : null} loading={false} label="통합검색 결과"
+              onRetry={() => setRetry((value) => value + 1)}>
               <Box>
                 <Typography component="p" variant="body1" sx={{ overflowWrap: 'anywhere', mb: 2 }}>
                   <Box component="strong" sx={{ color: 'primary.main' }}>“{keyword}”</Box> 검색 결과
@@ -146,12 +157,15 @@ export function UnifiedSearchPage() {
                   <CircularProgress size={24} />검색 중입니다.
                 </Box>
               )}
-              {error && (
-                <Alert severity="error" action={<Button color="inherit" onClick={() => setRetry((value) => value + 1)}>재시도</Button>}>
-                  {error}
-                </Alert>
-              )}
-              {navigationError?.key === detailKey && <Alert severity="error">{navigationError.message}</Alert>}
+              {/* 상단 메시지는 우선순위대로 하나만: 조회 오류 → 이동 오류 */}
+              <PageMessageSlot>
+                {error ? (
+                  <Alert severity="error" action={<Button color="inherit" onClick={() => setRetry((value) => value + 1)}>재시도</Button>}>
+                    {error}
+                  </Alert>
+                ) : null}
+                {navigationError?.key === detailKey ? <Alert severity="error">{navigationError.message}</Alert> : null}
+              </PageMessageSlot>
               {!loading && !error && (
                 <Box role="tabpanel" id="search-results-panel" aria-labelledby={`search-tab-${type}`}>
                   {groups.map((group) => (
@@ -214,7 +228,7 @@ export function UnifiedSearchPage() {
                   ))}
                 </Box>
               )}
-            </>
+            </PageLoadBoundary>
           )}
         </Stack>
       </Box>

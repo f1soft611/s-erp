@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isApiNetworkError } from '../../../../../shared/services/apiErrors';
 import type { F1GridChanges } from '../../../../../shared/components/f1-grid';
 import { useInitialLoadState } from '../../../../../shared/hooks/useInitialLoadState';
 import {
@@ -36,7 +35,7 @@ export function useSalesDestinationManagement() {
       .catch((cause: unknown) => {
         if (!active) return;
         fail(cause);
-        if (!isApiNetworkError(cause)) setError(cause instanceof Error ? cause.message : '거래처 조회에 실패했습니다.');
+        setError(cause instanceof Error ? cause.message : '거래처 조회에 실패했습니다.');
       })
       .finally(() => { if (active && !quiet) setLoading(false); });
     return () => { active = false; };

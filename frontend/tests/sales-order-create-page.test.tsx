@@ -315,6 +315,17 @@ describe('sales order entry page', () => {
     expect(fetchSalesOrderCommonCodesMock).toHaveBeenCalledTimes(2);
   });
 
+  it('shows only the common-code error when the business date lookup also fails', async () => {
+    fetchSalesOrderCommonCodesMock.mockRejectedValueOnce(new Error('공통코드 조회 실패'));
+    vi.mocked(getSystemDate).mockRejectedValueOnce(new Error('기준일 조회 실패'));
+    renderSalesOrderPage();
+
+    expect(await screen.findByText('공통코드 조회 실패')).toBeInTheDocument();
+    await waitFor(() => expect(getSystemDate).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText(/기준일 조회 실패/)).not.toBeInTheDocument();
+  });
+
   it('does not replace missing common codes with hard-coded delivery options', async () => {
     fetchSalesOrderCommonCodesMock.mockResolvedValue({
       orderStatusOptions: [],

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ClearIcon from '@mui/icons-material/Clear';
 import { Alert, Box, Button, IconButton, TextField } from '@mui/material';
 import { CommonDialog } from '../../../../../../shared/components/CommonDialog';
-import { PageMessageArea } from '../../../../../../shared/components/PageMessageArea';
 import { PageSearchArea } from '../../../../../../shared/components/PageSearchArea';
 import { toPageSearchFields, type PageSearchFieldValue } from '../../../../../../shared/components/page-search/searchFields';
 import { usePageSearchDefaults } from '../../../../../../shared/hooks/usePageSearchDefaults';
@@ -150,7 +149,10 @@ export function StatementSourcePicker({ open, onClose, onSelect }: {
         <Alert severity="error" action={<Button color="inherit" size="small" onClick={retryDefaults}>기준일 다시 불러오기</Button>}>
           서버 기준일을 불러오지 못했습니다. {defaultsError}
         </Alert>
-      ) : <PageMessageArea message={error} />}
+      ) : error ? (
+        // 창 안 오류는 창 본문에 Alert을 바로 둔다(페이지용 PageMessageArea 여백을 쓰지 않음).
+        <Alert severity="error" sx={{ overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{error}</Alert>
+      ) : null}
       <Box inert={detailSearchOpen} sx={{ flex: 1, minWidth: 0, minHeight: 240, overflow: 'hidden' }}>
         <F1Grid ref={grid} storageKey="sales-statement-source-picker-v2" ariaLabel="출하 선택 목록" rows={rows} columns={columns} rowKey="salesDeliveryId"
           loading={loading} showCheckbox selectionMode="row" multiSelect

@@ -1,7 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { SystemPolicyPage } from '../src/pages/settings/system/policies/SystemPolicyPage';
+import { ApiNetworkError } from '../src/shared/services/apiErrors';
 import { createPolicy, deletePolicy, getPolicies, getPolicyHistory, searchPolicyUsers, updatePolicy } from '../src/pages/settings/system/policies/services/systemPolicy.service';
+
+const notification = vi.hoisted(() => ({ showSuccess: vi.fn(), showWarning: vi.fn(), showError: vi.fn() }));
+// 저장·삭제 성공 문구는 공통 토스트(showSuccess)로 표시된다.
+vi.mock('../src/shared/context/notification', () => ({ useNotification: () => notification }));
 
 vi.mock('../src/pages/settings/system/policies/services/systemPolicy.service', () => ({
   createPolicy: vi.fn(), deletePolicy: vi.fn(), getPolicies: vi.fn(),
@@ -229,4 +234,50 @@ it('requires read permission and hides write actions from read-only platform adm
   await screen.findByText('초과납품 처리');
   expect(screen.queryByRole('button', { name: '정책 추가' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '초과납품 처리 수정' })).not.toBeInTheDocument();
+});
+
+it('shows policy save and delete success as a toast instead of an in-page alert', async () => {
+  vi.mocked(getPolicies).mockResolvedValue([{ ...row, systemPolicy: false }] as never);
+  vi.mocked(updatePolicy).mockResolvedValue({ ...row, systemPolicy: false, version: 4 } as never);
+  render(<SystemPolicyPage {...props} />);
+  await screen.findByText('초과납품 처리');
+  fireEvent.click(screen.getByRole('button', { name: '초과납품 처리 수정' }));
+  const dialog = screen.getByRole('dialog', { name: '정책 수정' });
+  fireEvent.click(within(dialog).getByRole('button', { name: '저장', exact: true }));
+  await waitFor(() => expect(notification.showSuccess).toHaveBeenCalledWith('정책이 저장되었습니다.'));
+  expect(screen.queryByText('정책이 저장되었습니다.')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: '초과납품 처리 삭제' }));
+  const confirm = screen.getByRole('dialog', { name: '정책 삭제' });
+  fireEvent.click(within(confirm).getByRole('button', { name: '삭제' }));
+  await waitFor(() => expect(notification.showSuccess).toHaveBeenCalledWith('정책이 삭제되었습니다.'));
+  expect(screen.queryByText('정책이 삭제되었습니다.')).not.toBeInTheDocument();
+});
+
+it('shows the page connection error when the first policy load cannot reach the server', async () => {
+  vi.mocked(getPolicies).mockRejectedValueOnce(new ApiNetworkError());
+  render(<SystemPolicyPage {...props} />);
+  expect(await screen.findByText(/서버에 연결하지 못했습니다/)).toBeInTheDocument();
+  expect(screen.queryByText('정책 목록')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '시스템 정책 다시 불러오기' }));
+  expect(await screen.findByText('초과납품 처리')).toBeInTheDocument();
+  expect(getPolicies).toHaveBeenCalledTimes(2);
+  // 다시 불러오기에 성공하면 이전 연결 실패 문구가 남지 않는다.
+  expect(screen.queryByText(/서버에 연결하지 못했습니다/)).not.toBeInTheDocument();
+});
+
+it('shows a reload connection failure in the top message area after policies were loaded', async () => {
+  render(<SystemPolicyPage {...props} />);
+  await screen.findByText('초과납품 처리');
+  vi.mocked(getPolicies).mockRejectedValueOnce(new ApiNetworkError());
+  fireEvent.click(screen.getByRole('button', { name: '조회' }));
+  expect(await screen.findByText(/서버에 연결하지 못했습니다/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '시스템 정책 다시 불러오기' })).not.toBeInTheDocument();
+});
+
+it('keeps the in-page retry alert for a non-network policy load error', async () => {
+  vi.mocked(getPolicies).mockRejectedValueOnce(new Error('정책 조회 실패'));
+  render(<SystemPolicyPage {...props} />);
+  expect(await screen.findByText('정책 조회 실패')).toBeInTheDocument();
+  expect(screen.queryByText(/서버에 연결하지 못했습니다/)).not.toBeInTheDocument();
 });
