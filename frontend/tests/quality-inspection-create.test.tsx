@@ -22,6 +22,7 @@ import type {
   QualityInspectionItem,
 } from '../src/pages/quality/inspect/create/types/qualityInspection.types';
 import { getSystemDate } from '../src/shared/services/systemDateService';
+import { NotificationProvider } from '../src/shared/context/NotificationContext';
 
 // 작성 기준일은 서버 날짜(GET /api/v1/common/system-date)로 채운다. 기본은 2026-11-17이고 테스트가 값을 바꾼다.
 vi.mock('../src/shared/services/systemDateService', async (importOriginal) => ({
@@ -335,6 +336,8 @@ describe('QualityInspectionCreatePage', () => {
     renderPage({ mode: 'edit', qualityInspectionId: 900 });
     await screen.findByRole('grid', { name: '검사 상세 목록' });
     expect(await screen.findByText(/합격분이 입고된 품목이 있습니다\(입고 MI-20261117-0003\)/)).toBeInTheDocument();
+    // 상단 메시지는 한 번에 하나만 보인다(상태 경고가 일반 안내보다 우선).
+    expect(screen.queryByText(/검사량은 검사 대기량/)).not.toBeInTheDocument();
     expect(screen.getByText(/먼저 입고를 취소해 주세요/)).toBeInTheDocument();
     fireEvent.click(await screen.findByLabelText('inspection-71 행 선택'));
     fireEvent.click(screen.getByRole('button', { name: '선택 행 빼기' }));
@@ -387,7 +390,7 @@ function renderPage({
       />
     ),
   }], { initialEntries: ['/'] });
-  return render(<RouterProvider router={router} />);
+  return render(<NotificationProvider><RouterProvider router={router} /></NotificationProvider>);
 }
 
 describe('자재수입검사등록 server date default', () => {

@@ -3,6 +3,10 @@ import type { F1GridColumn } from '../../../../../shared/components/f1-grid/type
 import { QUALITY_INSPECTION_STATUS_OPTIONS } from '../services/qualityInspectionStatus.service';
 import type { QualityInspectionStatusRow } from '../types/qualityInspectionStatus.types';
 import { F1GridHighlightText } from '../../../../../shared/components/f1-grid';
+import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+
+const DECIMAL_COLUMNS = getDecimalColumnContract('quality.inspection');
+const STATUS_DECIMAL_COLUMNS = getDecimalColumnContract('quality.inspectionStatus');
 
 export type QualityInspectionStatusColumnOptions = {
   onOpenInspection?: (row: QualityInspectionStatusRow) => void;
@@ -17,7 +21,7 @@ const qtyColumn = (
 ): F1GridColumn<QualityInspectionStatusRow> => ({
   field,
   headerName,
-  type: 'decimal',
+  ...decimalColumnOptions(DECIMAL_COLUMNS, 'inspectQty'),
   width,
   align: 'right',
   editable: false,
@@ -122,7 +126,7 @@ export function createQualityInspectionStatusColumns({
       mergeRows: true,
       search: { label: '상태', order: 8, span: 1, group: '선택', required: true, allowEmpty: false },
     },
-    { field: 'lineNo', headerName: '순번', type: 'number', decimalPlaces: 0, width: 50, align: 'center', editable: false, search: { hidden: true } },
+    { field: 'lineNo', headerName: '순번', type: 'number', width: 50, align: 'center', editable: false, search: { hidden: true } },
     {
       field: 'arrivalNo',
       highlightSearch: true,
@@ -190,8 +194,7 @@ export function createQualityInspectionStatusColumns({
     {
       field: 'passRate',
       headerName: '합격률(%)',
-      type: 'decimal',
-      decimalPlaces: 1,
+      ...decimalColumnOptions(STATUS_DECIMAL_COLUMNS, 'passRate'),
       width: 90,
       align: 'right',
       editable: false,

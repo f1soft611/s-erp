@@ -9,7 +9,10 @@ import TaskAltRoundedIcon from '@mui/icons-material/TaskAltRounded';
 import UndoRoundedIcon from '@mui/icons-material/UndoRounded';
 import { Alert, Box, Button, Paper, TextField, Typography } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
-import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
+import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
+import { useNotification } from '../../../../shared/context/notification';
+import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
+import { useInitialLoadTracker } from '../../../../shared/hooks/useInitialLoadTracker';
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
@@ -104,8 +107,9 @@ export function PurchaseRequestConfirmPage({
   const [supplierTarget, setSupplierTarget] = useState<SupplierTarget | null>(null);
   const [busy, setBusy] = useState(false);
   const {
-    validationMessages, setValidationMessages, notice, setNotice, error, setError, clearMessages,
+    validationMessages, setValidationMessages, error, setError, clearMessages,
   } = usePageMessages();
+  const { showSuccess } = useNotification();
 
   const canUpdate = Boolean(selectedMenuPermissions?.update);
   const isDraft = loaded === null && baselineRows.length > 0;
@@ -125,22 +129,25 @@ export function PurchaseRequestConfirmPage({
   const currencies = useMemo(() => distinctCurrencies(activeRows), [activeRows]);
   const requestCount = useMemo(() => new Set(activeRows.map((row) => row.purchaseRequestId)).size, [activeRows]);
 
+  const initialLoad = useInitialLoadTracker();
+  const { track: trackLoad, version: loadVersion } = initialLoad;
+
   useEffect(() => {
     let active = true;
-    fetchWarehouseOptions()
+    trackLoad(fetchWarehouseOptions())
       .then((options) => { if (active) setWarehouseOptions(options); })
       .catch(() => { if (active) setError('입고창고 목록을 불러오지 못했습니다.'); });
-    fetchOrderTypeOptions()
+    trackLoad(fetchOrderTypeOptions())
       .then((options) => { if (active) setOrderTypeOptions(options); })
       .catch(() => { if (active) setError('발주구분 공통코드를 불러오지 못했습니다.'); });
-    fetchTaxTypeOptions()
+    trackLoad(fetchTaxTypeOptions())
       .then((options) => { if (active) setTaxTypeOptions(options); })
       .catch(() => { if (active) setError('부가세구분 공통코드를 불러오지 못했습니다.'); });
-    fetchCurrencyOptions()
+    trackLoad(fetchCurrencyOptions())
       .then((options) => { if (active) setCurrencyOptions(options); })
       .catch(() => { if (active) setError('통화 공통코드를 불러오지 못했습니다.'); });
     return () => { active = false; };
-  }, [setError]);
+  }, [setError, trackLoad, loadVersion]);
 
   const resetGrid = useCallback((rows: PurchaseRequestConfirmRow[]) => {
     setBaselineRows(rows);
@@ -159,6 +166,7 @@ export function PurchaseRequestConfirmPage({
   }, [resetGrid]);
 
   const { markTouched: markDateTouched, reload: reloadServerDate } = useServerDateDefault({
+    tracker: initialLoad,
     enabled: true,
     // 저장된 확정을 연 뒤에 늦게 도착한 서버 날짜가 확정일을 덮어쓰지 않게 비어 있을 때만 채운다.
     onDate: (date) => setConfirmDt((current) => current || date),
@@ -311,9 +319,9 @@ export function PurchaseRequestConfirmPage({
     void runBusy(async () => {
       const saved = await createPurchaseConfirm(buildConfirmPayload(dateCheck.date, remark, rows));
       applyLoaded(saved);
-      setNotice(`구매요청을 확정했습니다. 확정번호: ${saved.confirmNo}`);
+      showSuccess(`구매요청을 확정했습니다. 확정번호: ${saved.confirmNo}`);
     });
-  }, [activeRows, applyLoaded, clearMessages, confirm, confirmDt, confirmEditable, remark, runBusy, setNotice, setValidationMessages]);
+  }, [activeRows, applyLoaded, clearMessages, confirm, confirmDt, confirmEditable, remark, runBusy, showSuccess, setValidationMessages]);
 
   const handleSaveOrderClose = useCallback(() => {
     if (!loaded || !closeEditable) return;
@@ -322,9 +330,9 @@ export function PurchaseRequestConfirmPage({
     if (payload.details.length === 0) return;
     void runBusy(async () => {
       applyLoaded(await savePurchaseConfirmOrderClose(loaded.purchaseConfirmId, payload));
-      setNotice('발주대기 마감을 저장했습니다.');
+      showSuccess('발주대기 마감을 저장했습니다.');
     });
-  }, [activeRows, applyLoaded, baselineRows, closeEditable, loaded, runBusy, setNotice]);
+  }, [activeRows, applyLoaded, baselineRows, closeEditable, loaded, runBusy, showSuccess]);
 
   const handleCancelConfirm = useCallback(async () => {
     if (!loaded || !closeEditable) return;
@@ -335,9 +343,9 @@ export function PurchaseRequestConfirmPage({
     }
     void runBusy(async () => {
       applyLoaded(await cancelPurchaseConfirm(loaded.purchaseConfirmId));
-      setNotice('구매요청 확정을 취소했습니다. 이 확정의 품목은 다시 확정할 수 있습니다.');
+      showSuccess('구매요청 확정을 취소했습니다. 이 확정의 품목은 다시 확정할 수 있습니다.');
     });
-  }, [activeRows, applyLoaded, closeEditable, confirm, loaded, runBusy, setNotice]);
+  }, [activeRows, applyLoaded, closeEditable, confirm, loaded, runBusy, showSuccess]);
 
   const actions = useMemo<PermissionActionGroupDefinition[]>(() => [
     {
@@ -401,168 +409,171 @@ export function PurchaseRequestConfirmPage({
         description={content.description}
         actionGroups={actions}
       />
-      <Box
-        role="region"
-        aria-label="구매요청 확정 내용"
-        aria-busy={busy}
-        sx={{
-          display: 'flex',
-          flex: 1,
-          flexDirection: 'column',
-          gap: 2,
-          minHeight: 0,
-          minWidth: 0,
-          overflowX: 'hidden',
-          overflowY: 'auto',
-          px: { xs: 1, sm: 2 },
-          pt: 1,
-          pb: 2,
-        }}
-      >
-        {validationMessages.length > 0 && (
-          <Alert severity="error">
-            <Box component="ul" sx={{ my: 0, pl: 2 }}>
-              {validationMessages.map((message) => <li key={message}>{message}</li>)}
-            </Box>
-          </Alert>
-        )}
-        {notice && <Alert severity="success">{notice}</Alert>}
-        <PageMessageArea message={error} onClose={() => setError('')} severity="error" compact />
-        {!loaded && !hasRows ? (
-          <Alert severity="info">요청 불러오기로 확정할 구매요청 품목을 고르거나, 확정 불러오기로 기존 확정을 여세요.</Alert>
-        ) : null}
-        {isDraft && currencies.length > 1 ? (
-          <Alert severity="warning">{currencyMixMessage(currencies)}</Alert>
-        ) : null}
-        {isActiveConfirm ? (
-          <Alert severity="info">확정된 건입니다. 발주대기 마감을 변경하거나 확정번호 전체를 취소할 수 있습니다.</Alert>
-        ) : null}
-        {isCanceled ? (
-          <Alert severity="info">확정 취소된 건입니다. 이 확정의 품목은 미확정으로 돌아갔습니다.</Alert>
-        ) : null}
-        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, minWidth: 0, borderRadius: 1 }}>
-          <Typography variant="subtitle1" sx={{ mb: 2, fontWeight: 700 }}>
-            구매요청확정 기본정보
-          </Typography>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: 'minmax(0, 1fr)',
-                sm: 'repeat(2, minmax(0, 1fr))',
-                lg: 'repeat(4, minmax(0, 1fr))',
-              },
-              columnGap: 2,
-              rowGap: 1,
-              '& > .MuiFormControl-root': { m: 0 },
-            }}
-          >
-            <TextField
-              label="확정번호"
-              size="small"
-              value={loaded?.confirmNo ?? (hasRows ? '확정 시 자동 채번' : '')}
-              slotProps={readOnlyField}
-            />
-            <FormDateField
-              label="확정일"
-              value={confirmDt}
-              disabled={!confirmEditable}
-              onChange={(value) => { markDateTouched(); setConfirmDt(value); clearMessages(); }}
-            />
-            <TextField label="확정자" size="small" value={loaded?.confirmerName ?? ''} slotProps={readOnlyField} />
-            <TextField label="상태" size="small" value={statusLabel} slotProps={readOnlyField} />
-            <TextField
-              label="요청 건수 / 품목 수"
-              size="small"
-              value={hasRows ? `${requestCount} / ${activeRows.length}` : ''}
-              slotProps={readOnlyField}
-            />
-            <TextField label="통화" size="small" value={currencyLabel} slotProps={readOnlyField} />
-            <TextField
-              label="합계금액"
-              size="small"
-              value={hasRows || loaded ? formatAmount(loaded && !hasRows ? Number(loaded.totalAmt ?? 0) : totalAmt) : ''}
-              slotProps={{ ...readOnlyField, htmlInput: { style: { textAlign: 'right' } } }}
-            />
-            <TextField
-              label="확정 비고"
-              size="small"
-              value={remark}
-              onChange={(event) => { setRemark(event.target.value); clearMessages(); }}
-              disabled={!confirmEditable}
-              slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: 500 } }}
-            />
-          </Box>
-        </Paper>
-        <Paper
-          variant="outlined"
+      <PageLoadBoundary error={initialLoad.error} loading={initialLoad.loading} label="구매확정" onRetry={() => { clearMessages(); initialLoad.retry(); }}>
+        <Box
+          role="region"
+          aria-label="구매요청 확정 내용"
+          aria-busy={busy}
           sx={{
             display: 'flex',
-            flex: '1 0 auto',
+            flex: 1,
             flexDirection: 'column',
-            minHeight: 320,
+            gap: 2,
+            minHeight: 0,
             minWidth: 0,
-            overflow: 'hidden',
-            borderRadius: 1,
+            overflowX: 'hidden',
+            overflowY: 'auto',
+            px: 2,
+            pt: 2,
+            pb: 2,
           }}
         >
-          <Box
+          <PageMessageSlot>
+            {error ? <Alert severity="error" onClose={() => setError('')}>{error}</Alert> : null}
+            {validationMessages.length > 0 ? (
+              <Alert severity="error">
+                <Box component="ul" sx={{ my: 0, pl: 2 }}>
+                  {validationMessages.map((message) => <li key={message}>{message}</li>)}
+                </Box>
+              </Alert>
+            ) : null}
+            {!loaded && !hasRows ? (
+              <Alert severity="info">요청 불러오기로 확정할 구매요청 품목을 고르거나, 확정 불러오기로 기존 확정을 여세요.</Alert>
+            ) : null}
+            {isDraft && currencies.length > 1 ? (
+              <Alert severity="warning">{currencyMixMessage(currencies)}</Alert>
+            ) : null}
+            {isActiveConfirm ? (
+              <Alert severity="info">확정된 건입니다. 발주대기 마감을 변경하거나 확정번호 전체를 취소할 수 있습니다.</Alert>
+            ) : null}
+            {isCanceled ? (
+              <Alert severity="info">확정 취소된 건입니다. 이 확정의 품목은 미확정으로 돌아갔습니다.</Alert>
+            ) : null}
+          </PageMessageSlot>
+          <Paper variant="outlined" sx={{ p: 2, minWidth: 0, borderRadius: 1 }}>
+            <Typography variant="subtitle1" sx={{ mb: 2, fontWeight: 700 }}>
+              구매요청확정 기본정보
+            </Typography>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: 'minmax(0, 1fr)',
+                  sm: 'repeat(2, minmax(0, 1fr))',
+                  lg: 'repeat(4, minmax(0, 1fr))',
+                },
+                columnGap: 2,
+                rowGap: 1,
+                '& > .MuiFormControl-root': { m: 0 },
+              }}
+            >
+              <TextField
+                label="확정번호"
+                size="small"
+                value={loaded?.confirmNo ?? (hasRows ? '확정 시 자동 채번' : '')}
+                slotProps={readOnlyField}
+              />
+              <FormDateField
+                label="확정일"
+                value={confirmDt}
+                disabled={!confirmEditable}
+                onChange={(value) => { markDateTouched(); setConfirmDt(value); clearMessages(); }}
+              />
+              <TextField label="확정자" size="small" value={loaded?.confirmerName ?? ''} slotProps={readOnlyField} />
+              <TextField label="상태" size="small" value={statusLabel} slotProps={readOnlyField} />
+              <TextField
+                label="요청 건수 / 품목 수"
+                size="small"
+                value={hasRows ? `${requestCount} / ${activeRows.length}` : ''}
+                slotProps={readOnlyField}
+              />
+              <TextField label="통화" size="small" value={currencyLabel} slotProps={readOnlyField} />
+              <TextField
+                label="합계금액"
+                size="small"
+                value={hasRows || loaded ? formatAmount(loaded && !hasRows ? Number(loaded.totalAmt ?? 0) : totalAmt) : ''}
+                slotProps={{ ...readOnlyField, htmlInput: { style: { textAlign: 'right' } } }}
+              />
+              <TextField
+                label="확정 비고"
+                size="small"
+                value={remark}
+                onChange={(event) => { setRemark(event.target.value); clearMessages(); }}
+                disabled={!confirmEditable}
+                slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: 500 } }}
+              />
+            </Box>
+          </Paper>
+          <Paper
+            variant="outlined"
             sx={{
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 1,
-              p: { xs: 1.5, sm: 2 },
-              pb: 1,
+              flex: '1 0 auto',
+              flexDirection: 'column',
+              minHeight: 320,
+              minWidth: 0,
+              overflow: 'hidden',
+              borderRadius: 1,
             }}
           >
-            <Box>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>구매요청 상세</Typography>
-              <Typography variant="caption" color="text.secondary">
-                {confirmEditable && hasRows
-                  ? '모든 행에 확정수량·확정납기일·입고창고·발주구분·구매처를 입력하세요. 같은 통화 품목끼리만 확정할 수 있습니다.'
-                  : closeEditable
-                    ? '발주하지 않을 품목은 발주대기 마감을 체크하고 저장하세요.'
-                    : '구매요청 품목 내역입니다.'}
-              </Typography>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 1,
+                p: 2,
+                pb: 1,
+              }}
+            >
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>구매요청 상세</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {confirmEditable && hasRows
+                    ? '모든 행에 확정수량·확정납기일·입고창고·발주구분·구매처를 입력하세요. 같은 통화 품목끼리만 확정할 수 있습니다.'
+                    : closeEditable
+                      ? '발주하지 않을 품목은 발주대기 마감을 체크하고 저장하세요.'
+                      : '구매요청 품목 내역입니다.'}
+                </Typography>
+              </Box>
+              {confirmEditable && hasRows ? (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="inherit"
+                  startIcon={<PlaylistRemoveIcon fontSize="small" />}
+                  disabled={selectedRowIds.length === 0}
+                  onClick={removeSelectedRows}
+                >
+                  선택 행 빼기
+                </Button>
+              ) : null}
             </Box>
-            {confirmEditable && hasRows ? (
-              <Button
-                size="small"
-                variant="outlined"
-                color="inherit"
-                startIcon={<PlaylistRemoveIcon fontSize="small" />}
-                disabled={selectedRowIds.length === 0}
-                onClick={removeSelectedRows}
-              >
-                선택 행 빼기
-              </Button>
-            ) : null}
-          </Box>
-          <Box sx={{ flex: '1 0 260px', minHeight: 260, minWidth: 0, overflow: 'hidden', px: 1, pb: 1 }}>
-            <F1Grid
-              key={gridKey}
-              ref={gridRef}
-              ariaLabel="구매요청 확정 상세 목록"
-              storageKey="materials-purchase-request-confirm-detail-grid-v2"
-              rows={baselineRows}
-              columns={columns}
-              rowKey="rowId"
-              onChangesChange={handleChangesChange}
-              onSelectionChange={setSelectedRowIds}
-              showCheckbox={confirmEditable && hasRows}
-              multiSelect
-              height="100%"
-              minHeight={260}
-              allowAddRowInContextMenu={false}
-              allowDuplicateRowInContextMenu={false}
-              allowDeleteRowInContextMenu={false}
-              canExportExcel={false}
-            />
-          </Box>
-        </Paper>
-      </Box>
+            <Box sx={{ flex: '1 0 260px', minHeight: 260, minWidth: 0, overflow: 'hidden', px: 2, pb: 1 }}>
+              <F1Grid
+                key={gridKey}
+                ref={gridRef}
+                ariaLabel="구매요청 확정 상세 목록"
+                storageKey="materials-purchase-request-confirm-detail-grid-v2"
+                rows={baselineRows}
+                columns={columns}
+                rowKey="rowId"
+                onChangesChange={handleChangesChange}
+                onSelectionChange={setSelectedRowIds}
+                showCheckbox={confirmEditable && hasRows}
+                multiSelect
+                height="100%"
+                minHeight={260}
+                allowAddRowInContextMenu={false}
+                allowDuplicateRowInContextMenu={false}
+                allowDeleteRowInContextMenu={false}
+                canExportExcel={false}
+              />
+            </Box>
+          </Paper>
+        </Box>
+      </PageLoadBoundary>
       <PurchaseRequestSourcePicker
         open={sourceOpen}
         onClose={() => setSourceOpen(false)}

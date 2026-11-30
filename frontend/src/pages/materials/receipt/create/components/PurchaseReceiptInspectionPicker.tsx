@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SearchIcon from '@mui/icons-material/Search';
 import { Alert, Box, Button, Chip, TextField } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
-import { PageMessageArea } from '../../../../../shared/components/PageMessageArea';
 import { PickerDateRangeFields } from '../../../../../shared/components/PickerDateRangeFields';
 import { usePickerDateRange } from '../../../../../shared/hooks/usePickerDateRange';
 import { F1Grid, type F1GridColumn, type F1GridRef } from '../../../../../shared/components/f1-grid';
@@ -11,6 +10,9 @@ import {
   searchReceiptCandidates,
 } from '../services/purchaseReceipt.service';
 import type { PurchaseReceiptCandidate } from '../types/purchaseReceipt.types';
+import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+
+const DECIMAL_COLUMNS = getDecimalColumnContract('materials.receipt');
 
 const SEARCH_CONTROL_HEIGHT = 40;
 
@@ -128,9 +130,9 @@ export function PurchaseReceiptInspectionPicker({ open, onClose, onSelect, exclu
     { field: 'materialName', headerName: '품목명', width: 170 },
     { field: 'materialSpec', headerName: '규격', width: 110 },
     { field: 'unit', headerName: '단위', width: 64, align: 'center' },
-    { field: 'passQty', headerName: '합격수량', type: 'decimal', width: 96, align: 'right' },
-    { field: 'receivedQty', headerName: '기입고', type: 'decimal', width: 90, align: 'right' },
-    { field: 'receivableQty', headerName: '입고 가능량', type: 'decimal', width: 104, align: 'right' },
+    { field: 'passQty', headerName: '합격수량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'receiptQty'), width: 96, align: 'right' },
+    { field: 'receivedQty', headerName: '기입고', ...decimalColumnOptions(DECIMAL_COLUMNS, 'receiptQty'), width: 90, align: 'right' },
+    { field: 'receivableQty', headerName: '입고 가능량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'receiptQty'), width: 104, align: 'right' },
   ], []);
 
   const confirmSelection = () => {
@@ -211,7 +213,7 @@ export function PurchaseReceiptInspectionPicker({ open, onClose, onSelect, exclu
           )}
         </Box>
         {lockNotice ? <Alert severity="info" sx={{ py: 0 }}>{lockNotice}</Alert> : null}
-        <PageMessageArea message={error} />
+        {error ? <Alert severity="error">{error}</Alert> : null}
         <Box sx={{ flex: 1, minWidth: 0, minHeight: 240, overflow: 'hidden' }}>
           <F1Grid
             ref={gridRef}

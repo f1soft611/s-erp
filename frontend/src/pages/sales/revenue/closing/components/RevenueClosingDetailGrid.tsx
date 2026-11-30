@@ -58,10 +58,11 @@ export function createRevenueClosingColumns(
           label={row.closingStatus === 'CLOSED' ? '마감' : '미마감'}
         />
       ) },
+    // 수량은 품목마다 단위가 달라 합계를 내면 의미가 없으므로 요약 대상에서 제외한다.
     { field: 'quantity', headerName: '수량', ...decimalColumnOptions(contract, 'deliveryQty'), exactDecimal: true, width: 120, align: 'right' },
-    { field: 'salesAmount', headerName: '매출금액', ...decimalColumnOptions(contract, 'supplyAmt'), exactDecimal: true, width: 140, align: 'right' },
-    { field: 'vatAmount', headerName: '부가세', ...decimalColumnOptions(contract, 'vatAmt'), exactDecimal: true, width: 130, align: 'right' },
-    { field: 'totalAmount', headerName: '합계', ...decimalColumnOptions(contract, 'totalAmt'), exactDecimal: true, width: 140, align: 'right' },
+    { field: 'salesAmount', headerName: '매출금액', ...decimalColumnOptions(contract, 'supplyAmt'), exactDecimal: true, width: 140, align: 'right', summaryType: 'sum' },
+    { field: 'vatAmount', headerName: '부가세', ...decimalColumnOptions(contract, 'vatAmt'), exactDecimal: true, width: 130, align: 'right', summaryType: 'sum' },
+    { field: 'totalAmount', headerName: '합계', ...decimalColumnOptions(contract, 'totalAmt'), exactDecimal: true, width: 140, align: 'right', summaryType: 'sum' },
   ];
 }
 
@@ -94,6 +95,7 @@ export function RevenueClosingDetailGrid({
         multiSelect
         isRowSelectable={(row) => row.closingStatus === 'OPEN'}
         onSelectionChange={onSelectionChange}
+        features={[{ ftype: 'summary', dock: 'bottom' }]}
         height="100%"
         showCheckbox
         canExportExcel={Boolean(selectedMenuPermissions?.excel)}

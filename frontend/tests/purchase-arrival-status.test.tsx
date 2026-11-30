@@ -14,6 +14,7 @@ import {
   toPurchaseArrivalStatusFilters,
 } from '../src/pages/materials/arrival/status/services/purchaseArrivalStatus.service';
 import type { PurchaseArrivalStatusRow } from '../src/pages/materials/arrival/status/types/purchaseArrivalStatus.types';
+import { NotificationProvider } from '../src/shared/context/NotificationContext';
 
 vi.mock('../src/shared/services/apiClient', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/shared/services/apiClient')>();
@@ -164,7 +165,8 @@ describe('PurchaseArrivalStatusPage', () => {
     expect(path).toBe('/api/v1/materials/purchase-arrivals/800');
     expect(payload.details.map((line) => line.purchaseArrivalDetailId)).toEqual([21]);
     expect(payload).toMatchObject({ supplierId: 4, taxType: 'TAXABLE', vatIncludedAt: 'N' });
-    expect(await within(dialog).findByText(/가입고를 수정했습니다/)).toBeInTheDocument();
+    // 성공 문구는 수정 창이 아니라 공통 토스트로 표시된다.
+    expect(await screen.findByText(/가입고를 수정했습니다/)).toBeInTheDocument();
   });
 
   it('locks the rows that already have a receipt and points to the receipt number', async () => {
@@ -302,7 +304,7 @@ function renderPage(initialEntry = '/') {
     }, { path: '/quality/inspect/inspect-status', element: <InspectionStatusLocation /> }],
     { initialEntries: [initialEntry] },
   );
-  return render(<RouterProvider router={router} />);
+  return render(<NotificationProvider><RouterProvider router={router} /></NotificationProvider>);
 }
 
 function row(detailId: number): PurchaseArrivalStatusRow {

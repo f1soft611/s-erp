@@ -1,6 +1,9 @@
 import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
 import type { MasterPickerOption } from '../../../../../shared/components/master-picker/masterPicker.types';
 import type { PurchaseRequestUseTypeOption } from '../types/purchaseRequest.types';
+import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+
+const DECIMAL_COLUMNS = getDecimalColumnContract('materials.request');
 
 export type PurchaseRequestDetailRow = {
   rowId: string;
@@ -111,7 +114,7 @@ export function createPurchaseRequestDetailColumns(
     {
       field: 'requestQty',
       headerName: '요청수량',
-      type: 'decimal',
+      ...decimalColumnOptions(DECIMAL_COLUMNS, 'requestQty'),
       width: 110,
       align: 'right',
       editable: !disabled,

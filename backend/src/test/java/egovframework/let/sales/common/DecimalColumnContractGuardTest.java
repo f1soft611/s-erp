@@ -41,7 +41,7 @@ class DecimalColumnContractGuardTest {
     private static final Set<String> FRONTEND_ONLY_DOCUMENTS = new HashSet<String>(java.util.Arrays.asList(
             "settings.module", "settings.menu", "settings.role",
             "co.itemPartnerPriceSummary", "co.classification", "co.commonCode", "co.workStandard",
-            "groupware.archivePost", "groupware.file"));
+            "groupware.archivePost", "groupware.file", "quality.inspectionStatus"));
     private static final Pattern SERVER_FIELD = Pattern.compile(
             "\\.(?:input|amount|places)\\(\"(\\w+)\"|policyAmount\\(\\s*\\w+,\\s*\"(\\w+)\"|validAmount\\([^\"]*\"(\\w+)\",\\s*decimalPolicy");
 
@@ -96,7 +96,7 @@ class DecimalColumnContractGuardTest {
 
     private static Set<String> serverUsedFields() throws IOException {
         List<Path> files = new java.util.ArrayList<Path>();
-        for (String module : new String[] { "sales", "co" }) {
+        for (String module : new String[] { "sales", "co", "materials", "quality" }) {
             Path root = Paths.get("src", "main", "java", "egovframework", "let", module);
             try (Stream<Path> walk = Files.walk(root)) {
                 files.addAll(walk.filter(path -> path.toString().endsWith(".java")).collect(Collectors.toList()));

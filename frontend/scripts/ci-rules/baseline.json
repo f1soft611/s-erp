@@ -599,7 +599,6 @@
     "frontend/src/pages/groupware/community/notice/data/noticeCategoryPresentation.ts",
     "frontend/src/pages/groupware/documents/write/hooks/useDocumentComposer.ts",
     "frontend/src/pages/materials/order/print/PurchaseOrderPrint.tsx",
-    "frontend/src/pages/materials/receipt/closing/data/purchaseReceiptClosingColumns.tsx",
     "frontend/src/pages/sales/shipment/statement/components/StatementPrint.tsx",
     "frontend/src/shared/components/CommonDialog.tsx",
     "frontend/src/shared/components/LoginFormField.tsx",

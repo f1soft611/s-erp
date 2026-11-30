@@ -32,6 +32,7 @@ import egovframework.let.quality.inspect.create.domain.model.QualityInspectionDe
 import egovframework.let.quality.inspect.create.domain.model.QualityInspectionSaveRequestVO;
 import egovframework.let.quality.inspect.create.domain.model.QualityInspectionVO;
 import egovframework.let.quality.inspect.create.domain.repository.QualityInspectionDAO;
+import egovframework.let.materials.common.DecimalPolicyTestSupport;
 
 class QualityInspectionServiceImplTest {
 
@@ -52,7 +53,7 @@ class QualityInspectionServiceImplTest {
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new QualityInspectionServiceImpl(inspectionDAO, requestDAO, idSequenceService);
+        service = new QualityInspectionServiceImpl(inspectionDAO, requestDAO, idSequenceService, DecimalPolicyTestSupport.policyService());
         when(requestDAO.selectRequester(anyMap())).thenReturn(requester(5L, 7L));
         when(inspectionDAO.selectInspector(anyMap())).thenReturn(requester(6L, 8L));
         when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);

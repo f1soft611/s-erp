@@ -30,6 +30,7 @@ import egovframework.let.materials.order.create.domain.model.PurchaseOrderVO;
 import egovframework.let.materials.order.create.domain.repository.PurchaseOrderDAO;
 import egovframework.let.materials.request.confirm.domain.repository.PurchaseRequestConfirmDAO;
 import egovframework.let.materials.request.create.domain.repository.PurchaseRequestDAO;
+import egovframework.let.materials.common.DecimalPolicyTestSupport;
 
 /**
  * 가입고가 있는 발주 행은 값(수량·단가·납기·창고·검사대상)을 바꾸거나 삭제할 수 없고, 가입고가 하나라도 있으면
@@ -55,7 +56,7 @@ class PurchaseOrderArrivalGuardTest {
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new PurchaseOrderServiceImpl(orderDAO, requestDAO, confirmDAO, idSequenceService);
+        service = new PurchaseOrderServiceImpl(orderDAO, requestDAO, confirmDAO, idSequenceService, DecimalPolicyTestSupport.policyService());
         when(confirmDAO.existsWarehouse(anyMap())).thenReturn(true);
         when(orderDAO.existsTaxType(anyMap())).thenReturn(true);
         when(orderDAO.selectOrderForUpdate(anyMap())).thenReturn(lockedOrder());
@@ -83,7 +84,7 @@ class PurchaseOrderArrivalGuardTest {
     void rejectsChangingAnyValueOfARowThatHasAnArrival() throws Exception {
         // 11(가입고 4): 수량 축소·증가, 단가, 납기, 창고, 검사대상 모두 거부
         assertConflict(() -> service.updateOrder(TENANT, USER, ORDER_ID,
-                payload(line(11L, "3.99", "1000", null), line(12L, "5", "2000", null))));
+                payload(line(11L, "3", "1000", null), line(12L, "5", "2000", null))));
         assertConflict(() -> service.updateOrder(TENANT, USER, ORDER_ID,
                 payload(line(11L, "12", "1000", null), line(12L, "5", "2000", null))));
         assertConflict(() -> service.updateOrder(TENANT, USER, ORDER_ID,

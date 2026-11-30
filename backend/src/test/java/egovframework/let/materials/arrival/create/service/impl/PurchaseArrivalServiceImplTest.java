@@ -43,6 +43,7 @@ import egovframework.let.materials.receipt.create.service.PurchaseReceiptService
 import egovframework.let.materials.request.confirm.domain.repository.PurchaseRequestConfirmDAO;
 import egovframework.let.materials.request.create.domain.model.PurchaseRequestRequesterVO;
 import egovframework.let.materials.request.create.domain.repository.PurchaseRequestDAO;
+import egovframework.let.materials.common.DecimalPolicyTestSupport;
 
 class PurchaseArrivalServiceImplTest {
 
@@ -71,7 +72,7 @@ class PurchaseArrivalServiceImplTest {
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
         service = new PurchaseArrivalServiceImpl(arrivalDAO, orderDAO, confirmDAO, requestDAO, idSequenceService,
-                receiptService);
+                receiptService, DecimalPolicyTestSupport.policyService());
         orderRows.clear();
         orderRows.put(11L, orderRow(11L, "10", "3", "Y"));
         orderRows.put(12L, orderRow(12L, "4", "0", "N"));
@@ -164,7 +165,7 @@ class PurchaseArrivalServiceImplTest {
     @Test
     void allowsQuantityOverTheOrderRemainingButStillRejectsZero() throws Exception {
         // 발주 10, 기가입고 3 → 잔량 7. 초과 여부는 화면 확인창이 맡고 서버는 허용한다.
-        service.createArrival(TENANT, USER, payload(create(11L, "7.01", "1")));
+        service.createArrival(TENANT, USER, payload(create(11L, "8", "1")));
         service.createArrival(TENANT, USER, payload(create(11L, "50", "1")));
         verify(arrivalDAO, times(2)).insertArrivalHeader(anyMap());
         assertStatus(() -> service.createArrival(TENANT, USER, payload(create(11L, "0", "1"))),
@@ -302,7 +303,7 @@ class PurchaseArrivalServiceImplTest {
         // 발주 10, 유효 가입고 합 8(이 가입고 21의 5 + 다른 가입고 3) → 21의 권장 최대 수량은 7이지만 초과도 허용한다.
         orderRows.put(11L, orderRow(11L, "10", "8", "Y"));
         when(arrivalDAO.selectArrivalDetails(anyMap())).thenReturn(Arrays.asList(existing(21L, 1, 11L, "5", "1000")));
-        service.updateArrival(TENANT, USER, ARRIVAL_ID, payload(update(21L, "7.01", "1")));
+        service.updateArrival(TENANT, USER, ARRIVAL_ID, payload(update(21L, "8", "1")));
         verify(arrivalDAO).updateArrivalHeader(anyMap());
     }
 

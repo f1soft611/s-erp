@@ -1,7 +1,6 @@
 package egovframework.let.materials.request.confirm.service.impl;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,6 +36,9 @@ import egovframework.let.materials.request.confirm.domain.model.PurchaseRequestO
 import egovframework.let.materials.request.confirm.domain.model.PurchaseUnitPriceVO;
 import egovframework.let.materials.request.confirm.domain.repository.PurchaseRequestConfirmDAO;
 import egovframework.let.materials.request.confirm.service.PurchaseRequestConfirmService;
+import egovframework.com.cmm.DecimalColumnContract;
+import egovframework.com.cmm.DecimalPolicy;
+import egovframework.let.system.policies.service.SystemPolicyService;
 
 /**
  * 구매요청 품목 행을 골라 묶어 확정번호(MC)를 발급하고, 발주대기 마감과 확정번호 단위 확정 취소를 처리하는 서비스 클래스.
@@ -57,19 +59,21 @@ public class PurchaseRequestConfirmServiceImpl extends EgovAbstractServiceImpl
     static final int MAX_DETAILS_PER_CONFIRM = 200;
     private static final int CONFIRM_NO_MAX_LENGTH = 30;
     private static final int MAX_NUMERIC_PRECISION = 15;
-    private static final int SCALE = 2;
     private static final int REMARK_MAX_LENGTH = 500;
     private static final Pattern CURRENCY_PATTERN = Pattern.compile("^[A-Z]{3}$");
 
     private final PurchaseRequestConfirmDAO confirmDAO;
     private final IdSequenceService idSequenceService;
     private final ItemPriceLookupService priceLookupService;
+    private final SystemPolicyService systemPolicyService;
 
     public PurchaseRequestConfirmServiceImpl(PurchaseRequestConfirmDAO confirmDAO,
-            IdSequenceService idSequenceService, ItemPriceLookupService priceLookupService) {
+            IdSequenceService idSequenceService, ItemPriceLookupService priceLookupService,
+            SystemPolicyService systemPolicyService) {
         this.confirmDAO = confirmDAO;
         this.idSequenceService = idSequenceService;
         this.priceLookupService = priceLookupService;
+        this.systemPolicyService = systemPolicyService;
     }
 
     @Override
@@ -199,10 +203,12 @@ public class PurchaseRequestConfirmServiceImpl extends EgovAbstractServiceImpl
             requestIdSet.add(lockRow.getPurchaseRequestId());
         }
 
+        DecimalPolicy decimalPolicy = DecimalPolicy.forModule("MATERIALS", systemPolicyService.getGridDecimals(tenantId),
+                DecimalColumnContract.forDocument("materials.request"));
         List<Map<String, Object>> prepared = new ArrayList<Map<String, Object>>();
         Set<String> currencies = new TreeSet<String>();
         for (PurchaseRequestConfirmDetailRequestVO detail : payload.getDetails()) {
-            Map<String, Object> values = prepareDetail(tenantId, detail);
+            Map<String, Object> values = prepareDetail(tenantId, detail, decimalPolicy);
             values.put("purchaseRequestDetailId", detail.getPurchaseRequestDetailId());
             currencies.add((String) values.get("currencyCode"));
             prepared.add(values);
@@ -216,7 +222,7 @@ public class PurchaseRequestConfirmServiceImpl extends EgovAbstractServiceImpl
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "확정자 사용자 정보를 찾을 수 없습니다.");
         }
 
-        BigDecimal totalAmt = BigDecimal.ZERO.setScale(SCALE);
+        BigDecimal totalAmt = decimalPolicy.amount("amount", BigDecimal.ZERO, "합계금액");
         for (Map<String, Object> values : prepared) {
             totalAmt = totalAmt.add((BigDecimal) values.get("amount"));
         }
@@ -328,12 +334,13 @@ public class PurchaseRequestConfirmServiceImpl extends EgovAbstractServiceImpl
         return price;
     }
 
-    private Map<String, Object> prepareDetail(Long tenantId, PurchaseRequestConfirmDetailRequestVO detail)
+    private Map<String, Object> prepareDetail(Long tenantId, PurchaseRequestConfirmDetailRequestVO detail,
+            DecimalPolicy decimalPolicy)
             throws Exception {
         if (detail.getConfirmQty() == null || detail.getConfirmQty().signum() <= 0) {
             throw badRequest("확정수량은 0보다 커야 합니다.");
         }
-        BigDecimal confirmQty = decimal(detail.getConfirmQty(), "확정수량");
+        BigDecimal confirmQty = decimalPolicy.input("confirmQty", detail.getConfirmQty(), "확정수량");
         if (detail.getConfirmDeliveryDt() == null) {
             throw badRequest("확정납기일을 입력해 주세요.");
         }
@@ -352,7 +359,7 @@ public class PurchaseRequestConfirmServiceImpl extends EgovAbstractServiceImpl
             if (detail.getUnitPrice().signum() < 0) {
                 throw badRequest("단가는 0 이상이어야 합니다.");
             }
-            unitPrice = decimal(detail.getUnitPrice(), "단가");
+            unitPrice = decimalPolicy.input("unitPrice", detail.getUnitPrice(), "단가");
         }
         String currencyCode = normalize(detail.getCurrencyCode());
         if (currencyCode == null) {
@@ -389,9 +396,8 @@ public class PurchaseRequestConfirmServiceImpl extends EgovAbstractServiceImpl
         if (!confirmDAO.existsSupplier(referenceParams(tenantId, "id", detail.getSupplierId()))) {
             throw badRequest("사용할 수 없는 구매처입니다.");
         }
-        BigDecimal amount = unitPrice == null
-                ? BigDecimal.ZERO.setScale(SCALE)
-                : confirmQty.multiply(unitPrice).setScale(SCALE, RoundingMode.HALF_UP);
+        BigDecimal amount = decimalPolicy.amount("amount",
+                unitPrice == null ? BigDecimal.ZERO : confirmQty.multiply(unitPrice), "금액");
         if (amount.precision() > MAX_NUMERIC_PRECISION) {
             throw badRequest("금액이 허용 범위를 초과했습니다.");
         }
@@ -474,19 +480,6 @@ public class PurchaseRequestConfirmServiceImpl extends EgovAbstractServiceImpl
             throw new IllegalStateException("구매요청확정번호를 생성할 수 없습니다.");
         }
         return confirmNo;
-    }
-
-    private BigDecimal decimal(BigDecimal value, String label) {
-        BigDecimal normalized;
-        try {
-            normalized = value.setScale(SCALE, RoundingMode.UNNECESSARY);
-        } catch (ArithmeticException exception) {
-            throw badRequest(label + "은(는) 소수 둘째 자리까지 입력할 수 있습니다.");
-        }
-        if (normalized.precision() > MAX_NUMERIC_PRECISION) {
-            throw badRequest(label + "이(가) 허용 범위를 초과했습니다.");
-        }
-        return normalized;
     }
 
     private void requireTenant(Long tenantId) {
