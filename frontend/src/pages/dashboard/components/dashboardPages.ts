@@ -1,10 +1,10 @@
-import { createElement, lazy, useState, type ComponentProps, type ComponentType } from 'react';
+import { createElement, lazy, useState, type ComponentProps } from 'react';
 
 // 대시보드 업무 화면 등록부. 화면마다 별도 청크로 메뉴 진입 시 불러온다.
 // 모두 정적 import하면 DashboardPage 청크가 1,000 kB 경고 한도를 넘는다(20261126_002 사양).
 
 // React.lazy와 같은 컴포넌트 제약
-type AnyComponent = ComponentType<any>;
+type AnyComponent = Parameters<typeof lazy>[0] extends () => Promise<{ default: infer C }> ? C : never;
 
 const preloaders: Array<() => Promise<unknown>> = [];
 
