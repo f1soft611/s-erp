@@ -76,8 +76,8 @@ const sections: DocSection[] = [
         '컬럼 가상화를 켜거나 끔. 미지정 시 표시 컬럼이 12개 이상이고 전체 폭이 viewport를 넘으면 자동 활성화.',
         '자동',
       ),
-      api('rowOverscan', 'number', '행 viewport 바깥에 추가 렌더링할 행 수.', '4'),
-      api('columnOverscan', 'number', '컬럼 viewport 바깥에 추가 렌더링할 컬럼 수.', '2'),
+      api('rowOverscan', 'number', '행 viewport 바깥에 추가 렌더링할 행 수(2~60).', '10'),
+      api('columnOverscan', 'number', '컬럼 viewport 바깥에 추가 렌더링할 컬럼 수.', '3'),
       api(
         'fixedRowHeightThreshold',
         'number',

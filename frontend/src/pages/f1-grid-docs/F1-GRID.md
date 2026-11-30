@@ -2423,18 +2423,20 @@ F1-Grid는 전체 데이터/선택/편집 상태와 실제 DOM 렌더 범위를 
   height={420}
   virtualizeRows
   virtualizeColumns
-  rowOverscan={8}
-  columnOverscan={2}
+  rowOverscan={10}
+  columnOverscan={3}
   fixedRowHeightThreshold={10000}
 />
 ```
 
 - `virtualizeRows`, `virtualizeColumns`: 자동 활성화 판단을 호출부에서 재정의한다. 특히 `virtualizeRows={false}`는 셀 수와 무관하게 전체 행 렌더를 유지한다.
-- `rowOverscan`: viewport 위/아래에 추가 렌더링할 행 수이며 기본값은 8이다.
-- `columnOverscan`: viewport 좌/우에 추가 렌더링할 일반 컬럼 수이며 기본값은 2이다.
+- `rowOverscan`: viewport 위/아래에 추가 렌더링할 행 수이며 기본값은 10(최소 2, 최대 60)이다. 값을 크게 지정하면 빠른 세로 스크롤에서 빈 영역이 줄어든다.
+- `columnOverscan`: viewport 좌/우에 추가 렌더링할 일반 컬럼 수이며 기본값은 3이다.
 - `fixedRowHeightThreshold`: 기본값 10,000이며, 이상에서는 행 높이를 고정하고 행 리사이즈 핸들을 비활성화한다.
 - pinned 컬럼, 편집 중 컬럼, 선택 범위의 anchor/focus 컬럼은 viewport 밖이어도 DOM에 유지한다.
 - 세로 스크롤 위치와 viewport 크기/스크롤바 gutter는 기존처럼 `requestAnimationFrame`으로 측정한다. 가로 스크롤은 별도 애니메이션 없이 네이티브 본문 이동을 사용한다. 컬럼 가상화가 꺼져 있거나 미리 렌더한 열 집합이 실제 viewport와 pinned/protected 열을 모두 포함하면 수평 위치만으로 React viewport 상태를 다시 렌더하지 않는다. 버퍼를 벗어나면 최신 위치에서 `columnOverscan`을 포함한 새 범위를 반영한다. 리사이즈·컬럼 구성·고정/보호 열 변경 시 버퍼를 초기화하며, 상태 갱신 없이 이동한 경우에도 최신 실제 가로 위치에서 재계산한다.
+- 고정 행 높이 모드의 세로 스크롤은 렌더된 행 버퍼가 viewport를 충분히 덮는 동안(viewport 양 끝이 버퍼 가장자리에서 overscan 절반 이상 떨어져 있는 동안) React viewport 상태를 갱신하지 않고, 버퍼 가장자리에 가까워지면 미리 새 범위로 갱신해 빈 영역 없이 리렌더 횟수를 줄인다.
+- 행 렌더 창의 시작/끝 인덱스는 `rowOverscan` 단위로 정렬한다. 시작 인덱스가 행마다 바뀌면 모든 행의 grid row(renderIndex)가 달라져 memo된 행·셀이 전부 다시 렌더되므로, overscan 행을 스크롤하는 동안에는 기존 행의 위치와 props를 유지하고 새 행만 마운트한다.
 - 본문·헤더·합계의 가로 위치는 즉시 동기화한다. 프로그램으로 헤더/합계 위치를 맞춘 뒤 늦게 도착하는 후속 scroll 이벤트는 새 본문 위치를 되돌리지 않는다. 헤더/합계에서 직접 시작한 이동은 계속 본문과 다른 영역에 반영한다.
 - 세로 스크롤바가 생기는 대용량 그리드에서는 본문 스크롤 영역의 scrollbar gutter 폭을 헤더 스크롤 영역 끝에도 반영해, 가로 스크롤을 마지막으로 이동해도 헤더와 데이터 셀의 최대 `scrollLeft` 기준이 일치해야 한다.
 - 선택 범위는 셀마다 state를 만들지 않고 `{ anchor, focus }`로 저장한 뒤 숫자 bounds를 한 번 계산해 렌더 셀에서 비교한다.

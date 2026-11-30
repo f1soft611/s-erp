@@ -106,7 +106,10 @@ import {
 } from '../columns/GridColumnPin';
 import {
   createGridRafScheduler,
+  DEFAULT_GRID_COLUMN_OVERSCAN,
   DEFAULT_GRID_ROW_OVERSCAN,
+  isRowWindowStillCovering,
+  normalizeGridRowOverscan,
   getVirtualColumnIndexes,
   getVirtualRowWindow,
   type GridViewportMetrics,
@@ -173,7 +176,7 @@ function F1GridInner<T extends object>(
     virtualizeRows,
     virtualizeColumns,
     rowOverscan = DEFAULT_GRID_ROW_OVERSCAN,
-    columnOverscan = 2,
+    columnOverscan = DEFAULT_GRID_COLUMN_OVERSCAN,
     fixedRowHeightThreshold = 10000,
     queryWorkerThreshold = 10000,
     disableQueryWorker = false,
@@ -781,6 +784,16 @@ function F1GridInner<T extends object>(
   const shouldUpdateHorizontalScrollRef = useRef<
     (scrollLeft: number) => boolean
   >(() => true);
+  const rowWindowRef = useRef<
+    | {
+        startIndex: number;
+        endIndex: number;
+        rowCount: number;
+        rowHeight: number;
+        overscan: number;
+      }
+    | undefined
+  >(undefined);
   const viewportSchedulerRef = useRef<
     ReturnType<typeof createGridRafScheduler<GridViewportMetrics>> | undefined
   >(undefined);
@@ -795,6 +808,26 @@ function F1GridInner<T extends object>(
           current.viewportWidth === next.viewportWidth &&
           current.verticalScrollbarWidth === next.verticalScrollbarWidth
         ) {
+          return;
+        }
+        const rowWindow = rowWindowRef.current;
+        if (
+          rowWindow &&
+          current.scrollLeft === next.scrollLeft &&
+          current.viewportHeight === next.viewportHeight &&
+          current.viewportWidth === next.viewportWidth &&
+          current.verticalScrollbarWidth === next.verticalScrollbarWidth &&
+          isRowWindowStillCovering({
+            renderedStartIndex: rowWindow.startIndex,
+            renderedEndIndex: rowWindow.endIndex,
+            rowCount: rowWindow.rowCount,
+            rowHeight: rowWindow.rowHeight,
+            scrollTop: next.scrollTop,
+            viewportHeight: next.viewportHeight || 240,
+            overscan: rowWindow.overscan,
+          })
+        ) {
+          // 렌더된 행 버퍼가 뷰포트를 충분히 덮는 동안은 리렌더하지 않는다.
           return;
         }
         setBodyScrollMetrics(next);
@@ -856,6 +889,7 @@ function F1GridInner<T extends object>(
   );
 
   const rowVirtualState = useMemo(() => {
+    rowWindowRef.current = undefined;
     if (visibleRows.length === 0) {
       return {
         visibleRows: [] as T[],
@@ -881,13 +915,7 @@ function F1GridInner<T extends object>(
     }
 
     const viewportHeight = bodyScrollMetrics.viewportHeight || 240;
-    const normalizedOverscan = Math.max(
-      2,
-      Math.min(
-        DEFAULT_GRID_ROW_OVERSCAN,
-        Math.max(0, Math.floor(rowOverscan || DEFAULT_GRID_ROW_OVERSCAN)),
-      ),
-    );
+    const normalizedOverscan = normalizeGridRowOverscan(rowOverscan);
     const normalizedFixedThreshold = Math.max(
       1,
       Math.floor(fixedRowHeightThreshold),
@@ -904,6 +932,13 @@ function F1GridInner<T extends object>(
         viewportHeight,
         overscan: normalizedOverscan,
       });
+      rowWindowRef.current = {
+        startIndex: window.startIndex,
+        endIndex: window.endIndex,
+        rowCount: visibleRows.length,
+        rowHeight: defaultRowHeight,
+        overscan: normalizedOverscan,
+      };
       return {
         visibleRows: visibleRows.slice(window.startIndex, window.endIndex),
         startIndex: window.startIndex,

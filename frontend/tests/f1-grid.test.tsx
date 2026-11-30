@@ -2517,7 +2517,8 @@ describe('F1-GRID cell range selection', () => {
         ).toBeInTheDocument();
       });
 
-      expect(rowIdReads).toBeLessThan(100);
+      // 렌더 창(뷰포트 + overscan 10행) 크기에 비례해야 하며, 전체 행(수만 건) 스캔이면 안 된다.
+      expect(rowIdReads).toBeLessThan(400);
     } finally {
       if (elementsFromPointDescriptor) {
         Object.defineProperty(
