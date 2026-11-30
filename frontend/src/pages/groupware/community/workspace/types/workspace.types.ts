@@ -1,12 +1,10 @@
-// 협업공간 프론트 계약안. 백엔드 사양 단계에서 재확정한다.
+// 협업공간 프론트 계약. 서버 응답(사양서 4.1)을 서비스 계층에서 이 형태로 바꾼다. ID는 문자열이다.
 
 export type WorkspaceLevel = 'read' | 'write' | 'admin';
 import type { CommonViewMode } from '../../../../../shared/components/view-mode/commonViewTypes';
 
 // 공통 보기 방식(칸반·피드·리스트·파일)을 그대로 쓴다.
 export type WorkspaceViewMode = CommonViewMode;
-
-export type WorkspaceUser = { id: string; name: string };
 
 export type WorkspaceColumn = {
   id: string;
@@ -15,7 +13,10 @@ export type WorkspaceColumn = {
   color?: string;
 };
 
-export type WorkspaceMember = { kind: 'user'; userId: string };
+/** `name`은 서버가 내려주는 표시 이름이다(저장 요청에는 쓰지 않는다). */
+export type WorkspaceMember =
+  | { kind: 'user'; userId: string; name?: string }
+  | { kind: 'department'; departmentId: string; name?: string };
 
 export type WorkspaceGroup = {
   id: string;
@@ -30,19 +31,26 @@ export type WorkspaceRoom = {
   defaultView: WorkspaceViewMode;
   columns: WorkspaceColumn[];
   groups: WorkspaceGroup[];
+  /** 로그인 사용자의 방 권한 수준(서버 판정). 새 방 초안에는 없다. */
+  myLevel?: WorkspaceLevel;
+  /** 방 설정 동시 저장 확인용(서버 값 그대로 되돌려 보낸다). */
+  updatedAt?: string;
 };
 
 export type WorkspaceAttachment = {
+  fileId: string;
   name: string;
   size: number;
   type: string;
-  /** 1MB 이하 파일만 저장한다. 미리보기·내려받기에 쓰며, 없으면 파일 정보만 있는 첨부다. */
-  dataUrl?: string;
+  /** 내려받기 API 경로(인증이 필요해 blob으로 받아 쓴다). */
+  downloadUrl: string;
 };
 
 export type WorkspaceComment = {
   id: string;
   authorId: string;
+  authorName: string;
+  authorProfileImage?: string | null;
   /** 서식(HTML) 본문. 옛 일반 텍스트 값도 화면에서 문단으로 변환해 보여준다. */
   body: string;
   createdAt: string;
@@ -59,6 +67,8 @@ export type WorkspacePost = {
   /** 서식(HTML) 본문. 옛 일반 텍스트 값도 화면에서 문단으로 변환해 보여준다. */
   body: string;
   authorId: string;
+  authorName: string;
+  authorProfileImage?: string | null;
   createdAt: string;
   columnId: string | null;
   attachments: WorkspaceAttachment[];
@@ -74,5 +84,3 @@ export type WorkspaceViewPrefs = {
   onlyMine: boolean;
   keyword: string;
 };
-
-export type WorkspaceStore = { rooms: WorkspaceRoom[]; posts: WorkspacePost[] };

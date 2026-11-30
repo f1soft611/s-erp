@@ -5,7 +5,9 @@ import type { CommonFileViewItem, CommonViewItem } from '../../../../../shared/c
 import { formatFileSize } from '../../../shared/utils/formatFileSize';
 import { formatInboxDateTime } from '../../../shared/utils/formatInboxDateTime';
 import type { WorkspaceAttachment, WorkspaceComment, WorkspacePost, WorkspaceRoom } from '../types/workspace.types';
-import { getUserName } from './workspaceSamples';
+
+/** 서버가 작성자 이름을 주지 못한 경우(퇴사 등)의 표시. */
+export const authorLabel = (name: string): string => name.trim() || '(알 수 없음)';
 
 const DATA_IMAGE = /^data:image\/(?:png|jpe?g|gif|webp);base64,[a-z0-9+/=]+$/i;
 const IMAGE_PLACEHOLDER = '/__workspace-image__/';
@@ -107,7 +109,8 @@ type FeedCommentOptions = {
 export function toFeedComments(comments: WorkspaceComment[], options: FeedCommentOptions): FeedCommentItem[] {
   return comments.map((comment) => ({
     id: comment.id,
-    author: getUserName(comment.authorId),
+    author: authorLabel(comment.authorName),
+    authorProfileImageUrl: comment.authorProfileImage ?? null,
     time: formatInboxDateTime(comment.createdAt),
     content: comment.deleted ? '' : toBodyHtml(comment.body),
     isDeleted: comment.deleted === true,
@@ -140,7 +143,7 @@ export function toListItems(posts: WorkspacePost[], room: WorkspaceRoom): Common
     return {
       id: post.id,
       title: post.title,
-      authorLabel: getUserName(post.authorId),
+      authorLabel: authorLabel(post.authorName),
       dateLabel: formatDotDate(post.createdAt),
       ...(columnName ? { statusLabel: columnName, statusColor: 'info' as const } : {}),
       ...(commentCount > 0
@@ -165,14 +168,14 @@ export function toFileItems(posts: WorkspacePost[]): WorkspaceFileItem[] {
       id: `${post.id}:post:${index}`,
       postId: post.id,
       attachment,
-      ownerId: post.authorId,
+      ownerName: post.authorName,
       createdAt: post.createdAt,
     }));
     const fromComments = collectCommentAttachments(post.comments).map(({ comment, attachment }, index) => ({
       id: `${post.id}:comment:${comment.id}:${index}`,
       postId: post.id,
       attachment,
-      ownerId: comment.authorId,
+      ownerName: comment.authorName,
       createdAt: comment.createdAt,
     }));
     return [...own, ...fromComments].map((entry) => ({
@@ -180,7 +183,7 @@ export function toFileItems(posts: WorkspacePost[]): WorkspaceFileItem[] {
       postId: entry.postId,
       attachment: entry.attachment,
       name: entry.attachment.name,
-      ownerLabel: getUserName(entry.ownerId),
+      ownerLabel: authorLabel(entry.ownerName),
       dateLabel: formatDotDate(entry.createdAt),
       sizeLabel: formatFileSize(entry.attachment.size),
       description: post.title,

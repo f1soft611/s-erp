@@ -3,14 +3,14 @@ import MoreVert from '@mui/icons-material/MoreVert';
 import { Alert, Chip, IconButton, Menu, MenuItem, Stack } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { AttachmentList } from '../../../../../shared/components/feed/AttachmentList';
-import { CommentThread } from '../../../../../shared/components/feed/CommentThread';
+import { CommentThread, type CommentMentionOption } from '../../../../../shared/components/feed/CommentThread';
+import { DocumentLinkPreviews } from '../../../documents/write/components/DocumentLinkPreviews';
 import { FeedBodyContent } from '../../../../../shared/components/feed/FeedBodyContent';
 import { FeedCard } from '../../../../../shared/components/feed/FeedCard';
 import { FEED_COMMENT_LIST_SX, FeedEngagementSection } from '../../../../../shared/components/feed/FeedEngagementSection';
 import { ImageViewerDialog } from '../../../../../shared/components/ImageViewerDialog';
 import { formatInboxDateTime } from '../../../shared/utils/formatInboxDateTime';
-import { buildBodyView, countComments, toFeedComments } from '../data/workspaceFeedAdapter';
-import { getUserName } from '../data/workspaceSamples';
+import { authorLabel, buildBodyView, countComments, toFeedComments } from '../data/workspaceFeedAdapter';
 import { useWorkspaceAttachmentUrls } from '../hooks/useWorkspaceAttachmentUrls';
 import { columnChipProps } from './columnColorStyles';
 import type { WorkspaceAttachment, WorkspaceComment, WorkspacePost, WorkspaceRoom } from '../types/workspace.types';
@@ -21,13 +21,22 @@ type WorkspaceFeedPostProps = {
   post: WorkspacePost;
   currentUserId: string;
   canWrite: boolean;
-  onAddComment: (postId: string, parentCommentId: string | null, html: string, files: File[]) => Promise<void> | void;
+  onAddComment: (
+    postId: string,
+    parentCommentId: string | null,
+    html: string,
+    files: File[],
+    mentionedUserIds: number[],
+    mentionAll: boolean,
+  ) => Promise<void> | void;
   onEditComment: (postId: string, commentId: string, html: string, files: File[]) => Promise<void> | void;
   onDeleteComment: (postId: string, commentId: string) => Promise<void> | void;
   onDownloadAttachment: (attachment: WorkspaceAttachment) => void;
   /** 작성자 본인의 글에만 수정 버튼을 보여준다. */
   onEditPost?: (post: WorkspacePost) => void;
   commentError?: string;
+  /** 방을 읽을 수 있는 사용자만 담긴 멘션 후보. 비어 있으면 후보 없이 입력만 된다. */
+  mentionOptions?: CommentMentionOption[];
 };
 
 const findComment = (comments: WorkspaceComment[], id: string): WorkspaceComment | undefined => {
@@ -50,6 +59,7 @@ export function WorkspaceFeedPost({
   onDownloadAttachment,
   onEditPost,
   commentError,
+  mentionOptions = [],
 }: WorkspaceFeedPostProps) {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
@@ -65,7 +75,7 @@ export function WorkspaceFeedPost({
   const columnName = postColumn?.name;
   const statusChip = columnName ? <Chip size="small" variant="outlined" label={columnName} {...columnChipProps(postColumn?.color)} /> : null;
   const commentCount = countComments(post.comments);
-  const author = getUserName(post.authorId);
+  const author = authorLabel(post.authorName);
   const date = formatInboxDateTime(post.createdAt);
   const feedComments = toFeedComments(post.comments, { currentUserId, canEdit: canWrite, getAttachmentUrl });
 
@@ -86,6 +96,7 @@ export function WorkspaceFeedPost({
           }}
         />
       ) : null}
+      <DocumentLinkPreviews html={post.body} testId="workspace-post-link-previews" />
       <AttachmentList
         testId="workspace-attachment-list"
         files={post.attachments.map((attachment, index) => ({
@@ -123,8 +134,15 @@ export function WorkspaceFeedPost({
         <CommentThread
           comments={feedComments}
           showComposer={canWrite}
-          onSubmitComment={(html, files) => onAddComment(post.id, null, html, files)}
-          onSubmitReply={(commentId, html, files) => onAddComment(post.id, String(commentId), html, files)}
+          enableMentions
+          mentionOptions={mentionOptions}
+          renderContentPreview={(html) => <DocumentLinkPreviews html={html} testId="workspace-comment-link-previews" />}
+          onSubmitComment={(html, files, mentionedUserIds = [], mentionAll = false) =>
+            onAddComment(post.id, null, html, files, mentionedUserIds, mentionAll)
+          }
+          onSubmitReply={(commentId, html, files, _rootCommentId, mentionedUserIds = [], mentionAll = false) =>
+            onAddComment(post.id, String(commentId), html, files, mentionedUserIds, mentionAll)
+          }
           onEditComment={(commentId, html, files) => onEditComment(post.id, String(commentId), html, files)}
           onDeleteComment={(commentId) => onDeleteComment(post.id, String(commentId))}
           onDownloadAttachment={(commentId, attachmentId) => {
@@ -147,6 +165,7 @@ export function WorkspaceFeedPost({
   return (
     <FeedCard
       author={author}
+      authorProfileImageUrl={post.authorProfileImage}
       meta={date}
       badges={statusChip}
       actions={

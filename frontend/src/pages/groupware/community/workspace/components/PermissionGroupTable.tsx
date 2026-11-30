@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import {
-  Autocomplete,
+  Box,
   Button,
+  Chip,
   IconButton,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -12,11 +15,12 @@ import {
   TableRow,
   TextField,
 } from '@mui/material';
-import type { WorkspaceGroup, WorkspaceLevel, WorkspaceUser } from '../types/workspace.types';
+import { DepartmentPickerDialog } from '../../../../../shared/components/department-picker';
+import { EmployeePickerDialog, type EmployeePickerOption } from '../../../../../shared/components/employee-picker';
+import type { WorkspaceGroup, WorkspaceLevel, WorkspaceMember } from '../types/workspace.types';
 
 type PermissionGroupTableProps = {
   groups: WorkspaceGroup[];
-  users: WorkspaceUser[];
   onChange: (groups: WorkspaceGroup[]) => void;
 };
 
@@ -32,9 +36,39 @@ const newGroupId = () => {
   return `g-${Date.now().toString(36)}-${groupSeq}`;
 };
 
-export function PermissionGroupTable({ groups, users, onChange }: PermissionGroupTableProps) {
+const memberKey = (member: WorkspaceMember) =>
+  member.kind === 'department' ? `d:${member.departmentId}` : `u:${member.userId}`;
+
+const memberLabel = (member: WorkspaceMember) =>
+  member.name?.trim() || (member.kind === 'department' ? '(알 수 없는 부서)' : '(알 수 없음)');
+
+type PickerTarget = { groupId: string; kind: 'user' | 'department' };
+
+export function PermissionGroupTable({ groups, onChange }: PermissionGroupTableProps) {
+  const [picker, setPicker] = useState<PickerTarget | null>(null);
   const patch = (id: string, partial: Partial<WorkspaceGroup>) =>
     onChange(groups.map((group) => (group.id === id ? { ...group, ...partial } : group)));
+
+  const target = picker ? groups.find((group) => group.id === picker.groupId) : undefined;
+  const selectedUsers: EmployeePickerOption[] = (target?.members ?? []).flatMap((member) =>
+    member.kind === 'user'
+      ? [{ userId: Number(member.userId), userNm: member.name ?? '', departmentId: null, departmentNm: '', positionCode: '', positionNm: '', employeeNo: '' }]
+      : [],
+  );
+
+  const applyUsers = (values: EmployeePickerOption[]) => {
+    if (!target) return;
+    const departments = target.members.filter((member) => member.kind === 'department');
+    const users: WorkspaceMember[] = values.map((value) => ({ kind: 'user', userId: String(value.userId), name: value.userNm }));
+    patch(target.id, { members: [...users, ...departments] });
+  };
+
+  const addDepartment = (value: { departmentId: number; departmentNm: string }) => {
+    if (!target) return;
+    const next: WorkspaceMember = { kind: 'department', departmentId: String(value.departmentId), name: value.departmentNm };
+    if (target.members.some((member) => memberKey(member) === memberKey(next))) return;
+    patch(target.id, { members: [...target.members, next] });
+  };
 
   return (
     <>
@@ -57,32 +91,34 @@ export function PermissionGroupTable({ groups, users, onChange }: PermissionGrou
                     fullWidth
                     value={group.name}
                     onChange={(event) => patch(group.id, { name: event.target.value })}
-                    slotProps={{ htmlInput: { 'aria-label': '그룹 이름' } }}
+                    slotProps={{ htmlInput: { 'aria-label': '그룹 이름', maxLength: 50 } }}
                   />
                 </TableCell>
                 <TableCell>
-                  <Autocomplete
-                    multiple
-                    size="small"
-                    options={users}
-                    getOptionLabel={(user) => user.name}
-                    isOptionEqualToValue={(a, b) => a.id === b.id}
-                    value={users.filter((user) => group.members.some((member) => member.userId === user.id))}
-                    onChange={(_, selected) =>
-                      patch(group.id, { members: selected.map((user) => ({ kind: 'user' as const, userId: user.id })) })
-                    }
-                    noOptionsText="선택할 사용자가 없습니다"
-                    renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        placeholder={group.members.length === 0 ? '구성원 선택' : undefined}
-                        slotProps={{
-                          ...params.slotProps,
-                          htmlInput: { ...params.slotProps.htmlInput, 'aria-label': '구성원' },
-                        }}
-                      />
-                    )}
-                  />
+                  <Stack spacing={0.75}>
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                      {group.members.map((member) => (
+                        <Chip
+                          key={memberKey(member)}
+                          size="small"
+                          variant="outlined"
+                          label={`${member.kind === 'department' ? '[부서] ' : ''}${memberLabel(member)}`}
+                          onDelete={() =>
+                            patch(group.id, { members: group.members.filter((item) => memberKey(item) !== memberKey(member)) })
+                          }
+                          deleteIcon={<DeleteOutlineRounded aria-label={`${memberLabel(member)} 제거`} />}
+                        />
+                      ))}
+                    </Box>
+                    <Stack direction="row" spacing={0.5}>
+                      <Button size="small" onClick={() => setPicker({ groupId: group.id, kind: 'user' })}>
+                        사원 추가
+                      </Button>
+                      <Button size="small" onClick={() => setPicker({ groupId: group.id, kind: 'department' })}>
+                        부서 추가
+                      </Button>
+                    </Stack>
+                  </Stack>
                 </TableCell>
                 <TableCell>
                   <TextField
@@ -122,6 +158,19 @@ export function PermissionGroupTable({ groups, users, onChange }: PermissionGrou
       >
         그룹 추가
       </Button>
+      {picker?.kind === 'user' ? (
+        <EmployeePickerDialog
+          open
+          selectionMode="multiple"
+          title="구성원 사원 선택"
+          selected={selectedUsers}
+          onClose={() => setPicker(null)}
+          onApply={applyUsers}
+        />
+      ) : null}
+      {picker?.kind === 'department' ? (
+        <DepartmentPickerDialog open title="구성원 부서 선택" onClose={() => setPicker(null)} onChange={addDepartment} />
+      ) : null}
     </>
   );
 }

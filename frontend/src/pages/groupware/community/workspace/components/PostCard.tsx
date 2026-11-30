@@ -4,8 +4,7 @@ import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRound
 import MoreVertRounded from '@mui/icons-material/MoreVertRounded';
 import { Box, ButtonBase, IconButton, Divider, ListSubheader, Menu, MenuItem, Paper, Stack, Typography } from '@mui/material';
 import { formatInboxDateTime } from '../../../shared/utils/formatInboxDateTime';
-import { countComments } from '../data/workspaceFeedAdapter';
-import { getUserName } from '../data/workspaceSamples';
+import { authorLabel, countComments } from '../data/workspaceFeedAdapter';
 import type { WorkspaceColumn, WorkspacePost } from '../types/workspace.types';
 
 type PostCardProps = {
@@ -110,7 +109,7 @@ export function PostCard({ post, canWrite, moveTargets, onOpen, onMove, onEdit }
         ) : null}
       </Stack>
       <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
-        {getUserName(post.authorId)} · {formatInboxDateTime(post.createdAt)}
+        {authorLabel(post.authorName)} · {formatInboxDateTime(post.createdAt)}
       </Typography>
       {commentCount > 0 || post.attachments.length > 0 ? (
         <Box sx={{ display: 'flex', gap: 1.5, mt: 0.75, color: 'text.secondary' }}>

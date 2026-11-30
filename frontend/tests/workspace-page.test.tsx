@@ -5,9 +5,9 @@ import { KanbanBoard } from '../src/pages/groupware/community/workspace/componen
 import { WorkspaceColumnSettings } from '../src/pages/groupware/community/workspace/components/WorkspaceColumnSettings';
 import { WorkspaceFilterMenu } from '../src/pages/groupware/community/workspace/components/WorkspaceFilterMenu';
 import { defaultPrefs } from '../src/pages/groupware/community/workspace/data/workspacePrefs';
-import { createSampleStore } from '../src/pages/groupware/community/workspace/data/workspaceSamples';
+import { createFixtureStore } from './fixtures/workspace';
 
-const store = createSampleStore();
+const store = createFixtureStore();
 const salesRoom = store.rooms[0];
 const salesPosts = store.posts.filter((post) => post.roomId === salesRoom.id);
 
@@ -29,9 +29,39 @@ const renderBoard = (overrides: Partial<Parameters<typeof KanbanBoard>[0]> = {})
 };
 
 describe('KanbanBoard', () => {
+  it('shows the server total in each column header and a per-column load more button', () => {
+    const onLoadMore = vi.fn();
+    renderBoard({
+      columnStats: {
+        '11': { totalCount: 47, hasMore: true, loadingMore: false, error: null },
+        '12': { totalCount: 3, hasMore: false, loadingMore: false, error: null },
+      },
+      onLoadMore,
+    });
+    const headings = screen.getAllByRole('heading', { level: 3 }).map((node) => node.textContent);
+    expect(headings.some((text) => text?.replace(/\s+/g, '') === '요청47')).toBe(true);
+    const more = screen.getAllByRole('button', { name: /글 더 보기$/ });
+    expect(more).toHaveLength(1);
+    fireEvent.click(more[0]);
+    expect(onLoadMore).toHaveBeenCalledWith('11');
+  });
+
+  it('disables the button while loading more and offers a retry with the error when loading failed', () => {
+    renderBoard({
+      columnStats: {
+        '11': { totalCount: 47, hasMore: true, loadingMore: true, error: null },
+        '12': { totalCount: 30, hasMore: true, loadingMore: false, error: '연결 실패' },
+      },
+      onLoadMore: vi.fn(),
+    });
+    expect((screen.getByRole('button', { name: '요청 컬럼 글 더 보기' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('alert').textContent).toBe('연결 실패');
+    expect(within(screen.getByRole('button', { name: '진행중 컬럼 글 더 보기' })).getByText('다시 시도')).toBeTruthy();
+  });
+
   it('does not render columns hidden in the prefs', () => {
     renderBoard({
-      prefs: { ...defaultPrefs(salesRoom.columns), hiddenColumnIds: ['col-done'] },
+      prefs: { ...defaultPrefs(salesRoom.columns), hiddenColumnIds: ['13'] },
     });
     expect(screen.queryByText('완료')).toBeNull();
     expect(screen.getByText('요청')).toBeTruthy();
@@ -39,7 +69,7 @@ describe('KanbanBoard', () => {
 
   it('renders columns in the order stored in the prefs', () => {
     renderBoard({
-      prefs: { ...defaultPrefs(salesRoom.columns), columnOrder: ['col-done', 'col-request', 'col-doing'] },
+      prefs: { ...defaultPrefs(salesRoom.columns), columnOrder: ['13', '11', '12'] },
     });
     const headings = screen.getAllByRole('heading', { level: 3 }).map((node) => node.textContent);
     expect(headings.map((text) => text?.replace(/\s*\d+$/, ''))).toEqual(['완료', '요청', '진행중']);
@@ -56,7 +86,7 @@ describe('KanbanBoard', () => {
     const card = screen.getByText('견적 문의 - A사').closest('[data-post-id]') as HTMLElement;
     fireEvent.click(within(card).getByRole('button', { name: '카드 더보기' }));
     fireEvent.click(screen.getByRole('menuitem', { name: '진행중' }));
-    expect(onMovePost).toHaveBeenCalledWith('post-1', 'col-doing');
+    expect(onMovePost).toHaveBeenCalledWith('1001', '12');
   });
 
   it('offers edit in the more menu only on a card the user wrote', () => {
@@ -65,26 +95,26 @@ describe('KanbanBoard', () => {
     const mine = screen.getByText('견적 문의 - A사').closest('[data-post-id]') as HTMLElement;
     fireEvent.click(within(mine).getByRole('button', { name: '카드 더보기' }));
     fireEvent.click(screen.getByRole('menuitem', { name: '글 수정' }));
-    expect(onEditPost).toHaveBeenCalledWith('post-1');
+    expect(onEditPost).toHaveBeenCalledWith('1001');
     const authors = Object.fromEntries(salesPosts.map((post) => [post.id, post.authorId]));
     const others = salesPosts.filter((post) => post.authorId !== 'u2');
     expect(others.length).toBeGreaterThan(0);
-    expect(authors['post-1']).toBe('u2');
+    expect(authors['1001']).toBe('u2');
   });
 
   it('moves a card when it is dropped on a column', () => {
     const { onMovePost } = renderBoard();
     const card = screen.getByText('견적 문의 - A사').closest('[data-post-id]') as HTMLElement;
     const doing = screen.getByRole('heading', { level: 3, name: /진행중/ }).closest('[data-column-id]') as HTMLElement;
-    const dataTransfer = { setData: vi.fn(), getData: () => 'post-1', effectAllowed: '', dropEffect: '' };
+    const dataTransfer = { setData: vi.fn(), getData: () => '1001', effectAllowed: '', dropEffect: '' };
     fireEvent.dragStart(card, { dataTransfer });
     fireEvent.dragOver(doing, { dataTransfer });
     fireEvent.drop(doing, { dataTransfer });
-    expect(onMovePost).toHaveBeenCalledWith('post-1', 'col-doing');
+    expect(onMovePost).toHaveBeenCalledWith('1001', '12');
   });
 
   it('shows guidance in an empty column', () => {
-    renderBoard({ posts: salesPosts.filter((post) => post.columnId !== 'col-done') });
+    renderBoard({ posts: salesPosts.filter((post) => post.columnId !== '13') });
     expect(screen.getByText('카드를 여기로 끌어 놓으세요')).toBeTruthy();
   });
 
@@ -94,7 +124,7 @@ describe('KanbanBoard', () => {
     expect(titleButton.tabIndex).toBeGreaterThanOrEqual(0);
     fireEvent.click(titleButton);
     expect(onOpenPost).toHaveBeenCalledTimes(1);
-    expect(onOpenPost).toHaveBeenCalledWith('post-2');
+    expect(onOpenPost).toHaveBeenCalledWith('1002');
     fireEvent.keyDown(titleButton, { key: 'Enter' });
     expect(onOpenPost).toHaveBeenCalledTimes(2);
   });
@@ -102,7 +132,7 @@ describe('KanbanBoard', () => {
   it('opens a card when it is clicked', () => {
     const { onOpenPost } = renderBoard();
     fireEvent.click(screen.getByText('계약서 검토'));
-    expect(onOpenPost).toHaveBeenCalledWith('post-2');
+    expect(onOpenPost).toHaveBeenCalledWith('1002');
   });
 });
 
@@ -222,13 +252,13 @@ describe('KanbanBoard with many columns', () => {
   it('leaves hidden columns out of the tabs and still lets cards move to the other visible columns', () => {
     const { onMovePost } = renderBoard({
       layout: 'tabs',
-      prefs: { ...defaultPrefs(salesRoom.columns), hiddenColumnIds: ['col-done'] },
+      prefs: { ...defaultPrefs(salesRoom.columns), hiddenColumnIds: ['13'] },
     });
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['요청 1', '진행중 1']);
     fireEvent.click(screen.getByRole('button', { name: '카드 더보기' }));
     expect(screen.queryByRole('menuitem', { name: '완료' })).toBeNull();
     fireEvent.click(screen.getByRole('menuitem', { name: '진행중' }));
-    expect(onMovePost).toHaveBeenCalledWith('post-1', 'col-doing');
+    expect(onMovePost).toHaveBeenCalledWith('1001', '12');
   });
 });
 
@@ -236,7 +266,7 @@ describe('KanbanBoard column colors', () => {
   it('marks colored columns and leaves the others in the default look', () => {
     const colored = {
       ...salesRoom,
-      columns: salesRoom.columns.map((column) => (column.id === 'col-request' ? { ...column, color: '#ef4444' } : column)),
+      columns: salesRoom.columns.map((column) => (column.id === '11' ? { ...column, color: '#ef4444' } : column)),
     };
     render(
       <KanbanBoard
@@ -248,8 +278,8 @@ describe('KanbanBoard column colors', () => {
         onOpenPost={vi.fn()}
       />,
     );
-    expect(document.querySelector('[data-column-id="col-request"]')?.getAttribute('data-column-color')).toBe('#ef4444');
-    expect(document.querySelector('[data-column-id="col-doing"]')?.hasAttribute('data-column-color')).toBe(false);
+    expect(document.querySelector('[data-column-id="11"]')?.getAttribute('data-column-color')).toBe('#ef4444');
+    expect(document.querySelector('[data-column-id="12"]')?.hasAttribute('data-column-color')).toBe(false);
   });
 });
 
@@ -262,17 +292,17 @@ describe('WorkspaceColumnSettings personal colors', () => {
     fireEvent.click(screen.getByRole('button', { name: '컬럼 설정' }));
     fireEvent.click(screen.getByRole('button', { name: '진행중 색상' }));
     fireEvent.click(screen.getByRole('button', { name: '색상 #22c55e' }));
-    expect(onPrefsChange).toHaveBeenCalledWith({ columnColors: { 'col-doing': '#22c55e' } });
+    expect(onPrefsChange).toHaveBeenCalledWith({ columnColors: { '12': '#22c55e' } });
     rerender(
       <WorkspaceColumnSettings
-        prefs={{ ...defaultPrefs(salesRoom.columns), columnColors: { 'col-doing': '#22c55e', 'col-done': '#8b5cf6' } }}
+        prefs={{ ...defaultPrefs(salesRoom.columns), columnColors: { '12': '#22c55e', '13': '#8b5cf6' } }}
         columns={salesRoom.columns}
         onPrefsChange={onPrefsChange}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: '진행중 색상' }));
     fireEvent.click(screen.getByRole('button', { name: '방 기본 색상 사용' }));
-    expect(onPrefsChange).toHaveBeenLastCalledWith({ columnColors: { 'col-done': '#8b5cf6' } });
+    expect(onPrefsChange).toHaveBeenLastCalledWith({ columnColors: { '13': '#8b5cf6' } });
   });
 });
 
@@ -282,10 +312,10 @@ describe('WorkspaceColumnSettings', () => {
     render(<WorkspaceColumnSettings prefs={defaultPrefs(salesRoom.columns)} columns={salesRoom.columns} onPrefsChange={onPrefsChange} />);
     fireEvent.click(screen.getByRole('button', { name: '컬럼 설정' }));
     fireEvent.click(screen.getByRole('checkbox', { name: '완료 표시' }));
-    expect(onPrefsChange).toHaveBeenCalledWith({ hiddenColumnIds: ['col-done'] });
+    expect(onPrefsChange).toHaveBeenCalledWith({ hiddenColumnIds: ['13'] });
     fireEvent.click(screen.getByRole('checkbox', { name: '진행중 접기' }));
-    expect(onPrefsChange).toHaveBeenCalledWith({ collapsedColumnIds: ['col-doing'] });
+    expect(onPrefsChange).toHaveBeenCalledWith({ collapsedColumnIds: ['12'] });
     fireEvent.click(screen.getByRole('button', { name: '진행중 위로' }));
-    expect(onPrefsChange).toHaveBeenCalledWith({ columnOrder: ['col-doing', 'col-request', 'col-done'] });
+    expect(onPrefsChange).toHaveBeenCalledWith({ columnOrder: ['12', '11', '13'] });
   });
 });

@@ -3,6 +3,11 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const thread = vi.hoisted(() => ({ props: null as null | Record<string, any> }));
 
+// 이미지 첨부 미리보기는 인증이 필요한 내려받기 API를 blob으로 받아 만든다.
+vi.mock('../src/pages/groupware/community/workspace/services/workspace.service', () => ({
+  fetchAttachmentBlob: vi.fn().mockResolvedValue(new Blob(['x'], { type: 'image/png' })),
+}));
+
 vi.mock('../src/shared/components/feed/CommentThread', () => ({
   CommentThread: (props: Record<string, any>) => {
     thread.props = props;
@@ -10,23 +15,27 @@ vi.mock('../src/shared/components/feed/CommentThread', () => ({
   },
 }));
 
+vi.mock('../src/pages/groupware/documents/write/components/DocumentLinkPreviews', () => ({
+  DocumentLinkPreviews: (props: { html: string }) => <div data-testid="link-previews-stub">{props.html}</div>,
+}));
+
 import { WorkspaceFeedPost } from '../src/pages/groupware/community/workspace/components/WorkspaceFeedPost';
-import { createSampleStore } from '../src/pages/groupware/community/workspace/data/workspaceSamples';
+import { attachment, createFixtureStore } from './fixtures/workspace';
 import type { WorkspacePost } from '../src/pages/groupware/community/workspace/types/workspace.types';
 
-const store = createSampleStore();
+const store = createFixtureStore();
 const salesRoom = store.rooms[0];
 const designRoom = store.rooms[1];
 const IMAGE = 'data:image/png;base64,iVBORw0KGgo=';
 
-const basePost = store.posts.find((post) => post.id === 'post-2') as WorkspacePost;
+const basePost = store.posts.find((post) => post.id === '1002') as WorkspacePost;
 const imagePost: WorkspacePost = {
   ...basePost,
   id: 'post-img',
   body: `<p>현장 사진입니다</p><p><img src="${IMAGE}" alt="현장 사진"></p>`,
   attachments: [
-    { name: 'photo.png', size: 4, type: 'image/png', dataUrl: IMAGE },
-    { name: 'spec.pdf', size: 99, type: 'application/pdf' },
+    attachment('5101', 'photo.png', 4, 'image/png'),
+    attachment('5102', 'spec.pdf', 99, 'application/pdf'),
   ],
 };
 
@@ -74,7 +83,7 @@ describe('WorkspaceFeedPost', () => {
   });
 
   it('paints the status badge with the column color', () => {
-    const colored = { ...salesRoom, columns: salesRoom.columns.map((column) => (column.id === 'col-doing' ? { ...column, color: '#3b82f6' } : column)) };
+    const colored = { ...salesRoom, columns: salesRoom.columns.map((column) => (column.id === '12' ? { ...column, color: '#3b82f6' } : column)) };
     renderPost(basePost, { room: colored });
     expect(screen.getByText('진행중').closest('[data-column-color]')?.getAttribute('data-column-color')).toBe('#3b82f6');
   });
@@ -102,12 +111,12 @@ describe('WorkspaceFeedPost', () => {
     expect(screen.getByRole('dialog', { name: '이미지 보기' })).toBeTruthy();
   });
 
-  it('lists attachments with file icons, previews images and delegates downloads', () => {
+  it('lists attachments with file icons, previews images and delegates downloads', async () => {
     const { onDownloadAttachment } = renderPost(imagePost);
     const list = screen.getByTestId('workspace-attachment-list');
     expect(within(list).getByText('photo.png')).toBeTruthy();
     expect(within(list).getByText('spec.pdf')).toBeTruthy();
-    expect(within(list).getByAltText('photo.png').getAttribute('src')).toBe('blob:preview');
+    expect((await within(list).findByAltText('photo.png')).getAttribute('src')).toBe('blob:preview');
     fireEvent.click(within(list).getAllByRole('button', { name: '첨부 파일 다운로드' })[1]);
     expect(onDownloadAttachment).toHaveBeenCalledWith(imagePost.attachments[1]);
   });
@@ -115,8 +124,8 @@ describe('WorkspaceFeedPost', () => {
   it('passes mapped comments to the shared thread and lets only the author edit', () => {
     renderPost(basePost, { currentUserId: 'u1' });
     const comments = thread.props?.comments as Array<Record<string, any>>;
-    expect(comments[0]).toMatchObject({ id: 'cm-2', author: '김민수', isEditable: true });
-    expect(comments[0].replies[0]).toMatchObject({ id: 'cm-3', author: '박지훈', isEditable: false });
+    expect(comments[0]).toMatchObject({ id: '9002', author: '김민수', isEditable: true });
+    expect(comments[0].replies[0]).toMatchObject({ id: '9003', author: '박지훈', isEditable: false });
     expect(thread.props?.showComposer).toBe(true);
   });
 
@@ -131,13 +140,13 @@ describe('WorkspaceFeedPost', () => {
     const fns = renderPost(basePost, { currentUserId: 'u1' });
     const file = new File(['x'], 'a.txt');
     await thread.props?.onSubmitComment('<p>새 댓글</p>', [file]);
-    expect(fns.onAddComment).toHaveBeenCalledWith('post-2', null, '<p>새 댓글</p>', [file]);
+    expect(fns.onAddComment).toHaveBeenCalledWith('1002', null, '<p>새 댓글</p>', [file], [], false);
     await thread.props?.onSubmitReply('cm-2', '<p>답글</p>', [], 'cm-2');
-    expect(fns.onAddComment).toHaveBeenCalledWith('post-2', 'cm-2', '<p>답글</p>', []);
+    expect(fns.onAddComment).toHaveBeenCalledWith('1002', 'cm-2', '<p>답글</p>', [], [], false);
     await thread.props?.onEditComment('cm-2', '<p>수정</p>', []);
-    expect(fns.onEditComment).toHaveBeenCalledWith('post-2', 'cm-2', '<p>수정</p>', []);
+    expect(fns.onEditComment).toHaveBeenCalledWith('1002', 'cm-2', '<p>수정</p>', []);
     await thread.props?.onDeleteComment('cm-2');
-    expect(fns.onDeleteComment).toHaveBeenCalledWith('post-2', 'cm-2');
+    expect(fns.onDeleteComment).toHaveBeenCalledWith('1002', 'cm-2');
   });
 
   it('has no divider above the reaction row, and one full-bleed divider right below it', () => {
@@ -162,4 +171,27 @@ describe('WorkspaceFeedPost', () => {
     expect(screen.getByText(/댓글\s*2/)).toBeTruthy();
   });
 
+});
+
+describe('WorkspaceFeedPost mentions and link previews', () => {
+  beforeEach(() => {
+    thread.props = null;
+  });
+
+  it('enables mentions on the comment thread and forwards the mentioned users for comments and replies', async () => {
+    const options = [{ userId: 8, name: '이서연', departmentName: '영업' }];
+    const fns = renderPost(basePost, { mentionOptions: options });
+    expect(thread.props?.enableMentions).toBe(true);
+    expect(thread.props?.mentionOptions).toEqual(options);
+    await thread.props?.onSubmitComment('<p>@이서연</p>', [], [8], false);
+    expect(fns.onAddComment).toHaveBeenCalledWith('1002', null, '<p>@이서연</p>', [], [8], false);
+    await thread.props?.onSubmitReply('cm-2', '<p>모두</p>', [], 'cm-2', [], true);
+    expect(fns.onAddComment).toHaveBeenCalledWith('1002', 'cm-2', '<p>모두</p>', [], [], true);
+  });
+
+  it('shows document and notice link previews for the post body and inside comments', () => {
+    renderPost({ ...basePost, body: '<p>https://erp.example/share/doc</p>' });
+    expect(screen.getByTestId('link-previews-stub').textContent).toContain('https://erp.example/share/doc');
+    expect(thread.props?.renderContentPreview('<p>x</p>')).toBeTruthy();
+  });
 });

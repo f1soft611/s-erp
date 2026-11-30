@@ -1,320 +1,331 @@
+import {
+  apiDelete,
+  apiDownload,
+  apiGet,
+  apiGetBlob,
+  apiPost,
+  apiPostFormData,
+  apiPut,
+} from '../../../../../shared/services/apiClient';
 import { isHexColor } from '../data/workspaceColors';
-import { hasCommentContent } from '../data/workspaceFeedAdapter';
-import { can, resolveLevel } from '../data/workspacePermissions';
 import { defaultPrefs, reconcilePrefs } from '../data/workspacePrefs';
-import { createSampleStore } from '../data/workspaceSamples';
 import type {
   WorkspaceAttachment,
+  WorkspaceColumn,
   WorkspaceComment,
+  WorkspaceGroup,
   WorkspaceLevel,
+  WorkspaceMember,
   WorkspacePost,
   WorkspaceRoom,
-  WorkspaceStore,
+  WorkspaceViewMode,
   WorkspaceViewPrefs,
 } from '../types/workspace.types';
 
-// 백엔드가 생기면 이 파일만 API 호출로 교체한다. 화면은 이 파일의 함수만 사용한다.
+// 화면은 이 파일의 함수만 사용한다. 서버 응답(사양서 4.1)의 숫자 ID는 여기서 문자열로 바꾼다.
 
-const DATA_KEY = 's-erp:workspace:data';
-const prefsKey = (userId: string, roomId: string) => `s-erp:workspace:${userId}:prefs:${roomId}`;
+const API = '/api/v1/groupware/workspace';
+const PROFILE_API = '/api/v1/users/me/profile';
+const USER_OPTIONS_API = '/api/v1/co/workflow/forms/users';
 
-let memoryStore: WorkspaceStore | null = null;
-// 저장소 쓰기가 실패하면 이후에는 localStorage의 옛 값 대신 메모리 상태를 기준으로 동작한다.
-let persistFailed = false;
-let idSeq = 0;
+type Id = number | string;
 
-const nextId = (prefix: string) => {
-  idSeq += 1;
-  return `${prefix}-${Date.now().toString(36)}-${idSeq}`;
+type AttachmentApi = { fileId: Id; name: string; size?: number; type?: string; downloadUrl: string };
+type CommentApi = {
+  commentId: Id;
+  parentCommentId?: Id | null;
+  writerId: string;
+  writerName?: string;
+  writerProfileImage?: string | null;
+  body?: string;
+  createdAt: string;
+  deleted?: boolean;
+  attachments?: AttachmentApi[];
+  replies?: CommentApi[];
+};
+type PostApi = {
+  postId: Id;
+  roomId: Id;
+  title: string;
+  body?: string;
+  columnId?: Id | null;
+  writerId: string;
+  writerName?: string;
+  writerProfileImage?: string | null;
+  createdAt: string;
+  attachments?: AttachmentApi[];
+  comments?: CommentApi[];
+};
+type MemberApi = { type: 'USER' | 'DEPARTMENT'; id: Id; name?: string };
+type RoomApi = {
+  roomId: Id;
+  name: string;
+  defaultView: WorkspaceViewMode;
+  myLevel?: WorkspaceLevel;
+  updatedAt?: string;
+  columns?: Array<{ columnId: Id; name: string; color?: string | null }>;
+  groups?: Array<{ groupId: Id; name: string; level: WorkspaceLevel; members?: MemberApi[] }>;
 };
 
-const isStore = (value: unknown): value is WorkspaceStore =>
-  typeof value === 'object' &&
-  value !== null &&
-  Array.isArray((value as WorkspaceStore).rooms) &&
-  Array.isArray((value as WorkspaceStore).posts);
+const toAttachment = (item: AttachmentApi): WorkspaceAttachment => ({
+  fileId: String(item.fileId),
+  name: item.name,
+  size: Number(item.size ?? 0) || 0,
+  type: item.type ?? '',
+  downloadUrl: item.downloadUrl,
+});
 
-function readStore(): WorkspaceStore {
-  if (persistFailed && memoryStore) return memoryStore;
-  let raw: string | null = null;
-  try {
-    raw = localStorage.getItem(DATA_KEY);
-  } catch {
-    return (memoryStore ??= createSampleStore());
-  }
-  if (raw === null) return (memoryStore ??= createSampleStore());
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (isStore(parsed)) {
-      memoryStore = parsed;
-      return parsed;
-    }
-  } catch {
-    // 깨진 값은 샘플로 되돌린다.
-  }
-  memoryStore = createSampleStore();
-  return memoryStore;
+const toComment = (item: CommentApi): WorkspaceComment => ({
+  id: String(item.commentId),
+  authorId: item.writerId,
+  authorName: item.writerName ?? '',
+  authorProfileImage: item.writerProfileImage ?? null,
+  body: item.body ?? '',
+  createdAt: item.createdAt,
+  replies: (item.replies ?? []).map(toComment),
+  ...((item.attachments ?? []).length > 0 ? { attachments: (item.attachments ?? []).map(toAttachment) } : {}),
+  ...(item.deleted ? { deleted: true } : {}),
+});
+
+const toPost = (item: PostApi): WorkspacePost => ({
+  id: String(item.postId),
+  roomId: String(item.roomId),
+  title: item.title,
+  body: item.body ?? '',
+  authorId: item.writerId,
+  authorName: item.writerName ?? '',
+  authorProfileImage: item.writerProfileImage ?? null,
+  createdAt: item.createdAt,
+  columnId: item.columnId == null ? null : String(item.columnId),
+  attachments: (item.attachments ?? []).map(toAttachment),
+  comments: (item.comments ?? []).map(toComment),
+});
+
+const toMember = (item: MemberApi): WorkspaceMember =>
+  item.type === 'DEPARTMENT'
+    ? { kind: 'department', departmentId: String(item.id), name: item.name }
+    : { kind: 'user', userId: String(item.id), name: item.name };
+
+const toRoom = (item: RoomApi): WorkspaceRoom => ({
+  id: String(item.roomId),
+  name: item.name,
+  defaultView: item.defaultView,
+  ...(item.myLevel ? { myLevel: item.myLevel } : {}),
+  ...(item.updatedAt ? { updatedAt: item.updatedAt } : {}),
+  columns: (item.columns ?? []).map((column) => ({
+    id: String(column.columnId),
+    name: column.name,
+    ...(column.color ? { color: column.color } : {}),
+  })),
+  groups: (item.groups ?? []).map((group) => ({
+    id: String(group.groupId),
+    name: group.name,
+    level: group.level,
+    members: (group.members ?? []).map(toMember),
+  })),
+});
+
+// 서버가 만든 ID는 숫자 문자열이다. 방 설정 초안에서 새로 만든 컬럼·그룹은 임시 ID라 null로 보낸다.
+const serverId = (id: string | null): number | null => (id !== null && /^\d+$/.test(id) ? Number(id) : null);
+
+const toMemberRequest = (member: WorkspaceMember) =>
+  member.kind === 'department'
+    ? { type: 'DEPARTMENT' as const, id: Number(member.departmentId) }
+    : { type: 'USER' as const, id: Number(member.userId) };
+
+const toRoomRequest = (room: WorkspaceRoom) => ({
+  name: room.name.trim(),
+  defaultView: room.columns.length === 0 ? 'feed' : room.defaultView,
+  ...(room.updatedAt ? { updatedAt: room.updatedAt } : {}),
+  columns: room.columns.map((column: WorkspaceColumn) => ({
+    columnId: serverId(column.id),
+    name: column.name,
+    color: column.color && isHexColor(column.color) ? column.color : null,
+  })),
+  groups: room.groups.map((group: WorkspaceGroup) => ({
+    name: group.name,
+    level: group.level,
+    members: group.members.map(toMemberRequest),
+  })),
+});
+
+/** 새 방의 기본 방 관리자로 넣을 로그인 사용자. 프로필을 못 받으면 null이며 사용자가 직접 추가한다. */
+export async function fetchCurrentMember(): Promise<WorkspaceMember | null> {
+  // 내 프로필 API를 직접 호출해 대시보드 업무 서비스에 의존하지 않는다(업무 간 import 금지, ARCH-004).
+  const profile = await apiGet<{ userId?: string; employeeId?: number | string | null; name?: string | null }>(PROFILE_API);
+  const userId = String(profile.employeeId ?? '').trim();
+  return /^[0-9]+$/.test(userId) ? { kind: 'user', userId, name: profile.name ?? profile.userId ?? '' } : null;
 }
 
-function writeStore(store: WorkspaceStore): void {
-  memoryStore = store;
-  try {
-    localStorage.setItem(DATA_KEY, JSON.stringify(store));
-  } catch {
-    // 저장이 막혀도 메모리 상태로 계속 동작한다.
-    persistFailed = true;
-  }
+export async function listRooms(): Promise<WorkspaceRoom[]> {
+  const result = await apiGet<{ items?: RoomApi[] }>(`${API}/rooms`);
+  return (result.items ?? []).map(toRoom);
 }
 
-export function resetWorkspaceStore(): void {
-  memoryStore = null;
-  persistFailed = false;
-  try {
-    localStorage.removeItem(DATA_KEY);
-  } catch {
-    // 무시
-  }
+export async function saveRoom(room: WorkspaceRoom): Promise<WorkspaceRoom> {
+  const id = serverId(room.id);
+  const body = toRoomRequest(room);
+  const result =
+    id === null
+      ? await apiPost<{ item: RoomApi }>(`${API}/rooms`, body)
+      : await apiPut<{ item: RoomApi }>(`${API}/rooms/${id}`, body);
+  return toRoom(result.item);
 }
 
-const requireRoom = (store: WorkspaceStore, roomId: string): WorkspaceRoom => {
-  const room = store.rooms.find((item) => item.id === roomId);
-  if (!room) throw new Error('방을 찾을 수 없습니다.');
-  return room;
+export const WORKSPACE_POST_PAGE_SIZE = 20;
+
+export type WorkspacePostPage = {
+  items: WorkspacePost[];
+  /** 다음 페이지 커서. 마지막 페이지면 null. */
+  nextCursor: string | null;
+  /** 조건(방 전체 또는 컬럼)에 맞는 전체 글 건수. */
+  totalCount: number;
+  /** 컬럼 조건 없는 첫 조회에서만 채워지는 방 전체 컬럼별 건수. */
+  columnCounts: Array<{ columnId: string; totalCount: number }>;
 };
 
-const requireLevel = (room: WorkspaceRoom, userId: string, need: WorkspaceLevel, message: string) => {
-  if (!can(resolveLevel(room, userId), need)) throw new Error(message);
+export type WorkspacePostPageQuery = {
+  size?: number;
+  cursor?: string | null;
+  columnId?: string | null;
 };
 
-const NO_WRITE = '저장 권한이 없습니다.';
-
-export async function listRooms(userId: string): Promise<WorkspaceRoom[]> {
-  return readStore().rooms.filter((room) => resolveLevel(room, userId) !== null);
-}
-
-export async function saveRoom(room: WorkspaceRoom, actorId: string): Promise<WorkspaceRoom> {
-  const store = readStore();
-  const existing = store.rooms.find((item) => item.id === room.id);
-  if (existing) requireLevel(existing, actorId, 'admin', '방 설정 권한이 없습니다.');
-  if (!room.name.trim()) throw new Error('방 이름을 입력하세요.');
-  if (room.columns.some((column) => column.color !== undefined && !isHexColor(column.color))) {
-    throw new Error('컬럼 색상 형식이 올바르지 않습니다.');
-  }
-  if (!room.groups.some((group) => group.level === 'admin')) {
-    throw new Error('방 설정 권한 그룹은 최소 1개 필요합니다.');
-  }
-  if (!room.groups.some((group) => group.level === 'admin' && group.members.length > 0)) {
-    throw new Error('방 설정 권한 그룹에는 구성원이 1명 이상 필요합니다.');
-  }
-  // 저장 후 본인이 방을 관리할 수 없게 되는 설정(스스로 권한 제거, 남의 방 만들기)은 막는다.
-  if (!can(resolveLevel(room, actorId), 'admin')) {
-    throw new Error('본인의 방 설정 권한을 제거할 수 없습니다.');
-  }
-  if (existing) {
-    const keptIds = new Set(room.columns.map((column) => column.id));
-    const removedWithCards = existing.columns.some(
-      (column) =>
-        !keptIds.has(column.id) &&
-        store.posts.some((post) => post.roomId === room.id && post.columnId === column.id),
-    );
-    if (removedWithCards) throw new Error('카드가 있는 컬럼은 삭제할 수 없습니다.');
-  }
-  const saved: WorkspaceRoom = {
-    ...room,
-    name: room.name.trim(),
-    defaultView: room.columns.length === 0 ? 'feed' : room.defaultView,
+export async function listPosts(roomId: string, query: WorkspacePostPageQuery = {}): Promise<WorkspacePostPage> {
+  const params = new URLSearchParams();
+  params.set('size', String(query.size ?? WORKSPACE_POST_PAGE_SIZE));
+  if (query.cursor) params.set('cursor', query.cursor);
+  if (query.columnId) params.set('columnId', query.columnId);
+  const result = await apiGet<{
+    items?: PostApi[];
+    nextCursor?: string | null;
+    totalCount?: number;
+    columnCounts?: Array<{ columnId: Id; totalCount: number }>;
+  }>(`${API}/rooms/${roomId}/posts?${params.toString()}`);
+  return {
+    items: (result.items ?? []).map(toPost),
+    nextCursor: result.nextCursor ?? null,
+    totalCount: result.totalCount ?? 0,
+    columnCounts: (result.columnCounts ?? []).map((item) => ({ columnId: String(item.columnId), totalCount: item.totalCount })),
   };
-  const rooms = existing
-    ? store.rooms.map((item) => (item.id === saved.id ? saved : item))
-    : [...store.rooms, saved];
-  // 컬럼이 없던 방에 처음 컬럼이 생기면, 컬럼 없이 쓴 글이 칸반에서 사라지지 않게 첫 컬럼으로 옮긴다.
-  const gainedColumns = existing !== undefined && existing.columns.length === 0 && saved.columns.length > 0;
-  const posts = gainedColumns
-    ? store.posts.map((post) =>
-        post.roomId === saved.id && post.columnId === null ? { ...post, columnId: saved.columns[0].id } : post,
-      )
-    : store.posts;
-  writeStore({ rooms, posts });
-  return saved;
 }
 
-export async function listPosts(roomId: string): Promise<WorkspacePost[]> {
-  return readStore()
-    .posts.filter((post) => post.roomId === roomId)
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+const UPLOAD_FAILED = '첨부 파일을 올리지 못했습니다.';
+const errorText = (reason: unknown) => (reason instanceof Error && reason.message ? reason.message : UPLOAD_FAILED);
+
+async function uploadFiles(path: string, files: File[]): Promise<WorkspaceAttachment[]> {
+  if (files.length === 0) return [];
+  const formData = new FormData();
+  files.forEach((file) => formData.append('files', file));
+  const result = await apiPostFormData<{ items?: AttachmentApi[] }>(path, formData);
+  return (result.items ?? []).map(toAttachment);
 }
 
-export async function createPost(
-  input: Omit<WorkspacePost, 'id' | 'createdAt' | 'comments'>,
-  actorId: string,
-): Promise<WorkspacePost> {
-  const store = readStore();
-  const room = requireRoom(store, input.roomId);
-  requireLevel(room, actorId, 'write', NO_WRITE);
-  if (!input.title.trim()) throw new Error('제목을 입력하세요.');
-  const columnValid = room.columns.some((column) => column.id === input.columnId);
-  const columnId = room.columns.length === 0 ? null : columnValid ? input.columnId : room.columns[0].id;
-  const post: WorkspacePost = {
-    ...input,
-    title: input.title.trim(),
-    columnId,
-    id: nextId('post'),
-    createdAt: new Date().toISOString(),
-    comments: [],
-  };
-  writeStore({ ...store, posts: [...store.posts, post] });
-  return post;
+// 글·댓글은 먼저 저장되므로 첨부만 실패하면 저장된 사실을 알려 중복 등록을 막는다.
+async function uploadAfterSave(label: string, path: string, files: File[]): Promise<WorkspaceAttachment[]> {
+  try {
+    return await uploadFiles(path, files);
+  } catch (reason) {
+    throw new Error(`${label}은 저장했지만 첨부 파일을 올리지 못했습니다. ${errorText(reason)}`);
+  }
 }
 
-export type PostUpdateInput = Pick<WorkspacePost, 'title' | 'body' | 'columnId' | 'attachments'>;
+export type PostCreateInput = {
+  roomId: string;
+  title: string;
+  body: string;
+  columnId: string | null;
+  files: File[];
+};
 
-/** 작성자 본인만 글을 수정할 수 있다. 댓글·작성자·작성일은 유지한다. */
-export async function updatePost(postId: string, input: PostUpdateInput, actorId: string): Promise<WorkspacePost> {
-  const store = readStore();
-  const post = store.posts.find((item) => item.id === postId);
-  if (!post) throw new Error('글을 찾을 수 없습니다.');
-  if (post.authorId !== actorId) throw new Error('수정 권한이 없습니다.');
-  const room = requireRoom(store, post.roomId);
-  requireLevel(room, actorId, 'write', NO_WRITE);
-  if (!input.title.trim()) throw new Error('제목을 입력하세요.');
-  const columnValid = room.columns.some((column) => column.id === input.columnId);
-  const columnId = room.columns.length === 0 ? null : columnValid ? input.columnId : (post.columnId ?? room.columns[0].id);
-  const updated: WorkspacePost = {
-    ...post,
+export async function createPost(input: PostCreateInput): Promise<WorkspacePost> {
+  const result = await apiPost<{ item: PostApi }>(`${API}/rooms/${input.roomId}/posts`, {
     title: input.title.trim(),
     body: input.body,
-    columnId,
-    attachments: input.attachments,
-  };
-  savePost(store, updated);
-  return updated;
+    columnId: serverId(input.columnId),
+  });
+  const post = toPost(result.item);
+  const uploaded = await uploadAfterSave('글', `${API}/posts/${post.id}/attachments`, input.files);
+  return { ...post, attachments: [...post.attachments, ...uploaded] };
 }
 
-export async function movePost(
-  postId: string,
-  columnId: string | null,
-  actorId: string,
-): Promise<WorkspacePost> {
-  const store = readStore();
-  const post = store.posts.find((item) => item.id === postId);
-  if (!post) throw new Error('글을 찾을 수 없습니다.');
-  const room = requireRoom(store, post.roomId);
-  requireLevel(room, actorId, 'write', NO_WRITE);
-  const valid = columnId === null ? room.columns.length === 0 : room.columns.some((c) => c.id === columnId);
-  if (!valid) throw new Error('이동할 수 없는 컬럼입니다.');
-  const moved = { ...post, columnId };
-  writeStore({ ...store, posts: store.posts.map((item) => (item.id === postId ? moved : item)) });
-  return moved;
-}
-
-const insertComment = (
-  comments: WorkspaceComment[],
-  parentId: string | null,
-  comment: WorkspaceComment,
-): WorkspaceComment[] => {
-  if (parentId === null) return [...comments, comment];
-  return comments.map((current) =>
-    current.id === parentId
-      ? { ...current, replies: [...current.replies, comment] }
-      : { ...current, replies: insertComment(current.replies, parentId, comment) },
-  );
+export type PostUpdateInput = {
+  title: string;
+  body: string;
+  columnId: string | null;
+  files: File[];
+  /** 수정 창에서 지운 기존 첨부의 파일 ID. */
+  removedAttachmentIds: string[];
 };
 
-const mapComment = (
-  comments: WorkspaceComment[],
-  commentId: string,
-  update: (comment: WorkspaceComment) => WorkspaceComment,
-): WorkspaceComment[] =>
-  comments.map((current) =>
-    current.id === commentId
-      ? update(current)
-      : { ...current, replies: mapComment(current.replies, commentId, update) },
-  );
-
-const findComment = (comments: WorkspaceComment[], commentId: string): WorkspaceComment | undefined => {
-  for (const current of comments) {
-    if (current.id === commentId) return current;
-    const nested = findComment(current.replies, commentId);
-    if (nested) return nested;
+/** 작성자 본인만 글을 수정할 수 있다(서버가 판정). 댓글·작성자·작성일은 유지된다. */
+export async function updatePost(postId: string, input: PostUpdateInput): Promise<WorkspacePost> {
+  const result = await apiPut<{ item: PostApi }>(`${API}/posts/${postId}`, {
+    title: input.title.trim(),
+    body: input.body,
+    columnId: serverId(input.columnId),
+  });
+  const post = toPost(result.item);
+  for (const fileId of input.removedAttachmentIds) {
+    await apiDelete(`${API}/posts/${postId}/attachments/${fileId}`);
   }
-  return undefined;
-};
+  const uploaded = await uploadAfterSave('글', `${API}/posts/${postId}/attachments`, input.files);
+  const removed = new Set(input.removedAttachmentIds);
+  return { ...post, attachments: [...post.attachments.filter((item) => !removed.has(item.fileId)), ...uploaded] };
+}
 
-const requirePost = (store: WorkspaceStore, postId: string): WorkspacePost => {
-  const post = store.posts.find((item) => item.id === postId);
-  if (!post) throw new Error('글을 찾을 수 없습니다.');
-  return post;
-};
-
-const savePost = (store: WorkspaceStore, post: WorkspacePost) =>
-  writeStore({ ...store, posts: store.posts.map((item) => (item.id === post.id ? post : item)) });
+export async function movePost(postId: string, columnId: string | null): Promise<WorkspacePost> {
+  const result = await apiPut<{ item: PostApi }>(`${API}/posts/${postId}/column`, { columnId: serverId(columnId) });
+  return toPost(result.item);
+}
 
 export async function addComment(
   postId: string,
   parentCommentId: string | null,
   body: string,
-  actorId: string,
-  attachments: WorkspaceAttachment[] = [],
+  files: File[] = [],
+  mentionedUserIds: number[] = [],
+  mentionAll = false,
 ): Promise<WorkspaceComment> {
-  const store = readStore();
-  const post = requirePost(store, postId);
-  requireLevel(requireRoom(store, post.roomId), actorId, 'write', NO_WRITE);
-  if (!hasCommentContent(body, attachments.length)) throw new Error('댓글 내용을 입력하세요.');
-  const comment: WorkspaceComment = {
-    id: nextId('cm'),
-    authorId: actorId,
+  const result = await apiPost<{ item: CommentApi }>(`${API}/posts/${postId}/comments`, {
+    parentCommentId: serverId(parentCommentId),
     body: body.trim(),
-    createdAt: new Date().toISOString(),
-    replies: [],
-    ...(attachments.length > 0 ? { attachments } : {}),
-  };
-  savePost(store, { ...post, comments: insertComment(post.comments, parentCommentId, comment) });
-  return comment;
+    hasAttachments: files.length > 0,
+    mentionedUserIds,
+    mentionAll,
+  });
+  const comment = toComment(result.item);
+  const uploaded = await uploadAfterSave('댓글', `${API}/posts/${postId}/comments/${comment.id}/attachments`, files);
+  return uploaded.length > 0 ? { ...comment, attachments: [...(comment.attachments ?? []), ...uploaded] } : comment;
 }
 
 export async function updateComment(
   postId: string,
   commentId: string,
   body: string,
-  actorId: string,
-  attachments?: WorkspaceAttachment[],
+  files: File[] = [],
 ): Promise<WorkspaceComment> {
-  const store = readStore();
-  const post = requirePost(store, postId);
-  const target = findComment(post.comments, commentId);
-  if (!target || target.deleted) throw new Error('댓글을 찾을 수 없습니다.');
-  if (target.authorId !== actorId) throw new Error('수정 권한이 없습니다.');
-  requireLevel(requireRoom(store, post.roomId), actorId, 'write', NO_WRITE);
-  const nextAttachments = attachments ?? target.attachments ?? [];
-  if (!hasCommentContent(body, nextAttachments.length)) throw new Error('댓글 내용을 입력하세요.');
-  let updated = target;
-  const comments = mapComment(post.comments, commentId, (current) => {
-    updated = { ...current, body: body.trim(), attachments: nextAttachments };
-    return updated;
+  const result = await apiPut<{ item: CommentApi }>(`${API}/posts/${postId}/comments/${commentId}`, {
+    body: body.trim(),
   });
-  savePost(store, { ...post, comments });
-  return updated;
+  const comment = toComment(result.item);
+  const uploaded = await uploadAfterSave('댓글', `${API}/posts/${postId}/comments/${commentId}/attachments`, files);
+  return uploaded.length > 0 ? { ...comment, attachments: [...(comment.attachments ?? []), ...uploaded] } : comment;
 }
 
-export async function deleteComment(postId: string, commentId: string, actorId: string): Promise<void> {
-  const store = readStore();
-  const post = requirePost(store, postId);
-  const target = findComment(post.comments, commentId);
-  if (!target || target.deleted) throw new Error('댓글을 찾을 수 없습니다.');
-  const room = requireRoom(store, post.roomId);
-  if (target.authorId !== actorId && !can(resolveLevel(room, actorId), 'admin')) {
-    throw new Error('삭제 권한이 없습니다.');
-  }
-  savePost(store, {
-    ...post,
-    comments: mapComment(post.comments, commentId, (current) => ({
-      ...current,
-      body: '',
-      attachments: [],
-      deleted: true,
-    })),
-  });
+export async function deleteComment(postId: string, commentId: string): Promise<void> {
+  await apiDelete(`${API}/posts/${postId}/comments/${commentId}`);
 }
+
+export function downloadAttachment(attachment: WorkspaceAttachment): Promise<void> {
+  return apiDownload(attachment.downloadUrl, attachment.name);
+}
+
+/** 이미지 미리보기용. 내려받기 API는 인증이 필요해 blob으로 받는다. */
+export function fetchAttachmentBlob(attachment: WorkspaceAttachment): Promise<Blob> {
+  return apiGetBlob(attachment.downloadUrl);
+}
+
+const prefsKey = (userId: string, roomId: string) => `s-erp:workspace:${userId}:prefs:${roomId}`;
 
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
@@ -348,4 +359,26 @@ export function savePrefs(userId: string, roomId: string, prefs: WorkspaceViewPr
   } catch {
     // 저장이 막혀도 화면은 계속 동작한다.
   }
+}
+
+/** 방을 읽을 수 있는 멘션 가능 사용자 ID(본인 제외). */
+export type WorkspaceMentionCandidate = { userId: number; name: string; departmentName: string };
+
+/** 멘션 후보가 될 수 있는 사원 목록(사원 선택 목록 API). 방 접근 가능 여부는 listMentionUserIds로 거른다. */
+export async function listMentionCandidates(): Promise<WorkspaceMentionCandidate[]> {
+  const result = await apiGet<{ resultList?: Array<{ userId?: unknown; userNm?: unknown; departmentNm?: unknown }> }>(USER_OPTIONS_API);
+  return (result.resultList ?? []).flatMap((row) => {
+    const userId = Number(row.userId);
+    return Number.isSafeInteger(userId) && userId > 0
+      ? [{ userId, name: String(row.userNm ?? ''), departmentName: String(row.departmentNm ?? '') }]
+      : [];
+  });
+}
+
+export async function listMentionUserIds(roomId: string): Promise<number[]> {
+  const result = await apiGet<{ resultList?: unknown[] }>(`${API}/rooms/${roomId}/mention-users`);
+  return (result.resultList ?? []).flatMap((value) => {
+    const userId = typeof value === 'number' || typeof value === 'string' ? Number(value) : NaN;
+    return Number.isSafeInteger(userId) && userId > 0 ? [userId] : [];
+  });
 }

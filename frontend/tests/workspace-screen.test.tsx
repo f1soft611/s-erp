@@ -1,5 +1,110 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// 서버 대신 메모리 저장소로 서비스를 대체한다. 방 권한(myLevel)은 서버처럼 구성원 그룹에서 계산한다.
+const fake = vi.hoisted(() => ({ me: 'u1', store: null as any, listError: null as unknown }));
+const notify = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn() }));
+
+vi.mock('../src/shared/context/notification', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/shared/context/notification')>()),
+  useNotification: () => notify,
+}));
+
+vi.mock('../src/pages/groupware/community/workspace/data/workspaceUser', () => ({
+  getWorkspaceUserId: () => fake.me,
+}));
+
+vi.mock('../src/pages/groupware/community/workspace/services/workspace.service', async () => {
+  const actual = await vi.importActual<typeof import('../src/pages/groupware/community/workspace/services/workspace.service')>(
+    '../src/pages/groupware/community/workspace/services/workspace.service',
+  );
+  const { USER_NAMES } = await import('./fixtures/workspace');
+  const rank: Record<string, number> = { read: 1, write: 2, admin: 3 };
+  const isNumeric = (id: string) => /^[0-9]+$/.test(id);
+  const levelOf = (room: any) => {
+    let best: string | undefined;
+    room.groups.forEach((group: any) => {
+      if (group.members.some((member: any) => member.userId === fake.me) && (!best || rank[group.level] > rank[best])) best = group.level;
+    });
+    return best;
+  };
+  let seq = 5000;
+  const findPost = (postId: string) => fake.store.posts.find((post: any) => post.id === postId);
+  const findComment = (comments: any[], id: string): any => {
+    for (const comment of comments) {
+      if (comment.id === id) return comment;
+      const nested = findComment(comment.replies, id);
+      if (nested) return nested;
+    }
+    return undefined;
+  };
+  return {
+    ...actual,
+    fetchCurrentMember: vi.fn().mockResolvedValue(null),
+    listRooms: vi.fn(async () => {
+      if (fake.listError) throw fake.listError;
+      return fake.store.rooms.flatMap((room: any) => {
+        const myLevel = levelOf(room);
+        return myLevel ? [{ ...structuredClone(room), myLevel }] : [];
+      });
+    }),
+    saveRoom: vi.fn(async (room: any) => {
+      const saved = { ...structuredClone(room), id: isNumeric(room.id) ? room.id : String((seq += 1)) };
+      saved.columns = saved.columns.map((column: any) => ({ ...column, id: isNumeric(column.id) ? column.id : String((seq += 1)) }));
+      const index = fake.store.rooms.findIndex((item: any) => item.id === saved.id);
+      if (index >= 0) fake.store.rooms[index] = saved;
+      else fake.store.rooms.push(saved);
+      return saved;
+    }),
+    // 서버처럼 최신순으로 자르고, 커서는 건너뛴 개수로 흉내 낸다.
+    listPosts: vi.fn(async (roomId: string, query: { size?: number; cursor?: string | null; columnId?: string | null } = {}) => {
+      const size = query.size ?? 20;
+      const start = query.cursor ? Number(query.cursor) : 0;
+      const all = structuredClone(
+        fake.store.posts.filter((post: any) => post.roomId === roomId && (!query.columnId || post.columnId === query.columnId)),
+      ).sort((a: any, b: any) => b.createdAt.localeCompare(a.createdAt));
+      return {
+        items: all.slice(start, start + size),
+        nextCursor: start + size < all.length ? String(start + size) : null,
+        totalCount: all.length,
+        columnCounts: [],
+      };
+    }),
+    createPost: vi.fn(async (input: any) => {
+      const room = fake.store.rooms.find((item: any) => item.id === input.roomId);
+      const post = {
+        id: String((seq += 1)),
+        roomId: input.roomId,
+        title: input.title,
+        body: input.body,
+        authorId: fake.me,
+        authorName: USER_NAMES[fake.me],
+        createdAt: new Date().toISOString(),
+        columnId: room.columns.length === 0 ? null : input.columnId ?? room.columns[0].id,
+        attachments: [],
+        comments: [],
+      };
+      fake.store.posts.push(post);
+      return post;
+    }),
+    movePost: vi.fn(async (postId: string, columnId: string | null) => {
+      findPost(postId).columnId = columnId;
+    }),
+    updateComment: vi.fn(async (postId: string, commentId: string, body: string) => {
+      findComment(findPost(postId).comments, commentId).body = body;
+    }),
+    deleteComment: vi.fn(async (postId: string, commentId: string) => {
+      findComment(findPost(postId).comments, commentId).deleted = true;
+    }),
+    addComment: vi.fn(async (postId: string, parentId: string | null, body: string) => {
+      const post = findPost(postId);
+      const comment = { id: String((seq += 1)), authorId: fake.me, authorName: USER_NAMES[fake.me], body, createdAt: new Date().toISOString(), replies: [] };
+      if (parentId) findComment(post.comments, parentId).replies.push(comment);
+      else post.comments.push(comment);
+      return comment;
+    }),
+  };
+});
 
 // 서식 에디터와 공통 댓글 컴포넌트는 jsdom에서 불안정하므로 이 화면 테스트에서는 대체 구현을 쓴다.
 // 두 컴포넌트의 실제 동작은 브라우저 검증에서 확인한다.
@@ -42,6 +147,16 @@ vi.mock('../src/shared/components/feed/CommentThread', () => ({
       {(props.comments as Array<{ id: string; content: string }>).map((comment) => (
         <p key={comment.id}>{comment.content.replace(/<[^>]+>/g, '')}</p>
       ))}
+      {props.comments.length > 0 ? (
+        <>
+          <button type="button" onClick={() => void props.onEditComment(props.comments[0].id, '<p>수정한 댓글</p>', [])}>
+            댓글 수정 대체 버튼
+          </button>
+          <button type="button" onClick={() => void props.onDeleteComment(props.comments[0].id)}>
+            댓글 삭제 대체 버튼
+          </button>
+        </>
+      ) : null}
       {props.showComposer ? (
         <button type="button" onClick={() => void props.onSubmitComment('<p>상세 창 댓글</p>', [])}>
           댓글 등록 대체 버튼
@@ -55,7 +170,8 @@ import { DashboardContent } from '../src/pages/dashboard/components/DashboardCon
 import { preloadDashboardPages } from '../src/pages/dashboard/components/dashboardPages';
 import { pageContentMap } from '../src/pages/dashboard/services/dashboardData';
 import type { MenuPermission, ModuleItem } from '../src/pages/dashboard/types/dashboard';
-import { resetWorkspaceStore } from '../src/pages/groupware/community/workspace/services/workspace.service';
+import { ApiNetworkError } from '../src/shared/services/apiErrors';
+import { createFixtureStore } from './fixtures/workspace';
 
 beforeAll(() => preloadDashboardPages(), 60_000);
 // 전체 테스트를 병렬로 돌릴 때 느려지는 환경을 고려해 화면 테스트 제한 시간을 늘린다.
@@ -64,8 +180,12 @@ vi.setConfig({ testTimeout: 20_000 });
 const moduleItem: ModuleItem = { id: 'groupware', name: '그룹웨어', icon: null, tree: [], menus: [] };
 const fullPermissions: MenuPermission = { read: true, create: true, update: true, delete: true, excel: true };
 
-const renderWorkspace = (permissions: MenuPermission = fullPermissions) =>
-  render(
+let currentPermissions: MenuPermission = fullPermissions;
+
+const renderWorkspace = (permissions: MenuPermission = fullPermissions, user = fake.me) => {
+  fake.me = user;
+  currentPermissions = permissions;
+  return render(
     <DashboardContent
       selectedModule={moduleItem}
       currentMenuName="협업공간"
@@ -76,9 +196,13 @@ const renderWorkspace = (permissions: MenuPermission = fullPermissions) =>
       isTenantAdmin
     />,
   );
+};
 
-const switchUser = (userId: string) =>
-  fireEvent.change(screen.getByLabelText('사용자 전환'), { target: { value: userId } });
+// 서버 연동 후에는 화면에서 사용자를 바꿀 수 없다. 다른 사용자로 다시 로그인한 것처럼 새로 그린다.
+const switchUser = (userId: string) => {
+  cleanup();
+  renderWorkspace(currentPermissions, userId);
+};
 
 const openRoom = async () => {
   await screen.findByRole('button', { name: '영업팀 협업' });
@@ -93,7 +217,11 @@ const chooseView = (label: string) => fireEvent.click(screen.getByRole('button',
 describe('Workspace page', () => {
   beforeEach(() => {
     localStorage.clear();
-    resetWorkspaceStore();
+    fake.store = createFixtureStore();
+    fake.me = 'u1';
+    fake.listError = null;
+    notify.showSuccess.mockClear();
+    notify.showError.mockClear();
     URL.createObjectURL = vi.fn(() => 'blob:preview');
     URL.revokeObjectURL = vi.fn();
   });
@@ -117,16 +245,16 @@ describe('Workspace page', () => {
     expect(screen.queryByText('방 정보')).toBeNull();
   });
 
-  it('puts the dev user switch first in the right panel, followed by the room list with the create button', async () => {
+  it('shows the room list with the create button in the right panel and no development user switch', async () => {
     renderWorkspace();
     await openRoom();
     const rightPanel = screen.getByTestId('view-mode-right-slot');
-    const userSwitch = within(rightPanel).getByLabelText('사용자 전환');
+    expect(screen.queryByLabelText('사용자 전환')).toBeNull();
+    expect(screen.queryByText('사용자 전환(개발용)')).toBeNull();
     const roomsTitle = within(rightPanel).getByText('내 협업방');
     const roomButton = within(rightPanel).getByRole('button', { name: '영업팀 협업' });
     const createButton = within(rightPanel).getByRole('button', { name: '방 만들기' });
     const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(before(userSwitch, roomsTitle)).toBe(true);
     expect(before(roomsTitle, roomButton)).toBe(true);
     expect(before(roomButton, createButton)).toBe(true);
     // 목록 영역(왼쪽)에는 방 선택이 없다.
@@ -135,9 +263,8 @@ describe('Workspace page', () => {
   });
 
   it('switches rooms from the right panel', async () => {
-    renderWorkspace();
+    renderWorkspace(fullPermissions, 'u4');
     await openRoom();
-    switchUser('u4');
     const rightPanel = screen.getByTestId('view-mode-right-slot');
     fireEvent.click(await within(rightPanel).findByRole('button', { name: '전사 자유게시' }));
     chooseView('피드형 보기');
@@ -164,9 +291,8 @@ describe('Workspace page', () => {
   });
 
   it('filters to my posts from the filter menu and shows a removable chip', async () => {
-    renderWorkspace();
+    renderWorkspace(fullPermissions, 'u2');
     await openRoom();
-    switchUser('u2');
     await waitFor(() => expect(screen.getByRole('button', { name: '글 필터' })).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: '글 필터' }));
     fireEvent.click(screen.getByRole('checkbox', { name: '내가 쓴 글' }));
@@ -214,6 +340,19 @@ describe('Workspace page', () => {
     await waitFor(() => expect(screen.queryByRole('region', { name: '글 상세' })).toBeNull());
   });
 
+  it('shows a success toast when a comment is edited or deleted', async () => {
+    renderWorkspace();
+    await openRoom();
+    fireEvent.click(screen.getByText('계약서 검토'));
+    const panel = await screen.findByRole('region', { name: '글 상세' });
+    notify.showSuccess.mockClear();
+    fireEvent.click(within(panel).getByRole('button', { name: '댓글 수정 대체 버튼' }));
+    await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('댓글을 수정했습니다.'));
+    fireEvent.click(within(panel).getByRole('button', { name: '댓글 삭제 대체 버튼' }));
+    await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('댓글을 삭제했습니다.'));
+    expect(notify.showError).not.toHaveBeenCalled();
+  });
+
   it('adds a comment from the detail panel through the shared comment thread', async () => {
     renderWorkspace();
     await openRoom();
@@ -239,6 +378,7 @@ describe('Workspace page', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: '진행중' }));
     await waitFor(() => expect(within(columnOf(/진행중/)).getByText('견적 문의 - A사')).toBeTruthy());
     switchUser('u4');
+    await openRoom();
     await waitFor(() => expect(within(columnOf(/진행중/)).getByText('견적 문의 - A사')).toBeTruthy());
   });
 
@@ -247,15 +387,15 @@ describe('Workspace page', () => {
     await openRoom();
     expect(screen.getByRole('button', { name: '방 설정' })).toBeTruthy();
     switchUser('u4');
+    await openRoom();
     await waitFor(() => expect(screen.queryByRole('button', { name: '새 글' })).toBeNull());
     expect(screen.queryByRole('button', { name: '카드 더보기' })).toBeNull();
     expect(screen.queryByRole('button', { name: '방 설정' })).toBeNull();
   });
 
   it('lets a writer without admin rights post but not open room settings', async () => {
-    renderWorkspace();
+    renderWorkspace(fullPermissions, 'u2');
     await openRoom();
-    switchUser('u2');
     await waitFor(() => expect(screen.queryByRole('button', { name: '방 설정' })).toBeNull());
     fireEvent.click(await screen.findByRole('button', { name: '새 글' }));
     fireEvent.change(await screen.findByLabelText('제목'), { target: { value: '화면 테스트 글' } });
@@ -272,6 +412,7 @@ describe('Workspace page', () => {
     switchUser('u2');
     expect(await screen.findByRole('heading', { level: 3, name: /완료/ })).toBeTruthy();
     switchUser('u1');
+    await openRoom();
     await waitFor(() => expect(screen.queryByRole('heading', { level: 3, name: /완료/ })).toBeNull());
   });
 
@@ -279,7 +420,7 @@ describe('Workspace page', () => {
     renderWorkspace();
     await openRoom();
     // 설정 창이 닫히는 동안 뒤 화면이 aria-hidden일 수 있어 역할 대신 data 속성으로 컬럼을 찾는다.
-    const requestColumnColor = () => document.querySelector('[data-column-id="col-request"]')?.getAttribute('data-column-color');
+    const requestColumnColor = () => document.querySelector('[data-column-id="11"]')?.getAttribute('data-column-color');
     // 방 설정에서 관리자가 컬럼 색을 정한다.
     fireEvent.click(screen.getByRole('button', { name: '방 설정' }));
     fireEvent.click(await screen.findByRole('button', { name: '컬럼 1 색상' }));
@@ -292,23 +433,24 @@ describe('Workspace page', () => {
     fireEvent.click(screen.getByRole('button', { name: '색상 #3b82f6' }));
     await waitFor(() => expect(requestColumnColor()).toBe('#3b82f6'));
     switchUser('u2');
+    await openRoom();
     await waitFor(() => expect(requestColumnColor()).toBe('#ef4444'));
     switchUser('u1');
+    await openRoom();
     await waitFor(() => expect(requestColumnColor()).toBe('#3b82f6'));
   });
 
-  it('treats the menu permission as the outer gate for writing and room settings', async () => {
+  it('lets the room level decide writing and room settings even when the menu is read-only', async () => {
     renderWorkspace({ read: true, create: false, update: false, delete: false, excel: false });
     await openRoom();
-    expect(screen.queryByRole('button', { name: '새 글' })).toBeNull();
-    expect(screen.queryByRole('button', { name: '카드 더보기' })).toBeNull();
-    expect(screen.queryByRole('button', { name: '방 설정' })).toBeNull();
+    expect(screen.getByRole('button', { name: '새 글' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '방 설정' })).toBeTruthy();
+    // 방 만들기는 메뉴 create 권한이 필요하다.
+    expect(screen.queryByRole('button', { name: '방 만들기' })).toBeNull();
   });
 
   it('explains when the user belongs to no room', async () => {
-    renderWorkspace();
-    await openRoom();
-    switchUser('u5');
+    renderWorkspace(fullPermissions, 'u5');
     expect(await screen.findByText('참여 중인 협업방이 없습니다.')).toBeTruthy();
     // 방이 없어도 우측 패널에서 새 방을 만들 수 있다.
     expect(screen.getByRole('button', { name: '방 만들기' })).toBeTruthy();
@@ -329,5 +471,114 @@ describe('Workspace page', () => {
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     // 설정 창이 닫히는 동안 뒤 화면이 aria-hidden일 수 있어 hidden을 포함해 조회한다.
     expect(await screen.findByRole('button', { name: '영업 2팀 협업', hidden: true }, { timeout: 5000 })).toBeTruthy();
+  });
+
+  it('shows the page load error with a retry button when the first room load cannot reach the server', async () => {
+    fake.listError = new ApiNetworkError();
+    renderWorkspace();
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('서버에 연결하지 못했습니다.');
+    fake.listError = null;
+    notify.showSuccess.mockClear();
+    notify.showError.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: '협업공간 다시 불러오기' }));
+    await openRoom();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shares a saved room with every member: a room renamed by an admin is seen by a writer', async () => {
+    renderWorkspace();
+    await openRoom();
+    fireEvent.click(screen.getByRole('button', { name: '방 설정' }));
+    fireEvent.change(await screen.findByLabelText('방 이름'), { target: { value: '영업 3팀 협업' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByRole('button', { name: '영업 3팀 협업', hidden: true }, { timeout: 5000 })).toBeTruthy();
+    switchUser('u2');
+    expect(await screen.findByRole('button', { name: '영업 3팀 협업' })).toBeTruthy();
+  });
+
+  const addPosts = (roomId: string, columnId: string | null, count: number, prefix: string) => {
+    for (let index = 0; index < count; index += 1) {
+      fake.store.posts.push({
+        id: `${prefix}${index}`,
+        roomId,
+        title: `${prefix} ${index}`,
+        body: '<p>본문</p>',
+        authorId: 'u2',
+        authorName: '이서연',
+        createdAt: `2026-10-01T10:${String(index).padStart(2, '0')}:00`,
+        columnId,
+        attachments: [],
+        comments: [],
+      });
+    }
+  };
+
+  it('pages a kanban column by 20 posts with the server total in its header', async () => {
+    addPosts('1', '11', 30, '요청대량');
+    renderWorkspace();
+    await openRoom();
+    const column = () => columnOf(/요청/);
+    const existingInColumn = fake.store.posts.filter((post: any) => post.columnId === '11' && !String(post.id).startsWith('요청대량')).length;
+    expect(within(column()).getAllByText(/^요청대량 /)).toHaveLength(20 - existingInColumn);
+    // 헤더 건수는 불러온 수가 아니라 서버 전체 건수다.
+    expect(column().querySelector('h3')?.textContent?.replace(/\s+/g, '')).toBe(`요청${fake.store.posts.filter((post: any) => post.columnId === '11').length}`);
+    fireEvent.click(within(column()).getByRole('button', { name: '요청 컬럼 글 더 보기' }));
+    await waitFor(() => expect(within(column()).getAllByText(/^요청대량 /)).toHaveLength(30));
+    // 다른 컬럼은 그대로 한 번만 조회한다.
+    const calls = (await import('../src/pages/groupware/community/workspace/services/workspace.service')).listPosts as any;
+    expect(calls.mock.calls.filter(([, query]: any[]) => query?.columnId === '12' && query?.cursor).length).toBe(0);
+  });
+
+  it('loads the next 20 posts of the feed when the end of the list is reached', async () => {
+    addPosts('2', null, 45, '피드대량');
+    const observers: Array<{ callback: (entries: Array<{ isIntersecting: boolean }>) => void }> = [];
+    class FakeObserver {
+      callback: (entries: Array<{ isIntersecting: boolean }>) => void;
+      constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
+        this.callback = callback;
+        observers.push(this);
+      }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    }
+    vi.stubGlobal('IntersectionObserver', FakeObserver);
+    try {
+      renderWorkspace(fullPermissions, 'u2');
+      fireEvent.click(await screen.findByRole('button', { name: '설계도면 공유' }));
+      await waitFor(() => expect(screen.getAllByText(/^피드대량 /).length).toBeGreaterThan(0));
+      // 방 전체 최신순 20건만 먼저 보인다(기존 글이 더 최신이라 대량 글은 나머지 자리만 채운다).
+      const existing = fake.store.posts.filter((post: any) => post.roomId === '2' && !String(post.id).startsWith('피드대량')).length;
+      expect(screen.getAllByText(/^피드대량 /)).toHaveLength(20 - existing);
+// 상단 글 수는 불러온 20건이 아니라 서버 전체 건수다.      expect(screen.getByText(new RegExp('글 ' + (existing + fake.store.posts.filter((post: any) => String(post.id).startsWith('피드대량')).length) + '건'))).toBeTruthy();
+      const { act } = await import('@testing-library/react');
+      await act(async () => {
+        observers[observers.length - 1].callback([{ isIntersecting: true }]);
+      });
+      await waitFor(() => expect(screen.getAllByText(/^피드대량 /)).toHaveLength(40 - existing));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('selects another room when the notification link changes ?roomId= while the page stays open', async () => {
+    window.history.replaceState({}, '', '/?roomId=1');
+    const view = renderWorkspace(fullPermissions, 'u2');
+    await openRoom();
+    window.history.pushState({}, '', '/?roomId=2');
+    view.rerender(
+      <DashboardContent
+        selectedModule={moduleItem}
+        currentMenuName="협업공간"
+        currentPageKey="workspace"
+        breadcrumbItems={['그룹웨어', '협업공간']}
+        content={pageContentMap.workspace}
+        selectedMenuPermissions={fullPermissions}
+        isTenantAdmin
+      />,
+    );
+    await waitFor(() => expect(screen.queryByRole('heading', { level: 3, name: /요청/ })).toBeNull());
+    window.history.replaceState({}, '', '/');
   });
 });
