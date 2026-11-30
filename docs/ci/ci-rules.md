@@ -57,6 +57,10 @@
 | ARCH-001 | 출하관리 소스 구조(`sales/shipment/...`) 준수 | ci-rules |
 | LIB-001 | 금지 라이브러리(**목록 현재 비어 있음, 팀 확정 필요**) | ci-rules |
 | JAVA8-001 | Java 9+ API·문법 금지(백엔드, 대표 패턴만) | ci-rules |
+| ARCH-002 | 백엔드 계층 의존 방향(Controller가 Mapper 직접 사용 금지, Service가 Controller import 금지) | ci-rules |
+| SEC-005 | Mapper XML `${}` 문자열 치환 금지(`#{}` 사용) | ci-rules |
+| REPO-001 | 빌드 산출물·비밀 파일 커밋 금지(`node_modules`, `target`, `dist`, `.env` 등). 기존 1건은 기준선에 동결 | ci-rules(git ls-files) |
+| DOC-001 | `docs/result` 하위 폴더·스크린샷 파일 이름에 한글 금지. 기존 13건은 기준선에 동결 | ci-rules(git ls-files) |
 | TS-001 | `any` 금지(`src`) | oxlint |
 | TS-002 | `@ts-ignore` 등 TS 억제 주석 금지(`src`) | oxlint |
 | TS-003 | 타입 오류·미사용 변수/파라미터 | tsc (`frontend-build`) |
@@ -71,6 +75,14 @@
 | SEC-003 | `dangerouslySetInnerHTML`·`eval`·`innerHTML` 등 위험 패턴 | ci-rules |
 | CODE-004 | lint 비활성화 주석에 규칙·사유 필수 | ci-rules |
 | SEC-004 | 의존성 취약점(high 이상) | npm audit |
+| SEC-006 | properties 비밀 값(실값·`${ENV:기본값}`의 하드코딩 기본값) | ci-rules |
+| ARCH-003 | `shared`가 `pages`를 import(역의존) | ci-rules |
+| ARCH-004 | 업무 간 `pages` 직접 import(기존 85개 파일은 기준선에 동결, 신규부터 경고) | ci-rules |
+| API-002 | 화면 컴포넌트·훅이 `apiClient`를 직접 import(services/ 경유 필요) | ci-rules |
+| UI-005 | `pages`에서 `Snackbar`·`CircularProgress` 직접 사용(공통 알림·로딩 사용) | ci-rules |
+| UI-006 | `disableBodyGutters` 사용 파일에 `COMMON_DIALOG_BODY_PADDING` 참조 없음(같은 파일 기준) | ci-rules |
+| BE-001 | 백엔드 `System.out`·`printStackTrace` 사용 | ci-rules |
+| DB-001 | DB 이력 폴더 규칙(양쪽 폴더 동일 파일, YYYYMMDD 폴더, SQL·변경 이력·롤백 세트). 기존 134건은 기준선에 동결 | ci-rules(git ls-files) |
 
 `tests/` 폴더의 `any`·TS 억제 주석은 oxlint warning으로 운영합니다(`src`는 error).
 
@@ -124,7 +136,9 @@ AI 코드 리뷰는 코드를 외부 서비스로 보내는 결정이므로 팀 
 
 1. 규칙 선정 → 2. 검사 구현 + 테스트 → 3. 기존 코드 전체 검사 → 4. 위반·오탐 분석 → 5. Warning 운영 → 6. 안정성 확인 → 7. Blocking 전환.
 - 전환은 `rules.config.json`의 `"<규칙ID>": { "level": "blocking" }` 한 줄로 합니다. 반대로 `"warning"` 또는 `"off"`로 낮출 수도 있습니다.
-- 문서에 이미 명시되고 현재 코드에 위반이 없는 규칙(API-001, UI-001, UI-003, UX-001, ARCH-001, JAVA8-001)은 처음부터 Blocking입니다. 휴리스틱 규칙(SEC-001~003, CODE-004)은 Warning으로 시작합니다.
+- 문서에 이미 명시되고 현재 코드에 위반이 없는 규칙(API-001, UI-001, UI-003, UX-001, ARCH-001, JAVA8-001, ARCH-002, SEC-005)은 처음부터 Blocking입니다. 휴리스틱 규칙(SEC-001~003, SEC-006, CODE-004)과 구조 규칙(ARCH-003, ARCH-004, API-002, UI-005, UI-006, BE-001, DB-001)은 Warning으로 시작했습니다.
+- **기준선(baseline, 기존 위반 동결)**: 기존 위반이 많은 규칙은 `rules.config.json`에 `"<규칙ID>": { "baseline": true }`를 두고 `cd frontend && npm run ci:rules -- --write-baseline`으로 `baseline.json`에 현재 위반 파일을 기록합니다. 기록된 파일의 위반은 무시하고 **신규 파일의 위반만** 보고합니다. 정리되어 더 이상 위반이 아닌 항목은 `EXC-003`(warning)으로 삭제를 안내합니다. 현재 기준선: ARCH-004 85개 파일, DB-001 134개 파일, DOC-001 13개 파일, REPO-001 1개 파일.
+- 기준선은 "문제없음"이 아니라 "기존 부채 동결"입니다. 항목을 줄이는 방향으로만 갱신하고, 새 위반을 숨기려고 다시 생성하지 않습니다(리뷰 대상).
 
 ## 8. CI 실패 시 조치
 
@@ -139,8 +153,10 @@ AI 코드 리뷰는 코드를 외부 서비스로 보내는 결정이므로 팀 
 
 ## 9. 현재 상태(2026-11-30 기준선)
 
-- 검사 규모: 규칙 12개, 파일 1,354개(프론트 `src` + 백엔드 `src/main/java`), 약 5초.
-- Blocking 위반 0건. Warning 5건: CODE-004 3건(사유 없는 `eslint-disable`), SEC-003 2건(`dangerouslySetInnerHTML`, 입력 정제 여부 검토 필요). 이 5건은 임의로 예외 처리하지 않았습니다.
+- 검사 규모: 규칙 24개, 소스 파일 1,416개(프론트 `src`, 백엔드 `src/main/java`·설정·Mapper XML) + git 추적 경로 검사, 약 5초.
+- Blocking 위반 0건(기준선 동결분 제외). Warning 41건: SEC-006 13건, UI-005 11건, UI-006 4건, ARCH-003 4건, API-002 4건, CODE-004 3건, SEC-003 2건. 모두 실제 검토 대상이라 임의로 예외 처리하지 않았습니다.
+- **확인이 필요한 발견(보안)**: SEC-006이 `WEB_PUSH_VAPID_PRIVATE_KEY`의 리터럴 값이 `application-dev.properties`와 `application-prod.properties`에 커밋되어 있음을 탐지했습니다(Web Push 개인키로 추정, 값은 문서·로그에 기록하지 않음). 그 외 `Globals.jwt.secret` 등은 `${ENV:기본값}` 형태로 기본값이 하드코딩되어 있습니다(운영 properties 포함). 키 교체와 git 이력 정리 여부는 보안 담당자 판단이 필요합니다.
+- **정리가 필요한 발견**: REPO-001이 저장소 루트의 `node_modules/.vite/vitest/.../results.json` 커밋을 탐지했습니다(추적 해제 후 `.gitignore` 등록 필요, 현재는 기준선에 동결). DB-001 기준선에는 `docs/database`의 하이픈 날짜 폴더(`2026-08-31` 등), 롤백·변경 이력이 없는 작업 번호, 한쪽 폴더에만 있는 파일이 포함됩니다.
 - 알려진 한계: UI-003은 전역 `confirm()` 단독 호출을 검사하지 않습니다(`useCommonConfirmDialog`의 `confirm`과 이름이 같음). JAVA8-001은 대표 패턴만 검사하며 Java 8 호환성 전체를 보증하지 않습니다. SEC-001~003은 휴리스틱이라 오탐·미탐이 있을 수 있습니다.
 - 추가 한계(독립 리뷰 결과):
   - API-001·UI-003은 같은 이름의 매개변수·변수·import가 파일 어디든 선언되어 있으면 가려진 것으로 보아 검사하지 않습니다(오탐으로 병합이 막히지 않게 하려는 보수적 선택). 그 대신 같은 파일에 같은 이름의 지역 선언이 있으면 실제 전역 호출을 놓칠 수 있습니다.

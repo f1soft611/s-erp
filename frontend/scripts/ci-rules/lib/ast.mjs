@@ -1,4 +1,5 @@
 // 규칙이 공통으로 쓰는 AST 도우미. TypeScript 컴파일러 API(프로젝트에 이미 설치됨)를 사용한다.
+import { posix } from 'node:path';
 import ts from 'typescript';
 import { stripComments } from './stripComments.mjs';
 
@@ -42,6 +43,12 @@ export function moduleReferences(file) {
     }
   });
   return refs;
+}
+
+// 상대 import 를 frontend 기준 경로(`src/...`)로 해석한다. 상대 경로가 아니면 null.
+export function resolveImport(filePath, specifier) {
+  if (!specifier.startsWith('.')) return null;
+  return posix.normalize(posix.join(posix.dirname(filePath), specifier));
 }
 
 // 같은 이름이 파일 안에서 매개변수·변수·함수·import 로 선언되어 있는지(전역 이름을 가리는 경우).

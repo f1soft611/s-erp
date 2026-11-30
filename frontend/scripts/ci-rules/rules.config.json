@@ -1,22 +1,51 @@
 {
   "API-001": {
-    "allowedDirs": ["src/shared/services/"]
+    "allowedDirs": [
+      "src/shared/services/"
+    ]
   },
   "UI-001": {
     "replacements": [
-      { "component": "Dialog", "use": "CommonDialog", "allowedFiles": ["src/shared/components/CommonDialog.tsx"] }
+      {
+        "component": "Dialog",
+        "use": "CommonDialog",
+        "allowedFiles": [
+          "src/shared/components/CommonDialog.tsx"
+        ]
+      }
     ]
   },
   "UI-002": {
     "allowedFiles": [],
     "modules": [
-      { "name": "@mui/x-data-grid", "reason": "공통 Grid(F1Grid) 외 Grid 라이브러리는 사용할 수 없습니다" },
-      { "name": "@mui/x-data-grid-pro", "reason": "공통 Grid(F1Grid) 외 Grid 라이브러리는 사용할 수 없습니다" },
-      { "name": "@mui/x-data-grid-premium", "reason": "공통 Grid(F1Grid) 외 Grid 라이브러리는 사용할 수 없습니다" },
-      { "name": "ag-grid-community", "reason": "공통 Grid(F1Grid) 외 Grid 라이브러리는 사용할 수 없습니다" },
-      { "name": "ag-grid-react", "reason": "공통 Grid(F1Grid) 외 Grid 라이브러리는 사용할 수 없습니다" },
-      { "name": "react-table", "reason": "공통 Grid(F1Grid) 외 Grid 라이브러리는 사용할 수 없습니다" },
-      { "name": "@tanstack/react-table", "reason": "공통 Grid(F1Grid) 외 Grid 라이브러리는 사용할 수 없습니다" }
+      {
+        "name": "@mui/x-data-grid",
+        "reason": "공통 Grid(F1Grid) 외 Grid 라이브러리는 사용할 수 없습니다"
+      },
+      {
+        "name": "@mui/x-data-grid-pro",
+        "reason": "공통 Grid(F1Grid) 외 Grid 라이브러리는 사용할 수 없습니다"
+      },
+      {
+        "name": "@mui/x-data-grid-premium",
+        "reason": "공통 Grid(F1Grid) 외 Grid 라이브러리는 사용할 수 없습니다"
+      },
+      {
+        "name": "ag-grid-community",
+        "reason": "공통 Grid(F1Grid) 외 Grid 라이브러리는 사용할 수 없습니다"
+      },
+      {
+        "name": "ag-grid-react",
+        "reason": "공통 Grid(F1Grid) 외 Grid 라이브러리는 사용할 수 없습니다"
+      },
+      {
+        "name": "react-table",
+        "reason": "공통 Grid(F1Grid) 외 Grid 라이브러리는 사용할 수 없습니다"
+      },
+      {
+        "name": "@tanstack/react-table",
+        "reason": "공통 Grid(F1Grid) 외 Grid 라이브러리는 사용할 수 없습니다"
+      }
     ]
   },
   "LIB-001": {
@@ -25,12 +54,43 @@
   },
   "ARCH-001": {
     "forbiddenPrefixes": [
-      { "prefix": "src/pages/sales/delivery/", "use": "src/pages/sales/shipment/delivery" },
-      { "prefix": "src/pages/sales/deliveryplan/", "use": "src/pages/sales/shipment/deliveryplan" },
-      { "prefix": "src/pages/sales/statement/", "use": "src/pages/sales/shipment/statement" },
-      { "prefix": "backend/src/main/java/egovframework/let/sales/delivery/", "use": "sales/shipment/delivery" },
-      { "prefix": "backend/src/main/java/egovframework/let/sales/deliveryplan/", "use": "sales/shipment/deliveryplan" },
-      { "prefix": "backend/src/main/java/egovframework/let/sales/statement/", "use": "sales/shipment/statement" }
+      {
+        "prefix": "src/pages/sales/delivery/",
+        "use": "src/pages/sales/shipment/delivery"
+      },
+      {
+        "prefix": "src/pages/sales/deliveryplan/",
+        "use": "src/pages/sales/shipment/deliveryplan"
+      },
+      {
+        "prefix": "src/pages/sales/statement/",
+        "use": "src/pages/sales/shipment/statement"
+      },
+      {
+        "prefix": "backend/src/main/java/egovframework/let/sales/delivery/",
+        "use": "sales/shipment/delivery"
+      },
+      {
+        "prefix": "backend/src/main/java/egovframework/let/sales/deliveryplan/",
+        "use": "sales/shipment/deliveryplan"
+      },
+      {
+        "prefix": "backend/src/main/java/egovframework/let/sales/statement/",
+        "use": "sales/shipment/statement"
+      }
     ]
+  },
+  "REPO-001": {
+    "baseline": true,
+    "allowed": []
+  },
+  "DOC-001": {
+    "baseline": true
+  },
+  "DB-001": {
+    "baseline": true
+  },
+  "ARCH-004": {
+    "baseline": true
   }
 }
