@@ -583,9 +583,6 @@
     "frontend/src/shared/components/feed/TiptapCommentThread.tsx",
     "frontend/src/shared/components/rich-text-editor/RichTextEditor.tsx"
   ],
-  "REPO-001": [
-    "node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/results.json"
-  ],
   "UI-004": [
     "frontend/src/pages/dashboard/DashboardPage.tsx",
     "frontend/src/pages/dashboard/components/DashboardContent.tsx",

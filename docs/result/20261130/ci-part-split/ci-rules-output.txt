@@ -129,4 +129,4 @@
     disableBodyGutters 를 쓰면 스크롤 영역에 COMMON_DIALOG_BODY_PADDING(commonDialogLayout.ts)을 적용하세요
     수정: 스크롤 영역에 COMMON_DIALOG_BODY_PADDING(shared/components/commonDialogLayout.ts)을 적용하세요.  (검사: ci-rules(TypeScript AST))
 
-✓ 규칙 28개, 파일 1414개 통과 (경고 42건)
+✓ 규칙 28개, 파일 1433개 통과 (경고 42건)
