@@ -26,6 +26,9 @@
 [WARNING ] ARCH-003 frontend/src/shared/services/authService.ts:1
     shared 가 pages 를 import 합니다(../../pages/auth/types/auth). 공통 코드는 shared 안에 두세요
     수정: 공통으로 쓰는 코드를 shared로 옮기거나 의존 방향을 뒤집으세요.  (검사: ci-rules(TypeScript AST))
+[WARNING ] ARCH-004 frontend/src/pages/groupware/community/workspace/services/workspace.service.ts:10
+    groupware 화면이 dashboard 업무를 직접 import 합니다(../../../../dashboard/services/profileSettings.service). 공통이면 shared 로 승격하세요
+    수정: 여러 업무가 쓰면 shared로 승격하세요. 업무 간 결합이 필요하면 사양에 사유를 남기세요.  (검사: ci-rules(TypeScript AST))
 [WARNING ] CODE-004 frontend/src/pages/groupware/community/workspace/components/RoomSettingsDialog.tsx:53
     lint 비활성화 주석에는 대상 규칙과 ` -- 사유`가 필요합니다
     수정: disable 주석에 규칙 이름과 ` -- 사유`를 추가하세요.  (검사: ci-rules(주석 검사))
@@ -126,4 +129,4 @@
     disableBodyGutters 를 쓰면 스크롤 영역에 COMMON_DIALOG_BODY_PADDING(commonDialogLayout.ts)을 적용하세요
     수정: 스크롤 영역에 COMMON_DIALOG_BODY_PADDING(shared/components/commonDialogLayout.ts)을 적용하세요.  (검사: ci-rules(TypeScript AST))
 
-✓ 규칙 24개, 파일 1416개 통과 (경고 41건)
+✓ 규칙 28개, 파일 1414개 통과 (경고 42건)

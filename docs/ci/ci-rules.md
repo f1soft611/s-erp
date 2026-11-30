@@ -83,6 +83,10 @@
 | UI-006 | `disableBodyGutters` 사용 파일에 `COMMON_DIALOG_BODY_PADDING` 참조 없음(같은 파일 기준) | ci-rules |
 | BE-001 | 백엔드 `System.out`·`printStackTrace` 사용 | ci-rules |
 | DB-001 | DB 이력 폴더 규칙(양쪽 폴더 동일 파일, YYYYMMDD 폴더, SQL·변경 이력·롤백 세트). 기존 134건은 기준선에 동결 | ci-rules(git ls-files) |
+| BE-002 | 컨트롤러가 쓰는 VO의 Swagger `@Schema`(컨트롤러가 참조하지 않는 내부·DB 전용 VO는 제외). 기존 59개 파일은 기준선에 동결 | ci-rules |
+| UI-004 | `src/theme` 밖의 `#hex` 색상 직접 사용(`theme.palette` 토큰 사용). 기존 33개 파일은 기준선에 동결 | ci-rules |
+| QUAL-001 | 소스 파일 1,000줄 초과(프론트 ts/tsx, 백엔드 java). 기존 17개 파일은 기준선에 동결 | ci-rules |
+| DOC-002 | 날짜 문서(작업지시서·계획서·상세사양서) 파일명 `YYYYMMDD_NNN_제목_<유형>.md`, 폴더와 유형·날짜 일치, 한글 3종만 허용. 기존 264개 파일은 기준선에 동결 | ci-rules(git ls-files) |
 
 `tests/` 폴더의 `any`·TS 억제 주석은 oxlint warning으로 운영합니다(`src`는 error).
 
@@ -105,7 +109,6 @@ AI 코드 리뷰는 코드를 외부 서비스로 보내는 결정이므로 팀 
 | --- | --- | --- |
 | CODE-001 | 파일·변수·컴포넌트 명명 규칙 | 팀이 확정한 명명 기준 |
 | CODE-002 | 소스코드 주석 필수 범위 | 팀이 확정한 주석 기준 |
-| UI-004 | 디자인 시스템·토큰 규칙 | 팀이 확정한 토큰 규칙 |
 
 ## 5. 예외 처리 정책
 
@@ -137,7 +140,8 @@ AI 코드 리뷰는 코드를 외부 서비스로 보내는 결정이므로 팀 
 1. 규칙 선정 → 2. 검사 구현 + 테스트 → 3. 기존 코드 전체 검사 → 4. 위반·오탐 분석 → 5. Warning 운영 → 6. 안정성 확인 → 7. Blocking 전환.
 - 전환은 `rules.config.json`의 `"<규칙ID>": { "level": "blocking" }` 한 줄로 합니다. 반대로 `"warning"` 또는 `"off"`로 낮출 수도 있습니다.
 - 문서에 이미 명시되고 현재 코드에 위반이 없는 규칙(API-001, UI-001, UI-003, UX-001, ARCH-001, JAVA8-001, ARCH-002, SEC-005)은 처음부터 Blocking입니다. 휴리스틱 규칙(SEC-001~003, SEC-006, CODE-004)과 구조 규칙(ARCH-003, ARCH-004, API-002, UI-005, UI-006, BE-001, DB-001)은 Warning으로 시작했습니다.
-- **기준선(baseline, 기존 위반 동결)**: 기존 위반이 많은 규칙은 `rules.config.json`에 `"<규칙ID>": { "baseline": true }`를 두고 `cd frontend && npm run ci:rules -- --write-baseline`으로 `baseline.json`에 현재 위반 파일을 기록합니다. 기록된 파일의 위반은 무시하고 **신규 파일의 위반만** 보고합니다. 정리되어 더 이상 위반이 아닌 항목은 `EXC-003`(warning)으로 삭제를 안내합니다. 현재 기준선: ARCH-004 85개 파일, DB-001 134개 파일, DOC-001 13개 파일, REPO-001 1개 파일.
+- **기준선(baseline, 기존 위반 동결)**: 기존 위반이 많은 규칙은 `rules.config.json`에 `"<규칙ID>": { "baseline": true }`를 두고 `cd frontend && npm run ci:rules -- --write-baseline`으로 `baseline.json`에 현재 위반 파일을 기록합니다. 기록된 파일의 위반은 무시하고 **신규 파일의 위반만** 보고합니다. 정리되어 더 이상 위반이 아닌 항목은 `EXC-003`(warning)으로 삭제를 안내합니다. 현재 기준선: ARCH-004 85개 파일, DB-001 134개 파일, DOC-001 13개 파일, REPO-001 1개 파일, BE-002 59개 파일, UI-004 33개 파일, QUAL-001 17개 파일, DOC-002 264개 파일. 한계: QUAL-001은 동결된 파일의 줄 수 증가분을 잡지 않습니다.
+- **팀 확정 기준(2026-11-30)**: BE-002는 컨트롤러가 쓰는 VO만, UI-004는 `src/theme` 밖의 `#hex` 신규 금지(pages·shared 모두), QUAL-001은 1,000줄, DOC-002는 한글 3종만 허용(영문 접미사 불허). 모두 Warning으로 시작하며, 기준 변경은 `rules.config.json`(예: `QUAL-001.maxLines`)과 이 문서·`catalog.json`을 함께 갱신합니다.
 - 기준선은 "문제없음"이 아니라 "기존 부채 동결"입니다. 항목을 줄이는 방향으로만 갱신하고, 새 위반을 숨기려고 다시 생성하지 않습니다(리뷰 대상).
 
 ## 8. CI 실패 시 조치
@@ -153,7 +157,7 @@ AI 코드 리뷰는 코드를 외부 서비스로 보내는 결정이므로 팀 
 
 ## 9. 현재 상태(2026-11-30 기준선)
 
-- 검사 규모: 규칙 24개, 소스 파일 1,416개(프론트 `src`, 백엔드 `src/main/java`·설정·Mapper XML) + git 추적 경로 검사, 약 5초.
+- 검사 규모: 규칙 28개, 소스 파일 약 1,414개(프론트 `src`, 백엔드 `src/main/java`·설정·Mapper XML) + git 추적 경로 검사, 약 5초.
 - Blocking 위반 0건(기준선 동결분 제외). Warning 41건: SEC-006 13건, UI-005 11건, UI-006 4건, ARCH-003 4건, API-002 4건, CODE-004 3건, SEC-003 2건. 모두 실제 검토 대상이라 임의로 예외 처리하지 않았습니다.
 - **확인이 필요한 발견(보안)**: SEC-006이 `WEB_PUSH_VAPID_PRIVATE_KEY`의 리터럴 값이 `application-dev.properties`와 `application-prod.properties`에 커밋되어 있음을 탐지했습니다(Web Push 개인키로 추정, 값은 문서·로그에 기록하지 않음). 그 외 `Globals.jwt.secret` 등은 `${ENV:기본값}` 형태로 기본값이 하드코딩되어 있습니다(운영 properties 포함). 키 교체와 git 이력 정리 여부는 보안 담당자 판단이 필요합니다.
 - **정리가 필요한 발견**: REPO-001이 저장소 루트의 `node_modules/.vite/vitest/.../results.json` 커밋을 탐지했습니다(추적 해제 후 `.gitignore` 등록 필요, 현재는 기준선에 동결). DB-001 기준선에는 `docs/database`의 하이픈 날짜 폴더(`2026-08-31` 등), 롤백·변경 이력이 없는 작업 번호, 한쪽 폴더에만 있는 파일이 포함됩니다.

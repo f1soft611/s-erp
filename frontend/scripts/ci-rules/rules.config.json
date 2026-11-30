@@ -92,5 +92,18 @@
   },
   "ARCH-004": {
     "baseline": true
+  },
+  "BE-002": {
+    "baseline": true
+  },
+  "UI-004": {
+    "baseline": true
+  },
+  "QUAL-001": {
+    "baseline": true,
+    "maxLines": 1000
+  },
+  "DOC-002": {
+    "baseline": true
   }
 }

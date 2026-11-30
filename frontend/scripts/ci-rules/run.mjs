@@ -91,7 +91,13 @@ export function runRules({ files, rules, config, catalog, exceptions, baseline =
   const byId = new Map(catalog.map((c) => [c.id, c]));
   const found = [];
   const offRules = new Set();
-  const ctx = { allPaths: new Set(files.filter((f) => f.pathOnly).map((f) => f.path)) };
+  const ctx = {
+    allPaths: new Set(files.filter((f) => f.pathOnly).map((f) => f.path)),
+    // 컨트롤러 소스(주석·문자열 제외)에 나타난 모든 타입 이름: 컨트롤러가 API 로 노출하는 VO 를 가려내는 데 쓴다.
+    controllerTypes: new Set(
+      files.filter((f) => f.code !== null && f.path.includes('/controller/') && f.path.endsWith('.java')).flatMap((f) => f.code.match(/\b[A-Z][A-Za-z0-9_]*\b/g) ?? []),
+    ),
+  };
   for (const rule of rules) {
     const entry = byId.get(rule.id) ?? {};
     const level = config[rule.id]?.level ?? entry.level ?? 'blocking';
