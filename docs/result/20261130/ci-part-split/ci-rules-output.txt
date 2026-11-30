@@ -53,9 +53,6 @@
 [WARNING ] SEC-003 frontend/src/shared/components/feed/TiptapCommentThread.tsx:710
     dangerouslySetInnerHTML 사용: 입력 정제 여부를 검토하세요
     수정: 사용자 입력이 들어가는 HTML은 정제 후 사용하고, 검토를 마치면 사유와 함께 예외로 등록하세요.  (검사: ci-rules(TypeScript AST))
-[WARNING ] SEC-006 backend/src/main/resources/application.properties:100
-    Globals.jwt.secret 에 비밀 값으로 보이는 문자열이 하드코딩되어 있습니다. 환경변수로 주입하세요
-    수정: 환경변수로만 주입하고 기본값은 두지 마세요.  (검사: ci-rules(패턴 검사))
 [WARNING ] UI-005 frontend/src/pages/co/master/item-partner-prices/components/ItemPartnerPriceImportDialog.tsx:218
     CircularProgress 직접 사용: 공통 로딩 AppLoadingSpinner를 사용하세요
     수정: 공통 알림·로딩을 사용하세요. 작은 인라인 로딩 표시가 필요하면 공통 컴포넌트 확장을 검토하세요.  (검사: ci-rules(TypeScript AST))
@@ -102,4 +99,4 @@
     disableBodyGutters 를 쓰면 스크롤 영역에 COMMON_DIALOG_BODY_PADDING(commonDialogLayout.ts)을 적용하세요
     수정: 스크롤 영역에 COMMON_DIALOG_BODY_PADDING(shared/components/commonDialogLayout.ts)을 적용하세요.  (검사: ci-rules(TypeScript AST))
 
-✓ 규칙 28개, 파일 1433개 통과 (경고 33건)
+✓ 규칙 28개, 파일 1433개 통과 (경고 32건)
