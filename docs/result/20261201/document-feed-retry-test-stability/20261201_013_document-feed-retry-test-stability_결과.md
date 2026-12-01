@@ -20,8 +20,13 @@
 | `document-write-page.part4.test.tsx`, CI 설정 | **20개 통과** |
 | 대상 테스트 파일 lint | exit 0 |
 | 전체 Frontend CI 테스트, CI 설정 | **3,806/3,807 통과**, 별도 구매요청 테스트 1건 실패 |
+| 수정 커밋의 push 및 PR Frontend CI | **양쪽 모두 통과** (`frontend-tests` 포함) |
+| 수정 커밋의 push 및 PR Backend CI | **양쪽 모두 통과** |
+| PR 필수 gate 및 기타 검사 | **통과** |
 
 전체 실행의 잔여 실패는 `tests/purchase-request-confirm.test.tsx`의 `replaces the grid on every request load instead of accumulating rows`에서 `확정번호` 텍스트 요소가 중복되어 발생했다. PR diff의 해당 화면·테스트 변경은 없고, 제공된 PR CI에서 같은 실패가 확인되지 않아 이번 변경에서 수정하지 않았다. 전체 테스트 완료를 전체 통과로 표시하지 않는다.
+
+수정 커밋 `3aa17c6e8a1689ce1493be26bd43df54c9d9a1d5`에 대해 GitHub push 및 PR 실행의 Frontend CI와 Backend CI가 모두 성공했다. 두 Frontend CI의 `frontend-tests`도 각각 통과했으며 `frontend-required`, `backend-required`, Vercel 검사도 성공했다.
 
 테스트 전용 수정으로 브라우저 화면 동작은 바뀌지 않아 신규 스크린샷 대상이 아니다. 백엔드·DB 변경은 없다.
 
