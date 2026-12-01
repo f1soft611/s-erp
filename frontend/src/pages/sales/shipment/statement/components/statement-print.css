@@ -15,11 +15,11 @@
 .statement-print-sign img { position: absolute; right: 1mm; top: 50%; transform: translateY(-50%); width: 14mm; height: 14mm; object-fit: contain; }
 .statement-print-total { border: 2px solid #222; padding: 1mm 4mm; display: flex; justify-content: space-between; font-size: 13px; }
 .statement-print-items { flex: 1; }
-.statement-print-items th:nth-child(1) { width: 10%; }
-.statement-print-items th:nth-child(2) { width: 45%; }
+.statement-print-items th:nth-child(1) { width: 17%; white-space: nowrap; }
+.statement-print-items th:nth-child(2) { width: 38%; }
 .statement-print-items th:nth-child(3) { width: 12%; }
 .statement-print-items th:nth-child(4), .statement-print-items th:nth-child(5), .statement-print-items th:nth-child(6) { width: 11%; }
-.statement-print-items td:first-child { text-align: center; }
+.statement-print-items td:first-child { text-align: center; white-space: nowrap; overflow-wrap: normal; }
 .statement-print-items .number, .statement-print-summary td { text-align: right; }
 .statement-print-summary th, .statement-print-summary td { white-space: nowrap; }
 .statement-print-remark { font-size: 9px; overflow-wrap: anywhere; }
@@ -29,6 +29,7 @@
   body.statement-printing > :not(.statement-print-host) { display: none !important; }
   body.statement-printing > .statement-print-host { display: block; }
   .statement-print-sheet, .statement-print-page { width: 100%; }
+  .statement-print-copy { padding: 0 1mm; }
   .statement-print-page { break-after: page; }
   .statement-print-page:last-child { break-after: auto; }
   .statement-print-copy, .statement-print-items tr { break-inside: avoid; }
