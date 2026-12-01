@@ -87,6 +87,28 @@ describe('company info page', () => {
     expect(await screen.findByText('회사정보를 저장했습니다.')).toBeInTheDocument();
   });
 
+  it('shows the headquarters link notice, applies linked limits and does not send the link name', async () => {
+    apiMocks.apiGet.mockResolvedValue({ item: { ...company, headquartersCustomerName: '에프원소프트' } });
+    renderPage();
+    const companyName = await screen.findByRole('textbox', { name: '회사명' });
+    expect(screen.getByRole('note')).toHaveTextContent('본사 거래처 "에프원소프트"와 연동 중입니다');
+    expect(screen.getByRole('textbox', { name: '우편번호' })).toHaveAttribute('maxlength', '7');
+    expect(screen.getByRole('textbox', { name: '업태' })).toHaveAttribute('maxlength', '100');
+    expect(screen.getByRole('textbox', { name: '주소' })).toHaveAttribute('maxlength', '200');
+    fireEvent.change(companyName, { target: { value: 'Updated Co.' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(apiMocks.apiPut).toHaveBeenCalled());
+    expect(apiMocks.apiPut.mock.calls[0][1]).not.toHaveProperty('headquartersCustomerName');
+  });
+
+  it('keeps the original limits and shows no notice without a headquarters customer', async () => {
+    renderPage();
+    await screen.findByRole('textbox', { name: '회사명' });
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: '우편번호' })).toHaveAttribute('maxlength', '20');
+    expect(screen.getByRole('textbox', { name: '주소' })).toHaveAttribute('maxlength', '500');
+  });
+
   it('does not show a success toast when saving fails', async () => {
     apiMocks.apiPut.mockRejectedValueOnce(new Error('저장 실패'));
     renderPage();

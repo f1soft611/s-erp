@@ -1,4 +1,7 @@
 import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
+import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+
+const DECIMAL_COLUMNS = getDecimalColumnContract('quality.inspection');
 
 /**
  * 검사 그리드 행. maxQty는 이 행에 입력할 수 있는 최대 검사량(검사 대기량)이고
@@ -55,13 +58,13 @@ export function createQualityInspectionColumns({ editable }: ColumnOptions): F1G
     { field: 'materialName', headerName: '품목명', type: 'text', width: 170, ...readOnly },
     { field: 'materialSpec', headerName: '규격', type: 'text', width: 110, ...readOnly },
     { field: 'unit', headerName: '단위', type: 'text', width: 64, align: 'center', ...readOnly },
-    { field: 'arrivalQty', headerName: '가입고량', type: 'decimal', width: 96, align: 'right', ...readOnly },
-    { field: 'otherInspectedQty', headerName: '기검사량', type: 'decimal', width: 96, align: 'right', ...readOnly },
-    { field: 'maxQty', headerName: '검사 대기량', type: 'decimal', width: 104, align: 'right', ...readOnly },
+    { field: 'arrivalQty', headerName: '가입고량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'inspectQty'), width: 96, align: 'right', ...readOnly },
+    { field: 'otherInspectedQty', headerName: '기검사량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'inspectQty'), width: 96, align: 'right', ...readOnly },
+    { field: 'maxQty', headerName: '검사 대기량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'inspectQty'), width: 104, align: 'right', ...readOnly },
     {
       field: 'passQty',
       headerName: '합격량',
-      type: 'decimal',
+      ...decimalColumnOptions(DECIMAL_COLUMNS, 'inspectQty'),
       width: 100,
       align: 'right',
       editable,
@@ -82,7 +85,7 @@ export function createQualityInspectionColumns({ editable }: ColumnOptions): F1G
     {
       field: 'failQty',
       headerName: '불합격량',
-      type: 'decimal',
+      ...decimalColumnOptions(DECIMAL_COLUMNS, 'inspectQty'),
       width: 100,
       align: 'right',
       editable,
@@ -96,8 +99,8 @@ export function createQualityInspectionColumns({ editable }: ColumnOptions): F1G
       },
       onValueChange: (row, value) => patch(row, { failQty: toNullableNumber(value) }),
     },
-    { field: 'inspectQty', headerName: '검사량', type: 'decimal', width: 96, align: 'right', ...readOnly },
-    { field: 'receivedQty', headerName: '입고량', type: 'decimal', width: 90, align: 'right', ...readOnly },
+    { field: 'inspectQty', headerName: '검사량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'inspectQty'), width: 96, align: 'right', ...readOnly },
+    { field: 'receivedQty', headerName: '입고량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'inspectQty'), width: 90, align: 'right', ...readOnly },
     {
       field: 'remark',
       headerName: '비고',

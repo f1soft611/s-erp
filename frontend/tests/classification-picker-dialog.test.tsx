@@ -78,6 +78,18 @@ describe('classification picker', () => {
     expect(confirm()).toBeEnabled();
   });
 
+  it('lets the partner level 1 picker choose a child and returns its parent', async () => {
+    const onSelect = vi.fn();
+    render(<ClassificationPickerDialog open kind="partner" level={1} onClose={vi.fn()} onSelect={onSelect} />);
+    await screen.findByText('Child', { exact: true });
+    select(1);
+    expect(confirm()).toBeEnabled();
+    select(2);
+    expect(confirm()).toBeEnabled();
+    fireEvent.click(confirm());
+    expect(onSelect).toHaveBeenCalledWith({ row: child, path: 'Root > Child', parent: root });
+  });
+
   it('allows a child without a preselected parent and returns the parent', async () => {
     const onSelect = vi.fn();
     render(<ClassificationPickerDialog open kind="partner" level={2} onClose={vi.fn()} onSelect={onSelect} />);

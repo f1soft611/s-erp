@@ -16,6 +16,7 @@ import {
   usePurchaseRequestStatusList,
   usePurchaseRequestStatusSearch,
 } from '../src/pages/materials/request/status/hooks/usePurchaseRequestStatus';
+import { NotificationProvider } from '../src/shared/context/NotificationContext';
 
 const requestDefaultsControl = vi.hoisted(() => ({
   values: { requestDt: { from: '2026-11-01', to: '2026-11-30' } } as
@@ -302,7 +303,7 @@ function renderPage() {
     }],
     { initialEntries: ['/'] },
   );
-  return render(<RouterProvider router={router} />);
+  return render(<NotificationProvider><RouterProvider router={router} /></NotificationProvider>);
 }
 
 function row(): PurchaseRequestStatusRow {

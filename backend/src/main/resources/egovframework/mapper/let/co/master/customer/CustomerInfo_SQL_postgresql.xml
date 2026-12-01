@@ -17,10 +17,19 @@
         <result property="businessKind2" column="business_kind2"/>
         <result property="businessKind1Name" column="business_kind1_name"/>
         <result property="businessKind2Name" column="business_kind2_name"/>
+        <result property="businessKind1SystemCode" column="business_kind1_system_code"/>
+        <result property="custNameEng" column="cust_name_eng"/>
+        <result property="countryCode" column="country_code"/>
         <result property="postCode" column="post_code"/>
         <result property="address" column="address"/>
+        <result property="addressDetail" column="address_detail"/>
+        <result property="addressEng" column="address_eng"/>
         <result property="telephoneNo" column="telephone_no"/>
+        <result property="telephoneNo2" column="telephone_no2"/>
         <result property="facsimileNo" column="facsimile_no"/>
+        <result property="emailAddress" column="email_address"/>
+        <result property="salesManagerUserId" column="sales_manager_user_id"/>
+        <result property="salesManagerUserName" column="sales_manager_user_name"/>
         <result property="custMemo" column="cust_memo"/>
         <result property="useAt" column="use_at"/>
         <result property="createdBy" column="created_by"/>
@@ -40,10 +49,17 @@
         jurid_no,
         business_status_1,
         business_item_1,
+        cust_name_eng,
+        country_code,
         post_code,
         address,
+        address_detail,
+        address_eng,
         telephone_no,
+        telephone_no2,
         facsimile_no,
+        email_address,
+        sales_manager_user_id,
         cust_memo,
         use_at,
         created_by,
@@ -57,7 +73,13 @@
            AND c.partner_cls_id = tb_customer_info.business_kind1) AS business_kind1_name,
         (SELECT c.partner_cls_nm FROM tb_cls_partner c
          WHERE c.tenant_id = tb_customer_info.tenant_id
-           AND c.partner_cls_id = tb_customer_info.business_kind2) AS business_kind2_name
+           AND c.partner_cls_id = tb_customer_info.business_kind2) AS business_kind2_name,
+        (SELECT c.system_code FROM tb_cls_partner c
+         WHERE c.tenant_id = tb_customer_info.tenant_id
+           AND c.partner_cls_id = tb_customer_info.business_kind1) AS business_kind1_system_code,
+        (SELECT u.user_nm FROM tb_user u
+         WHERE u.tenant_id = tb_customer_info.tenant_id
+           AND u.user_id = tb_customer_info.sales_manager_user_id) AS sales_manager_user_name
     </sql>
 
     <select id="selectCustomerList"
@@ -88,10 +110,57 @@
         <if test="businessItem1 != null and businessItem1 != ''">
             AND COALESCE(business_item_1, '') ILIKE '%' || #{businessItem1} || '%'
         </if>
+        <if test="businessKind1 != null">
+            AND business_kind1 = #{businessKind1}
+        </if>
+        <if test="businessKind2 != null">
+            AND business_kind2 = #{businessKind2}
+        </if>
+        <if test="countryCode != null and countryCode != ''">
+            AND country_code = #{countryCode}
+        </if>
+        <if test="salesManagerName != null and salesManagerName != ''">
+            AND EXISTS (
+                SELECT 1 FROM tb_user u
+                WHERE u.tenant_id = tb_customer_info.tenant_id
+                  AND u.user_id = tb_customer_info.sales_manager_user_id
+                  AND u.user_nm ILIKE '%' || #{salesManagerName} || '%'
+            )
+        </if>
         <if test="useAt != null and useAt != ''">
             AND use_at = #{useAt}
         </if>
         ORDER BY customer_code ASC, customer_id ASC
+    </select>
+
+    <select id="selectHeadquartersCustomerName" parameterType="long" resultType="string">
+        SELECT c.customer_name
+        FROM tb_customer_info c
+        JOIN tb_cls_partner p
+          ON p.partner_cls_id = c.business_kind1
+         AND p.tenant_id = c.tenant_id
+        WHERE c.tenant_id = #{tenantId}
+          AND p.system_code = 'HQ'
+        ORDER BY c.customer_id
+        LIMIT 1
+    </select>
+
+    <select id="selectUserIdInTenant" parameterType="map" resultType="long">
+        SELECT user_id
+        FROM tb_user
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+    </select>
+
+    <select id="selectCustomerIdsByKind1" parameterType="map" resultType="long">
+        SELECT customer_id
+        FROM tb_customer_info
+        WHERE tenant_id = #{tenantId}
+          AND business_kind1 = #{businessKind1}
+        <if test="excludeCustomerId != null">
+            AND customer_id != #{excludeCustomerId}
+        </if>
+        ORDER BY customer_id
     </select>
 
     <select id="selectCustomerById" parameterType="map" resultMap="customerInfoMap">
@@ -147,10 +216,17 @@
             business_item_1,
             business_kind1,
             business_kind2,
+            cust_name_eng,
+            country_code,
             post_code,
             address,
+            address_detail,
+            address_eng,
             telephone_no,
+            telephone_no2,
             facsimile_no,
+            email_address,
+            sales_manager_user_id,
             cust_memo,
             use_at,
             created_by,
@@ -167,10 +243,17 @@
             #{businessItem1},
             #{businessKind1,jdbcType=BIGINT},
             #{businessKind2,jdbcType=BIGINT},
+            #{custNameEng},
+            #{countryCode},
             #{postCode},
             #{address},
+            #{addressDetail},
+            #{addressEng},
             #{telephoneNo},
+            #{telephoneNo2},
             #{facsimileNo},
+            #{emailAddress},
+            #{salesManagerUserId,jdbcType=BIGINT},
             #{custMemo},
             #{useAt},
             #{createdBy},
@@ -190,12 +273,36 @@
             business_item_1 = #{businessItem1},
             business_kind1 = #{businessKind1,jdbcType=BIGINT},
             business_kind2 = #{businessKind2,jdbcType=BIGINT},
+            cust_name_eng = #{custNameEng},
+            country_code = #{countryCode},
             post_code = #{postCode},
             address = #{address},
+            address_detail = #{addressDetail},
+            address_eng = #{addressEng},
             telephone_no = #{telephoneNo},
+            telephone_no2 = #{telephoneNo2},
             facsimile_no = #{facsimileNo},
+            email_address = #{emailAddress},
+            sales_manager_user_id = #{salesManagerUserId,jdbcType=BIGINT},
             cust_memo = #{custMemo},
             use_at = #{useAt},
+            updated_by = #{updatedBy},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE customer_id = #{customerId}
+          AND tenant_id = #{tenantId}
+    </update>
+
+    <update id="updateHeadquartersFields" parameterType="map">
+        UPDATE tb_customer_info
+        SET customer_name = #{customerName},
+            business_no = #{businessNo,jdbcType=VARCHAR},
+            president_name = #{presidentName,jdbcType=VARCHAR},
+            business_status_1 = #{businessStatus1,jdbcType=VARCHAR},
+            business_item_1 = #{businessItem1,jdbcType=VARCHAR},
+            post_code = #{postCode,jdbcType=VARCHAR},
+            address = #{address,jdbcType=VARCHAR},
+            telephone_no = #{telephoneNo,jdbcType=VARCHAR},
+            facsimile_no = #{facsimileNo,jdbcType=VARCHAR},
             updated_by = #{updatedBy},
             updated_at = CURRENT_TIMESTAMP
         WHERE customer_id = #{customerId}

@@ -16,4 +16,5 @@ public class ClassificationVO implements Serializable {
     private Long parentId;
     private Integer sortSeq;
     private String useAt;
+    private String systemCode;
 }

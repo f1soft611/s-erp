@@ -34,7 +34,8 @@ function normalize(row: Partial<Record<keyof Classification, unknown>>): Classif
   ) {
     throw new Error('분류 응답을 확인할 수 없습니다.');
   }
-  return { id, name: row.name, level, parentId, sortSeq, useAt: row.useAt };
+  const systemCode = typeof row.systemCode === 'string' && row.systemCode ? row.systemCode : undefined;
+  return { id, name: row.name, level, parentId, sortSeq, useAt: row.useAt, ...(systemCode ? { systemCode } : {}) };
 }
 
 export async function fetchClassifications(kind: ClassificationKind): Promise<Classification[]> {

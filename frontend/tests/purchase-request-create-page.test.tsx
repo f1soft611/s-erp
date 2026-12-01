@@ -11,6 +11,7 @@ import { PurchaseRequestCreatePage } from '../src/pages/materials/request/create
 import type { PurchaseRequestItem } from '../src/pages/materials/request/create/types/purchaseRequest.types';
 import type { MenuPermission } from '../src/pages/dashboard/types/dashboard';
 import { getSystemDate } from '../src/shared/services/systemDateService';
+import { NotificationProvider } from '../src/shared/context/NotificationContext';
 
 // 작성 기준일은 서버 날짜(GET /api/v1/common/system-date)로 채운다. 기본은 2026-11-17이고 테스트가 값을 바꾼다.
 vi.mock('../src/shared/services/systemDateService', async (importOriginal) => ({
@@ -152,7 +153,7 @@ function renderPage(options: RenderOptions = {}) {
     }],
     { initialEntries: ['/'] },
   );
-  return render(<RouterProvider router={router} />);
+  return render(<NotificationProvider><RouterProvider router={router} /></NotificationProvider>);
 }
 
 function loaded(status: string): PurchaseRequestItem {

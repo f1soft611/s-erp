@@ -1,5 +1,5 @@
 import { apiGet, apiPost, apiPut } from '../../../../../shared/services/apiClient';
-import { calculateOrderAmounts, isTaxable } from '../../../order/create/data/purchaseOrderAmounts';
+import { calculateOrderAmounts, isTaxable, type PurchaseAmountRules } from '../../../order/create/data/purchaseOrderAmounts';
 import { DEFAULT_CURRENCY } from '../../../order/create/services/purchaseOrder.service';
 import type { PurchaseOrderTaxType } from '../../../order/create/types/purchaseOrder.types';
 import type { PurchaseArrivalRow } from '../data/purchaseArrivalColumns';
@@ -63,6 +63,7 @@ export function candidateToRow(
   candidate: PurchaseArrivalCandidate,
   taxType: PurchaseOrderTaxType,
   vatIncluded: boolean,
+  amountRules?: PurchaseAmountRules,
 ): PurchaseArrivalRow {
   const unitPrice = candidate.unitPrice == null ? null : Number(candidate.unitPrice);
   const remainQty = Number(candidate.remainQty);
@@ -87,7 +88,7 @@ export function candidateToRow(
     inspectAt: candidate.inspectAt === 'Y',
     receiptNo: '',
     inspectionNo: '',
-    ...calculateOrderAmounts(remainQty, unitPrice, taxType, vatIncluded),
+    ...calculateOrderAmounts(remainQty, unitPrice, taxType, vatIncluded, null, amountRules),
     remark: '',
   };
 }

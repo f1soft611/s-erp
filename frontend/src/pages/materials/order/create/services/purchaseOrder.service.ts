@@ -3,7 +3,7 @@ import {
   fetchCommonCodeGroups,
   fetchCommonCodeItems,
 } from '../../../../co/master/common-code/services/commonCodeManagement.service';
-import { calculateOrderAmounts, isTaxable } from '../data/purchaseOrderAmounts';
+import { calculateOrderAmounts, isTaxable, type PurchaseAmountRules } from '../data/purchaseOrderAmounts';
 import { buildDiffNote, type PurchaseOrderRow } from '../data/purchaseOrderColumns';
 import type {
   PurchaseOrderCandidate,
@@ -177,6 +177,7 @@ export function candidateToRow(
   taxType: PurchaseOrderTaxType,
   vatIncluded: boolean,
   supplierId: number | null,
+  amountRules?: PurchaseAmountRules,
 ): PurchaseOrderRow {
   const unitPrice = candidate.unitPrice == null ? null : Number(candidate.unitPrice);
   const orderQty = Number(candidate.remainQty);
@@ -212,7 +213,7 @@ export function candidateToRow(
     confirmWarehouseId: candidate.warehouseId == null ? '' : String(candidate.warehouseId),
     diffNote: '',
   };
-  const amounts = calculateOrderAmounts(base.orderQty, base.unitPrice, taxType, vatIncluded);
+  const amounts = calculateOrderAmounts(base.orderQty, base.unitPrice, taxType, vatIncluded, null, amountRules);
   const row = { ...base, ...amounts };
   return { ...row, diffNote: buildDiffNote(row, supplierId) };
 }

@@ -3,6 +3,9 @@ import type { F1GridColumn, F1GridOption } from '../../../../../shared/component
 import { PURCHASE_REQUEST_STATUS_OPTIONS } from '../../create/services/purchaseRequest.service';
 import type { PurchaseRequestStatusRow } from '../types/purchaseRequestStatus.types';
 import { F1GridHighlightText } from '../../../../../shared/components/f1-grid';
+import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+
+const DECIMAL_COLUMNS = getDecimalColumnContract('materials.request');
 
 export type PurchaseRequestStatusColumnOptions = {
   onOpenRequest?: (row: PurchaseRequestStatusRow) => void;
@@ -15,7 +18,7 @@ const quantityColumn = (
 ): F1GridColumn<PurchaseRequestStatusRow> => ({
   field,
   headerName,
-  type: 'decimal',
+  ...decimalColumnOptions(DECIMAL_COLUMNS, String(field) === 'confirmQty' ? 'confirmQty' : 'requestQty'),
   width: 100,
   align: 'right',
   editable: false,
@@ -132,7 +135,6 @@ export function createPurchaseRequestStatusColumns({
       field: 'lineNo',
       headerName: '순번',
       type: 'number',
-      decimalPlaces: 0,
       width: 50,
       align: 'center',
       editable: false,

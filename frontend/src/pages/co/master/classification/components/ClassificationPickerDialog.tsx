@@ -47,7 +47,7 @@ function PickerContent({ kind, level, parentId, onSelect, onClose }: Omit<Props,
   const selected = selectedId === undefined ? undefined : byId.get(selectedId);
   const selection = (() => {
     if (!selected || loading || error ||
-      (kind === 'partner' && (selected.level !== level ||
+      (kind === 'partner' && level !== 1 && (selected.level !== level ||
         (level === 2 && parentId != null && selected.parentId !== parentId)))) return null;
     if (selected.level < 1 || selected.level > (kind === 'item' ? 3 : 2)) return null;
     const chain: Classification[] = [];
@@ -62,11 +62,13 @@ function PickerContent({ kind, level, parentId, onSelect, onClose }: Omit<Props,
       parent: chain[chain.length - 2] };
   })();
   const title = kind === 'item' ? '품목분류 선택'
-    : level === 1 ? '거래처 대분류 선택' : '거래처 소분류 선택';
+    : level === 1 ? '거래처 분류1 선택' : '거래처 분류2 선택';
 
   return (
     <CommonDialog open onClose={onClose} title={title}
-      description="분류를 선택한 뒤 선택 버튼을 누르세요. 사용 중인 분류만 선택할 수 있습니다."
+      description={kind === 'partner' && level === 1
+        ? '분류를 선택한 뒤 선택 버튼을 누르세요. 분류2를 고르면 분류1도 함께 적용됩니다. 사용 중인 분류만 선택할 수 있습니다.'
+        : '분류를 선택한 뒤 선택 버튼을 누르세요. 사용 중인 분류만 선택할 수 있습니다.'}
       fullScreenOnMobile bodyMode="fill" paperHeight="min(680px, 90vh)"
       actions={<Stack direction="row" spacing={1}>
         <Button variant="contained" disabled={!selection} onClick={() => {

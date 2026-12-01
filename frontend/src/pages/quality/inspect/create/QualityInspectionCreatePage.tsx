@@ -6,7 +6,10 @@ import PlaylistRemoveIcon from '@mui/icons-material/PlaylistRemove';
 import SaveIcon from '@mui/icons-material/Save';
 import { Alert, Box, Button, Paper, TextField, Typography } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
-import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
+import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
+import { useNotification } from '../../../../shared/context/notification';
+import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
+import { useInitialLoadTracker } from '../../../../shared/hooks/useInitialLoadTracker';
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
@@ -99,8 +102,9 @@ export function QualityInspectionCreatePage({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const {
-    validationMessages, setValidationMessages, notice, setNotice, error, setError, clearMessages,
+    validationMessages, setValidationMessages, error, setError, clearMessages,
   } = usePageMessages();
+  const { showSuccess } = useNotification();
   /** 열린 저장 검사. null이면 신규 등록 */
   const [loaded, setLoaded] = useState<QualityInspectionItem | null>(null);
   const [isLoading, setIsLoading] = useState(qualityInspectionId != null);
@@ -169,19 +173,23 @@ export function QualityInspectionCreatePage({
     if (qualityInspectionId != null) setIsLoading(true);
   }
 
+  const initialLoad = useInitialLoadTracker();
+  const { track: trackLoad, version: loadVersion } = initialLoad;
+
   useEffect(() => {
     if (qualityInspectionId == null) return undefined;
     let active = true;
-    getQualityInspection(qualityInspectionId)
+    trackLoad(getQualityInspection(qualityInspectionId))
       .then((item) => { if (active) applyLoaded(item); })
       .catch((loadError: unknown) => {
         if (active) setError(loadError instanceof Error ? loadError.message : '검사를 불러오지 못했습니다.');
       })
       .finally(() => { if (active) setIsLoading(false); });
     return () => { active = false; };
-  }, [applyLoaded, qualityInspectionId, setError]);
+  }, [applyLoaded, qualityInspectionId, setError, trackLoad, loadVersion]);
 
   const { markTouched: markDateTouched, reload: reloadServerDate } = useServerDateDefault({
+    tracker: initialLoad,
     enabled: qualityInspectionId == null,
     onDate: setInspectionDt,
     onError: setError,
@@ -300,17 +308,17 @@ export function QualityInspectionCreatePage({
       if (loaded) {
         const saved = await updateQualityInspection(loaded.qualityInspectionId, payload);
         applyLoaded(saved);
-        setNotice(`검사를 수정했습니다. 검사번호: ${saved.inspectionNo}`);
+        showSuccess(`검사를 수정했습니다. 검사번호: ${saved.inspectionNo}`);
         onSaved?.(saved);
         return;
       }
       const saved = await createQualityInspection(payload);
       resetToNew();
       refreshWaitingTotal();
-      setNotice(`검사를 등록했습니다. 검사번호: ${saved.inspectionNo}`);
+      showSuccess(`검사를 등록했습니다. 검사번호: ${saved.inspectionNo}`);
       onSaved?.(saved);
     });
-  }, [applyLoaded, clearMessages, confirm, currentRows, editable, inspectionDt, loaded, onSaved, refreshWaitingTotal, remark, resetToNew, runBusy, setNotice, setValidationMessages]);
+  }, [applyLoaded, clearMessages, confirm, currentRows, editable, inspectionDt, loaded, onSaved, refreshWaitingTotal, remark, resetToNew, runBusy, showSuccess, setValidationMessages]);
 
   /** 검사 전체를 취소한다. 취소하면 가입고 행의 잠금과 검사 대기량이 복구된다. */
   const handleCancelInspection = useCallback(async () => {
@@ -321,10 +329,10 @@ export function QualityInspectionCreatePage({
     void runBusy(async () => {
       await cancelQualityInspection(loaded.qualityInspectionId);
       setDirty(false);
-      setNotice(`검사를 취소했습니다. 검사번호: ${loaded.inspectionNo}`);
+      showSuccess(`검사를 취소했습니다. 검사번호: ${loaded.inspectionNo}`);
       onCanceled?.();
     });
-  }, [confirm, editable, loaded, onCanceled, runBusy, setNotice]);
+  }, [confirm, editable, loaded, onCanceled, runBusy, showSuccess]);
 
   const isEditing = loaded !== null;
   const saveDisabled = !editable || (isEditing ? !dirty : !hasRows);
@@ -389,184 +397,187 @@ export function QualityInspectionCreatePage({
           actionGroups={actions}
         />
       )}
-      <Box
-        role="region"
-        aria-label="자재수입검사 등록 내용"
-        aria-busy={busy || isLoading}
-        sx={{
-          display: 'flex',
-          flex: 1,
-          flexDirection: 'column',
-          gap: 2,
-          minHeight: 0,
-          minWidth: 0,
-          overflowX: 'hidden',
-          overflowY: 'auto',
-          px: embedded ? 0 : { xs: 1, sm: 2 },
-          pt: embedded ? 0 : 1,
-          pb: embedded ? 0 : 2,
-        }}
-      >
-        {validationMessages.length > 0 && (
-          <Alert severity="error">
-            <Box component="ul" sx={{ my: 0, pl: 2 }}>
-              {validationMessages.map((message) => <li key={message}>{message}</li>)}
-            </Box>
-          </Alert>
-        )}
-        {notice && <Alert severity="success">{notice}</Alert>}
-        <PageMessageArea message={error} onClose={() => setError('')} severity="error" compact />
-        {!isEditing && !hasRows ? (
-          <Alert severity="info">
-            {waitingTotal === null
-              ? '가입고 불러오기로 검사할 품목을 담으세요. 여러 가입고 품목을 담으면 하나의 검사번호로 묶입니다.'
-              : waitingTotal > 0
-                ? `검사 대기 ${waitingTotal}건이 있습니다. 가입고 불러오기로 검사할 품목을 담으세요. 여러 가입고 품목을 담으면 하나의 검사번호로 묶입니다.`
-                : '검사 대기 중인 가입고 품목이 없습니다.'}
-          </Alert>
-        ) : null}
-        {isEditing && loaded?.useAt !== 'N' ? (
-          <Alert severity="info">
-            검사량은 검사 대기량(가입고량에서 다른 검사를 뺀 수량)을 넘을 수 없습니다. 검사 취소 또는 행 빼기를 하면 해당 가입고 행의 수정·삭제가 다시 가능해집니다.
-          </Alert>
-        ) : null}
-        {isEditing && loaded?.useAt !== 'N' && hasReceived ? (
-          <Alert severity="warning">
-            {`합격분이 입고된 품목이 있습니다(${receivedNos.map((no) => (no === '입고' ? no : `입고 ${no}`)).join(', ')}). 해당 품목은 검사에서 뺄 수 없고 합격량을 입고된 수량보다 줄일 수 없으며 검사 취소도 할 수 없습니다. 먼저 입고를 취소해 주세요. 불합격량·비고는 수정할 수 있습니다.`}
-          </Alert>
-        ) : null}
-        {loaded?.useAt === 'N' ? (
-          <Alert severity="info">취소된 검사입니다. 조회만 할 수 있습니다.</Alert>
-        ) : null}
-        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, minWidth: 0, borderRadius: 1 }}>
-          <Typography variant="subtitle1" sx={{ mb: 2, fontWeight: 700 }}>검사 기본정보</Typography>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: 'minmax(0, 1fr)',
-                sm: 'repeat(2, minmax(0, 1fr))',
-                lg: 'repeat(4, minmax(0, 1fr))',
-              },
-              columnGap: 2,
-              rowGap: 1,
-              '& > .MuiFormControl-root': { m: 0 },
-            }}
-          >
-            <TextField label="검사번호" size="small" value={loaded?.inspectionNo ?? ''} slotProps={readOnlyField} />
-            <FormDateField
-              label="검사일"
-              value={inspectionDt}
-              disabled={!editable}
-              onChange={(value) => { markDateTouched(); setInspectionDt(value); setDirty(true); clearMessages(); }}
-            />
-            <TextField
-              label="검사자"
-              size="small"
-              value={loaded ? (loaded.inspectorName ?? '') : '로그인 사용자'}
-              slotProps={readOnlyField}
-            />
-            <TextField
-              label="비고"
-              size="small"
-              value={remark}
-              onChange={(event) => { setRemark(event.target.value); setDirty(true); clearMessages(); }}
-              disabled={!editable}
-              slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: 500 } }}
-            />
-            <TextField
-              label="검사량 합계"
-              size="small"
-              value={hasRows ? formatQty(totals.inspectQty) : ''}
-              slotProps={qtyField}
-            />
-            <TextField
-              label="합격량 합계"
-              size="small"
-              value={hasRows ? formatQty(totals.passQty) : ''}
-              slotProps={qtyField}
-            />
-            <TextField
-              label="불합격량 합계"
-              size="small"
-              value={hasRows ? formatQty(totals.failQty) : ''}
-              slotProps={qtyField}
-            />
-          </Box>
-        </Paper>
-        <Paper
-          variant="outlined"
+      <PageLoadBoundary error={initialLoad.error} loading={initialLoad.loading} label="수입검사 등록" onRetry={() => { clearMessages(); initialLoad.retry(); }}>
+        <Box
+          role="region"
+          aria-label="자재수입검사 등록 내용"
+          aria-busy={busy || isLoading}
           sx={{
             display: 'flex',
-            flex: '1 0 auto',
+            flex: 1,
             flexDirection: 'column',
-            minHeight: 320,
+            gap: 2,
+            minHeight: 0,
             minWidth: 0,
-            overflow: 'hidden',
-            borderRadius: 1,
+            overflowX: 'hidden',
+            overflowY: 'auto',
+            px: embedded ? 0 : 2,
+            pt: embedded ? 0 : 2,
+            pb: embedded ? 0 : 2,
           }}
         >
-          <Box
+          <PageMessageSlot>
+            {error ? <Alert severity="error" onClose={() => setError('')}>{error}</Alert> : null}
+            {validationMessages.length > 0 ? (
+              <Alert severity="error">
+                <Box component="ul" sx={{ my: 0, pl: 2 }}>
+                  {validationMessages.map((message) => <li key={message}>{message}</li>)}
+                </Box>
+              </Alert>
+            ) : null}
+            {loaded?.useAt === 'N' ? (
+              <Alert severity="info">취소된 검사입니다. 조회만 할 수 있습니다.</Alert>
+            ) : null}
+            {isEditing && loaded?.useAt !== 'N' && hasReceived ? (
+              <Alert severity="warning">
+                {`합격분이 입고된 품목이 있습니다(${receivedNos.map((no) => (no === '입고' ? no : `입고 ${no}`)).join(', ')}). 해당 품목은 검사에서 뺄 수 없고 합격량을 입고된 수량보다 줄일 수 없으며 검사 취소도 할 수 없습니다. 먼저 입고를 취소해 주세요. 불합격량·비고는 수정할 수 있습니다.`}
+              </Alert>
+            ) : null}
+            {isEditing && loaded?.useAt !== 'N' ? (
+              <Alert severity="info">
+                검사량은 검사 대기량(가입고량에서 다른 검사를 뺀 수량)을 넘을 수 없습니다. 검사 취소 또는 행 빼기를 하면 해당 가입고 행의 수정·삭제가 다시 가능해집니다.
+              </Alert>
+            ) : null}
+            {!isEditing && !hasRows ? (
+              <Alert severity="info">
+                {waitingTotal === null
+                  ? '가입고 불러오기로 검사할 품목을 담으세요. 여러 가입고 품목을 담으면 하나의 검사번호로 묶입니다.'
+                  : waitingTotal > 0
+                    ? `검사 대기 ${waitingTotal}건이 있습니다. 가입고 불러오기로 검사할 품목을 담으세요. 여러 가입고 품목을 담으면 하나의 검사번호로 묶입니다.`
+                    : '검사 대기 중인 가입고 품목이 없습니다.'}
+              </Alert>
+            ) : null}
+          </PageMessageSlot>
+          <Paper variant="outlined" sx={{ p: 2, minWidth: 0, borderRadius: 1 }}>
+            <Typography variant="subtitle1" sx={{ mb: 2, fontWeight: 700 }}>검사 기본정보</Typography>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: 'minmax(0, 1fr)',
+                  sm: 'repeat(2, minmax(0, 1fr))',
+                  lg: 'repeat(4, minmax(0, 1fr))',
+                },
+                columnGap: 2,
+                rowGap: 1,
+                '& > .MuiFormControl-root': { m: 0 },
+              }}
+            >
+              <TextField label="검사번호" size="small" value={loaded?.inspectionNo ?? ''} slotProps={readOnlyField} />
+              <FormDateField
+                label="검사일"
+                value={inspectionDt}
+                disabled={!editable}
+                onChange={(value) => { markDateTouched(); setInspectionDt(value); setDirty(true); clearMessages(); }}
+              />
+              <TextField
+                label="검사자"
+                size="small"
+                value={loaded ? (loaded.inspectorName ?? '') : '로그인 사용자'}
+                slotProps={readOnlyField}
+              />
+              <TextField
+                label="비고"
+                size="small"
+                value={remark}
+                onChange={(event) => { setRemark(event.target.value); setDirty(true); clearMessages(); }}
+                disabled={!editable}
+                slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: 500 } }}
+              />
+              <TextField
+                label="검사량 합계"
+                size="small"
+                value={hasRows ? formatQty(totals.inspectQty) : ''}
+                slotProps={qtyField}
+              />
+              <TextField
+                label="합격량 합계"
+                size="small"
+                value={hasRows ? formatQty(totals.passQty) : ''}
+                slotProps={qtyField}
+              />
+              <TextField
+                label="불합격량 합계"
+                size="small"
+                value={hasRows ? formatQty(totals.failQty) : ''}
+                slotProps={qtyField}
+              />
+            </Box>
+          </Paper>
+          <Paper
+            variant="outlined"
             sx={{
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 1,
-              p: { xs: 1.5, sm: 2 },
-              pb: 1,
+              flex: '1 0 auto',
+              flexDirection: 'column',
+              minHeight: 320,
+              minWidth: 0,
+              overflow: 'hidden',
+              borderRadius: 1,
             }}
           >
-            <Box>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>검사 상세</Typography>
-              <Typography variant="caption" color="text.secondary">
-                {isEditing
-                  ? (editable
-                    ? '합격량·불합격량·비고를 고치거나 잘못 담긴 행을 체크해 뺀 뒤 저장하세요. 모든 행을 빼려면 검사 취소를 쓰세요.'
-                    : '검사 품목 내역입니다.')
-                  : (hasRows
-                    ? '합격량은 검사 대기량(전량 합격)으로 채워져 있습니다. 불합격이 있으면 수량을 고쳐 입력하세요.'
-                    : '검사할 품목이 없습니다.')}
-              </Typography>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 1,
+                p: 2,
+                pb: 1,
+              }}
+            >
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>검사 상세</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {isEditing
+                    ? (editable
+                      ? '합격량·불합격량·비고를 고치거나 잘못 담긴 행을 체크해 뺀 뒤 저장하세요. 모든 행을 빼려면 검사 취소를 쓰세요.'
+                      : '검사 품목 내역입니다.')
+                    : (hasRows
+                      ? '합격량은 검사 대기량(전량 합격)으로 채워져 있습니다. 불합격이 있으면 수량을 고쳐 입력하세요.'
+                      : '검사할 품목이 없습니다.')}
+                </Typography>
+              </Box>
+              {editable && hasRows ? (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="inherit"
+                  startIcon={<PlaylistRemoveIcon fontSize="small" />}
+                  disabled={selectedRowIds.length === 0}
+                  onClick={removeSelectedRows}
+                >
+                  선택 행 빼기
+                </Button>
+              ) : null}
             </Box>
-            {editable && hasRows ? (
-              <Button
-                size="small"
-                variant="outlined"
-                color="inherit"
-                startIcon={<PlaylistRemoveIcon fontSize="small" />}
-                disabled={selectedRowIds.length === 0}
-                onClick={removeSelectedRows}
-              >
-                선택 행 빼기
-              </Button>
-            ) : null}
-          </Box>
-          <Box sx={{ flex: '1 0 260px', minHeight: 260, minWidth: 0, overflow: 'hidden', px: 1, pb: 1 }}>
-            <F1Grid
-              key={gridKey}
-              ref={gridRef}
-              ariaLabel="검사 상세 목록"
-              storageKey={qualityInspectionId == null
-                ? 'quality-quality-inspection-create-grid-v1'
-                : 'quality-quality-inspection-detail-grid-v1'}
-              rows={baselineRows}
-              columns={columns}
-              rowKey="rowId"
-              onChangesChange={handleChangesChange}
-              onSelectionChange={setSelectedRowIds}
-              showCheckbox={editable && hasRows}
-              multiSelect
-              height="100%"
-              minHeight={260}
-              allowAddRowInContextMenu={false}
-              allowDuplicateRowInContextMenu={false}
-              allowDeleteRowInContextMenu={false}
-              canExportExcel={false}
-            />
-          </Box>
-        </Paper>
-      </Box>
+            <Box sx={{ flex: '1 0 260px', minHeight: 260, minWidth: 0, overflow: 'hidden', px: 2, pb: 1 }}>
+              <F1Grid
+                key={gridKey}
+                ref={gridRef}
+                ariaLabel="검사 상세 목록"
+                storageKey={qualityInspectionId == null
+                  ? 'quality-quality-inspection-create-grid-v1'
+                  : 'quality-quality-inspection-detail-grid-v1'}
+                rows={baselineRows}
+                columns={columns}
+                rowKey="rowId"
+                onChangesChange={handleChangesChange}
+                onSelectionChange={setSelectedRowIds}
+                showCheckbox={editable && hasRows}
+                multiSelect
+                height="100%"
+                minHeight={260}
+                allowAddRowInContextMenu={false}
+                allowDuplicateRowInContextMenu={false}
+                allowDeleteRowInContextMenu={false}
+                canExportExcel={false}
+              />
+            </Box>
+          </Paper>
+        </Box>
+      </PageLoadBoundary>
       <QualityInspectionArrivalPicker
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}

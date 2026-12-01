@@ -55,16 +55,53 @@
   },
   "co.commonCode": {
     "sortOrder": { "type": "number" }
-    },
+  },
   "co.workStandard": {
     "inputQty": { "type": "decimal" },
     "ratio": { "type": "decimal" },
     "perPlateG": { "type": "decimal" }
-    },
+  },
   "groupware.archivePost": {
     "attachmentCount": { "type": "number" }
-    },
+  },
   "groupware.file": {
     "fileSize": { "type": "decimal" }
+  },
+  "materials.request": {
+    "requestQty": { "type": "number" },
+    "confirmQty": { "type": "number" },
+    "unitPrice": { "type": "decimal" },
+    "amount": { "type": "currency" }
+  },
+  "materials.order": {
+    "orderQty": { "type": "number" },
+    "unitPrice": { "type": "decimal" },
+    "supplyAmt": { "type": "currency" },
+    "vatAmt": { "type": "currency" },
+    "totalAmt": { "type": "currency" }
+  },
+  "materials.arrival": {
+    "arrivalQty": { "type": "number" },
+    "unitPrice": { "type": "decimal" },
+    "supplyAmt": { "type": "currency" },
+    "vatAmt": { "type": "currency" },
+    "totalAmt": { "type": "currency" }
+  },
+  "materials.receipt": {
+    "receiptQty": { "type": "number" },
+    "unitPrice": { "type": "decimal" },
+    "supplyAmt": { "type": "currency" },
+    "vatAmt": { "type": "currency" },
+    "totalAmt": { "type": "currency" }
+  },
+  "materials.outbound": {
+    "requestQty": { "type": "number" },
+    "outboundQty": { "type": "number" }
+  },
+  "quality.inspection": {
+    "inspectQty": { "type": "number" }
+  },
+  "quality.inspectionStatus": {
+    "passRate": { "type": "decimal" }
   }
 }
