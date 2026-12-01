@@ -572,6 +572,55 @@ describe('sales order status page', () => {
     expect(screen.queryByRole('menuitem', { name: '수정' })).not.toBeInTheDocument();
   });
 
+  it('offers 이력보기 in the 더보기 menu for any order, and opens the document change history', async () => {
+    const historyPath = '/api/v1/system/history/change/documents/SALES_ORDER/300?page=1&size=20';
+    const defaultGet = apiGetMock.getMockImplementation()!;
+    apiGetMock.mockImplementation((path: string) => path === historyPath
+      ? Promise.resolve({
+        resultList: [{
+          changeHistoryId: 7, moduleCd: 'SALES', docType: 'SALES_ORDER', docTypeNm: '수주', docId: 300,
+          docNo: 'SO-20261027-0001', actionCd: 'UPDATE', changedBy: 'user02', changedByNm: '김변경',
+          changedAt: '2026-10-28T09:00:00', beforeSnapshot: { remark: '긴급' }, afterSnapshot: { remark: '일반' },
+        }],
+        resultCnt: 1,
+      })
+      : defaultGet(path));
+    renderStatusPage();
+    const panel = await openOrderDetailPanel();
+    await within(panel).findByText('홍길동');
+
+    fireEvent.click(within(panel).getByRole('button', { name: '수주 더보기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '이력보기' }));
+
+    const dialog = await screen.findByRole('dialog', { name: '변경 이력' });
+    expect(within(dialog).getByText('수주번호: SO-20261027-0001')).toBeInTheDocument();
+    expect(await within(dialog).findByText('김변경 (user02)')).toBeInTheDocument();
+    expect(apiGetMock).toHaveBeenCalledWith(historyPath);
+
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '변경 이력' })).not.toBeInTheDocument());
+    // 이력 대화상자만 닫히고 수주 상세 패널은 유지된다.
+    expect(screen.getByRole('region', { name: '수주 상세' })).toBeInTheDocument();
+  });
+
+  it('shows the server error inside the 이력 dialog when the user lacks permission', async () => {
+    const defaultGet = apiGetMock.getMockImplementation()!;
+    apiGetMock.mockImplementation((path: string) => path.startsWith('/api/v1/system/history/change/')
+      ? Promise.reject(new Error('접근 권한이 없습니다.'))
+      : defaultGet(path));
+    renderStatusPage();
+    const panel = await openOrderDetailPanel();
+    await within(panel).findByText('홍길동');
+
+    fireEvent.click(within(panel).getByRole('button', { name: '수주 더보기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '이력보기' }));
+
+    const dialog = await screen.findByRole('dialog', { name: '변경 이력' });
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('접근 권한이 없습니다.');
+    // 대화상자가 열려 있는 동안 뒤쪽 패널은 aria-hidden 이므로 숨김 요소까지 포함해 유지 여부를 확인한다.
+    expect(screen.getByRole('region', { name: '수주 상세', hidden: true })).toBeInTheDocument();
+  });
+
   it('opens the 수주등록 screen read-only from 자세히보기', async () => {
     renderStatusPage();
     const panel = await openOrderDetailPanel();
