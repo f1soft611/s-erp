@@ -1,13 +1,16 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HistoryPage } from '../src/pages/settings/system/history/HistoryPage';
-import { formatOccurredAt } from '../src/pages/settings/system/history/data/accessHistoryFormat';
+import { formatBrowserInfo, formatOccurredAt } from '../src/pages/settings/system/history/data/accessHistoryFormat';
 import { getAccessHistory } from '../src/pages/settings/system/history/services/accessHistory.service';
 import type { AccessLogRow } from '../src/pages/settings/system/history/types/accessHistory.types';
 import { ApiNetworkError } from '../src/shared/services/apiErrors';
 
 vi.mock('../src/pages/settings/system/history/services/accessHistory.service', () => ({
   getAccessHistory: vi.fn(),
+}));
+vi.mock('../src/pages/settings/system/history/services/mailHistory.service', () => ({
+  getMailHistory: vi.fn().mockResolvedValue({ items: [], total: 0 }),
 }));
 
 const base: AccessLogRow = {
@@ -39,22 +42,35 @@ describe('이력관리 접속 이력', () => {
     mockedGet.mockResolvedValue({ items: rows, total: rows.length });
   });
 
-  it('disabledTabsDoNothing: 준비 중 탭을 눌러도 접속 이력이 유지된다', async () => {
+  it('알 수 없거나 비어 있는 User-Agent는 친화적인 대체 라벨을 표시한다', () => {
+    expect(formatBrowserInfo('unknown-agent')).toBe('기타 브라우저 · 운영체제 확인 불가');
+    expect(formatBrowserInfo(null)).toBe('기타 브라우저 · 운영체제 확인 불가');
+  });
+
+  it('메일 발송 이력 탭을 활성화한다', async () => {
     await renderPage();
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['접속 이력', '업무 변경 이력', '메일 발송 이력 (준비 중)']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['접속 이력', '업무 변경 이력', '메일 발송 이력']);
     expect(tabs[1]).toBeEnabled();
-    expect(tabs[2]).toBeDisabled();
-    fireEvent.click(tabs[2]);
+    expect(tabs[2]).toBeEnabled();
     expect(screen.getByRole('tab', { name: '접속 이력' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('홍길동 (hong.gd)')).toBeInTheDocument();
     expect(mockedGet).toHaveBeenCalledTimes(1);
+    fireEvent.click(tabs[2]);
+    expect(await screen.findByRole('textbox', { name: '메일 발송 이력 검색' })).toBeInTheDocument();
   });
 
-  it('최초 조회는 오늘 포함 최근 7일, 1페이지, 20건 단위로 요청한다', async () => {
+  it('최초 조회는 최근 7일 사용자별 최신 이력만 요청하고 페이징 파라미터가 없다', async () => {
     await renderPage();
     const query = mockedGet.mock.calls[0][0];
-    expect(query).toMatchObject({ page: 1, size: 20 });
+    expect(query).toMatchObject({ recentOnly: true });
+    expect(query).not.toHaveProperty('page');
+    expect(query).not.toHaveProperty('size');
+    expect(screen.queryByRole('switch', { name: '최근 이력만 보기' })).not.toBeInTheDocument();
+    openDetail();
+    expect(within(screen.getByRole('dialog', { name: '상세 검색' }))
+      .getByRole('switch', { name: '최근 이력만 보기' })).toBeChecked();
+    expect(screen.queryByRole('navigation', { name: '접속 이력 페이지' })).not.toBeInTheDocument();
     const days = (Date.parse(`${query.to}T00:00:00`) - Date.parse(`${query.from}T00:00:00`)) / 86_400_000;
     expect(days).toBe(6);
     expect(query.eventCd).toBeUndefined();
@@ -88,8 +104,42 @@ describe('이력관리 접속 이력', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '조회' }));
     await waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(2));
     expect(mockedGet).toHaveBeenLastCalledWith({
-      from: '2026-11-20', to: '2026-11-25', eventCd: 'LOGIN_FAIL', keyword: '홍', page: 1, size: 20,
+      from: '2026-11-20', to: '2026-11-25', eventCd: 'LOGIN_FAIL', keyword: '홍', recentOnly: true,
     });
+  });
+
+  it('최근 이력 Switch는 상세검색에만 있고 OFF 조회·조건 배지·초기화를 지원한다', async () => {
+    await renderPage();
+
+    expect(screen.queryByRole('switch', { name: '최근 이력만 보기' })).not.toBeInTheDocument();
+    openDetail();
+    const dialog = screen.getByRole('dialog', { name: '상세 검색' });
+    const recentOnlySwitch = within(dialog).getByRole('switch', { name: '최근 이력만 보기' });
+    expect(recentOnlySwitch).toBeChecked();
+    fireEvent.click(recentOnlySwitch);
+    fireEvent.click(within(dialog).getByRole('button', { name: '조회' }));
+    await waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(2));
+    expect(mockedGet).toHaveBeenLastCalledWith(expect.objectContaining({ recentOnly: false }));
+    expect(screen.getByRole('button', { name: '상세 검색 열기' }))
+      .toHaveAttribute('aria-description', '적용된 상세 검색 조건 2개');
+
+    openDetail();
+    const reopenedDialog = screen.getByRole('dialog', { name: '상세 검색' });
+    expect(within(reopenedDialog).getByRole('switch', { name: '최근 이력만 보기' })).not.toBeChecked();
+    fireEvent.click(within(reopenedDialog).getByRole('button', { name: '초기화' }));
+    expect(within(reopenedDialog).getByRole('switch', { name: '최근 이력만 보기' })).toBeChecked();
+    expect(screen.getByRole('button', { name: '상세 검색 닫기' }))
+      .toHaveAttribute('aria-description', '적용된 상세 검색 조건 1개');
+    await waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(3));
+    expect(mockedGet).toHaveBeenLastCalledWith(expect.objectContaining({ recentOnly: true }));
+  });
+
+  it('브라우저와 운영체제 이름은 간결하게 표시하고 원본 User-Agent는 툴팁으로 제공한다', async () => {
+    const userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36';
+    mockedGet.mockResolvedValueOnce({ items: [{ ...base, userAgent }], total: 1 });
+    await renderPage();
+    fireEvent.mouseOver(screen.getByText('Chrome · Windows'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(userAgent);
   });
 
   it('tenantOnlyOwn: 일반 사용자에게 테넌트 입력·컬럼이 없다', async () => {
@@ -181,7 +231,7 @@ describe('이력관리 접속 이력', () => {
     fireEvent.click(screen.getByRole('button', { name: '검색 닫기' }));
     fireEvent.click(screen.getByRole('button', { name: '조회' }));
     await waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(2));
-    expect(mockedGet).toHaveBeenLastCalledWith(expect.objectContaining({ from: '2026-11-20', to: '2026-11-25', page: 1 }));
+    expect(mockedGet).toHaveBeenLastCalledWith(expect.objectContaining({ from: '2026-11-20', to: '2026-11-25', recentOnly: true }));
     fireEvent.keyDown(keywordBox(), { key: 'Enter' });
     await waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(3));
     expect(mockedGet).toHaveBeenLastCalledWith(expect.objectContaining({ from: '2026-11-20', to: '2026-11-25' }));
@@ -198,24 +248,11 @@ describe('이력관리 접속 이력', () => {
     expect(screen.getAllByText(/yyyy-MM-dd 형식의 올바른 날짜/)).toHaveLength(1);
   });
 
-  it('paging: 2페이지는 같은 조건에 page만 바꿔 요청하고 새 검색은 1페이지로 돌아간다', async () => {
+  it('접속 이력은 조회 결과가 많아도 페이지 이동 없이 받은 행을 표시한다', async () => {
     mockedGet.mockResolvedValue({ items: rows, total: 45 });
     await renderPage();
-    const nav = screen.getByRole('navigation', { name: '접속 이력 페이지' });
-    expect(within(nav).getAllByRole('button', { name: /page [0-9]/ })).toHaveLength(3);
-    fireEvent.change(keywordBox(), { target: { value: '홍' } });
-    fireEvent.keyDown(keywordBox(), { key: 'Enter' });
-    await waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(2));
-    const filters = { ...mockedGet.mock.calls[1][0] };
-    expect(filters).toMatchObject({ keyword: '홍', page: 1, size: 20 });
-    fireEvent.click(within(screen.getByRole('navigation', { name: '접속 이력 페이지' })).getByRole('button', { name: 'Go to page 2' }));
-    await waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(3));
-    expect(mockedGet).toHaveBeenLastCalledWith({ ...filters, page: 2 });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'page 2' })).toHaveAttribute('aria-current'));
-    fireEvent.keyDown(keywordBox(), { key: 'Enter' });
-    await waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(4));
-    expect(mockedGet).toHaveBeenLastCalledWith({ ...filters, page: 1 });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'page 1' })).toHaveAttribute('aria-current'));
+    expect(screen.queryByRole('navigation', { name: '접속 이력 페이지' })).not.toBeInTheDocument();
+    expect(screen.getByText('박메뉴 (park.m)')).toBeInTheDocument();
   });
 
   it('늦게 도착한 이전 요청의 응답은 무시한다', async () => {
@@ -241,7 +278,7 @@ describe('이력관리 접속 이력', () => {
     mockedGet.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
     fireEvent.click(screen.getByRole('button', { name: '조회' }));
     expect(mockedGet).toHaveBeenCalledTimes(2);
-    expect(mockedGet).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: '홍', page: 1, size: 20 }));
+    expect(mockedGet).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: '홍', recentOnly: true }));
     await waitFor(() => expect(screen.getByRole('button', { name: '조회' })).toBeDisabled());
     resolve({ items: rows, total: rows.length });
     await waitFor(() => expect(screen.getByRole('button', { name: '조회' })).toBeEnabled());

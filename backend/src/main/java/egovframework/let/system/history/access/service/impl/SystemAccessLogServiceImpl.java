@@ -1,8 +1,8 @@
 package egovframework.let.system.history.access.service.impl;
 
 import java.time.ZoneId;
-import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 
 import javax.annotation.Resource;
 
@@ -29,8 +29,6 @@ public class SystemAccessLogServiceImpl implements SystemAccessLogService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SystemAccessLogServiceImpl.class);
 
-    private static final int DEFAULT_SIZE = 20;
-    private static final int MAX_SIZE = 100;
     private static final int MAX_MENU_URL_LENGTH = 300;
 
     @Resource(name = "systemAccessLogDAO")
@@ -95,7 +93,7 @@ public class SystemAccessLogServiceImpl implements SystemAccessLogService {
     }
 
     @Override
-    public AccessLogPage search(SystemAccessLogSearchVO search) throws Exception {
+    public List<SystemAccessLogRowVO> search(SystemAccessLogSearchVO search) throws Exception {
         if (search.getTenantId() == null) {
             throw new IllegalArgumentException("tenantId is required");
         }
@@ -106,20 +104,12 @@ public class SystemAccessLogServiceImpl implements SystemAccessLogService {
         query.setTo(search.getTo());
         query.setEventCd(search.getEventCd());
         query.setKeyword(search.getKeyword());
-        query.setPage(search.getPage() < 1 ? 1 : search.getPage());
-        query.setSize(search.getSize() < 1 ? DEFAULT_SIZE : Math.min(search.getSize(), MAX_SIZE));
+        query.setRecentOnly(search.isRecentOnly());
         query.setFromAt(Date.from(search.getFrom().atStartOfDay(zone).toInstant()));
         // 종료일은 그날 끝까지 포함하므로 다음 날 0시 미만으로 조회한다.
         query.setToBeforeAt(Date.from(search.getTo().plusDays(1).atStartOfDay(zone).toInstant()));
         query.setKeywordLike(escapeLike(search.getKeyword()));
-        long offset = ((long) query.getPage() - 1L) * query.getSize();
-        query.setOffset((int) Math.min(offset, (long) Integer.MAX_VALUE));
-
-        long total = systemAccessLogDAO.selectCount(query);
-        if (total == 0L) {
-            return new AccessLogPage(Collections.<SystemAccessLogRowVO>emptyList(), 0L);
-        }
-        return new AccessLogPage(systemAccessLogDAO.selectList(query), total);
+        return systemAccessLogDAO.selectList(query);
     }
 
     /** LIKE 와일드카드(%, _)와 이스케이프 문자(\)를 문자 그대로 비교하도록 이스케이프한다. */
