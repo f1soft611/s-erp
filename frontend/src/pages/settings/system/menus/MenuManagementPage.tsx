@@ -53,6 +53,8 @@ type MenuManagementPageProps = {
   content: PageContent;
   breadcrumbItems?: string[];
   selectedMenuPermissions?: MenuPermission;
+  /** 플랫폼 관리자만 메뉴 구조를 변경할 수 있다. 아니면 읽기 전용. */
+  isPlatformAdmin?: boolean;
 };
 
 export function MenuManagementPage({
@@ -61,7 +63,9 @@ export function MenuManagementPage({
   content,
   breadcrumbItems,
   selectedMenuPermissions,
+  isPlatformAdmin = false,
 }: MenuManagementPageProps) {
+  const readOnly = !isPlatformAdmin;
   const { showSuccess } = useNotification();
   const { state: pageSession, setState: setPageSession } = usePageSessionState(
     's-erp:page:menu-management',
@@ -197,7 +201,8 @@ export function MenuManagementPage({
           icon: SaveIcon,
           saving,
           visible: pageActionPermissions.write,
-          disabled: !dirty || saving,
+          // 비플랫폼은 역할을 선택한 상태에서 역할별 메뉴 권한만 저장할 수 있다.
+          disabled: (readOnly && !selectedRoleId) || !dirty || saving,
           onClick: async () => {
             if (!menuPanelRef.current) return;
             await menuPanelRef.current.saveCurrentChanges();
@@ -212,7 +217,7 @@ export function MenuManagementPage({
           label: '삭제',
           icon: DeleteIcon,
           visible: pageActionPermissions.delete,
-          disabled: saving,
+          disabled: readOnly || saving,
           onClick: () => {
             menuPanelRef.current?.deleteSelectedRows();
           },
@@ -286,14 +291,16 @@ export function MenuManagementPage({
 
         setModules(modulesResult);
         setPermissions(permissionsResult);
-        setRoles(nextRoles);
+        // 보호 역할(PLATFORM_ADMIN)은 메뉴-역할 매핑 대상으로 누구에게도 제공하지 않는다.
+        const selectableRoles = nextRoles.filter((role) => role.protectedRole !== true);
+        setRoles(selectableRoles);
 
         const savedSession = initialPageSessionRef.current;
         const initialModule =
           modulesResult.find(
             (module) => module.moduleId === savedSession.selectedModuleId,
           ) ?? modulesResult[0];
-        const initialRoleId = nextRoles.some(
+        const initialRoleId = selectableRoles.some(
           (role) => role.id === savedSession.selectedRoleId,
         )
           ? savedSession.selectedRoleId
@@ -645,6 +652,11 @@ export function MenuManagementPage({
         </FormControl>
       </PageSearchArea>
       <PageMessageArea message={error} onClose={() => setError('')} pageSpacing="outer" />
+      {readOnly ? (
+        <Typography role="note" variant="body2" sx={{ px: 1, py: 0.5, color: 'text.secondary' }}>
+          메뉴 구조는 플랫폼 관리자만 변경할 수 있습니다. 역할별 메뉴 권한은 역할을 선택해 변경할 수 있습니다.
+        </Typography>
+      ) : null}
       {hasRequiredSelection ? (
         <MenuManagementPanel
           ref={menuPanelRef}
@@ -654,6 +666,7 @@ export function MenuManagementPage({
           selectedRoleId={selectedRoleId}
           permissions={permissions}
           canExportExcel={pageActionPermissions.excel}
+          readOnly={readOnly}
           menuGridLoading={loading}
           onRefresh={requestRefresh}
           onDirtyChange={setDirty}

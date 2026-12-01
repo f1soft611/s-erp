@@ -525,6 +525,7 @@ function DashboardContentView({
         content={content}
         breadcrumbItems={breadcrumbItems}
         selectedMenuPermissions={selectedMenuPermissions}
+        isPlatformAdmin={isPlatformAdmin}
       />
     );
   }
@@ -536,6 +537,7 @@ function DashboardContentView({
         currentMenuName={currentMenuName}
         content={content}
         breadcrumbItems={breadcrumbItems}
+        isPlatformAdmin={isPlatformAdmin}
         selectedMenuPermissions={selectedMenuPermissions}
       />
     );
