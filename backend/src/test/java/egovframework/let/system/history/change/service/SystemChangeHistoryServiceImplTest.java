@@ -7,6 +7,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionStatus;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -76,6 +78,26 @@ class SystemChangeHistoryServiceImplTest {
         assertThat(vo.getChangedBy()).isEqualTo("hong");
         assertThat(vo.getBeforeSnapshot()).isNull();
         assertThat(json.readTree(vo.getAfterSnapshot()).get("remark").asText()).isEqualTo("first");
+    }
+
+    @Test
+    void snapshotFailureRollsBackItsSavepointAndDoesNotEscape() throws Exception {
+        TransactionStatus status = mock(TransactionStatus.class);
+        when(txManager.getTransaction(any(TransactionDefinition.class))).thenReturn(status);
+
+        assertThatCode(() -> service.recordCreateWithSnapshot(ChangeDoc.SALES_ORDER, 71L, "hong", 10L, "SO-1",
+                () -> { throw new Exception("query failed"); })).doesNotThrowAnyException();
+
+        verify(txManager).rollback(status);
+        verify(dao, never()).insert(any(SystemChangeHistoryVO.class));
+    }
+
+    @Test
+    void snapshotInsertFailureDoesNotEscape() throws Exception {
+        doThrow(new IllegalStateException("db down")).when(dao).insert(any(SystemChangeHistoryVO.class));
+
+        assertThatCode(() -> service.recordCreateWithSnapshot(ChangeDoc.SALES_ORDER, 71L, "hong", 10L, "SO-1",
+                () -> sample("saved"))).doesNotThrowAnyException();
     }
 
     @Test

@@ -4,6 +4,7 @@ import java.time.ZoneId;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.concurrent.Callable;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,6 +59,30 @@ public class SystemChangeHistoryServiceImpl implements SystemChangeHistoryServic
     @Override
     public void recordCreate(ChangeDoc doc, Long tenantId, String userId, Long docId, String docNo, Object after) {
         write(doc, tenantId, userId, docId, docNo, CREATE, null, after);
+    }
+
+    @Override
+    public void recordCreateWithSnapshot(final ChangeDoc doc, final Long tenantId, final String userId,
+            final Long docId, final String docNo, final Callable<Object> snapshot) {
+        try {
+            if (doc == null || tenantId == null || docId == null || snapshot == null) {
+                LOGGER.error("업무 변경 이력 기록 건너뜀: 필수값 누락 doc={}, docId={}, action={}", doc, docId, CREATE);
+                return;
+            }
+            nestedTransaction.execute(new TransactionCallbackWithoutResult() {
+                @Override
+                protected void doInTransactionWithoutResult(TransactionStatus status) {
+                    try {
+                        recordCreate(doc, tenantId, userId, docId, docNo, snapshot.call());
+                    } catch (Exception e) {
+                        throw new IllegalStateException(e);
+                    }
+                }
+            });
+        } catch (Exception e) {
+            LOGGER.error("업무 변경 이력 기록 실패: doc={}, docId={}, action={}, cause={}", doc, docId, CREATE,
+                    e.getClass().getSimpleName());
+        }
     }
 
     @Override

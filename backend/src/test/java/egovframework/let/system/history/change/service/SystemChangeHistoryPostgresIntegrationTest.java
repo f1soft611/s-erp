@@ -143,6 +143,58 @@ class SystemChangeHistoryPostgresIntegrationTest {
     }
 
     @Test
+    void snapshotQueryFailureDoesNotAbortTheBusinessTransaction() {
+        business.execute(new TransactionCallbackWithoutResult() {
+            @Override
+            protected void doInTransactionWithoutResult(org.springframework.transaction.TransactionStatus status) {
+                jdbc.update("INSERT INTO tb_savepoint_probe (note) VALUES ('business')");
+                service.recordCreateWithSnapshot(ChangeDoc.SALES_ORDER, 71L, "hong.gd", 1L, "SO-1",
+                        () -> jdbc.queryForObject("SELECT 1 / 0", Integer.class));
+                jdbc.update("INSERT INTO tb_savepoint_probe (note) VALUES ('after-history-failure')");
+            }
+        });
+
+        assertThat(count("tb_savepoint_probe")).isEqualTo(2L);
+        assertThat(count("tb_system_change_history")).isZero();
+    }
+
+    @Test
+    void reloadedSnapshotInsertFailureDoesNotAbortTheBusinessTransaction() {
+        business.execute(new TransactionCallbackWithoutResult() {
+            @Override
+            protected void doInTransactionWithoutResult(org.springframework.transaction.TransactionStatus status) {
+                jdbc.update("INSERT INTO tb_savepoint_probe (note) VALUES ('business')");
+                service.recordCreateWithSnapshot(ChangeDoc.SALES_ORDER, 71L, "hong.gd", 1L, "FAIL",
+                        () -> snapshot("saved"));
+                jdbc.update("INSERT INTO tb_savepoint_probe (note) VALUES ('after-history-failure')");
+            }
+        });
+
+        assertThat(count("tb_savepoint_probe")).isEqualTo(2L);
+        assertThat(count("tb_system_change_history")).isZero();
+    }
+
+    @Test
+    void reloadedSnapshotAndBusinessWriteRollBackTogether() {
+        try {
+            business.execute(new TransactionCallbackWithoutResult() {
+                @Override
+                protected void doInTransactionWithoutResult(org.springframework.transaction.TransactionStatus status) {
+                    jdbc.update("INSERT INTO tb_savepoint_probe (note) VALUES ('business')");
+                    service.recordCreateWithSnapshot(ChangeDoc.SALES_ORDER, 71L, "hong.gd", 1L, "SO-1",
+                            () -> snapshot("saved"));
+                    throw new IllegalStateException("business failure");
+                }
+            });
+        } catch (IllegalStateException expected) {
+            // 업무 실패
+        }
+
+        assertThat(count("tb_savepoint_probe")).isZero();
+        assertThat(count("tb_system_change_history")).isZero();
+    }
+
+    @Test
     void businessRollbackAlsoRollsBackTheHistory() {
         try {
             business.execute(new TransactionCallbackWithoutResult() {

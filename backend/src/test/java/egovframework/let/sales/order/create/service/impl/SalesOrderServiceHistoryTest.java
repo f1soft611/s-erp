@@ -18,12 +18,17 @@ import java.time.LocalDate;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.Callable;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.server.ResponseStatusException;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.sales.order.create.domain.model.SalesOrderCreateRequestVO;
@@ -34,6 +39,9 @@ import egovframework.let.sales.order.create.domain.repository.SalesOrderDAO;
 import egovframework.let.sales.shipment.deliveryplan.service.SalesDeliveryPlanService;
 import egovframework.let.system.history.change.service.ChangeDoc;
 import egovframework.let.system.history.change.service.SystemChangeHistoryService;
+import egovframework.let.system.history.change.domain.model.SystemChangeHistoryVO;
+import egovframework.let.system.history.change.domain.repository.SystemChangeHistoryDAO;
+import egovframework.let.system.history.change.service.impl.SystemChangeHistoryServiceImpl;
 import egovframework.let.system.policies.service.SystemPolicyService;
 
 /** 수주 등록·수정·삭제가 업무 변경 이력 공통 서비스를 올바른 인자로 호출하는지 확인한다. */
@@ -66,13 +74,56 @@ class SalesOrderServiceHistoryTest {
 
     @Test
     void createRecordsTheSavedOrderWithItsDetails() throws Exception {
+        SalesOrderVO reloaded = stored();
+        when(dao.selectOrder(anyMap())).thenReturn(reloaded);
         SalesOrderVO saved = service.createOrder(71L, "user01", payload());
 
-        ArgumentCaptor<Object> after = ArgumentCaptor.forClass(Object.class);
-        verify(history).recordCreate(eq(ChangeDoc.SALES_ORDER), eq(71L), eq("user01"), eq(300L),
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Callable<Object>> after = ArgumentCaptor.forClass(Callable.class);
+        verify(history).recordCreateWithSnapshot(eq(ChangeDoc.SALES_ORDER), eq(71L), eq("user01"), eq(300L),
                 eq(saved.getOrderNo()), after.capture());
-        assertThat(after.getValue()).isSameAs(saved);
+        assertThat(after.getValue().call()).isSameAs(reloaded);
         assertThat(saved.getDetails()).hasSize(1);
+    }
+
+    @Test
+    void createHistoryIncludesReloadedDisplayFields() throws Exception {
+        SystemChangeHistoryDAO historyDao = mock(SystemChangeHistoryDAO.class);
+        SystemChangeHistoryService realHistory = new SystemChangeHistoryServiceImpl(
+                historyDao, mock(PlatformTransactionManager.class));
+        service = new SalesOrderServiceImpl(dao, idSequenceService, planService, policyService, realHistory);
+        SalesOrderVO reloaded = stored();
+        reloaded.setCustomerCode("C-10");
+        reloaded.setCustomerName("Customer");
+        reloaded.setDestinationCode("D-90");
+        reloaded.setDestinationName("Destination");
+        reloaded.setBillingCustomerCode("C-11");
+        reloaded.setBillingCustomerName("Billing");
+        reloaded.setCreatedBy("user01");
+        reloaded.setCreatedByName("Writer");
+        reloaded.setCreatedAt("2026-10-27 12:00");
+        SalesOrderDetailVO line = detail(400L, 1, 20L);
+        line.setMaterialCode("M-20");
+        line.setMaterialName("Material");
+        when(dao.selectOrder(anyMap())).thenReturn(reloaded);
+        when(dao.selectOrderDetails(anyMap())).thenReturn(Collections.singletonList(line));
+
+        service.createOrder(71L, "user01", payload());
+
+        ArgumentCaptor<SystemChangeHistoryVO> captured = ArgumentCaptor.forClass(SystemChangeHistoryVO.class);
+        verify(historyDao).insert(captured.capture());
+        JsonNode snapshot = new ObjectMapper().readTree(captured.getValue().getAfterSnapshot());
+        assertThat(snapshot.path("customerCode").asText()).isEqualTo("C-10");
+        assertThat(snapshot.path("customerName").asText()).isEqualTo("Customer");
+        assertThat(snapshot.path("destinationCode").asText()).isEqualTo("D-90");
+        assertThat(snapshot.path("destinationName").asText()).isEqualTo("Destination");
+        assertThat(snapshot.path("billingCustomerCode").asText()).isEqualTo("C-11");
+        assertThat(snapshot.path("billingCustomerName").asText()).isEqualTo("Billing");
+        assertThat(snapshot.path("createdBy").asText()).isEqualTo("user01");
+        assertThat(snapshot.path("createdByName").asText()).isEqualTo("Writer");
+        assertThat(snapshot.path("createdAt").asText()).isEqualTo("2026-10-27 12:00");
+        assertThat(snapshot.path("details").get(0).path("materialCode").asText()).isEqualTo("M-20");
+        assertThat(snapshot.path("details").get(0).path("materialName").asText()).isEqualTo("Material");
     }
 
     @Test

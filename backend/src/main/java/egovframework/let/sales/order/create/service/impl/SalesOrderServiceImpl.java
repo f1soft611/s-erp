@@ -152,7 +152,8 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
         saved.setRemark(normalize(payload.getRemark()));
         saved.setDetails(savedDetails);
         // 업무 변경 이력(실패해도 예외를 던지지 않음). 쓰기가 모두 끝난 뒤 마지막에 기록한다.
-        changeHistory.recordCreate(ChangeDoc.SALES_ORDER, tenantId, userId, salesOrderId, orderNo, saved);
+        changeHistory.recordCreateWithSnapshot(ChangeDoc.SALES_ORDER, tenantId, userId, salesOrderId, orderNo,
+                () -> getOrder(tenantId, userId, salesOrderId));
         return saved;
     }
 

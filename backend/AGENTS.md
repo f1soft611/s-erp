@@ -75,6 +75,7 @@ src/test/java/egovframework/let/sales/shipment/
 1. `ChangeDoc` enum에 문서 종류를 등록합니다(`SALES_ORDER("SALES", "수주", "/sales/order/status")`처럼 모듈, 표시명, 문서별 이력 조회에 필요한 메뉴 READ 경로). 등록되지 않은 종류는 기록되지 않습니다. 프론트 `shared/components/change-history/changeFieldLabels.ts`에 화면 컬럼명 등록부(ID류는 숨김)와 이력관리 탭 선택지(`CHANGE_DOC_OPTIONS`)도 함께 추가해야 사용자가 컬럼명으로 이력을 봅니다.
 2. 서비스 구현체의 저장 메서드(`@Transactional`) 안에서 `recordCreate` / `recordUpdate` / `recordDelete`를 호출합니다. 컨트롤러·DAO에서 호출하지 않습니다.
 3. 업무 쓰기가 모두 성공한 **뒤** 메서드 마지막 부분에서 호출하고, `before`는 수정·삭제 **전에** 조회해 둔 객체를 씁니다. 헤더와 상세(`details`)를 한 객체로 넘기며 JSON을 직접 만들지 않습니다.
+   등록 직후 조회한 값이 필요하면 `recordCreateWithSnapshot`에 조회 콜백을 전달합니다. 조회와 기록 실패는 이력 savepoint에서 격리됩니다.
 4. 화면 표시 전용 필드(프로필 이미지, 작성자 여부 등)는 VO 필드에 `@HistoryIgnore`를 붙입니다. `password`·`token`·`secret` 등 이름의 필드는 서비스가 자동으로 제외합니다.
 5. 호출을 `try/catch`로 감싸거나 반환값을 확인하지 않습니다. 서비스는 savepoint(NESTED)로 기록하고 어떤 예외도 던지지 않아, 기록 실패(ERROR 로그)가 업무 저장을 막지 않으며 업무가 롤백되면 이력도 함께 롤백됩니다.
 6. 변경 내용이 없는 UPDATE(감사 필드 `createdAt/By`, `updatedAt/By` 제외)는 자동으로 기록하지 않습니다.

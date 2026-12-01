@@ -1,6 +1,7 @@
 package egovframework.let.system.history.change.service;
 
 import java.util.List;
+import java.util.concurrent.Callable;
 
 import egovframework.let.system.history.change.domain.model.SystemChangeHistoryRowVO;
 import egovframework.let.system.history.change.domain.model.SystemChangeHistorySearchVO;
@@ -33,6 +34,10 @@ public interface SystemChangeHistoryService {
 
     /** 등록 이력. after(헤더+상세 객체)만 저장한다. */
     void recordCreate(ChangeDoc doc, Long tenantId, String userId, Long docId, String docNo, Object after);
+
+    /** 등록 스냅샷 조회와 기록을 이력 savepoint 안에서 수행한다. */
+    void recordCreateWithSnapshot(ChangeDoc doc, Long tenantId, String userId, Long docId, String docNo,
+            Callable<Object> snapshot);
 
     /** 변경 이력. before 는 수정 전에 조회해 둔 객체. 직렬화한 값이 같으면(감사 필드 제외) 기록하지 않는다. */
     void recordUpdate(ChangeDoc doc, Long tenantId, String userId, Long docId, String docNo, Object before,
