@@ -108,7 +108,7 @@ class SystemPolicyAccountSecurityTest {
     void listCreatesTheMissingAccountSecurityPoliciesWithDefaultsBeforeReading() throws Exception {
         when(dao.selectPolicyIdByCode(anyMap())).thenReturn(null);
         when(dao.insertPolicy(anyMap())).thenReturn(101L, 102L, 103L);
-        when(dao.selectPolicyList(TENANT)).thenReturn(Collections.emptyList());
+        when(dao.selectPolicyList(anyMap())).thenReturn(Collections.emptyList());
 
         service.listPolicies(TENANT);
 
@@ -127,13 +127,13 @@ class SystemPolicyAccountSecurityTest {
         verify(dao, times(3)).insertPolicyHistory(anyMap());
         org.mockito.InOrder order = org.mockito.Mockito.inOrder(dao);
         order.verify(dao, times(3)).insertPolicy(anyMap());
-        order.verify(dao).selectPolicyList(TENANT);
+        order.verify(dao).selectPolicyList(anyMap());
     }
 
     @Test
     void listDoesNotRecreatePoliciesThatAlreadyExist() throws Exception {
         when(dao.selectPolicyIdByCode(anyMap())).thenReturn(7L);
-        when(dao.selectPolicyList(TENANT)).thenReturn(Collections.emptyList());
+        when(dao.selectPolicyList(anyMap())).thenReturn(Collections.emptyList());
 
         List<?> result = service.listPolicies(TENANT);
 
@@ -145,11 +145,11 @@ class SystemPolicyAccountSecurityTest {
     void aRaceWithAnotherRequestCreatingTheSamePolicyIsIgnored() throws Exception {
         when(dao.selectPolicyIdByCode(anyMap())).thenReturn(null);
         when(dao.insertPolicy(anyMap())).thenThrow(new DuplicateKeyException("duplicate"));
-        when(dao.selectPolicyList(TENANT)).thenReturn(Collections.emptyList());
+        when(dao.selectPolicyList(anyMap())).thenReturn(Collections.emptyList());
 
         service.listPolicies(TENANT);
 
-        verify(dao).selectPolicyList(TENANT);
+        verify(dao).selectPolicyList(anyMap());
         verify(dao, never()).insertPolicyHistory(anyMap());
     }
 }

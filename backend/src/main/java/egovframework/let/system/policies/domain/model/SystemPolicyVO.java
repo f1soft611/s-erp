@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -21,7 +22,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @JsonPropertyOrder({ "policyId", "policyCode", "policyName", "category", "description", "valueType", "value",
-        "options", "minValue", "maxValue", "unit", "version", "systemPolicy", "updatedAt" })
+        "options", "minValue", "maxValue", "unit", "version", "systemPolicy", "platformOnlyAt", "updatedAt" })
 public class SystemPolicyVO implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -64,6 +65,10 @@ public class SystemPolicyVO implements Serializable {
 
     @Schema(description = "시스템 기본 정책 여부")
     private boolean systemPolicy;
+
+    @Schema(description = "플랫폼 관리자 전용 정책 여부(Y/N). 플랫폼 관리자 응답에만 포함된다")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String platformOnlyAt;
 
     @Schema(description = "수정 일시")
     private String updatedAt;

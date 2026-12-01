@@ -57,6 +57,37 @@ class SystemPolicySqlContractTest {
     }
 
     @Test
+    void platformOnlyConditionsAreBoundParameterIfBlocksOnEveryAccessStatement() throws Exception {
+        Map<String, String> s = statements();
+        for (String id : new String[] { "selectPolicyList", "selectPolicyById", "selectPolicyByIdForUpdate" }) {
+            assertThat(s.get(id)).as(id).containsPattern("<if test=\"excludePlatformOnly\">\\s*AND p\\.platform_only_at = 'N'\\s*</if>");
+            assertThat(s.get(id)).as(id).contains("p.platform_only_at AS platformOnlyAt");
+        }
+        // 삭제된 정책의 이력(정책 행 없음)이 비플랫폼에 노출되지 않도록 살아 있는 일반 정책 행이 있어야만 반환한다.
+        assertThat(s.get("selectPolicyHistoryList"))
+                .containsPattern("<if test=\"excludePlatformOnly\">\\s*AND EXISTS [(]\\s*SELECT 1\\s*FROM tb_system_policy hp\\s*WHERE hp[.]tenant_id = h[.]tenant_id\\s*AND hp[.]policy_id = h[.]policy_id\\s*AND hp[.]platform_only_at = 'N'\\s*[)]\\s*</if>")
+                .doesNotContain("NOT EXISTS", "platform_only_at = 'Y'");
+        // 그리드 소수점 정책 조회(전체 사용자)와 코드 기준 값 조회는 platform_only_at 으로 걸러지지 않는다.
+        assertThat(s.get("selectGridDecimalPolicies")).doesNotContain("platform_only_at");
+        assertThat(s.get("selectPolicyValueByCode")).doesNotContain("platform_only_at");
+        assertThat(s.get("insertPolicy")).contains("platform_only_at").containsPattern("#\\{platformOnlyAt");
+        assertThat(s.get("updatePolicy")).containsPattern("platform_only_at\\s*=\\s*#\\{platformOnlyAt");
+        // 시스템 기본 정책 컬럼의 의미는 그대로 유지한다.
+        assertThat(s.get("deletePolicy")).contains("system_policy_at = 'N'");
+    }
+
+    @Test
+    void platformOnlyColumnScriptsExistInBothDatabaseFolders() throws Exception {
+        for (String root : new String[] { "docs", "backend" }) {
+            Path base = root.equals("docs") ? Paths.get("..", "docs", "database", "20261201") : Paths.get("DATABASE", "20261201");
+            String add = read(base.resolve("20261201_002_add_platform_only_flags.sql"));
+            assertThat(add).contains("tb_system_policy", "platform_only_at", "DEFAULT 'N'");
+            String mark = read(base.resolve("20261201_004_mark_grid_decimal_policies_platform_only.sql"));
+            assertThat(mark).contains("GRID_DECIMAL_COMMON", "GRID_DECIMAL_SETTINGS", "platform_only_at");
+        }
+    }
+
+    @Test
     void ddlCreatesTenantScopedPolicyAndHistoryAndPreservesCurrentBuiltInValues() throws Exception {
         String sql = read(Paths.get("..", "docs", "database", "20261105", DDL));
         assertThat(sql).contains(

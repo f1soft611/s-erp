@@ -128,7 +128,7 @@ class SystemPolicyServiceImplTest {
     void listConvertsStoredJsonIntoRawValuesAndOptions() throws Exception {
         SystemPolicyVO stored = stored(4L, "DELIVERY_PLAN_MODE", "SELECT", "\"MANUAL\"", MODE_OPTIONS, true, 2);
         SystemPolicyVO flag = stored(5L, "FLAG", "BOOLEAN", "false", "[]", false, 1);
-        when(dao.selectPolicyList(TENANT)).thenReturn(listOf(stored, flag));
+        when(dao.selectPolicyList(anyMap())).thenReturn(listOf(stored, flag));
 
         List<SystemPolicyVO> result = service.listPolicies(TENANT);
 

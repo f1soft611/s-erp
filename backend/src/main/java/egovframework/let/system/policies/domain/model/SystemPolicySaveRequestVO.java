@@ -54,6 +54,9 @@ public class SystemPolicySaveRequestVO implements Serializable {
     @Schema(description = "단위")
     private String unit;
 
+    @Schema(description = "플랫폼 전용 정책 여부(Y/N, 플랫폼 관리자만 지정·변경)")
+    private String platformOnlyAt;
+
     @Schema(description = "수정 시 기준 버전")
     private Integer version;
 }

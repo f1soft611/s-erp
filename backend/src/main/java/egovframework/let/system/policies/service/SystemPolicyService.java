@@ -17,7 +17,13 @@ import egovframework.let.system.policies.domain.model.SystemPolicyVO;
  */
 public interface SystemPolicyService {
 
-    List<SystemPolicyVO> listPolicies(Long tenantId) throws Exception;
+    /** 플랫폼 관리자 기준(platform_only_at 정책 포함) 전체 목록. */
+    default List<SystemPolicyVO> listPolicies(Long tenantId) throws Exception {
+        return listPolicies(tenantId, true);
+    }
+
+    /** platformAdmin 이 false 이면 platform_only_at='Y' 정책은 목록에서 제외하고 platformOnlyAt 값도 응답에 담지 않는다. */
+    List<SystemPolicyVO> listPolicies(Long tenantId, boolean platformAdmin) throws Exception;
 
     /** 모듈 코드(대문자) → 그리드 소수점 자릿수. GRID_DECIMAL_{MODULE_CODE} NUMBER 정책만 반영한다. */
     Map<String, Map<String, Object>> getGridDecimals(Long tenantId) throws Exception;
@@ -33,11 +39,28 @@ public interface SystemPolicyService {
 
     SystemPolicyVO createPolicy(Long tenantId, Long actorId, SystemPolicySaveRequestVO request) throws Exception;
 
-    SystemPolicyVO updatePolicy(Long tenantId, Long actorId, Long policyId, SystemPolicySaveRequestVO request) throws Exception;
+    /** 플랫폼 관리자 기준 수정(정의 변경 포함). */
+    default SystemPolicyVO updatePolicy(Long tenantId, Long actorId, Long policyId, SystemPolicySaveRequestVO request)
+            throws Exception {
+        return updatePolicy(tenantId, actorId, policyId, request, true);
+    }
+
+    /**
+     * platformAdmin 이 false 이면 platform_only_at='Y' 정책은 없는 정책과 같은 404 로 처리하고, 정의 필드 변경 시도는
+     * 403 으로 거절하며 값(value)·version 만 반영한다.
+     */
+    SystemPolicyVO updatePolicy(Long tenantId, Long actorId, Long policyId, SystemPolicySaveRequestVO request,
+            boolean platformAdmin) throws Exception;
 
     void deletePolicy(Long tenantId, Long actorId, Long policyId, Integer version) throws Exception;
 
-    List<SystemPolicyHistoryVO> listHistory(Long tenantId, Long policyId) throws Exception;
+    /** 플랫폼 관리자 기준 이력. */
+    default List<SystemPolicyHistoryVO> listHistory(Long tenantId, Long policyId) throws Exception {
+        return listHistory(tenantId, policyId, true);
+    }
+
+    /** platformAdmin 이 false 이면 platform_only_at='Y' 정책의 이력은 없는 정책처럼 빈 목록이다. */
+    List<SystemPolicyHistoryVO> listHistory(Long tenantId, Long policyId, boolean platformAdmin) throws Exception;
 
     List<SystemPolicyUserVO> searchUsers(Long tenantId, String keyword) throws Exception;
 }

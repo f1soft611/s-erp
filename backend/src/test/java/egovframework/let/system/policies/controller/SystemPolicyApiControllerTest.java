@@ -49,6 +49,11 @@ import egovframework.let.system.policies.domain.model.SystemPolicySaveRequestVO;
 import egovframework.let.system.policies.domain.model.SystemPolicyUserVO;
 import egovframework.let.system.policies.domain.model.SystemPolicyVO;
 import egovframework.let.system.policies.service.SystemPolicyService;
+import egovframework.let.system.menus.domain.model.MenuPermissionVO;
+import egovframework.let.system.menus.domain.model.MenuTreeNodeVO;
+import egovframework.let.system.menus.domain.model.MyMenuResponseVO;
+import egovframework.let.system.menus.service.SystemMenuService;
+import egovframework.let.system.protection.MenuPermissionGuard;
 
 @ExtendWith(MockitoExtension.class)
 class SystemPolicyApiControllerTest {
@@ -58,11 +63,14 @@ class SystemPolicyApiControllerTest {
     @Mock
     private SystemPolicyService systemPolicyService;
 
+    @Mock
+    private SystemMenuService systemMenuService;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        SystemPolicyApiController controller = new SystemPolicyApiController(new ResultVoHelper(), systemPolicyService);
+        SystemPolicyApiController controller = new SystemPolicyApiController(new ResultVoHelper(), systemPolicyService, new MenuPermissionGuard(systemMenuService));
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(new AuthenticationPrincipalResolver())
                 .build();
@@ -80,7 +88,7 @@ class SystemPolicyApiControllerTest {
         mode.setValue(TextNode.valueOf("MANUAL"));
         mode.setSystemPolicy(true);
         mode.setOptions(Arrays.asList(new SystemPolicyOptionVO("AUTO", "자동"), new SystemPolicyOptionVO("MANUAL", "수동")));
-        when(systemPolicyService.listPolicies(1L)).thenReturn(Arrays.asList(bool, number, users, mode));
+        when(systemPolicyService.listPolicies(1L, true)).thenReturn(Arrays.asList(bool, number, users, mode));
 
         mockMvc.perform(get(BASE).principal(auth("PLATFORM_ADMIN")))
                 .andExpect(status().isOk())
@@ -102,7 +110,7 @@ class SystemPolicyApiControllerTest {
     }
 
     @Test
-    void tenantAdminsLegacyAdminsUsersAndAnonymousRolesAreRejectedOnEveryEndpoint() throws Exception {
+    void rolesWithoutPolicyMenuPermissionAreRejectedOnEveryEndpoint() throws Exception {
         for (String role : new String[] { "TENANT_ADMIN", "ADMIN", "TENANT_USER", null }) {
             for (RequestBuilder request : new RequestBuilder[] {
                     get(BASE).principal(auth(role)),
@@ -149,7 +157,7 @@ class SystemPolicyApiControllerTest {
 
     @Test
     void updatePassesVersionAndStaleVersionReturnsConflict() throws Exception {
-        when(systemPolicyService.updatePolicy(eq(1L), eq(42L), eq(5L), any(SystemPolicySaveRequestVO.class)))
+        when(systemPolicyService.updatePolicy(eq(1L), eq(42L), eq(5L), any(SystemPolicySaveRequestVO.class), eq(true)))
                 .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "stale"));
 
         mockMvc.perform(put(BASE + "/5").principal(auth("PLATFORM_ADMIN"))
@@ -158,7 +166,7 @@ class SystemPolicyApiControllerTest {
                 .andExpect(status().isConflict());
 
         ArgumentCaptor<SystemPolicySaveRequestVO> captor = ArgumentCaptor.forClass(SystemPolicySaveRequestVO.class);
-        verify(systemPolicyService).updatePolicy(eq(1L), eq(42L), eq(5L), captor.capture());
+        verify(systemPolicyService).updatePolicy(eq(1L), eq(42L), eq(5L), captor.capture(), eq(true));
         assertThat(captor.getValue().getVersion()).isEqualTo(2);
     }
 
@@ -179,7 +187,7 @@ class SystemPolicyApiControllerTest {
         history.setChangedAt("2026-11-05T10:00:00");
         history.setBeforeValue(BooleanNode.TRUE);
         history.setAfterValue(BooleanNode.FALSE);
-        when(systemPolicyService.listHistory(1L, 5L)).thenReturn(Collections.singletonList(history));
+        when(systemPolicyService.listHistory(1L, 5L, true)).thenReturn(Collections.singletonList(history));
         SystemPolicyUserVO user = new SystemPolicyUserVO();
         user.setUserId(7L);
         user.setUserName("홍길동");
@@ -197,6 +205,127 @@ class SystemPolicyApiControllerTest {
                 .andExpect(jsonPath("$.result.resultList[0].userId").value(7))
                 .andExpect(jsonPath("$.result.resultList[0].userName").value("홍길동"))
                 .andExpect(jsonPath("$.result.resultList[0].length()").value(2));
+    }
+
+    @Test
+    void nonPlatformListUsesMenuReadPermissionAndExcludesPlatformOnlyPolicies() throws Exception {
+        grant(true, false, false, false);
+        when(systemPolicyService.listPolicies(1L, false)).thenReturn(Collections.singletonList(policy(5L, "MEMO", "TEXT")));
+
+        mockMvc.perform(get(BASE).principal(auth("TENANT_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.resultList.length()").value(1));
+        verify(systemPolicyService).listPolicies(1L, false);
+    }
+
+    @Test
+    void nonPlatformWithoutReadPermissionGets403AndNoServiceCall() throws Exception {
+        grant(false, true, true, true);
+        mockMvc.perform(get(BASE).principal(auth("TENANT_ADMIN"))).andExpect(status().isForbidden());
+        mockMvc.perform(get(BASE + "/5/history").principal(auth("TENANT_ADMIN"))).andExpect(status().isForbidden());
+        verifyNoInteractions(systemPolicyService);
+    }
+
+    @Test
+    void nonPlatformCannotCreateOrDeletePolicyDefinition() throws Exception {
+        grant(true, true, true, true);
+        mockMvc.perform(post(BASE).principal(auth("TENANT_ADMIN")).contentType(MediaType.APPLICATION_JSON).content(body()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(BASE + "/5").param("version", "1").principal(auth("TENANT_ADMIN")))
+                .andExpect(status().isForbidden());
+        // 존재하지 않는 ID 와 플랫폼 전용 정책 모두 같은 403 이므로 존재 여부가 드러나지 않는다.
+        mockMvc.perform(delete(BASE + "/999999").param("version", "1").principal(auth("TENANT_ADMIN")))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(systemPolicyService);
+    }
+
+    @Test
+    void nonPlatformUpdateNeedsMenuUpdatePermissionAndPassesNonPlatformFlag() throws Exception {
+        grant(true, false, false, false);
+        mockMvc.perform(put(BASE + "/5").principal(auth("TENANT_ADMIN")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"value\":1,\"version\":2}")).andExpect(status().isForbidden());
+        verifyNoInteractions(systemPolicyService);
+
+        grant(true, false, true, false);
+        when(systemPolicyService.updatePolicy(eq(1L), eq(42L), eq(5L), any(SystemPolicySaveRequestVO.class), eq(false)))
+                .thenReturn(policy(5L, "MEMO", "TEXT"));
+        mockMvc.perform(put(BASE + "/5").principal(auth("TENANT_ADMIN")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"value\":1,\"version\":2}")).andExpect(status().isOk());
+        verify(systemPolicyService).updatePolicy(eq(1L), eq(42L), eq(5L), any(SystemPolicySaveRequestVO.class), eq(false));
+    }
+
+    @Test
+    void nonPlatformUpdateOfHiddenPolicyReturnsTheServiceNotFoundLikeMissing() throws Exception {
+        grant(true, false, true, false);
+        when(systemPolicyService.updatePolicy(eq(1L), eq(42L), any(Long.class), any(SystemPolicySaveRequestVO.class), eq(false)))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "정책을 찾을 수 없습니다."));
+        mockMvc.perform(put(BASE + "/6").principal(auth("TENANT_ADMIN")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"value\":1,\"version\":2}")).andExpect(status().isNotFound());
+        mockMvc.perform(put(BASE + "/999999").principal(auth("TENANT_ADMIN")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"value\":1,\"version\":2}")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void nonPlatformHistoryUsesReadPermissionAndNonPlatformFlag() throws Exception {
+        grant(true, false, false, false);
+        when(systemPolicyService.listHistory(1L, 5L, false)).thenReturn(Collections.<SystemPolicyHistoryVO>emptyList());
+        mockMvc.perform(get(BASE + "/5/history").principal(auth("TENANT_ADMIN"))).andExpect(status().isOk());
+        verify(systemPolicyService).listHistory(1L, 5L, false);
+    }
+
+    @Test
+    void userSearchEndpointBlockedForNonPlatform() throws Exception {
+        grant(true, true, true, true);
+        mockMvc.perform(get(BASE + "/users").param("keyword", "kim").principal(auth("TENANT_ADMIN")))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(systemPolicyService);
+    }
+
+    @Test
+    void platformAdminSeesAllAndManagesWithoutMenuLookup() throws Exception {
+        when(systemPolicyService.listPolicies(1L, true)).thenReturn(Collections.<SystemPolicyVO>emptyList());
+        when(systemPolicyService.createPolicy(eq(1L), eq(42L), any(SystemPolicySaveRequestVO.class))).thenReturn(policy(9L, "FLAG", "BOOLEAN"));
+        when(systemPolicyService.updatePolicy(eq(1L), eq(42L), eq(5L), any(SystemPolicySaveRequestVO.class), eq(true)))
+                .thenReturn(policy(5L, "FLAG", "BOOLEAN"));
+        when(systemPolicyService.listHistory(1L, 5L, true)).thenReturn(Collections.<SystemPolicyHistoryVO>emptyList());
+        when(systemPolicyService.searchUsers(1L, "kim")).thenReturn(Collections.<SystemPolicyUserVO>emptyList());
+
+        mockMvc.perform(get(BASE).principal(auth("PLATFORM_ADMIN"))).andExpect(status().isOk());
+        mockMvc.perform(post(BASE).principal(auth("PLATFORM_ADMIN")).contentType(MediaType.APPLICATION_JSON).content(body()))
+                .andExpect(status().isOk());
+        mockMvc.perform(put(BASE + "/5").principal(auth("PLATFORM_ADMIN")).contentType(MediaType.APPLICATION_JSON).content(body()))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete(BASE + "/5").param("version", "1").principal(auth("PLATFORM_ADMIN"))).andExpect(status().isOk());
+        mockMvc.perform(get(BASE + "/5/history").principal(auth("PLATFORM_ADMIN"))).andExpect(status().isOk());
+        mockMvc.perform(get(BASE + "/users").param("keyword", "kim").principal(auth("PLATFORM_ADMIN"))).andExpect(status().isOk());
+        verifyNoInteractions(systemMenuService);
+    }
+
+    @Test
+    void gridDecimalsEndpointUnchangedForAllUsers() throws Exception {
+        when(systemPolicyService.getGridDecimals(1L)).thenReturn(Collections.<String, java.util.Map<String, Object>>emptyMap());
+        // 메뉴 권한이 전혀 없는 일반 사용자도 소수점 정책 값을 읽는다.
+        mockMvc.perform(get(BASE + "/grid-decimals").principal(auth("TENANT_USER"))).andExpect(status().isOk());
+        mockMvc.perform(get(BASE + "/grid-decimals").principal(auth("PLATFORM_ADMIN"))).andExpect(status().isOk());
+        verify(systemPolicyService, org.mockito.Mockito.times(2)).getGridDecimals(1L);
+        verifyNoInteractions(systemMenuService);
+    }
+
+    private void grant(boolean read, boolean create, boolean update, boolean delete) throws Exception {
+        MenuPermissionVO permission = new MenuPermissionVO();
+        permission.setRead(read);
+        permission.setCreate(create);
+        permission.setUpdate(update);
+        permission.setDelete(delete);
+        MenuTreeNodeVO leaf = new MenuTreeNodeVO();
+        leaf.setPath("/settings/system/policies");
+        leaf.setPermissions(permission);
+        MenuTreeNodeVO group = new MenuTreeNodeVO();
+        group.setPath("/settings/system");
+        group.setChildren(Collections.singletonList(leaf));
+        MyMenuResponseVO tree = new MyMenuResponseVO();
+        tree.setMenus(Collections.singletonList(group));
+        org.mockito.Mockito.lenient().when(systemMenuService.getMyMenuTree(1L, "u1", 7L, "TENANT_ADMIN")).thenReturn(tree);
     }
 
     private String body() {
@@ -224,6 +353,8 @@ class SystemPolicyApiControllerTest {
         LoginVO user = new LoginVO();
         user.setTenantId(1L);
         user.setUniqId("42");
+        user.setId("u1");
+        user.setRoleId(7L);
         user.setRoleCode(roleCode);
         return new UsernamePasswordAuthenticationToken(user, null, Collections.emptyList());
     }
