@@ -97,7 +97,7 @@ export default function SharedDocumentPage() {
 
   const Renderer = entry?.Renderer;
   return (
-    <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', px: 2, py: 3 }}>
+    <Box sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', bgcolor: 'background.default', px: 2, py: 3 }}>
       <Box sx={{ maxWidth: opened ? 'none' : 420, mx: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
         {loadError ? <Alert severity="error">{loadError}</Alert> : null}
         {!meta && !loadError ? <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><AppLoadingSpinner /></Box> : null}
