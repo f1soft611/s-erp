@@ -77,9 +77,73 @@ it('edits each numeric type independently for a typed decimal policy', async () 
   })));
 });
 
-it('denies tenant administrators even with all menu permissions', () => {
+it('createDeleteButtonsPlatformOnly: hides create and delete from non-platform users even with all menu permissions', async () => {
+  vi.mocked(getPolicies).mockResolvedValue([{ ...row, systemPolicy: false, platformOnlyAt: 'N' }] as never);
+  const { unmount } = render(<SystemPolicyPage {...props} isPlatformAdmin={false} />);
+  await screen.findByText('초과납품 처리');
+  expect(screen.queryByRole('button', { name: '정책 추가' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '초과납품 처리 삭제' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '초과납품 처리 수정' })).toBeInTheDocument();
+  unmount();
+  render(<SystemPolicyPage {...props} />);
+  await screen.findByText('초과납품 처리');
+  expect(screen.getByRole('button', { name: '정책 추가' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '초과납품 처리 삭제' })).toBeInTheDocument();
+});
+
+it('nonPlatformSeesFilteredListAndCanEditValue: sends only the value and version and hides definition fields', async () => {
   render(<SystemPolicyPage {...props} isPlatformAdmin={false} />);
-  expect(screen.getByText('플랫폼 관리자만 사용할 수 있습니다.')).toBeInTheDocument();
+  await screen.findByText('초과납품 처리');
+  expect(getPolicies).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: '초과납품 처리 수정' }));
+  const dialog = screen.getByRole('dialog', { name: '정책 수정' });
+  expect(within(dialog).getByText(/정책 값만 변경할 수 있습니다/)).toBeInTheDocument();
+  expect(within(dialog).queryByLabelText('정책 이름')).not.toBeInTheDocument();
+  expect(within(dialog).queryByLabelText('값 타입')).not.toBeInTheDocument();
+  expect(within(dialog).queryByLabelText(/플랫폼 관리자 전용 정책/)).not.toBeInTheDocument();
+  fireEvent.mouseDown(within(dialog).getByLabelText('정책값'));
+  fireEvent.click(await screen.findByRole('option', { name: '경고 확인' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: '저장', exact: true }));
+  await waitFor(() => expect(updatePolicy).toHaveBeenCalledWith(1, { value: 'WARN', version: 3 }));
+});
+
+it('nonPlatformSeesFilteredListAndCanEditValue: cannot edit user list policies and without update permission has no edit button', async () => {
+  vi.mocked(getPolicies).mockResolvedValue([{ ...row, valueType: 'USER_LIST', value: [], options: [], systemPolicy: false }] as never);
+  const { unmount } = render(<SystemPolicyPage {...props} isPlatformAdmin={false} />);
+  await screen.findByText('초과납품 처리');
+  expect(screen.queryByRole('button', { name: '초과납품 처리 수정' })).not.toBeInTheDocument();
+  unmount();
+  vi.mocked(getPolicies).mockResolvedValue([row] as never);
+  render(<SystemPolicyPage {...props} isPlatformAdmin={false} selectedMenuPermissions={{ read: true, create: false, update: false, delete: false }} />);
+  await screen.findByText('초과납품 처리');
+  expect(screen.queryByRole('button', { name: '초과납품 처리 수정' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '초과납품 처리 이력' })).toBeInTheDocument();
+});
+
+it('platformOnlyBadgeVisibleOnlyToPlatformAdmin and the editor toggle sends platformOnlyAt', async () => {
+  vi.mocked(getPolicies).mockResolvedValue([{ ...row, systemPolicy: false, platformOnlyAt: 'Y' }] as never);
+  const { unmount } = render(<SystemPolicyPage {...props} />);
+  await screen.findByText('초과납품 처리');
+  expect(screen.getByText('플랫폼 전용')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '초과납품 처리 수정' }));
+  const dialog = screen.getByRole('dialog', { name: '정책 수정' });
+  const toggle = within(dialog).getByLabelText(/플랫폼 관리자 전용 정책/);
+  expect(toggle).toBeChecked();
+  fireEvent.click(toggle);
+  fireEvent.click(within(dialog).getByRole('button', { name: '저장', exact: true }));
+  await waitFor(() => expect(updatePolicy).toHaveBeenCalledWith(1, expect.objectContaining({ platformOnlyAt: 'N', version: 3 })));
+  unmount();
+  render(<SystemPolicyPage {...props} isPlatformAdmin={false} />);
+  await screen.findByText('초과납품 처리');
+  expect(screen.queryByText('플랫폼 전용')).not.toBeInTheDocument();
+});
+
+it('noReadPermissionDoesNotFetch: shows the notice and never calls the API for anyone without read', () => {
+  const { unmount } = render(<SystemPolicyPage {...props} isPlatformAdmin={false} selectedMenuPermissions={{ read: false, create: true, update: true, delete: true }} />);
+  expect(screen.getByText('시스템 정책 조회 권한이 없습니다.')).toBeInTheDocument();
+  unmount();
+  render(<SystemPolicyPage {...props} isPlatformAdmin={false} selectedMenuPermissions={undefined} />);
+  expect(screen.getByText('시스템 정책 조회 권한이 없습니다.')).toBeInTheDocument();
   expect(getPolicies).not.toHaveBeenCalled();
 });
 
@@ -280,4 +344,12 @@ it('keeps the in-page retry alert for a non-network policy load error', async ()
   render(<SystemPolicyPage {...props} />);
   expect(await screen.findByText('정책 조회 실패')).toBeInTheDocument();
   expect(screen.queryByText(/서버에 연결하지 못했습니다/)).not.toBeInTheDocument();
+});
+
+it('does not offer the platform-only switch for built-in system policies', async () => {
+  render(<SystemPolicyPage {...props} />);
+  await screen.findByText('초과납품 처리');
+  fireEvent.click(screen.getByRole('button', { name: '초과납품 처리 수정' }));
+  const dialog = screen.getByRole('dialog', { name: '정책 수정' });
+  expect(within(dialog).queryByLabelText(/플랫폼 관리자 전용 정책/)).not.toBeInTheDocument();
 });

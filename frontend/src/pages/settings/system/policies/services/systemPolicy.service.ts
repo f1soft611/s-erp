@@ -8,7 +8,8 @@ export async function getPolicies(): Promise<SystemPolicy[]> {
 export async function createPolicy(payload: PolicyPayload): Promise<SystemPolicy> {
   return (await apiPost<{ item: SystemPolicy }>(endpoint, payload)).item;
 }
-export async function updatePolicy(id: number, payload: PolicyPayload & { version: number }): Promise<SystemPolicy> {
+/** 비플랫폼 사용자는 값(value)과 version 만 보낸다. 정의 필드를 보내면 서버가 403 으로 거절한다. */
+export async function updatePolicy(id: number, payload: Partial<PolicyPayload> & { version: number }): Promise<SystemPolicy> {
   return (await apiPut<{ item: SystemPolicy }>(`${endpoint}/${id}`, payload)).item;
 }
 export async function deletePolicy(id: number, version: number): Promise<void> {

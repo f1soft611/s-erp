@@ -24,7 +24,12 @@ type Props = {
 const errorMessage = (cause: unknown) => cause instanceof Error ? cause.message : '요청 처리에 실패했습니다.';
 
 export function SystemPolicyPage({ isPlatformAdmin, selectedMenuPermissions, breadcrumbItems }: Props) {
-  const canRead = isPlatformAdmin && Boolean(selectedMenuPermissions?.read);
+  // 비플랫폼 사용자도 정책관리 메뉴 조회 권한이 있으면 서버가 걸러 준 정책을 본다. 플랫폼 전용 기능만 isPlatformAdmin 으로 제한한다.
+  const canRead = Boolean(selectedMenuPermissions?.read);
+  const canCreate = isPlatformAdmin && Boolean(selectedMenuPermissions?.create);
+  const canDelete = isPlatformAdmin && Boolean(selectedMenuPermissions?.delete);
+  // 사용자 검색 API 는 플랫폼 관리자 전용이므로 사용자 목록 정책의 값 수정도 플랫폼 관리자만 한다.
+  const canEdit = (policy: SystemPolicy) => Boolean(selectedMenuPermissions?.update) && (isPlatformAdmin || policy.valueType !== 'USER_LIST');
   const [policies, setPolicies] = useState<SystemPolicy[]>([]);
   const [loading, setLoading] = useState(canRead);
   const [error, setError] = useState('');
@@ -83,7 +88,6 @@ export function SystemPolicyPage({ isPlatformAdmin, selectedMenuPermissions, bre
     } catch (cause) { setError(errorMessage(cause)); }
     finally { busy.current = false; setDeleteBusy(false); }
   };
-  if (!isPlatformAdmin) return <Alert severity="error">플랫폼 관리자만 사용할 수 있습니다.</Alert>;
   if (!canRead) return <Alert severity="error">시스템 정책 조회 권한이 없습니다.</Alert>;
   const categories = [...new Set(policies.map((policy) => policy.category))].sort();
   const filtered = policies.filter((policy) => (!category || category === policy.category)
@@ -93,16 +97,16 @@ export function SystemPolicyPage({ isPlatformAdmin, selectedMenuPermissions, bre
   return (
     <Box sx={{ display: 'flex', flex: 1, flexDirection: 'column', minHeight: 0, minWidth: 0, height: '100%', width: '100%' }}>
       <PageHeader breadcrumbItems={breadcrumbItems ?? ['환경설정', '시스템 관리', '시스템 정책']}
-        description="현재 회사에 적용되는 업무 정책을 타입별로 설정합니다. 플랫폼 관리자 전용입니다."
+        description={isPlatformAdmin ? '현재 회사에 적용되는 업무 정책을 타입별로 설정합니다. 플랫폼 전용 정책을 포함한 전체 정책을 관리합니다.' : '현재 회사에 적용되는 업무 정책의 값을 변경합니다. 정책 등록·삭제와 정의 변경은 플랫폼 관리자만 할 수 있습니다.'}
         actionGroups={[{ key: 'policy', actions: [
           { label: '조회', icon: RefreshIcon, onClick: load, disabled: loading || Boolean(editor) || Boolean(deleting) },
-          { label: '정책 추가', icon: AddIcon, visible: Boolean(selectedMenuPermissions?.create), disabled: loading || Boolean(editor) || Boolean(deleting), onClick: () => setEditor({ policy: null }) },
+          { label: '정책 추가', icon: AddIcon, visible: canCreate, disabled: loading || Boolean(editor) || Boolean(deleting), onClick: () => setEditor({ policy: null }) },
         ] }]} />
       <PageLoadBoundary {...initialLoad} label="시스템 정책" onRetry={() => void load()}>
       <Stack spacing={2.5} sx={{ flex: 1, minHeight: 0, minWidth: 0, overflowY: 'auto', p: 2 }}>
         <Paper variant="outlined" sx={{ p: 2, borderRadius: 1 }}>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' } }}>
-            <Chip label="플랫폼 관리자 전용" color="primary" variant="outlined" sx={{ alignSelf: 'start' }} />
+            <Chip label={isPlatformAdmin ? '플랫폼 관리자' : '정책 값 변경'} color="primary" variant="outlined" sx={{ alignSelf: 'start' }} />
             <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>현재 회사: {getStoredAuth()?.tenantCode ?? '현재 로그인 회사'} · 다른 회사의 설정은 변경하지 않습니다.</Typography>
           </Stack>
         </Paper>
@@ -118,7 +122,7 @@ export function SystemPolicyPage({ isPlatformAdmin, selectedMenuPermissions, bre
           <Typography variant="body2" color="text.secondary">{filtered.length} / {policies.length}개</Typography>
         </Stack>
         {loading && <Box role="status" sx={{ display: 'flex', gap: 1, alignItems: 'center' }}><CircularProgress size={18} /><Typography>정책 조회 중</Typography></Box>}
-        {!loading && !filtered.length && <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}><Typography color="text.secondary">{policies.length ? '검색 조건에 맞는 정책이 없습니다.' : '등록된 정책이 없습니다. 정책 추가로 시작하세요.'}</Typography></Paper>}
+        {!loading && !filtered.length && <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}><Typography color="text.secondary">{policies.length ? '검색 조건에 맞는 정책이 없습니다.' : `등록된 정책이 없습니다.${canCreate ? ' 정책 추가로 시작하세요.' : ''}`}</Typography></Paper>}
         {groups.map(([groupName, items]) => <Box key={groupName} component="section" aria-label={`${groupName} 정책`} sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>{groupName}</Typography>
@@ -129,6 +133,7 @@ export function SystemPolicyPage({ isPlatformAdmin, selectedMenuPermissions, bre
             <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
               <Chip size="small" variant="outlined" label={policy.category} /><Chip size="small" label={POLICY_TYPES[policy.valueType]} />
               {policy.systemPolicy && <Chip size="small" color="primary" variant="outlined" label="시스템 필수" />}
+              {isPlatformAdmin && policy.platformOnlyAt === 'Y' && <Chip size="small" color="warning" variant="outlined" label="플랫폼 전용" />}
             </Stack>
             <Box sx={{ overflowWrap: 'anywhere' }}>
               <Typography variant="h6" sx={{ fontSize: '1rem', fontWeight: 700 }}>{policy.policyName}</Typography>
@@ -141,8 +146,8 @@ export function SystemPolicyPage({ isPlatformAdmin, selectedMenuPermissions, bre
             </Box>
             <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               <Button size="small" aria-label={`${policy.policyName} 이력`} onClick={() => void showHistory(policy)}>변경 이력</Button>
-              {selectedMenuPermissions?.update && <Button size="small" variant="outlined" aria-label={`${policy.policyName} 수정`} onClick={() => setEditor({ policy })} disabled={loading}>수정</Button>}
-              {selectedMenuPermissions?.delete && !policy.systemPolicy && <Button size="small" color="error" aria-label={`${policy.policyName} 삭제`} onClick={() => { setError(''); setDeleting(policy); }} disabled={loading}>삭제</Button>}
+              {canEdit(policy) && <Button size="small" variant="outlined" aria-label={`${policy.policyName} 수정`} onClick={() => setEditor({ policy })} disabled={loading}>수정</Button>}
+              {canDelete && !policy.systemPolicy && <Button size="small" color="error" aria-label={`${policy.policyName} 삭제`} onClick={() => { setError(''); setDeleting(policy); }} disabled={loading}>삭제</Button>}
             </Stack>
           </Paper>)}
         </Box>
@@ -150,7 +155,7 @@ export function SystemPolicyPage({ isPlatformAdmin, selectedMenuPermissions, bre
         <Alert severity="info">새 정책을 추가해도 업무 동작이 자동 생성되지는 않습니다. 해당 업무에서 정책을 읽도록 연동해야 적용됩니다.</Alert>
       </Stack>
       </PageLoadBoundary>
-      {editor && <PolicyEditor policy={editor.policy} onClose={() => setEditor(null)} onSaved={(saved) => {
+      {editor && <PolicyEditor policy={editor.policy} isPlatformAdmin={isPlatformAdmin} onClose={() => setEditor(null)} onSaved={(saved) => {
         if (saved.policyCode.startsWith('GRID_DECIMAL_')) resetGridDecimalPolicyCache();
         setPolicies((current) => current.some((policy) => policy.policyId === saved.policyId) ? current.map((policy) => policy.policyId === saved.policyId ? saved : policy) : [...current, saved]);
         showSuccess('정책이 저장되었습니다.');
