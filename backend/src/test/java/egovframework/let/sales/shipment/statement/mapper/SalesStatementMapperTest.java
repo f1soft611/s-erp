@@ -17,6 +17,21 @@ class SalesStatementMapperTest {
             "egovframework/mapper/let/sales/shipment/statement/EgovSalesStatement_SQL_postgresql.xml";
 
     @Test
+    void selectHeaderReturnsCustomerMailAddressFromTheTenantScopedCustomerMaster() throws Exception {
+        Configuration configuration = new Configuration();
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream(RESOURCE)) {
+            new XMLMapperBuilder(input, configuration, RESOURCE, configuration.getSqlFragments()).parse();
+        }
+        Map<String, Object> params = new HashMap<String, Object>();
+        params.put("tenantId", 71L);
+        params.put("salesStatementId", 100L);
+        String sql = configuration.getMappedStatement("SalesStatementDAO.selectHeader")
+                .getBoundSql(params).getSql();
+        assertThat(sql).contains("customerEmailAddress", "tb_customer_info", "email_address");
+        assertThat(sql).containsPattern("tb_customer_info\\s+ci\\s+ON\\s+ci\\.tenant_id\\s*=\\s*h\\.tenant_id");
+    }
+
+    @Test
     void statementMapperScopesGroupedLineSnapshotsAndExcludesIssuedTargets() throws Exception {
         Configuration configuration = new Configuration();
         try (InputStream input = getClass().getClassLoader().getResourceAsStream(RESOURCE)) {

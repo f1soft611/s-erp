@@ -87,7 +87,11 @@ public class EgovConfigAppTransaction {
 		AspectJExpressionPointcut pointcut = new AspectJExpressionPointcut();
 		pointcut.setExpression(
 			"(execution(* egovframework.let..impl.*Impl.*(..)) or execution(* egovframework.com..*Impl.*(..))) "
-				+ "and !execution(* egovframework.let.uat.uia.service.impl.EgovLoginServiceImpl.actionLogin(..))");
+				+ "and !execution(* egovframework.let.uat.uia.service.impl.EgovLoginServiceImpl.actionLogin(..)) "
+				// 공유 코드 확인은 실패(예외)해도 실패 횟수·감사 기록이 남아야 하므로 롤백 트랜잭션에서 뺀다.
+				+ "and !execution(* egovframework.com.common.service.impl.CommonShareServiceImpl.verify(..)) "
+				// 메일 발송은 SMTP 호출 동안 DB 연결을 잡지 않고, 발송 요청·결과 이력이 단계마다 바로 저장되게 트랜잭션에서 뺀다.
+				+ "and !execution(* egovframework.com.common.service.impl.CommonMailSendServiceImpl.sendShareMail(..))");
 		return new DefaultPointcutAdvisor(pointcut, txAdvice(txManager));
 	}
 }

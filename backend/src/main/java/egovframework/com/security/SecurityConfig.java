@@ -64,6 +64,7 @@ public class SecurityConfig {
             "/auth/login-jwt",
             "/auth/refresh",
             "/auth/logout",
+            "/api/public/**",
             "/v3/api-docs/**",
             "/swagger-resources",
             "/swagger-resources/**",
