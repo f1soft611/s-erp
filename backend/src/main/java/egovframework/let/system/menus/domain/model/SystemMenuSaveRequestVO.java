@@ -45,4 +45,7 @@ public class SystemMenuSaveRequestVO implements Serializable {
 
     @Schema(description = "사용 여부")
     private String useAt;
+
+    @Schema(description = "플랫폼 전용 화면 여부(Y/N). 생략하면 등록은 N, 수정은 기존 값을 유지한다.")
+    private String platformOnlyAt;
 }

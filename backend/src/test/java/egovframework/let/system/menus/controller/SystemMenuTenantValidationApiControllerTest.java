@@ -44,7 +44,8 @@ class SystemMenuTenantValidationApiControllerTest {
 
     @BeforeEach
     void setUp() {
-        SystemMenuApiController controller = new SystemMenuApiController(new ResultVoHelper(), systemMenuService);
+        SystemMenuApiController controller = new SystemMenuApiController(new ResultVoHelper(), systemMenuService,
+                new egovframework.let.system.protection.MenuPermissionGuard(systemMenuService));
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(new AuthenticationPrincipalResolver())
                 .build();

@@ -16,6 +16,7 @@
         <result property="iconNm" column="icon_nm"/>
         <result property="sortOrder" column="sort_order"/>
         <result property="useAt" column="use_at"/>
+        <result property="platformOnlyAt" column="platform_only_at"/>
         <result property="hasChildren" column="has_children"/>
         <result property="createdAt" column="created_at"/>
         <result property="updatedAt" column="updated_at"/>
@@ -36,6 +37,7 @@
             mn.icon_nm,
             mn.sort_order,
             mn.use_at,
+            mn.platform_only_at,
             mn.created_at,
             mn.updated_at,
             (
@@ -59,6 +61,7 @@
         </if>
         <if test="excludePlatformOnly">
             AND m.platform_only_at != 'Y'
+            AND mn.platform_only_at != 'Y'
         </if>
         ORDER BY
             mn.module_id ASC,
@@ -81,6 +84,7 @@
             mn.icon_nm,
             mn.sort_order,
             mn.use_at,
+            mn.platform_only_at,
             mn.created_at,
             mn.updated_at,
             (
@@ -123,6 +127,7 @@
             mn.icon_nm,
             mn.sort_order,
             mn.use_at,
+            mn.platform_only_at,
             mn.created_at,
             mn.updated_at,
             (
@@ -159,7 +164,8 @@
             menu_url,
             icon_nm,
             sort_order,
-            use_at
+            use_at,
+            platform_only_at
         )
         VALUES (
             #{tenantId},
@@ -171,7 +177,8 @@
             #{menuUrl},
             #{iconNm},
             #{sortOrder},
-            #{useAt}
+            #{useAt},
+            #{platformOnlyAt}
         )
         RETURNING menu_id
     </select>
@@ -185,6 +192,7 @@
             icon_nm = #{iconNm},
             sort_order = #{sortOrder},
             use_at = #{useAt},
+            platform_only_at = #{platformOnlyAt},
             updated_at = now()
         WHERE menu_id = #{menuId}
           AND tenant_id = #{tenantId}
@@ -230,7 +238,7 @@
             ON m.module_id = mn.module_id
         WHERE mn.menu_id = #{menuId}
           AND mn.tenant_id = #{tenantId}
-          AND m.platform_only_at = 'Y'
+          AND (m.platform_only_at = 'Y' OR mn.platform_only_at = 'Y')
     </select>
 
     <select id="countPlatformOnlyPermissionCodes" parameterType="list" resultType="int">

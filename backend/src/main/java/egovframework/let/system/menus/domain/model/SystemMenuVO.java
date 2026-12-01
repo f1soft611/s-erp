@@ -60,6 +60,9 @@ public class SystemMenuVO implements Serializable {
     @Schema(description = "사용 여부")
     private String useAt;
 
+    @Schema(description = "플랫폼 전용 화면 여부(Y/N)")
+    private String platformOnlyAt;
+
     @Schema(description = "하위 메뉴 보유 여부")
     private boolean hasChildren;
 
