@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 업무 변경 이력: 추가만 한다. changed_at 은 DB 기본값, PK 는 IDENTITY. 스냅샷은 JSON 문자열을 jsonb 로 캐스팅해 저장한다. -->
+<mapper namespace="SystemChangeHistoryDAO">
+
+    <insert id="insertChangeHistory" parameterType="egovframework.let.system.history.change.domain.model.SystemChangeHistoryVO">
+        INSERT INTO tb_system_change_history (
+            tenant_id, module_cd, doc_type, doc_id, doc_no, action_cd,
+            before_snapshot, after_snapshot, changed_by
+        ) VALUES (
+            #{tenantId}, #{moduleCd}, #{docType}, #{docId}, #{docNo,jdbcType=VARCHAR}, #{actionCd},
+            CAST(#{beforeSnapshot,jdbcType=VARCHAR} AS jsonb), CAST(#{afterSnapshot,jdbcType=VARCHAR} AS jsonb),
+            #{changedBy,jdbcType=VARCHAR}
+        )
+    </insert>
+
+    <sql id="changeHistoryColumns">
+        h.change_history_id AS changeHistoryId,
+        h.module_cd AS moduleCd,
+        h.doc_type AS docType,
+        h.doc_id AS docId,
+        h.doc_no AS docNo,
+        h.action_cd AS actionCd,
+        h.changed_by AS changedBy,
+        (SELECT u.user_nm
+           FROM tb_login_account la
+           JOIN tb_user u ON u.login_id = la.login_id AND u.tenant_id = la.tenant_id
+          WHERE la.tenant_id = h.tenant_id AND la.login_code = h.changed_by
+          LIMIT 1) AS changedByNm,
+        h.changed_at AS changedAt,
+        h.before_snapshot::text AS beforeSnapshot,
+        h.after_snapshot::text AS afterSnapshot
+    </sql>
+
+    <!-- 통합 조회 조건: tenant_id 는 항상 필수 조건. keywordLike 는 서비스가 %,_,\ 를 이스케이프한 값 -->
+    <sql id="changeHistoryWhere">
+        WHERE h.changed_at &gt;= #{fromAt}
+          AND h.changed_at &lt; #{toBeforeAt}
+          AND h.tenant_id = #{tenantId}
+        <if test="moduleCd != null and moduleCd != ''">
+          AND h.module_cd = #{moduleCd}
+        </if>
+        <if test="docType != null and docType != ''">
+          AND h.doc_type = #{docType}
+        </if>
+        <if test="actionCd != null and actionCd != ''">
+          AND h.action_cd = #{actionCd}
+        </if>
+        <if test="keywordLike != null and keywordLike != ''">
+          AND (h.doc_no ILIKE '%' || #{keywordLike} || '%' ESCAPE '\'
+               OR h.changed_by ILIKE '%' || #{keywordLike} || '%' ESCAPE '\')
+        </if>
+    </sql>
+
+    <select id="selectChangeHistoryList"
+            parameterType="egovframework.let.system.history.change.domain.model.SystemChangeHistorySearchVO"
+            resultType="egovframework.let.system.history.change.domain.model.SystemChangeHistoryRowVO">
+        SELECT <include refid="changeHistoryColumns"/>
+        FROM tb_system_change_history h
+        <include refid="changeHistoryWhere"/>
+        ORDER BY h.changed_at DESC, h.change_history_id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="selectChangeHistoryCount"
+            parameterType="egovframework.let.system.history.change.domain.model.SystemChangeHistorySearchVO"
+            resultType="long">
+        SELECT COUNT(*)
+        FROM tb_system_change_history h
+        <include refid="changeHistoryWhere"/>
+    </select>
+
+    <!-- 문서별 조회: 기간 없이 (tenant, doc_type, doc_id) 로 조회한다. 다른 테넌트 문서는 결과가 비어 있다. -->
+    <select id="selectDocumentHistoryList"
+            parameterType="egovframework.let.system.history.change.domain.model.SystemChangeHistorySearchVO"
+            resultType="egovframework.let.system.history.change.domain.model.SystemChangeHistoryRowVO">
+        SELECT <include refid="changeHistoryColumns"/>
+        FROM tb_system_change_history h
+        WHERE h.tenant_id = #{tenantId}
+          AND h.doc_type = #{docType}
+          AND h.doc_id = #{docId}
+        ORDER BY h.changed_at DESC, h.change_history_id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="selectDocumentHistoryCount"
+            parameterType="egovframework.let.system.history.change.domain.model.SystemChangeHistorySearchVO"
+            resultType="long">
+        SELECT COUNT(*)
+        FROM tb_system_change_history h
+        WHERE h.tenant_id = #{tenantId}
+          AND h.doc_type = #{docType}
+          AND h.doc_id = #{docId}
+    </select>
+
+</mapper>

@@ -91,6 +91,25 @@ class SystemHistoryAccessGuardTest {
     }
 
     @Test
+    void checksReadPermissionOfGivenMenuPath() throws Exception {
+        MyMenuResponseVO response = new MyMenuResponseVO();
+        response.setMenus(Collections.singletonList(node("/sales", true,
+                node("/sales/order", true, node("/sales/order/status", true), node("/sales/order/create", false)))));
+        when(menus.getMyMenuTree(anyLong(), anyString(), any(), any())).thenReturn(response);
+
+        assertThatCode(() -> guard.requireRead(user(), "/sales/order/status")).doesNotThrowAnyException();
+        assertThatThrownBy(() -> guard.requireRead(user(), "/sales/order/create"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(() -> guard.requireRead(user(), "/settings/system/history"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(() -> guard.requireRead(null, "/sales/order/status"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED));
+    }
+
+    @Test
     void propagatesMenuLookupFailure() throws Exception {
         when(menus.getMyMenuTree(anyLong(), anyString(), any(), any())).thenThrow(new IllegalStateException("db"));
         assertThatThrownBy(() -> guard.requireRead(user())).isInstanceOf(IllegalStateException.class);
