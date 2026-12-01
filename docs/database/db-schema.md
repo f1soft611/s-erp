@@ -1455,7 +1455,27 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 - 메뉴 `ST_SYSTEM_HISTORY`(`이력관리`, `/settings/system/history`, 부모 `ST_SYSTEM`)는 `READ` 권한만 정의하고 `PLATFORM_ADMIN`에만 `READ`를 부여한다(seed는 대상 테넌트 지정 필요).
 - 스크립트: [backend/DATABASE/20261130](../../backend/DATABASE/20261130) 및 [docs/database/20261130](20261130) 의 `20261130_004_*`
 
+## 업무 변경 이력: tb_system_change_history (20261201_005, 적용 전)
+
+| 컬럼 | 타입 | 설명 |
+| --- | --- | --- |
+| change_history_id | BIGINT identity PK | 변경 이력 ID |
+| tenant_id | BIGINT NOT NULL | 테넌트. FK 없음(이력 보존) |
+| module_cd | VARCHAR(20) NOT NULL | 모듈(`SALES`, `PURCHASE` …). 서비스 `ChangeDoc`이 결정 |
+| doc_type | VARCHAR(40) NOT NULL | 문서 종류(`SALES_ORDER` …). `ChangeDoc` 이름 |
+| doc_id | BIGINT NOT NULL | 원본 문서 ID |
+| doc_no | VARCHAR(50) | 화면 표시용 문서번호 |
+| action_cd | VARCHAR(10) NOT NULL | `CREATE`·`UPDATE`·`DELETE` (CHECK) |
+| before_snapshot / after_snapshot | JSONB | 헤더+상세 JSON. CREATE는 before 없음, DELETE는 after 없음, UPDATE는 둘 다 필수(CHECK) |
+| changed_by | VARCHAR(100) | 변경자 로그인 코드 |
+| changed_at | TIMESTAMP NOT NULL | 변경 시각, 기본 `CURRENT_TIMESTAMP` |
+
+- 추가만 하는 테이블(수정·삭제 없음). 인덱스: `idx_system_change_history_tenant_time (tenant_id, changed_at DESC)`, `idx_system_change_history_tenant_doc (tenant_id, doc_type, doc_id, changed_at DESC)`.
+- 스크립트: [backend/DATABASE/20261201](../../backend/DATABASE/20261201) 및 [docs/database/20261201](20261201) 의 `20261201_005_*`
+
 ## 변경 이력
+
+- 2026-12-01: 시스템 이력관리 2단계로 업무 변경 이력 `tb_system_change_history` 신규 1개를 추가하는 스크립트(20261201_005)를 작성했다. 적용 전. [backend/DATABASE/20261201](../../backend/DATABASE/20261201) 참고.
 
 ### tb_purchase_outbound_request_hd / _dt, tb_purchase_outbound_hd / _dt (2026-11-24, 적용·MCP 확인 완료)
 
