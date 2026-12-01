@@ -969,6 +969,7 @@ describe('menu management API integration', () => {
       iconNm: null,
       sortOrder: 1,
       useAt: 'Y',
+      platformOnlyAt: 'N',
     });
     expect(apiMocks.apiPut).toHaveBeenCalledWith('/api/v1/system/menus/10', {
       moduleId: 2,
@@ -980,6 +981,7 @@ describe('menu management API integration', () => {
       iconNm: null,
       sortOrder: 2,
       useAt: 'Y',
+      platformOnlyAt: 'N',
     });
     expect(apiMocks.apiDelete).toHaveBeenCalledWith('/api/v1/system/menus/11');
   });
@@ -1038,6 +1040,7 @@ describe('menu management API integration', () => {
       iconNm: null,
       sortOrder: 2,
       useAt: 'Y',
+      platformOnlyAt: 'N',
     });
   });
 
@@ -1083,6 +1086,7 @@ describe('menu management API integration', () => {
       iconNm: null,
       sortOrder: 2,
       useAt: 'Y',
+      platformOnlyAt: 'N',
     });
   });
 });
@@ -1188,6 +1192,35 @@ describe('MenuManagementPanel F1Tree workflow', () => {
       { permissionCodes: ['READ'] },
     );
     expect(apiMocks.apiPut).toHaveBeenCalledTimes(2);
+  });
+
+  it('saves the platform-only flag checked in the new menu form', async () => {
+    const onRefresh = vi.fn().mockResolvedValue(undefined);
+    apiMocks.apiPost.mockResolvedValue({ item: { menuId: 78 } });
+    render(
+      <MenuManagementPanel
+        menus={moduleTwoRows}
+        selectedModule={modules[1]}
+        permissions={permissions}
+        onRefresh={onRefresh}
+      />,
+    );
+
+    addRootMenuViaContextMenu();
+    const createDialog = screen.getByRole('dialog', { name: '신규 등록' });
+    fireEvent.change(within(createDialog).getByRole('textbox', { name: /경로/ }), {
+      target: { value: '/platform-only' },
+    });
+    fireEvent.click(within(createDialog).getByRole('checkbox', { name: /플랫폼 전용 화면/ }));
+    fireEvent.click(within(createDialog).getByRole('button', { name: '적용' }));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() =>
+      expect(apiMocks.apiPost).toHaveBeenCalledWith(
+        '/api/v1/system/menus',
+        expect.objectContaining({ platformOnlyAt: 'Y' }),
+      ),
+    );
   });
 
   it('does not repeat completed menu or permission requests when automatic refresh is retried', async () => {
