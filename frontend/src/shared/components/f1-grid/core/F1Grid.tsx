@@ -78,6 +78,7 @@ import {
   isCellEditable,
   isGridCheckboxChecked,
 } from '../utils/grid.utils';
+import { compareGridExactDecimals } from '../utils/gridExactDecimal';
 import {
   coerceClipboardValue,
   parseGridTsv,
@@ -1861,6 +1862,11 @@ function F1GridInner<T extends object>(
       column &&
       row &&
       column.type !== 'code' &&
+      !(
+        column.exactDecimal &&
+        (column.type === 'number' || column.type === 'decimal' || column.type === 'currency') &&
+        draftText === getExactEditValue(column, row[column.field])
+      ) &&
       // 잘못된 날짜 형식은 반영하지 않고 기존 값을 유지한다.
       !(column.type === 'date' && draftText.trim() !== '' && value === '') &&
       ((column.type !== 'number' &&
@@ -1876,14 +1882,25 @@ function F1GridInner<T extends object>(
           !areGridValuesEqual(row[field as keyof T], nextValue),
       );
       if (hasChanges) {
-        setData((current) =>
-          updateGridRow(
-            current,
-            rowKey,
-            editingCell.rowId,
-            changes as Partial<T>,
-          ),
-        );
+        setData((current) => {
+          const currentRow = getGridRowById(current, editingCell.rowId);
+          if (!currentRow) return current;
+          const originalValues = current.originalValuesById[getStateKey(editingCell.rowId)] ?? {};
+          const normalizedChanges = Object.fromEntries(
+            Object.entries(changes).map(([field, nextValue]) => {
+              const changedColumn = columns.find((item) => String(item.field) === field);
+              const originalValue = field in originalValues
+                ? originalValues[field as keyof T]
+                : currentRow[field as keyof T];
+              return changedColumn?.exactDecimal &&
+                (changedColumn.type === 'number' || changedColumn.type === 'decimal' || changedColumn.type === 'currency') &&
+                compareGridExactDecimals(originalValue, nextValue) === 0
+                ? [field, originalValue]
+                : [field, nextValue];
+            }),
+          ) as Partial<T>;
+          return updateGridRow(current, rowKey, editingCell.rowId, normalizedChanges);
+        });
       }
     }
 
