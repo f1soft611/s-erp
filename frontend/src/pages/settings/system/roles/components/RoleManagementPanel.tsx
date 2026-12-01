@@ -325,6 +325,7 @@ export const RoleManagementPanel = forwardRef<
     }) =>
       !saving &&
       !saveInFlightRef.current &&
+      !row.protectedRole &&
       (field === 'name' ||
         field === 'description' ||
         field === 'active' ||
@@ -356,7 +357,7 @@ export const RoleManagementPanel = forwardRef<
         headerName: '역할명',
         highlightSearch: true,
         flex: 1,
-        editable: true,
+        editable: (row) => !row.protectedRole,
         required: true,
         headerAlign: 'center',
       },
@@ -365,7 +366,7 @@ export const RoleManagementPanel = forwardRef<
         headerName: '설명',
         highlightSearch: true,
         flex: 2,
-        editable: true,
+        editable: (row) => !row.protectedRole,
         wrapText: true,
         headerAlign: 'center',
       },
@@ -383,7 +384,7 @@ export const RoleManagementPanel = forwardRef<
         headerName: '사용 여부',
         flex: 1,
         type: 'checkbox',
-        editable: true,
+        editable: (row) => !row.protectedRole,
         headerCheckbox: true,
         align: 'center',
         headerAlign: 'center',
@@ -427,7 +428,7 @@ export const RoleManagementPanel = forwardRef<
       field: 'assigned',
       headerName: '매핑 여부',
       flex: 1,
-      editable: true,
+      editable: !selectedRole?.protectedRole,
       type: 'checkbox',
       headerCheckbox: true,
       align: 'center',
@@ -964,6 +965,16 @@ export const RoleManagementPanel = forwardRef<
                 </Typography>
               ) : null}
             </Box>
+            {selectedRole?.protectedRole ? (
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                role="note"
+                sx={{ px: 1, pb: 1 }}
+              >
+                플랫폼 관리자 역할은 변경할 수 없습니다.
+              </Typography>
+            ) : null}
             {selectedRole || roleGridLoading ? (
               <>
                 <Box
@@ -1002,7 +1013,10 @@ export const RoleManagementPanel = forwardRef<
                         {
                           id: 'role-user-grid-editor',
                           enabled: true,
-                          canEdit: () => !saving && !saveInFlightRef.current,
+                          canEdit: () =>
+                            !saving &&
+                            !saveInFlightRef.current &&
+                            !selectedRole?.protectedRole,
                         },
                       ]}
                       onBeforeEdit={() => !saving && !saveInFlightRef.current}

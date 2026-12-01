@@ -1,0 +1,119 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RoleManagementPage } from '../src/pages/settings/system/roles/RoleManagementPage';
+import { NotificationProvider } from '../src/shared/context/NotificationContext';
+
+const apiMocks = vi.hoisted(() => ({
+  apiDelete: vi.fn(),
+  apiGet: vi.fn(),
+  apiPost: vi.fn(),
+  apiPut: vi.fn(),
+}));
+
+vi.mock('../src/shared/services/apiClient', () => apiMocks);
+
+const pageProps = {
+  selectedModule: {
+    id: 'settings',
+    name: '환경설정',
+    icon: null,
+    tree: [],
+    menus: [],
+  },
+  currentMenuName: '권한관리',
+  content: {
+    title: '권한관리',
+    description: '역할을 관리합니다.',
+    cards: [],
+    items: [],
+  },
+  selectedMenuPermissions: {
+    read: true,
+    create: true,
+    update: true,
+    delete: true,
+    excel: true,
+  },
+};
+
+const NOTE = '플랫폼 관리자 역할은 변경할 수 없습니다.';
+
+function renderPage() {
+  return render(
+    <NotificationProvider>
+      <RoleManagementPage {...pageProps} />
+    </NotificationProvider>,
+  );
+}
+
+function mockGets(roles: unknown[]) {
+  apiMocks.apiGet.mockImplementation((path: string) => {
+    if (path === '/api/v1/system/roles') {
+      return Promise.resolve({ resultList: roles });
+    }
+    if (/\/api\/v1\/system\/roles\/\d+\/users$/.test(path)) {
+      return Promise.resolve({
+        assignedUsers: [],
+        unassignedUsers: [
+          { loginId: 12, userNm: '매핑 대상', departmentNm: '운영팀', assigned: false },
+        ],
+      });
+    }
+    return Promise.reject(new Error(`Unexpected GET request: ${path}`));
+  });
+}
+
+const platformRole = {
+  roleId: 1,
+  roleCode: 'PLATFORM_ADMIN',
+  roleNm: '플랫폼관리자',
+  roleDc: '플랫폼 역할',
+  useAt: 'Y',
+  protectedRole: true,
+};
+const normalRole = {
+  roleId: 2,
+  roleCode: 'SALES',
+  roleNm: '영업',
+  roleDc: '영업 역할',
+  useAt: 'Y',
+  protectedRole: false,
+};
+
+describe('RoleManagementPage PLATFORM_ADMIN protection', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+  });
+
+  it('platformAdminRoleControlsDisabled', async () => {
+    mockGets([platformRole, normalRole]);
+    renderPage();
+
+    expect(await screen.findByText(NOTE)).toBeVisible();
+    const mapping = await screen.findByRole('checkbox', { name: '매핑 여부 12' });
+    fireEvent.click(mapping);
+    expect(mapping).not.toBeChecked();
+    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+
+    fireEvent.doubleClick(screen.getByRole('gridcell', { name: '플랫폼관리자' }));
+    expect(screen.queryByDisplayValue('플랫폼관리자')).toBeNull();
+
+    // a normal role is still editable and clears the note
+    fireEvent.click(screen.getByRole('gridcell', { name: '영업' }));
+    await waitFor(() => expect(screen.queryByText(NOTE)).toBeNull());
+    fireEvent.doubleClick(screen.getByRole('gridcell', { name: '영업' }));
+    expect(await screen.findByDisplayValue('영업')).toBeVisible();
+  });
+
+  it('rolesListWithoutPlatformAdminRendersNormally', async () => {
+    mockGets([normalRole]);
+    renderPage();
+
+    expect(await screen.findByRole('gridcell', { name: '영업' })).toBeVisible();
+    expect(screen.queryByText(NOTE)).toBeNull();
+    expect(screen.queryByRole('gridcell', { name: '플랫폼관리자' })).toBeNull();
+    fireEvent.doubleClick(screen.getByRole('gridcell', { name: '영업' }));
+    expect(await screen.findByDisplayValue('영업')).toBeVisible();
+  });
+});
