@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { F1GridRef } from '../../../../shared/components/f1-grid';
 import { useNotification } from '../../../../shared/context/notification';
+import { useInitialLoadState } from '../../../../shared/hooks/useInitialLoadState';
 import {
   buildProcessPayload,
   createTargetRow,
@@ -45,12 +46,17 @@ export function useOrderProcess(gridRef: RefObject<F1GridRef<OrderTargetRow> | n
   const [gridKey, setGridKey] = useState(0);
   const [processing, setProcessing] = useState(false);
   const processingRef = useRef(false);
+  const [loadToken, setLoadToken] = useState(0);
+  const { start, succeed, fail, ...initialLoad } = useInitialLoadState({ networkOnly: true });
 
   const type = useMemo(() => types.find((candidate) => candidate.code === typeCode), [types, typeCode]);
 
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
+      start();
+      setLoading(true);
+      setError('');
       try {
         const loadedTypes = await fetchOrderTypes();
         const groups = Array.from(new Set(loadedTypes.map((item) => item.codeGroup).filter(Boolean)));
@@ -58,16 +64,20 @@ export function useOrderProcess(gridRef: RefObject<F1GridRef<OrderTargetRow> | n
         if (cancelled) return;
         setTypes(loadedTypes);
         setCodeOptions(options);
-        setError('');
+        succeed();
       } catch (cause) {
-        if (!cancelled) setError(messageOf(cause, '인사명령 유형을 불러오지 못했습니다.'));
+        if (cancelled) return;
+        fail(cause);
+        setError(messageOf(cause, '인사명령 유형을 불러오지 못했습니다.'));
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
     void load();
     return () => { cancelled = true; };
-  }, []);
+  }, [loadToken, start, succeed, fail]);
+
+  const reload = useCallback(() => setLoadToken((token) => token + 1), []);
 
   /** 그리드에서 수정한 명령 후 값을 읽어 합친다. */
   const postsFromGrid = useCallback((): Record<number, OrderPost> => {
@@ -192,7 +202,7 @@ export function useOrderProcess(gridRef: RefObject<F1GridRef<OrderTargetRow> | n
   }, [type, orderDt, remark, showSuccess, clearTargets, onProcessed]);
 
   return {
-    types, type, typeCode, codeOptions, loading, error, setError,
+    types, type, typeCode, codeOptions, loading, error, setError, initialLoad, reload,
     orderDt, setOrderDt, remark, setRemark, bar, applyBar,
     employees, targets, gridKey, processing,
     changeType, addEmployees, removeSelected, prepare, submit,

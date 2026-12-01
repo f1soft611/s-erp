@@ -77,8 +77,8 @@ export function OrderHistoryPanel({ history, types, canExportExcel }: Props) {
         onDetailSearch={search}
         detailLoading={history.loading}
       />
-      <PageMessageArea message={history.error} onClose={() => history.setError('')} />
-      <Box sx={{ flex: 1, minHeight: 320, minWidth: 0, p: 1 }}>
+      <PageMessageArea message={history.error} onClose={() => history.setError('')} pageSpacing="outer" />
+      <Box sx={{ flex: 1, minHeight: 320, minWidth: 0, p: 2 }}>
         <F1Grid
           ariaLabel="인사명령 처리 내역"
           storageKey="hr-order-history-grid-v1"

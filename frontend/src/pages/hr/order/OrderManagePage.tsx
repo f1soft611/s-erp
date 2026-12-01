@@ -5,6 +5,7 @@ import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
 import SearchIcon from '@mui/icons-material/Search';
 import { Box, Button, Tab, Tabs, Typography } from '@mui/material';
 import { PageHeader } from '../../../shared/components/PageHeader';
+import { PageLoadBoundary } from '../../../shared/components/PageLoadBoundary';
 import { PageMessageArea } from '../../../shared/components/PageMessageArea';
 import { DepartmentPickerDialog } from '../../../shared/components/department-picker';
 import { EmployeePickerDialog } from '../../../shared/components/employee-picker';
@@ -108,16 +109,16 @@ export function OrderManagePage({
         value={tab}
         onChange={(_event, next: TabKey) => setTab(next)}
         aria-label="인사명령 탭"
-        sx={{ px: { xs: 1, sm: 2 }, minHeight: 40, borderBottom: 1, borderColor: 'divider', '& .MuiTab-root': { minHeight: 40 } }}
+        sx={{ px: 2, minHeight: 40, borderBottom: 1, borderColor: 'divider', '& .MuiTab-root': { minHeight: 40 } }}
       >
         <Tab value="process" label="인사명령 처리" />
         <Tab value="history" label="처리 내역" />
       </Tabs>
 
       {tab === 'process' ? (
-        <>
-          <PageMessageArea message={process.error} onClose={() => process.setError('')} />
-          <Box sx={{ display: 'flex', flex: 1, flexDirection: 'column', gap: 2, minHeight: 0, minWidth: 0, p: { xs: 1, sm: 2 } }}>
+        <PageLoadBoundary {...process.initialLoad} label="인사명령 유형" onRetry={process.reload}>
+          <PageMessageArea message={process.error} onClose={() => process.setError('')} pageSpacing="outer" />
+          <Box sx={{ display: 'flex', flex: 1, flexDirection: 'column', gap: 2, minHeight: 0, minWidth: 0, p: 2 }}>
             <OrderInputBar
               types={process.types}
               type={process.type}
@@ -179,9 +180,11 @@ export function OrderManagePage({
               value: String(department.departmentId), label: department.departmentNm,
             })}
           />
-        </>
+        </PageLoadBoundary>
       ) : (
-        <OrderHistoryPanel history={history} types={process.types} canExportExcel={Boolean(selectedMenuPermissions?.excel)} />
+        <PageLoadBoundary {...history.initialLoad} label="처리 내역" onRetry={history.reload}>
+          <OrderHistoryPanel history={history} types={process.types} canExportExcel={Boolean(selectedMenuPermissions?.excel)} />
+        </PageLoadBoundary>
       )}
       {confirmDialog}
     </Box>
