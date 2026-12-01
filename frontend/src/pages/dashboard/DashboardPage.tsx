@@ -29,7 +29,7 @@ import TuneOutlined from '@mui/icons-material/TuneOutlined';
 import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
 import SecurityOutlined from '@mui/icons-material/SecurityOutlined';
 import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppSettings } from '../../shared/context/appSettings';
 import { logout } from '../../shared/services/authService';
@@ -67,6 +67,11 @@ import { NotFoundPage } from '../errors/NotFoundPage';
 import { NotificationInboxPage } from '../groupware/notifications/NotificationInboxPage';
 import { MessageInboxPage } from '../groupware/messages/MessageInboxPage';
 import { clearPageSessionState } from '../../shared/hooks/usePageSessionState';
+import {
+  beginBootMenuLoad,
+  cancelBootMenuLoad,
+  finishBootMenuLoad,
+} from '../../shared/bootSplash';
 
 const themeOptions = [
   { value: 'light', label: '밝은 테마' },
@@ -243,6 +248,8 @@ function DashboardPage() {
   const [favoritesMessage, setFavoritesMessage] = useState('');
   const { start, succeed, fail, ...initialLoad } = useInitialLoadState();
   const [menusReloadToken, setMenusReloadToken] = useState(0);
+  const bootMenuToken = useRef<ReturnType<typeof beginBootMenuLoad>>(null);
+  const bootMenuSucceeded = useRef(false);
   const lastRecordedMenuRef = useRef('');
   const lastMenuOpenUrlRef = useRef('');
   const [recentMenuState, setRecentMenuState] = useState(readRecentMenus);
@@ -256,6 +263,14 @@ function DashboardPage() {
     menus: [],
   };
 
+  useLayoutEffect(() => {
+    const token = beginBootMenuLoad();
+    bootMenuToken.current = token;
+    return () => {
+      queueMicrotask(() => cancelBootMenuLoad(token));
+    };
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     const wait = (ms: number) =>
@@ -267,6 +282,7 @@ function DashboardPage() {
     const loadOnce = () => Promise.all([fetchMyMenus(), fetchModuleRows()]);
 
     setMenusLoading(true);
+    bootMenuSucceeded.current = false;
     start();
 
     loadOnce()
@@ -288,6 +304,7 @@ function DashboardPage() {
         setModuleItems(
           buildModuleItems(hydrateModuleDescriptors(sourceModules, moduleRows)),
         );
+        bootMenuSucceeded.current = true;
         succeed();
         fetchMenuFavorites()
           .then(setFavorites)
@@ -314,6 +331,12 @@ function DashboardPage() {
       cancelled = true;
     };
   }, [menusReloadToken, start, succeed, fail]);
+
+  useEffect(() => {
+    if (!menusLoading) {
+      finishBootMenuLoad(bootMenuToken.current, bootMenuSucceeded.current);
+    }
+  }, [menusLoading]);
   const location = useLocation();
   const dashboardScope = parseDocumentApprovalScope(
     new URLSearchParams(location.search).get('dashboardScope'),
