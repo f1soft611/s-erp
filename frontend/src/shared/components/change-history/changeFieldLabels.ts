@@ -6,9 +6,18 @@
  * - `hidden`은 ID·시스템 키처럼 사용자가 알 필요가 없는 항목이다(코드·이름 항목이 함께 있다).
  * - 등록되지 않은 키는 원래 키를 그대로 보여 주고 숨기지 않는다(새 필드가 조용히 사라지지 않게 한다).
  */
-type FieldEntry = string | { label: string; hidden: true };
-
-const HIDDEN = (label: string): FieldEntry => ({ label, hidden: true });
+import { HIDDEN, type FieldEntry } from './labels/fieldEntry';
+import { PURCHASE_REQUEST_LABELS } from './labels/purchaseRequest';
+import { PURCHASE_CONFIRM_LABELS } from './labels/purchaseConfirm';
+import { PURCHASE_ORDER_LABELS } from './labels/purchaseOrder';
+import { PURCHASE_ARRIVAL_LABELS } from './labels/purchaseArrival';
+import { PURCHASE_RECEIPT_LABELS } from './labels/purchaseReceipt';
+import { PURCHASE_OUTBOUND_REQUEST_LABELS } from './labels/purchaseOutboundRequest';
+import { PURCHASE_OUTBOUND_LABELS } from './labels/purchaseOutbound';
+import { QUALITY_INSPECTION_LABELS } from './labels/qualityInspection';
+import { MATERIAL_LABELS } from './labels/material';
+import { ITEM_PURCHASE_PRICE_LABELS } from './labels/itemPurchasePrice';
+import { ITEM_SALES_PRICE_LABELS } from './labels/itemSalesPrice';
 
 const SALES_ORDER: Record<string, FieldEntry> = {
   salesOrderId: HIDDEN('수주 ID'),
@@ -55,6 +64,17 @@ const SALES_ORDER: Record<string, FieldEntry> = {
 /** 서버 `ChangeDoc` 이름(doc_type)별 컬럼명 */
 const FIELD_LABELS: Record<string, Record<string, FieldEntry>> = {
   SALES_ORDER,
+  PURCHASE_REQUEST: PURCHASE_REQUEST_LABELS,
+  PURCHASE_CONFIRM: PURCHASE_CONFIRM_LABELS,
+  PURCHASE_ORDER: PURCHASE_ORDER_LABELS,
+  PURCHASE_ARRIVAL: PURCHASE_ARRIVAL_LABELS,
+  PURCHASE_RECEIPT: PURCHASE_RECEIPT_LABELS,
+  PURCHASE_OUTBOUND_REQUEST: PURCHASE_OUTBOUND_REQUEST_LABELS,
+  PURCHASE_OUTBOUND: PURCHASE_OUTBOUND_LABELS,
+  QUALITY_INSPECTION: QUALITY_INSPECTION_LABELS,
+  MATERIAL: MATERIAL_LABELS,
+  ITEM_PURCHASE_PRICE: ITEM_PURCHASE_PRICE_LABELS,
+  ITEM_SALES_PRICE: ITEM_SALES_PRICE_LABELS,
 };
 
 export type ChangePathDescription = { label: string; hidden: boolean };

@@ -8,6 +8,8 @@ export type GridFormField<T extends object> = {
   group: string;
   order: number;
   span: 1 | 2 | 3;
+  /** 3칸 배치에서 새 줄 첫 칸에서 시작. 지정한 칸에만 있다. */
+  newRow?: true;
 };
 
 export type GridFormSection<T extends object> = {
@@ -59,6 +61,7 @@ export function buildGridFormSections<T extends object>(
       group: column.form?.group ?? column.headerGroup ?? '기본 정보',
       order: column.form?.order ?? sourceIndex,
       span: column.form?.span ?? 1,
+      ...(column.form?.newRow === true ? { newRow: true as const } : {}),
     }))
     .filter(({ column }) => {
       if (column.type === 'rownumber') return false;
