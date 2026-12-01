@@ -24,4 +24,7 @@ public class SystemRoleSearchConditionVO implements Serializable {
 
     @Schema(description = "사용 여부")
     private String useAt;
+
+    @Schema(description = "PLATFORM_ADMIN 역할 제외 여부(비플랫폼 호출자)")
+    private boolean excludePlatformAdmin;
 }

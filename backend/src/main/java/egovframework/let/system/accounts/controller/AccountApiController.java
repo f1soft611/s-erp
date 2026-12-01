@@ -27,6 +27,7 @@ import egovframework.let.system.accounts.domain.model.AccountRolesRequestVO;
 import egovframework.let.system.accounts.domain.model.AccountStatusRequestVO;
 import egovframework.let.system.accounts.domain.model.AccountVO;
 import egovframework.let.system.accounts.service.AccountService;
+import egovframework.let.system.protection.PlatformAdminGuard;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -48,7 +49,8 @@ public class AccountApiController {
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         requireAdmin(user);
         Map<String, Object> resultMap = new HashMap<String, Object>();
-        resultMap.put("resultList", accountService.listAccounts(user.getTenantId(), keyword, status));
+        resultMap.put("resultList", accountService.listAccounts(user.getTenantId(), keyword, status,
+                PlatformAdminGuard.isPlatformAdmin(user)));
         return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
     }
 
@@ -60,7 +62,8 @@ public class AccountApiController {
         requireAdmin(user);
         String useAt = payload == null ? null : payload.getUseAt();
         return itemResult(accountService.updateStatus(
-                user.getTenantId(), resolveUserId(user), user.getId(), loginId, useAt));
+                user.getTenantId(), resolveUserId(user), user.getId(), loginId, useAt,
+                PlatformAdminGuard.isPlatformAdmin(user)));
     }
 
     @PostMapping("/{loginId}/password-reset")
@@ -69,7 +72,8 @@ public class AccountApiController {
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         requireAdmin(user);
         Map<String, Object> resultMap = new HashMap<String, Object>();
-        resultMap.put("item", accountService.resetPassword(user.getTenantId(), resolveUserId(user), loginId));
+        resultMap.put("item", accountService.resetPassword(user.getTenantId(), resolveUserId(user), loginId,
+                PlatformAdminGuard.isPlatformAdmin(user)));
         return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
     }
 
@@ -78,7 +82,8 @@ public class AccountApiController {
             @PathVariable Long loginId,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         requireAdmin(user);
-        return itemResult(accountService.unlock(user.getTenantId(), resolveUserId(user), loginId));
+        return itemResult(accountService.unlock(user.getTenantId(), resolveUserId(user), loginId,
+                PlatformAdminGuard.isPlatformAdmin(user)));
     }
 
     @PutMapping("/{loginId}/roles")
@@ -88,7 +93,8 @@ public class AccountApiController {
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         requireAdmin(user);
         return itemResult(accountService.updateRoles(
-                user.getTenantId(), resolveUserId(user), loginId, payload == null ? null : payload.getRoleIds()));
+                user.getTenantId(), resolveUserId(user), loginId, payload == null ? null : payload.getRoleIds(),
+                PlatformAdminGuard.isPlatformAdmin(user)));
     }
 
     private ResultVO itemResult(AccountVO item) {

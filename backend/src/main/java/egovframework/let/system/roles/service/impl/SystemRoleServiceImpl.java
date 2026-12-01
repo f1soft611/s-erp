@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import egovframework.let.system.protection.PlatformAdminGuard;
 import egovframework.let.system.roles.domain.model.SystemRoleSaveRequestVO;
 import egovframework.let.system.roles.domain.model.SystemRoleSearchConditionVO;
 import egovframework.let.system.roles.domain.model.SystemRoleUserAssignRequestVO;
@@ -29,7 +30,9 @@ import egovframework.let.system.roles.service.SystemRoleService;
 @Service("systemRoleService")
 public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements SystemRoleService {
 
-    private static final String PLATFORM_ADMIN = "PLATFORM_ADMIN";
+    private static final String PROTECTED_ROLE_MESSAGE = "플랫폼 관리자 역할은 변경할 수 없습니다.";
+    private static final String PROTECTED_ACCOUNT_MESSAGE = "플랫폼 관리자 계정은 변경할 수 없습니다.";
+    private static final String RESERVED_CODE_MESSAGE = "플랫폼 관리자 역할 코드는 사용할 수 없습니다.";
 
     private final SystemRoleDAO systemRoleDAO;
 
@@ -38,10 +41,17 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
     }
 
     @Override
-    public List<SystemRoleVO> listRoles(Long tenantId) throws Exception {
+    public List<SystemRoleVO> listRoles(Long tenantId, boolean platformAdmin) throws Exception {
         SystemRoleSearchConditionVO condition = new SystemRoleSearchConditionVO();
         condition.setTenantId(tenantId);
-        return systemRoleDAO.selectRoleList(condition);
+        condition.setExcludePlatformAdmin(!platformAdmin);
+        List<SystemRoleVO> roles = systemRoleDAO.selectRoleList(condition);
+        if (roles != null) {
+            for (SystemRoleVO role : roles) {
+                markProtected(role);
+            }
+        }
+        return roles;
     }
 
     @Override
@@ -54,7 +64,8 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
             throw new IllegalArgumentException("역할명은 필수입니다.");
         }
 
-        validateRoleCodeDuplication(tenantId, payload.getRoleCode(), null);
+        requireNotReservedCode(payload.getRoleCode());
+        validateRoleCodeDuplication(tenantId, payload.getRoleCode().trim(), null);
 
         Map<String, Object> params = new HashMap<>();
         params.put("tenantId", tenantId);
@@ -75,10 +86,9 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
         }
 
         SystemRoleVO existing = findByIdOrThrow(tenantId, roleId);
+        requireNotProtected(existing);
+        requireNotReservedCode(payload.getRoleCode());
         String nextUseAt = "N".equalsIgnoreCase(payload.getUseAt()) ? "N" : "Y";
-        if (PLATFORM_ADMIN.equals(existing.getRoleCode()) && "N".equals(nextUseAt)) {
-            throw new IllegalArgumentException("PLATFORM_ADMIN 역할은 비활성화할 수 없습니다.");
-        }
 
         Map<String, Object> params = new HashMap<>();
         params.put("roleId", roleId);
@@ -92,12 +102,19 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
     }
 
     @Override
-    public SystemRoleUserMapListVO listRoleUsers(Long tenantId, Long roleId) throws Exception {
-        findByIdOrThrow(tenantId, roleId);
+    public SystemRoleUserMapListVO listRoleUsers(Long tenantId, Long roleId, boolean platformAdmin) throws Exception {
+        SystemRoleVO role = findByIdOrThrow(tenantId, roleId);
+        if (!platformAdmin && Boolean.TRUE.equals(role.getProtectedRole())) {
+            // 비플랫폼 호출자에게는 보호 역할이 없는 것과 같은 응답을 준다.
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "역할을 찾을 수 없습니다.");
+        }
 
         Map<String, Object> params = new HashMap<>();
         params.put("tenantId", tenantId);
         params.put("roleId", roleId);
+        // 비플랫폼 호출자에게 PLATFORM_ADMIN 역할 보유 계정은 목록에 나타나지 않는다.
+        params.put("excludeProtectedAccounts", !platformAdmin);
+        params.put("protectedRoleCode", PlatformAdminGuard.PLATFORM_ADMIN_ROLE);
 
         List<SystemRoleUserVO> assignedUsers = systemRoleDAO.selectAssignedRoleUsers(params);
         List<SystemRoleUserVO> unassignedUsers = systemRoleDAO.selectUnassignedRoleUsers(params);
@@ -114,13 +131,13 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
 
     @Override
     @Transactional
-    public SystemRoleUserVO assignUserToRole(Long tenantId, Long roleId, SystemRoleUserAssignRequestVO payload)
-            throws Exception {
+    public SystemRoleUserVO assignUserToRole(Long tenantId, Long roleId, SystemRoleUserAssignRequestVO payload,
+            boolean platformAdmin) throws Exception {
         if (payload == null || (payload.getLoginId() == null && payload.getUserId() == null)) {
             throw new IllegalArgumentException("사용자를 선택해야 합니다.");
         }
 
-        findByIdOrThrow(tenantId, roleId);
+        requireNotProtected(findByIdOrThrow(tenantId, roleId));
 
         Map<String, Object> params = new HashMap<>();
         params.put("tenantId", tenantId);
@@ -128,14 +145,15 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
         params.put("loginId", payload.getLoginId());
         params.put("userId", payload.getUserId());
 
-        Long mappedId = systemRoleDAO.selectRoleUserMappingId(params);
-        if (mappedId != null) {
-            throw new IllegalArgumentException("이미 해당 역할에 연결된 사용자입니다.");
-        }
-
         Long targetLoginId = resolveLoginId(params);
         if (targetLoginId == null) {
             throw new IllegalArgumentException("사용자를 찾을 수 없습니다.");
+        }
+        requireAccountEditable(tenantId, targetLoginId, platformAdmin);
+
+        Long mappedId = systemRoleDAO.selectRoleUserMappingId(params);
+        if (mappedId != null) {
+            throw new IllegalArgumentException("이미 해당 역할에 연결된 사용자입니다.");
         }
 
         params.put("loginId", targetLoginId);
@@ -153,18 +171,61 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
 
     @Override
     @Transactional
-    public boolean removeUserFromRole(Long tenantId, Long roleId, Long loginId) throws Exception {
+    public boolean removeUserFromRole(Long tenantId, Long roleId, Long loginId, boolean platformAdmin)
+            throws Exception {
         if (loginId == null) {
             throw new IllegalArgumentException("로그인 ID는 필수입니다.");
         }
 
-        findByIdOrThrow(tenantId, roleId);
+        requireNotProtected(findByIdOrThrow(tenantId, roleId));
+        requireAccountEditable(tenantId, loginId, platformAdmin);
 
         Map<String, Object> params = new HashMap<>();
         params.put("tenantId", tenantId);
         params.put("roleId", roleId);
         params.put("loginId", loginId);
         return systemRoleDAO.deleteRoleUserMapping(params) > 0;
+    }
+
+    @Override
+    public void requireMenuPermissionsEditable(Long tenantId, Long roleId) throws Exception {
+        if (roleId == null) {
+            return;
+        }
+        requireNotProtected(findByIdOrThrow(tenantId, roleId));
+    }
+
+    /** 비플랫폼 호출자는 PLATFORM_ADMIN 역할 보유 계정의 역할 연결을 바꿀 수 없다(403). */
+    private void requireAccountEditable(Long tenantId, Long loginId, boolean platformAdmin) throws Exception {
+        if (platformAdmin) {
+            return;
+        }
+        Map<String, Object> params = new HashMap<>();
+        params.put("tenantId", tenantId);
+        params.put("loginId", loginId);
+        params.put("protectedRoleCode", PlatformAdminGuard.PLATFORM_ADMIN_ROLE);
+        if (systemRoleDAO.countProtectedRoleHolder(params) > 0) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, PROTECTED_ACCOUNT_MESSAGE);
+        }
+    }
+
+    private void markProtected(SystemRoleVO role) {
+        role.setProtectedRole(PlatformAdminGuard.isPlatformAdminRole(role.getRoleCode()));
+    }
+
+    /** 저장된 role_code로 보호 대상을 판정한다. 보호 대상이면 누구에게나 403. */
+    private void requireNotProtected(SystemRoleVO role) {
+        if (PlatformAdminGuard.isPlatformAdminRole(role.getRoleCode())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, PROTECTED_ROLE_MESSAGE);
+        }
+    }
+
+    /** 입력 코드는 trim + 대소문자 무시로 예약 코드를 판정한다. */
+    private void requireNotReservedCode(String roleCode) {
+        if (roleCode != null
+                && PlatformAdminGuard.PLATFORM_ADMIN_ROLE.equalsIgnoreCase(roleCode.trim())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, RESERVED_CODE_MESSAGE);
+        }
     }
 
     private Long resolveLoginId(Map<String, Object> params) throws Exception {
@@ -185,6 +246,7 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
         if (role == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "역할을 찾을 수 없습니다.");
         }
+        markProtected(role);
         return role;
     }
 

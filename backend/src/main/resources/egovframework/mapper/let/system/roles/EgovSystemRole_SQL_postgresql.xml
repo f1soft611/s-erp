@@ -37,6 +37,9 @@
         <if test="useAt != null and useAt != ''">
             AND r.use_at = #{useAt}
         </if>
+        <if test="excludePlatformAdmin">
+            AND TRIM(r.role_code) &lt;&gt; 'PLATFORM_ADMIN'
+        </if>
         ORDER BY r.role_id ASC
     </select>
 
@@ -120,6 +123,16 @@
           AND r.tenant_id = #{tenantId}
           AND COALESCE(la.use_at, 'Y') = 'Y'
           AND COALESCE(u.use_at, 'Y') = 'Y'
+        <if test="excludeProtectedAccounts">
+          AND NOT EXISTS (
+              SELECT 1
+              FROM tb_login_account_role pl
+              JOIN tb_role pr
+                ON pr.role_id = pl.role_id
+              WHERE pl.login_id = la.login_id
+                AND TRIM(pr.role_code) = #{protectedRoleCode}
+          )
+        </if>
         ORDER BY u.user_nm ASC
     </select>
 
@@ -145,6 +158,16 @@
               WHERE lar.login_id = u.login_id
                 AND lar.role_id = #{roleId}
           )
+        <if test="excludeProtectedAccounts">
+          AND NOT EXISTS (
+              SELECT 1
+              FROM tb_login_account_role pl
+              JOIN tb_role pr
+                ON pr.role_id = pl.role_id
+              WHERE pl.login_id = la.login_id
+                AND TRIM(pr.role_code) = #{protectedRoleCode}
+          )
+        </if>
         ORDER BY u.user_nm ASC
     </select>
 
@@ -166,6 +189,19 @@
               ))
           )
         LIMIT 1
+    </select>
+
+    <select id="countProtectedRoleHolder" parameterType="map" resultType="int">
+        SELECT COUNT(*)
+        FROM tb_login_account_role lar
+        JOIN tb_login_account la
+          ON la.login_id = lar.login_id
+        JOIN tb_role r
+          ON r.role_id = lar.role_id
+         AND r.tenant_id = la.tenant_id
+        WHERE la.tenant_id = #{tenantId}
+          AND lar.login_id = CAST(#{loginId} AS BIGINT)
+          AND TRIM(r.role_code) = #{protectedRoleCode}
     </select>
 
     <select id="selectLoginIdByUserId" parameterType="map" resultType="long">

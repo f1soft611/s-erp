@@ -25,6 +25,7 @@ import egovframework.com.cmm.util.ResultVoHelper;
 import egovframework.let.system.menus.domain.model.SystemMenuPermissionEntry;
 import egovframework.let.system.menus.domain.model.SystemMenuRolePermissionSaveRequestVO;
 import egovframework.let.system.menus.service.SystemMenuService;
+import egovframework.let.system.protection.PlatformAdminGuard;
 import egovframework.let.system.roles.domain.model.SystemRoleSaveRequestVO;
 import egovframework.let.system.roles.domain.model.SystemRoleUserAssignRequestVO;
 import egovframework.let.system.roles.domain.model.SystemRoleUserMapListVO;
@@ -74,7 +75,7 @@ public class SystemRoleApiController {
     @GetMapping
     public ResultVO listRoles(@Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         Map<String, Object> resultMap = new HashMap<>();
-        resultMap.put("resultList", systemRoleService.listRoles(user.getTenantId()));
+        resultMap.put("resultList", systemRoleService.listRoles(user.getTenantId(), PlatformAdminGuard.isPlatformAdmin(user)));
         return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
     }
 
@@ -97,6 +98,7 @@ public class SystemRoleApiController {
             resultMap.put("message", "역할이 성공적으로 등록되었습니다.");
             return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
         } catch (Exception ex) {
+            rethrowProtectionViolation(ex);
             return buildInputErrorResult(ex.getMessage());
         }
     }
@@ -120,6 +122,7 @@ public class SystemRoleApiController {
             resultMap.put("message", "역할이 성공적으로 수정되었습니다.");
             return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
         } catch (Exception ex) {
+            rethrowProtectionViolation(ex);
             return buildInputErrorResult(ex.getMessage());
         }
     }
@@ -131,7 +134,8 @@ public class SystemRoleApiController {
             @PathVariable Long roleId,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         requireAdmin(user);
-        SystemRoleUserMapListVO result = systemRoleService.listRoleUsers(user.getTenantId(), roleId);
+        SystemRoleUserMapListVO result = systemRoleService.listRoleUsers(user.getTenantId(), roleId,
+                PlatformAdminGuard.isPlatformAdmin(user));
         Map<String, Object> resultMap = new HashMap<>();
         resultMap.put("assignedUsers", result.getAssignedUsers());
         resultMap.put("unassignedUsers", result.getUnassignedUsers());
@@ -147,14 +151,17 @@ public class SystemRoleApiController {
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         requireAdmin(user);
         try {
+            systemRoleService.requireMenuPermissionsEditable(user.getTenantId(), roleId);
             if (payload == null || payload.getMenuPermissions() == null) {
                 throw new IllegalArgumentException("저장할 메뉴 권한 정보가 없습니다.");
             }
-            systemMenuService.replaceRoleMenuPermissions(user.getTenantId(), roleId, payload.getMenuPermissions());
+            systemMenuService.replaceRoleMenuPermissions(user.getTenantId(), roleId, payload.getMenuPermissions(),
+                    PlatformAdminGuard.isPlatformAdmin(user));
             Map<String, Object> resultMap = new HashMap<>();
             resultMap.put("message", "역할 메뉴 권한이 저장되었습니다.");
             return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
         } catch (Exception ex) {
+            rethrowProtectionViolation(ex);
             return buildInputErrorResult(ex.getMessage());
         }
     }
@@ -168,12 +175,14 @@ public class SystemRoleApiController {
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         requireAdmin(user);
         try {
-            SystemRoleUserVO userMapping = systemRoleService.assignUserToRole(user.getTenantId(), roleId, payload);
+            SystemRoleUserVO userMapping = systemRoleService.assignUserToRole(user.getTenantId(), roleId, payload,
+                    PlatformAdminGuard.isPlatformAdmin(user));
             Map<String, Object> resultMap = new HashMap<>();
             resultMap.put("item", userMapping);
             resultMap.put("message", "역할 사용자 매핑이 추가되었습니다.");
             return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
         } catch (Exception ex) {
+            rethrowProtectionViolation(ex);
             return buildInputErrorResult(ex.getMessage());
         }
     }
@@ -187,13 +196,23 @@ public class SystemRoleApiController {
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         requireAdmin(user);
         try {
-            boolean deleted = systemRoleService.removeUserFromRole(user.getTenantId(), roleId, loginId);
+            boolean deleted = systemRoleService.removeUserFromRole(user.getTenantId(), roleId, loginId,
+                    PlatformAdminGuard.isPlatformAdmin(user));
             Map<String, Object> resultMap = new HashMap<>();
             resultMap.put("deleted", deleted);
             resultMap.put("message", deleted ? "권한 사용자 매핑이 삭제되었습니다." : "삭제 대상 사용자가 없습니다.");
             return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
         } catch (Exception ex) {
+            rethrowProtectionViolation(ex);
             return buildInputErrorResult(ex.getMessage());
+        }
+    }
+
+    /** 시스템 보호 규칙 위반(403)은 입력 오류 응답으로 바꾸지 않고 그대로 403으로 전달한다. */
+    private void rethrowProtectionViolation(Exception ex) {
+        if (ex instanceof ResponseStatusException
+                && ((ResponseStatusException) ex).getStatus() == HttpStatus.FORBIDDEN) {
+            throw (ResponseStatusException) ex;
         }
     }
 
