@@ -25,7 +25,6 @@ import {
 
 export type AccessSearchAction = { run: () => void; disabled: boolean };
 type Props = {
-  isPlatformAdmin: boolean;
   canExportExcel: boolean;
   /** 헤더의 조회 버튼이 이 탭의 검색 상태로 조회하도록 실행 함수와 비활성 여부를 알린다. */
   onSearchAction?: (action: AccessSearchAction) => void;
@@ -56,7 +55,7 @@ function isIsoDate(value: string): boolean {
 }
 
 /** 검증 실패 문구 목록을 돌려 준다. 비어 있으면 통과다. */
-function validate(values: SearchValues, isPlatformAdmin: boolean): string[] {
+function validate(values: SearchValues): string[] {
   const errors: string[] = [];
   const { from, to } = periodOf(values.period);
   if (!from || !to) {
@@ -68,32 +67,27 @@ function validate(values: SearchValues, isPlatformAdmin: boolean): string[] {
     if (days < 0) errors.push('조회 기간의 시작일은 종료일보다 늦을 수 없습니다.');
     else if (days + 1 > MAX_RANGE_DAYS) errors.push(`조회 기간은 최대 ${MAX_RANGE_DAYS}일까지 선택할 수 있습니다.`);
   }
-  const tenant = String(values.tenantId ?? '').trim();
-  if (isPlatformAdmin && tenant && !/^[1-9]\d*$/.test(tenant)) errors.push('테넌트 ID는 1 이상의 숫자로 입력해 주세요.');
   return errors;
 }
 
-function toFilter(values: SearchValues, keyword: string, isPlatformAdmin: boolean): AppliedFilter {
+function toFilter(values: SearchValues, keyword: string): AppliedFilter {
   const { from, to } = periodOf(values.period);
   const eventCd = EVENT_CODES.find((code) => code === values.eventCd);
-  const tenant = String(values.tenantId ?? '').trim();
   return {
     from,
     to,
     ...(eventCd ? { eventCd } : {}),
     ...(keyword.trim() ? { keyword: keyword.trim() } : {}),
-    ...(isPlatformAdmin && tenant ? { tenantId: Number(tenant) } : {}),
   };
 }
 
-function createColumns(isPlatformAdmin: boolean): F1GridColumn<AccessLogRow>[] {
+function createColumns(): F1GridColumn<AccessLogRow>[] {
   const text = (
     field: keyof AccessLogRow, headerName: string, width: number, extra: Partial<F1GridColumn<AccessLogRow>> = {},
   ): F1GridColumn<AccessLogRow> => ({ field, headerName, width, editable: false, search: { hidden: true }, ...extra });
   return [
     text('occurredAt', '발생시각', 160, { align: 'center', getValue: (row) => formatOccurredAt(row.occurredAt) }),
     text('eventCd', '구분', 100, { align: 'center', getValue: (row) => ACCESS_EVENT_LABELS[row.eventCd] ?? row.eventCd }),
-    ...(isPlatformAdmin ? [text('tenantId', '테넌트', 80, { align: 'center' })] : []),
     text('loginCode', '사용자', 200, {
       getValue: (row) => [row.userNm, row.loginCode ? `(${row.loginCode})` : ''].filter(Boolean).join(' '),
     }),
@@ -108,19 +102,18 @@ function createColumns(isPlatformAdmin: boolean): F1GridColumn<AccessLogRow>[] {
   ];
 }
 
-const fieldsFor = (isPlatformAdmin: boolean): PageSearchField[] => [
+const fieldsFor = (): PageSearchField[] => [
   { field: 'period', label: '조회 기간', type: 'date', required: true, searchSpan: 2 },
   {
     field: 'eventCd', label: '구분', type: 'select', searchSpan: 1,
     options: EVENT_CODES.map((code) => ({ value: code, label: ACCESS_EVENT_LABELS[code] })),
   },
-  ...(isPlatformAdmin ? [{ field: 'tenantId', label: '테넌트 ID', type: 'number', searchSpan: 1 } as PageSearchField] : []),
 ];
 
 const errorMessage = (cause: unknown) => (cause instanceof Error && cause.message ? cause.message : '접속 이력을 조회하지 못했습니다.');
 
 /** 접속 이력 탭: 기간 필수 검색 + 20건 단위 서버 페이징 목록. 기준 화면은 계정관리(검색 영역 + 목록)다. */
-export function AccessHistoryTab({ isPlatformAdmin, canExportExcel, onSearchAction }: Props) {
+export function AccessHistoryTab({ canExportExcel, onSearchAction }: Props) {
   const defaults = useMemo<SearchValues>(() => ({ period: defaultAccessPeriod(), eventCd: '' }), []);
   const [draft, setDraft] = useState<SearchValues>(defaults);
   const [applied, setApplied] = useState<SearchValues>(defaults);
@@ -135,10 +128,10 @@ export function AccessHistoryTab({ isPlatformAdmin, canExportExcel, onSearchActi
   const { page, setPage } = usePagination({ initialPageSize: ACCESS_HISTORY_PAGE_SIZE });
   const { start, succeed, fail, ...initialLoad } = useInitialLoadState({ networkOnly: true });
   const loadId = useRef(0);
-  const lastFilter = useRef<AppliedFilter>(toFilter(defaults, '', isPlatformAdmin));
+  const lastFilter = useRef<AppliedFilter>(toFilter(defaults, ''));
   const lastPage = useRef(1);
-  const fieldsDef = useMemo(() => fieldsFor(isPlatformAdmin), [isPlatformAdmin]);
-  const columns = useMemo(() => createColumns(isPlatformAdmin), [isPlatformAdmin]);
+  const fieldsDef = useMemo(() => fieldsFor(), []);
+  const columns = useMemo(() => createColumns(), []);
 
   const load = useCallback(async (filter: AppliedFilter, nextPage: number) => {
     const id = ++loadId.current;
@@ -172,11 +165,11 @@ export function AccessHistoryTab({ isPlatformAdmin, canExportExcel, onSearchActi
   }, [load]);
 
   const runSearch = (values: SearchValues, text: string) => {
-    const errors = validate(values, isPlatformAdmin);
+    const errors = validate(values);
     setValidation(errors);
     if (errors.length) return;
     setApplied(values);
-    void load(toFilter(values, text, isPlatformAdmin), 1);
+    void load(toFilter(values, text), 1);
   };
 
   const runRef = useRef<() => void>(() => undefined);
@@ -223,7 +216,7 @@ export function AccessHistoryTab({ isPlatformAdmin, canExportExcel, onSearchActi
           setDraft(values);
           setApplied(values);
           setKeyword('');
-          void load(toFilter(values, '', isPlatformAdmin), 1);
+          void load(toFilter(values, ''), 1);
         }}
         detailLoading={loading}
       />

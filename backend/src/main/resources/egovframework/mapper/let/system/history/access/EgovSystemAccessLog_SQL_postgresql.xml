@@ -14,13 +14,11 @@
         )
     </insert>
 
-    <!-- 조회 공통 조건: tenantId 가 null 이면 전체 테넌트(PLATFORM_ADMIN). keywordLike 는 서비스가 %,_,\ 를 이스케이프한 값 -->
+    <!-- 조회 공통 조건: tenant_id 는 항상 필수 조건(자기 테넌트 전용, 전체 테넌트 조회 없음). keywordLike 는 서비스가 %,_,\ 를 이스케이프한 값 -->
     <sql id="accessLogWhere">
         WHERE occurred_at &gt;= #{fromAt}
           AND occurred_at &lt; #{toBeforeAt}
-        <if test="tenantId != null">
           AND tenant_id = #{tenantId}
-        </if>
         <if test="eventCd != null and eventCd != ''">
           AND event_cd = #{eventCd}
         </if>

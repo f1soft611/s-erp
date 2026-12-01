@@ -61,6 +61,16 @@ class SystemAccessLogQueryTest {
     }
 
     @Test
+    void rejectsSearchWithoutTenantSoAllTenantQueryCanNeverRun() throws Exception {
+        SystemAccessLogSearchVO vo = search(null);
+        vo.setTenantId(null);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.search(vo))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(dao, never()).selectCount(any(SystemAccessLogSearchVO.class));
+        verify(dao, never()).selectList(any(SystemAccessLogSearchVO.class));
+    }
+
+    @Test
     void keywordEscapesLikeWildcards() throws Exception {
         stubRows(1L);
         service.search(search("50%_\\x"));
@@ -125,11 +135,11 @@ class SystemAccessLogQueryTest {
                 .contains("LIMIT #{size} OFFSET #{offset}").contains("refid=\"accessLogWhere\"");
         String count = statement(xml, "selectAccessLogCount");
         assertThat(count).contains("COUNT(*)").contains("refid=\"accessLogWhere\"");
-        // 공통 조건: 기간은 [from, to다음날) 반개구간, 테넌트는 값이 있을 때만(PLATFORM_ADMIN 전체 조회),
+        // 공통 조건: 기간은 [from, to다음날) 반개구간, 테넌트는 항상 필수(<if> 없이 무조건 적용),
         // LIKE 는 ESCAPE, 모두 바인딩 파라미터
         String where = xml.substring(xml.indexOf("<sql id=\"accessLogWhere\">"), xml.indexOf("</sql>"));
         assertThat(where).contains("occurred_at &gt;= #{fromAt}").contains("occurred_at &lt; #{toBeforeAt}")
-                .contains("tenantId != null").contains("tenant_id = #{tenantId}")
+                .contains("tenant_id = #{tenantId}").doesNotContain("tenantId != null")
                 .contains("ESCAPE '\\'").contains("#{keywordLike}");
     }
 

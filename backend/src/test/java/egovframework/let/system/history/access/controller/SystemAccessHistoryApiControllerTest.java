@@ -58,32 +58,51 @@ class SystemAccessHistoryApiControllerTest {
     }
 
     @Test
-    void nonPlatformAdminTenantIdParamIsIgnored() throws Exception {
-        stubPage();
-        ResultVO result = controller.list("2026-11-01", "2026-11-07", null, null, 999L, null, null, user("TENANT_ADMIN"));
-        assertThat(searched().getTenantId()).isEqualTo(1L);
-        assertThat(result.getResult()).containsKeys("resultList", "resultCnt");
-        verify(guard).requireRead(any(LoginVO.class));
+    void tenantIsAlwaysTheLoggedInUsersTenantForEveryRole() throws Exception {
+        for (String role : new String[] { "TENANT_ADMIN", "PLATFORM_ADMIN", null }) {
+            org.mockito.Mockito.reset(service);
+            stubPage();
+            ResultVO result = controller.list("2026-11-01", "2026-11-07", null, null, null, null, user(role));
+            assertThat(searched().getTenantId()).as(String.valueOf(role)).isEqualTo(1L);
+            assertThat(result.getResult()).containsKeys("resultList", "resultCnt");
+        }
+        verify(guard, org.mockito.Mockito.times(3)).requireRead(any(LoginVO.class));
     }
 
     @Test
-    void platformAdminMayPassTenantId() throws Exception {
-        stubPage();
-        controller.list("2026-11-01", "2026-11-07", null, null, 7L, null, null, user("PLATFORM_ADMIN"));
-        assertThat(searched().getTenantId()).isEqualTo(7L);
-    }
+    void clientSentTenantIdQueryParamIsIgnoredForEveryRole() throws Exception {
+        for (String role : new String[] { "TENANT_ADMIN", "PLATFORM_ADMIN" }) {
+            org.mockito.Mockito.reset(service);
+            stubPage();
+            final LoginVO principal = user(role);
+            org.springframework.test.web.servlet.MockMvc mvc =
+                    org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(controller)
+                            .setCustomArgumentResolvers(new org.springframework.web.method.support.HandlerMethodArgumentResolver() {
+                                @Override
+                                public boolean supportsParameter(org.springframework.core.MethodParameter p) {
+                                    return LoginVO.class.equals(p.getParameterType());
+                                }
 
-    @Test
-    void platformAdminWithoutTenantIdQueriesAll() throws Exception {
-        stubPage();
-        controller.list("2026-11-01", "2026-11-07", null, null, null, null, null, user("PLATFORM_ADMIN"));
-        assertThat(searched().getTenantId()).isNull();
+                                @Override
+                                public Object resolveArgument(org.springframework.core.MethodParameter p,
+                                        org.springframework.web.method.support.ModelAndViewContainer c,
+                                        org.springframework.web.context.request.NativeWebRequest r,
+                                        org.springframework.web.bind.support.WebDataBinderFactory f) {
+                                    return principal;
+                                }
+                            }).build();
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                    .get("/api/v1/system/history/access")
+                    .param("from", "2026-11-01").param("to", "2026-11-07").param("tenantId", "999"))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+            assertThat(searched().getTenantId()).as(role).isEqualTo(1L);
+        }
     }
 
     @Test
     void passesParsedParametersAndDefaults() throws Exception {
         stubPage();
-        controller.list("2026-11-01", "2026-11-07", "MENU_OPEN", "  kim ", null, null, null, user("TENANT_ADMIN"));
+        controller.list("2026-11-01", "2026-11-07", "MENU_OPEN", "  kim ", null, null, user("TENANT_ADMIN"));
         SystemAccessLogSearchVO vo = searched();
         assertThat(vo.getFrom()).isEqualTo(LocalDate.of(2026, 11, 1));
         assertThat(vo.getTo()).isEqualTo(LocalDate.of(2026, 11, 7));
@@ -95,41 +114,41 @@ class SystemAccessHistoryApiControllerTest {
 
     @Test
     void rejectsRangeOver31Days() throws Exception {
-        assertBadRequest(() -> controller.list("2026-11-01", "2026-12-02", null, null, null, null, null, user("X")));
+        assertBadRequest(() -> controller.list("2026-11-01", "2026-12-02", null, null, null, null, user("X")));
         verify(service, never()).search(any(SystemAccessLogSearchVO.class));
         // 31일(양끝 포함)은 허용
         stubPage();
-        controller.list("2026-11-01", "2026-12-01", null, null, null, null, null, user("X"));
+        controller.list("2026-11-01", "2026-12-01", null, null, null, null, user("X"));
     }
 
     @Test
     void rejectsReversedRange() {
-        assertBadRequest(() -> controller.list("2026-11-10", "2026-11-09", null, null, null, null, null, user("X")));
+        assertBadRequest(() -> controller.list("2026-11-10", "2026-11-09", null, null, null, null, user("X")));
     }
 
     @Test
     void rejectsMissingOrMalformedDates() {
-        assertBadRequest(() -> controller.list(null, "2026-11-09", null, null, null, null, null, user("X")));
-        assertBadRequest(() -> controller.list("2026-11-01", "", null, null, null, null, null, user("X")));
-        assertBadRequest(() -> controller.list("2026/11/01", "2026-11-09", null, null, null, null, null, user("X")));
+        assertBadRequest(() -> controller.list(null, "2026-11-09", null, null, null, null, user("X")));
+        assertBadRequest(() -> controller.list("2026-11-01", "", null, null, null, null, user("X")));
+        assertBadRequest(() -> controller.list("2026/11/01", "2026-11-09", null, null, null, null, user("X")));
     }
 
     @Test
     void rejectsUnknownEventCd() {
-        assertBadRequest(() -> controller.list("2026-11-01", "2026-11-07", "LOGIN", null, null, null, null, user("X")));
+        assertBadRequest(() -> controller.list("2026-11-01", "2026-11-07", "LOGIN", null, null, null, user("X")));
     }
 
     @Test
     void rejectsKeywordOver50Chars() throws Exception {
         char[] chars = new char[51];
         java.util.Arrays.fill(chars, 'a');
-        assertBadRequest(() -> controller.list("2026-11-01", "2026-11-07", null, new String(chars), null, null, null, user("X")));
+        assertBadRequest(() -> controller.list("2026-11-01", "2026-11-07", null, new String(chars), null, null, user("X")));
     }
 
     @Test
     void capsSizeAt100AndClampsPage() throws Exception {
         stubPage();
-        controller.list("2026-11-01", "2026-11-07", null, null, null, 0, 500, user("X"));
+        controller.list("2026-11-01", "2026-11-07", null, null, 0, 500, user("X"));
         SystemAccessLogSearchVO vo = searched();
         assertThat(vo.getSize()).isEqualTo(100);
         assertThat(vo.getPage()).isEqualTo(1);
@@ -138,14 +157,14 @@ class SystemAccessHistoryApiControllerTest {
     @Test
     void hugePageIsCappedAt100000() throws Exception {
         stubPage();
-        controller.list("2026-11-01", "2026-11-07", null, null, null, Integer.MAX_VALUE, 100, user("X"));
+        controller.list("2026-11-01", "2026-11-07", null, null, Integer.MAX_VALUE, 100, user("X"));
         assertThat(searched().getPage()).isEqualTo(100000);
     }
 
     @Test
     void propagatesGuardRejectionWithoutQuerying() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN)).when(guard).requireRead(any(LoginVO.class));
-        assertThatThrownBy(() -> controller.list("2026-11-01", "2026-11-07", null, null, null, null, null, user("X")))
+        assertThatThrownBy(() -> controller.list("2026-11-01", "2026-11-07", null, null, null, null, user("X")))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
         verify(service, never()).search(any(SystemAccessLogSearchVO.class));

@@ -23,7 +23,6 @@ export type AccessHistoryQuery = {
   to: string;
   eventCd?: AccessEventCd;
   keyword?: string;
-  tenantId?: number;
   page: number;
   size: number;
 };

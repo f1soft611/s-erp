@@ -20,12 +20,13 @@ const rows: AccessLogRow[] = [
   { ...base, accessLogId: 3, eventCd: 'LOGIN_FAIL', userNm: null, loginCode: 'lee.bad', failReason: 'INVALID_CREDENTIALS' },
   { ...base, accessLogId: 4, eventCd: 'MENU_OPEN', userNm: '박메뉴', loginCode: 'park.m', menuCode: 'ST_SYSTEM_POLICY', menuNm: '시스템 정책', menuUrl: '/settings/system/policies' },
 ];
-const admin = { isPlatformAdmin: true, selectedMenuPermissions: { read: true, create: false, update: false, delete: false, excel: false } };
-const normal = { ...admin, isPlatformAdmin: false };
+const normal = { selectedMenuPermissions: { read: true, create: false, update: false, delete: false, excel: false } };
+// 이력관리는 자기 테넌트 전용이라 컴포넌트는 역할을 받지 않는다. 예전 호출부가 isPlatformAdmin 을 넘겨도 화면이 같아야 한다.
+const legacyPlatformAdminProps = { ...normal, isPlatformAdmin: true } as typeof normal;
 
 const mockedGet = vi.mocked(getAccessHistory);
 
-async function renderPage(props: typeof admin = normal) {
+async function renderPage(props: typeof normal = normal) {
   render(<HistoryPage {...props} />);
   await screen.findByText('홍길동 (hong.gd)');
 }
@@ -59,7 +60,7 @@ describe('이력관리 접속 이력', () => {
     expect(days).toBe(6);
     expect(query.eventCd).toBeUndefined();
     expect(query.keyword).toBeUndefined();
-    expect(query.tenantId).toBeUndefined();
+    expect(query).not.toHaveProperty('tenantId');
   });
 
   it('requiresPeriod: 기간을 비우면 조회하지 않고 검증 메시지 1개만 보인다', async () => {
@@ -92,22 +93,23 @@ describe('이력관리 접속 이력', () => {
     });
   });
 
-  it('tenantInputOnlyForPlatformAdmin: 테넌트 입력·컬럼은 플랫폼 관리자에게만 보인다', async () => {
+  it('tenantOnlyOwn: 일반 사용자에게 테넌트 입력·컬럼이 없다', async () => {
     await renderPage(normal);
     expect(screen.queryByRole('columnheader', { name: '테넌트' })).not.toBeInTheDocument();
     openDetail();
-    expect(screen.queryByRole('textbox', { name: '테넌트 ID' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('테넌트 ID')).not.toBeInTheDocument();
+    expect(screen.queryByText(/테넌트/)).not.toBeInTheDocument();
   });
 
-  it('tenantInputOnlyForPlatformAdmin: 플랫폼 관리자는 테넌트 ID로 조회한다', async () => {
-    await renderPage(admin);
-    expect(screen.getByRole('columnheader', { name: '테넌트' })).toBeInTheDocument();
+  it('tenantOnlyOwn: 플랫폼 관리자여도 테넌트 입력·컬럼이 없고 요청에 tenantId가 없다', async () => {
+    await renderPage(legacyPlatformAdminProps);
+    expect(screen.queryByRole('columnheader', { name: '테넌트' })).not.toBeInTheDocument();
     openDetail();
-    const dialog = screen.getByRole('dialog', { name: '상세 검색' });
-    fireEvent.change(within(dialog).getByLabelText('테넌트 ID'), { target: { value: '7' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: '조회' }));
+    expect(screen.queryByLabelText('테넌트 ID')).not.toBeInTheDocument();
+    expect(screen.queryByText(/테넌트/)).not.toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('dialog', { name: '상세 검색' })).getByRole('button', { name: '조회' }));
     await waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(2));
-    expect(mockedGet).toHaveBeenLastCalledWith(expect.objectContaining({ tenantId: 7, page: 1, size: 20 }));
+    for (const [query] of mockedGet.mock.calls) expect(query).not.toHaveProperty('tenantId');
   });
 
   it('showsFailReasonLabels: 실패 사유와 구분, 메뉴명을 한글로 보여 준다', async () => {
@@ -142,7 +144,7 @@ describe('이력관리 접속 이력', () => {
   });
 
   it('noReadPermissionDoesNotCall: 조회 권한이 없으면 API를 호출하지 않고 안내한다', async () => {
-    render(<HistoryPage isPlatformAdmin={false} selectedMenuPermissions={{ read: false, create: false, update: false, delete: false }} />);
+    render(<HistoryPage selectedMenuPermissions={{ read: false, create: false, update: false, delete: false }} />);
     expect(await screen.findByText('이력관리 조회 권한이 없습니다.')).toBeInTheDocument();
     expect(mockedGet).not.toHaveBeenCalled();
   });
@@ -247,7 +249,7 @@ describe('이력관리 접속 이력', () => {
   });
 
   it('조회 권한이 없으면 헤더 조회 버튼도 없다', () => {
-    render(<HistoryPage isPlatformAdmin={false} selectedMenuPermissions={{ read: false }} />);
+    render(<HistoryPage selectedMenuPermissions={{ read: false }} />);
     expect(screen.queryByRole('button', { name: '조회' })).not.toBeInTheDocument();
   });
 });

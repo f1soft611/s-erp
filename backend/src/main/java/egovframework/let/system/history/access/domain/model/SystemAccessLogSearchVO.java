@@ -20,7 +20,7 @@ public class SystemAccessLogSearchVO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    /** null 이면 전체 테넌트(PLATFORM_ADMIN 전용) */
+    /** 조회 대상 테넌트(필수). 로그인 사용자의 테넌트이며 null 이면 서비스가 거부한다. */
     private Long tenantId;
     /** 시작일(포함) */
     private LocalDate from;

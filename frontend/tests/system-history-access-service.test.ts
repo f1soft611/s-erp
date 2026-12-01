@@ -11,15 +11,18 @@ describe('getAccessHistory 서비스', () => {
     const item = { accessLogId: 1 };
     vi.mocked(apiGet).mockResolvedValue({ resultList: [item], resultCnt: 45 } as never);
     const result = await getAccessHistory({
-      from: '2026-11-20', to: '2026-11-25', eventCd: 'LOGIN_FAIL', keyword: '홍 길', tenantId: 7, page: 2, size: 20,
+      from: '2026-11-20', to: '2026-11-25', eventCd: 'LOGIN_FAIL', keyword: '홍 길', page: 2, size: 20,
+      // 예전 호출부가 tenantId 를 실어도 요청에는 절대 실리지 않는다.
+      ...({ tenantId: 7 } as object),
     });
     const [url] = vi.mocked(apiGet).mock.calls[0];
     const [path, query] = String(url).split('?');
     expect(path).toBe('/api/v1/system/history/access');
     const params = new URLSearchParams(query);
     expect(Object.fromEntries(params)).toEqual({
-      from: '2026-11-20', to: '2026-11-25', eventCd: 'LOGIN_FAIL', keyword: '홍 길', tenantId: '7', page: '2', size: '20',
+      from: '2026-11-20', to: '2026-11-25', eventCd: 'LOGIN_FAIL', keyword: '홍 길', page: '2', size: '20',
     });
+    expect(params.has('tenantId')).toBe(false);
     expect(result).toEqual({ items: [item], total: 45 });
   });
 

@@ -12,7 +12,6 @@ export async function getAccessHistory(query: AccessHistoryQuery): Promise<Acces
   });
   if (query.eventCd) params.set('eventCd', query.eventCd);
   if (query.keyword) params.set('keyword', query.keyword);
-  if (query.tenantId !== undefined) params.set('tenantId', String(query.tenantId));
   const data = await apiGet<{ resultList?: AccessLogRow[]; resultCnt?: number | string }>(`${endpoint}?${params.toString()}`);
   return { items: data.resultList ?? [], total: Number(data.resultCnt ?? 0) || 0 };
 }

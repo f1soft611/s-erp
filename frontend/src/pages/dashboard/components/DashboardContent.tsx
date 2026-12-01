@@ -496,7 +496,7 @@ function DashboardContentView({
   }
 
   if (selectedModule.id === 'settings' && currentPageKey === 'history') {
-    return <HistoryPage isPlatformAdmin={isPlatformAdmin} selectedMenuPermissions={selectedMenuPermissions} breadcrumbItems={breadcrumbItems} />;
+    return <HistoryPage selectedMenuPermissions={selectedMenuPermissions} breadcrumbItems={breadcrumbItems} />;
   }
 
   if (selectedModule.id === 'settings' && currentPageKey === 'roles') {

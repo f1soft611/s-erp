@@ -96,6 +96,9 @@ public class SystemAccessLogServiceImpl implements SystemAccessLogService {
 
     @Override
     public AccessLogPage search(SystemAccessLogSearchVO search) throws Exception {
+        if (search.getTenantId() == null) {
+            throw new IllegalArgumentException("tenantId is required");
+        }
         ZoneId zone = ZoneId.systemDefault();
         SystemAccessLogSearchVO query = new SystemAccessLogSearchVO();
         query.setTenantId(search.getTenantId());

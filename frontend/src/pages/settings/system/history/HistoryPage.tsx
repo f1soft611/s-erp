@@ -5,7 +5,6 @@ import { PageHeader } from '../../../../shared/components/PageHeader';
 import { AccessHistoryTab, type AccessSearchAction } from './components/AccessHistoryTab';
 
 type Props = {
-  isPlatformAdmin: boolean;
   selectedMenuPermissions?: { read: boolean; excel?: boolean };
   breadcrumbItems?: string[];
 };
@@ -17,7 +16,7 @@ const TABS = [
 ] as const;
 
 /** 환경설정 > 시스템 관리 > 이력관리. 1단계는 접속 이력만 제공하고 나머지 탭은 준비 중이다. */
-export function HistoryPage({ isPlatformAdmin, selectedMenuPermissions, breadcrumbItems }: Props) {
+export function HistoryPage({ selectedMenuPermissions, breadcrumbItems }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]['key']>('access');
   const [searchAction, setSearchAction] = useState<AccessSearchAction | null>(null);
   const canRead = Boolean(selectedMenuPermissions?.read);
@@ -53,7 +52,7 @@ export function HistoryPage({ isPlatformAdmin, selectedMenuPermissions, breadcru
               />
             ))}
           </Tabs>
-          {tab === 'access' ? <AccessHistoryTab isPlatformAdmin={isPlatformAdmin} canExportExcel={Boolean(selectedMenuPermissions?.excel)} onSearchAction={setSearchAction} /> : null}
+          {tab === 'access' ? <AccessHistoryTab canExportExcel={Boolean(selectedMenuPermissions?.excel)} onSearchAction={setSearchAction} /> : null}
         </>
       ) : (
         <Box sx={{ p: 2 }}>
