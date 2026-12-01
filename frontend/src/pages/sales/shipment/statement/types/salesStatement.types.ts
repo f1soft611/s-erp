@@ -49,6 +49,7 @@ export type StatementItem = {
   customerAddress?: string | null;
   customerTelephoneNo?: string | null;
   customerFacsimileNo?: string | null;
+  customerEmailAddress?: string | null;
   totalAmt: number | string;
   remark?: string | null;
   createdBy?: string | null;

@@ -7,11 +7,12 @@ import { usePolicyDecimalRule } from '../../../../../shared/components/f1-grid/c
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../shared/services/decimalColumnContract';
 import type { SalesAmountRule } from '../../../order/create/data/salesOrderAmounts';
 import type { StatementDetail, StatementItem } from '../types/salesStatement.types';
-import { amount, emptyPrintRowCount, printSum, statementPrintPages, text } from '../data/statementPrint';
+import { amount, emptyPrintRowCount, printSum, statementPrintPages, text, type StatementPrintRules } from '../data/statementPrint';
+import { buildStatementShareOptions, STATEMENT_SHARE_DOC_TYPE } from '../data/statementSharePayload';
+import { DocumentShareMenuButton } from '../../../../../shared/components/document-share/DocumentShareMenuButton';
 import './statement-print.css';
 
-type PrintRules = { quantityRule?: SalesAmountRule; priceRule?: SalesAmountRule; amountRule?: SalesAmountRule;
-  supplyRule?: SalesAmountRule; vatRule?: SalesAmountRule };
+type PrintRules = StatementPrintRules;
 function PrintCopy({ item, rows, quantityRule, priceRule, amountRule, supplyRule, vatRule }: {
   item: StatementItem; rows: StatementDetail[];
 } & PrintRules) {
@@ -64,7 +65,7 @@ function PrintCopy({ item, rows, quantityRule, priceRule, amountRule, supplyRule
   </section>;
 }
 
-function PrintSheet({ item, ...rules }: { item: StatementItem } & PrintRules) {
+export function PrintSheet({ item, ...rules }: { item: StatementItem } & PrintRules) {
   const pages = statementPrintPages(item.details);
   return <div className="statement-print-sheet">{pages.map((rows, index) =>
     <article className="statement-print-page" key={index}>
@@ -97,6 +98,9 @@ export function StatementPrint({ item, onClose }: { item: StatementItem; onClose
 
   return <>
     <CommonDialog open title="거래명세표 미리보기" onClose={onClose} size="lg" fullScreenOnMobile
+      footerStart={<DocumentShareMenuButton docType={STATEMENT_SHARE_DOC_TYPE} docRefId={item.salesStatementId}
+        docTitle={`거래명세서 ${item.statementNo}`} buildOptions={() => buildStatementShareOptions(rules)}
+        defaultRecipient={{ name: item.customerName ?? '', email: item.customerEmailAddress ?? undefined }} />}
       actions={<><Button startIcon={<PrintIcon />} variant="contained" onClick={print}>인쇄</Button>
         <Button onClick={onClose}>닫기</Button></>}>
       <Box sx={{ overflowX: 'auto', bgcolor: '#eee', p: 2 }}>
