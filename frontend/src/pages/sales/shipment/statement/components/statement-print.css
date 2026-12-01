@@ -2,6 +2,7 @@
 .statement-print-preview { width: fit-content; margin-left: auto; margin-right: auto; }
 .statement-print-sheet { width: 190mm; color: #111; font: 10px sans-serif; }
 .statement-print-page { box-sizing: border-box; width: 190mm; height: 277mm; padding: 3mm 0; background: white; display: flex; flex-direction: column; justify-content: space-between; }
+.statement-print-dialog-preview .statement-print-page { padding: 3mm; }
 .statement-print-copy { height: 132mm; display: flex; flex-direction: column; gap: 1.5mm; box-sizing: border-box; }
 .statement-print-heading { display: grid; grid-template-columns: 46% 51%; gap: 3%; min-height: 34mm; }
 .statement-print-recipient { display: flex; flex-direction: column; justify-content: space-between; }

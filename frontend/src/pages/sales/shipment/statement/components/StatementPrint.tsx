@@ -104,7 +104,7 @@ export function StatementPrint({ item, onClose }: { item: StatementItem; onClose
       actions={<><Button startIcon={<PrintIcon />} variant="contained" onClick={print}>인쇄</Button>
         <Button onClick={onClose}>닫기</Button></>}>
       <Box sx={{ overflowX: 'auto', bgcolor: '#eee', p: 2 }}>
-        <div className="statement-print-preview"><PrintSheet item={item} {...rules} /></div>
+        <div className="statement-print-preview statement-print-dialog-preview"><PrintSheet item={item} {...rules} /></div>
       </Box>
     </CommonDialog>
     {createPortal(<div className="statement-print-host"><PrintSheet item={item} {...rules} /></div>, document.body)}
