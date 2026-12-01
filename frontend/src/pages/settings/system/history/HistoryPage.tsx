@@ -3,6 +3,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import { Alert, Box, Tab, Tabs } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { AccessHistoryTab, type AccessSearchAction } from './components/AccessHistoryTab';
+import { ChangeHistoryTab } from './components/ChangeHistoryTab';
 
 type Props = {
   selectedMenuPermissions?: { read: boolean; excel?: boolean };
@@ -11,11 +12,11 @@ type Props = {
 
 const TABS = [
   { key: 'access', label: '접속 이력', ready: true },
-  { key: 'change', label: '업무 변경 이력', ready: false },
+  { key: 'change', label: '업무 변경 이력', ready: true },
   { key: 'mail', label: '메일 발송 이력', ready: false },
 ] as const;
 
-/** 환경설정 > 시스템 관리 > 이력관리. 1단계는 접속 이력만 제공하고 나머지 탭은 준비 중이다. */
+/** 환경설정 > 시스템 관리 > 이력관리. 접속 이력과 업무 변경 이력을 제공하고 메일 발송 이력 탭은 준비 중이다. */
 export function HistoryPage({ selectedMenuPermissions, breadcrumbItems }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]['key']>('access');
   const [searchAction, setSearchAction] = useState<AccessSearchAction | null>(null);
@@ -28,7 +29,7 @@ export function HistoryPage({ selectedMenuPermissions, breadcrumbItems }: Props)
         actionGroups={[{ key: 'read', actions: [{
           label: '조회',
           icon: SearchIcon,
-          visible: canRead && tab === 'access',
+          visible: canRead && (tab === 'access' || tab === 'change'),
           disabled: !searchAction || searchAction.disabled,
           onClick: () => searchAction?.run(),
         }] }]}
@@ -53,6 +54,7 @@ export function HistoryPage({ selectedMenuPermissions, breadcrumbItems }: Props)
             ))}
           </Tabs>
           {tab === 'access' ? <AccessHistoryTab canExportExcel={Boolean(selectedMenuPermissions?.excel)} onSearchAction={setSearchAction} /> : null}
+          {tab === 'change' ? <ChangeHistoryTab canExportExcel={Boolean(selectedMenuPermissions?.excel)} onSearchAction={setSearchAction} /> : null}
         </>
       ) : (
         <Box sx={{ p: 2 }}>

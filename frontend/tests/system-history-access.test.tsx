@@ -42,10 +42,9 @@ describe('이력관리 접속 이력', () => {
   it('disabledTabsDoNothing: 준비 중 탭을 눌러도 접속 이력이 유지된다', async () => {
     await renderPage();
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['접속 이력', '업무 변경 이력 (준비 중)', '메일 발송 이력 (준비 중)']);
-    expect(tabs[1]).toBeDisabled();
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['접속 이력', '업무 변경 이력', '메일 발송 이력 (준비 중)']);
+    expect(tabs[1]).toBeEnabled();
     expect(tabs[2]).toBeDisabled();
-    fireEvent.click(tabs[1]);
     fireEvent.click(tabs[2]);
     expect(screen.getByRole('tab', { name: '접속 이력' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('홍길동 (hong.gd)')).toBeInTheDocument();

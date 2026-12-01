@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { describeChangePath } from '../src/shared/components/change-history/changeFieldLabels';
+
+describe('describeChangePath', () => {
+  it('수주 헤더 필드는 수주등록·수주현황 화면의 컬럼명으로 바꾼다', () => {
+    expect(describeChangePath('SALES_ORDER', 'orderNo')).toEqual({ label: '수주번호', hidden: false });
+    expect(describeChangePath('SALES_ORDER', 'remark').label).toBe('비고');
+    expect(describeChangePath('SALES_ORDER', 'deliveryPlace').label).toBe('납품장소');
+    expect(describeChangePath('SALES_ORDER', 'customerName').label).toBe('거래처명');
+    expect(describeChangePath('SALES_ORDER', 'totalAmt').label).toBe('총 합계');
+  });
+
+  it('상세 행 필드는 "품목 n행 · 컬럼명"으로 바꾼다', () => {
+    expect(describeChangePath('SALES_ORDER', 'details[2].orderQty')).toEqual({ label: '품목 2행 · 주문수량', hidden: false });
+    expect(describeChangePath('SALES_ORDER', 'details[1].materialName').label).toBe('품목 1행 · 품목명');
+    expect(describeChangePath('SALES_ORDER', 'details[#3].unitPrice').label).toBe('품목 3번째 · 단가');
+  });
+
+  it('ID·시스템 키는 숨김 처리한다', () => {
+    for (const path of ['salesOrderId', 'tenantId', 'customerId', 'salesDestinationId', 'billingCustomerId',
+      'details[1].salesOrderDetailId', 'details[1].materialId', 'details[1].lineNo']) {
+      expect(describeChangePath('SALES_ORDER', path).hidden, path).toBe(true);
+    }
+  });
+
+  it('등록되지 않은 키는 원래 키를 그대로 쓰고 숨기지 않는다', () => {
+    expect(describeChangePath('SALES_ORDER', 'newField')).toEqual({ label: 'newField', hidden: false });
+    expect(describeChangePath('SALES_ORDER', 'details[1].newField').label).toBe('품목 1행 · newField');
+  });
+
+  it('라벨이 없는 문서 종류이거나 종류를 모르면 경로를 그대로 쓴다', () => {
+    expect(describeChangePath('UNKNOWN_DOC', 'details[1].qty')).toEqual({ label: 'details[1].qty', hidden: false });
+    expect(describeChangePath(undefined, 'remark')).toEqual({ label: 'remark', hidden: false });
+  });
+});
