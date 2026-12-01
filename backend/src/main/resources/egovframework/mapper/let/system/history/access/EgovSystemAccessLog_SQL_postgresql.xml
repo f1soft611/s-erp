@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 시스템 접속 이력: 추가만 한다. occurred_at 은 DB 기본값, PK 는 IDENTITY. -->
+<mapper namespace="SystemAccessLogDAO">
+
+    <insert id="insertAccessLog" parameterType="egovframework.let.system.history.access.domain.model.SystemAccessLogVO">
+        INSERT INTO tb_system_access_log (
+            tenant_id, event_cd, login_account_id, login_code, user_nm,
+            menu_code, menu_nm, menu_url, fail_reason, ip, user_agent
+        ) VALUES (
+            #{tenantId}, #{eventCd}, #{loginAccountId,jdbcType=BIGINT}, #{loginCode,jdbcType=VARCHAR}, #{userNm,jdbcType=VARCHAR},
+            #{menuCode,jdbcType=VARCHAR}, #{menuNm,jdbcType=VARCHAR}, #{menuUrl,jdbcType=VARCHAR},
+            #{failReason,jdbcType=VARCHAR}, #{ip,jdbcType=VARCHAR}, #{userAgent,jdbcType=VARCHAR}
+        )
+    </insert>
+
+    <!-- 조회 공통 조건: tenantId 가 null 이면 전체 테넌트(PLATFORM_ADMIN). keywordLike 는 서비스가 %,_,\ 를 이스케이프한 값 -->
+    <sql id="accessLogWhere">
+        WHERE occurred_at &gt;= #{fromAt}
+          AND occurred_at &lt; #{toBeforeAt}
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        <if test="eventCd != null and eventCd != ''">
+          AND event_cd = #{eventCd}
+        </if>
+        <if test="keywordLike != null and keywordLike != ''">
+          AND (login_code ILIKE '%' || #{keywordLike} || '%' ESCAPE '\'
+               OR user_nm ILIKE '%' || #{keywordLike} || '%' ESCAPE '\')
+        </if>
+    </sql>
+
+    <select id="selectAccessLogList"
+            parameterType="egovframework.let.system.history.access.domain.model.SystemAccessLogSearchVO"
+            resultType="egovframework.let.system.history.access.domain.model.SystemAccessLogRowVO">
+        SELECT access_log_id AS accessLogId,
+               tenant_id AS tenantId,
+               event_cd AS eventCd,
+               login_code AS loginCode,
+               user_nm AS userNm,
+               menu_code AS menuCode,
+               menu_nm AS menuNm,
+               menu_url AS menuUrl,
+               fail_reason AS failReason,
+               ip AS ip,
+               user_agent AS userAgent,
+               occurred_at AS occurredAt
+        FROM tb_system_access_log
+        <include refid="accessLogWhere"/>
+        ORDER BY occurred_at DESC, access_log_id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="selectAccessLogCount"
+            parameterType="egovframework.let.system.history.access.domain.model.SystemAccessLogSearchVO"
+            resultType="long">
+        SELECT COUNT(*)
+        FROM tb_system_access_log
+        <include refid="accessLogWhere"/>
+    </select>
+
+    <!-- 메뉴 진입 기록용: 서버가 메뉴 이름을 직접 확인한다. 뒤 슬래시는 무시하고 비교 -->
+    <select id="selectMenuByUrl" parameterType="map"
+            resultType="egovframework.let.system.history.access.domain.model.SystemAccessMenuVO">
+        SELECT menu_code AS menuCode,
+               menu_nm AS menuNm,
+               menu_url AS menuUrl
+        FROM tb_menu
+        WHERE tenant_id = #{tenantId}
+          AND use_at = 'Y'
+          AND rtrim(menu_url, '/') = rtrim(#{url}, '/')
+        ORDER BY menu_code
+        LIMIT 1
+    </select>
+
+</mapper>
