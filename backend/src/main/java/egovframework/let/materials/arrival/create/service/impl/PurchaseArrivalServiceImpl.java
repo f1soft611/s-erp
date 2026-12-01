@@ -37,6 +37,8 @@ import egovframework.let.materials.request.create.domain.model.PurchaseRequestRe
 import egovframework.let.materials.request.create.domain.repository.PurchaseRequestDAO;
 import egovframework.com.cmm.DecimalColumnContract;
 import egovframework.com.cmm.DecimalPolicy;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 
 /**
@@ -64,11 +66,12 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
     private final IdSequenceService idSequenceService;
     private final PurchaseReceiptService receiptService;
     private final SystemPolicyService systemPolicyService;
+    private final SystemChangeHistoryService changeHistory;
 
     public PurchaseArrivalServiceImpl(PurchaseArrivalDAO arrivalDAO, PurchaseOrderDAO orderDAO,
             PurchaseRequestConfirmDAO confirmDAO, PurchaseRequestDAO requestDAO,
             IdSequenceService idSequenceService, PurchaseReceiptService receiptService,
-            SystemPolicyService systemPolicyService) {
+            SystemPolicyService systemPolicyService, SystemChangeHistoryService changeHistory) {
         this.arrivalDAO = arrivalDAO;
         this.orderDAO = orderDAO;
         this.confirmDAO = confirmDAO;
@@ -76,6 +79,7 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
         this.idSequenceService = idSequenceService;
         this.receiptService = receiptService;
         this.systemPolicyService = systemPolicyService;
+        this.changeHistory = changeHistory;
     }
 
     @Override
@@ -155,6 +159,7 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
             created.setAutoReceiptNo(receipt.getReceiptNo());
             created.setAutoReceiptCount(receipt.getDetails() == null ? 0 : receipt.getDetails().size());
         }
+        changeHistory.recordCreate(ChangeDoc.PURCHASE_ARRIVAL, tenantId, userId, purchaseArrivalId, arrivalNo, created);
         return created;
     }
 
@@ -237,6 +242,7 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
         }
         requireLockedRowsUntouched(locked, payload, header, existingById, requestedById, keptExisting, prepared);
         Totals totals = sum(header, prepared);
+        PurchaseArrivalVO before = getArrival(tenantId, purchaseArrivalId);
 
         // 행번호 유일 제약 때문에 삭제를 먼저 하고, 남은 행은 기존 행번호 오름차순으로 다시 매긴다.
         for (PurchaseArrivalDetailVO existing : existingById.values()) {
@@ -284,7 +290,10 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
         if (arrivalDAO.updateArrivalHeader(hd) != 1) {
             throw concurrentChange();
         }
-        return getArrival(tenantId, purchaseArrivalId);
+        PurchaseArrivalVO saved = getArrival(tenantId, purchaseArrivalId);
+        changeHistory.recordUpdate(ChangeDoc.PURCHASE_ARRIVAL, tenantId, userId, purchaseArrivalId, saved.getArrivalNo(),
+                before, saved);
+        return saved;
     }
 
     @Override
@@ -292,6 +301,7 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
     public PurchaseArrivalVO cancelArrival(Long tenantId, String userId, Long purchaseArrivalId) throws Exception {
         requirePrincipal(tenantId, userId);
         lockEditableArrival(tenantId, purchaseArrivalId, "이미 취소된 가입고입니다.");
+        PurchaseArrivalVO before = getArrival(tenantId, purchaseArrivalId);
         Map<String, Object> cancelParams = tenantParams(tenantId);
         cancelParams.put("purchaseArrivalId", purchaseArrivalId);
         for (PurchaseArrivalDetailVO detail : arrivalDAO.selectArrivalDetails(cancelParams)) {
@@ -305,7 +315,10 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 취소된 가입고입니다.");
         }
         // 발주 잔량은 유효한 가입고 합으로 계산하므로 별도 복원 처리가 없다.
-        return getArrival(tenantId, purchaseArrivalId);
+        PurchaseArrivalVO canceled = getArrival(tenantId, purchaseArrivalId);
+        changeHistory.recordUpdate(ChangeDoc.PURCHASE_ARRIVAL, tenantId, userId, purchaseArrivalId,
+                canceled.getArrivalNo(), before, canceled);
+        return canceled;
     }
 
     /** 수정·취소 대상 가입고를 잠그고, 취소 여부와 후속 단계(입고·수입검사) 잠금 조건을 확인한다. */

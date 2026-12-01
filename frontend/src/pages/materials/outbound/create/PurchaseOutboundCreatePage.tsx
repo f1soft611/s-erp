@@ -7,8 +7,11 @@ import SaveIcon from '@mui/icons-material/Save';
 import { Alert, Box, Button, Paper, TextField, Typography } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
+import { COMMON_DIALOG_BODY_PADDING } from '../../../../shared/components/commonDialogLayout';
 import { useNotification } from '../../../../shared/context/notification';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
+import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { resetGridDecimalPolicyCache } from '../../../../shared/services/gridDecimalPolicy.service';
 import { useInitialLoadTracker } from '../../../../shared/hooks/useInitialLoadTracker';
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
@@ -130,6 +133,7 @@ export function PurchaseOutboundCreatePage({
     [activeRows],
   );
 
+  const policyState = usePolicyDecimalStatus();
   const initialLoad = useInitialLoadTracker();
   const { track: trackLoad, version: loadVersion } = initialLoad;
 
@@ -368,7 +372,7 @@ export function PurchaseOutboundCreatePage({
           actionGroups={actions}
         />
       )}
-      <PageLoadBoundary error={initialLoad.error} loading={initialLoad.loading} label="출고 등록" onRetry={() => { clearMessages(); initialLoad.retry(); }}>
+      <PageLoadBoundary error={initialLoad.error ?? (policyState.network ? 'network' : null)} loading={initialLoad.loading} label="출고 등록" onRetry={() => { clearMessages(); if (policyState.network) resetGridDecimalPolicyCache(); initialLoad.retry(); }}>
         <Box
           role="region"
           aria-label="자재출고 등록 내용"
@@ -382,9 +386,7 @@ export function PurchaseOutboundCreatePage({
             minWidth: 0,
             overflowX: 'hidden',
             overflowY: 'auto',
-            px: embedded ? 0 : 2,
-            pt: embedded ? 0 : 2,
-            pb: embedded ? 0 : 2,
+            ...(embedded ? COMMON_DIALOG_BODY_PADDING : { px: 2, pt: 2, pb: 2 }),
           }}
         >
           <PageMessageSlot>

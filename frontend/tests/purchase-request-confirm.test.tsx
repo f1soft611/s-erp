@@ -15,10 +15,16 @@ import {
   savePurchaseConfirmOrderClose,
   searchConfirmCandidates,
   searchPurchaseConfirms,
+  SUPPLIER_PICKER_KIND1_CODE,
   toConfirmRows,
+  toSupplierOption,
   validateConfirmInput,
 } from '../src/pages/materials/request/confirm/services/purchaseRequestConfirm.service';
-import { calculateAmount } from '../src/pages/materials/request/confirm/data/purchaseRequestConfirmColumns';
+import {
+  calculateAmount,
+  createPurchaseRequestConfirmColumns,
+  supplierPatch,
+} from '../src/pages/materials/request/confirm/data/purchaseRequestConfirmColumns';
 import { PurchaseRequestConfirmPage } from '../src/pages/materials/request/confirm/PurchaseRequestConfirmPage';
 import type {
   PurchaseConfirmItem,
@@ -190,6 +196,48 @@ describe('purchase request confirm service (batch)', () => {
   });
 });
 
+const PICKER_SUPPLIER = {
+  customerId: 77, customerCode: '000123', customerName: '(주)테스트구매처', custNameAbbr: '테스트구매처',
+  businessNo: '142-85-01275', presidentName: '이승우', businessKind1: 6, businessKind1Name: '매입처',
+  businessKind2: 11, businessKind2Name: '구매',
+};
+const PICKER_KIND1 = [{ id: 6, name: '매입처', systemCode: 'PURCHASE' }, { id: 7, name: '매출처', systemCode: 'SALES' }];
+
+/** 거래처 도움창이 부르는 API를 기존 응답 흉내에 얹는다. */
+function withCustomerPicker(base: (path: string) => Promise<unknown>) {
+  return async (path: string) => {
+    if (path.startsWith('/api/v1/co/master/customers/picker/classifications')) return { resultList: PICKER_KIND1 };
+    if (path.startsWith('/api/v1/co/master/customers/picker')) return { resultList: [PICKER_SUPPLIER] };
+    if (path.includes('/unit-price')) return { item: null };
+    return base(path);
+  };
+}
+
+describe('구매처 거래처 도움창 연결', () => {
+  it('거래처 도움창 결과를 구매처 값(ID·코드·이름)으로 바꾸고 기본은 매입처다', () => {
+    expect(SUPPLIER_PICKER_KIND1_CODE).toBe('PURCHASE');
+    expect(toSupplierOption(PICKER_SUPPLIER)).toEqual({ id: 77, code: '000123', name: '(주)테스트구매처' });
+    expect(supplierPatch(toSupplierOption(PICKER_SUPPLIER)))
+      .toEqual({ supplierId: 77, supplierCode: '000123', supplierName: '(주)테스트구매처' });
+  });
+
+  it('구매처 열의 코드 선택은 편집 가능할 때만 도움창을 열고 직접 입력은 구매처를 비운다', () => {
+    const onOpenSupplierPicker = vi.fn();
+    const columnsFor = (confirmEditable: boolean) => createPurchaseRequestConfirmColumns({
+      confirmEditable, closeEditable: false, warehouseOptions: [], orderTypeOptions: [], onOpenSupplierPicker,
+    });
+    const supplierColumn = (confirmEditable: boolean) => columnsFor(confirmEditable).find((column) => column.field === 'supplierCode')!;
+    const row = detail(5, 51, false) as unknown as Parameters<NonNullable<ReturnType<typeof supplierColumn>['onOpenCodePicker']>>[0];
+    const apply = vi.fn();
+
+    supplierColumn(false).onOpenCodePicker?.(row, apply);
+    expect(onOpenSupplierPicker).not.toHaveBeenCalled();
+    supplierColumn(true).onOpenCodePicker?.(row, apply);
+    expect(onOpenSupplierPicker).toHaveBeenCalledWith(row, apply);
+    expect(supplierColumn(true).onValueChange?.(row, '직접입력')).toEqual({ supplierCode: '직접입력', supplierId: null, supplierName: '' });
+  });
+});
+
 describe('purchase request confirm page (batch)', () => {
   let currentConfirm: PurchaseConfirmItem = confirmItem('Y');
   let requestDetails: PurchaseRequestConfirmDetail[] = [];
@@ -238,6 +286,14 @@ describe('purchase request confirm page (batch)', () => {
     fireEvent.click(await screen.findByRole('button', { name: '확정' }));
     expect(await screen.findByText('입고창고를 선택해 주세요.')).toBeInTheDocument();
     expect(apiPostMock).not.toHaveBeenCalled();
+  });
+
+  it('does not call the customer picker API until the supplier cell asks for it', async () => {
+    const base = apiGetMock.getMockImplementation() as (path: string) => Promise<unknown>;
+    apiGetMock.mockImplementation(withCustomerPicker(base));
+    await loadTwoRequests();
+    expect(screen.queryByRole('dialog', { name: '구매처 선택' })).not.toBeInTheDocument();
+    expect(apiGetMock.mock.calls.some(([path]) => String(path).startsWith('/api/v1/co/master/customers'))).toBe(false);
   });
 
   it('opens an existing confirm and cancels the whole confirm number', async () => {

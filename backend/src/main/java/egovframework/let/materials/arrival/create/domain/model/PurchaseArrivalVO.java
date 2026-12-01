@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import egovframework.let.system.history.change.service.HistoryIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -84,9 +85,11 @@ public class PurchaseArrivalVO implements Serializable {
     @Schema(description = "상세 행 목록")
     private List<PurchaseArrivalDetailVO> details;
 
+    @HistoryIgnore
     @Schema(description = "가입고 저장 직후 무검사 행으로 자동 생성된 입고 번호·행 수(저장 응답에만 채운다)", example = "MI-20261117-0001")
     private String autoReceiptNo;
 
+    @HistoryIgnore
     @Schema(description = "가입고 저장으로 자동 생성된 입고(무검사) 건수", example = "1")
     private Integer autoReceiptCount;
 }

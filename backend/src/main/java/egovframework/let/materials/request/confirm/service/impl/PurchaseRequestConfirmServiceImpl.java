@@ -38,6 +38,8 @@ import egovframework.let.materials.request.confirm.domain.repository.PurchaseReq
 import egovframework.let.materials.request.confirm.service.PurchaseRequestConfirmService;
 import egovframework.com.cmm.DecimalColumnContract;
 import egovframework.com.cmm.DecimalPolicy;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 
 /**
@@ -66,14 +68,16 @@ public class PurchaseRequestConfirmServiceImpl extends EgovAbstractServiceImpl
     private final IdSequenceService idSequenceService;
     private final ItemPriceLookupService priceLookupService;
     private final SystemPolicyService systemPolicyService;
+    private final SystemChangeHistoryService changeHistory;
 
     public PurchaseRequestConfirmServiceImpl(PurchaseRequestConfirmDAO confirmDAO,
             IdSequenceService idSequenceService, ItemPriceLookupService priceLookupService,
-            SystemPolicyService systemPolicyService) {
+            SystemPolicyService systemPolicyService, SystemChangeHistoryService changeHistory) {
         this.confirmDAO = confirmDAO;
         this.idSequenceService = idSequenceService;
         this.priceLookupService = priceLookupService;
         this.systemPolicyService = systemPolicyService;
+        this.changeHistory = changeHistory;
     }
 
     @Override
@@ -252,7 +256,11 @@ public class PurchaseRequestConfirmServiceImpl extends EgovAbstractServiceImpl
             }
         }
         refreshRequests(tenantId, userId, new ArrayList<Long>(requestIdSet));
-        return getConfirm(tenantId, purchaseConfirmId);
+        PurchaseConfirmVO created = getConfirm(tenantId, purchaseConfirmId);
+        // 업무 변경 이력(실패해도 예외를 던지지 않음). 쓰기가 모두 끝난 뒤 마지막에 기록한다.
+        changeHistory.recordCreate(ChangeDoc.PURCHASE_CONFIRM, tenantId, userId, purchaseConfirmId,
+                created.getConfirmNo(), created);
+        return created;
     }
 
     @Override
@@ -281,6 +289,8 @@ public class PurchaseRequestConfirmServiceImpl extends EgovAbstractServiceImpl
                 throw badRequest("발주대기 마감 값은 Y 또는 N이어야 합니다.");
             }
         }
+        // 변경 이력의 수정 전 스냅샷(헤더+상세). 쓰기 전에 읽어 둔다.
+        PurchaseConfirmVO beforeSnapshot = getConfirm(tenantId, purchaseConfirmId);
         for (PurchaseRequestOrderCloseDetailVO detail : payload.getDetails()) {
             Map<String, Object> values = tenantParams(tenantId);
             values.put("purchaseConfirmId", purchaseConfirmId);
@@ -289,7 +299,11 @@ public class PurchaseRequestConfirmServiceImpl extends EgovAbstractServiceImpl
             values.put("updatedBy", userId);
             confirmDAO.updateDetailOrderClose(values);
         }
-        return getConfirm(tenantId, purchaseConfirmId);
+        PurchaseConfirmVO updated = getConfirm(tenantId, purchaseConfirmId);
+        // 업무 변경 이력(실패해도 예외를 던지지 않음). 같은 내용이면 서비스가 기록하지 않는다.
+        changeHistory.recordUpdate(ChangeDoc.PURCHASE_CONFIRM, tenantId, userId, purchaseConfirmId,
+                updated.getConfirmNo(), beforeSnapshot, updated);
+        return updated;
     }
 
     @Override
@@ -302,6 +316,8 @@ public class PurchaseRequestConfirmServiceImpl extends EgovAbstractServiceImpl
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "이미 발주된 확정은 취소할 수 없습니다. 발주를 먼저 취소해 주세요.");
         }
+        // 변경 이력의 취소 전 스냅샷(헤더+상세). 취소 전에 읽어 둔다.
+        PurchaseConfirmVO beforeSnapshot = getConfirm(tenantId, purchaseConfirmId);
         params.put("updatedBy", userId);
         List<Long> requestIds = confirmDAO.selectRequestIdsByConfirm(params);
         confirmDAO.clearDetailsByConfirm(params);
@@ -309,7 +325,11 @@ public class PurchaseRequestConfirmServiceImpl extends EgovAbstractServiceImpl
         if (confirmDAO.cancelConfirmHeader(params) != 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "취소된 확정입니다.");
         }
-        return getConfirm(tenantId, purchaseConfirmId);
+        PurchaseConfirmVO canceled = getConfirm(tenantId, purchaseConfirmId);
+        // 확정 취소는 헤더를 미사용(use_at N)으로 바꾸는 상태 변경이라 수정으로 기록한다.
+        changeHistory.recordUpdate(ChangeDoc.PURCHASE_CONFIRM, tenantId, userId, purchaseConfirmId,
+                canceled.getConfirmNo(), beforeSnapshot, canceled);
+        return canceled;
     }
 
     @Override

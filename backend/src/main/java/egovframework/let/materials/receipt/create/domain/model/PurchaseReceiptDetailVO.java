@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import egovframework.let.system.history.change.service.HistoryIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -35,6 +36,7 @@ public class PurchaseReceiptDetailVO implements Serializable {
     private Long purchaseArrivalId;
 
     @Schema(description = "연결된 가입고 헤더가 유효(Y)인지. 연결이 없으면 null이다", example = "Y")
+    @HistoryIgnore
     private String arrivalActive;
 
     @Schema(description = "연결된 가입고 행의 검사대상 여부(N이면 무검사). 연결이 없으면 null이다", example = "Y")
@@ -74,12 +76,14 @@ public class PurchaseReceiptDetailVO implements Serializable {
     private BigDecimal orderQty;
 
     @Schema(description = "이 행의 가입고 수량을 제외한 다른 유효 가입고 수량을 뺀 발주 잔량(수량 상한 참고값)", example = "8")
+    @HistoryIgnore
     private BigDecimal remainQty;
 
     @Schema(description = "가입고수량", example = "10")
     private BigDecimal arrivalQty;
 
     @Schema(description = "검사 연결 행의 입고수량 상한 = 합격량 − 이 입고를 제외한 다른 유효 입고 합. 무검사 행은 null이다", example = "6")
+    @HistoryIgnore
     private BigDecimal receivableQty;
 
     @Schema(description = "입고수량", example = "10")

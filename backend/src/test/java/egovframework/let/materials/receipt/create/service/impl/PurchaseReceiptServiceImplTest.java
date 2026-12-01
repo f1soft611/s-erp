@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -37,6 +38,7 @@ import egovframework.let.materials.receipt.create.domain.repository.PurchaseRece
 import egovframework.let.materials.request.confirm.domain.repository.PurchaseRequestConfirmDAO;
 import egovframework.let.materials.request.create.domain.repository.PurchaseRequestDAO;
 import egovframework.let.materials.common.DecimalPolicyTestSupport;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 class PurchaseReceiptServiceImplTest {
 
@@ -64,7 +66,8 @@ class PurchaseReceiptServiceImplTest {
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new PurchaseReceiptServiceImpl(receiptDAO, arrivalDAO, orderDAO, confirmDAO, requestDAO, idSequenceService, DecimalPolicyTestSupport.policyService());
+        service = new PurchaseReceiptServiceImpl(receiptDAO, arrivalDAO, orderDAO, confirmDAO, requestDAO, idSequenceService, DecimalPolicyTestSupport.policyService(),
+                mock(SystemChangeHistoryService.class));
         when(confirmDAO.existsWarehouse(anyMap())).thenReturn(true);
         when(orderDAO.existsTaxType(anyMap())).thenReturn(true);
         when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);

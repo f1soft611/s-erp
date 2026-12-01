@@ -30,6 +30,8 @@ import egovframework.let.quality.inspect.create.domain.repository.QualityInspect
 import egovframework.let.quality.inspect.create.service.QualityInspectionService;
 import egovframework.com.cmm.DecimalColumnContract;
 import egovframework.com.cmm.DecimalPolicy;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 
 /**
@@ -52,13 +54,16 @@ public class QualityInspectionServiceImpl extends EgovAbstractServiceImpl implem
     private final PurchaseRequestDAO requestDAO;
     private final IdSequenceService idSequenceService;
     private final SystemPolicyService systemPolicyService;
+    private final SystemChangeHistoryService changeHistory;
 
     public QualityInspectionServiceImpl(QualityInspectionDAO inspectionDAO, PurchaseRequestDAO requestDAO,
-            IdSequenceService idSequenceService, SystemPolicyService systemPolicyService) {
+            IdSequenceService idSequenceService, SystemPolicyService systemPolicyService,
+            SystemChangeHistoryService changeHistory) {
         this.inspectionDAO = inspectionDAO;
         this.requestDAO = requestDAO;
         this.idSequenceService = idSequenceService;
         this.systemPolicyService = systemPolicyService;
+        this.changeHistory = changeHistory;
     }
 
     @Override
@@ -167,7 +172,10 @@ public class QualityInspectionServiceImpl extends EgovAbstractServiceImpl implem
                 throw new IllegalStateException("수입검사 상세 저장에 실패했습니다.");
             }
         }
-        return getInspection(tenantId, qualityInspectionId);
+        QualityInspectionVO created = getInspection(tenantId, qualityInspectionId);
+        changeHistory.recordCreate(ChangeDoc.QUALITY_INSPECTION, tenantId, userId, qualityInspectionId,
+                created.getInspectionNo(), created);
+        return created;
     }
 
     @Override
@@ -216,6 +224,7 @@ public class QualityInspectionServiceImpl extends EgovAbstractServiceImpl implem
             requireWithinWaiting(arrivalRow, entry.getValue());
         }
 
+        QualityInspectionVO before = getInspection(tenantId, qualityInspectionId);
         // 행번호 유일 제약 때문에 삭제를 먼저 하고, 남은 행은 기존 행번호 오름차순으로 다시 매긴다.
         for (QualityInspectionDetailVO existing : existingById.values()) {
             if (requestedById.containsKey(existing.getQualityInspectionDetailId())) {
@@ -257,7 +266,10 @@ public class QualityInspectionServiceImpl extends EgovAbstractServiceImpl implem
         if (inspectionDAO.updateInspectionHeader(hd) != 1) {
             throw concurrentChange();
         }
-        return getInspection(tenantId, qualityInspectionId);
+        QualityInspectionVO updated = getInspection(tenantId, qualityInspectionId);
+        changeHistory.recordUpdate(ChangeDoc.QUALITY_INSPECTION, tenantId, userId, qualityInspectionId,
+                updated.getInspectionNo(), before, updated);
+        return updated;
     }
 
     @Override
@@ -271,13 +283,17 @@ public class QualityInspectionServiceImpl extends EgovAbstractServiceImpl implem
                 throw receivedLocked(row, "취소");
             }
         }
+        QualityInspectionVO before = getInspection(tenantId, qualityInspectionId);
         Map<String, Object> cancelParams = tenantParams(tenantId);
         cancelParams.put("qualityInspectionId", qualityInspectionId);
         cancelParams.put("updatedBy", userId);
         if (inspectionDAO.cancelInspectionHeader(cancelParams) != 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 취소된 검사입니다.");
         }
-        return getInspection(tenantId, qualityInspectionId);
+        QualityInspectionVO canceled = getInspection(tenantId, qualityInspectionId);
+        changeHistory.recordUpdate(ChangeDoc.QUALITY_INSPECTION, tenantId, userId, qualityInspectionId,
+                canceled.getInspectionNo(), before, canceled);
+        return canceled;
     }
 
     /** 수정·취소 대상 검사를 잠그고 취소 여부를 확인한다. */

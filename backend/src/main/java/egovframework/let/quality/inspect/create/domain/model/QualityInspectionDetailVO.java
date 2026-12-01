@@ -3,6 +3,7 @@ package egovframework.let.quality.inspect.create.domain.model;
 import java.io.Serializable;
 import java.math.BigDecimal;
 
+import egovframework.let.system.history.change.service.HistoryIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -34,6 +35,7 @@ public class QualityInspectionDetailVO implements Serializable {
     private Long purchaseArrivalId;
 
     @Schema(description = "연결된 가입고 행이 남아 있고 그 가입고가 정상이면 true", example = "true")
+    @HistoryIgnore
     private Boolean arrivalLinked;
 
     @Schema(description = "가입고번호", example = "MP-20261116-0001")
@@ -67,9 +69,11 @@ public class QualityInspectionDetailVO implements Serializable {
     private BigDecimal arrivalQty;
 
     @Schema(description = "이 검사를 제외한 유효 검사의 (합격량+불합격량) 합", example = "0")
+    @HistoryIgnore
     private BigDecimal otherInspectedQty;
 
     @Schema(description = "이 행에 입력할 수 있는 최대 검사량(가입고량 − 다른 검사 합)", example = "10")
+    @HistoryIgnore
     private BigDecimal maxQty;
 
     @Schema(description = "합격량", example = "10")
@@ -82,9 +86,11 @@ public class QualityInspectionDetailVO implements Serializable {
     private BigDecimal inspectQty;
 
     @Schema(description = "이 검사 행의 합격분을 입고한 유효 입고수량 합. 0보다 크면 취소·행 빼기·합격량 축소가 제한된다", example = "4")
+    @HistoryIgnore
     private BigDecimal receivedQty;
 
     @Schema(description = "가장 최근 유효 입고번호. 입고가 없으면 null이다", example = "MI-20261117-0001")
+    @HistoryIgnore
     private String receiptNo;
 
     @Schema(description = "비고")

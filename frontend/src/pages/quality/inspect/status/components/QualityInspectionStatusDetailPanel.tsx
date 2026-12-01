@@ -18,6 +18,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useState, type ReactNode } from 'react';
+import { ChangeHistoryDialog } from '../../../../../shared/components/change-history/ChangeHistoryDialog';
 import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetailPanel';
 import { PageAreaOverlay } from '../../../../../shared/components/view-mode/PageAreaOverlay';
 import type { QualityInspectionItem } from '../../create/types/qualityInspection.types';
@@ -52,7 +53,17 @@ function InfoItem({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function ActionsMenu({ canEdit, onView, onEdit }: { canEdit: boolean; onView: () => void; onEdit: () => void }) {
+function ActionsMenu({
+  canEdit,
+  onView,
+  onEdit,
+  onHistory,
+}: {
+  canEdit: boolean;
+  onView: () => void;
+  onEdit: () => void;
+  onHistory: () => void;
+}) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   return (
     <>
@@ -62,6 +73,7 @@ function ActionsMenu({ canEdit, onView, onEdit }: { canEdit: boolean; onView: ()
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
         <MenuItem onClick={() => { setAnchor(null); onView(); }}>자세히보기</MenuItem>
         {canEdit ? <MenuItem onClick={() => { setAnchor(null); onEdit(); }}>수정</MenuItem> : null}
+        <MenuItem onClick={() => { setAnchor(null); onHistory(); }}>이력보기</MenuItem>
       </Menu>
     </>
   );
@@ -77,6 +89,7 @@ export function QualityInspectionStatusDetailPanel({
   onEdit,
   onOpenArrival,
 }: Props) {
+  const [historyOpen, setHistoryOpen] = useState(false);
   const status = item?.useAt === 'N' ? 'CANCELED' : 'ACTIVE';
   const details = item?.details ?? [];
   const passQty = details.reduce((sum, detail) => sum + Number(detail.passQty), 0);
@@ -106,7 +119,7 @@ export function QualityInspectionStatusDetailPanel({
                   label={qualityInspectionStatusLabel(status)}
                 />
                 <Divider orientation="vertical" flexItem />
-                <ActionsMenu canEdit={canEdit} onView={onView} onEdit={onEdit} />
+                <ActionsMenu canEdit={canEdit} onView={onView} onEdit={onEdit} onHistory={() => setHistoryOpen(true)} />
               </Stack>
             </Stack>
             <Box
@@ -179,6 +192,13 @@ export function QualityInspectionStatusDetailPanel({
           </Stack>
         ) : null}
       </PostDetailPanel>
+      <ChangeHistoryDialog
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        docType="QUALITY_INSPECTION"
+        docId={item?.qualityInspectionId}
+        description={item ? `검사번호: ${item.inspectionNo}` : undefined}
+      />
     </PageAreaOverlay>
   );
 }

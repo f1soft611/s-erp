@@ -3,8 +3,10 @@ import { createPortal } from 'react-dom';
 import PrintIcon from '@mui/icons-material/Print';
 import { Box, Button } from '@mui/material';
 import { CommonDialog } from '../../../../shared/components/CommonDialog';
+import { DocumentShareMenuButton } from '../../../../shared/components/document-share/DocumentShareMenuButton';
 import { amountInKorean } from '../../../../shared/utils/amountInKorean';
 import { vatLabel } from './services/purchaseOrderPrint.service';
+import { PURCHASE_ORDER_SHARE_DOC_TYPE } from './data/purchaseOrderSharePayload';
 import type { PurchaseOrderPrintData, PurchaseOrderPrintDetail } from './types/purchaseOrderPrint.types';
 import './purchase-order-print.css';
 import {
@@ -78,7 +80,7 @@ function PrintPage({ data, rows }: { data: PurchaseOrderPrintData; rows: Purchas
   );
 }
 
-function PrintSheet({ data }: { data: PurchaseOrderPrintData }) {
+export function PrintSheet({ data }: { data: PurchaseOrderPrintData }) {
   return <div className="order-print-sheet">{paginateRows(data.details).map((rows, index) =>
     <PrintPage key={index} data={data} rows={rows} />)}</div>;
 }
@@ -104,6 +106,9 @@ export function PurchaseOrderPrint({ data, onClose, onPrint }: {
   };
   return <>
     <CommonDialog open title="발주서 미리보기" onClose={onClose} size="lg" fullScreenOnMobile
+      footerStart={<DocumentShareMenuButton docType={PURCHASE_ORDER_SHARE_DOC_TYPE} docRefId={data.purchaseOrderId}
+        docTitle={`발주서 ${data.orderNo}`}
+        defaultRecipient={{ name: data.vendorName ?? '', email: data.vendorEmailAddress ?? undefined }} />}
       actions={<><Button startIcon={<PrintIcon />} variant="contained" onClick={handlePrint}>인쇄</Button>
         <Button onClick={onClose}>닫기</Button></>}>
       <Box sx={{ overflowX: 'auto', bgcolor: '#eee', p: 2 }}>
