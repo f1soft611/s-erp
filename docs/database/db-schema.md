@@ -1436,8 +1436,28 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 - `tb_common_mail_log`: 메일 발송 이력(시스템 이력 2번째 탭 원천). `mail_type_cd`, `share_id`, `recipient_name/email`, `subject`, `status_cd`(`REQUESTED`·`SENT`·`FAILED`), `fail_reason`, `sent_at`, `track_token`(UNIQUE), `opened_est_at`
 - 스크립트: [backend/DATABASE/20261130](../../backend/DATABASE/20261130) 및 [docs/database/20261130](20261130) 의 `20261130_003_*`
 
+## 시스템 접속 이력: tb_system_access_log (20261130_004, 적용 전)
+
+| 컬럼 | 타입 | 설명 |
+| --- | --- | --- |
+| access_log_id | BIGINT identity PK | 접속 이력 ID |
+| tenant_id | BIGINT NOT NULL | 테넌트. FK 없음(이력 보존) |
+| event_cd | VARCHAR(20) NOT NULL | `LOGIN_OK`·`LOGIN_FAIL`·`LOGOUT`·`MENU_OPEN` (CHECK) |
+| login_account_id | BIGINT | 계정 ID. 로그인 실패는 NULL |
+| login_code | VARCHAR(100) | 로그인 코드. 실패 시 입력값 |
+| user_nm | VARCHAR(100) | 사용자 이름. 실패는 NULL |
+| menu_code / menu_nm / menu_url | VARCHAR(100)/(200)/(300) | `MENU_OPEN`만. 당시 메뉴명 보존 |
+| fail_reason | VARCHAR(30) | `LOGIN_FAIL`만. `ACCOUNT_LOCKED`·`INVALID_CREDENTIALS` (CHECK 없음) |
+| ip / user_agent | VARCHAR(64)/(500) | 접속 IP, 브라우저 |
+| occurred_at | TIMESTAMP NOT NULL | 발생 시각, 기본 `CURRENT_TIMESTAMP` |
+
+- 추가만 하는 테이블(수정·삭제 없음). 인덱스: `idx_system_access_log_tenant_time (tenant_id, occurred_at DESC)`, `idx_system_access_log_tenant_event_time (tenant_id, event_cd, occurred_at DESC)`.
+- 메뉴 `ST_SYSTEM_HISTORY`(`이력관리`, `/settings/system/history`, 부모 `ST_SYSTEM`)는 `READ` 권한만 정의하고 `PLATFORM_ADMIN`에만 `READ`를 부여한다(seed는 대상 테넌트 지정 필요).
+- 스크립트: [backend/DATABASE/20261130](../../backend/DATABASE/20261130) 및 [docs/database/20261130](20261130) 의 `20261130_004_*`
+
 ## 변경 이력
 
+- 2026-11-30: 시스템 이력관리 1단계로 접속 이력 `tb_system_access_log` 신규 1개와 `ST_SYSTEM_HISTORY` 이력관리 메뉴 seed를 추가하는 스크립트(20261130_004)를 작성했다. 적용 전. [backend/DATABASE/20261130](../../backend/DATABASE/20261130) 참고.
 - 2026-11-30: 공통 문서 공유(링크+코드)·메일 발송 이력으로 `tb_common_share_link`, `tb_common_share_access_log`, `tb_common_mail_log` 신규 3개를 추가하는 스크립트(20261130_003)를 작성했다. 적용 전. [backend/DATABASE/20261130](../../backend/DATABASE/20261130) 참고.
 - 2026-11-23: 단가 공통단가(거래처 없는 단가)를 폐지하는 `20261123_002`를 정의했다. 공통단가 행 백업·삭제, `tb_item_partner_price.customer_id` NOT NULL, 공통단가 전용 유니크 인덱스 삭제, 거래처 2곳 이상인데 기본 거래처가 없는 매입 품목의 기본 거래처 보정을 포함한다. [docs/database/20261123](20261123) 및 [backend 사본](../../backend/DATABASE/20261123) 참고. 적용 전, 격리된 PGlite에서 실행·재실행·롤백을 검증했다.
 - 2026-11-20: 품목 기본 거래처 `tb_item_default_supplier` 신설, 단가 `tb_item_partner_price.order_type`(발주구분) 추가, 한 곳뿐인 품목의 기본 거래처 초기 지정 `20261120_006`을 정의했다. 읽기 전용 MCP로 `tb_material_info`·`tb_customer_info` 복합 유일 키와 단가 제약을 확인했고 실제 DB에는 적용하지 않았으며 격리된 PGlite에서 이전·제약·재실행·롤백 중단 조건을 검증했다. [docs/database/20261120](20261120) 참고.
