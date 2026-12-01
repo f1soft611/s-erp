@@ -242,7 +242,7 @@
 | use_at         | char      | 사용 여부                          |
 | created_at     | timestamp | 생성 일시                          |
 | updated_at     | timestamp | 수정 일시                          |
-| platform_only_at | char(1) | 플랫폼 전용 화면 여부(Y/N, 기본 N, CHECK `ck_menu_platform_only_at`). `Y`는 PLATFORM_ADMIN에게만 노출(2026-12-01, 20261201_006, 적용 전) |
+| platform_only_at | char(1) | 플랫폼 전용 화면 여부(Y/N, 기본 N, CHECK `ck_menu_platform_only_at`). `Y`는 PLATFORM_ADMIN에게만 노출(2026-12-01, 20261201_006, central DB 반영 확인 2026-12-01) |
 
 역할:
 
@@ -1074,7 +1074,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 | | `min_value`, `max_value` | `numeric` | NULL | NUMBER 범위, min ≤ max |
 | | `unit_nm` | `varchar(30)` | NOT NULL, `''` | NUMBER 단위 |
 | | `version` | `integer` | NOT NULL, `1` | 낙관적 잠금 버전(≥1) |
-| | `system_policy_at` | `char(1)` | NOT NULL, `N` | 시스템 필수 정책 여부(Y/N). 20261201_007에서 `ck_system_policy_builtin`(두 코드만 Y 허용)을 제거하고 소수점 관리 8개와 영업관리 3개를 `Y`로 표시(적용 전) |
+| | `system_policy_at` | `char(1)` | NOT NULL, `N` | 시스템 필수 정책 여부(Y/N). 20261201_007에서 `ck_system_policy_builtin`(두 코드만 Y 허용)을 제거하고 소수점 관리 8개와 영업관리 3개를 `Y`로 표시(central DB 반영 확인 2026-12-01) |
 | | `platform_only_at` | `char(1)` | NOT NULL, `N` | PLATFORM_ADMIN 전용 정책 여부(Y/N, CHECK `ck_system_policy_platform_only_at`); `system_policy_at`과 독립. 소수점 관리 `GRID_DECIMAL_*` 8개를 `Y`로 표시(2026-12-01, 적용 전) |
 | | `created_by`, `updated_by` | `bigint` | NULL | 등록/수정 사용자 ID |
 | | `created_at`, `updated_at` | `timestamp` | NOT NULL, CURRENT_TIMESTAMP | 감사 일시 |
