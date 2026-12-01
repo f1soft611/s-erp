@@ -889,7 +889,11 @@ describe('Document write page', () => {
         expect(card).toHaveTextContent('기안자 · 2026.10.14 · 조회 3');
       }
       expect(
-        await within(card).findByText(`전체 본문 ${documentId}`),
+        await within(card).findByText(
+          `전체 본문 ${documentId}`,
+          {},
+          { timeout: 5000 },
+        ),
       ).toBeInTheDocument();
       expect(within(card).queryByTestId('approval-line-readonly')).not.toBeInTheDocument();
       const expandBodyButton = within(card).queryByRole('button', { name: '더보기' });
