@@ -17,17 +17,6 @@ public final class MaterialIntegerJsonDeserializers {
         return parser.getDecimalValue();
     }
 
-    public static class LongValue extends JsonDeserializer<Long> {
-        @Override
-        public Long deserialize(JsonParser parser, DeserializationContext context) throws IOException {
-            try {
-                return decimal(parser).longValueExact();
-            } catch (ArithmeticException ex) {
-                throw JsonMappingException.from(parser, "중량은 범위 내 정수여야 합니다.", ex);
-            }
-        }
-    }
-
     public static class IntegerValue extends JsonDeserializer<Integer> {
         @Override
         public Integer deserialize(JsonParser parser, DeserializationContext context) throws IOException {

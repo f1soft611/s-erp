@@ -38,6 +38,25 @@
         <result property="updatedAt" column="updated_at"/>
     </resultMap>
 
+    <resultMap id="customerPickerMap" type="egovframework.let.co.master.customer.domain.model.CustomerPickerVO">
+        <result property="customerId" column="customer_id"/>
+        <result property="customerCode" column="customer_code"/>
+        <result property="customerName" column="customer_name"/>
+        <result property="custNameAbbr" column="cust_name_abbr"/>
+        <result property="businessNo" column="business_no"/>
+        <result property="presidentName" column="president_name"/>
+        <result property="businessKind1" column="business_kind1"/>
+        <result property="businessKind1Name" column="business_kind1_name"/>
+        <result property="businessKind2" column="business_kind2"/>
+        <result property="businessKind2Name" column="business_kind2_name"/>
+    </resultMap>
+
+    <resultMap id="customerPickerKind1Map" type="egovframework.let.co.master.customer.domain.model.CustomerPickerKind1VO">
+        <result property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="systemCode" column="system_code"/>
+    </resultMap>
+
     <sql id="customerColumns">
         customer_id,
         tenant_id,
@@ -131,6 +150,59 @@
             AND use_at = #{useAt}
         </if>
         ORDER BY customer_code ASC, customer_id ASC
+    </select>
+
+    <select id="selectCustomerPickerList" parameterType="map" resultMap="customerPickerMap">
+        SELECT c.customer_id,
+               c.customer_code,
+               c.customer_name,
+               c.cust_name_abbr,
+               c.business_no,
+               c.president_name,
+               c.business_kind1,
+               k1.partner_cls_nm AS business_kind1_name,
+               c.business_kind2,
+               k2.partner_cls_nm AS business_kind2_name
+        FROM tb_customer_info c
+        LEFT JOIN tb_cls_partner k1
+          ON k1.tenant_id = c.tenant_id
+         AND k1.partner_cls_id = c.business_kind1
+        LEFT JOIN tb_cls_partner k2
+          ON k2.tenant_id = c.tenant_id
+         AND k2.partner_cls_id = c.business_kind2
+        WHERE c.tenant_id = #{tenantId}
+          AND c.use_at = 'Y'
+        <if test="businessKind1 != null">
+            AND c.business_kind1 = #{businessKind1}
+        </if>
+        <if test="businessKind1SystemCode != null">
+            AND k1.system_code = #{businessKind1SystemCode}
+        </if>
+        <if test="keyword != null">
+            AND (
+                c.customer_code ILIKE '%' || #{keyword} || '%'
+                OR COALESCE(c.customer_name, '') ILIKE '%' || #{keyword} || '%'
+                OR COALESCE(c.cust_name_abbr, '') ILIKE '%' || #{keyword} || '%'
+                OR COALESCE(c.cust_name_eng, '') ILIKE '%' || #{keyword} || '%'
+                OR COALESCE(c.president_name, '') ILIKE '%' || #{keyword} || '%'
+                <if test="keywordDigits != null">
+                    OR regexp_replace(COALESCE(c.business_no, ''), '[^0-9]', '', 'g') LIKE '%' || #{keywordDigits} || '%'
+                </if>
+            )
+        </if>
+        ORDER BY c.customer_code ASC, c.customer_id ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectCustomerPickerKind1Options" parameterType="long" resultMap="customerPickerKind1Map">
+        SELECT partner_cls_id AS id,
+               partner_cls_nm AS name,
+               system_code
+        FROM tb_cls_partner
+        WHERE tenant_id = #{tenantId}
+          AND partner_cls_lvl = 1
+          AND use_at = 'Y'
+        ORDER BY sort_seq ASC, partner_cls_id ASC
     </select>
 
     <select id="selectHeadquartersCustomerName" parameterType="long" resultType="string">

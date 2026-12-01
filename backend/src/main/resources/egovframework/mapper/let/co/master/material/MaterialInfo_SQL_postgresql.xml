@@ -10,6 +10,8 @@
         <result property="materialModelName" column="material_model_name"/>
         <result property="materialSpec" column="material_spec"/>
         <result property="materialWeight" column="material_weight"/>
+        <result property="pkgWeight" column="pkg_weight"/>
+        <result property="pkgQty" column="pkg_qty"/>
         <result property="unit" column="unit"/>
         <result property="materialTypeCode" column="material_type_code"/>
         <result property="customerCode" column="customer_code"/>
@@ -41,15 +43,36 @@
         <result property="expiryedStatus" column="expiryed_status"/>
         <result property="expiryedCount" column="expiryed_count"/>
         <result property="kfdaReportNo" column="kfda_report_no"/>
+        <result property="parentMaterialId" column="parent_material_id"/>
+        <result property="useAt" column="use_at"/>
+        <result property="parentMaterialCode" column="parent_material_code"/>
+        <result property="parentMaterialName" column="parent_material_name"/>
+        <result property="childCount" column="child_count"/>
+        <result property="customerName" column="customer_name"/>
     </resultMap>
     <sql id="columns">
         material_id, tenant_id, material_code, material_name, material_eng_name,
-        material_model_name, material_spec, material_weight, unit, material_type_code,
+        material_model_name, material_spec, material_weight, pkg_weight, pkg_qty, unit, material_type_code,
         customer_code, safe_invoice, accounting_code, warehouse_code, drawing, etc,
         part_no, manufactory, mat_cata_type, location, material_spec2, item_type,
         search_item_name, material_quality, item_barcode, material_no, delete_status,
         deleted_at, created_by, created_at, updated_by, updated_at,
         material_kind, store_method, expiryed_status, expiryed_count, kfda_report_no, item_cls_id,
+        parent_material_id, use_at,
+        (SELECT parent.material_code FROM tb_material_info parent
+         WHERE parent.tenant_id = tb_material_info.tenant_id
+             AND parent.material_id = tb_material_info.parent_material_id) AS parent_material_code,
+        (SELECT parent.material_name FROM tb_material_info parent
+         WHERE parent.tenant_id = tb_material_info.tenant_id
+             AND parent.material_id = tb_material_info.parent_material_id) AS parent_material_name,
+        (SELECT customer.customer_name FROM tb_customer_info customer
+         WHERE customer.tenant_id = tb_material_info.tenant_id
+             AND customer.customer_code = tb_material_info.customer_code
+         LIMIT 1) AS customer_name,
+        (SELECT COUNT(*) FROM tb_material_info child
+         WHERE child.tenant_id = tb_material_info.tenant_id
+             AND child.parent_material_id = tb_material_info.material_id
+             AND child.delete_status = 'N' AND child.deleted_at IS NULL) AS child_count,
         (SELECT concat_ws(' > ', grandparent.item_cls_nm, parent.item_cls_nm, selected.item_cls_nm)
          FROM tb_cls_item selected
          LEFT JOIN tb_cls_item parent ON parent.tenant_id = selected.tenant_id
@@ -99,7 +122,22 @@
         <if test="expiryedStatus != null and expiryedStatus != ''">
             AND expiryed_status = #{expiryedStatus}
         </if>
+        <if test="useAt != null and useAt != ''">
+            AND use_at = #{useAt}
+        </if>
         ORDER BY material_code ASC, material_id ASC
+    </select>
+    <select id="selectMaterialsByIds" parameterType="map" resultMap="materialMap">
+        SELECT <include refid="columns"/> FROM tb_material_info
+        WHERE <include refid="activeTenant"/>
+          AND material_id IN
+          <foreach collection="materialIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY material_code ASC, material_id ASC
+    </select>
+    <select id="selectActiveChildCount" parameterType="map" resultType="long">
+        SELECT COUNT(*) FROM tb_material_info
+        WHERE tenant_id = #{tenantId} AND parent_material_id = #{materialId}
+          AND delete_status = 'N' AND deleted_at IS NULL AND use_at = 'Y'
     </select>
     <select id="selectMaterialById" parameterType="map" resultMap="materialMap">
         SELECT <include refid="columns"/> FROM tb_material_info
@@ -113,39 +151,62 @@
     </select>
     <select id="insertMaterial" parameterType="map" resultType="long">
         INSERT INTO tb_material_info (
-            tenant_id, material_code, material_name, material_eng_name, material_model_name,
-            material_spec, material_weight, unit, material_type_code, customer_code,
-            safe_invoice, accounting_code, warehouse_code, drawing, etc, part_no, manufactory,
-            mat_cata_type, location, material_spec2, item_type, search_item_name, material_quality,
+            tenant_id, material_code, material_name,
+            material_spec, material_weight, pkg_weight, pkg_qty, unit, material_type_code, customer_code,
+            safe_invoice, warehouse_code, etc,
+            mat_cata_type, location, material_spec2, material_quality,
             item_barcode, material_no, material_kind, store_method, expiryed_status, expiryed_count,
-            kfda_report_no, item_cls_id, delete_status, created_by, created_at, updated_by, updated_at
+            kfda_report_no, item_cls_id, parent_material_id, use_at, delete_status,
+            created_by, created_at, updated_by, updated_at
         ) VALUES (
-            #{tenantId}, #{materialCode}, #{materialName}, #{materialEngName}, #{materialModelName},
-            #{materialSpec}, #{materialWeight,jdbcType=BIGINT}, #{unit}, #{materialTypeCode}, #{customerCode},
-            #{safeInvoice,jdbcType=DOUBLE}, #{accountingCode}, #{warehouseCode}, #{drawing}, #{etc}, #{partNo}, #{manufactory},
-            #{matCataType}, #{location}, #{materialSpec2}, #{itemType}, #{searchItemName}, #{materialQuality},
+            #{tenantId}, #{materialCode}, #{materialName},
+            #{materialSpec}, #{materialWeight,jdbcType=NUMERIC}, #{pkgWeight,jdbcType=NUMERIC}, #{pkgQty,jdbcType=NUMERIC},
+            #{unit}, #{materialTypeCode}, #{customerCode},
+            #{safeInvoice,jdbcType=DOUBLE}, #{warehouseCode}, #{etc},
+            #{matCataType}, #{location}, #{materialSpec2}, #{materialQuality},
             #{itemBarcode}, #{materialNo}, #{materialKind}, #{storeMethod}, #{expiryedStatus}, #{expiryedCount,jdbcType=INTEGER},
-            #{kfdaReportNo}, #{itemClsId,jdbcType=BIGINT}, 'N', #{createdBy}, CURRENT_TIMESTAMP, #{updatedBy}, CURRENT_TIMESTAMP
+            #{kfdaReportNo}, #{itemClsId,jdbcType=BIGINT}, #{parentMaterialId,jdbcType=BIGINT}, #{useAt}, 'N',
+            #{createdBy}, CURRENT_TIMESTAMP, #{updatedBy}, CURRENT_TIMESTAMP
         ) RETURNING material_id
     </select>
     <update id="updateMaterial" parameterType="map">
         UPDATE tb_material_info SET
             material_name = #{materialName},
-            material_eng_name = #{materialEngName}, material_model_name = #{materialModelName},
-            material_spec = #{materialSpec}, material_weight = #{materialWeight,jdbcType=BIGINT},
+            material_spec = #{materialSpec}, material_weight = #{materialWeight,jdbcType=NUMERIC},
+            pkg_weight = #{pkgWeight,jdbcType=NUMERIC}, pkg_qty = #{pkgQty,jdbcType=NUMERIC},
             unit = #{unit}, material_type_code = #{materialTypeCode}, customer_code = #{customerCode},
-            safe_invoice = #{safeInvoice,jdbcType=DOUBLE}, accounting_code = #{accountingCode},
-            warehouse_code = #{warehouseCode}, drawing = #{drawing}, etc = #{etc},
-            part_no = #{partNo}, manufactory = #{manufactory}, mat_cata_type = #{matCataType},
-            location = #{location}, material_spec2 = #{materialSpec2}, item_type = #{itemType},
-            search_item_name = #{searchItemName}, material_quality = #{materialQuality},
+            safe_invoice = #{safeInvoice,jdbcType=DOUBLE},
+            warehouse_code = #{warehouseCode}, etc = #{etc},
+            mat_cata_type = #{matCataType},
+            location = #{location}, material_spec2 = #{materialSpec2},
+            material_quality = #{materialQuality},
             item_barcode = #{itemBarcode}, material_no = #{materialNo},
             material_kind = #{materialKind}, store_method = #{storeMethod},
             expiryed_status = #{expiryedStatus}, expiryed_count = #{expiryedCount,jdbcType=INTEGER},
             kfda_report_no = #{kfdaReportNo}, item_cls_id = #{itemClsId,jdbcType=BIGINT},
+            use_at = #{useAt},
             updated_by = #{updatedBy}, updated_at = CURRENT_TIMESTAMP
         WHERE material_id = #{materialId} AND <include refid="activeTenant"/>
     </update>
+    <select id="selectCustomerNameByCode" parameterType="map" resultType="string">
+        SELECT customer_name FROM tb_customer_info
+        WHERE tenant_id = #{tenantId} AND customer_code = #{customerCode}
+        LIMIT 1
+    </select>
+    <select id="selectLoginCodeByUserId" parameterType="map" resultType="string">
+        SELECT la.login_code
+        FROM tb_user u
+        JOIN tb_login_account la ON la.login_id = u.login_id AND la.tenant_id = u.tenant_id
+        WHERE u.tenant_id = #{tenantId} AND u.user_id = #{userId}
+        LIMIT 1
+    </select>
+    <select id="selectWarehouseOptions" parameterType="map"
+            resultType="egovframework.let.co.master.material.domain.model.MaterialInfoOptionVO">
+        SELECT 'WAREHOUSE' AS "groupCode", warehouse_code AS "itemCode", warehouse_name AS "itemName"
+        FROM tb_warehouse
+        WHERE tenant_id = #{tenantId} AND use_at = 'Y' AND disuse_at = 'N'
+        ORDER BY warehouse_code ASC
+    </select>
     <select id="selectMaterialOptions" parameterType="map"
             resultType="egovframework.let.co.master.material.domain.model.MaterialInfoOptionVO">
         SELECT g.group_code AS "groupCode", i.item_code AS "itemCode", i.item_nm AS "itemName"

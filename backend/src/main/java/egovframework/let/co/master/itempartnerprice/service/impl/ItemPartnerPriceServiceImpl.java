@@ -29,6 +29,8 @@ import egovframework.let.co.master.itempartnerprice.domain.model.ItemPartnerPric
 import egovframework.let.co.master.itempartnerprice.domain.repository.ItemPartnerPriceDAO;
 import egovframework.let.co.master.itempartnerprice.service.ItemPartnerPriceService;
 import egovframework.com.cmm.DecimalPolicy;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 
 @Service("itemPartnerPriceService")
@@ -45,9 +47,12 @@ public class ItemPartnerPriceServiceImpl extends EgovAbstractServiceImpl impleme
 
     private final ItemPartnerPriceDAO dao;
     private final SystemPolicyService systemPolicyService;
+    private final SystemChangeHistoryService changeHistory;
 
-    public ItemPartnerPriceServiceImpl(ItemPartnerPriceDAO dao, SystemPolicyService systemPolicyService) {
+    public ItemPartnerPriceServiceImpl(ItemPartnerPriceDAO dao, SystemPolicyService systemPolicyService,
+            SystemChangeHistoryService changeHistory) {
         this.systemPolicyService = systemPolicyService;
+        this.changeHistory = changeHistory;
         this.dao = dao;
     }
 
@@ -372,7 +377,9 @@ public class ItemPartnerPriceServiceImpl extends EgovAbstractServiceImpl impleme
         try {
             Long id = dao.insertItemPartnerPrice(params);
             if (id == null) throw new IllegalStateException("단가 등록 결과를 확인할 수 없습니다.");
-            return findById(tenantId, id);
+            ItemPartnerPriceVO created = findById(tenantId, id);
+            changeHistory.recordCreate(historyDoc(created), tenantId, historyUser(tenantId, actor), id, historyDocNo(created), created);
+            return created;
         } catch (DuplicateKeyException ex) {
             throw duplicateKey();
         }
@@ -398,10 +405,23 @@ public class ItemPartnerPriceServiceImpl extends EgovAbstractServiceImpl impleme
         ensurePeriodAndClosePrevious(params, priceId);
         try {
             if (dao.updateItemPartnerPrice(params) == 0) throw notFound();
-            return findById(tenantId, priceId);
+            ItemPartnerPriceVO updated = findById(tenantId, priceId);
+            changeHistory.recordUpdate(historyDoc(updated), tenantId, historyUser(tenantId, actor), priceId, historyDocNo(updated), existing,
+                    updated);
+            return updated;
         } catch (DuplicateKeyException ex) {
             throw duplicateKey();
         }
+    }
+
+    /** 거래구분(매입/매출)에 맞는 변경 이력 문서 종류 */
+    private static ChangeDoc historyDoc(ItemPartnerPriceVO price) {
+        return "매입".equals(price.getTradeType()) ? ChangeDoc.ITEM_PURCHASE_PRICE : ChangeDoc.ITEM_SALES_PRICE;
+    }
+
+    /** 이력 목록에서 알아볼 수 있는 문서번호: 품목코드 / 거래처코드 / 적용 시작일 */
+    private static String historyDocNo(ItemPartnerPriceVO price) {
+        return price.getMaterialCode() + " / " + price.getCustomerCode() + " / " + price.getStartDt();
     }
 
     private boolean sameValues(ItemPartnerPriceVO existing, Map<String, Object> params) {
@@ -503,6 +523,20 @@ public class ItemPartnerPriceServiceImpl extends EgovAbstractServiceImpl impleme
             }
         }
         if (dao.deleteItemPartnerPrice(params) == 0) throw notFound();
+        changeHistory.recordDelete(historyDoc(existing), tenantId, historyUser(tenantId, actor.trim()), priceId, historyDocNo(existing), existing);
+    }
+
+    /** 변경 이력의 변경자는 로그인 코드다(이력관리 화면이 로그인 코드로 이름을 찾는다). 찾지 못하면 actor 를 그대로 쓴다. */
+    private String historyUser(Long tenantId, String actor) {
+        try {
+            Map<String, Object> params = new HashMap<String, Object>();
+            params.put("tenantId", tenantId);
+            params.put("userId", Long.valueOf(actor));
+            String loginCode = dao.selectLoginCodeByUserId(params);
+            return StringUtils.hasText(loginCode) ? loginCode : actor;
+        } catch (Exception ex) {
+            return actor;
+        }
     }
 
     private void requireActiveMaterial(Map<String, Object> params) throws Exception {

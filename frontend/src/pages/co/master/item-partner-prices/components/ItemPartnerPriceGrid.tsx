@@ -3,6 +3,7 @@ import {
   F1Grid,
   type F1GridChanges,
   type F1GridRef,
+  type F1GridRowId,
 } from '../../../../../shared/components/f1-grid';
 import { MasterPickerDialog } from '../../../../../shared/components/master-picker/MasterPickerDialog';
 import type { MasterPickerOption } from '../../../../../shared/components/master-picker/masterPicker.types';
@@ -42,6 +43,8 @@ type Props = {
   /** 품목 기준 화면: 신규 행의 품목을 이 값으로 고정하고 품목 컬럼을 숨긴다. 매입이면 기본 거래처는 한 행만 체크된다. */
   fixedMaterial?: { materialId: number; materialCode: string; materialName: string; materialSpec?: string; materialUnit?: string };
   onChangesChange: (changes: F1GridChanges<ItemPartnerPriceRow>) => void;
+  /** 선택 행이 바뀔 때 호출한다(변경 이력 버튼 등). */
+  onSelectionChange?: (rowIds: F1GridRowId[]) => void;
 };
 
 export function ItemPartnerPriceGrid({
@@ -59,6 +62,7 @@ export function ItemPartnerPriceGrid({
   fixedCustomer,
   fixedMaterial,
   onChangesChange,
+  onSelectionChange,
 }: Props) {
   const [picker, setPicker] = useState<PickerState | null>(null);
   const columns = useMemo(
@@ -134,6 +138,7 @@ export function ItemPartnerPriceGrid({
         rowFormPlugin={rowFormPlugin}
         createRow={createRow}
         onChangesChange={handleChangesChange}
+        onSelectionChange={onSelectionChange}
         loading={loading}
         height="100%"
         showCheckbox={false}

@@ -26,6 +26,7 @@ import { ItemPartnerPriceImportDialog } from './components/ItemPartnerPriceImpor
 import { ItemPriceItemList } from './components/ItemPriceItemList';
 import { useItemPartnerPriceCodes } from './hooks/useItemPartnerPriceCodes';
 import { useItemPriceOverview } from './hooks/useItemPriceOverview';
+import { usePriceChangeHistory } from './hooks/usePriceChangeHistory';
 import { downloadItemPartnerPriceTemplate } from './services/itemPartnerPriceExcel.service';
 import type { ItemPartnerPriceRow, ItemPartnerPriceTradeType } from './types/itemPartnerPrice.types';
 import type { ItemPriceOverviewFilter, ItemPriceOverviewFilters, ItemPriceOverviewRow } from './types/itemPriceOverview.types';
@@ -122,6 +123,10 @@ export function ItemPriceOverviewPage({
     if (confirmed) await management.saveImportedRows(imported);
   };
 
+  const history = usePriceChangeHistory({
+    rows: management.rows, tradeType, hasChanges: management.hasChanges,
+    canRead: Boolean(selectedMenuPermissions?.read),
+  });
   const actions: PermissionActionGroupDefinition[] = [
     { key: 'write', actions: [
       {
@@ -155,7 +160,7 @@ export function ItemPriceOverviewPage({
       visible: Boolean(selectedMenuPermissions?.read),
       disabled: management.saving,
       onClick: () => { void searchItems(appliedValues); },
-    }] },
+    }, history.action] },
     { key: 'write', actions: [{
       label: '저장',
       icon: SaveIcon,
@@ -278,6 +283,7 @@ export function ItemPriceOverviewPage({
                   tradeType={tradeType}
                   fixedMaterial={fixedMaterial}
                   onChangesChange={management.handleChangesChange}
+                  onSelectionChange={history.onSelectionChange}
                 />
               ) : null}
             </Box>
@@ -292,6 +298,7 @@ export function ItemPriceOverviewPage({
           stageLabel="저장"
         />
         {confirmDialog}
+        {history.dialog}
       </PageLoadBoundary>
     </Box>
   );

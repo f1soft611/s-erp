@@ -22,6 +22,7 @@ import {
 } from './data/priceSearchFields';
 import { useItemPartnerPriceCodes } from './hooks/useItemPartnerPriceCodes';
 import { useItemPartnerPriceManagement } from './hooks/useItemPartnerPriceManagement';
+import { usePriceChangeHistory } from './hooks/usePriceChangeHistory';
 import type { ItemPartnerPriceFilters, ItemPartnerPriceTradeType } from './types/itemPartnerPrice.types';
 
 const SESSION_KEY_PREFIX = 's-erp:page:item-price-history';
@@ -110,13 +111,17 @@ export function ItemPartnerPriceListPage({
   const searchDetails = (values: Record<string, PageSearchFieldValue>) =>
     search({ keyword: keyword.trim(), detailValues: values });
 
+  const history = usePriceChangeHistory({
+    rows: management.rows, tradeType, hasChanges: false,
+    canRead: Boolean(selectedMenuPermissions?.read),
+  });
   const actions: PermissionActionGroupDefinition[] = [
     { key: 'read', actions: [{
       label: '조회',
       icon: SearchIcon,
       visible: Boolean(selectedMenuPermissions?.read),
       onClick: searchDefault,
-    }] },
+    }, history.action] },
   ];
 
   return (
@@ -192,8 +197,10 @@ export function ItemPartnerPriceListPage({
             codeOptions={codeOptions}
             tradeType={tradeType}
             onChangesChange={management.handleChangesChange}
+            onSelectionChange={history.onSelectionChange}
           />
         </Box>
+        {history.dialog}
       </PageLoadBoundary>
     </Box>
   );

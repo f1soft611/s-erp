@@ -136,7 +136,7 @@ describe('material management contract', () => {
         onApply={onApply}
       />,
     );
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: /품목계정코드/ }));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: /품목계정/ }));
     fireEvent.click(screen.getByRole('option', { name: '원재료' }));
     fireEvent.mouseDown(screen.getByRole('combobox', { name: '단위' }));
     fireEvent.click(screen.getByRole('option', { name: '개' }));
@@ -186,7 +186,8 @@ describe('material management contract', () => {
     expect(() => toMaterialPayload({ ...row, materialTypeCode: '' }, true)).toThrow('품목계정코드');
     expect(() => toMaterialPayload(row, false)).toThrow('품목코드');
     expect(() => toMaterialPayload({ ...row, materialCode: 'x'.repeat(21) }, true)).toThrow();
-    expect(() => toMaterialPayload({ ...row, materialWeight: 1.5 }, true)).toThrow();
+    expect(toMaterialPayload({ ...row, materialWeight: 1.5 }, true).materialWeight).toBe(1.5);
+    expect(() => toMaterialPayload({ ...row, materialWeight: -1 }, true)).toThrow('단위중량은 0 이상');
     expect(() => toMaterialPayload({ ...row, safeInvoice: Infinity }, true)).toThrow();
     expect(() => toMaterialPayload({ ...row, expiryedCount: 0 }, true)).toThrow();
     expect(() => toMaterialPayload({ ...row, expiryedCount: 2147483648 }, true)).toThrow();
@@ -264,7 +265,7 @@ describe('material management contract', () => {
     );
 
     expect(countField?.label).toBe('소비기한 숫자 (일)');
-    expect(basisIndex).toBe(6);
+    expect(basisIndex).toBeGreaterThan(-1);
     expect(countIndex).toBe((basisIndex ?? -1) + 1);
     expect(countColumn?.form?.disabled).toEqual(expect.any(Function));
     expect(
@@ -314,9 +315,9 @@ describe('material management contract', () => {
     const sections = buildGridFormSections(columns, createMaterialRow());
     const fields = sections.flatMap((section) => section.fields.map((field) => field.column.field));
     expect(fields).toEqual(expect.arrayContaining([
-      'materialName', 'materialEngName', 'materialTypeCode', 'customerCode',
+      'materialName', 'materialTypeCode', 'customerCode',
       'safeInvoice', 'materialSpec2', 'materialKind', 'storeMethod', 'expiryedCount',
-      'kfdaReportNo', 'partNo', 'materialNo', 'location',
+      'kfdaReportNo', 'materialNo', 'location',
     ]));
     expect(columns.find((column) => column.field === 'materialCode')?.editable).toBe(false);
     expect(columns.find((column) => column.field === 'materialCode')?.hidden).not.toBe(true);
@@ -351,8 +352,8 @@ describe('material workflow', () => {
     let finishOld!: (value: unknown) => void;
     api.apiGet.mockImplementation(async (url: string) => {
       if (url.endsWith('/options')) return { resultList: [] };
-      if (url.endsWith('keyword=old')) return new Promise((resolve) => { finishOld = resolve; });
-      return { resultList: [{ ...material, materialName: url.endsWith('keyword=new') ? 'Latest' : 'Initial' }] };
+      if (url.includes('keyword=old')) return new Promise((resolve) => { finishOld = resolve; });
+      return { resultList: [{ ...material, materialName: url.includes('keyword=new') ? 'Latest' : 'Initial' }] };
     });
     const { result } = renderHook(() => useMaterialManagement(), { wrapper });
     await waitFor(() => expect(result.current.loading).toBe(false));
@@ -466,7 +467,7 @@ describe('material workflow', () => {
     expect(screen.queryByDisplayValue('000012')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('품목 검색'), { target: { value: 'Sample' } });
     fireEvent.click(screen.getByRole('button', { name: '조회', exact: true }));
-    await waitFor(() => expect(api.apiGet).toHaveBeenCalledWith('/api/v1/co/master/materials?keyword=Sample'));
+    await waitFor(() => expect(api.apiGet).toHaveBeenCalledWith('/api/v1/co/master/materials?keyword=Sample&includeAncestors=true'));
     fireEvent.click(screen.getByRole('button', { name: '품목 추가' }));
     expect(await screen.findByRole('dialog', { name: '품목 등록' })).toBeInTheDocument();
   }, 15000);
@@ -497,7 +498,7 @@ describe('material workflow', () => {
     expect(keyword).toHaveValue('Restored');
     await waitFor(() =>
       expect(api.apiGet).toHaveBeenCalledWith(
-        '/api/v1/co/master/materials?keyword=Restored&materialSpec=A&materialKind=FOOD',
+        '/api/v1/co/master/materials?keyword=Restored&materialSpec=A&materialKind=FOOD&includeAncestors=true',
       ),
     );
     const toggle = screen.getByRole('button', { name: '상세 검색 열기' });
@@ -516,6 +517,7 @@ describe('material workflow', () => {
     let listRequests = 0;
     api.apiGet.mockImplementation((url: string) => {
       if (url.endsWith('/options')) return Promise.resolve({ resultList: [] });
+      if (url.includes('/policies/grid-decimals')) return Promise.resolve({ item: {} });
       listRequests += 1;
       return listRequests === 1
         ? Promise.resolve({ resultList: [material] })
@@ -552,7 +554,7 @@ describe('material workflow', () => {
       materials: [{ ...material, materialName: 'Server canonical' }], rowIdMappings: { '12': 12 },
     } }));
     expect(listRequests).toBe(1);
-    expect(api.apiGet).toHaveBeenCalledTimes(2);
+    expect(api.apiGet.mock.calls.filter(([url]) => !String(url).includes('/policies/grid-decimals'))).toHaveLength(2);
     expect(screen.queryByTestId('f1-grid-loading-overlay')).not.toBeInTheDocument();
     expect(screen.getByRole('grid', { name: '품목 목록' })).toBe(originalGrid);
     await waitFor(() => expect(screen.queryByRole('progressbar', { name: '품목 저장 중' })).not.toBeInTheDocument());

@@ -7,6 +7,8 @@ import org.egovframe.rte.psl.dataaccess.EgovAbstractMapper;
 import org.springframework.stereotype.Repository;
 
 import egovframework.let.co.master.customer.domain.model.CustomerInfoVO;
+import egovframework.let.co.master.customer.domain.model.CustomerPickerKind1VO;
+import egovframework.let.co.master.customer.domain.model.CustomerPickerVO;
 
 @Repository("customerInfoDAO")
 public class CustomerInfoDAO extends EgovAbstractMapper {
@@ -51,6 +53,14 @@ public class CustomerInfoDAO extends EgovAbstractMapper {
 
     public int updateHeadquartersFields(Map<String, Object> params) throws Exception {
         return update("CustomerInfoDAO.updateHeadquartersFields", params);
+    }
+
+    public List<CustomerPickerVO> selectCustomerPickerList(Map<String, Object> params) throws Exception {
+        return selectList("CustomerInfoDAO.selectCustomerPickerList", params);
+    }
+
+    public List<CustomerPickerKind1VO> selectCustomerPickerKind1Options(Long tenantId) throws Exception {
+        return selectList("CustomerInfoDAO.selectCustomerPickerKind1Options", tenantId);
     }
 
     public Long insertCustomer(Map<String, Object> params) throws Exception {

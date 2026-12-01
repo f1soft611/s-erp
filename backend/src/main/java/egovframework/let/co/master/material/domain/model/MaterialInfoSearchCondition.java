@@ -28,4 +28,8 @@ public class MaterialInfoSearchCondition {
     private String storeMethod;
     @Schema(description = "소비기한기준 정확검색", allowableValues = {"NONE", "DAY", "MONTH", "YEAR"})
     private String expiryedStatus;
+    @Schema(description = "사용 여부 정확검색. 미지정이면 사용·미사용 모두", allowableValues = {"Y", "N"})
+    private String useAt;
+    @Schema(description = "true이면 조건에 맞는 품목의 상위 품목을 함께 반환하고 contextOnly=true로 표시한다. 기본 false")
+    private boolean includeAncestors;
 }

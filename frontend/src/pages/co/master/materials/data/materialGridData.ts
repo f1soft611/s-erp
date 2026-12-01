@@ -8,6 +8,28 @@ import {
   type MaterialOption,
   type MaterialRow,
 } from '../types/materialManagement.types';
+import { CONTEXT_ONLY_HINT, PARENT_ITEM_LABEL } from './materialHierarchy';
+import {
+  PACKAGING_QTY_LABEL,
+  PACKAGING_UNIT_WEIGHT_LABEL,
+  PACKAGING_WEIGHT_LABEL,
+  isPackagingEditable,
+  packagingPatch,
+  type PackagingRules,
+} from './materialPackaging';
+
+const useAtOptions = [
+  { value: 'Y', label: '사용' },
+  { value: 'N', label: '미사용' },
+];
+
+/** 행 폼에서 항목이 놓이는 순서(같은 그룹 안). 3칸 격자에서 한 줄에 3개씩 차례로 놓인다. */
+const FORM_ORDER: Record<string, number> = {
+  materialSpec: 10, materialSpec2: 11, materialQuality: 12, unit: 13, materialWeight: 14, pkgWeight: 15, pkgQty: 16,
+  materialKind: 17, itemClsId: 18,
+  warehouseCode: 20, location: 21, safeInvoice: 22, storeMethod: 23, customerCode: 24,
+  expiryedStatus: 30, expiryedCount: 31, kfdaReportNo: 32, itemBarcode: 33, materialNo: 34, etc: 100,
+};
 
 const expiryUnitLabels: Record<ExpiryStatus, string> = {
   NONE: '',
@@ -28,6 +50,11 @@ export function createMaterialColumns(
   options: MaterialOption[] = [],
   rows: MaterialRow[] = [],
   onOpenClassification?: F1GridColumn<MaterialRow>['onOpenCodePicker'],
+  /** 목록(평면) 보기: 트리가 없으므로 상위 품목 컬럼을 목록에도 보인다. */
+  listView = false,
+  onOpenCustomer?: F1GridColumn<MaterialRow>['onOpenCodePicker'],
+  /** 시스템 소수점 정책에서 얻은 단위중량·PKG 규칙. 모르면(불러오기 전) PKG 값을 계산하지 않는다. */
+  packagingRules?: PackagingRules,
 ): F1GridColumn<MaterialRow>[] {
   const columns: F1GridColumn<MaterialRow>[] = [
     {
@@ -43,6 +70,23 @@ export function createMaterialColumns(
   ];
   materialTextFields.forEach((definition, index) => {
     if (definition.field === 'matCataType') return;
+    if (definition.field === 'customerCode') {
+      // 제조사는 거래처 도움창으로만 고른다(저장 값은 거래처 코드, 화면에는 코드와 거래처명).
+      columns.push({
+        field: 'customerCode',
+        headerName: definition.label,
+        type: 'code',
+        width: 200,
+        hidden: true,
+        editable: canEdit,
+        getValue: (row) => (row.customerCode ? `${row.customerCode} ${row.customerName ?? ''}`.trim() : ''),
+        onOpenCodePicker: onOpenCustomer,
+        onValueChange: () => { throw new Error('코드 선택으로 제조사를 선택해 주세요.'); },
+        form: { hidden: false, group: definition.group, order: FORM_ORDER.customerCode },
+        search: { order: index },
+      });
+      return;
+    }
     const codeGroup =
       'codeGroup' in definition ? definition.codeGroup : undefined;
     const fieldOptions = codeGroup
@@ -75,7 +119,7 @@ export function createMaterialColumns(
         definition.field === 'materialName' ||
         definition.field === 'materialTypeCode',
       type: codeGroup ? 'select' : 'text',
-      ...(['materialCode', 'materialName', 'materialEngName', 'materialModelName', 'searchItemName']
+      ...(['materialCode', 'materialName']
         .includes(definition.field)
         ? { highlightSearch: true }
         : {}),
@@ -85,13 +129,11 @@ export function createMaterialColumns(
         : {
             hidden: false,
             group: definition.group,
-            order:
-              definition.field === 'materialNo'
-                ? 25
-                : definition.field === 'kfdaReportNo'
-                  ? 26
-                  : index,
-            ...(definition.field === 'location' ? { span: 2 } : {}),
+            order: FORM_ORDER[definition.field] ?? index,
+            // 비고는 폼 맨 아래 전체 너비로 둔다.
+            ...(definition.field === 'etc' ? { span: 3 as const } : {}),
+            // 규격·분류 2행은 두 칸만 쓰므로 3행(품목유형·품목분류)을 새 줄에서 시작한다.
+            ...(definition.field === 'materialKind' ? { newRow: true } : {}),
           },
       search: 'search' in definition ? { order: index } : { hidden: true },
     });
@@ -101,7 +143,12 @@ export function createMaterialColumns(
     editable: canEdit, getValue: (row) => row.itemClsPath ?? '',
     onOpenCodePicker: onOpenClassification,
     onValueChange: () => { throw new Error('코드 선택으로 품목분류를 선택해 주세요.'); },
-    form: { group: '규격·분류', order: 8, span: 2 }, search: { hidden: true },
+    form: { group: '규격·분류', order: FORM_ORDER.itemClsId, span: 2 }, search: { hidden: true },
+  });
+  columns.splice(5, 0, {
+    field: 'useAt', headerName: '사용여부', type: 'select', width: 100, align: 'center',
+    editable: canEdit, options: useAtOptions, required: true,
+    form: { group: '기본정보', order: 1.5 }, search: { order: 31 },
   });
   const expiryOptions = options
     .filter((item) => item.groupCode === 'EXPIRY_STATUS' &&
@@ -113,24 +160,66 @@ export function createMaterialColumns(
     }
   }
   const contract = getDecimalColumnContract('co.material');
+  const unitLabels = new Map(options.filter((item) => item.groupCode === 'ITEM_UNIT').map((item) => [item.itemCode, item.itemName]));
+  const withUnit = (row: MaterialRow, base: string, per: string) => {
+    const unit = row.unit ? unitLabels.get(row.unit) ?? row.unit : '';
+    return unit ? `${base}(${unit}/${per})` : base;
+  };
+  const isEditable = (row: MaterialRow) => (typeof canEdit === 'function' ? canEdit(row) : canEdit);
   columns.push(
     {
       field: 'materialWeight',
-      headerName: '중량',
+      headerName: PACKAGING_UNIT_WEIGHT_LABEL,
       ...decimalColumnOptions(contract, 'materialWeight'),
       hidden: true,
       editable: canEdit,
-      form: { hidden: false, group: '규격·분류', order: 20 },
+      min: 0,
+      onValueChange: (row, value) => packagingPatch(row, 'materialWeight', value, packagingRules),
+      form: {
+        hidden: false, group: '규격·분류', order: FORM_ORDER.materialWeight,
+        label: (row) => withUnit(row, PACKAGING_UNIT_WEIGHT_LABEL, 'EA'),
+      },
+      search: { hidden: true },
+    },
+    {
+      field: 'pkgWeight',
+      headerName: PACKAGING_WEIGHT_LABEL,
+      ...decimalColumnOptions(contract, 'pkgWeight'),
+      hidden: true,
+      editable: (row) => isEditable(row) && isPackagingEditable(row),
+      min: 0,
+      onValueChange: (row, value) => packagingPatch(row, 'pkgWeight', value, packagingRules),
+      form: {
+        // 단위중량이 없어도 칸은 보이되 입력만 막는다(수정 불가 칸을 숨기는 기본 규칙을 쓰지 않는다).
+        hidden: false, visible: true, group: '규격·분류', order: FORM_ORDER.pkgWeight, newRow: true,
+        label: (row) => withUnit(row, PACKAGING_WEIGHT_LABEL, 'BOX'),
+        disabled: (row) => !isPackagingEditable(row),
+      },
+      search: { hidden: true },
+    },
+    {
+      field: 'pkgQty',
+      headerName: PACKAGING_QTY_LABEL,
+      ...decimalColumnOptions(contract, 'pkgQty'),
+      hidden: true,
+      editable: (row) => isEditable(row) && isPackagingEditable(row),
+      min: 0,
+      onValueChange: (row, value) => packagingPatch(row, 'pkgQty', value, packagingRules),
+      form: {
+        hidden: false, visible: true, group: '규격·분류', order: FORM_ORDER.pkgQty,
+        label: () => `${PACKAGING_QTY_LABEL}(EA/BOX)`,
+        disabled: (row) => !isPackagingEditable(row),
+      },
       search: { hidden: true },
     },
     {
       field: 'safeInvoice',
-      headerName: '안전재고',
+      headerName: '안전재고수량',
       ...decimalColumnOptions(contract, 'safeInvoice'),
       align: 'right',
       width: 110,
       editable: canEdit,
-      form: { group: '재고·위치', order: 20 },
+      form: { group: '재고·위치', order: FORM_ORDER.safeInvoice },
       search: { hidden: true },
     },
     {
@@ -151,7 +240,7 @@ export function createMaterialColumns(
           ...(status === 'NONE' ? { expiryedCount: null } : {}),
         };
       },
-      form: { group: '기타·소비기한', order: 23 },
+      form: { group: '기타·소비기한', order: FORM_ORDER.expiryedStatus },
       search: { order: 30 },
     },
     {
@@ -175,7 +264,7 @@ export function createMaterialColumns(
       form: {
         hidden: false,
         group: '기타·소비기한',
-        order: 24,
+        order: FORM_ORDER.expiryedCount,
         label: (row) =>
           row.expiryedStatus === 'NONE'
             ? '소비기한 숫자'
@@ -184,6 +273,25 @@ export function createMaterialColumns(
       },
       search: { hidden: true },
     },
+    {
+      field: 'parentMaterialName',
+      headerName: PARENT_ITEM_LABEL,
+      hidden: !listView,
+      width: 200,
+      editable: false,
+      getValue: (row) => (row.parentMaterialCode ? `${row.parentMaterialCode} ${row.parentMaterialName ?? ''}`.trim() : ''),
+      form: { hidden: false, group: '기본정보', order: 1.6, readOnly: true, visible: (row) => row.parentMaterialId != null },
+      search: { hidden: true },
+    },
   );
-  return columns;
+  // 조회 조건에는 맞지 않지만 하위 품목의 상위라서 함께 보이는 행은 흐리게 표시한다.
+  return columns.map((column) => ({
+    ...column,
+    getCellStyle: (context) => (context.row.contextOnly
+      ? { opacity: 0.55, fontStyle: 'italic' }
+      : column.getCellStyle?.(context)),
+    getCellProps: (context) => (context.row.contextOnly
+      ? { ...column.getCellProps?.(context), title: CONTEXT_ONLY_HINT }
+      : column.getCellProps?.(context)),
+  }));
 }
