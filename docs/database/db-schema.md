@@ -242,6 +242,7 @@
 | use_at         | char      | 사용 여부                          |
 | created_at     | timestamp | 생성 일시                          |
 | updated_at     | timestamp | 수정 일시                          |
+| platform_only_at | char(1) | 플랫폼 전용 화면 여부(Y/N, 기본 N, CHECK `ck_menu_platform_only_at`). `Y`는 PLATFORM_ADMIN에게만 노출(2026-12-01, 20261201_006, 적용 전) |
 
 역할:
 
@@ -1073,7 +1074,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 | | `min_value`, `max_value` | `numeric` | NULL | NUMBER 범위, min ≤ max |
 | | `unit_nm` | `varchar(30)` | NOT NULL, `''` | NUMBER 단위 |
 | | `version` | `integer` | NOT NULL, `1` | 낙관적 잠금 버전(≥1) |
-| | `system_policy_at` | `char(1)` | NOT NULL, `N` | 기본 정책 여부; 기본 정책 코드 ⇔ `Y` CHECK |
+| | `system_policy_at` | `char(1)` | NOT NULL, `N` | 시스템 필수 정책 여부(Y/N). 20261201_007에서 `ck_system_policy_builtin`(두 코드만 Y 허용)을 제거하고 소수점 관리 8개와 영업관리 3개를 `Y`로 표시(적용 전) |
 | | `platform_only_at` | `char(1)` | NOT NULL, `N` | PLATFORM_ADMIN 전용 정책 여부(Y/N, CHECK `ck_system_policy_platform_only_at`); `system_policy_at`과 독립. 소수점 관리 `GRID_DECIMAL_*` 8개를 `Y`로 표시(2026-12-01, 적용 전) |
 | | `created_by`, `updated_by` | `bigint` | NULL | 등록/수정 사용자 ID |
 | | `created_at`, `updated_at` | `timestamp` | NOT NULL, CURRENT_TIMESTAMP | 감사 일시 |
@@ -1480,6 +1481,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 ## 변경 이력
 
 - 2026-12-01: 시스템 이력관리 2단계로 업무 변경 이력 `tb_system_change_history` 신규 1개를 추가하는 스크립트(20261201_005)를 작성했다. 적용 전. [backend/DATABASE/20261201](../../backend/DATABASE/20261201) 참고.
+- 2026-12-01: 환경설정 메뉴별 권한 전환으로 `tb_menu.platform_only_at CHAR(1) NOT NULL DEFAULT 'N'`(CHECK Y/N) 추가 및 모듈관리 메뉴 `Y` 표시 `20261201_006`, `tb_system_policy` 제약 `ck_system_policy_builtin` 제거와 소수점 관리 8개·영업관리 3개 `system_policy_at='Y'`(소수점 `platform_only_at='N'`) `20261201_007`을 정의했다. 읽기 전용 MCP로 `tb_menu` 컬럼 부재, `system_policy_at='Y'` 2건, 제약 정의를 확인했고 실제 DB에는 적용하지 않았다. [docs/database/20261201](20261201) 및 [backend 사본](../../backend/DATABASE/20261201) 참고.
 - 2026-12-01: 시스템 보호 규칙으로 `tb_module`/`tb_permission`/`tb_system_policy`에 `platform_only_at CHAR(1) NOT NULL DEFAULT 'N'`(CHECK Y/N) 추가 `20261201_002`, `tb_role` PLATFORM_ADMIN 유일 부분 인덱스 `uq_role_platform_admin` `20261201_003`, 소수점 관리 정책 8개 `platform_only_at='Y'` 표시 `20261201_004`를 정의했다. 읽기 전용 MCP로 컬럼 부재, PLATFORM_ADMIN 1건, 정책 8개 존재를 확인했고 실제 DB에는 적용하지 않았다. [docs/database/20261201](20261201) 및 [backend 사본](../../backend/DATABASE/20261201) 참고.
 
 ### tb_purchase_outbound_request_hd / _dt, tb_purchase_outbound_hd / _dt (2026-11-24, 적용·MCP 확인 완료)
