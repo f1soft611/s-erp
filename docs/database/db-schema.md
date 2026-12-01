@@ -187,6 +187,7 @@
 역할:
 
 - 테넌트별 권한 역할 정의
+- 유일 부분 인덱스 `uq_role_platform_admin`(`role_code`, `WHERE role_code = 'PLATFORM_ADMIN'`)로 PLATFORM_ADMIN 역할은 전체 DB에서 1건만 허용(2026-12-01, 적용 전, [20261201_003](20261201/20261201_003_change_platform_admin_unique_index_schema.md))
 - 로그인 시 `tb_login_account_role`을 통해 계정에 부여된 역할로 JWT의 `roleCode`/`groupNm`을 결정
 
 ### 2-8. tb_login_account_role
@@ -215,6 +216,7 @@
 | module_url  | varchar   | 모듈 루트 경로            |
 | sort_order  | int       | 정렬 순서                 |
 | use_at      | char      | 사용 여부                 |
+| platform_only_at | char | PLATFORM_ADMIN 전용 모듈 여부(Y/N, 기본 N, 2026-12-01 적용 전) |
 | created_at  | timestamp | 생성 일시                 |
 | updated_at  | timestamp | 수정 일시                 |
 
@@ -295,6 +297,7 @@
 | permission_nm   | varchar   | 권한 표시명                |
 | sort_order      | int       | 메뉴 관리 화면의 표시 순서 |
 | use_at          | char      | 활성 여부(Y/N)             |
+| platform_only_at | char     | PLATFORM_ADMIN 전용 권한 코드 여부(Y/N, 기본 N, 2026-12-01 적용 전) |
 | created_at      | timestamp | 생성 일시                  |
 | updated_at      | timestamp | 수정 일시                  |
 
@@ -1071,6 +1074,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 | | `unit_nm` | `varchar(30)` | NOT NULL, `''` | NUMBER 단위 |
 | | `version` | `integer` | NOT NULL, `1` | 낙관적 잠금 버전(≥1) |
 | | `system_policy_at` | `char(1)` | NOT NULL, `N` | 기본 정책 여부; 기본 정책 코드 ⇔ `Y` CHECK |
+| | `platform_only_at` | `char(1)` | NOT NULL, `N` | PLATFORM_ADMIN 전용 정책 여부(Y/N, CHECK `ck_system_policy_platform_only_at`); `system_policy_at`과 독립. 소수점 관리 `GRID_DECIMAL_*` 8개를 `Y`로 표시(2026-12-01, 적용 전) |
 | | `created_by`, `updated_by` | `bigint` | NULL | 등록/수정 사용자 ID |
 | | `created_at`, `updated_at` | `timestamp` | NOT NULL, CURRENT_TIMESTAMP | 감사 일시 |
 | `tb_system_policy_history` | `history_id` | `bigint identity` | NOT NULL, PK | 이력 ID |
@@ -1476,6 +1480,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 ## 변경 이력
 
 - 2026-12-01: 시스템 이력관리 2단계로 업무 변경 이력 `tb_system_change_history` 신규 1개를 추가하는 스크립트(20261201_005)를 작성했다. 적용 전. [backend/DATABASE/20261201](../../backend/DATABASE/20261201) 참고.
+- 2026-12-01: 시스템 보호 규칙으로 `tb_module`/`tb_permission`/`tb_system_policy`에 `platform_only_at CHAR(1) NOT NULL DEFAULT 'N'`(CHECK Y/N) 추가 `20261201_002`, `tb_role` PLATFORM_ADMIN 유일 부분 인덱스 `uq_role_platform_admin` `20261201_003`, 소수점 관리 정책 8개 `platform_only_at='Y'` 표시 `20261201_004`를 정의했다. 읽기 전용 MCP로 컬럼 부재, PLATFORM_ADMIN 1건, 정책 8개 존재를 확인했고 실제 DB에는 적용하지 않았다. [docs/database/20261201](20261201) 및 [backend 사본](../../backend/DATABASE/20261201) 참고.
 
 ### tb_purchase_outbound_request_hd / _dt, tb_purchase_outbound_hd / _dt (2026-11-24, 적용·MCP 확인 완료)
 
