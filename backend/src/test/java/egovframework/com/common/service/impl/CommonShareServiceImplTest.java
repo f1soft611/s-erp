@@ -222,7 +222,7 @@ class CommonShareServiceImplTest {
     }
 
     @Test
-    void verifyFailsIdenticallyForMissingExpiredCanceledAndWrongCode() throws Exception {
+    void verifyDistinguishesKnownShareFailuresAndKeepsUnknownGeneric() throws Exception {
         CreatedShare canceled = create();
         service.cancel(1L, "user1", canceled.getShareId());
         CreatedShare wrong = create();
@@ -237,14 +237,12 @@ class CommonShareServiceImplTest {
             {expired.getToken(), expired.getCode()},
             {fresh.getToken(), "WRONG234"},
         };
-        String message = null;
+        String[] reasons = {"UNAVAILABLE", "CANCELED", "EXPIRED", "CODE_INVALID"};
+        int index = 0;
         for (String[] c : cases) {
             Throwable t = catchThrowable(() -> service.verify(c[0], c[1], "ip", "ua"));
             assertThat(t).isInstanceOf(ShareAccessException.class);
-            if (message == null) {
-                message = t.getMessage();
-            }
-            assertThat(t.getMessage()).isEqualTo(message);
+            assertThat(t.getMessage()).isEqualTo(reasons[index++]);
         }
         assertThat(wrong.getShareId()).isNotNull();
     }
@@ -252,12 +250,14 @@ class CommonShareServiceImplTest {
     @Test
     void verifyLocksAfterFiveWrongCodesEvenIfNextCodeIsCorrect() throws Exception {
         CreatedShare created = create();
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 4; i++) {
             assertThatThrownBy(() -> service.verify(created.getToken(), "WRONG234", "ip", "ua"))
-                    .isInstanceOf(ShareAccessException.class);
+                    .isInstanceOf(ShareAccessException.class).hasMessage("CODE_INVALID");
         }
+        assertThatThrownBy(() -> service.verify(created.getToken(), "WRONG234", "ip", "ua"))
+                .isInstanceOf(ShareAccessException.class).hasMessage("LOCKED");
         assertThatThrownBy(() -> service.verify(created.getToken(), created.getCode(), "ip", "ua"))
-                .isInstanceOf(ShareAccessException.class);
+                .isInstanceOf(ShareAccessException.class).hasMessage("LOCKED");
 
         clock.now = clock.now.plusSeconds(10 * 60 + 1);
         assertThat(service.verify(created.getToken(), created.getCode(), "ip", "ua")).isEqualTo("{\"a\":1}");
@@ -318,12 +318,31 @@ class CommonShareServiceImplTest {
     void findMetaForUnknownTokenIsUnavailableNotError() throws Exception {
         ShareMeta meta = service.findMeta("nope", "ip", "ua");
         assertThat(meta.isAvailable()).isFalse();
+        assertThat(meta.getStatus()).isNull();
 
         CreatedShare created = create();
         ShareMeta ok = service.findMeta(created.getToken(), "ip", "ua");
         assertThat(ok.isAvailable()).isTrue();
         assertThat(ok.getDocType()).isEqualTo("SALES_STATEMENT");
         assertThat(dao.events).containsExactly("LINK_OPEN");
+    }
+
+    @Test
+    void unavailableMetaReportsStatusWithoutDocumentDetails() throws Exception {
+        CreatedShare canceled = create();
+        CreatedShare expired = create();
+        service.cancel(1L, "user1", canceled.getShareId());
+        clock.now = clock.now.plusMillis(7 * DAY_MS);
+
+        ShareMeta canceledMeta = service.findMeta(canceled.getToken(), "ip", "ua");
+        ShareMeta expiredMeta = service.findMeta(expired.getToken(), "ip", "ua");
+        assertThat(canceledMeta.getStatus()).isEqualTo("CANCELED");
+        assertThat(expiredMeta.getStatus()).isEqualTo("EXPIRED");
+        for (ShareMeta meta : new ShareMeta[] { canceledMeta, expiredMeta }) {
+            assertThat(meta.isAvailable()).isFalse();
+            assertThat(meta.getDocTitle()).isNull();
+            assertThat(meta.getDocType()).isNull();
+        }
     }
 
     @Test

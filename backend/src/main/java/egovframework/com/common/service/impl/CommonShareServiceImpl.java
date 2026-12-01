@@ -18,6 +18,7 @@ import egovframework.com.common.domain.model.CommonShareLinkVO;
 import egovframework.com.common.domain.repository.CommonShareDAO;
 import egovframework.com.common.service.CommonShareService;
 import egovframework.com.common.service.ShareAccessException;
+import egovframework.com.common.service.ShareAccessException.Reason;
 import egovframework.com.common.service.ShareConflictException;
 import egovframework.com.common.service.ShareCredentialGenerator;
 import egovframework.com.common.service.ShareUnavailableException;
@@ -152,11 +153,11 @@ public class CommonShareServiceImpl implements CommonShareService {
         String status = statusOf(share);
         if ("CANCELED".equals(status)) {
             dao.insertAccessLog(share.getShareId(), "CANCELED_OPEN", ip, userAgent);
-            return new ShareMeta(null, null, false);
+            return new ShareMeta(null, null, false, "CANCELED");
         }
         if ("EXPIRED".equals(status)) {
             dao.insertAccessLog(share.getShareId(), "EXPIRED_OPEN", ip, userAgent);
-            return new ShareMeta(null, null, false);
+            return new ShareMeta(null, null, false, "EXPIRED");
         }
         dao.insertAccessLog(share.getShareId(), "LINK_OPEN", ip, userAgent);
         return new ShareMeta(share.getDocType(), share.getDocTitle(), true);
@@ -172,7 +173,7 @@ public class CommonShareServiceImpl implements CommonShareService {
         if (!"ACTIVE".equals(status)) {
             dao.insertAccessLog(share.getShareId(),
                     "CANCELED".equals(status) ? "CANCELED_OPEN" : "EXPIRED_OPEN", ip, userAgent);
-            throw new ShareAccessException();
+            throw new ShareAccessException("CANCELED".equals(status) ? Reason.CANCELED : Reason.EXPIRED);
         }
         Date now = now();
         // 비교 전에 시도를 먼저 예약한다(잠금 중이면 0). 동시 요청도 maxFail회를 넘겨 비교하지 못한다.
@@ -180,7 +181,7 @@ public class CommonShareServiceImpl implements CommonShareService {
                 new Date(now.getTime() + lockMinutes * MINUTE_MS));
         if (attempt == 0 || !generator.matches(code, share.getCodeSalt(), share.getCodeHash())) {
             dao.insertAccessLog(share.getShareId(), "CODE_FAIL", ip, userAgent);
-            throw new ShareAccessException();
+            throw new ShareAccessException(attempt == 0 || attempt >= maxFail ? Reason.LOCKED : Reason.CODE_INVALID);
         }
         dao.resetFailures(share.getShareId());
         dao.insertAccessLog(share.getShareId(), "CODE_OK", ip, userAgent);

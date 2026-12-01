@@ -90,6 +90,12 @@ describe('public document share API', () => {
     await expect(verifySharedCode('tok', 'WRONG')).rejects.toBeInstanceOf(ApiResponseError);
   });
 
+  it('preserves the public verification failure reason', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ resultCode: 403, result: { reason: 'LOCKED' } }), { status: 403 })));
+    await expect(verifySharedCode('tok', 'WRONG')).rejects.toMatchObject({ status: 403, code: 'LOCKED' });
+  });
+
   it('encodes the token in the path', async () => {
     const fetchMock = vi.fn().mockResolvedValue(ok({ available: false }));
     vi.stubGlobal('fetch', fetchMock);

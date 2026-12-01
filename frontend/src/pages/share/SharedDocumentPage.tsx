@@ -11,13 +11,23 @@ import { getSharedMeta, logSharedPrint, verifySharedCode } from '../../shared/se
 import './registerShareDocuments';
 
 const UNAVAILABLE = '열 수 없는 링크입니다. 링크가 만료되었거나 취소되었을 수 있습니다.';
+const SHARE_ERRORS: Record<string, string> = {
+  EXPIRED: '공유 링크가 만료되었습니다. 공유한 사람에게 새 링크를 요청해 주세요.',
+  CANCELED: '공유가 취소되었습니다. 공유한 사람에게 새 링크를 요청해 주세요.',
+  LOCKED: '접근 코드 입력이 잠겼습니다. 잠시 후 다시 시도해 주세요.',
+  CODE_INVALID: '접근 코드가 올바르지 않습니다.',
+  UNAVAILABLE,
+};
 
 function errorMessageOf(cause: unknown): string {
+  if (cause instanceof ApiResponseError && cause.code && Object.hasOwn(SHARE_ERRORS, cause.code)) {
+    return SHARE_ERRORS[cause.code];
+  }
   if (cause instanceof ApiResponseError && cause.status === 429) {
     return '요청이 많습니다. 잠시 후 다시 시도해 주세요.';
   }
   if (cause instanceof ApiResponseError && cause.status === 403) {
-    return '코드가 올바르지 않습니다. 계속 틀리면 잠시 입력이 제한될 수 있습니다.';
+    return UNAVAILABLE;
   }
   return cause instanceof Error ? cause.message : '문서를 불러오지 못했습니다.';
 }
@@ -91,7 +101,7 @@ export default function SharedDocumentPage() {
       <Box sx={{ maxWidth: opened ? 'none' : 420, mx: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
         {loadError ? <Alert severity="error">{loadError}</Alert> : null}
         {!meta && !loadError ? <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><AppLoadingSpinner /></Box> : null}
-        {meta && !meta.available ? <Alert severity="warning">{UNAVAILABLE}</Alert> : null}
+        {meta && !meta.available ? <Alert severity="warning">{meta.status === 'EXPIRED' || meta.status === 'CANCELED' ? SHARE_ERRORS[meta.status] : UNAVAILABLE}</Alert> : null}
         {meta?.available && !opened ? (
           <Paper component="form" onSubmit={submit} variant="outlined" sx={{ p: 3, display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Typography variant="h6" component="h1">{meta.docTitle || '공유 문서'}</Typography>

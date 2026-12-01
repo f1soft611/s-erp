@@ -34,7 +34,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.Getter;
 import lombok.Setter;
 
-/** 로그인 없이 쓰는 공유 문서 열람 API. 실패 응답은 사유와 무관하게 같은 형태로 돌려준다. */
+/** 로그인 없이 쓰는 공유 문서 열람 API. */
 @RestController
 @RequestMapping("/api/public")
 @Tag(name = "CommonSharePublicApiController", description = "공통 문서 공유 공개 열람 API")
@@ -71,6 +71,7 @@ public class CommonSharePublicApiController {
         result.put("available", meta.isAvailable());
         result.put("docType", meta.getDocType());
         result.put("docTitle", meta.getDocTitle());
+        result.put("status", meta.getStatus());
         return noStore(resultVoHelper.buildFromMap(result, ResponseCode.SUCCESS));
     }
 
@@ -86,7 +87,10 @@ public class CommonSharePublicApiController {
             result.put("payload", objectMapper.readTree(payload));
             return noStore(resultVoHelper.buildFromMap(result, ResponseCode.SUCCESS));
         } catch (ShareAccessException e) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ShareAccessException.MESSAGE);
+            Map<String, Object> result = new HashMap<String, Object>();
+            result.put("reason", e.getMessage());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).cacheControl(CacheControl.noStore())
+                    .body(resultVoHelper.buildFromMap(result, ResponseCode.AUTH_ERROR, ShareAccessException.MESSAGE));
         }
     }
 

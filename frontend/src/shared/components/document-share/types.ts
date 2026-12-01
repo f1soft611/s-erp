@@ -43,6 +43,7 @@ export interface SharedMeta {
   available: boolean;
   docType?: string | null;
   docTitle?: string | null;
+  status?: 'EXPIRED' | 'CANCELED' | null;
 }
 
 /** 공개 열람 화면과 미리보기가 문서 종류별로 쓰는 출력 컴포넌트 등록 항목 */

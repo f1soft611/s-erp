@@ -33,16 +33,23 @@ public interface CommonShareService {
         private final String docType;
         private final String docTitle;
         private final boolean available;
+        private final String status;
 
         public ShareMeta(String docType, String docTitle, boolean available) {
+            this(docType, docTitle, available, null);
+        }
+
+        public ShareMeta(String docType, String docTitle, boolean available, String status) {
             this.docType = docType;
             this.docTitle = docTitle;
             this.available = available;
+            this.status = status;
         }
 
         public String getDocType() { return docType; }
         public String getDocTitle() { return docTitle; }
         public boolean isAvailable() { return available; }
+        public String getStatus() { return status; }
     }
 
     CreatedShare create(Long tenantId, String userId, String docType, Long docRefId, String docTitle,
@@ -58,7 +65,7 @@ public interface CommonShareService {
 
     ShareMeta findMeta(String token, String ip, String userAgent) throws Exception;
 
-    /** 코드가 맞으면 payload(JSON)를 돌려준다. 실패는 사유와 무관하게 ShareAccessException. */
+    /** 코드가 맞으면 payload(JSON)를 돌려주고 실패 시 사유별 ShareAccessException을 던진다. */
     String verify(String token, String code, String ip, String userAgent) throws Exception;
 
     void logPrint(String token, String ip, String userAgent) throws Exception;

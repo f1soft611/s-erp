@@ -23,6 +23,7 @@ import egovframework.com.common.service.CommonMailSendService;
 import egovframework.com.common.service.CommonShareService;
 import egovframework.com.common.service.CommonShareService.ShareMeta;
 import egovframework.com.common.service.ShareAccessException;
+import egovframework.com.common.service.ShareAccessException.Reason;
 import egovframework.com.common.service.ShareRateLimiter;
 
 class CommonSharePublicApiControllerTest {
@@ -74,17 +75,26 @@ class CommonSharePublicApiControllerTest {
     }
 
     @Test
-    void verifyFailureIsIdenticalRegardlessOfReason() throws Exception {
-        when(shareService.verify(eq("missing"), any(), any(), any())).thenThrow(new ShareAccessException());
-        when(shareService.verify(eq("expired"), any(), any(), any())).thenThrow(new ShareAccessException());
+    void verifyFailureReturnsOnlyTheReasonWithNoStore() throws Exception {
+        for (Reason reason : Reason.values()) {
+            when(shareService.verify(eq("tok"), any(), any(), any())).thenThrow(new ShareAccessException(reason));
+            ResponseEntity<ResultVO> response = controller.verify("tok", verifyRequest("X"), request);
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+            assertThat(response.getHeaders().getCacheControl()).contains("no-store");
+            assertThat(response.getBody().getResult()).containsOnlyKeys("reason")
+                    .containsEntry("reason", reason.name());
+        }
+    }
 
-        Throwable a = catchThrowable(() -> controller.verify("missing", verifyRequest("X"), request));
-        Throwable b = catchThrowable(() -> controller.verify("expired", verifyRequest("X"), request));
-
-        assertThat(a).isInstanceOf(ResponseStatusException.class);
-        assertThat(((ResponseStatusException) a).getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(((ResponseStatusException) a).getStatus()).isEqualTo(((ResponseStatusException) b).getStatus());
-        assertThat(((ResponseStatusException) a).getReason()).isEqualTo(((ResponseStatusException) b).getReason());
+    @Test
+    void unavailableMetaDoesNotExposeDocumentDetails() throws Exception {
+        when(shareService.findMeta(eq("tok"), any(), any()))
+                .thenReturn(new ShareMeta(null, null, false, "CANCELED"));
+        ResponseEntity<ResultVO> response = controller.meta("tok", request);
+        assertThat(response.getHeaders().getCacheControl()).contains("no-store");
+        assertThat(response.getBody().getResult()).containsEntry("status", "CANCELED")
+                .containsEntry("available", false).containsEntry("docTitle", null)
+                .containsEntry("docType", null).doesNotContainKey("payload");
     }
 
     @Test

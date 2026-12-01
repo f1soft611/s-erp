@@ -46,8 +46,10 @@ async function publicRequest<T>(path: string, init?: RequestInit): Promise<T> {
     if (response.ok) throw new ApiResponseError('요청을 처리하지 못했습니다.', response.status);
   }
   if (!response.ok) {
+    const result = body.result as { reason?: unknown } | undefined;
     throw new ApiResponseError(
-      normalizeApiErrorMessage(body.resultMessage || body.message), response.status);
+      normalizeApiErrorMessage(body.resultMessage || body.message), response.status,
+      typeof result?.reason === 'string' ? result.reason : undefined);
   }
   return (body.result ?? {}) as T;
 }

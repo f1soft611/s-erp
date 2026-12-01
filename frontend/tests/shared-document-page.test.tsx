@@ -51,13 +51,43 @@ describe('SharedDocumentPage', () => {
     expect(screen.queryByLabelText('접근 코드')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['EXPIRED', '공유 링크가 만료되었습니다.'],
+    ['CANCELED', '공유가 취소되었습니다.'],
+  ])('explains unavailable share status %s', async (status, text) => {
+    getSharedMeta.mockResolvedValue({ available: false, status });
+    renderPage();
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(screen.queryByLabelText('접근 코드')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['LOCKED', '접근 코드 입력이 잠겼습니다.'],
+    ['EXPIRED', '공유 링크가 만료되었습니다.'],
+    ['CANCELED', '공유가 취소되었습니다.'],
+  ])('explains verification status %s', async (code, text) => {
+    verifySharedCode.mockRejectedValue(Object.assign(new ApiResponseError('실패', 403), { code }));
+    renderPage();
+    fireEvent.change(await screen.findByLabelText('접근 코드'), { target: { value: 'WRONG234' } });
+    fireEvent.click(screen.getByRole('button', { name: '확인' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+  });
+
   it('asks for the code and shows an error for a wrong code', async () => {
-    verifySharedCode.mockRejectedValue(new ApiResponseError('열 수 없는 링크이거나 코드가 올바르지 않습니다.', 403));
+    verifySharedCode.mockRejectedValue(new ApiResponseError('실패', 403, 'CODE_INVALID'));
     renderPage();
     fireEvent.change(await screen.findByLabelText('접근 코드'), { target: { value: 'WRONG234' } });
     fireEvent.click(screen.getByRole('button', { name: '확인' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('코드가 올바르지 않습니다');
     expect(screen.queryByTestId('doc')).not.toBeInTheDocument();
+  });
+
+  it('uses the general message for an unknown verification reason', async () => {
+    verifySharedCode.mockRejectedValue(new ApiResponseError('실패', 403, 'constructor'));
+    renderPage();
+    fireEvent.change(await screen.findByLabelText('접근 코드'), { target: { value: 'WRONG234' } });
+    fireEvent.click(screen.getByRole('button', { name: '확인' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('열 수 없는 링크입니다.');
   });
 
   it('asks the user to wait after too many attempts', async () => {
