@@ -25,6 +25,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import egovframework.let.common.idsequence.service.IdSequenceService;
+import egovframework.let.materials.common.DecimalPolicyTestSupport;
 import egovframework.let.materials.request.create.domain.model.PurchaseRequestDetailSaveRequestVO;
 import egovframework.let.materials.request.create.domain.model.PurchaseRequestDetailVO;
 import egovframework.let.materials.request.create.domain.model.PurchaseRequestRequesterVO;
@@ -48,7 +49,7 @@ class PurchaseRequestServiceImplTest {
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new PurchaseRequestServiceImpl(dao, idSequenceService);
+        service = new PurchaseRequestServiceImpl(dao, idSequenceService, DecimalPolicyTestSupport.policyService());
         PurchaseRequestRequesterVO requester = new PurchaseRequestRequesterVO();
         requester.setUserId(7L);
         requester.setDepartmentId(3L);
@@ -211,6 +212,26 @@ class PurchaseRequestServiceImplTest {
     @SuppressWarnings({ "unchecked", "rawtypes" })
     private ArgumentCaptor<Map<String, Object>> mapCaptor() {
         return (ArgumentCaptor) ArgumentCaptor.forClass(Map.class);
+    }
+
+    @Test
+    void rejectsFractionalQuantityWhenPolicyHasZeroPlaces() throws Exception {
+        PurchaseRequestSaveRequestVO payload = validPayload();
+        payload.getDetails().get(0).setRequestQty(new BigDecimal("1.5"));
+
+        assertStatus(() -> service.createRequest(TENANT, USER, payload), HttpStatus.BAD_REQUEST);
+        verify(dao, never()).insertRequestHeader(anyMap());
+    }
+
+    @Test
+    void acceptsFractionalQuantityWhenPolicyAllowsTwoPlaces() throws Exception {
+        service = new PurchaseRequestServiceImpl(dao, idSequenceService, DecimalPolicyTestSupport.policyService(2, 2, 2));
+        PurchaseRequestSaveRequestVO payload = validPayload();
+        payload.getDetails().get(0).setRequestQty(new BigDecimal("1.25"));
+
+        service.createRequest(TENANT, USER, payload);
+
+        verify(dao).insertRequestHeader(anyMap());
     }
 
     private PurchaseRequestSaveRequestVO validPayload() {

@@ -26,6 +26,12 @@ public class ClassificationDAO extends EgovAbstractMapper {
         return selectOne(statement(kind, "selectForUpdate"), parameters(tenantId, id));
     }
 
+    public ClassificationVO selectPartnerBySystemCodeForUpdate(Long tenantId, String systemCode) throws Exception {
+        Map<String, Object> params = parameters(tenantId, null);
+        params.put("systemCode", Objects.requireNonNull(systemCode, "systemCode"));
+        return selectOne("ClassificationDAO.Partner_selectBySystemCodeForUpdate", params);
+    }
+
     public int countActiveChildren(ClassificationKind kind, Long tenantId, Long id) throws Exception {
         return selectOne(statement(kind, "countActiveChildren"), parameters(tenantId, id));
     }

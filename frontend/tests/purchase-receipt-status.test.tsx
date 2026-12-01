@@ -19,6 +19,7 @@ import {
   usePurchaseReceiptStatusList,
   usePurchaseReceiptStatusSearch,
 } from '../src/pages/materials/receipt/status/hooks/usePurchaseReceiptStatus';
+import { NotificationProvider } from '../src/shared/context/NotificationContext';
 
 const defaultSearchControl = vi.hoisted(() => ({
   values: { receiptDt: { from: '2026-11-01', to: '2026-11-30' } } as
@@ -493,7 +494,7 @@ function renderPage() {
     ],
     { initialEntries: ['/'] },
   );
-  return render(<RouterProvider router={router} />);
+  return render(<NotificationProvider><RouterProvider router={router} /></NotificationProvider>);
 }
 
 function row(detailId: number): PurchaseReceiptStatusRow {

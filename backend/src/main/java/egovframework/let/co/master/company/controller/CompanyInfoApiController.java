@@ -60,13 +60,22 @@ public class CompanyInfoApiController {
         requirePermission(user, PermissionAction.UPDATE);
         try {
             Map<String, Object> resultMap = new HashMap<String, Object>();
-            resultMap.put("item", companyInfoService.updateCompanyInfo(user.getTenantId(), payload));
+            resultMap.put("item", companyInfoService.updateCompanyInfo(
+                    user.getTenantId(), resolveUserId(user), payload));
             return ResponseEntity.ok(resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS));
         } catch (IllegalArgumentException ex) {
             Map<String, Object> errorMap = new HashMap<String, Object>();
             errorMap.put("message", ex.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(resultVoHelper.buildFromMap(errorMap, ResponseCode.INPUT_CHECK_ERROR, ex.getMessage()));
+        }
+    }
+
+    private Long resolveUserId(LoginVO user) {
+        try {
+            return Long.valueOf(user.getUniqId().trim());
+        } catch (RuntimeException ex) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "인증 사용자 정보를 확인할 수 없습니다.");
         }
     }
 

@@ -1457,8 +1457,27 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 
 ## 변경 이력
 
+### tb_purchase_outbound_request_hd / _dt, tb_purchase_outbound_hd / _dt (2026-11-24, 적용·MCP 확인 완료)
+
+구매자재 출고의뢰(MES TPR501·TPR502)와 출고(MES TMA502·TMA503). 취소는 헤더 `use_at`('Y'/'N'), 모든 테이블에 `tenant_id`와 감사 컬럼 4개(`created_by/at`, `updated_by/at`)를 둔다.
+
+| 테이블 | 주요 컬럼 | 제약 |
+| --- | --- | --- |
+| `tb_purchase_outbound_request_hd` | `purchase_outbound_request_id`(PK), `request_no`(MQ-yyyyMMdd-NNNN), `request_dt`, `requester_id`, `request_dept_id`, `remark`, `use_at` | `UNIQUE(tenant_id, request_no)`, `UNIQUE(id, tenant_id)`, FK `tb_tenant`·`tb_user`·`tb_department` |
+| `tb_purchase_outbound_request_dt` | `purchase_outbound_request_detail_id`(PK), 헤더 FK, `line_no`, `material_id`, `request_qty`(>0), `out_request_dt`, `warehouse_id`, `use_type`(`PURCHASE_USE_TYPE`), `request_remark`, `close_at`(기본 N) | 헤더 FK `ON DELETE CASCADE`, `UNIQUE(헤더, line_no)`, `UNIQUE(detail_id, tenant_id)`, FK `tb_material_info`·`tb_warehouse` |
+| `tb_purchase_outbound_hd` | `purchase_outbound_id`(PK), `outbound_no`(MO-yyyyMMdd-NNNN), `outbound_dt`, `outbounder_id`, `remark`, `use_at` | `UNIQUE(tenant_id, outbound_no)`, `UNIQUE(id, tenant_id)`, FK `tb_tenant`·`tb_user` |
+| `tb_purchase_outbound_dt` | `purchase_outbound_detail_id`(PK), 헤더 FK, `line_no`, `purchase_outbound_request_detail_id`(FK), `outbound_qty`(>0), `warehouse_id`, `remark` | 헤더 FK `ON DELETE CASCADE`, `UNIQUE(헤더, line_no)`, `UNIQUE(헤더, 의뢰 상세)`, 의뢰 상세 (id, tenant_id) 복합 FK |
+
+- 출고 헤더에는 의뢰번호를 두지 않는다. 출고 상세가 의뢰 상세를 참조해 한 출고에 여러 의뢰 품목을 묶는다. 품목·의뢰량은 의뢰 상세 조인으로 읽는다.
+- 재고·LOT 컬럼은 재고 설계 확정 후 출고 상세에 추가한다.
+- [적용 SQL](20261124/20261124_001_create_purchase_outbound.sql), [롤백 SQL](20261124/20261124_001_rollback_purchase_outbound.sql), [메뉴 seed](20261124/20261124_001_seed_purchase_outbound_menu.sql), [메뉴 롤백](20261124/20261124_001_rollback_purchase_outbound_menu.sql), [변경 이력](20261124/20261124_001_change_purchase_outbound.md), [backend 사본](../../backend/DATABASE/20261124)
+
+## 변경 이력
+
 - 2026-11-30: 시스템 이력관리 1단계로 접속 이력 `tb_system_access_log` 신규 1개와 `ST_SYSTEM_HISTORY` 이력관리 메뉴 seed를 추가하는 스크립트(20261130_004)를 작성했다. 적용 전. [backend/DATABASE/20261130](../../backend/DATABASE/20261130) 참고.
 - 2026-11-30: 공통 문서 공유(링크+코드)·메일 발송 이력으로 `tb_common_share_link`, `tb_common_share_access_log`, `tb_common_mail_log` 신규 3개를 추가하는 스크립트(20261130_003)를 작성했다. 적용 전. [backend/DATABASE/20261130](../../backend/DATABASE/20261130) 참고.
+- 2026-11-30: 거래처 관리 분류 체계 정비로 `tb_cls_partner.system_code`(분류1 시스템 코드 HQ·BRANCH·PURCHASE·SALES·BOTH, 테넌트 내 유일, 분류1에만 허용)와 `tb_customer_info.telephone_no2`·`sales_manager_user_id`(`tb_user.user_id` FK)를 추가하는 `20261130_002`, 분류1 7개·분류2 시드와 테스트 분류 삭제 `20261130_003`을 정의했다. 거래처 분류는 화면에서 분류1/분류2로 부르며 컬럼명 `business_kind1/2`는 그대로다. 분류1이 본사(HQ)인 거래처는 테넌트당 1곳이며 회사정보(`tb_tenant`)와 겹치는 항목을 서로 맞춘다. 상세주소 `tb_customer_info.address_detail`(`20261130_004`)도 추가했다. 스크립트는 작성 완료 상태이며 실제 DB에는 적용하지 않았다. [backend/DATABASE/20261130](../../backend/DATABASE/20261130) 및 [docs/database/20261130](20261130) 참고.
+- 2026-11-24: 구매자재 출고 테이블 4개(`tb_purchase_outbound_request_hd/dt`, `tb_purchase_outbound_hd/dt`)와 `MATERIALS_OUTBOUND` 메뉴·권한 `20261124_001`을 정의했다. [docs/database/20261124](20261124) 및 [backend 사본](../../backend/DATABASE/20261124) 참고. 적용 후 MCP로 테이블·제약·메뉴를 확인했다.
 - 2026-11-23: 단가 공통단가(거래처 없는 단가)를 폐지하는 `20261123_002`를 정의했다. 공통단가 행 백업·삭제, `tb_item_partner_price.customer_id` NOT NULL, 공통단가 전용 유니크 인덱스 삭제, 거래처 2곳 이상인데 기본 거래처가 없는 매입 품목의 기본 거래처 보정을 포함한다. [docs/database/20261123](20261123) 및 [backend 사본](../../backend/DATABASE/20261123) 참고. 적용 전, 격리된 PGlite에서 실행·재실행·롤백을 검증했다.
 - 2026-11-20: 품목 기본 거래처 `tb_item_default_supplier` 신설, 단가 `tb_item_partner_price.order_type`(발주구분) 추가, 한 곳뿐인 품목의 기본 거래처 초기 지정 `20261120_006`을 정의했다. 읽기 전용 MCP로 `tb_material_info`·`tb_customer_info` 복합 유일 키와 단가 제약을 확인했고 실제 DB에는 적용하지 않았으며 격리된 PGlite에서 이전·제약·재실행·롤백 중단 조건을 검증했다. [docs/database/20261120](20261120) 참고.
 - 2026-11-18: 확정 상세 `tb_purchase_request_dt`에 `tax_type`·`vat_included_at`(NULL 허용, CHECK Y/N)을 추가하는 `20261118_002`, 단가 `tb_item_partner_price.unit_price` NOT NULL 해제와 원화·외화 단가 중 하나 이상 CHECK `20261118_003`을 정의했다. [docs/database/20261118](20261118) 및 [backend 사본](../../backend/DATABASE/20261118) 참고. 적용 전.

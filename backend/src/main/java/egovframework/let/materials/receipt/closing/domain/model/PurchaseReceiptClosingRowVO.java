@@ -56,8 +56,14 @@ public class PurchaseReceiptClosingRowVO implements Serializable {
     @Schema(description = "단위", example = "KG")
     private String unit;
 
+    @Schema(description = "발주 ID", example = "55")
+    private Long purchaseOrderId;
+
     @Schema(description = "발주번호", example = "PO-20261113-0001")
     private String orderNo;
+
+    @Schema(description = "검사 ID", example = "33")
+    private Long inspectionId;
 
     @Schema(description = "검사번호", example = "QI-20261117-0001")
     private String inspectionNo;

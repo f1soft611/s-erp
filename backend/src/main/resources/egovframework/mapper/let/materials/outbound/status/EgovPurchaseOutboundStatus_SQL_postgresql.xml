@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="PurchaseOutboundStatusDAO">
+
+    <!-- 의뢰 상세 1행당 1행. 출고량은 정상 출고(헤더 use_at = 'Y')만 합산하고, 진행은 수량으로 계산한다. -->
+    <select id="selectOutboundStatusList" parameterType="map"
+            resultType="egovframework.let.materials.outbound.status.domain.model.PurchaseOutboundStatusVO">
+        SELECT h.purchase_outbound_request_id AS purchaseOutboundRequestId,
+               d.purchase_outbound_request_detail_id AS purchaseOutboundRequestDetailId,
+               h.request_no AS requestNo,
+               h.request_dt AS requestDt,
+               ru.user_nm AS requesterName,
+               dp.department_nm AS requestDeptName,
+               CASE WHEN h.use_at = 'Y' THEN 'ACTIVE' ELSE 'CANCELED' END AS status,
+               d.line_no AS lineNo,
+               m.material_code AS materialCode,
+               m.material_name AS materialName,
+               m.material_spec AS materialSpec,
+               m.unit AS unit,
+               d.request_qty AS requestQty,
+               s.outbound_qty AS outboundQty,
+               GREATEST(d.request_qty - s.outbound_qty, 0) AS remainQty,
+               CASE WHEN s.outbound_qty &lt;= 0 THEN 'NONE'
+                    WHEN s.outbound_qty &gt;= d.request_qty THEN 'DONE'
+                    ELSE 'PARTIAL' END AS progress,
+               d.out_request_dt AS outRequestDt,
+               d.use_type AS useType,
+               ci.item_nm AS useTypeName,
+               d.close_at AS closeAt,
+               d.request_remark AS requestRemark
+        FROM tb_purchase_outbound_request_dt d
+        JOIN tb_purchase_outbound_request_hd h
+          ON h.purchase_outbound_request_id = d.purchase_outbound_request_id
+         AND h.tenant_id = d.tenant_id
+        CROSS JOIN LATERAL (
+            SELECT COALESCE((
+                SELECT SUM(o.outbound_qty)
+                FROM tb_purchase_outbound_dt o
+                JOIN tb_purchase_outbound_hd oh
+                  ON oh.purchase_outbound_id = o.purchase_outbound_id
+                 AND oh.tenant_id = o.tenant_id
+                WHERE o.purchase_outbound_request_detail_id = d.purchase_outbound_request_detail_id
+                  AND o.tenant_id = d.tenant_id
+                  AND oh.use_at = 'Y'
+            ), 0) AS outbound_qty
+        ) s
+        LEFT JOIN tb_user ru
+          ON ru.user_id = h.requester_id
+        LEFT JOIN tb_department dp
+          ON dp.department_id = h.request_dept_id
+        LEFT JOIN tb_material_info m
+          ON m.material_id = d.material_id
+         AND m.tenant_id = d.tenant_id
+        LEFT JOIN tb_common_code_group cg
+          ON cg.tenant_id = d.tenant_id
+         AND cg.group_code = 'PURCHASE_USE_TYPE'
+        LEFT JOIN tb_common_code_item ci
+          ON ci.group_id = cg.common_code_group_id
+         AND ci.item_code = d.use_type
+        WHERE d.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND h.request_dt &gt;= CAST(#{requestDtFrom} AS date)
+          AND h.request_dt &lt;= CAST(#{requestDtTo} AS date)
+        <if test="status == 'ACTIVE'">
+          AND h.use_at = 'Y'
+        </if>
+        <if test="status == 'CANCELED'">
+          AND h.use_at = 'N'
+        </if>
+        <if test="progress == 'NONE'">
+          AND s.outbound_qty &lt;= 0
+        </if>
+        <if test="progress == 'PARTIAL'">
+          AND s.outbound_qty &gt; 0 AND s.outbound_qty &lt; d.request_qty
+        </if>
+        <if test="progress == 'DONE'">
+          AND s.outbound_qty &gt;= d.request_qty
+        </if>
+        <if test="keyword != null">
+          AND (h.request_no ILIKE '%' || #{keyword} || '%'
+               OR ru.user_nm ILIKE '%' || #{keyword} || '%'
+               OR m.material_code ILIKE '%' || #{keyword} || '%'
+               OR m.material_name ILIKE '%' || #{keyword} || '%')
+        </if>
+        <if test="requestNo != null">
+          AND h.request_no ILIKE '%' || #{requestNo} || '%'
+        </if>
+        <if test="requesterKeyword != null">
+          AND ru.user_nm ILIKE '%' || #{requesterKeyword} || '%'
+        </if>
+        <if test="materialKeyword != null">
+          AND (m.material_code ILIKE '%' || #{materialKeyword} || '%'
+               OR m.material_name ILIKE '%' || #{materialKeyword} || '%')
+        </if>
+        ORDER BY h.request_dt DESC, h.request_no DESC, d.line_no
+    </select>
+
+    <!-- 출고의뢰 한 건에 연결된 출고 이력. 취소된 출고도 상태를 붙여 함께 돌려준다. -->
+    <select id="selectOutboundHistory" parameterType="map"
+            resultType="egovframework.let.materials.outbound.status.domain.model.PurchaseOutboundHistoryVO">
+        SELECT oh.purchase_outbound_id AS purchaseOutboundId,
+               oh.outbound_no AS outboundNo,
+               oh.outbound_dt AS outboundDt,
+               ou.user_nm AS outbounderName,
+               CASE WHEN oh.use_at = 'Y' THEN 'ACTIVE' ELSE 'CANCELED' END AS status,
+               d.line_no AS requestLineNo,
+               m.material_code AS materialCode,
+               m.material_name AS materialName,
+               o.outbound_qty AS outboundQty,
+               w.warehouse_name AS warehouseName,
+               o.remark AS remark
+        FROM tb_purchase_outbound_dt o
+        JOIN tb_purchase_outbound_hd oh
+          ON oh.purchase_outbound_id = o.purchase_outbound_id
+         AND oh.tenant_id = o.tenant_id
+        JOIN tb_purchase_outbound_request_dt d
+          ON d.purchase_outbound_request_detail_id = o.purchase_outbound_request_detail_id
+         AND d.tenant_id = o.tenant_id
+        LEFT JOIN tb_user ou
+          ON ou.user_id = oh.outbounder_id
+        LEFT JOIN tb_material_info m
+          ON m.material_id = d.material_id
+         AND m.tenant_id = d.tenant_id
+        LEFT JOIN tb_warehouse w
+          ON w.warehouse_id = o.warehouse_id
+        WHERE o.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND d.purchase_outbound_request_id = #{purchaseOutboundRequestId, jdbcType=BIGINT}
+        ORDER BY oh.outbound_dt DESC, oh.outbound_no DESC, d.line_no
+    </select>
+</mapper>

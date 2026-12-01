@@ -1,7 +1,6 @@
 package egovframework.let.quality.inspect.create.service.impl;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -29,6 +28,9 @@ import egovframework.let.quality.inspect.create.domain.model.QualityInspectionSa
 import egovframework.let.quality.inspect.create.domain.model.QualityInspectionVO;
 import egovframework.let.quality.inspect.create.domain.repository.QualityInspectionDAO;
 import egovframework.let.quality.inspect.create.service.QualityInspectionService;
+import egovframework.com.cmm.DecimalColumnContract;
+import egovframework.com.cmm.DecimalPolicy;
+import egovframework.let.system.policies.service.SystemPolicyService;
 
 /**
  * 자재 수입검사 검증, 채번, 검사 대기량 확인과 저장·수정·취소를 처리하는 서비스 구현 클래스.
@@ -44,19 +46,19 @@ public class QualityInspectionServiceImpl extends EgovAbstractServiceImpl implem
     static final String INSPECTION_NO_GENERATOR_KEY = "MATERIAL_INSPECTION_NO";
     private static final int NO_MAX_LENGTH = 30;
     private static final int MAX_DETAILS = 200;
-    private static final int MAX_NUMERIC_PRECISION = 15;
-    private static final int SCALE = 2;
     private static final int REMARK_MAX_LENGTH = 500;
 
     private final QualityInspectionDAO inspectionDAO;
     private final PurchaseRequestDAO requestDAO;
     private final IdSequenceService idSequenceService;
+    private final SystemPolicyService systemPolicyService;
 
     public QualityInspectionServiceImpl(QualityInspectionDAO inspectionDAO, PurchaseRequestDAO requestDAO,
-            IdSequenceService idSequenceService) {
+            IdSequenceService idSequenceService, SystemPolicyService systemPolicyService) {
         this.inspectionDAO = inspectionDAO;
         this.requestDAO = requestDAO;
         this.idSequenceService = idSequenceService;
+        this.systemPolicyService = systemPolicyService;
     }
 
     @Override
@@ -111,6 +113,7 @@ public class QualityInspectionServiceImpl extends EgovAbstractServiceImpl implem
         if (payload.getDetails().size() > MAX_DETAILS) {
             throw badRequest("한 번에 검사할 수 있는 품목은 " + MAX_DETAILS + "행까지입니다.");
         }
+        DecimalPolicy decimalPolicy = decimalPolicy(tenantId);
         TreeSet<Long> arrivalDetailIds = new TreeSet<Long>();
         List<PreparedRow> rows = new ArrayList<PreparedRow>();
         for (QualityInspectionDetailSaveRequestVO detail : payload.getDetails()) {
@@ -120,7 +123,7 @@ public class QualityInspectionServiceImpl extends EgovAbstractServiceImpl implem
             if (!arrivalDetailIds.add(detail.getPurchaseArrivalDetailId())) {
                 throw badRequest("같은 가입고 품목을 중복해서 검사할 수 없습니다.");
             }
-            rows.add(prepareRow(detail, detail.getPurchaseArrivalDetailId()));
+            rows.add(prepareRow(decimalPolicy, detail, detail.getPurchaseArrivalDetailId()));
         }
         PurchaseRequestRequesterVO inspector = resolveInspector(tenantId, userId, payload.getInspectorId());
 
@@ -180,6 +183,7 @@ public class QualityInspectionServiceImpl extends EgovAbstractServiceImpl implem
         }
 
         Map<Long, QualityInspectionDetailVO> existingById = loadRows(tenantId, qualityInspectionId);
+        DecimalPolicy decimalPolicy = decimalPolicy(tenantId);
         Map<Long, PreparedRow> requestedById = new LinkedHashMap<Long, PreparedRow>();
         for (QualityInspectionDetailSaveRequestVO detail : payload.getDetails()) {
             if (detail == null || detail.getQualityInspectionDetailId() == null
@@ -188,7 +192,7 @@ public class QualityInspectionServiceImpl extends EgovAbstractServiceImpl implem
                 throw badRequest("검사 상세 정보가 올바르지 않습니다. 화면을 다시 조회해 주세요.");
             }
             requestedById.put(detail.getQualityInspectionDetailId(),
-                    prepareRow(detail, existingById.get(detail.getQualityInspectionDetailId())
+                    prepareRow(decimalPolicy, detail, existingById.get(detail.getQualityInspectionDetailId())
                             .getPurchaseArrivalDetailId()));
         }
         PurchaseRequestRequesterVO inspector = resolveInspector(tenantId, userId, payload.getInspectorId());
@@ -372,9 +376,13 @@ public class QualityInspectionServiceImpl extends EgovAbstractServiceImpl implem
         }
     }
 
-    private PreparedRow prepareRow(QualityInspectionDetailSaveRequestVO detail, Long arrivalDetailId) {
-        BigDecimal passQty = decimal(detail.getPassQty(), "합격량");
-        BigDecimal failQty = decimal(detail.getFailQty(), "불합격량");
+    private PreparedRow prepareRow(DecimalPolicy decimalPolicy, QualityInspectionDetailSaveRequestVO detail,
+            Long arrivalDetailId) {
+        if (detail.getPassQty() == null || detail.getFailQty() == null) {
+            throw badRequest("합격량과 불합격량을 입력해 주세요.");
+        }
+        BigDecimal passQty = decimalPolicy.input("inspectQty", detail.getPassQty(), "합격량");
+        BigDecimal failQty = decimalPolicy.input("inspectQty", detail.getFailQty(), "불합격량");
         if (passQty.signum() < 0 || failQty.signum() < 0) {
             throw badRequest("합격량과 불합격량은 0 이상이어야 합니다.");
         }
@@ -435,20 +443,9 @@ public class QualityInspectionServiceImpl extends EgovAbstractServiceImpl implem
         return no;
     }
 
-    private BigDecimal decimal(BigDecimal value, String label) {
-        if (value == null) {
-            throw badRequest(label + "을(를) 입력해 주세요.");
-        }
-        BigDecimal normalized;
-        try {
-            normalized = value.setScale(SCALE, RoundingMode.UNNECESSARY);
-        } catch (ArithmeticException exception) {
-            throw badRequest(label + "은(는) 소수 둘째 자리까지 입력할 수 있습니다.");
-        }
-        if (normalized.precision() > MAX_NUMERIC_PRECISION) {
-            throw badRequest(label + "이(가) 허용 범위를 초과했습니다.");
-        }
-        return normalized;
+    private DecimalPolicy decimalPolicy(Long tenantId) throws Exception {
+        return DecimalPolicy.forModule("QUALITY", systemPolicyService.getGridDecimals(tenantId),
+                DecimalColumnContract.forDocument("quality.inspection"));
     }
 
     private void requireTenant(Long tenantId) {

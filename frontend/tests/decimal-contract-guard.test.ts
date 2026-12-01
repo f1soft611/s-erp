@@ -27,6 +27,13 @@ const GUARD_SCOPE: Record<string, string[]> = {
   'co.workStandard': ['src/pages/co/work-standard'],
   'groupware.archivePost': ['src/pages/groupware/community/archive'],
   'groupware.file': ['src/pages/groupware/shared', 'src/pages/groupware/documents/write', 'src/pages/groupware/community/archive'],
+  'materials.request': ['src/pages/materials/request'],
+  'materials.order': ['src/pages/materials/order'],
+  'materials.arrival': ['src/pages/materials/arrival'],
+  'materials.receipt': ['src/pages/materials/receipt'],
+  'materials.outbound': ['src/pages/materials/outbound'],
+  'quality.inspection': ['src/pages/quality'],
+  'quality.inspectionStatus': ['src/pages/quality/inspect/status'],
 };
 
 /**

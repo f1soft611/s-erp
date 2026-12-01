@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardContent } from '../src/pages/dashboard/components/DashboardContent';
 import { WarehouseManagementPage } from '../src/pages/co/master/warehouse/WarehouseManagementPage';
@@ -41,6 +42,14 @@ describe('data-backed page initial failures', () => {
     ['groupware', 'archive'],
     ['groupware', 'documents'],
     ['groupware', 'write'],
+    ['materials', 'request-create'],
+    ['materials', 'request-confirm'],
+    ['materials', 'order-create'],
+    ['materials', 'arrival-create'],
+    ['materials', 'receipt-create'],
+    ['materials', 'outbound-request-create'],
+    ['materials', 'outbound-create'],
+    ['quality', 'inspect-create'],
   ])('replaces the full %s/%s body, not the header, on a connection failure', async (id, currentPageKey) => {
     if (id === 'sales') {
       api.apiGet.mockImplementation((path: string) => {
@@ -61,7 +70,7 @@ describe('data-backed page initial failures', () => {
         return Promise.reject(new ApiNetworkError());
       });
     }
-    render(
+    const element = (
       <NotificationProvider>
         <DashboardContent
           selectedModule={{ id, name: 'Synthetic ERP', icon: null, menus: [], tree: [] }}
@@ -71,9 +80,13 @@ describe('data-backed page initial failures', () => {
           selectedMenuPermissions={{ read: true, create: true, update: true, delete: true }}
           isTenantAdmin
         />
-      </NotificationProvider>,
+      </NotificationProvider>
     );
-    const alert = await screen.findByRole('alert');
+    // 등록 화면은 이동 차단(useBlocker)을 쓰므로 데이터 라우터 안에서 그린다.
+    render(<RouterProvider router={createMemoryRouter([{ path: '*', element }])} />);
+    await screen.findByText(/네트워크 상태를 확인/);
+    // 오류 화면이 보일 때는 다른 메시지(Alert)가 함께 보이면 안 된다.
+    const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('네트워크 상태를 확인');
     expect(screen.getByText('Header stays visible')).toBeInTheDocument();
     expect(screen.queryByRole('grid')).not.toBeInTheDocument();
@@ -90,5 +103,33 @@ describe('data-backed page initial failures', () => {
     />);
     expect(await screen.findByRole('button', { name: '창고 목록 다시 불러오기' })).toBeEnabled();
     expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+  });
+
+  it('clears the connection failure and its hidden message once a retry succeeds (purchase request create)', async () => {
+    let online = false;
+    api.apiGet.mockImplementation((path: string) => {
+      if (!online) return Promise.reject(new ApiNetworkError());
+      if (path === '/api/v1/common/system-date') return Promise.resolve({ today: '2026-11-30' });
+      return Promise.resolve({ resultList: [], item: {} });
+    });
+    const element = (
+      <NotificationProvider>
+        <DashboardContent
+          selectedModule={{ id: 'materials', name: 'Synthetic ERP', icon: null, menus: [], tree: [] }}
+          currentPageKey="request-create" currentMenuName="Synthetic page"
+          breadcrumbItems={['Synthetic ERP', 'Synthetic page']}
+          content={{ title: 'Synthetic page', description: 'Header stays visible', cards: [], items: [] }}
+          selectedMenuPermissions={{ read: true, create: true, update: true, delete: true }}
+          isTenantAdmin
+        />
+      </NotificationProvider>
+    );
+    render(<RouterProvider router={createMemoryRouter([{ path: '*', element }])} />);
+    await screen.findByText(/네트워크 상태를 확인/);
+    online = true;
+    fireEvent.click(screen.getByRole('button', { name: /다시 불러오기/ }));
+    await waitFor(() => expect(screen.queryByText(/네트워크 상태를 확인/)).not.toBeInTheDocument());
+    // 오류 화면 뒤에 저장돼 있던 연결 실패 문구가 다시 시도 뒤에도 남지 않는다.
+    expect(screen.queryByText(/서버에 연결하지 못했습니다/)).not.toBeInTheDocument();
   });
 });

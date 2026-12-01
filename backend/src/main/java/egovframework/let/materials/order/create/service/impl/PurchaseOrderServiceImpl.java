@@ -1,7 +1,6 @@
 package egovframework.let.materials.order.create.service.impl;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -42,6 +41,9 @@ import egovframework.let.materials.order.create.service.PurchaseOrderService;
 import egovframework.let.materials.request.confirm.domain.repository.PurchaseRequestConfirmDAO;
 import egovframework.let.materials.request.create.domain.model.PurchaseRequestRequesterVO;
 import egovframework.let.materials.request.create.domain.repository.PurchaseRequestDAO;
+import egovframework.com.cmm.DecimalColumnContract;
+import egovframework.com.cmm.DecimalPolicy;
+import egovframework.let.system.policies.service.SystemPolicyService;
 
 /**
  * 발주 검증, 채번, 직접 발주 시 구매요청·확정 자동 생성과 저장을 처리하는 서비스 구현 클래스.
@@ -63,7 +65,6 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
     private static final int NO_MAX_LENGTH = 30;
     private static final int MAX_DETAILS = 200;
     private static final int MAX_NUMERIC_PRECISION = 15;
-    private static final int SCALE = 2;
     private static final int REMARK_MAX_LENGTH = 500;
     private static final Set<String> PURCHASABLE_MATERIAL_TYPE_CODES =
             Collections.unmodifiableSet(new HashSet<String>(Arrays.asList("RAW", "SUB", "SUPPLY")));
@@ -72,13 +73,16 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
     private final PurchaseRequestDAO requestDAO;
     private final PurchaseRequestConfirmDAO confirmDAO;
     private final IdSequenceService idSequenceService;
+    private final SystemPolicyService systemPolicyService;
 
     public PurchaseOrderServiceImpl(PurchaseOrderDAO orderDAO, PurchaseRequestDAO requestDAO,
-            PurchaseRequestConfirmDAO confirmDAO, IdSequenceService idSequenceService) {
+            PurchaseRequestConfirmDAO confirmDAO, IdSequenceService idSequenceService,
+            SystemPolicyService systemPolicyService) {
         this.orderDAO = orderDAO;
         this.requestDAO = requestDAO;
         this.confirmDAO = confirmDAO;
         this.idSequenceService = idSequenceService;
+        this.systemPolicyService = systemPolicyService;
     }
 
     @Override
@@ -121,9 +125,9 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
                 : prepareDirectRows(tenantId, payload, header);
 
         PurchaseRequestRequesterVO orderer = findOrderer(tenantId, userId);
-        BigDecimal supplyTotal = BigDecimal.ZERO.setScale(SCALE);
-        BigDecimal vatTotal = BigDecimal.ZERO.setScale(SCALE);
-        BigDecimal totalTotal = BigDecimal.ZERO.setScale(SCALE);
+        BigDecimal supplyTotal = header.decimalPolicy.amount("supplyAmt", BigDecimal.ZERO, "공급가");
+        BigDecimal vatTotal = header.decimalPolicy.amount("vatAmt", BigDecimal.ZERO, "세액");
+        BigDecimal totalTotal = header.decimalPolicy.amount("totalAmt", BigDecimal.ZERO, "합계");
         for (PreparedRow row : rows) {
             supplyTotal = supplyTotal.add(row.amounts.getSupplyAmt());
             vatTotal = vatTotal.add(row.amounts.getVatAmt());
@@ -303,6 +307,7 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
 
         Header header = new Header(locked.getSourceType(), payload.getOrderDt(), locked.getSupplierId(),
                 locked.getCurrencyCode(), taxType, vatIncluded, remark, null, null, null);
+        header.decimalPolicy = decimalPolicy(tenantId);
         List<PurchaseOrderDetailVO> keptExisting = new ArrayList<PurchaseOrderDetailVO>();
         List<PreparedRow> prepared = new ArrayList<PreparedRow>();
         for (PurchaseOrderDetailVO existing : existingById.values()) {
@@ -323,9 +328,9 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
             prepared.add(preparedRow);
             keptExisting.add(existing);
         }
-        BigDecimal supplyTotal = BigDecimal.ZERO.setScale(SCALE);
-        BigDecimal vatTotal = BigDecimal.ZERO.setScale(SCALE);
-        BigDecimal totalTotal = BigDecimal.ZERO.setScale(SCALE);
+        BigDecimal supplyTotal = header.decimalPolicy.amount("supplyAmt", BigDecimal.ZERO, "공급가");
+        BigDecimal vatTotal = header.decimalPolicy.amount("vatAmt", BigDecimal.ZERO, "세액");
+        BigDecimal totalTotal = header.decimalPolicy.amount("totalAmt", BigDecimal.ZERO, "합계");
         for (PreparedRow row : prepared) {
             supplyTotal = supplyTotal.add(row.amounts.getSupplyAmt());
             vatTotal = vatTotal.add(row.amounts.getVatAmt());
@@ -372,8 +377,8 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
                 throw concurrentChange();
             }
             if (direct) {
-                BigDecimal amount = row.unitPrice == null ? BigDecimal.ZERO.setScale(SCALE)
-                        : row.orderQty.multiply(row.unitPrice).setScale(SCALE, RoundingMode.HALF_UP);
+                BigDecimal amount = header.decimalPolicy.amount("totalAmt",
+                        row.unitPrice == null ? BigDecimal.ZERO : row.orderQty.multiply(row.unitPrice), "금액");
                 Map<String, Object> requestParams = tenantParams(tenantId);
                 requestParams.put("purchaseRequestDetailId", row.purchaseRequestDetailId);
                 requestParams.put("orderQty", row.orderQty);
@@ -669,9 +674,11 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
                 && !confirmDAO.existsWarehouse(referenceParams(tenantId, "id", payload.getWarehouseId()))) {
             throw badRequest("사용할 수 없는 입고창고입니다.");
         }
-        return new Header(sourceType, payload.getOrderDt(), payload.getSupplierId(), currencyCode, taxType,
+        Header header = new Header(sourceType, payload.getOrderDt(), payload.getSupplierId(), currencyCode, taxType,
                 vatIncluded, remark, normalize(payload.getOrderType()), normalize(payload.getUseType()),
                 payload.getWarehouseId());
+        header.decimalPolicy = decimalPolicy(tenantId);
+        return header;
     }
 
     private List<PreparedRow> prepareConfirmRows(Long tenantId, PurchaseOrderSaveRequestVO payload, Header header)
@@ -772,13 +779,13 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
         if (detail.getOrderQty() == null || detail.getOrderQty().signum() <= 0) {
             throw badRequest("발주수량은 0보다 커야 합니다.");
         }
-        BigDecimal orderQty = decimal(detail.getOrderQty(), "발주수량");
+        BigDecimal orderQty = header.decimalPolicy.input("orderQty", detail.getOrderQty(), "발주수량");
         BigDecimal unitPrice = null;
         if (detail.getUnitPrice() != null) {
             if (detail.getUnitPrice().signum() < 0) {
                 throw badRequest("단가는 0 이상이어야 합니다.");
             }
-            unitPrice = decimal(detail.getUnitPrice(), "단가");
+            unitPrice = header.decimalPolicy.input("unitPrice", detail.getUnitPrice(), "단가");
         }
         LocalDate deliveryDt = detail.getDeliveryDt() != null ? detail.getDeliveryDt() : defaultDeliveryDt;
         if (deliveryDt == null) {
@@ -799,10 +806,10 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
         if (remark != null && remark.length() > REMARK_MAX_LENGTH) {
             throw badRequest("비고는 " + REMARK_MAX_LENGTH + "자 이내로 입력해 주세요.");
         }
-        BigDecimal vatOverride = detail.getVatAmt() == null ? null : decimal(detail.getVatAmt(), "세액");
+        BigDecimal vatOverride = detail.getVatAmt() == null ? null : header.decimalPolicy.input("vatAmt", detail.getVatAmt(), "세액");
         PurchaseOrderAmountCalculator.Amounts amounts;
         try {
-            amounts = PurchaseOrderAmountCalculator.calculate(orderQty, unitPrice, header.taxType,
+            amounts = PurchaseOrderAmountCalculator.calculate(header.decimalPolicy, orderQty, unitPrice, header.taxType,
                     header.vatIncluded, vatOverride);
         } catch (IllegalArgumentException exception) {
             throw badRequest(exception.getMessage());
@@ -848,11 +855,11 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
             row.purchaseRequestDetailId = detailId;
         }
 
-        BigDecimal confirmTotal = BigDecimal.ZERO.setScale(SCALE);
+        BigDecimal confirmTotal = header.decimalPolicy.amount("totalAmt", BigDecimal.ZERO, "합계");
         Map<PreparedRow, BigDecimal> amountByRow = new LinkedHashMap<PreparedRow, BigDecimal>();
         for (PreparedRow row : rows) {
-            BigDecimal amount = row.unitPrice == null ? BigDecimal.ZERO.setScale(SCALE)
-                    : row.orderQty.multiply(row.unitPrice).setScale(SCALE, RoundingMode.HALF_UP);
+            BigDecimal amount = header.decimalPolicy.amount("totalAmt",
+                    row.unitPrice == null ? BigDecimal.ZERO : row.orderQty.multiply(row.unitPrice), "금액");
             amountByRow.put(row, amount);
             confirmTotal = confirmTotal.add(amount);
         }
@@ -940,17 +947,9 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
         return no;
     }
 
-    private BigDecimal decimal(BigDecimal value, String label) {
-        BigDecimal normalized;
-        try {
-            normalized = value.setScale(SCALE, RoundingMode.UNNECESSARY);
-        } catch (ArithmeticException exception) {
-            throw badRequest(label + "은(는) 소수 둘째 자리까지 입력할 수 있습니다.");
-        }
-        if (normalized.precision() > MAX_NUMERIC_PRECISION) {
-            throw badRequest(label + "이(가) 허용 범위를 초과했습니다.");
-        }
-        return normalized;
+    private DecimalPolicy decimalPolicy(Long tenantId) throws Exception {
+        return DecimalPolicy.forModule("MATERIALS", systemPolicyService.getGridDecimals(tenantId),
+                DecimalColumnContract.forDocument("materials.order"));
     }
 
     private void requireTenant(Long tenantId) {
@@ -1006,6 +1005,7 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
         private final String orderType;
         private final String useType;
         private final Long warehouseId;
+        private DecimalPolicy decimalPolicy;
 
         private Header(String sourceType, LocalDate orderDt, Long supplierId, String currencyCode, String taxType,
                 boolean vatIncluded, String remark, String orderType, String useType, Long warehouseId) {

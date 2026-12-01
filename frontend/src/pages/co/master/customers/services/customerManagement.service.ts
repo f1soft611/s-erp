@@ -1,6 +1,7 @@
 import { apiGet, apiPost, apiPut } from '../../../../../shared/services/apiClient';
 import { normalizeClassificationId } from '../../classification/services/classification.service';
-import { GridSaveReconciliationError, resolveSavedGridRows, type F1GridSavedRow } from '../../../../../shared/components/f1-grid';
+import { GridSaveReconciliationError, resolveSavedGridRows, type F1GridOption, type F1GridSavedRow } from '../../../../../shared/components/f1-grid';
+import { fetchCommonCodeGroups, fetchCommonCodeItems } from '../../common-code/services/commonCodeManagement.service';
 import type {
   CustomerBatchPayload,
   CustomerFilters,
@@ -47,10 +48,21 @@ export function normalizeCustomerRow(source: ApiRow): CustomerRow {
     businessKind2: normalizeClassificationId(source.businessKind2),
     businessKind1Name: toText(source.businessKind1Name),
     businessKind2Name: toText(source.businessKind2Name),
+    businessKind1SystemCode: toText(source.businessKind1SystemCode),
+    custNameEng: toText(source.custNameEng),
+    countryCode: toText(source.countryCode),
     postCode: toText(source.postCode),
     address: toText(source.address),
+    addressDetail: toText(source.addressDetail),
+    addressEng: toText(source.addressEng),
     telephoneNo: toText(source.telephoneNo),
+    telephoneNo2: toText(source.telephoneNo2),
     facsimileNo: toText(source.facsimileNo),
+    emailAddress: toText(source.emailAddress),
+    salesManagerUserId: source.salesManagerUserId == null
+      ? null
+      : toNumber(source.salesManagerUserId, '영업담당자 ID'),
+    salesManagerUserName: toText(source.salesManagerUserName),
     custMemo: toText(source.custMemo),
     useAt: source.useAt,
     createdBy: source.createdBy == null
@@ -78,6 +90,10 @@ export async function fetchCustomers(
     query.set('businessStatus1', filters.businessStatus1.trim());
   if (filters.businessItem1?.trim())
     query.set('businessItem1', filters.businessItem1.trim());
+  if (filters.businessKind1) query.set('businessKind1', String(filters.businessKind1));
+  if (filters.businessKind2) query.set('businessKind2', String(filters.businessKind2));
+  if (filters.countryCode?.trim()) query.set('countryCode', filters.countryCode.trim());
+  if (filters.salesManagerName?.trim()) query.set('salesManagerName', filters.salesManagerName.trim());
   if (filters.useAt) query.set('useAt', filters.useAt);
   const queryString = query.toString();
   const result = await apiGet<{ resultList?: unknown }>(
@@ -150,4 +166,16 @@ export async function updateCustomer(
     throw new Error('거래처 저장 응답을 확인할 수 없습니다.');
   }
   return normalizeCustomerRow(result.item);
+}
+
+/** 국가 선택 목록. 공통코드 그룹 COUNTRY의 사용 중인 항목을 정렬 순서대로 돌려준다. 그룹이 없으면 빈 목록이다. */
+export async function fetchCountryOptions(): Promise<F1GridOption[]> {
+  const groups = await fetchCommonCodeGroups();
+  const group = groups.find((candidate) => candidate.groupCode === 'COUNTRY');
+  if (!group) return [];
+  const items = await fetchCommonCodeItems(group.id);
+  return items
+    .filter((item) => item.useAt === 'Y')
+    .sort((left, right) => left.sortOrder - right.sortOrder)
+    .map((item) => ({ value: item.itemCode, label: item.itemNm }));
 }

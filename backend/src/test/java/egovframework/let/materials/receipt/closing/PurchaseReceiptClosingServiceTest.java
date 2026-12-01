@@ -30,6 +30,7 @@ import egovframework.let.materials.receipt.closing.domain.model.PurchaseReceiptC
 import egovframework.let.materials.receipt.closing.domain.model.PurchaseReceiptClosingSearchVO;
 import egovframework.let.materials.receipt.closing.domain.repository.PurchaseReceiptClosingDAO;
 import egovframework.let.materials.receipt.closing.service.impl.PurchaseReceiptClosingServiceImpl;
+import egovframework.let.materials.common.DecimalPolicyTestSupport;
 
 class PurchaseReceiptClosingServiceTest {
 
@@ -41,7 +42,7 @@ class PurchaseReceiptClosingServiceTest {
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new PurchaseReceiptClosingServiceImpl(dao);
+        service = new PurchaseReceiptClosingServiceImpl(dao, DecimalPolicyTestSupport.policyService());
         when(dao.selectSuppliers(anyMap())).thenReturn(new ArrayList<>());
         when(dao.selectRows(anyMap())).thenReturn(new ArrayList<>());
         when(dao.closeRow(anyMap())).thenReturn(1);

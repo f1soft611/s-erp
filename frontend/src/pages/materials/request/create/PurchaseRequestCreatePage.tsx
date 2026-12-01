@@ -7,7 +7,10 @@ import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import SaveIcon from '@mui/icons-material/Save';
 import { Alert, Box, Button, Paper, TextField, Typography } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
-import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
+import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
+import { useNotification } from '../../../../shared/context/notification';
+import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
+import { useInitialLoadTracker } from '../../../../shared/hooks/useInitialLoadTracker';
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
@@ -111,8 +114,9 @@ export function PurchaseRequestCreatePage({
   const [isLoading, setIsLoading] = useState(purchaseRequestId != null);
   const [isLocked, setIsLocked] = useState(false);
   const {
-    validationMessages, setValidationMessages, notice, setNotice, error, setError, clearMessages,
+    validationMessages, setValidationMessages, error, setError, clearMessages,
   } = usePageMessages();
+  const { showSuccess } = useNotification();
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   const canCreate = Boolean(selectedMenuPermissions?.create);
@@ -132,9 +136,12 @@ export function PurchaseRequestCreatePage({
     onDirtyChange?.(hasUnsavedChanges);
   }, [hasUnsavedChanges, onDirtyChange]);
 
+  const initialLoad = useInitialLoadTracker();
+  const { track: trackLoad, version: loadVersion } = initialLoad;
+
   useEffect(() => {
     let active = true;
-    fetchPurchaseUseTypeOptions()
+    trackLoad(fetchPurchaseUseTypeOptions())
       .then((options) => {
         if (active) setUseTypeOptions(options);
       })
@@ -151,7 +158,7 @@ export function PurchaseRequestCreatePage({
     return () => {
       active = false;
     };
-  }, [setError]);
+  }, [setError, trackLoad, loadVersion]);
 
   const applyForm = useCallback((header: { requestDt: string; remark: string }, rows: PurchaseRequestDetailRow[]) => {
     setRequestDt(header.requestDt);
@@ -176,6 +183,7 @@ export function PurchaseRequestCreatePage({
   }, [applyForm]);
 
   const { markTouched: markDateTouched, reload: reloadServerDate } = useServerDateDefault({
+    tracker: initialLoad,
     enabled: purchaseRequestId == null,
     // 서버 날짜는 사용자의 변경이 아니므로 baseline도 함께 갱신해 변경사항으로 잡지 않는다.
     onDate: (date) => {
@@ -202,7 +210,7 @@ export function PurchaseRequestCreatePage({
   useEffect(() => {
     if (purchaseRequestId == null) return;
     let active = true;
-    getPurchaseRequest(purchaseRequestId)
+    trackLoad(getPurchaseRequest(purchaseRequestId))
       .then((item) => {
         if (active) applyLoaded(item);
       })
@@ -217,7 +225,7 @@ export function PurchaseRequestCreatePage({
     return () => {
       active = false;
     };
-  }, [applyLoaded, purchaseRequestId, setError]);
+  }, [applyLoaded, purchaseRequestId, setError, trackLoad, loadVersion]);
 
   const handleChangesChange = useCallback((changes: F1GridChanges<PurchaseRequestDetailRow>) => {
     const deleted = new Set(changes.deletedRows.map((row) => row.rowId));
@@ -287,14 +295,13 @@ export function PurchaseRequestCreatePage({
 
     savingRef.current = true;
     setIsSaving(true);
-    setNotice('');
     try {
       const payload = buildPurchaseRequestPayload(input);
       const saved = loaded
         ? await updatePurchaseRequest(loaded.purchaseRequestId, payload)
         : await createPurchaseRequest(payload);
       applyLoaded(saved);
-      setNotice(`구매요청이 ${loaded ? '수정' : '저장'}되었습니다. 구매요청번호: ${saved.requestNo}`);
+      showSuccess(`구매요청이 ${loaded ? '수정' : '저장'}되었습니다. 구매요청번호: ${saved.requestNo}`);
       onSaved?.(saved);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : '구매요청 저장 중 오류가 발생했습니다.');
@@ -302,7 +309,7 @@ export function PurchaseRequestCreatePage({
       savingRef.current = false;
       setIsSaving(false);
     }
-  }, [applyLoaded, clearMessages, hasUnsavedChanges, isEditable, loaded, onSaved, remark, requestDt, setError, setNotice, setValidationMessages]);
+  }, [applyLoaded, clearMessages, hasUnsavedChanges, isEditable, loaded, onSaved, remark, requestDt, setError, showSuccess, setValidationMessages]);
 
   const handleDelete = useCallback(() => {
     if (savingRef.current || !loaded || !isDeletable) return;
@@ -318,7 +325,7 @@ export function PurchaseRequestCreatePage({
     try {
       await deletePurchaseRequest(loaded.purchaseRequestId);
       resetToNew();
-      setNotice(`구매요청이 삭제되었습니다. 구매요청번호: ${loaded.requestNo}`);
+      showSuccess(`구매요청이 삭제되었습니다. 구매요청번호: ${loaded.requestNo}`);
       onDeleted?.();
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : '구매요청 삭제 중 오류가 발생했습니다.');
@@ -326,7 +333,7 @@ export function PurchaseRequestCreatePage({
       savingRef.current = false;
       setIsSaving(false);
     }
-  }, [clearMessages, isDeletable, loaded, onDeleted, resetToNew, setError, setNotice]);
+  }, [clearMessages, isDeletable, loaded, onDeleted, resetToNew, setError, showSuccess]);
 
   const handleNew = useCallback(async () => {
     if (savingRef.current) return;
@@ -339,8 +346,7 @@ export function PurchaseRequestCreatePage({
       return;
     }
     resetToNew();
-    setNotice('');
-  }, [confirm, hasUnsavedChanges, resetToNew, setNotice]);
+  }, [confirm, hasUnsavedChanges, resetToNew]);
 
   const saveDisabled = isSaving || !isEditable || (loaded !== null && !hasUnsavedChanges);
   const deleteDisabled = isSaving || !isDeletable;
@@ -410,193 +416,196 @@ export function PurchaseRequestCreatePage({
           actionGroups={actions}
         />
       )}
-      <Box
-        role="region"
-        aria-label="구매요청 입력 내용"
-        aria-busy={isSaving || isLoading}
-        sx={{
-          display: 'flex',
-          flex: 1,
-          flexDirection: 'column',
-          gap: 2,
-          minHeight: 0,
-          minWidth: 0,
-          overflowX: 'hidden',
-          overflowY: 'auto',
-          px: embedded ? 0 : { xs: 1, sm: 2 },
-          pt: embedded ? 0 : 1,
-          pb: embedded ? 0 : 2,
-        }}
-      >
-        {validationMessages.length > 0 && (
-          <Alert severity="error">
-            <Box component="ul" sx={{ my: 0, pl: 2 }}>
-              {validationMessages.map((message) => <li key={message}>{message}</li>)}
-            </Box>
-          </Alert>
-        )}
-        {loaded && !isStatusEditable ? (
-          <Alert severity="info">확정된 구매요청은 수정할 수 없습니다.</Alert>
-        ) : null}
-        {notice && <Alert severity="success">{notice}</Alert>}
-        <PageMessageArea message={error} onClose={() => setError('')} severity="error" compact />
-        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, minWidth: 0, borderRadius: 1 }}>
-          <Typography variant="subtitle1" sx={{ mb: 2, fontWeight: 700 }}>
-            구매요청 기본정보
-          </Typography>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: 'minmax(0, 1fr)',
-                sm: 'repeat(2, minmax(0, 1fr))',
-                lg: 'repeat(4, minmax(0, 1fr))',
-              },
-              columnGap: 2,
-              rowGap: 1,
-              '& > .MuiFormControl-root': { m: 0 },
-            }}
-          >
-            <TextField
-              label="구매요청번호"
-              size="small"
-              value={loaded?.requestNo ?? '저장 시 자동 채번'}
-              slotProps={{ input: { readOnly: true } }}
-            />
-            <FormDateField
-              label="요청일"
-              value={requestDt}
-              disabled={!isEditable}
-              onChange={(value) => { markDateTouched(); setRequestDt(value); clearMessages(); }}
-            />
-            <TextField
-              label="요청자"
-              size="small"
-              value={requesterName}
-              slotProps={{ input: { readOnly: true }, inputLabel: { shrink: true } }}
-            />
-            <TextField
-              label="요청부서"
-              size="small"
-              value={requestDeptName}
-              slotProps={{ input: { readOnly: true }, inputLabel: { shrink: true } }}
-            />
-            <TextField
-              label="상태"
-              size="small"
-              value={statusLabel}
-              slotProps={{ input: { readOnly: true } }}
-            />
-            <TextField
-              label="비고"
-              size="small"
-              multiline
-              minRows={2}
-              value={remark}
-              onChange={(event) => {
-                setRemark(event.target.value);
-                clearMessages();
-              }}
-              disabled={!isEditable}
-              slotProps={{ htmlInput: { maxLength: 500 } }}
-              sx={{ gridColumn: { xs: 'auto', sm: '1 / -1' } }}
-            />
-          </Box>
-        </Paper>
-        <Paper
-          variant="outlined"
+      <PageLoadBoundary error={initialLoad.error} loading={initialLoad.loading} label="구매요청 등록" onRetry={() => { clearMessages(); initialLoad.retry(); }}>
+        <Box
+          role="region"
+          aria-label="구매요청 입력 내용"
+          aria-busy={isSaving || isLoading}
           sx={{
             display: 'flex',
-            flex: '1 0 auto',
+            flex: 1,
             flexDirection: 'column',
-            minHeight: 320,
+            gap: 2,
+            minHeight: 0,
             minWidth: 0,
-            overflow: 'hidden',
-            borderRadius: 1,
+            overflowX: 'hidden',
+            overflowY: 'auto',
+            px: embedded ? 0 : 2,
+            pt: embedded ? 0 : 2,
+            pb: embedded ? 0 : 2,
           }}
         >
-          <Box
+          <PageMessageSlot>
+            {error ? <Alert severity="error" onClose={() => setError('')}>{error}</Alert> : null}
+            {validationMessages.length > 0 ? (
+              <Alert severity="error">
+                <Box component="ul" sx={{ my: 0, pl: 2 }}>
+                  {validationMessages.map((message) => <li key={message}>{message}</li>)}
+                </Box>
+              </Alert>
+            ) : null}
+            {loaded && !isStatusEditable ? (
+              <Alert severity="info">확정된 구매요청은 수정할 수 없습니다.</Alert>
+            ) : null}
+          </PageMessageSlot>
+          <Paper variant="outlined" sx={{ p: 2, minWidth: 0, borderRadius: 1 }}>
+            <Typography variant="subtitle1" sx={{ mb: 2, fontWeight: 700 }}>
+              구매요청 기본정보
+            </Typography>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: 'minmax(0, 1fr)',
+                  sm: 'repeat(2, minmax(0, 1fr))',
+                  lg: 'repeat(4, minmax(0, 1fr))',
+                },
+                columnGap: 2,
+                rowGap: 1,
+                '& > .MuiFormControl-root': { m: 0 },
+              }}
+            >
+              <TextField
+                label="구매요청번호"
+                size="small"
+                value={loaded?.requestNo ?? '저장 시 자동 채번'}
+                slotProps={{ input: { readOnly: true } }}
+              />
+              <FormDateField
+                label="요청일"
+                value={requestDt}
+                disabled={!isEditable}
+                onChange={(value) => { markDateTouched(); setRequestDt(value); clearMessages(); }}
+              />
+              <TextField
+                label="요청자"
+                size="small"
+                value={requesterName}
+                slotProps={{ input: { readOnly: true }, inputLabel: { shrink: true } }}
+              />
+              <TextField
+                label="요청부서"
+                size="small"
+                value={requestDeptName}
+                slotProps={{ input: { readOnly: true }, inputLabel: { shrink: true } }}
+              />
+              <TextField
+                label="상태"
+                size="small"
+                value={statusLabel}
+                slotProps={{ input: { readOnly: true } }}
+              />
+              <TextField
+                label="비고"
+                size="small"
+                multiline
+                minRows={2}
+                value={remark}
+                onChange={(event) => {
+                  setRemark(event.target.value);
+                  clearMessages();
+                }}
+                disabled={!isEditable}
+                slotProps={{ htmlInput: { maxLength: 500 } }}
+                sx={{ gridColumn: { xs: 'auto', sm: '1 / -1' } }}
+              />
+            </Box>
+          </Paper>
+          <Paper
+            variant="outlined"
             sx={{
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 1,
-              p: { xs: 1.5, sm: 2 },
-              pb: 1,
+              flex: '1 0 auto',
+              flexDirection: 'column',
+              minHeight: 320,
+              minWidth: 0,
+              overflow: 'hidden',
+              borderRadius: 1,
             }}
-          >
-            <Box>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                구매요청 상세
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {isEditable
-                  ? '행을 추가해 품목을 선택하세요. 마우스 오른쪽 버튼으로 행 복사·삭제를 할 수 있습니다.'
-                  : '구매요청 품목 내역입니다.'}
-              </Typography>
-            </Box>
-            {isEditable ? (
-              <Box
-                data-testid="purchase-request-detail-toolbar"
-                sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}
-              >
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<AddIcon fontSize="small" />}
-                  onClick={() => gridRef.current?.addRow()}
-                >
-                  상세 행 추가
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<SearchOutlinedIcon fontSize="small" />}
-                  disabled={selectedRowIds.length !== 1}
-                  onClick={openSelectedMaterialPicker}
-                >
-                  품목 선택
-                </Button>
-              </Box>
-            ) : null}
-          </Box>
-          <Box sx={{ flex: '1 0 260px', minHeight: 260, minWidth: 0, overflow: 'hidden', px: 1 }}>
-            <PurchaseRequestDetailGrid
-              key={gridKey}
-              gridRef={gridRef}
-              rows={gridRows}
-              useTypeOptions={useTypeOptions}
-              onChangesChange={handleChangesChange}
-              onSelectionChange={setSelectedRowIds}
-              onOpenMaterialPicker={openMaterialPicker}
-              disabled={!isEditable}
-            />
-          </Box>
-          <Box
-            aria-label="구매요청 수량 합계"
-            sx={{ display: 'flex', justifyContent: 'flex-end', p: { xs: 1.5, sm: 2 } }}
           >
             <Box
               sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 2,
-                border: '1px solid',
-                borderColor: 'divider',
-                borderRadius: 1,
-                px: 1.5,
-                py: 1,
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 1,
+                p: 2,
+                pb: 1,
               }}
             >
-              <Typography variant="body2" color="text.secondary">요청수량 합계</Typography>
-              <Typography variant="body1" sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-                {totalQty.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}
-              </Typography>
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                  구매요청 상세
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {isEditable
+                    ? '행을 추가해 품목을 선택하세요. 마우스 오른쪽 버튼으로 행 복사·삭제를 할 수 있습니다.'
+                    : '구매요청 품목 내역입니다.'}
+                </Typography>
+              </Box>
+              {isEditable ? (
+                <Box
+                  data-testid="purchase-request-detail-toolbar"
+                  sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}
+                >
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<AddIcon fontSize="small" />}
+                    onClick={() => gridRef.current?.addRow()}
+                  >
+                    상세 행 추가
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<SearchOutlinedIcon fontSize="small" />}
+                    disabled={selectedRowIds.length !== 1}
+                    onClick={openSelectedMaterialPicker}
+                  >
+                    품목 선택
+                  </Button>
+                </Box>
+              ) : null}
             </Box>
-          </Box>
-        </Paper>
-      </Box>
+            <Box sx={{ flex: '1 0 260px', minHeight: 260, minWidth: 0, overflow: 'hidden', px: 2 }}>
+              <PurchaseRequestDetailGrid
+                key={gridKey}
+                gridRef={gridRef}
+                rows={gridRows}
+                useTypeOptions={useTypeOptions}
+                onChangesChange={handleChangesChange}
+                onSelectionChange={setSelectedRowIds}
+                onOpenMaterialPicker={openMaterialPicker}
+                disabled={!isEditable}
+              />
+            </Box>
+            <Box
+              aria-label="구매요청 수량 합계"
+              sx={{ display: 'flex', justifyContent: 'flex-end', p: 2 }}
+            >
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 2,
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  borderRadius: 1,
+                  px: 1.5,
+                  py: 1,
+                }}
+              >
+                <Typography variant="body2" color="text.secondary">요청수량 합계</Typography>
+                <Typography variant="body1" sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                  {totalQty.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}
+                </Typography>
+              </Box>
+            </Box>
+          </Paper>
+        </Box>
+      </PageLoadBoundary>
       <MaterialPickerDialog
         open={pickerOpen && isEditable}
         search={searchPurchaseMaterials}

@@ -36,6 +36,7 @@ import egovframework.let.materials.order.create.domain.repository.PurchaseOrderD
 import egovframework.let.materials.request.confirm.domain.repository.PurchaseRequestConfirmDAO;
 import egovframework.let.materials.request.create.domain.model.PurchaseRequestRequesterVO;
 import egovframework.let.materials.request.create.domain.repository.PurchaseRequestDAO;
+import egovframework.let.materials.common.DecimalPolicyTestSupport;
 
 class PurchaseOrderServiceImplTest {
 
@@ -58,7 +59,7 @@ class PurchaseOrderServiceImplTest {
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new PurchaseOrderServiceImpl(orderDAO, requestDAO, confirmDAO, idSequenceService);
+        service = new PurchaseOrderServiceImpl(orderDAO, requestDAO, confirmDAO, idSequenceService, DecimalPolicyTestSupport.policyService());
         PurchaseRequestRequesterVO requester = new PurchaseRequestRequesterVO();
         requester.setUserId(7L);
         requester.setDepartmentId(3L);

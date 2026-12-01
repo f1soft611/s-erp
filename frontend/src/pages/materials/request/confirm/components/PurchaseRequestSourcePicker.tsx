@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SearchIcon from '@mui/icons-material/Search';
-import { Box, Button, TextField } from '@mui/material';
+import { Box, Button, TextField, Alert } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
-import { PageMessageArea } from '../../../../../shared/components/PageMessageArea';
 import { PickerDateRangeFields } from '../../../../../shared/components/PickerDateRangeFields';
 import { usePickerDateRange } from '../../../../../shared/hooks/usePickerDateRange';
 import { F1Grid, type F1GridColumn, type F1GridRef } from '../../../../../shared/components/f1-grid';
 import { PURCHASE_REQUEST_STATUS_OPTIONS } from '../../create/services/purchaseRequest.service';
 import { searchConfirmCandidates } from '../services/purchaseRequestConfirm.service';
 import type { PurchaseRequestConfirmCandidate } from '../types/purchaseRequestConfirm.types';
+import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+
+const DECIMAL_COLUMNS = getDecimalColumnContract('materials.request');
 
 const SEARCH_CONTROL_HEIGHT = 40;
 
@@ -66,12 +68,12 @@ export function PurchaseRequestSourcePicker({ open, onClose, onSelect }: {
       field: 'requestStatus', headerName: '상태', type: 'select', options: PURCHASE_REQUEST_STATUS_OPTIONS,
       width: 80, align: 'center', mergeRows: true,
     },
-    { field: 'lineNo', headerName: '순번', type: 'number', decimalPlaces: 0, width: 52, align: 'center' },
+    { field: 'lineNo', headerName: '순번', type: 'number', width: 52, align: 'center' },
     { field: 'materialCode', headerName: '품목코드', width: 110, align: 'center' },
     { field: 'materialName', headerName: '품목명', width: 180 },
     { field: 'materialSpec', headerName: '규격', width: 110 },
     { field: 'unit', headerName: '단위', width: 64, align: 'center' },
-    { field: 'requestQty', headerName: '요청수량', type: 'decimal', width: 96, align: 'right' },
+    { field: 'requestQty', headerName: '요청수량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'requestQty'), width: 96, align: 'right' },
     { field: 'requestDeliveryDt', headerName: '요청납기일', type: 'date', width: 104, align: 'center' },
     { field: 'useTypeName', headerName: '사용용도', width: 90, align: 'center' },
     { field: 'requestRemark', headerName: '비고', width: 180 },
@@ -129,7 +131,7 @@ export function PurchaseRequestSourcePicker({ open, onClose, onSelect }: {
             검색
           </Button>
         </Box>
-        <PageMessageArea message={error} />
+        {error ? <Alert severity="error">{error}</Alert> : null}
         <Box sx={{ flex: 1, minWidth: 0, minHeight: 240, overflow: 'hidden' }}>
           <F1Grid
             ref={gridRef}

@@ -1,0 +1,318 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="PurchaseOutboundDAO">
+
+    <!-- 정상 출고(헤더 use_at = 'Y')의 의뢰 상세별 출고 합계. excludeOutboundId가 있으면 그 출고는 제외한다. -->
+    <sql id="outboundQtySum">
+        COALESCE((
+            SELECT SUM(o.outbound_qty)
+            FROM tb_purchase_outbound_dt o
+            JOIN tb_purchase_outbound_hd oh
+              ON oh.purchase_outbound_id = o.purchase_outbound_id
+             AND oh.tenant_id = o.tenant_id
+            WHERE o.purchase_outbound_request_detail_id = d.purchase_outbound_request_detail_id
+              AND o.tenant_id = d.tenant_id
+              AND oh.use_at = 'Y'
+            <if test="excludeOutboundId != null">
+              AND oh.purchase_outbound_id &lt;&gt; #{excludeOutboundId, jdbcType=BIGINT}
+            </if>
+        ), 0)
+    </sql>
+
+    <select id="selectOutbounderId" parameterType="map" resultType="long">
+        SELECT u.user_id
+        FROM tb_login_account la
+        JOIN tb_user u
+          ON u.login_id = la.login_id
+         AND u.tenant_id = la.tenant_id
+        WHERE la.login_code = #{loginCode}
+          AND la.tenant_id = #{tenantId}
+        LIMIT 1
+    </select>
+
+    <select id="existsWarehouse" parameterType="map" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM tb_warehouse
+            WHERE warehouse_id = #{id, jdbcType=BIGINT}
+              AND tenant_id = #{tenantId, jdbcType=BIGINT}
+              AND disuse_at = 'N'
+              AND use_at = 'Y'
+        )
+    </select>
+
+    <select id="selectCandidates" parameterType="map"
+            resultType="egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundCandidateVO">
+        SELECT d.purchase_outbound_request_detail_id AS purchaseOutboundRequestDetailId,
+               h.request_no AS requestNo,
+               h.request_dt AS requestDt,
+               ru.user_nm AS requesterName,
+               dp.department_nm AS requestDeptName,
+               d.line_no AS lineNo,
+               d.material_id AS materialId,
+               m.material_code AS materialCode,
+               m.material_name AS materialName,
+               m.material_spec AS materialSpec,
+               m.unit AS unit,
+               d.request_qty AS requestQty,
+               s.outbound_qty AS outboundQty,
+               d.request_qty - s.outbound_qty AS remainQty,
+               d.out_request_dt AS outRequestDt,
+               d.warehouse_id AS warehouseId,
+               w.warehouse_name AS warehouseName,
+               ci.item_nm AS useTypeName,
+               d.request_remark AS requestRemark
+        FROM tb_purchase_outbound_request_dt d
+        JOIN tb_purchase_outbound_request_hd h
+          ON h.purchase_outbound_request_id = d.purchase_outbound_request_id
+         AND h.tenant_id = d.tenant_id
+        CROSS JOIN LATERAL (
+            SELECT <include refid="outboundQtySum"/> AS outbound_qty
+        ) s
+        LEFT JOIN tb_user ru
+          ON ru.user_id = h.requester_id
+        LEFT JOIN tb_department dp
+          ON dp.department_id = h.request_dept_id
+        LEFT JOIN tb_material_info m
+          ON m.material_id = d.material_id
+         AND m.tenant_id = d.tenant_id
+        LEFT JOIN tb_warehouse w
+          ON w.warehouse_id = d.warehouse_id
+        LEFT JOIN tb_common_code_group cg
+          ON cg.tenant_id = d.tenant_id
+         AND cg.group_code = 'PURCHASE_USE_TYPE'
+        LEFT JOIN tb_common_code_item ci
+          ON ci.group_id = cg.common_code_group_id
+         AND ci.item_code = d.use_type
+        WHERE d.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND h.use_at = 'Y'
+          AND d.close_at = 'N'
+          AND d.request_qty - s.outbound_qty &gt; 0
+        <if test="fromDt != null">
+          AND d.out_request_dt &gt;= CAST(#{fromDt} AS date)
+        </if>
+        <if test="toDt != null">
+          AND d.out_request_dt &lt;= CAST(#{toDt} AS date)
+        </if>
+        <if test="keyword != null and keyword != ''">
+          AND (h.request_no ILIKE '%' || #{keyword} || '%'
+               OR ru.user_nm ILIKE '%' || #{keyword} || '%'
+               OR m.material_code ILIKE '%' || #{keyword} || '%'
+               OR m.material_name ILIKE '%' || #{keyword} || '%')
+        </if>
+        ORDER BY d.out_request_dt, h.request_no, d.line_no
+        LIMIT 500
+    </select>
+
+    <select id="lockRequestRows" parameterType="map" resultType="long">
+        SELECT d.purchase_outbound_request_detail_id
+        FROM tb_purchase_outbound_request_dt d
+        JOIN tb_purchase_outbound_request_hd h
+          ON h.purchase_outbound_request_id = d.purchase_outbound_request_id
+         AND h.tenant_id = d.tenant_id
+        WHERE d.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND h.use_at = 'Y'
+          AND d.purchase_outbound_request_detail_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id, jdbcType=BIGINT}</foreach>
+        ORDER BY d.purchase_outbound_request_detail_id
+        FOR UPDATE OF d
+    </select>
+
+    <select id="selectRequestRows" parameterType="map"
+            resultType="egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundRequestRowVO">
+        SELECT d.purchase_outbound_request_detail_id AS purchaseOutboundRequestDetailId,
+               h.request_no AS requestNo,
+               d.line_no AS lineNo,
+               d.request_qty AS requestQty,
+               d.out_request_dt AS outRequestDt,
+               d.close_at AS closeAt,
+               <include refid="outboundQtySum"/> AS otherOutboundQty
+        FROM tb_purchase_outbound_request_dt d
+        JOIN tb_purchase_outbound_request_hd h
+          ON h.purchase_outbound_request_id = d.purchase_outbound_request_id
+         AND h.tenant_id = d.tenant_id
+        WHERE d.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND h.use_at = 'Y'
+          AND d.purchase_outbound_request_detail_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id, jdbcType=BIGINT}</foreach>
+    </select>
+
+    <select id="insertOutboundHeader" parameterType="map" resultType="long">
+        INSERT INTO tb_purchase_outbound_hd (
+            tenant_id, outbound_no, outbound_dt, outbounder_id, remark, created_by
+        ) VALUES (
+            #{tenantId}, #{outboundNo}, CAST(#{outboundDt} AS date), #{outbounderId},
+            #{remark, jdbcType=VARCHAR}, #{createdBy}
+        )
+        RETURNING purchase_outbound_id
+    </select>
+
+    <select id="insertOutboundDetail" parameterType="map" resultType="long">
+        INSERT INTO tb_purchase_outbound_dt (
+            purchase_outbound_id, tenant_id, line_no, purchase_outbound_request_detail_id,
+            outbound_qty, warehouse_id, remark, created_by
+        ) VALUES (
+            #{purchaseOutboundId}, #{tenantId}, #{lineNo}, #{purchaseOutboundRequestDetailId},
+            #{outboundQty}, #{warehouseId, jdbcType=BIGINT}, #{remark, jdbcType=VARCHAR}, #{createdBy}
+        )
+        RETURNING purchase_outbound_detail_id
+    </select>
+
+    <select id="selectOutbound" parameterType="map"
+            resultType="egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundVO">
+        SELECT h.purchase_outbound_id AS purchaseOutboundId,
+               h.tenant_id AS tenantId,
+               h.outbound_no AS outboundNo,
+               h.outbound_dt AS outboundDt,
+               h.outbounder_id AS outbounderId,
+               ou.user_nm AS outbounderName,
+               h.use_at AS useAt,
+               h.remark AS remark,
+               h.created_by AS createdBy,
+               cu.user_nm AS createdByName,
+               to_char(h.created_at, 'YYYY-MM-DD HH24:MI') AS createdAt,
+               h.updated_by AS updatedBy,
+               uu.user_nm AS updatedByName,
+               to_char(h.updated_at, 'YYYY-MM-DD HH24:MI') AS updatedAt
+        FROM tb_purchase_outbound_hd h
+        LEFT JOIN tb_user ou
+          ON ou.user_id = h.outbounder_id
+        LEFT JOIN tb_login_account cla
+          ON cla.login_code = h.created_by
+         AND cla.tenant_id = h.tenant_id
+        LEFT JOIN tb_user cu
+          ON cu.login_id = cla.login_id
+         AND cu.tenant_id = cla.tenant_id
+        LEFT JOIN tb_login_account ula
+          ON ula.login_code = h.updated_by
+         AND ula.tenant_id = h.tenant_id
+        LEFT JOIN tb_user uu
+          ON uu.login_id = ula.login_id
+         AND uu.tenant_id = ula.tenant_id
+        WHERE h.purchase_outbound_id = #{purchaseOutboundId}
+          AND h.tenant_id = #{tenantId}
+    </select>
+
+    <select id="selectOutboundForUpdate" parameterType="map"
+            resultType="egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundVO">
+        SELECT h.purchase_outbound_id AS purchaseOutboundId,
+               h.tenant_id AS tenantId
+        FROM tb_purchase_outbound_hd h
+        WHERE h.purchase_outbound_id = #{purchaseOutboundId, jdbcType=BIGINT}
+          AND h.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND h.use_at = 'Y'
+        FOR UPDATE OF h
+    </select>
+
+    <select id="selectOutboundDetails" parameterType="map"
+            resultType="egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundDetailVO">
+        SELECT o.purchase_outbound_detail_id AS purchaseOutboundDetailId,
+               o.purchase_outbound_id AS purchaseOutboundId,
+               o.line_no AS lineNo,
+               o.purchase_outbound_request_detail_id AS purchaseOutboundRequestDetailId,
+               h.request_no AS requestNo,
+               d.line_no AS requestLineNo,
+               d.material_id AS materialId,
+               m.material_code AS materialCode,
+               m.material_name AS materialName,
+               m.material_spec AS materialSpec,
+               m.unit AS unit,
+               d.request_qty AS requestQty,
+               other.qty AS otherOutboundQty,
+               d.request_qty - other.qty AS remainQty,
+               o.outbound_qty AS outboundQty,
+               d.out_request_dt AS outRequestDt,
+               o.warehouse_id AS warehouseId,
+               w.warehouse_name AS warehouseName,
+               ci.item_nm AS useTypeName,
+               d.close_at AS closeAt,
+               o.remark AS remark
+        FROM tb_purchase_outbound_dt o
+        JOIN tb_purchase_outbound_request_dt d
+          ON d.purchase_outbound_request_detail_id = o.purchase_outbound_request_detail_id
+         AND d.tenant_id = o.tenant_id
+        JOIN tb_purchase_outbound_request_hd h
+          ON h.purchase_outbound_request_id = d.purchase_outbound_request_id
+         AND h.tenant_id = d.tenant_id
+        CROSS JOIN LATERAL (
+            SELECT COALESCE(SUM(x.outbound_qty), 0) AS qty
+            FROM tb_purchase_outbound_dt x
+            JOIN tb_purchase_outbound_hd xh
+              ON xh.purchase_outbound_id = x.purchase_outbound_id
+             AND xh.tenant_id = x.tenant_id
+            WHERE x.purchase_outbound_request_detail_id = o.purchase_outbound_request_detail_id
+              AND x.tenant_id = o.tenant_id
+              AND xh.use_at = 'Y'
+              AND x.purchase_outbound_id &lt;&gt; o.purchase_outbound_id
+        ) other
+        LEFT JOIN tb_material_info m
+          ON m.material_id = d.material_id
+         AND m.tenant_id = d.tenant_id
+        LEFT JOIN tb_warehouse w
+          ON w.warehouse_id = o.warehouse_id
+        LEFT JOIN tb_common_code_group cg
+          ON cg.tenant_id = d.tenant_id
+         AND cg.group_code = 'PURCHASE_USE_TYPE'
+        LEFT JOIN tb_common_code_item ci
+          ON ci.group_id = cg.common_code_group_id
+         AND ci.item_code = d.use_type
+        WHERE o.purchase_outbound_id = #{purchaseOutboundId}
+          AND o.tenant_id = #{tenantId}
+        ORDER BY o.line_no
+    </select>
+
+    <update id="updateOutboundHeader" parameterType="map">
+        UPDATE tb_purchase_outbound_hd
+        SET outbound_dt = CAST(#{outboundDt} AS date),
+            remark = #{remark, jdbcType=VARCHAR},
+            updated_by = #{updatedBy},
+            updated_at = now()
+        WHERE purchase_outbound_id = #{purchaseOutboundId}
+          AND tenant_id = #{tenantId}
+          AND use_at = 'Y'
+    </update>
+
+    <update id="shiftDetailLineNos" parameterType="map">
+        UPDATE tb_purchase_outbound_dt
+        SET line_no = line_no + 100000
+        WHERE purchase_outbound_id = #{purchaseOutboundId, jdbcType=BIGINT}
+          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+    </update>
+
+    <update id="updateOutboundDetail" parameterType="map">
+        UPDATE tb_purchase_outbound_dt
+        SET line_no = #{lineNo, jdbcType=INTEGER},
+            outbound_qty = #{outboundQty},
+            warehouse_id = #{warehouseId, jdbcType=BIGINT},
+            remark = #{remark, jdbcType=VARCHAR},
+            updated_by = #{updatedBy},
+            updated_at = now()
+        WHERE purchase_outbound_detail_id = #{purchaseOutboundDetailId, jdbcType=BIGINT}
+          AND purchase_outbound_id = #{purchaseOutboundId, jdbcType=BIGINT}
+          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+    </update>
+
+    <update id="updateDetailLineNo" parameterType="map">
+        UPDATE tb_purchase_outbound_dt
+        SET line_no = #{lineNo, jdbcType=INTEGER}
+        WHERE purchase_outbound_detail_id = #{purchaseOutboundDetailId, jdbcType=BIGINT}
+          AND purchase_outbound_id = #{purchaseOutboundId, jdbcType=BIGINT}
+          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+    </update>
+
+    <delete id="deleteOutboundDetail" parameterType="map">
+        DELETE FROM tb_purchase_outbound_dt
+        WHERE purchase_outbound_detail_id = #{purchaseOutboundDetailId, jdbcType=BIGINT}
+          AND purchase_outbound_id = #{purchaseOutboundId, jdbcType=BIGINT}
+          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+    </delete>
+
+    <update id="cancelOutboundHeader" parameterType="map">
+        UPDATE tb_purchase_outbound_hd
+        SET use_at = 'N',
+            updated_by = #{updatedBy},
+            updated_at = now()
+        WHERE purchase_outbound_id = #{purchaseOutboundId}
+          AND tenant_id = #{tenantId}
+          AND use_at = 'Y'
+    </update>
+</mapper>

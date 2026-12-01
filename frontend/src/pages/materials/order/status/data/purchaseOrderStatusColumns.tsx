@@ -7,6 +7,9 @@ import {
 } from '../services/purchaseOrderStatus.service';
 import type { PurchaseOrderStatusRow } from '../types/purchaseOrderStatus.types';
 import { F1GridHighlightText } from '../../../../../shared/components/f1-grid';
+import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+
+const DECIMAL_COLUMNS = getDecimalColumnContract('materials.order');
 
 export type PurchaseOrderStatusColumnOptions = {
   onOpenOrder?: (row: PurchaseOrderStatusRow) => void;
@@ -20,7 +23,7 @@ const quantityColumn = (
 ): F1GridColumn<PurchaseOrderStatusRow> => ({
   field,
   headerName,
-  type: 'decimal',
+  ...decimalColumnOptions(DECIMAL_COLUMNS, String(field) === 'unitPrice' ? 'unitPrice' : 'orderQty'),
   width,
   align: 'right',
   editable: false,
@@ -35,8 +38,7 @@ const amountColumn = (
 ): F1GridColumn<PurchaseOrderStatusRow> => ({
   field,
   headerName,
-  type: 'decimal',
-  decimalPlaces: 2,
+  ...decimalColumnOptions(DECIMAL_COLUMNS, String(field)),
   width,
   align: 'right',
   editable: false,
@@ -159,7 +161,7 @@ export function createPurchaseOrderStatusColumns({
       mergeRows: true,
       search: { label: '출처', order: 6, span: 1, group: '선택' },
     },
-    { field: 'lineNo', headerName: '순번', type: 'number', decimalPlaces: 0, width: 50, align: 'center', editable: false, search: { hidden: true } },
+    { field: 'lineNo', headerName: '순번', type: 'number', width: 50, align: 'center', editable: false, search: { hidden: true } },
     { field: 'confirmNo', headerName: '확정번호', type: 'text', width: 150, align: 'center', editable: false, search: { hidden: true } },
     {
       field: 'materialCode',

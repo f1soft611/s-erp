@@ -208,6 +208,40 @@ class ClassificationServiceImplTest {
     }
 
     @Test
+    void systemClassificationCannotBeRenamedOrDeactivated() throws Exception {
+        ClassificationVO hq = node(10L, null, 1, "Y");
+        hq.setName("본사");
+        hq.setSystemCode("HQ");
+        when(dao.selectForUpdate(ClassificationKind.PARTNER, TENANT, 10L)).thenReturn(hq);
+        ClassificationSaveRequestVO rename = updateRequest("Y");
+        rename.setName("본점");
+        ClassificationSaveRequestVO deactivate = updateRequest("N");
+        deactivate.setName("본사");
+
+        assertThatThrownBy(() -> service.update(ClassificationKind.PARTNER, TENANT, ACTOR, 10L, rename))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("시스템 분류");
+        assertThatThrownBy(() -> service.update(ClassificationKind.PARTNER, TENANT, ACTOR, 10L, deactivate))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("시스템 분류");
+        verify(dao, never()).update(any(), anyLong(), anyLong(), anyMap());
+    }
+
+    @Test
+    void systemClassificationStillAllowsSortChange() throws Exception {
+        ClassificationVO hq = node(10L, null, 1, "Y");
+        hq.setName("본사");
+        hq.setSystemCode("HQ");
+        when(dao.selectForUpdate(ClassificationKind.PARTNER, TENANT, 10L)).thenReturn(hq);
+        when(dao.update(eq(ClassificationKind.PARTNER), eq(TENANT), eq(10L), anyMap())).thenReturn(1);
+        when(dao.selectById(ClassificationKind.PARTNER, TENANT, 10L)).thenReturn(hq);
+        ClassificationSaveRequestVO request = updateRequest("Y");
+        request.setName("본사");
+        request.setSortSeq(5);
+
+        assertThat(service.update(ClassificationKind.PARTNER, TENANT, ACTOR, 10L, request)).isSameAs(hq);
+        verify(dao).update(eq(ClassificationKind.PARTNER), eq(TENANT), eq(10L), anyMap());
+    }
+
+    @Test
     void listIsTenantScopedAndDatabaseErrorsPropagate() throws Exception {
         when(dao.selectList(ClassificationKind.PARTNER, TENANT)).thenReturn(Collections.emptyList());
         assertThat(service.list(ClassificationKind.PARTNER, TENANT)).isEmpty();

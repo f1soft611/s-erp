@@ -37,6 +37,22 @@ public class CustomerInfoDAO extends EgovAbstractMapper {
         return selectOne("CustomerInfoDAO.selectCustomerIdByBusinessNo", params);
     }
 
+    public List<Long> selectCustomerIdsByKind1(Map<String, Object> params) throws Exception {
+        return selectList("CustomerInfoDAO.selectCustomerIdsByKind1", params);
+    }
+
+    public String selectHeadquartersCustomerName(Long tenantId) throws Exception {
+        return selectOne("CustomerInfoDAO.selectHeadquartersCustomerName", tenantId);
+    }
+
+    public Long selectUserIdInTenant(Map<String, Object> params) throws Exception {
+        return selectOne("CustomerInfoDAO.selectUserIdInTenant", params);
+    }
+
+    public int updateHeadquartersFields(Map<String, Object> params) throws Exception {
+        return update("CustomerInfoDAO.updateHeadquartersFields", params);
+    }
+
     public Long insertCustomer(Map<String, Object> params) throws Exception {
         return selectOne("CustomerInfoDAO.insertCustomer", params);
     }

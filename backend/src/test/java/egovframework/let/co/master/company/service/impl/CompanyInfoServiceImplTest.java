@@ -22,6 +22,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import egovframework.let.co.master.company.domain.model.CompanyInfoVO;
 import egovframework.let.co.master.company.domain.repository.CompanyInfoDAO;
+import egovframework.let.co.master.customer.service.HeadquartersCompanySyncService;
 
 @ExtendWith(MockitoExtension.class)
 class CompanyInfoServiceImplTest {
@@ -29,11 +30,14 @@ class CompanyInfoServiceImplTest {
     @Mock
     private CompanyInfoDAO companyInfoDAO;
 
+    @Mock
+    private HeadquartersCompanySyncService headquarters;
+
     private CompanyInfoServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new CompanyInfoServiceImpl(companyInfoDAO);
+        service = new CompanyInfoServiceImpl(companyInfoDAO, headquarters);
     }
 
     @Test
@@ -63,7 +67,7 @@ class CompanyInfoServiceImplTest {
         when(companyInfoDAO.updateCompanyInfo(any(Map.class))).thenReturn(1);
         when(companyInfoDAO.selectCompanyInfo(9L)).thenReturn(existing);
 
-        CompanyInfoVO saved = service.updateCompanyInfo(9L, request);
+        CompanyInfoVO saved = service.updateCompanyInfo(9L, 101L, request);
 
         assertEquals("Example Co.", saved.getCompanyName());
         ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
@@ -81,11 +85,43 @@ class CompanyInfoServiceImplTest {
     }
 
     @Test
+    void syncsTheHeadquartersCustomerBeforeWritingTheTenant() throws Exception {
+        when(headquarters.lockHeadquartersClassification(9L)).thenReturn(5L);
+        when(companyInfoDAO.updateCompanyInfo(any(Map.class))).thenReturn(1);
+        when(companyInfoDAO.selectCompanyInfo(9L)).thenReturn(new CompanyInfoVO());
+        CompanyInfoVO request = new CompanyInfoVO();
+        request.setCompanyName("Example Co.");
+
+        service.updateCompanyInfo(9L, 101L, request);
+
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(headquarters, companyInfoDAO);
+        order.verify(headquarters).lockHeadquartersClassification(9L);
+        order.verify(headquarters).pullFromCompany(
+                org.mockito.ArgumentMatchers.eq(9L), org.mockito.ArgumentMatchers.eq(101L),
+                org.mockito.ArgumentMatchers.eq(5L), org.mockito.ArgumentMatchers.same(request));
+        order.verify(companyInfoDAO).updateCompanyInfo(any(Map.class));
+    }
+
+    @Test
+    void doesNotWriteTheTenantWhenTheHeadquartersCustomerRejectsTheChange() throws Exception {
+        when(headquarters.lockHeadquartersClassification(9L)).thenReturn(5L);
+        org.mockito.Mockito.doThrow(new IllegalArgumentException("본사 거래처에 반영할 수 없습니다: 중복"))
+                .when(headquarters).pullFromCompany(
+                        org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(),
+                        org.mockito.ArgumentMatchers.anyLong(), any(CompanyInfoVO.class));
+        CompanyInfoVO request = new CompanyInfoVO();
+        request.setCompanyName("Example Co.");
+
+        assertThrows(IllegalArgumentException.class, () -> service.updateCompanyInfo(9L, 101L, request));
+        verify(companyInfoDAO, org.mockito.Mockito.never()).updateCompanyInfo(any(Map.class));
+    }
+
+    @Test
     void rejectsBlankCompanyNameWithoutWriting() throws Exception {
         CompanyInfoVO request = new CompanyInfoVO();
         request.setCompanyName("  ");
 
-        assertThrows(IllegalArgumentException.class, () -> service.updateCompanyInfo(9L, request));
+        assertThrows(IllegalArgumentException.class, () -> service.updateCompanyInfo(9L, 101L, request));
         verifyNoInteractions(companyInfoDAO);
     }
 
@@ -95,7 +131,7 @@ class CompanyInfoServiceImplTest {
         request.setCompanyName("Example Co.");
         request.setAddress(new String(new char[501]).replace('\0', 'a'));
 
-        assertThrows(IllegalArgumentException.class, () -> service.updateCompanyInfo(9L, request));
+        assertThrows(IllegalArgumentException.class, () -> service.updateCompanyInfo(9L, 101L, request));
         verifyNoInteractions(companyInfoDAO);
     }
 
@@ -104,7 +140,7 @@ class CompanyInfoServiceImplTest {
         CompanyInfoVO request = new CompanyInfoVO();
         request.setCompanyName("Example Co.");
         request.setStampImage("data:image/png;base64,ZmFrZQ==");
-        assertThrows(IllegalArgumentException.class, () -> service.updateCompanyInfo(9L, request));
+        assertThrows(IllegalArgumentException.class, () -> service.updateCompanyInfo(9L, 101L, request));
         verifyNoInteractions(companyInfoDAO);
     }
 
@@ -115,7 +151,7 @@ class CompanyInfoServiceImplTest {
         request.setStampImage("");
         when(companyInfoDAO.updateCompanyInfo(any(Map.class))).thenReturn(1);
         when(companyInfoDAO.selectCompanyInfo(9L)).thenReturn(request);
-        service.updateCompanyInfo(9L, request);
+        service.updateCompanyInfo(9L, 101L, request);
         ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
         verify(companyInfoDAO).updateCompanyInfo(params.capture());
         assertEquals("", params.getValue().get("stampImage"));
@@ -131,7 +167,7 @@ class CompanyInfoServiceImplTest {
         request.setStampImage(seal);
         when(companyInfoDAO.updateCompanyInfo(any(Map.class))).thenReturn(1);
         when(companyInfoDAO.selectCompanyInfo(9L)).thenReturn(request);
-        service.updateCompanyInfo(9L, request);
+        service.updateCompanyInfo(9L, 101L, request);
         ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
         verify(companyInfoDAO).updateCompanyInfo(params.capture());
         assertEquals(seal, params.getValue().get("stampImage"));
@@ -147,7 +183,7 @@ class CompanyInfoServiceImplTest {
         request.setStampImage(seal);
         when(companyInfoDAO.updateCompanyInfo(any(Map.class))).thenReturn(1);
         when(companyInfoDAO.selectCompanyInfo(9L)).thenReturn(request);
-        service.updateCompanyInfo(9L, request);
+        service.updateCompanyInfo(9L, 101L, request);
         ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
         verify(companyInfoDAO).updateCompanyInfo(params.capture());
         assertEquals(seal, params.getValue().get("stampImage"));
@@ -158,7 +194,7 @@ class CompanyInfoServiceImplTest {
         CompanyInfoVO request = new CompanyInfoVO();
         request.setCompanyName("Example Co.");
         request.setStampImage("data:image/png;base64," + new String(new char[699056]).replace('\0', 'A'));
-        assertThrows(IllegalArgumentException.class, () -> service.updateCompanyInfo(9L, request));
+        assertThrows(IllegalArgumentException.class, () -> service.updateCompanyInfo(9L, 101L, request));
         verifyNoInteractions(companyInfoDAO);
     }
 }

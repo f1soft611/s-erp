@@ -29,6 +29,7 @@ import {
   usePurchaseOrderStatusList,
   usePurchaseOrderStatusSearch,
 } from '../src/pages/materials/order/status/hooks/usePurchaseOrderStatus';
+import { NotificationProvider } from '../src/shared/context/NotificationContext';
 
 const orderDefaultsControl = vi.hoisted(() => ({
   values: { orderDt: { from: '2026-11-01', to: '2026-11-30' } } as
@@ -449,7 +450,7 @@ describe('PurchaseOrderStatusPage', () => {
     expect(path).toBe('/api/v1/materials/purchase-orders/700');
     expect(payload.details.map((line) => line.purchaseOrderDetailId)).toEqual([11]);
     expect(payload).toMatchObject({ sourceType: 'CONFIRM', supplierId: 4, taxType: 'TAXABLE', vatIncludedAt: 'N' });
-    expect(await within(dialog).findByText(/발주를 수정했습니다/)).toBeInTheDocument();
+    expect(await screen.findByText(/발주를 수정했습니다/)).toBeInTheDocument();
   });
 
   it('locks the header and the rows that have an arrival in the edit dialog and explains why', async () => {
@@ -558,22 +559,24 @@ describe('PurchaseOrderStatusPage', () => {
     await waitFor(() => expect(within(dialog).queryByText('저장 실패: 서버 오류')).not.toBeInTheDocument());
   });
 
-  it('shows only the latest result: the success notice and the over-order warning go away on the next edit', async () => {
+  it('shows the success as a toast and the over-order warning in the dialog; the warning goes away on the next edit', async () => {
     const { dialog } = await openEditDialog();
     const remark = within(dialog).getByRole('textbox', { name: /^비고/ });
     fireEvent.change(remark, { target: { value: '수정' } });
     await waitFor(() => expect(within(dialog).getByRole('button', { name: '저장' })).toBeEnabled());
     apiPutMock.mockResolvedValueOnce({ item: { ...orderItem('Y'), overOrderedLineNos: [1] } });
     fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
-    expect(await within(dialog).findByText(/발주를 수정했습니다/)).toBeInTheDocument();
+    expect(await screen.findByText(/발주를 수정했습니다/)).toBeInTheDocument();
     expect(within(dialog).getByText(/확정수량을 넘겨 발주한 행이 있습니다/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/발주를 수정했습니다/)).not.toBeInTheDocument();
 
     fireEvent.change(within(dialog).getByRole('textbox', { name: /^비고/ }), { target: { value: '또 수정' } });
-    await waitFor(() => expect(within(dialog).queryByText(/발주를 수정했습니다/)).not.toBeInTheDocument());
-    expect(within(dialog).queryByText(/확정수량을 넘겨 발주한 행이 있습니다/)).not.toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).queryByText(/확정수량을 넘겨 발주한 행이 있습니다/)).not.toBeInTheDocument());
+    // 토스트는 다음 수정으로 닫히지 않는다.
+    expect(screen.getByText(/발주를 수정했습니다/)).toBeInTheDocument();
   });
 
-  it('keeps state-based notices (printed order, locked rows) while clearing the transient messages', async () => {
+  it('keeps only the highest-priority state notice (locked rows before the printed order) while clearing the transient messages', async () => {
     current = { ...orderItem('Y'), printAt: 'Y', details: [{ ...detail(11, 'a'), arrivedQty: 4 }, detail(12, 'b')] };
     const { dialog } = await openEditDialog();
     const remark = within(dialog).getByRole('textbox', { name: /^비고/ });
@@ -587,8 +590,9 @@ describe('PurchaseOrderStatusPage', () => {
 
     fireEvent.change(remark, { target: { value: '수정 다시' } });
     await waitFor(() => expect(within(dialog).queryByText('저장 실패: 서버 오류')).not.toBeInTheDocument());
-    expect(within(dialog).getByText(/이미 출력된 발주서입니다\. 내용을 바꾸면/)).toBeInTheDocument();
     expect(within(dialog).getByText(/가입고가 있는 행 1건은/)).toBeInTheDocument();
+    // 상단 메시지는 한 번에 하나만 보인다.
+    expect(within(dialog).queryByText(/이미 출력된 발주서입니다/)).not.toBeInTheDocument();
   });
 
   it('offers the receipt-close menu only for active orders', async () => {
@@ -627,7 +631,7 @@ describe('PurchaseOrderStatusPage', () => {
       '/api/v1/materials/purchase-orders/700/receipt-close',
       { details: [{ purchaseOrderDetailId: 12, receiptCloseAt: 'Y' }] },
     );
-    expect(await within(dialog).findByText(/입고대기마감을 저장했습니다/)).toBeInTheDocument();
+    expect(await screen.findByText(/입고대기마감을 저장했습니다/)).toBeInTheDocument();
   });
 
   it('keeps the receipt-close column read-only in the edit dialog', async () => {
@@ -767,7 +771,7 @@ function renderPage() {
     }],
     { initialEntries: ['/'] },
   );
-  return render(<RouterProvider router={router} />);
+  return render(<NotificationProvider><RouterProvider router={router} /></NotificationProvider>);
 }
 
 function row(detailId: number): PurchaseOrderStatusRow {

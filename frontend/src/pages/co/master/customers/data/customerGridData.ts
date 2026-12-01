@@ -1,6 +1,18 @@
-import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
+import type { F1GridColumn, F1GridOption } from '../../../../../shared/components/f1-grid';
 import type { CustomerRow } from '../types/customerManagement.types';
 import { sanitizeCustomerNumberInput } from '../utils/customerNumberInput';
+
+export const DEFAULT_COUNTRY_CODE = 'KOR';
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+export type CustomerColumnHandlers = {
+  /** 국가 선택 목록(공통코드 COUNTRY). */
+  countryOptions?: F1GridOption[];
+  /** 우편번호·주소 칸의 검색 버튼을 누르면 호출된다. 페이지가 우편번호 검색 창을 열고 결과를 applyPatch로 적용한다. */
+  onOpenPostcodePicker?: (row: CustomerRow, applyPatch: (patch: Partial<CustomerRow>) => void) => void;
+  /** 영업담당자 선택 버튼을 누르면 호출된다. 페이지가 사원 선택 도움창을 열고 결과를 applyPatch로 적용한다. */
+  onOpenSalesManagerPicker?: (row: CustomerRow, applyPatch: (patch: Partial<CustomerRow>) => void) => void;
+};
 
 export function createCustomerRow(): CustomerRow {
   return {
@@ -17,10 +29,19 @@ export function createCustomerRow(): CustomerRow {
     businessKind2: null,
     businessKind1Name: '',
     businessKind2Name: '',
+    businessKind1SystemCode: '',
+    custNameEng: '',
+    countryCode: DEFAULT_COUNTRY_CODE,
     postCode: '',
     address: '',
+    addressDetail: '',
+    addressEng: '',
     telephoneNo: '',
+    telephoneNo2: '',
     facsimileNo: '',
+    emailAddress: '',
+    salesManagerUserId: null,
+    salesManagerUserName: '',
     custMemo: '',
     useAt: 'Y',
   };
@@ -29,7 +50,15 @@ export function createCustomerRow(): CustomerRow {
 export function createCustomerColumns(
   canEdit: boolean,
   onOpenClassification?: (row: CustomerRow, applyPatch: (patch: Partial<CustomerRow>) => void, level: 1 | 2) => void,
+  handlers: CustomerColumnHandlers = {},
 ): F1GridColumn<CustomerRow>[] {
+  const openPostcode: F1GridColumn<CustomerRow>['onOpenCodePicker'] = (row, applyPatch) => {
+    handlers.onOpenPostcodePicker?.(row, applyPatch);
+    return undefined;
+  };
+  const postcodeOnly = () => {
+    throw new Error('주소 검색으로 우편번호와 주소를 입력해 주세요.');
+  };
   return [
     {
       field: 'customerId',
@@ -70,22 +99,22 @@ export function createCustomerColumns(
       width: 110,
       editable: canEdit,
       highlightSearch: true,
-      form: { group: '기본정보', order: 3 },
+      form: { group: '기본정보', order: 4 },
       search: { hidden: true },
     },
     {
-      field: 'businessKind1', headerName: '거래처 대분류', type: 'code', width: 160,
+      field: 'businessKind1', headerName: '분류1', type: 'code', width: 160,
       editable: canEdit, getValue: (row) => row.businessKind1Name ?? '',
       onOpenCodePicker: (row, applyPatch) => { onOpenClassification?.(row, applyPatch, 1); return undefined; },
       onValueChange: () => { throw new Error('코드 선택으로 거래처 분류를 선택해 주세요.'); },
-      form: { group: '기본정보', order: 5 }, search: { hidden: true },
+      form: { group: '기본정보', order: 6 }, search: { hidden: true },
     },
     {
-      field: 'businessKind2', headerName: '거래처 소분류', type: 'code', width: 160,
+      field: 'businessKind2', headerName: '분류2', type: 'code', width: 160,
       editable: canEdit, getValue: (row) => row.businessKind2Name ?? '',
       onOpenCodePicker: (row, applyPatch) => { onOpenClassification?.(row, applyPatch, 2); return undefined; },
       onValueChange: () => { throw new Error('코드 선택으로 거래처 분류를 선택해 주세요.'); },
-      form: { group: '기본정보', order: 6 }, search: { hidden: true },
+      form: { group: '기본정보', order: 7 }, search: { hidden: true },
     },
     {
       field: 'presidentName',
@@ -131,21 +160,24 @@ export function createCustomerColumns(
     },
     {
       field: 'telephoneNo',
-      headerName: '전화번호',
+      headerName: '전화번호1',
       width: 100,
       editable: canEdit,
       align: 'center',
       inputFormat: { type: 'korean-phone', maxDigits: 11 },
       sanitizeInput: sanitizeCustomerNumberInput,
-      form: { group: '연락처', order: 1 },
+      form: { group: '연락처', order: 5 },
       search: { hidden: true },
     },
     {
       field: 'address',
       headerName: '주소',
       width: 260,
+      type: 'code',
       editable: canEdit,
-      form: { group: '연락처', order: 3, span: 2 },
+      onOpenCodePicker: openPostcode,
+      onValueChange: postcodeOnly,
+      form: { group: '연락처', order: 2, span: 2 },
       search: { hidden: true },
     },
     {
@@ -159,7 +191,7 @@ export function createCustomerColumns(
         { value: 'N', label: '미사용' },
       ],
       editable: canEdit,
-      form: { group: '기본정보', order: 4 },
+      form: { group: '기본정보', order: 5 },
       search: { label: '사용여부', order: 6 },
     },
     {
@@ -181,10 +213,12 @@ export function createCustomerColumns(
       field: 'postCode',
       headerName: '우편번호',
       hidden: true,
+      type: 'code',
+      align: 'center',
       editable: canEdit,
-      form: { hidden: false, group: '연락처', order: 2 },
-      inputFormat: { type: 'digits', maxDigits: 5, validDigitCounts: [5] },
-      sanitizeInput: sanitizeCustomerNumberInput,
+      onOpenCodePicker: openPostcode,
+      onValueChange: postcodeOnly,
+      form: { hidden: false, group: '연락처', order: 1 },
       search: { hidden: true },
     },
     {
@@ -192,9 +226,88 @@ export function createCustomerColumns(
       headerName: '팩스번호',
       hidden: true,
       editable: canEdit,
-      form: { hidden: false, group: '연락처', order: 4 },
+      form: { hidden: false, group: '연락처', order: 7 },
       inputFormat: { type: 'korean-phone', maxDigits: 11 },
       sanitizeInput: sanitizeCustomerNumberInput,
+      search: { hidden: true },
+    },
+    {
+      field: 'custNameEng',
+      headerName: '거래처명(영문)',
+      width: 180,
+      hidden: true,
+      editable: canEdit,
+      highlightSearch: true,
+      form: { hidden: false, group: '기본정보', order: 3 },
+      search: { hidden: true },
+    },
+    {
+      field: 'countryCode',
+      headerName: '국가',
+      width: 110,
+      hidden: true,
+      type: 'select',
+      options: handlers.countryOptions ?? [],
+      editable: canEdit,
+      form: { hidden: false, group: '기본정보', order: 8 },
+      search: { hidden: true },
+    },
+    {
+      field: 'salesManagerUserId',
+      headerName: '영업담당자',
+      width: 120,
+      hidden: true,
+      type: 'code',
+      editable: canEdit,
+      getValue: (row) => row.salesManagerUserName ?? '',
+      onOpenCodePicker: (row, applyPatch) => {
+        handlers.onOpenSalesManagerPicker?.(row, applyPatch);
+        return undefined;
+      },
+      onValueChange: () => {
+        throw new Error('사원 선택으로 영업담당자를 선택해 주세요.');
+      },
+      form: { hidden: false, group: '기본정보', order: 9 },
+      search: { hidden: true },
+    },
+    {
+      field: 'telephoneNo2',
+      headerName: '전화번호2',
+      width: 100,
+      hidden: true,
+      editable: canEdit,
+      align: 'center',
+      inputFormat: { type: 'korean-phone', maxDigits: 11 },
+      sanitizeInput: sanitizeCustomerNumberInput,
+      form: { hidden: false, group: '연락처', order: 6 },
+      search: { hidden: true },
+    },
+    {
+      field: 'addressDetail',
+      headerName: '상세주소',
+      width: 200,
+      hidden: true,
+      editable: canEdit,
+      form: { hidden: false, group: '연락처', order: 3 },
+      search: { hidden: true },
+    },
+    {
+      field: 'addressEng',
+      headerName: '영문주소',
+      width: 260,
+      hidden: true,
+      editable: canEdit,
+      form: { hidden: false, group: '연락처', order: 4, span: 2 },
+      search: { hidden: true },
+    },
+    {
+      field: 'emailAddress',
+      headerName: '이메일',
+      width: 200,
+      hidden: true,
+      editable: canEdit,
+      validate: (value) => !String(value ?? '').trim() || EMAIL.test(String(value).trim()) || '이메일 형식이 올바르지 않습니다.',
+      form: { hidden: false, group: '연락처', order: 8 },
       search: { hidden: true },
     },
     {

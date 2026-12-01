@@ -40,18 +40,18 @@ public class CustomerInfoSaveRequestVO implements Serializable {
     @Schema(description = "종목")
     private String businessItem1;
 
-    @Schema(description = "거래처 대분류 ID. null은 해제, 수정 시 미전송은 기존 값 유지")
+    @Schema(description = "거래처 분류1 ID. null은 해제, 수정 시 미전송은 기존 값 유지")
     @JsonDeserialize(using = ClassificationIdDeserializer.class)
     private Long businessKind1;
-    @Schema(description = "거래처 소분류 ID. null은 해제, 수정 시 미전송은 기존 값 유지")
+    @Schema(description = "거래처 분류2 ID. null은 해제, 수정 시 미전송은 기존 값 유지")
     @JsonDeserialize(using = ClassificationIdDeserializer.class)
     private Long businessKind2;
 
-    @Schema(description = "거래처 대분류 ID 전송 여부. 서버 내부 상태", hidden = true)
+    @Schema(description = "거래처 분류1 ID 전송 여부. 서버 내부 상태", hidden = true)
     @JsonIgnore
     private boolean businessKind1Provided;
 
-    @Schema(description = "거래처 소분류 ID 전송 여부. 서버 내부 상태", hidden = true)
+    @Schema(description = "거래처 분류2 ID 전송 여부. 서버 내부 상태", hidden = true)
     @JsonIgnore
     private boolean businessKind2Provided;
 
@@ -65,14 +65,35 @@ public class CustomerInfoSaveRequestVO implements Serializable {
         businessKind2Provided = true;
     }
 
+    @Schema(description = "거래처명(영문)")
+    private String custNameEng;
+
+    @Schema(description = "국가 공통코드(ISO3). 신규 미입력 시 KOR")
+    private String countryCode;
+
     @Schema(description = "우편번호")
     private String postCode;
 
     @Schema(description = "주소")
     private String address;
 
-    @Schema(description = "전화번호")
+    @Schema(description = "상세주소")
+    private String addressDetail;
+
+    @Schema(description = "영문주소")
+    private String addressEng;
+
+    @Schema(description = "전화번호1")
     private String telephoneNo;
+
+    @Schema(description = "전화번호2")
+    private String telephoneNo2;
+
+    @Schema(description = "이메일")
+    private String emailAddress;
+
+    @Schema(description = "영업담당자 사원 ID. null은 해제")
+    private Long salesManagerUserId;
 
     @Schema(description = "팩스번호")
     private String facsimileNo;

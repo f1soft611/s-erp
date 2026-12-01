@@ -262,8 +262,8 @@ describe('customer management page', () => {
         maxDigits: 13,
         validDigitCounts: [13],
       },
-      postCode: { type: 'digits', maxDigits: 5, validDigitCounts: [5] },
       telephoneNo: { type: 'korean-phone', maxDigits: 11 },
+      telephoneNo2: { type: 'korean-phone', maxDigits: 11 },
       facsimileNo: { type: 'korean-phone', maxDigits: 11 },
     });
   });
@@ -426,8 +426,8 @@ describe('customer management page', () => {
       'businessNo',
       'telephoneNo',
       'juridNo',
-      'postCode',
       'facsimileNo',
+      'telephoneNo2',
     ]);
     for (const field of ['businessNo', 'juridNo']) {
       const searchField = toPageSearchFields(columns).find(

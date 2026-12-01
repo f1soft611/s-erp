@@ -56,7 +56,9 @@
                m.material_name AS materialName,
                m.material_spec AS materialSpec,
                m.unit AS unit,
+               oh.purchase_order_id AS purchaseOrderId,
                oh.order_no AS orderNo,
+               ih.quality_inspection_id AS inspectionId,
                rd.inspection_no AS inspectionNo,
                rd.receipt_qty AS receiptQty,
                COALESCE(rd.closing_unit_price, rd.unit_price) AS unitPrice,
@@ -88,6 +90,11 @@
          AND m.tenant_id = rd.tenant_id
         LEFT JOIN tb_warehouse w
           ON w.warehouse_id = rd.warehouse_id
+        LEFT JOIN tb_quality_inspection_dt idt
+          ON idt.quality_inspection_detail_id = rd.quality_inspection_detail_id
+        LEFT JOIN tb_quality_inspection_hd ih
+          ON ih.quality_inspection_id = idt.quality_inspection_id
+         AND ih.tenant_id = idt.tenant_id
         WHERE rh.tenant_id = #{tenantId, jdbcType=BIGINT}
           AND rh.use_at = 'Y'
         <if test="closeType == 'CLOSED'">

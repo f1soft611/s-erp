@@ -1,6 +1,9 @@
 import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
-import { calculateOrderAmounts, isTaxable } from '../../../order/create/data/purchaseOrderAmounts';
+import { calculateOrderAmounts, isTaxable, type PurchaseAmountRules } from '../../../order/create/data/purchaseOrderAmounts';
 import type { PurchaseOrderSelectOption, PurchaseOrderTaxType } from '../../../order/create/types/purchaseOrder.types';
+import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+
+const DECIMAL_COLUMNS = getDecimalColumnContract('materials.arrival');
 
 /** 가입고 그리드 행. remainQty는 이 행이 담을 수 있는 최대 수량(발주 잔량)이다. */
 export type PurchaseArrivalRow = {
@@ -41,8 +44,13 @@ function toNullableNumber(value: unknown): number | null {
 }
 
 /** 행 금액을 현재 부가세 설정으로 다시 계산한다. 세액을 직접 고쳤던 값은 버린다. */
-export function recalculateRow(row: PurchaseArrivalRow, taxType: PurchaseOrderTaxType, vatIncluded: boolean): PurchaseArrivalRow {
-  return { ...row, ...calculateOrderAmounts(row.arrivalQty, row.unitPrice, taxType, vatIncluded) };
+export function recalculateRow(
+  row: PurchaseArrivalRow,
+  taxType: PurchaseOrderTaxType,
+  vatIncluded: boolean,
+  amountRules?: PurchaseAmountRules,
+): PurchaseArrivalRow {
+  return { ...row, ...calculateOrderAmounts(row.arrivalQty, row.unitPrice, taxType, vatIncluded, null, amountRules) };
 }
 
 type ColumnOptions = {
@@ -50,6 +58,8 @@ type ColumnOptions = {
   taxType: PurchaseOrderTaxType;
   vatIncluded: boolean;
   warehouseOptions: PurchaseOrderSelectOption[];
+  /** 정책 금액 규칙. 정책을 읽기 전에는 없다. */
+  amountRules?: PurchaseAmountRules;
 };
 
 export function createPurchaseArrivalColumns({
@@ -57,13 +67,14 @@ export function createPurchaseArrivalColumns({
   taxType,
   vatIncluded,
   warehouseOptions,
+  amountRules,
 }: ColumnOptions): F1GridColumn<PurchaseArrivalRow>[] {
   const readOnly = { editable: false } as const;
   // 입고가 생긴 행은 가입고에서 수정할 수 없다(행 단위 잠금).
   const rowEditable = (row: PurchaseArrivalRow) => editable && !row.receiptNo && !row.inspectionNo;
   const patch = (row: PurchaseArrivalRow, changes: Partial<PurchaseArrivalRow>): Partial<PurchaseArrivalRow> => {
     const merged = { ...row, ...changes };
-    return { ...changes, ...calculateOrderAmounts(merged.arrivalQty, merged.unitPrice, taxType, vatIncluded) };
+    return { ...changes, ...calculateOrderAmounts(merged.arrivalQty, merged.unitPrice, taxType, vatIncluded, null, amountRules) };
   };
   return [
     { field: 'orderNo', headerName: '발주번호', type: 'text', width: 150, align: 'center', pinned: 'left', ...readOnly },
@@ -71,12 +82,12 @@ export function createPurchaseArrivalColumns({
     { field: 'materialName', headerName: '품목명', type: 'text', width: 170, ...readOnly },
     { field: 'materialSpec', headerName: '규격', type: 'text', width: 110, ...readOnly },
     { field: 'unit', headerName: '단위', type: 'text', width: 64, align: 'center', ...readOnly },
-    { field: 'orderQty', headerName: '발주수량', type: 'decimal', width: 96, align: 'right', ...readOnly },
-    { field: 'remainQty', headerName: '잔량', type: 'decimal', width: 90, align: 'right', ...readOnly },
+    { field: 'orderQty', headerName: '발주수량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'arrivalQty'), width: 96, align: 'right', ...readOnly },
+    { field: 'remainQty', headerName: '잔량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'arrivalQty'), width: 90, align: 'right', ...readOnly },
     {
       field: 'arrivalQty',
       headerName: '가입고수량',
-      type: 'decimal',
+      ...decimalColumnOptions(DECIMAL_COLUMNS, 'arrivalQty'),
       width: 104,
       align: 'right',
       editable: rowEditable,
@@ -89,7 +100,7 @@ export function createPurchaseArrivalColumns({
     {
       field: 'unitPrice',
       headerName: '가입고단가',
-      type: 'decimal',
+      ...decimalColumnOptions(DECIMAL_COLUMNS, 'unitPrice'),
       width: 110,
       align: 'right',
       editable: rowEditable,
@@ -101,23 +112,22 @@ export function createPurchaseArrivalColumns({
       },
       onValueChange: (row, value) => patch(row, { unitPrice: toNullableNumber(value) }),
     },
-    { field: 'supplyAmt', headerName: '공급가', type: 'decimal', decimalPlaces: 2, width: 120, align: 'right', ...readOnly },
+    { field: 'supplyAmt', headerName: '공급가', ...decimalColumnOptions(DECIMAL_COLUMNS, 'supplyAmt'), width: 120, align: 'right', ...readOnly },
     {
       field: 'vatAmt',
       headerName: '세액',
-      type: 'decimal',
-      decimalPlaces: 2,
+      ...decimalColumnOptions(DECIMAL_COLUMNS, 'vatAmt'),
       width: 110,
       align: 'right',
       editable: (row) => rowEditable(row) && isTaxable(taxType),
       min: 0,
       onValueChange: (row, value) => {
         const vatAmt = Math.max(0, toNullableNumber(value) ?? 0);
-        const amounts = calculateOrderAmounts(row.arrivalQty, row.unitPrice, taxType, vatIncluded, vatAmt);
+        const amounts = calculateOrderAmounts(row.arrivalQty, row.unitPrice, taxType, vatIncluded, vatAmt, amountRules);
         return { vatAmt: amounts.vatAmt, totalAmt: amounts.totalAmt };
       },
     },
-    { field: 'totalAmt', headerName: '합계', type: 'decimal', decimalPlaces: 2, width: 120, align: 'right', ...readOnly },
+    { field: 'totalAmt', headerName: '합계', ...decimalColumnOptions(DECIMAL_COLUMNS, 'totalAmt'), width: 120, align: 'right', ...readOnly },
     {
       field: 'warehouseId',
       headerName: '입고창고',

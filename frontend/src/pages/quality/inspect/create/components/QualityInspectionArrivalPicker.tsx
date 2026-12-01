@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SearchIcon from '@mui/icons-material/Search';
-import { Box, Button, TextField } from '@mui/material';
+import { Box, Button, TextField, Alert } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
-import { PageMessageArea } from '../../../../../shared/components/PageMessageArea';
 import { PickerDateRangeFields } from '../../../../../shared/components/PickerDateRangeFields';
 import { usePickerDateRange } from '../../../../../shared/hooks/usePickerDateRange';
 import { F1Grid, type F1GridColumn, type F1GridRef } from '../../../../../shared/components/f1-grid';
 import { searchInspectionCandidates } from '../services/qualityInspection.service';
 import type { QualityInspectionCandidate } from '../types/qualityInspection.types';
+import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+
+const DECIMAL_COLUMNS = getDecimalColumnContract('quality.inspection');
 
 const SEARCH_CONTROL_HEIGHT = 40;
 
@@ -77,9 +79,9 @@ export function QualityInspectionArrivalPicker({ open, onClose, onSelect, exclud
     { field: 'materialName', headerName: '품목명', width: 170 },
     { field: 'materialSpec', headerName: '규격', width: 110 },
     { field: 'unit', headerName: '단위', width: 64, align: 'center' },
-    { field: 'arrivalQty', headerName: '가입고량', type: 'decimal', width: 96, align: 'right' },
-    { field: 'inspectedQty', headerName: '기검사량', type: 'decimal', width: 96, align: 'right' },
-    { field: 'waitQty', headerName: '검사 대기량', type: 'decimal', width: 104, align: 'right' },
+    { field: 'arrivalQty', headerName: '가입고량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'inspectQty'), width: 96, align: 'right' },
+    { field: 'inspectedQty', headerName: '기검사량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'inspectQty'), width: 96, align: 'right' },
+    { field: 'waitQty', headerName: '검사 대기량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'inspectQty'), width: 104, align: 'right' },
   ], []);
 
   const confirmSelection = () => {
@@ -141,7 +143,7 @@ export function QualityInspectionArrivalPicker({ open, onClose, onSelect, exclud
             검색
           </Button>
         </Box>
-        <PageMessageArea message={error} />
+        {error ? <Alert severity="error">{error}</Alert> : null}
         <Box sx={{ flex: 1, minWidth: 0, minHeight: 240, overflow: 'hidden' }}>
           <F1Grid
             ref={gridRef}

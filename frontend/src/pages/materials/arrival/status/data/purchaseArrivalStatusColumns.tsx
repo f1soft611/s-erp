@@ -3,6 +3,9 @@ import type { F1GridColumn } from '../../../../../shared/components/f1-grid/type
 import { PURCHASE_ARRIVAL_STATUS_OPTIONS } from '../services/purchaseArrivalStatus.service';
 import type { PurchaseArrivalStatusRow } from '../types/purchaseArrivalStatus.types';
 import { F1GridHighlightText } from '../../../../../shared/components/f1-grid';
+import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+
+const DECIMAL_COLUMNS = getDecimalColumnContract('materials.arrival');
 
 export type PurchaseArrivalStatusColumnOptions = {
   onOpenArrival?: (row: PurchaseArrivalStatusRow) => void;
@@ -16,7 +19,7 @@ const quantityColumn = (
 ): F1GridColumn<PurchaseArrivalStatusRow> => ({
   field,
   headerName,
-  type: 'decimal',
+  ...decimalColumnOptions(DECIMAL_COLUMNS, String(field) === 'unitPrice' ? 'unitPrice' : 'arrivalQty'),
   width,
   align: 'right',
   editable: false,
@@ -31,8 +34,7 @@ const amountColumn = (
 ): F1GridColumn<PurchaseArrivalStatusRow> => ({
   field,
   headerName,
-  type: 'decimal',
-  decimalPlaces: 2,
+  ...decimalColumnOptions(DECIMAL_COLUMNS, String(field)),
   width,
   align: 'right',
   editable: false,
@@ -144,7 +146,7 @@ export function createPurchaseArrivalStatusColumns({
       mergeRows: true,
       search: { label: '상태', order: 6, span: 1, group: '선택', required: true, allowEmpty: false },
     },
-    { field: 'lineNo', headerName: '순번', type: 'number', decimalPlaces: 0, width: 50, align: 'center', editable: false, search: { hidden: true } },
+    { field: 'lineNo', headerName: '순번', type: 'number', width: 50, align: 'center', editable: false, search: { hidden: true } },
     {
       field: 'orderNo',
       headerName: '발주번호',

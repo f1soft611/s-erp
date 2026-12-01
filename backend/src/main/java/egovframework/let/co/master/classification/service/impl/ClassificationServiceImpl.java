@@ -61,6 +61,10 @@ public class ClassificationServiceImpl extends EgovAbstractServiceImpl implement
         validateScope(kind, tenantId);
         Map<String, Object> values = validatedValues(payload, actorId, false);
         ClassificationVO existing = requireFound(classificationDAO.selectForUpdate(kind, tenantId, id));
+        if (existing.getSystemCode() != null
+                && (!Objects.equals(existing.getName(), values.get("name")) || "N".equals(values.get("useAt")))) {
+            throw new IllegalArgumentException("시스템 분류는 이름을 바꾸거나 미사용으로 바꿀 수 없습니다.");
+        }
         if ("N".equals(values.get("useAt"))) {
             if (classificationDAO.countActiveChildren(kind, tenantId, id) > 0) {
                 throw new IllegalArgumentException("활성 하위 분류가 있는 분류는 비활성화할 수 없습니다.");

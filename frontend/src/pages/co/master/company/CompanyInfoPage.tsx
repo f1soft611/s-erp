@@ -42,8 +42,18 @@ const EMPTY_COMPANY_INFO: CompanyInfo = {
   stampImage: '',
 };
 
+/** 본사 거래처와 연동 중일 때의 입력 길이. 거래처 쪽 컬럼이 더 짧아 그 길이를 따른다. */
+const LINKED_MAX_LENGTH: Partial<Record<keyof CompanyInfo, number>> = {
+  businessType: 100,
+  businessCategory: 100,
+  postCode: 7,
+  address: 200,
+};
+
+type CompanyFieldKey = Exclude<keyof CompanyInfo, 'stampImage' | 'headquartersCustomerName'>;
+
 const COMPANY_FIELDS: Array<{
-  key: Exclude<keyof CompanyInfo, 'stampImage'>;
+  key: CompanyFieldKey;
   label: string;
   maxLength: number;
 }> = [
@@ -119,7 +129,7 @@ export function CompanyInfoPage({
     setError('');
     setSaving(true);
     try {
-      const { stampImage, ...fields } = company;
+      const { stampImage, headquartersCustomerName: _linked, ...fields } = company;
       const saved = await updateCompanyInfo({
         ...fields,
         companyName,
@@ -182,7 +192,8 @@ export function CompanyInfoPage({
     reader.readAsDataURL(file);
   };
 
-  const renderFields = (keys: Array<Exclude<keyof CompanyInfo, 'stampImage'>>) =>
+  const linkedCustomer = company.headquartersCustomerName;
+  const renderFields = (keys: CompanyFieldKey[]) =>
     COMPANY_FIELDS.filter(({ key }) => keys.includes(key)).map(({ key, label, maxLength }) => (
       <TextField
         key={key} label={label} value={company[key]} required={key === 'companyName'}
@@ -191,7 +202,7 @@ export function CompanyInfoPage({
         helperText={key === 'companyName' && nameError ? '회사명은 필수입니다.' : undefined}
         multiline={key === 'address'} minRows={key === 'address' ? 2 : undefined}
         fullWidth size="small"
-        slotProps={{ htmlInput: { maxLength, 'aria-label': label } }}
+        slotProps={{ htmlInput: { maxLength: linkedCustomer ? (LINKED_MAX_LENGTH[key] ?? maxLength) : maxLength, 'aria-label': label } }}
         sx={{ m: 0, ...(key === 'address' ? { gridColumn: '1 / -1' } : {}) }}
         onChange={(event) => {
           setCompany((current) => ({ ...current, [key]: event.target.value }));
@@ -254,6 +265,12 @@ export function CompanyInfoPage({
         >
           <Paper elevation={0} sx={sectionStyle}>
             {sectionTitle(<BusinessRoundedIcon />, '기본정보', '거래명세서에 표시되는 회사의 사업자 정보입니다.')}
+            {linkedCustomer && (
+              <Typography variant="body2" color="text.secondary" role="note" sx={{ mt: 1.5 }}>
+                본사 거래처 &quot;{linkedCustomer}&quot;와 연동 중입니다. 회사명·사업자등록번호·대표자명·업태·업종·우편번호·주소·전화번호·팩스번호는
+                저장하면 거래처 관리의 본사 거래처에도 반영됩니다.
+              </Typography>
+            )}
             <Box sx={fieldGrid}>{renderFields(['companyName', 'businessNo', 'presidentName', 'businessCategory', 'businessType'])}</Box>
           </Paper>
           <Paper elevation={0} sx={sectionStyle}>
