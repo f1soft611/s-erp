@@ -30,6 +30,7 @@ import {
   AccountManagementPage,
   RoleManagementPage,
   SystemPolicyPage,
+  HistoryPage,
   CommonCodeManagementPage,
   CustomerManagementPage,
   CompanyInfoPage,
@@ -474,6 +475,10 @@ function DashboardContentView({
 
   if (selectedModule.id === 'settings' && currentPageKey === 'policies') {
     return <SystemPolicyPage isPlatformAdmin={isPlatformAdmin} selectedMenuPermissions={selectedMenuPermissions} breadcrumbItems={breadcrumbItems} />;
+  }
+
+  if (selectedModule.id === 'settings' && currentPageKey === 'history') {
+    return <HistoryPage isPlatformAdmin={isPlatformAdmin} selectedMenuPermissions={selectedMenuPermissions} breadcrumbItems={breadcrumbItems} />;
   }
 
   if (selectedModule.id === 'settings' && currentPageKey === 'roles') {

@@ -49,6 +49,7 @@ export const ModuleManagementPage = lazyPage(() => import('../../settings/system
 export const AccountManagementPage = lazyPage(() => import('../../settings/system/accounts/AccountManagementPage'), 'AccountManagementPage');
 export const RoleManagementPage = lazyPage(() => import('../../settings/system/roles/RoleManagementPage'), 'RoleManagementPage');
 export const SystemPolicyPage = lazyPage(() => import('../../settings/system/policies/SystemPolicyPage'), 'SystemPolicyPage');
+export const HistoryPage = lazyPage(() => import('../../settings/system/history/HistoryPage'), 'HistoryPage');
 export const CommonCodeManagementPage = lazyPage(() => import('../../co/master/common-code/CommonCodeManagementPage'), 'CommonCodeManagementPage');
 export const CustomerManagementPage = lazyPage(() => import('../../co/master/customers/CustomerManagementPage'), 'CustomerManagementPage');
 export const CompanyInfoPage = lazyPage(() => import('../../co/master/company/CompanyInfoPage'), 'CompanyInfoPage');
