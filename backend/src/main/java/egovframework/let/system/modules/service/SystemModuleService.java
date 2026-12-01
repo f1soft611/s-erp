@@ -22,6 +22,15 @@ public interface SystemModuleService {
     List<SystemModuleVO> listModules(Long tenantId) throws Exception;
 
     /**
+     * 테넌트 기준 모듈 목록을 조회한다. excludePlatformOnly 가 true 이면 플랫폼 전용 모듈을 제외한다.
+     *
+     * @param tenantId
+     * @param excludePlatformOnly
+     * @exception Exception
+     */
+    List<SystemModuleVO> listModules(Long tenantId, boolean excludePlatformOnly) throws Exception;
+
+    /**
      * 모듈을 등록한다.
      *
      * @param tenantId

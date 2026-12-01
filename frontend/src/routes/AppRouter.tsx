@@ -23,6 +23,7 @@ const F1GridDocsPage = lazy(() =>
     default: module.F1GridDocsPage,
   })),
 );
+const SharedDocumentPage = lazy(() => import('../pages/share/SharedDocumentPage'));
 const NotFoundPage = lazy(() =>
   import('../pages/errors/NotFoundPage').then((module) => ({
     default: module.NotFoundPage,
@@ -104,6 +105,8 @@ function AppRouter() {
               </PublicRoute>
             }
           />
+          {/* 로그인 없이 링크+코드로 여는 공유 문서 */}
+          <Route path="/share/:token" element={<SharedDocumentPage />} />
           <Route path="/f1-grid-docs" element={<F1GridDocsPage />} />
           <Route
             path="/dashboard/profile"

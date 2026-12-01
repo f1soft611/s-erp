@@ -34,4 +34,11 @@ public class SystemPermissionVO implements Serializable {
 
     @Schema(description = "정렬 순서")
     private int sortOrder;
+
+    @Schema(description = "플랫폼 전용 여부(Y/N). 비플랫폼 사용자 응답에서는 Y 항목이 제외된다")
+    private String platformOnlyAt;
+
+    public SystemPermissionVO(Long permissionId, String permissionCode, String permissionName, int sortOrder) {
+        this(permissionId, permissionCode, permissionName, sortOrder, null);
+    }
 }

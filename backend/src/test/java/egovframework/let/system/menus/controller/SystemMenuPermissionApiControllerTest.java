@@ -125,7 +125,7 @@ class SystemMenuPermissionApiControllerTest {
         SystemMenuVO menu = new SystemMenuVO();
         menu.setMenuId(11L);
         menu.setPermissionCodes(Arrays.asList("READ", "EXCEL"));
-        when(systemMenuService.listMenus(eq(1L), eq(2L))).thenReturn(Collections.singletonList(menu));
+        when(systemMenuService.listMenus(eq(1L), eq(2L), eq(false))).thenReturn(Collections.singletonList(menu));
 
         mockMvc.perform(get("/api/v1/system/menus")
                 .param("moduleId", "2")
@@ -135,7 +135,7 @@ class SystemMenuPermissionApiControllerTest {
                 .andExpect(jsonPath("$.result.resultList[0].permissionCodes[0]").value("READ"))
                 .andExpect(jsonPath("$.result.resultList[0].permissionCodes[1]").value("EXCEL"));
 
-        verify(systemMenuService).listMenus(1L, 2L);
+        verify(systemMenuService).listMenus(1L, 2L, false);
     }
 
     private UsernamePasswordAuthenticationToken authenticationFor(String roleCode) {

@@ -121,7 +121,8 @@ class SalesDecimalPostgresIntegrationTest {
         SalesOrderCreateRequestVO payload = new ObjectMapper().findAndRegisterModules()
                 .readValue(json, SalesOrderCreateRequestVO.class);
         payload.setDecimalColumns(contract);
-        SalesOrderVO saved = new SalesOrderServiceImpl(dao, sequence, plans, policies)
+        SalesOrderVO saved = new SalesOrderServiceImpl(dao, sequence, plans, policies,
+                        org.mockito.Mockito.mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class))
                 .createOrder(71L, "test", payload);
         Map<String, Object> params = new HashMap<>();
         params.put("tenantId", 71L);
@@ -153,7 +154,8 @@ class SalesDecimalPostgresIntegrationTest {
                 + "\"unitPrice\":\"1234567890123.100001\",\"vatAmt\":\"0.000001\"}]}";
         SalesOrderCreateRequestVO payload = new ObjectMapper().findAndRegisterModules()
                 .readValue(json, SalesOrderCreateRequestVO.class);
-        SalesOrderVO saved = new SalesOrderServiceImpl(dao, sequence, plans, policies)
+        SalesOrderVO saved = new SalesOrderServiceImpl(dao, sequence, plans, policies,
+                        org.mockito.Mockito.mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class))
                 .createOrder(71L, "test", payload);
 
         Map<String, Object> params = new HashMap<>();
@@ -205,7 +207,8 @@ class SalesDecimalPostgresIntegrationTest {
                     + scenario[2] + "\",\"unitPrice\":\"" + scenario[3] + "\",\"vatAmt\":\"0\"}]}";
             SalesOrderCreateRequestVO payload = new ObjectMapper().findAndRegisterModules()
                     .readValue(json, SalesOrderCreateRequestVO.class);
-            SalesOrderVO saved = new SalesOrderServiceImpl(dao, sequence, plans, policies)
+            SalesOrderVO saved = new SalesOrderServiceImpl(dao, sequence, plans, policies,
+                        org.mockito.Mockito.mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class))
                     .createOrder(71L, "test", payload);
             Map<String, Object> params = new HashMap<>();
             params.put("tenantId", 71L);

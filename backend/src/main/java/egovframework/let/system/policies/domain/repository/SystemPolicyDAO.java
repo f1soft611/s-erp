@@ -22,8 +22,8 @@ public class SystemPolicyDAO extends EgovAbstractMapper {
 
     private static final String NS = "SystemPolicyDAO.";
 
-    public List<SystemPolicyVO> selectPolicyList(Long tenantId) throws Exception {
-        return selectList(NS + "selectPolicyList", tenantId);
+    public List<SystemPolicyVO> selectPolicyList(Map<String, Object> params) throws Exception {
+        return selectList(NS + "selectPolicyList", params);
     }
 
     public String selectPolicyValueByCode(Map<String, Object> params) throws Exception {

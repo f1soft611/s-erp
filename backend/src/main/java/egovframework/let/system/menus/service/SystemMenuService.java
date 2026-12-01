@@ -24,7 +24,7 @@ public interface SystemMenuService {
      * @param moduleId
      * @exception Exception
      */
-    List<SystemMenuVO> listMenus(Long tenantId, Long moduleId) throws Exception;
+    List<SystemMenuVO> listMenus(Long tenantId, Long moduleId, boolean excludePlatformOnly) throws Exception;
 
     /**
      * 선택 권한 기준으로 메뉴 목록과 기본 기능 권한을 조회한다.
@@ -34,7 +34,8 @@ public interface SystemMenuService {
      * @param roleId
      * @exception Exception
      */
-    List<SystemMenuVO> listMenus(Long tenantId, Long moduleId, Long roleId) throws Exception;
+    List<SystemMenuVO> listMenus(Long tenantId, Long moduleId, Long roleId, boolean excludePlatformOnly)
+            throws Exception;
 
     /**
      * 메뉴를 등록한다.
@@ -81,18 +82,19 @@ public interface SystemMenuService {
      * @param tenantId
      * @param roleId
      * @param payload
+     * @param platformAdmin 호출자가 플랫폼 관리자인지 여부. 아니면 플랫폼 전용 메뉴·권한 코드 부여는 403 이다.
      * @exception Exception
      */
     void replaceRoleMenuPermissions(Long tenantId, Long roleId,
-            List<SystemMenuPermissionEntry> payload) throws Exception;
+            List<SystemMenuPermissionEntry> payload, boolean platformAdmin) throws Exception;
 
     default void replaceRoleMenuPermissions(Long tenantId, Long roleId,
-            SystemMenuRolePermissionSaveRequestVO payload) throws Exception {
+            SystemMenuRolePermissionSaveRequestVO payload, boolean platformAdmin) throws Exception {
         if (payload == null) {
-            replaceRoleMenuPermissions(tenantId, roleId, java.util.Collections.emptyList());
+            replaceRoleMenuPermissions(tenantId, roleId, java.util.Collections.emptyList(), platformAdmin);
             return;
         }
-        replaceRoleMenuPermissions(tenantId, roleId, payload.getMenuPermissions());
+        replaceRoleMenuPermissions(tenantId, roleId, payload.getMenuPermissions(), platformAdmin);
     }
 
     /**

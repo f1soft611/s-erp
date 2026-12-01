@@ -12,7 +12,9 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { ChangeHistoryPanel } from '../../../../../shared/components/change-history/ChangeHistoryPanel';
+import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetailPanel';
 import { ProfileAvatar } from '../../../../../shared/components/ProfileAvatar';
 import { PageAreaOverlay } from '../../../../../shared/components/view-mode/PageAreaOverlay';
@@ -101,6 +103,7 @@ export function SalesOrderStatusDetailPanel({
   onView,
   onEdit,
 }: SalesOrderStatusDetailPanelProps) {
+  const [historyOpen, setHistoryOpen] = useState(false);
   const policy = usePolicyDecimalRule();
   const contract = getDecimalColumnContract('sales.order');
   const quantityRule = policy && resolveDecimalColumn(contract.orderQty, policy);
@@ -155,7 +158,12 @@ export function SalesOrderStatusDetailPanel({
                   label={getSalesOrderCodeLabel(orderStatusOptions, order.status)}
                 />
                 <Divider orientation="vertical" flexItem />
-                <SalesOrderActionsMenu canEdit={canEdit} onView={onView} onEdit={onEdit} />
+                <SalesOrderActionsMenu
+                  canEdit={canEdit}
+                  onView={onView}
+                  onEdit={onEdit}
+                  onHistory={() => setHistoryOpen(true)}
+                />
               </Stack>
             </Stack>
 
@@ -304,6 +312,17 @@ export function SalesOrderStatusDetailPanel({
           </Stack>
         ) : null}
       </PostDetailPanel>
+      {order ? (
+        <CommonDialog
+          open={historyOpen}
+          onClose={() => setHistoryOpen(false)}
+          title="변경 이력"
+          description={`수주번호: ${order.orderNo}`}
+          size="lg"
+        >
+          <ChangeHistoryPanel docType="SALES_ORDER" docId={order.salesOrderId} />
+        </CommonDialog>
+      ) : null}
     </PageAreaOverlay>
   );
 }

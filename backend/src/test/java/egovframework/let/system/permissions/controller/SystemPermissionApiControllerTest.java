@@ -50,7 +50,7 @@ class SystemPermissionApiControllerTest {
 
     @Test
         void listPermissionsReturnsCompleteActivePermissionObjectsInSortOrderForAdmin() throws Exception {
-        when(systemPermissionService.listActivePermissions()).thenReturn(Arrays.asList(
+        when(systemPermissionService.listActivePermissions(false)).thenReturn(Arrays.asList(
                 new SystemPermissionVO(1L, "READ", "조회", 10),
             new SystemPermissionVO(3L, "CREATE", "등록", 20),
             new SystemPermissionVO(5L, "EXCEL", "엑셀", 20)));
@@ -70,6 +70,31 @@ class SystemPermissionApiControllerTest {
             .andExpect(jsonPath("$.result.resultList[2].permissionCode").value("EXCEL"))
             .andExpect(jsonPath("$.result.resultList[2].permissionName").value("엑셀"))
             .andExpect(jsonPath("$.result.resultList[2].sortOrder").value(20));
+    }
+
+    @Test
+    void nonPlatformPermissionListExcludesPlatformOnlyCodes() throws Exception {
+        when(systemPermissionService.listActivePermissions(true)).thenReturn(Arrays.asList(
+                new SystemPermissionVO(1L, "READ", "조회", 10)));
+
+        mockMvc.perform(get("/api/v1/system/permissions").param("excludePlatformOnly", "false")
+                .principal(authenticationFor("TENANT_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.resultList.length()").value(1));
+        org.mockito.Mockito.verify(systemPermissionService).listActivePermissions(true);
+    }
+
+    @Test
+    void platformAdminPermissionListIncludesAll() throws Exception {
+        SystemPermissionVO secret = new SystemPermissionVO(9L, "SECRET", "비밀", 90);
+        secret.setPlatformOnlyAt("Y");
+        when(systemPermissionService.listActivePermissions(false)).thenReturn(Arrays.asList(secret));
+
+        mockMvc.perform(get("/api/v1/system/permissions").principal(adminAuthentication))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.resultList[0].permissionCode").value("SECRET"))
+                .andExpect(jsonPath("$.result.resultList[0].platformOnlyAt").value("Y"));
+        org.mockito.Mockito.verify(systemPermissionService).listActivePermissions(false);
     }
 
     @Test

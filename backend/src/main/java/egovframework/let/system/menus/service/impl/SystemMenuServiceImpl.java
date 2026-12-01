@@ -28,6 +28,7 @@ import egovframework.let.system.menus.domain.repository.SystemMenuDAO;
 import egovframework.let.system.menus.service.SystemMenuService;
 import egovframework.let.system.modules.domain.model.SystemModuleVO;
 import egovframework.let.system.modules.service.SystemModuleService;
+import egovframework.let.system.protection.PlatformAdminGuard;
 
 /**
  * 메뉴 관리를 위한 서비스 구현 클래스
@@ -38,9 +39,9 @@ import egovframework.let.system.modules.service.SystemModuleService;
 @Service("systemMenuService")
 public class SystemMenuServiceImpl extends EgovAbstractServiceImpl implements SystemMenuService {
 
-    private static final String PLATFORM_ADMIN = "PLATFORM_ADMIN";
     private static final String TENANT_ADMIN = "TENANT_ADMIN";
-    private static final String SYSTEM_POLICY_MENU_URL = "/settings/system/policies";
+    /** 플랫폼 관리자에게만 노출하는 메뉴 URL (정확히 일치하거나 하위 경로). */
+    private static final List<String> PLATFORM_ONLY_MENU_URLS = Collections.singletonList("/settings/system/modules");
 
     private final SystemMenuDAO systemMenuDAO;
     private final SystemModuleService systemModuleService;
@@ -51,20 +52,33 @@ public class SystemMenuServiceImpl extends EgovAbstractServiceImpl implements Sy
     }
 
     @Override
-    public List<SystemMenuVO> listMenus(Long tenantId, Long moduleId) throws Exception {
-        return listMenusInternal(tenantId, moduleId, null);
+    public List<SystemMenuVO> listMenus(Long tenantId, Long moduleId, boolean excludePlatformOnly) throws Exception {
+        return listMenusInternal(tenantId, moduleId, null, excludePlatformOnly);
     }
 
     @Override
-    public List<SystemMenuVO> listMenus(Long tenantId, Long moduleId, Long roleId) throws Exception {
-        return listMenusInternal(tenantId, moduleId, roleId);
+    public List<SystemMenuVO> listMenus(Long tenantId, Long moduleId, Long roleId, boolean excludePlatformOnly)
+            throws Exception {
+        return listMenusInternal(tenantId, moduleId, roleId, excludePlatformOnly);
     }
 
-    private List<SystemMenuVO> listMenusInternal(Long tenantId, Long moduleId, Long roleId) throws Exception {
+    private List<SystemMenuVO> listMenusInternal(Long tenantId, Long moduleId, Long roleId,
+            boolean excludePlatformOnly) throws Exception {
+        if (roleId != null && excludePlatformOnly) {
+            // 플랫폼 관리자가 아닌 호출자에게 PLATFORM_ADMIN 역할은 존재하지 않는 역할과 구분되지 않는다.
+            Map<String, Object> roleParams = new HashMap<>();
+            roleParams.put("tenantId", tenantId);
+            roleParams.put("roleId", roleId);
+            roleParams.put("protectedRoleCode", PlatformAdminGuard.PLATFORM_ADMIN_ROLE);
+            if (systemMenuDAO.countVisibleRole(roleParams) < 1) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "역할을 찾을 수 없습니다.");
+            }
+        }
         SystemMenuSearchConditionVO condition = new SystemMenuSearchConditionVO();
         condition.setTenantId(tenantId);
         condition.setModuleId(moduleId);
         condition.setRoleId(roleId);
+        condition.setExcludePlatformOnly(excludePlatformOnly);
         List<SystemMenuVO> menus = systemMenuDAO.selectMenuList(condition);
         Map<Long, List<String>> permissionCodesByMenuId = new HashMap<>();
         for (SystemMenuVO menu : menus) {
@@ -206,7 +220,8 @@ public class SystemMenuServiceImpl extends EgovAbstractServiceImpl implements Sy
 
     @Override
     @Transactional
-    public void replaceRoleMenuPermissions(Long tenantId, Long roleId, List<SystemMenuPermissionEntry> payload) throws Exception {
+    public void replaceRoleMenuPermissions(Long tenantId, Long roleId, List<SystemMenuPermissionEntry> payload,
+            boolean platformAdmin) throws Exception {
         if (roleId == null) {
             throw new IllegalArgumentException("역할은 필수입니다.");
         }
@@ -214,6 +229,8 @@ public class SystemMenuServiceImpl extends EgovAbstractServiceImpl implements Sy
             return;
         }
 
+        // 1차: 전체 검증(플랫폼 전용 보호 포함). 하나라도 거부되면 아무것도 저장하지 않는다.
+        Map<Long, List<String>> validated = new java.util.LinkedHashMap<>();
         for (SystemMenuPermissionEntry entry : payload) {
             if (entry == null) {
                 continue;
@@ -243,19 +260,38 @@ public class SystemMenuServiceImpl extends EgovAbstractServiceImpl implements Sy
 
             findByIdOrThrow(tenantId, targetMenuId);
             List<String> permissionCodes = normalizePermissionCodes(entry.getPermissionCodes());
+            if (!platformAdmin) {
+                requireNotPlatformOnly(tenantId, targetMenuId, permissionCodes);
+            }
             if (!permissionCodes.isEmpty()
                     && systemMenuDAO.countActivePermissionCodes(permissionCodes) != permissionCodes.size()) {
                 throw new IllegalArgumentException("유효하지 않은 권한 코드입니다.");
             }
+            validated.put(targetMenuId, permissionCodes);
+        }
 
-            systemMenuDAO.deleteRoleMenuPermissions(roleId, targetMenuId);
-            if (!permissionCodes.isEmpty()) {
-                systemMenuDAO.insertRoleMenuPermissions(roleId, targetMenuId, permissionCodes);
+        for (Map.Entry<Long, List<String>> grant : validated.entrySet()) {
+            // 비플랫폼 호출자는 화면에 보이지 않는 플랫폼 전용 코드 부여를 지우지 않는다.
+            systemMenuDAO.deleteRoleMenuPermissions(roleId, grant.getKey(), !platformAdmin);
+            if (!grant.getValue().isEmpty()) {
+                systemMenuDAO.insertRoleMenuPermissions(roleId, grant.getKey(), grant.getValue());
             }
         }
     }
 
-    private static boolean isSystemPolicyMenu(String menuUrl) {
+    /** 비플랫폼 호출자가 플랫폼 전용 모듈의 메뉴나 플랫폼 전용 권한 코드를 부여하려 하면 403. */
+    private void requireNotPlatformOnly(Long tenantId, Long menuId, List<String> permissionCodes) throws Exception {
+        Map<String, Object> params = new HashMap<>();
+        params.put("tenantId", tenantId);
+        params.put("menuId", menuId);
+        boolean platformOnly = systemMenuDAO.countPlatformOnlyMenu(params) > 0
+                || (!permissionCodes.isEmpty() && systemMenuDAO.countPlatformOnlyPermissionCodes(permissionCodes) > 0);
+        if (platformOnly) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "플랫폼 관리자 전용 항목입니다.");
+        }
+    }
+
+    private static boolean isPlatformOnlyMenu(String menuUrl) {
         if (menuUrl == null) {
             return false;
         }
@@ -263,21 +299,34 @@ public class SystemMenuServiceImpl extends EgovAbstractServiceImpl implements Sy
         while (normalized.length() > 1 && normalized.endsWith("/")) {
             normalized = normalized.substring(0, normalized.length() - 1);
         }
-        return SYSTEM_POLICY_MENU_URL.equals(normalized) || normalized.startsWith(SYSTEM_POLICY_MENU_URL + "/");
+        for (String url : PLATFORM_ONLY_MENU_URLS) {
+            if (url.equals(normalized) || normalized.startsWith(url + "/")) {
+                return true;
+            }
+        }
+        return false;
     }
+
     @Override
     public MyMenuResponseVO getMyMenuTree(Long tenantId, String userId, Long roleId, String roleCode) throws Exception {
+        final boolean platformAdmin = PlatformAdminGuard.isPlatformAdminRole(roleCode);
         List<SystemModuleVO> modules = systemModuleService.listModules(tenantId).stream()
                 .filter(module -> "Y".equalsIgnoreCase(module.getUseAt()))
+                // 플랫폼 전용 모듈은 플랫폼 관리자에게만 노출한다.
+                .filter(module -> platformAdmin || !"Y".equalsIgnoreCase(module.getPlatformOnlyAt()))
                 .collect(Collectors.toList());
         List<SystemMenuVO> menus = new ArrayList<>(systemMenuDAO.selectActiveMenusForTenant(tenantId));
         String deliveryPlanMode = systemMenuDAO.selectTenantDeliveryPlanMode(tenantId);
         if (!"AUTO".equals(deliveryPlanMode) && !"MANUAL".equals(deliveryPlanMode)) {
             throw new IllegalStateException("테넌트 출하계획 운영모드를 확인할 수 없습니다.");
         }
-        if (roleCode == null || !PLATFORM_ADMIN.equals(roleCode.trim())) {
-            // 시스템 정책 메뉴는 테넌트 관리자 일괄 권한/역할 매핑과 무관하게 PLATFORM_ADMIN 에게만 노출한다.
-            menus.removeIf(menu -> isSystemPolicyMenu(menu.getMenuUrl()));
+        if (!platformAdmin) {
+            // 모듈관리 메뉴는 권한/역할 매핑과 무관하게 PLATFORM_ADMIN 에게만 노출한다.
+            menus.removeIf(menu -> isPlatformOnlyMenu(menu.getMenuUrl()));
+            // 노출 제외된 모듈(플랫폼 전용 등)에 속한 메뉴도 함께 제외한다.
+            final Set<Long> visibleModuleIds = modules.stream()
+                    .map(SystemModuleVO::getModuleId).collect(Collectors.toSet());
+            menus.removeIf(menu -> menu.getModuleId() != null && !visibleModuleIds.contains(menu.getModuleId()));
         }
         List<Long> effectiveRoleIds = resolveEffectiveRoleIds(tenantId, userId, roleId);
         Map<Long, Set<String>> permissionCodesByMenuId = permissionCodesByMenuId(menus, tenantId, effectiveRoleIds);
@@ -431,12 +480,8 @@ public class SystemMenuServiceImpl extends EgovAbstractServiceImpl implements Sy
         if (menu == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "메뉴를 찾을 수 없습니다.");
         }
-        populatePermissionCodes(menu);
-        return menu;
-    }
-
-    private void populatePermissionCodes(SystemMenuVO menu) throws Exception {
         menu.setPermissionCodes(systemMenuDAO.selectMenuPermissionCodes(menu.getMenuId()));
+        return menu;
     }
 
     private void validateModuleOwnership(Long tenantId, Long moduleId) throws Exception {

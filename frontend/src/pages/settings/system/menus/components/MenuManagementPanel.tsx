@@ -37,6 +37,11 @@ type MenuManagementPanelProps = {
   selectedRoleId?: string;
   permissions: MenuPermissionDefinition[];
   canExportExcel?: boolean;
+  /**
+   * 비플랫폼 사용자는 메뉴 구조(생성·삭제·이름·경로·정렬·사용 여부 등)를 변경할 수 없다. 단, 역할을 선택한 상태에서는
+   * 역할별 메뉴 권한 체크박스만 편집·저장할 수 있다(저장은 PUT /roles/{id}/menu-permissions 만 사용).
+   */
+  readOnly?: boolean;
   menuGridLoading?: boolean;
   onRefresh?: (
     moduleId: number,
@@ -64,6 +69,7 @@ export const MenuManagementPanel = forwardRef<
     selectedModule,
     selectedRoleId,
     canExportExcel = false,
+    readOnly = false,
     menuGridLoading = false,
     onRefresh,
     onDirtyChange,
@@ -85,6 +91,10 @@ export const MenuManagementPanel = forwardRef<
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [treeKey, setTreeKey] = useState(0);
+  const roleSelected = Boolean(selectedRoleId && selectedRoleId.trim());
+  // 읽기 전용(비플랫폼)이어도 역할 선택 모드에서는 권한 체크박스만 편집할 수 있다.
+  const grantOnly = readOnly && roleSelected;
+  const structureLocked = readOnly;
 
   function notifyError(nextMessage: string) {
     if (onError) {
@@ -109,7 +119,8 @@ export const MenuManagementPanel = forwardRef<
       headerGroup: '기본기능',
       width: 100,
       type: 'checkbox' as const,
-      editable: (row: MenuManagementRow) => !saving && !row.hasChildren,
+      editable: (row: MenuManagementRow) =>
+        !saving && (!readOnly || grantOnly) && !row.hasChildren,
       getValue: (row: MenuManagementRow) =>
         hasPermissionGroup(row.permissionCodes, codes),
       onValueChange: (row: MenuManagementRow, checked: unknown) =>
@@ -140,7 +151,7 @@ export const MenuManagementPanel = forwardRef<
       row: MenuManagementRow;
       field: keyof MenuManagementRow;
     }) => {
-      if (saving) return false;
+      if (saving || structureLocked) return false;
       if (field === 'code') {
         return isNewMenuRow(row.id);
       }
@@ -222,6 +233,17 @@ export const MenuManagementPanel = forwardRef<
     ...permissionColumns,
   ];
 
+  const permissionFields = new Set<string>(
+    permissionColumns.map((column) => String(column.field)),
+  );
+  const gridColumns = readOnly
+    ? columns.map((column) =>
+        grantOnly && permissionFields.has(String(column.field))
+          ? column
+          : { ...column, editable: false },
+      )
+    : columns;
+
   function createMenuRow(): MenuManagementRow {
     const sequence = newMenuSequence;
     setNewMenuSequence((current) => current + 1);
@@ -245,7 +267,44 @@ export const MenuManagementPanel = forwardRef<
     };
   }
 
+  async function saveGrantsOnly() {
+    if (!selectedModule || !treeRef.current?.validate() || saving) return;
+    setSaving(true);
+    onSavingChange?.(true);
+    notifyError('');
+    try {
+      // 비플랫폼 사용자는 메뉴 구조를 보낼 수 없으므로 권한 체크박스가 바뀐 리프 메뉴만 역할 권한으로 저장한다.
+      const currentChanges = treeRef.current.getChanges();
+      const targets = currentChanges.updatedRows.filter((row) => !row.hasChildren);
+      if (targets.length > 0) {
+        await saveRoleMenuPermissions(
+          selectedRoleId as string,
+          targets.map((row) => ({
+            menuId: row.id,
+            permissionCodes: row.permissionCodes ?? [],
+          })),
+        );
+      }
+      const refreshed = await onRefresh?.(selectedModule.moduleId, true);
+      if (refreshed === false) return;
+      setChanges({ insertedRows: [], updatedRows: [], deletedRows: [] });
+      setTreeKey((current) => current + 1);
+      notifySaveSuccess('메뉴 변경사항을 저장했습니다.');
+    } catch (error) {
+      notifyError(
+        error instanceof Error ? error.message : '메뉴 저장에 실패했습니다.',
+      );
+    } finally {
+      setSaving(false);
+      onSavingChange?.(false);
+    }
+  }
+
   async function handleSave() {
+    if (readOnly) {
+      if (grantOnly) await saveGrantsOnly();
+      return;
+    }
     if (!selectedModule || !treeRef.current?.validate() || saving) return;
     setSaving(true);
     onSavingChange?.(true);
@@ -318,7 +377,7 @@ export const MenuManagementPanel = forwardRef<
   useImperativeHandle(ref, () => ({
     saveCurrentChanges: handleSave,
     deleteSelectedRows: () => {
-      if (!saving) treeRef.current?.deleteSelectedRows();
+      if (!saving && !readOnly) treeRef.current?.deleteSelectedRows();
     },
     exportCurrentRows: () => {
       const rows = treeRef.current?.getActiveRows() ?? [];
@@ -421,13 +480,13 @@ export const MenuManagementPanel = forwardRef<
               overflow: 'hidden',
             }}
             onContextMenuCapture={(event) => {
-              if (saving) {
+              if (saving || structureLocked) {
                 event.preventDefault();
                 event.stopPropagation();
               }
             }}
             onKeyDownCapture={(event) => {
-              if (saving && event.key === 'Delete') {
+              if ((saving || structureLocked) && event.key === 'Delete') {
                 event.preventDefault();
                 event.stopPropagation();
               }
@@ -437,7 +496,7 @@ export const MenuManagementPanel = forwardRef<
               key={treeKey}
               ref={treeRef}
               rows={menus}
-              columns={columns}
+              columns={gridColumns}
               rowKey="id"
               parentKey="parentMenuId"
               treeColumn="name"
@@ -447,18 +506,21 @@ export const MenuManagementPanel = forwardRef<
               treeCheckbox
               height={'100%'}
               getRowOrder={(row) => row.order}
-              rowFormPlugin={{}}
+              rowFormPlugin={structureLocked ? undefined : {}}
               columnLine={true}
               ariaLabel="F1-TREE 메뉴 관리"
               canExportExcel={canExportExcel}
               excelFileName={`${selectedModule?.moduleName ?? 'menu'}-export`}
-              createRow={saving ? undefined : createMenuRow}
-              allowAddRowInContextMenu={!saving}
-              allowDeleteRowInContextMenu={!saving}
+              createRow={saving || readOnly ? undefined : createMenuRow}
+              allowAddRowInContextMenu={!saving && !readOnly}
+              allowDeleteRowInContextMenu={!saving && !readOnly}
               editorPlugins={[menuEditorPlugin]}
               loading={menuGridLoading}
               beforeEdit={({ row, field }) => {
                 if (saving) return false;
+                if (readOnly) {
+                  return grantOnly && permissionFields.has(String(field));
+                }
                 if (field === 'code' && !isNewMenuRow(row.id)) {
                   return false;
                 }

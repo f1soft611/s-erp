@@ -79,6 +79,7 @@ describe('data-backed page initial failures', () => {
           content={{ title: 'Synthetic page', description: 'Header stays visible', cards: [], items: [] }}
           selectedMenuPermissions={{ read: true, create: true, update: true, delete: true }}
           isTenantAdmin
+          isPlatformAdmin={id === 'settings' && currentPageKey === 'modules'}
         />
       </NotificationProvider>
     );
@@ -93,6 +94,21 @@ describe('data-backed page initial failures', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByTestId('notice-feed-skeleton')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: /다시 불러오기/ })).toBeEnabled());
+  });
+
+  it('shows the platform-admin notice for the modules page without fetching for a non-platform user', async () => {
+    render(<NotificationProvider>
+      <DashboardContent
+        selectedModule={{ id: 'settings', name: 'Synthetic ERP', icon: null, menus: [], tree: [] }}
+        currentPageKey="modules" currentMenuName="Synthetic page"
+        breadcrumbItems={['Synthetic ERP', 'Synthetic page']}
+        content={{ title: 'Synthetic page', description: 'Header stays visible', cards: [], items: [] }}
+        selectedMenuPermissions={{ read: true, create: true, update: true, delete: true }}
+        isTenantAdmin
+      />
+    </NotificationProvider>);
+    expect(await screen.findByText('플랫폼 관리자만 사용할 수 있습니다.')).toBeInTheDocument();
+    expect(api.apiGet).not.toHaveBeenCalled();
   });
 
   it('uses the same initial failure state in the warehouse page', async () => {

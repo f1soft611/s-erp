@@ -97,13 +97,13 @@ export async function updateAccountRoles(loginId: number, roleIds: number[]): Pr
   return itemFromResponse(result.item);
 }
 
-/** 역할 변경 팝업의 선택지: 사용 중인 역할 목록. */
+/** 역할 변경 팝업의 선택지: 사용 중인 역할 목록. 보호 역할(PLATFORM_ADMIN)은 API로 부여할 수 없으므로 제외한다. */
 export async function fetchRoleOptions(): Promise<RoleOption[]> {
   const result = await apiGet<{ resultList?: unknown }>('/api/v1/system/roles');
   if (!Array.isArray(result.resultList) || !result.resultList.every(isApiRow)) {
     throw new Error('역할 목록 응답을 확인할 수 없습니다.');
   }
   return result.resultList
-    .filter((role) => role.useAt === 'Y')
+    .filter((role) => role.useAt === 'Y' && role.protectedRole !== true)
     .map((role) => ({ roleId: requiredId(role.roleId, '역할 ID'), roleCode: text(role.roleCode), roleNm: text(role.roleNm) }));
 }

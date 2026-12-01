@@ -1,10 +1,12 @@
 export class ApiResponseError extends Error {
   readonly status: number;
+  readonly code?: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.name = 'ApiResponseError';
     this.status = status;
+    this.code = code;
   }
 }
 

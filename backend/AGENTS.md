@@ -68,6 +68,21 @@ src/test/java/egovframework/let/sales/shipment/
 - Mapper 이동은 읽기 전용 DB MCP 사전 확인과 기존 SQL 계약 유지 검증을 포함합니다. 스키마가 바뀌지 않으면 위치 이동만을 위한 SQL 마이그레이션은 만들지 않습니다.
 - 패키지/Mapper 이동 후 이전 빌드 산출물이 중복 로드되지 않도록 Maven의 정상 clean 절차로 재빌드하고, 관련 Controller/Service/Mapper 테스트와 Java 8 API 호환 컴파일을 확인합니다.
 
+## 업무 변경 이력 기록 규칙 (공통 서비스)
+
+업무 문서(수주, 구매 등)의 등록·변경·삭제 이력은 업무별 테이블을 만들지 않고 공통 서비스 `SystemChangeHistoryService`(`egovframework.let.system.history.change.service`)로 `tb_system_change_history`에 기록합니다. 상세 계약과 예시는 [업무 변경 이력 상세사양서 §6](../docs/spec/20261201/20261201_003_업무변경이력_상세사양서.md)을 따릅니다.
+
+1. `ChangeDoc` enum에 문서 종류를 등록합니다(`SALES_ORDER("SALES", "수주", "/sales/order/status")`처럼 모듈, 표시명, 문서별 이력 조회에 필요한 메뉴 READ 경로). 등록되지 않은 종류는 기록되지 않습니다. 프론트 `shared/components/change-history/changeFieldLabels.ts`에 화면 컬럼명 등록부(ID류는 숨김)와 이력관리 탭 선택지(`CHANGE_DOC_OPTIONS`)도 함께 추가해야 사용자가 컬럼명으로 이력을 봅니다.
+2. 서비스 구현체의 저장 메서드(`@Transactional`) 안에서 `recordCreate` / `recordUpdate` / `recordDelete`를 호출합니다. 컨트롤러·DAO에서 호출하지 않습니다.
+3. 업무 쓰기가 모두 성공한 **뒤** 메서드 마지막 부분에서 호출하고, `before`는 수정·삭제 **전에** 조회해 둔 객체를 씁니다. 헤더와 상세(`details`)를 한 객체로 넘기며 JSON을 직접 만들지 않습니다.
+   등록 직후 조회한 값이 필요하면 `recordCreateWithSnapshot`에 조회 콜백을 전달합니다. 조회와 기록 실패는 이력 savepoint에서 격리됩니다.
+4. 화면 표시 전용 필드(프로필 이미지, 작성자 여부 등)는 VO 필드에 `@HistoryIgnore`를 붙입니다. `password`·`token`·`secret` 등 이름의 필드는 서비스가 자동으로 제외합니다.
+5. 호출을 `try/catch`로 감싸거나 반환값을 확인하지 않습니다. 서비스는 savepoint(NESTED)로 기록하고 어떤 예외도 던지지 않아, 기록 실패(ERROR 로그)가 업무 저장을 막지 않으며 업무가 롤백되면 이력도 함께 롤백됩니다.
+6. 변경 내용이 없는 UPDATE(감사 필드 `createdAt/By`, `updatedAt/By` 제외)는 자동으로 기록하지 않습니다.
+7. 새 업무에는 (가) 저장 시 기록 메서드가 올바른 인자로 호출되는지, (나) 저장이 실패하면 기록하지 않는지 테스트를 둡니다(참고: `SalesOrderServiceHistoryTest`).
+8. 금지: 업무별 이력 테이블 생성, `doc_type` 문자열 직접 지정, 기록 실패를 업무 예외로 전환.
+9. 업무 화면 연결은 상세 "더보기"의 "이력보기"에서 공통 `ChangeHistoryPanel`에 `docType`, `docId`를 넘깁니다(프론트 `shared/components/change-history`). 별도 조회 API는 만들지 않습니다.
+
 ## DB 변경 규칙
 
 백엔드 작업에서 다음이 필요한 경우 반드시 스크립트를 생성합니다.

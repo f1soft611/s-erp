@@ -14,6 +14,7 @@ interface SystemRoleVO {
   roleDc: string;
   useAt: string;
   isSystemRole: string;
+  protectedRole?: boolean;
   userCount?: number | string | null;
 }
 
@@ -52,6 +53,7 @@ const toRow = (role: SystemRoleVO): RoleManagementRow => ({
       ? role.userCount
       : Number(String(role.userCount ?? '0').replace(/[^0-9-]/g, '') || 0),
   active: role.useAt === 'Y',
+  protectedRole: role.protectedRole === true,
   permissions: {
     read: true,
     create: role.useAt === 'Y',

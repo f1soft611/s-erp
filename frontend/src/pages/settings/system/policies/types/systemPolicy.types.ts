@@ -18,6 +18,8 @@ export type PolicyPayload = {
   minValue: number | null;
   maxValue: number | null;
   unit: string;
+  /** 플랫폼 관리자 응답·요청에서만 사용한다. 비플랫폼 응답에는 없다. */
+  platformOnlyAt?: 'Y' | 'N';
 };
 export type SystemPolicy = PolicyPayload & {
   policyId: number;
@@ -40,7 +42,7 @@ export const POLICY_TYPES: Record<PolicyValueType, string> = {
 export function newPolicy(): PolicyPayload {
   return {
     policyCode: '', policyName: '', category: '공통', description: '',
-    valueType: 'BOOLEAN', value: false, options: [], minValue: null, maxValue: null, unit: '',
+    valueType: 'BOOLEAN', value: false, options: [], minValue: null, maxValue: null, unit: '', platformOnlyAt: 'N',
   };
 }
 export function initialPolicyValue(type: PolicyValueType): PolicyValue {

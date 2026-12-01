@@ -44,6 +44,9 @@ public class SystemRoleVO implements Serializable {
     @Schema(description = "역할에 연결된 사용자 수")
     private Integer userCount;
 
+    @Schema(description = "보호 역할(PLATFORM_ADMIN) 여부. true이면 읽기 전용")
+    private Boolean protectedRole = Boolean.FALSE;
+
     @Schema(description = "등록일시")
     private Date createdAt;
 

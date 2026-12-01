@@ -94,16 +94,24 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
     }
 
     @Override
-    public List<SystemPolicyVO> listPolicies(Long tenantId) throws Exception {
+    public List<SystemPolicyVO> listPolicies(Long tenantId, boolean platformAdmin) throws Exception {
         ensureAccountSecurityPolicies(tenantId);
-        List<SystemPolicyVO> policies = systemPolicyDAO.selectPolicyList(tenantId);
+        Map<String, Object> params = new HashMap<String, Object>();
+        params.put("tenantId", tenantId);
+        params.put("excludePlatformOnly", !platformAdmin);
+        List<SystemPolicyVO> policies = systemPolicyDAO.selectPolicyList(params);
         if (policies == null) {
             return Collections.emptyList();
         }
+        List<SystemPolicyVO> visible = new ArrayList<SystemPolicyVO>();
         for (SystemPolicyVO policy : policies) {
+            if (!platformAdmin && isPlatformOnly(policy)) {
+                continue;
+            }
             hydrate(policy);
+            visible.add(withVisibility(policy, platformAdmin));
         }
-        return policies;
+        return visible;
     }
 
     @Override
@@ -200,6 +208,7 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
         params.put("minValue", min);
         params.put("maxValue", max);
         params.put("unit", unit);
+        params.put("platformOnlyAt", "N");
         params.put("actorId", null);
         Long policyId;
         try {
@@ -291,6 +300,8 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
             throw badRequest("지원하지 않는 값 유형입니다.");
         }
         Definition definition = normalizeDefinition(tenantId, type, code, request);
+        definition.platformOnlyAt = StringUtils.hasText(request.getPlatformOnlyAt())
+                ? requireYesNo(request.getPlatformOnlyAt()) : "N";
 
         Map<String, Object> codeParams = new HashMap<String, Object>();
         codeParams.put("tenantId", tenantId);
@@ -312,20 +323,25 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
 
         SystemPolicyVO snapshot = definition.toPolicy(policyId, code, type, 1, false);
         insertHistory(tenantId, actorId, policyId, code, "CREATE", null, definition.valueJson, null, snapshot);
-        return reloadOrDefault(tenantId, policyId, snapshot);
+        return reloadOrDefault(tenantId, policyId, snapshot, true);
     }
 
     @Override
     @Transactional
-    public SystemPolicyVO updatePolicy(Long tenantId, Long actorId, Long policyId, SystemPolicySaveRequestVO request)
-            throws Exception {
+    public SystemPolicyVO updatePolicy(Long tenantId, Long actorId, Long policyId, SystemPolicySaveRequestVO request,
+            boolean platformAdmin) throws Exception {
         requireRequest(request);
         if (request.getVersion() == null) {
             throw badRequest("수정 기준 버전이 필요합니다.");
         }
-        SystemPolicyVO current = lockPolicy(tenantId, policyId);
+        SystemPolicyVO current = lockPolicy(tenantId, policyId, platformAdmin);
         if (!request.getVersion().equals(current.getVersion())) {
             throw conflict("다른 사용자가 먼저 정책을 변경했습니다. 다시 조회해 주세요.");
+        }
+        String platformOnlyAt = platformAdmin ? resolvePlatformOnlyAt(request, current) : current.getPlatformOnlyAt();
+        if (!platformAdmin) {
+            requireValueOnlyChange(request, current);
+            fillDefinitionFromCurrent(request, current);
         }
         if (StringUtils.hasText(request.getPolicyCode()) && !trim(request.getPolicyCode()).equals(current.getPolicyCode())) {
             throw badRequest("정책 코드는 변경할 수 없습니다.");
@@ -364,6 +380,7 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
             definition = normalizeDefinition(tenantId, current.getValueType(), current.getPolicyCode(), request);
         }
 
+        definition.platformOnlyAt = platformOnlyAt;
         Map<String, Object> params = definition.toParams(tenantId, actorId);
         params.put("policyId", current.getPolicyId());
         params.put("version", current.getVersion());
@@ -375,7 +392,7 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
                 current.getValueType(), current.getVersion() + 1, current.isSystemPolicy());
         insertHistory(tenantId, actorId, current.getPolicyId(), current.getPolicyCode(), "UPDATE",
                 beforeValueJson, definition.valueJson, current, snapshot);
-        return reloadOrDefault(tenantId, current.getPolicyId(), snapshot);
+        return withVisibility(reloadOrDefault(tenantId, current.getPolicyId(), snapshot, platformAdmin), platformAdmin);
     }
 
     @Override
@@ -384,7 +401,7 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
         if (version == null) {
             throw badRequest("삭제 기준 버전이 필요합니다.");
         }
-        SystemPolicyVO current = lockPolicy(tenantId, policyId);
+        SystemPolicyVO current = lockPolicy(tenantId, policyId, true);
         if (current.isSystemPolicy()) {
             throw badRequest("시스템 기본 정책은 삭제할 수 없습니다.");
         }
@@ -401,11 +418,11 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
     }
 
     @Override
-    public List<SystemPolicyHistoryVO> listHistory(Long tenantId, Long policyId) throws Exception {
+    public List<SystemPolicyHistoryVO> listHistory(Long tenantId, Long policyId, boolean platformAdmin) throws Exception {
         if (policyId == null) {
             throw badRequest("정책 ID가 필요합니다.");
         }
-        List<SystemPolicyHistoryVO> histories = systemPolicyDAO.selectPolicyHistoryList(idParams(tenantId, policyId));
+        List<SystemPolicyHistoryVO> histories = systemPolicyDAO.selectPolicyHistoryList(idParams(tenantId, policyId, !platformAdmin));
         if (histories == null) {
             return Collections.emptyList();
         }
@@ -429,20 +446,121 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
         return users == null ? Collections.<SystemPolicyUserVO>emptyList() : users;
     }
 
-    private SystemPolicyVO lockPolicy(Long tenantId, Long policyId) throws Exception {
+    private static boolean isPlatformOnly(SystemPolicyVO policy) {
+        return policy != null && "Y".equals(policy.getPlatformOnlyAt());
+    }
+
+    /** 비플랫폼 응답에는 플랫폼 전용 구분 값을 담지 않는다. */
+    private static SystemPolicyVO withVisibility(SystemPolicyVO policy, boolean platformAdmin) {
+        if (policy != null && !platformAdmin) {
+            policy.setPlatformOnlyAt(null);
+        }
+        return policy;
+    }
+
+    private static String requireYesNo(String value) {
+        String trimmed = trim(value);
+        if (!"Y".equals(trimmed) && !"N".equals(trimmed)) {
+            throw badRequest("플랫폼 전용 여부는 Y 또는 N이어야 합니다.");
+        }
+        return trimmed;
+    }
+
+    /** 플랫폼 관리자 수정에서 요청에 값이 없으면 기존 값을 유지한다(N 으로 되돌리지 않는다). */
+    private static String resolvePlatformOnlyAt(SystemPolicySaveRequestVO request, SystemPolicyVO current) {
+        if (StringUtils.hasText(request.getPlatformOnlyAt())) {
+            String requested = requireYesNo(request.getPlatformOnlyAt());
+            if (current.isSystemPolicy() && "Y".equals(requested)) {
+                throw badRequest("시스템 기본 정책은 플랫폼 전용으로 지정할 수 없습니다.");
+            }
+            return requested;
+        }
+        return current.getPlatformOnlyAt() == null ? "N" : current.getPlatformOnlyAt();
+    }
+
+    /** 비플랫폼 요청은 값(value)·version 만 바꿀 수 있다. 정의 필드가 현재 값과 다르면 403. */
+    private void requireValueOnlyChange(SystemPolicySaveRequestVO request, SystemPolicyVO current) {
+        boolean changed = differs(request.getPolicyName(), current.getPolicyName())
+                || differs(request.getCategory(), current.getCategory())
+                || differs(request.getDescription(), current.getDescription())
+                || differs(request.getUnit(), current.getUnit())
+                || differs(request.getMinValue(), current.getMinValue())
+                || differs(request.getMaxValue(), current.getMaxValue())
+                || (request.getOptions() != null && !sameRawOptions(request.getOptions(), current.getOptions()))
+                || (StringUtils.hasText(request.getPlatformOnlyAt())
+                        && !trim(request.getPlatformOnlyAt()).equals(current.getPlatformOnlyAt() == null ? "N" : current.getPlatformOnlyAt()));
+        if (changed) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "플랫폼 관리자 전용 항목입니다.");
+        }
+    }
+
+    private static boolean differs(String requested, String stored) {
+        return requested != null && !trim(requested).equals(trim(stored));
+    }
+
+    private static boolean differs(BigDecimal requested, BigDecimal stored) {
+        return requested != null && (stored == null || requested.compareTo(stored) != 0);
+    }
+
+    private static boolean sameRawOptions(List<SystemPolicyOptionVO> requested, List<SystemPolicyOptionVO> stored) {
+        int storedSize = stored == null ? 0 : stored.size();
+        if (requested.size() != storedSize) {
+            return false;
+        }
+        for (int i = 0; i < storedSize; i++) {
+            SystemPolicyOptionVO left = requested.get(i);
+            SystemPolicyOptionVO right = stored.get(i);
+            if (left == null || !trim(left.getValue()).equals(trim(right.getValue()))
+                    || !trim(left.getLabel()).equals(trim(right.getLabel()))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** 비플랫폼 값 수정 요청에서 생략된 정의 필드를 현재 저장값으로 채워 기존 검증 경로를 그대로 쓴다. */
+    private static void fillDefinitionFromCurrent(SystemPolicySaveRequestVO request, SystemPolicyVO current) {
+        if (current.isSystemPolicy()) {
+            return;
+        }
+        if (request.getPolicyName() == null) {
+            request.setPolicyName(current.getPolicyName());
+        }
+        if (request.getCategory() == null) {
+            request.setCategory(current.getCategory());
+        }
+        if (request.getDescription() == null) {
+            request.setDescription(current.getDescription());
+        }
+        if (request.getOptions() == null) {
+            request.setOptions(current.getOptions());
+        }
+        if (request.getMinValue() == null) {
+            request.setMinValue(current.getMinValue());
+        }
+        if (request.getMaxValue() == null) {
+            request.setMaxValue(current.getMaxValue());
+        }
+        if (request.getUnit() == null) {
+            request.setUnit(current.getUnit());
+        }
+    }
+
+    private SystemPolicyVO lockPolicy(Long tenantId, Long policyId, boolean platformAdmin) throws Exception {
         if (policyId == null) {
             throw badRequest("정책 ID가 필요합니다.");
         }
-        SystemPolicyVO current = systemPolicyDAO.selectPolicyByIdForUpdate(idParams(tenantId, policyId));
-        if (current == null) {
+        SystemPolicyVO current = systemPolicyDAO.selectPolicyByIdForUpdate(idParams(tenantId, policyId, !platformAdmin));
+        if (current == null || (!platformAdmin && isPlatformOnly(current))) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "정책을 찾을 수 없습니다.");
         }
         hydrate(current);
         return current;
     }
 
-    private SystemPolicyVO reloadOrDefault(Long tenantId, Long policyId, SystemPolicyVO fallback) throws Exception {
-        SystemPolicyVO saved = systemPolicyDAO.selectPolicyById(idParams(tenantId, policyId));
+    private SystemPolicyVO reloadOrDefault(Long tenantId, Long policyId, SystemPolicyVO fallback, boolean platformAdmin)
+            throws Exception {
+        SystemPolicyVO saved = systemPolicyDAO.selectPolicyById(idParams(tenantId, policyId, !platformAdmin));
         if (saved == null) {
             return fallback;
         }
@@ -747,9 +865,14 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
     }
 
     private static Map<String, Object> idParams(Long tenantId, Long policyId) {
+        return idParams(tenantId, policyId, false);
+    }
+
+    private static Map<String, Object> idParams(Long tenantId, Long policyId, boolean excludePlatformOnly) {
         Map<String, Object> params = new HashMap<String, Object>();
         params.put("tenantId", tenantId);
         params.put("policyId", policyId);
+        params.put("excludePlatformOnly", excludePlatformOnly);
         return params;
     }
 
@@ -793,6 +916,7 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
         private BigDecimal minValue;
         private BigDecimal maxValue;
         private String unit;
+        private String platformOnlyAt;
 
         private Map<String, Object> toParams(Long tenantId, Long actorId) {
             Map<String, Object> params = new HashMap<String, Object>();
@@ -806,6 +930,7 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
             params.put("minValue", minValue);
             params.put("maxValue", maxValue);
             params.put("unit", unit);
+            params.put("platformOnlyAt", platformOnlyAt == null ? "N" : platformOnlyAt);
             return params;
         }
 
@@ -824,6 +949,7 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
             policy.setUnit(unit);
             policy.setVersion(version);
             policy.setSystemPolicy(systemPolicy);
+            policy.setPlatformOnlyAt(platformOnlyAt == null ? "N" : platformOnlyAt);
             return policy;
         }
     }

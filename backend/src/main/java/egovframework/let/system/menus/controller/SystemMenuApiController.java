@@ -15,17 +15,16 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import egovframework.com.cmm.LoginVO;
 import egovframework.com.cmm.ResponseCode;
 import egovframework.com.cmm.service.ResultVO;
-import egovframework.com.cmm.util.EgovAccessControlHelper;
 import egovframework.com.cmm.util.ResultVoHelper;
 import egovframework.let.system.menus.domain.model.SystemMenuPermissionSaveRequestVO;
 import egovframework.let.system.menus.domain.model.SystemMenuSaveRequestVO;
 import egovframework.let.system.menus.domain.model.SystemMenuVO;
 import egovframework.let.system.menus.service.SystemMenuService;
+import egovframework.let.system.protection.PlatformAdminGuard;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -61,10 +60,13 @@ public class SystemMenuApiController {
             @RequestParam(required = false) Long roleId,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         Map<String, Object> resultMap = new HashMap<>();
+        // 플랫폼 전용 항목 제외 여부는 요청 파라미터가 아닌 인증 사용자로만 결정한다.
+        boolean excludePlatformOnly = !PlatformAdminGuard.isPlatformAdmin(user);
         if (roleId == null) {
-            resultMap.put("resultList", systemMenuService.listMenus(user.getTenantId(), moduleId));
+            resultMap.put("resultList", systemMenuService.listMenus(user.getTenantId(), moduleId, excludePlatformOnly));
         } else {
-            resultMap.put("resultList", systemMenuService.listMenus(user.getTenantId(), moduleId, roleId));
+            resultMap.put("resultList",
+                    systemMenuService.listMenus(user.getTenantId(), moduleId, roleId, excludePlatformOnly));
         }
         return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
     }
@@ -80,7 +82,7 @@ public class SystemMenuApiController {
     public ResponseEntity<ResultVO> createMenu(
             @RequestBody SystemMenuSaveRequestVO payload,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        PlatformAdminGuard.requirePlatformAdmin(user);
         try {
             SystemMenuVO menu = systemMenuService.createMenu(user.getTenantId(), payload);
             Map<String, Object> resultMap = new HashMap<>();
@@ -108,7 +110,7 @@ public class SystemMenuApiController {
             @PathVariable Long id,
             @RequestBody SystemMenuSaveRequestVO payload,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        PlatformAdminGuard.requirePlatformAdmin(user);
         try {
             SystemMenuVO menu = systemMenuService.updateMenu(user.getTenantId(), id, payload);
             Map<String, Object> resultMap = new HashMap<>();
@@ -135,7 +137,7 @@ public class SystemMenuApiController {
             @PathVariable Long id,
             @RequestBody SystemMenuPermissionSaveRequestVO payload,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        PlatformAdminGuard.requirePlatformAdmin(user);
         try {
             SystemMenuVO menu = systemMenuService.replaceMenuPermissions(user.getTenantId(), id, payload);
             Map<String, Object> resultMap = new HashMap<>();
@@ -159,7 +161,7 @@ public class SystemMenuApiController {
     public ResultVO deleteMenu(
             @PathVariable Long id,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        PlatformAdminGuard.requirePlatformAdmin(user);
         try {
             systemMenuService.deleteMenu(user.getTenantId(), id);
             Map<String, Object> resultMap = new HashMap<>();
@@ -169,12 +171,6 @@ public class SystemMenuApiController {
             Map<String, Object> errorMap = new HashMap<>();
             errorMap.put("message", ex.getMessage());
             return resultVoHelper.buildFromMap(errorMap, ResponseCode.INPUT_CHECK_ERROR);
-        }
-    }
-
-    private void requireAdmin(LoginVO user) {
-        if (!EgovAccessControlHelper.isTenantAdmin(user)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ResponseCode.AUTH_ERROR.getMessage());
         }
     }
 }

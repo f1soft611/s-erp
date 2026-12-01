@@ -110,7 +110,7 @@ class SystemMenuPermissionServiceTest {
                     permissionCodeRow(menuId, "EXCEL"),
                     permissionCodeRow(12L, "CREATE")));
 
-        List<SystemMenuVO> result = service.listMenus(tenantId, 2L);
+        List<SystemMenuVO> result = service.listMenus(tenantId, 2L, false);
 
         verify(systemMenuDAO).selectMenuList(argThat(condition -> tenantId.equals(condition.getTenantId())
             && Long.valueOf(2L).equals(condition.getModuleId())));
@@ -134,7 +134,7 @@ class SystemMenuPermissionServiceTest {
                     permissionCodeRow(menuId, "READ"),
                     permissionCodeRow(menuId, "CREATE")));
 
-        List<SystemMenuVO> result = service.listMenus(tenantId, 2L, 7L);
+        List<SystemMenuVO> result = service.listMenus(tenantId, 2L, 7L, false);
 
         verify(systemMenuDAO).selectRoleMenuPermissionCodeRows(argThat(condition -> tenantId.equals(condition.getTenantId())
             && Long.valueOf(2L).equals(condition.getModuleId())
@@ -154,9 +154,9 @@ class SystemMenuPermissionServiceTest {
 
         service.replaceRoleMenuPermissions(tenantId, 7L, Arrays.asList(
             new SystemMenuPermissionEntry("READ", "CREATE", true)
-        ));
+        ), true);
 
-        verify(systemMenuDAO).deleteRoleMenuPermissions(7L, menuId);
+        verify(systemMenuDAO).deleteRoleMenuPermissions(7L, menuId, false);
         verify(systemMenuDAO).insertRoleMenuPermissions(7L, menuId, Arrays.asList("READ", "CREATE"));
     }
 
@@ -327,41 +327,147 @@ class SystemMenuPermissionServiceTest {
     }
 
     @Test
-    void systemPolicyMenuIsVisibleOnlyToPlatformAdminEvenWithGenericOrRoleGrants() throws Exception {
+    void policiesMenuFollowsPermissionsForNonPlatform() throws Exception {
+        // 정책 메뉴 플랫폼 전용 특례는 제거되었다: 권한이 부여된 모든 역할이 볼 수 있다.
         for (String roleCode : new String[] { "TENANT_ADMIN", "ADMIN", "TENANT_USER", null, "PLATFORM_ADMIN" }) {
-            SystemMenuDAO dao = mock(SystemMenuDAO.class);
-            SystemModuleService modules = mock(SystemModuleService.class);
-            SystemMenuServiceImpl service = new SystemMenuServiceImpl(dao, modules);
-            SystemModuleVO settings = new SystemModuleVO();
-            settings.setModuleId(2L);
-            settings.setModuleNm("환경설정");
-            settings.setModuleUrl("/settings");
-            settings.setUseAt("Y");
-            SystemMenuVO system = menu(3L);
-            system.setModuleId(2L);
-            system.setMenuUrl("/settings/system");
-            SystemMenuVO roles = menu(4L);
-            roles.setModuleId(2L);
-            roles.setParentMenuId(3L);
-            roles.setMenuUrl("/settings/system/roles");
-            SystemMenuVO policies = menu(5L);
-            policies.setModuleId(2L);
-            policies.setParentMenuId(3L);
-            policies.setMenuUrl("/settings/system/policies/");
-            when(modules.listModules(tenantId)).thenReturn(Collections.singletonList(settings));
-            when(dao.selectActiveMenusForTenant(tenantId)).thenReturn(Arrays.asList(system, roles, policies));
-            when(dao.selectTenantDeliveryPlanMode(tenantId)).thenReturn("MANUAL");
-            when(dao.selectMenuPermissionCodeRows(org.mockito.ArgumentMatchers.any(SystemMenuSearchConditionVO.class)))
-                    .thenReturn(Arrays.asList(permissionCodeRow(4L, "READ"), permissionCodeRow(5L, "READ")));
+            List<MenuTreeNodeVO> children = settingsChildren(roleCode, "/settings/system/policies/",
+                    Arrays.asList(4L, 5L));
+            assertEquals(true, hasMenu(children, 5L), "granted policies menu, role " + roleCode);
+            assertEquals(true, hasMenu(children, 4L));
+        }
+        // 권한이 없으면 일반 규칙대로 READ 권한이 없는 노드로 내려간다(특례 없음).
+        List<MenuTreeNodeVO> ungranted = settingsChildren("TENANT_ADMIN", "/settings/system/policies/",
+                Collections.singletonList(4L));
+        MenuTreeNodeVO policies = null;
+        for (MenuTreeNodeVO node : ungranted) {
+            if (Long.valueOf(5L).equals(node.getMenuId())) {
+                policies = node;
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertNotNull(policies, "policies node must exist in the tree");
+        org.junit.jupiter.api.Assertions.assertNotNull(policies.getPermissions());
+        assertEquals(false, policies.getPermissions().isRead());
+    }
 
-            MyMenuResponseVO response = service.getMyMenuTree(tenantId, "user", roleCode);
-
-            List<MenuTreeNodeVO> children = response.getMenus().get(0).getChildren().get(0).getChildren();
-            boolean visible = children.stream().anyMatch(node -> Long.valueOf(5L).equals(node.getMenuId()));
-            assertEquals("PLATFORM_ADMIN".equals(roleCode), visible, "role " + roleCode);
-            assertEquals(true, children.stream().anyMatch(node -> Long.valueOf(4L).equals(node.getMenuId())));
+    @Test
+    void nonPlatformTreeExcludesModulesMenu() throws Exception {
+        for (String roleCode : new String[] { "TENANT_ADMIN", "ADMIN", "TENANT_USER", "platform_admin", null }) {
+            List<MenuTreeNodeVO> children = settingsChildren(roleCode, "/settings/system/modules",
+                    Arrays.asList(4L, 5L));
+            assertEquals(false, hasMenu(children, 5L), "role " + roleCode);
+            assertEquals(true, hasMenu(children, 4L));
         }
     }
+
+    @Test
+    void platformTreeIncludesModulesMenu() throws Exception {
+        for (String roleCode : new String[] { "PLATFORM_ADMIN", " PLATFORM_ADMIN " }) {
+            List<MenuTreeNodeVO> children = settingsChildren(roleCode, "/settings/system/modules",
+                    Arrays.asList(4L, 5L));
+            assertEquals(true, hasMenu(children, 5L), "role " + roleCode);
+        }
+    }
+
+    @Test
+    void modulesMenuSubpathAlsoExcluded() throws Exception {
+        for (String url : new String[] { "/settings/system/modules/", "/settings/system/modules/detail" }) {
+            List<MenuTreeNodeVO> children = settingsChildren("TENANT_ADMIN", url, Arrays.asList(4L, 5L));
+            assertEquals(false, hasMenu(children, 5L), "url " + url);
+        }
+        // 접두 문자열만 같은 별개 경로는 제외 대상이 아니다.
+        List<MenuTreeNodeVO> similar = settingsChildren("TENANT_ADMIN", "/settings/system/modules-extra",
+                Arrays.asList(4L, 5L));
+        assertEquals(true, hasMenu(similar, 5L));
+    }
+
+    @Test
+    void nonPlatformTreeExcludesPlatformOnlyModuleAndItsMenus() throws Exception {
+        for (String roleCode : new String[] { "TENANT_ADMIN", "ADMIN", null }) {
+            MyMenuResponseVO response = twoModuleTree(roleCode);
+            assertEquals(1, response.getMenus().size(), "role " + roleCode);
+            assertEquals(2L, response.getMenus().get(0).getMenuId());
+            assertEquals(false, hasMenu(response.getMenus().get(0).getChildren(), 7L));
+        }
+    }
+
+    @Test
+    void platformTreeKeepsPlatformOnlyModule() throws Exception {
+        MyMenuResponseVO response = twoModuleTree("PLATFORM_ADMIN");
+        assertEquals(2, response.getMenus().size());
+        assertEquals(true, hasMenu(response.getMenus(), 20L));
+    }
+
+    /** 일반 모듈(2)과 platformOnlyAt='Y' 모듈(20, 메뉴 7 소속)을 가진 트리. */
+    private MyMenuResponseVO twoModuleTree(String roleCode) throws Exception {
+        SystemMenuDAO dao = mock(SystemMenuDAO.class);
+        SystemModuleService modules = mock(SystemModuleService.class);
+        SystemMenuServiceImpl service = new SystemMenuServiceImpl(dao, modules);
+        SystemModuleVO normal = new SystemModuleVO();
+        normal.setModuleId(2L);
+        normal.setModuleNm("일반");
+        normal.setModuleUrl("/normal");
+        normal.setUseAt("Y");
+        normal.setPlatformOnlyAt("N");
+        SystemModuleVO platformOnly = new SystemModuleVO();
+        platformOnly.setModuleId(20L);
+        platformOnly.setModuleNm("플랫폼");
+        platformOnly.setModuleUrl("/platform");
+        platformOnly.setUseAt("Y");
+        platformOnly.setPlatformOnlyAt("Y");
+        SystemMenuVO normalMenu = menu(6L);
+        normalMenu.setModuleId(2L);
+        normalMenu.setMenuUrl("/normal/a");
+        SystemMenuVO platformMenu = menu(7L);
+        platformMenu.setModuleId(20L);
+        platformMenu.setMenuUrl("/platform/a");
+        when(modules.listModules(tenantId)).thenReturn(Arrays.asList(normal, platformOnly));
+        when(dao.selectActiveMenusForTenant(tenantId)).thenReturn(Arrays.asList(normalMenu, platformMenu));
+        when(dao.selectTenantDeliveryPlanMode(tenantId)).thenReturn("MANUAL");
+        when(dao.selectMenuPermissionCodeRows(org.mockito.ArgumentMatchers.any(SystemMenuSearchConditionVO.class)))
+                .thenReturn(Arrays.asList(permissionCodeRow(6L, "READ"), permissionCodeRow(7L, "READ")));
+        return service.getMyMenuTree(tenantId, "user", roleCode);
+    }
+
+    private boolean hasMenu(List<MenuTreeNodeVO> nodes, Long id) {
+        return nodes.stream().anyMatch(node -> id.equals(node.getMenuId()));
+    }
+
+    /** 시스템관리(3) 아래에 roles(4)와 대상 메뉴(5, targetUrl)를 두고 grantedMenuIds에 READ를 부여한 트리의 시스템관리 자식 노드. */
+    private List<MenuTreeNodeVO> settingsChildren(String roleCode, String targetUrl, List<Long> grantedMenuIds)
+            throws Exception {
+        SystemMenuDAO dao = mock(SystemMenuDAO.class);
+        SystemModuleService modules = mock(SystemModuleService.class);
+        SystemMenuServiceImpl service = new SystemMenuServiceImpl(dao, modules);
+        SystemModuleVO settings = new SystemModuleVO();
+        settings.setModuleId(2L);
+        settings.setModuleNm("환경설정");
+        settings.setModuleUrl("/settings");
+        settings.setUseAt("Y");
+        SystemMenuVO system = menu(3L);
+        system.setModuleId(2L);
+        system.setMenuUrl("/settings/system");
+        SystemMenuVO roles = menu(4L);
+        roles.setModuleId(2L);
+        roles.setParentMenuId(3L);
+        roles.setMenuUrl("/settings/system/roles");
+        SystemMenuVO target = menu(5L);
+        target.setModuleId(2L);
+        target.setParentMenuId(3L);
+        target.setMenuUrl(targetUrl);
+        List<Map<String, Object>> rows = new java.util.ArrayList<>();
+        for (Long id : grantedMenuIds) {
+            rows.add(permissionCodeRow(id, "READ"));
+        }
+        when(modules.listModules(tenantId)).thenReturn(Collections.singletonList(settings));
+        when(dao.selectActiveMenusForTenant(tenantId)).thenReturn(Arrays.asList(system, roles, target));
+        when(dao.selectTenantDeliveryPlanMode(tenantId)).thenReturn("MANUAL");
+        when(dao.selectMenuPermissionCodeRows(org.mockito.ArgumentMatchers.any(SystemMenuSearchConditionVO.class)))
+                .thenReturn(rows);
+
+        MyMenuResponseVO response = service.getMyMenuTree(tenantId, "user", roleCode);
+        return response.getMenus().get(0).getChildren().get(0).getChildren();
+    }
+
     @Test
     void deleteMenuDeletesPermissionMappingsBeforeMenu() throws Exception {
         SystemMenuDAO systemMenuDAO = mock(SystemMenuDAO.class);

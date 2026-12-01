@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="CommonMailLogDAO">
+
+    <select id="insertMailLog" parameterType="egovframework.com.common.domain.model.CommonMailLogVO" resultType="long">
+        INSERT INTO tb_common_mail_log (
+            tenant_id, mail_type_cd, share_id, recipient_name, recipient_email, subject,
+            status_cd, track_token, created_by, created_at
+        ) VALUES (
+            #{tenantId}, #{mailTypeCd}, #{shareId}, #{recipientName}, #{recipientEmail}, #{subject},
+            'REQUESTED', #{trackToken}, #{createdBy}, CURRENT_TIMESTAMP
+        )
+        RETURNING mail_id
+    </select>
+
+    <update id="updateMailStatus" parameterType="map">
+        UPDATE tb_common_mail_log
+        SET status_cd = #{statusCd},
+            fail_reason = #{failReason},
+            sent_at = #{sentAt}
+        WHERE mail_id = #{mailId}
+    </update>
+
+    <sql id="historyWhere">
+        WHERE m.tenant_id = #{tenantId}
+        <if test="from != null">
+            AND m.created_at &gt;= CAST(#{from} AS date)
+        </if>
+        <if test="to != null">
+            AND m.created_at &lt; CAST(#{to} AS date) + 1
+        </if>
+        <if test="statusCd != null">
+            AND m.status_cd = #{statusCd}
+        </if>
+        <if test="mailTypeCd != null">
+            AND m.mail_type_cd = #{mailTypeCd}
+        </if>
+        <if test="recipient != null">
+            AND (m.recipient_name ILIKE CONCAT('%', #{recipient}, '%')
+                 OR m.recipient_email ILIKE CONCAT('%', #{recipient}, '%'))
+        </if>
+    </sql>
+
+    <select id="selectMailHistoryList" parameterType="egovframework.com.common.domain.model.CommonMailHistorySearchVO"
+            resultType="egovframework.com.common.domain.model.CommonMailHistoryVO">
+        SELECT m.mail_id AS mailId,
+               m.tenant_id AS tenantId,
+               m.mail_type_cd AS mailTypeCd,
+               m.share_id AS shareId,
+               m.recipient_name AS recipientName,
+               m.recipient_email AS recipientEmail,
+               m.subject AS subject,
+               m.status_cd AS statusCd,
+               m.fail_reason AS failReason,
+               m.sent_at AS sentAt,
+               m.opened_est_at AS openedEstAt,
+               (SELECT MIN(a.occurred_at)
+                  FROM tb_common_share_access_log a
+                 WHERE a.share_id = m.share_id
+                   AND a.event_cd = 'CODE_OK'
+                   AND m.sent_at IS NOT NULL
+                   AND a.occurred_at &gt;= m.sent_at) AS linkOpenedAt,
+               m.created_by AS createdBy,
+               m.created_at AS createdAt
+        FROM tb_common_mail_log m
+        <include refid="historyWhere"/>
+        ORDER BY m.created_at DESC, m.mail_id DESC
+        LIMIT #{pageUnit} OFFSET #{offset}
+    </select>
+
+    <select id="countMailHistory" parameterType="egovframework.com.common.domain.model.CommonMailHistorySearchVO"
+            resultType="int">
+        SELECT COUNT(*)
+        FROM tb_common_mail_log m
+        <include refid="historyWhere"/>
+    </select>
+
+    <select id="countRecentMails" parameterType="map" resultType="int">
+        SELECT COUNT(*)
+        FROM tb_common_mail_log
+        WHERE share_id = #{shareId}
+          AND lower(recipient_email) = lower(#{recipientEmail})
+          AND status_cd IN ('REQUESTED', 'SENT')
+          AND created_at &gt; CURRENT_TIMESTAMP - (#{minutes} * INTERVAL '1 minute')
+    </select>
+
+    <update id="markPixelOpen" parameterType="string">
+        UPDATE tb_common_mail_log
+        SET opened_est_at = CURRENT_TIMESTAMP
+        WHERE track_token = #{value}
+          AND opened_est_at IS NULL
+    </update>
+</mapper>

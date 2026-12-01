@@ -1,0 +1,95 @@
+/**
+ * 업무 변경 이력 비교 화면에서 JSON 키 대신 보여 줄 컬럼명 등록부. 일반 사용자도 이력을 보므로
+ * 해당 업무 화면(등록·현황)의 컬럼명과 같은 이름을 쓴다. 새 업무를 서버 `ChangeDoc`에 등록하면 여기에도 추가한다.
+ *
+ * - 키는 JSON 경로이며 배열 요소는 `details[]`처럼 쓴다(행 번호는 표시할 때 붙인다).
+ * - `hidden`은 ID·시스템 키처럼 사용자가 알 필요가 없는 항목이다(코드·이름 항목이 함께 있다).
+ * - 등록되지 않은 키는 원래 키를 그대로 보여 주고 숨기지 않는다(새 필드가 조용히 사라지지 않게 한다).
+ */
+type FieldEntry = string | { label: string; hidden: true };
+
+const HIDDEN = (label: string): FieldEntry => ({ label, hidden: true });
+
+const SALES_ORDER: Record<string, FieldEntry> = {
+  salesOrderId: HIDDEN('수주 ID'),
+  tenantId: HIDDEN('테넌트'),
+  orderNo: '수주번호',
+  orderDt: '수주일자',
+  customerId: HIDDEN('거래처 ID'),
+  customerCode: '거래처코드',
+  customerName: '거래처명',
+  salesDestinationId: HIDDEN('납품처 ID'),
+  destinationCode: '납품처코드',
+  destinationName: '납품처명',
+  billingCustomerId: HIDDEN('매출처 ID'),
+  billingCustomerCode: '매출처코드',
+  billingCustomerName: '매출처명',
+  quotNo: '견적번호',
+  deliveryDt: '납기일자',
+  deliveryPlace: '납품장소',
+  deliveryMethod: '배송방법',
+  status: '수주상태',
+  totalAmt: '총 합계',
+  remark: '비고',
+  createdBy: '작성자',
+  createdByName: '작성자명',
+  createdAt: '등록일시',
+  'details[]': '품목',
+  'details[].salesOrderDetailId': HIDDEN('품목 ID'),
+  'details[].salesOrderId': HIDDEN('수주 ID'),
+  'details[].tenantId': HIDDEN('테넌트'),
+  'details[].lineNo': HIDDEN('No'),
+  'details[].materialId': HIDDEN('품목 ID'),
+  'details[].materialCode': '품목코드',
+  'details[].materialName': '품목명',
+  'details[].orderQty': '주문수량',
+  'details[].unitPrice': '단가',
+  'details[].supplyAmt': '공급가',
+  'details[].vatAmt': '부가세',
+  'details[].totalAmt': '라인합계',
+  'details[].deliveryDt': '납기일',
+  'details[].shippedQty': '출하수량',
+  'details[].lineStatus': '진행상태',
+};
+
+/** 서버 `ChangeDoc` 이름(doc_type)별 컬럼명 */
+const FIELD_LABELS: Record<string, Record<string, FieldEntry>> = {
+  SALES_ORDER,
+};
+
+export type ChangePathDescription = { label: string; hidden: boolean };
+
+const labelOf = (entry: FieldEntry | undefined, fallback: string) => (entry === undefined
+  ? fallback : typeof entry === 'string' ? entry : entry.label);
+
+/** 행 키 표시: lineNo 키는 "n행", 순번 키(#n)는 "n번째" */
+const rowText = (label: string, key: string) => (key.startsWith('#')
+  ? `${label} ${key.slice(1)}번째` : `${label} ${key}행`);
+
+/**
+ * 비교 표에 보여 줄 항목 이름을 만든다. 예: `details[2].orderQty` → "품목 2행 · 주문수량".
+ * 문서 종류나 키가 등록부에 없으면 원래 경로(키)를 그대로 쓴다.
+ */
+export function describeChangePath(docType: string | undefined, path: string): ChangePathDescription {
+  const dictionary = docType ? FIELD_LABELS[docType] : undefined;
+  if (!dictionary) return { label: path, hidden: false };
+
+  const prefixes: string[] = [];
+  let normalized = '';
+  let leafName = '';
+  let leafIsRow = false;
+  path.split('.').forEach((part) => {
+    const match = /^(.*?)\[([^\]]*)\]$/.exec(part);
+    const name = match ? match[1] : part;
+    normalized += (normalized ? '.' : '') + name + (match ? '[]' : '');
+    leafName = name;
+    leafIsRow = match !== null;
+    if (match) prefixes.push(rowText(labelOf(dictionary[normalized], name), match[2]));
+  });
+
+  const entry = dictionary[normalized];
+  const hidden = typeof entry === 'object' && entry.hidden;
+  if (leafIsRow) return { label: prefixes.join(' · '), hidden };
+  const leaf = labelOf(entry, leafName);
+  return { label: prefixes.length ? `${prefixes.join(' · ')} · ${leaf}` : leaf, hidden };
+}

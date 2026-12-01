@@ -17,9 +17,10 @@ import egovframework.let.system.permissions.domain.model.SystemPermissionVO;
 public class SystemPermissionDAO extends EgovAbstractMapper {
 
     /**
-     * 사용 중인 권한 목록을 조회한다.
+     * 사용 중인 권한 목록을 조회한다. excludePlatformOnly 이면 플랫폼 전용 코드를 제외한다.
      */
-    public List<SystemPermissionVO> selectActivePermissionList() throws Exception {
-        return selectList("SystemPermissionDAO.selectActivePermissionList");
+    public List<SystemPermissionVO> selectActivePermissionList(boolean excludePlatformOnly) throws Exception {
+        return selectList("SystemPermissionDAO.selectActivePermissionList",
+                java.util.Collections.singletonMap("excludePlatformOnly", Boolean.valueOf(excludePlatformOnly)));
     }
 }

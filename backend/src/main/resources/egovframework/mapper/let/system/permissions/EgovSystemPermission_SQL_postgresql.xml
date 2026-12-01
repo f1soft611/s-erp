@@ -7,6 +7,7 @@
         <result property="permissionCode" column="permission_code"/>
         <result property="permissionName" column="permission_nm"/>
         <result property="sortOrder" column="sort_order"/>
+        <result property="platformOnlyAt" column="platform_only_at"/>
     </resultMap>
 
     <select id="selectActivePermissionList" resultMap="permission">
@@ -14,9 +15,13 @@
             permission_id,
             permission_code,
             permission_nm,
-            sort_order
+            sort_order,
+            platform_only_at
         FROM tb_permission
         WHERE use_at = 'Y'
+        <if test="excludePlatformOnly">
+            AND platform_only_at != 'Y'
+        </if>
         ORDER BY
             sort_order ASC,
             permission_id ASC

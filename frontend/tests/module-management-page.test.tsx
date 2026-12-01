@@ -79,7 +79,7 @@ describe('ModuleManagementPage', () => {
       render(
         <NotificationProvider>
           <GridDecimalModuleProvider moduleCode="settings">
-            <ModuleManagementPage selectedModule={settingsModule} currentMenuName="모듈관리"
+            <ModuleManagementPage selectedModule={settingsModule} currentMenuName="모듈관리" isPlatformAdmin
               content={content} selectedMenuPermissions={{ read: true, create: true, update: true, delete: true }} />
           </GridDecimalModuleProvider>
         </NotificationProvider>,
@@ -99,7 +99,7 @@ describe('ModuleManagementPage', () => {
   it('replaces only the initial failed body and restores a normal empty result on retry', async () => {
     apiMocks.apiGet.mockRejectedValueOnce(new Error('initial failure'));
     render(
-      <ModuleManagementPage selectedModule={settingsModule} currentMenuName="모듈관리"
+      <ModuleManagementPage selectedModule={settingsModule} currentMenuName="모듈관리" isPlatformAdmin
         content={content} selectedMenuPermissions={{ read: true, create: true, update: true, delete: true }} />,
     );
     const retry = await screen.findByRole('button', { name: '모듈 목록 다시 불러오기' });
@@ -114,7 +114,7 @@ describe('ModuleManagementPage', () => {
   it('preserves loaded rows when a later manual query fails', async () => {
     apiMocks.apiGet.mockResolvedValueOnce(moduleList());
     render(
-      <ModuleManagementPage selectedModule={settingsModule} currentMenuName="모듈관리"
+      <ModuleManagementPage selectedModule={settingsModule} currentMenuName="모듈관리" isPlatformAdmin
         content={content} selectedMenuPermissions={{ read: true, create: true, update: true, delete: true }} />,
     );
     await screen.findByRole('gridcell', { name: '그룹웨어' });
@@ -132,7 +132,7 @@ describe('ModuleManagementPage', () => {
       <NotificationProvider>
         <ModuleManagementPage
           selectedModule={settingsModule}
-          currentMenuName="모듈관리"
+          currentMenuName="모듈관리" isPlatformAdmin
           content={content}
           selectedMenuPermissions={{ read: true, create: true, update: true, delete: true }}
         />
@@ -183,7 +183,7 @@ describe('ModuleManagementPage', () => {
     render(
       <ModuleManagementPage
         selectedModule={settingsModule}
-        currentMenuName="모듈관리"
+        currentMenuName="모듈관리" isPlatformAdmin
         content={content}
         selectedMenuPermissions={{
           read: true,
@@ -213,7 +213,7 @@ describe('ModuleManagementPage', () => {
     render(
       <ModuleManagementPage
         selectedModule={settingsModule}
-        currentMenuName="모듈관리"
+        currentMenuName="모듈관리" isPlatformAdmin
         content={content}
         selectedMenuPermissions={{
           read: true,
@@ -270,7 +270,7 @@ describe('ModuleManagementPage', () => {
     render(
       <ModuleManagementPage
         selectedModule={settingsModule}
-        currentMenuName="모듈관리"
+        currentMenuName="모듈관리" isPlatformAdmin
         content={content}
         selectedMenuPermissions={{
           read: true,
@@ -341,7 +341,7 @@ describe('ModuleManagementPage', () => {
     render(
       <ModuleManagementPage
         selectedModule={settingsModule}
-        currentMenuName="모듈관리"
+        currentMenuName="모듈관리" isPlatformAdmin
         content={content}
         selectedMenuPermissions={{
           read: true,
@@ -393,7 +393,7 @@ describe('ModuleManagementPage', () => {
       <NotificationProvider>
         <ModuleManagementPage
           selectedModule={settingsModule}
-          currentMenuName="모듈관리"
+          currentMenuName="모듈관리" isPlatformAdmin
           content={content}
           selectedMenuPermissions={{
             read: true,
@@ -460,6 +460,7 @@ describe('ModuleManagementPage', () => {
       moduleUrl: '/quality',
       sortOrder: 3,
       useAt: 'Y',
+      platformOnlyAt: 'N',
     });
 
     expect(apiMocks.apiPut).toHaveBeenCalledWith('/api/v1/system/modules/7', {
@@ -469,6 +470,7 @@ describe('ModuleManagementPage', () => {
       moduleUrl: '/quality',
       sortOrder: 3,
       useAt: 'Y',
+      platformOnlyAt: 'N',
     });
   });
 
@@ -478,7 +480,7 @@ describe('ModuleManagementPage', () => {
     render(
       <ModuleManagementPage
         selectedModule={settingsModule}
-        currentMenuName="모듈관리"
+        currentMenuName="모듈관리" isPlatformAdmin
         content={content}
         selectedMenuPermissions={{
           read: true,
@@ -519,6 +521,7 @@ describe('ModuleManagementPage', () => {
         sortOrder: 3,
         menuCount: 4,
         use: true,
+        platformOnly: false,
       }),
     ).toBe(false);
     expect(
@@ -531,6 +534,7 @@ describe('ModuleManagementPage', () => {
         sortOrder: 1,
         menuCount: 0,
         use: true,
+        platformOnly: false,
       }),
     ).toBe(true);
   });
@@ -554,7 +558,7 @@ describe('ModuleManagementPage', () => {
       <NotificationProvider>
         <ModuleManagementPage
           selectedModule={settingsModule}
-          currentMenuName="모듈관리"
+          currentMenuName="모듈관리" isPlatformAdmin
           content={content}
           selectedMenuPermissions={{
             read: true,
@@ -622,7 +626,7 @@ describe('ModuleManagementPage', () => {
     render(
       <ModuleManagementPage
         selectedModule={settingsModule}
-        currentMenuName="모듈관리"
+        currentMenuName="모듈관리" isPlatformAdmin
         content={content}
         selectedMenuPermissions={{
           read: true,
@@ -666,7 +670,7 @@ describe('ModuleManagementPage', () => {
       <NotificationProvider>
         <ModuleManagementPage
           selectedModule={settingsModule}
-          currentMenuName="모듈관리"
+          currentMenuName="모듈관리" isPlatformAdmin
           content={content}
           selectedMenuPermissions={{
             read: true,
@@ -710,7 +714,7 @@ describe('ModuleManagementPage', () => {
       <NotificationProvider>
         <ModuleManagementPage
           selectedModule={settingsModule}
-          currentMenuName="모듈관리"
+          currentMenuName="모듈관리" isPlatformAdmin
           content={content}
           selectedMenuPermissions={{
             read: true,
@@ -759,5 +763,102 @@ describe('ModuleManagementPage', () => {
         moduleNm: '그룹웨어 재조회 재수정',
       }),
     );
+  });
+
+  it('nonPlatformSeesNoticeAndDoesNotFetch', async () => {
+    apiMocks.apiGet.mockResolvedValue(moduleList());
+    render(
+      <ModuleManagementPage selectedModule={settingsModule} currentMenuName="모듈관리"
+        isPlatformAdmin={false} content={content}
+        selectedMenuPermissions={{ read: true, create: true, update: true, delete: true }} />,
+    );
+    expect(await screen.findByText('플랫폼 관리자만 사용할 수 있습니다.')).toBeInTheDocument();
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+    expect(apiMocks.apiGet).not.toHaveBeenCalled();
+  });
+
+  it('platformOnlyToggleVisibleForPlatformAdmin', async () => {
+    apiMocks.apiGet.mockResolvedValue({
+      resultList: [{ ...moduleList().resultList[0], platformOnlyAt: 'Y' }],
+    });
+    render(
+      <ModuleManagementPage selectedModule={settingsModule} currentMenuName="모듈관리"
+        isPlatformAdmin content={content}
+        selectedMenuPermissions={{ read: true, create: true, update: true, delete: true }} />,
+    );
+    await screen.findByRole('gridcell', { name: '그룹웨어' });
+    expect(screen.getByText('플랫폼 전용')).toBeInTheDocument();
+    expect(apiMocks.apiGet).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends platformOnlyAt Y from the panel save payload after toggling the checkbox', async () => {
+    apiMocks.apiGet.mockResolvedValue(moduleList());
+    apiMocks.apiPut.mockResolvedValue({});
+    render(
+      <NotificationProvider>
+        <ModuleManagementPage selectedModule={settingsModule} currentMenuName="모듈관리"
+          isPlatformAdmin content={content}
+          selectedMenuPermissions={{ read: true, create: true, update: true, delete: true }} />
+      </NotificationProvider>,
+    );
+    const row = (await screen.findByRole('gridcell', { name: '그룹웨어' })).closest('[role="row"]') as HTMLElement;
+    const boxes = within(row).getAllByRole('checkbox');
+    const platformBox = boxes[boxes.length - 1];
+    expect(platformBox).not.toBeChecked();
+    fireEvent.click(platformBox);
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(apiMocks.apiPut).toHaveBeenCalledTimes(1));
+    expect(apiMocks.apiPut).toHaveBeenCalledWith('/api/v1/system/modules/1',
+      expect.objectContaining({ platformOnlyAt: 'Y', useAt: 'Y' }));
+  });
+
+  it('keeps an existing platform-only module as Y and sends N for a created module by default', async () => {
+    apiMocks.apiGet.mockResolvedValue({
+      resultList: [{ ...moduleList().resultList[0], platformOnlyAt: 'Y' }],
+    });
+    apiMocks.apiPut.mockResolvedValue({});
+    apiMocks.apiPost.mockResolvedValue({});
+    render(
+      <NotificationProvider>
+        <ModuleManagementPage selectedModule={settingsModule} currentMenuName="모듈관리"
+          isPlatformAdmin content={content}
+          selectedMenuPermissions={{ read: true, create: true, update: true, delete: true }} />
+      </NotificationProvider>,
+    );
+    const row = (await screen.findByRole('gridcell', { name: '그룹웨어' })).closest('[role="row"]') as HTMLElement;
+    const boxes = within(row).getAllByRole('checkbox');
+    expect(boxes[boxes.length - 1]).toBeChecked();
+    fireEvent.contextMenu(screen.getByRole('gridcell', { name: '그룹웨어' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '행 추가' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const textboxes = dialog.getAllByRole('textbox');
+    const typeInto = (index: number, value: string) => fireEvent.change(textboxes[index], { target: { value } });
+    typeInto(0, 'NEWMOD');
+    typeInto(1, '신규모듈');
+    typeInto(2, '/newmod');
+    fireEvent.click(dialog.getByRole('button', { name: '적용' }));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(apiMocks.apiPost).toHaveBeenCalledTimes(1));
+    expect(apiMocks.apiPost).toHaveBeenCalledWith('/api/v1/system/modules',
+      expect.objectContaining({ moduleCode: 'NEWMOD', platformOnlyAt: 'N' }));
+  });
+
+  it('maps platformOnlyAt from the API (default N) and sends it in the save payload', async () => {
+    apiMocks.apiGet.mockResolvedValue({
+      resultList: [
+        { ...moduleList().resultList[0], moduleId: 1, platformOnlyAt: 'Y' },
+        { ...moduleList().resultList[0], moduleId: 2, moduleCode: 'B' },
+      ],
+    });
+    const rows = await fetchModuleRows();
+    expect(rows[0].platformOnly).toBe(true);
+    expect(rows[1].platformOnly).toBe(false);
+
+    apiMocks.apiPut.mockResolvedValue({});
+    await updateModule('1', {
+      moduleCode: 'A', moduleNm: 'A', sortOrder: 1, useAt: 'Y', platformOnlyAt: 'Y',
+    });
+    expect(apiMocks.apiPut).toHaveBeenCalledWith('/api/v1/system/modules/1',
+      expect.objectContaining({ platformOnlyAt: 'Y' }));
   });
 });

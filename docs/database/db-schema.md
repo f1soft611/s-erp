@@ -187,6 +187,7 @@
 역할:
 
 - 테넌트별 권한 역할 정의
+- 유일 부분 인덱스 `uq_role_platform_admin`(`role_code`, `WHERE role_code = 'PLATFORM_ADMIN'`)로 PLATFORM_ADMIN 역할은 전체 DB에서 1건만 허용(2026-12-01, 적용 전, [20261201_003](20261201/20261201_003_change_platform_admin_unique_index_schema.md))
 - 로그인 시 `tb_login_account_role`을 통해 계정에 부여된 역할로 JWT의 `roleCode`/`groupNm`을 결정
 
 ### 2-8. tb_login_account_role
@@ -215,6 +216,7 @@
 | module_url  | varchar   | 모듈 루트 경로            |
 | sort_order  | int       | 정렬 순서                 |
 | use_at      | char      | 사용 여부                 |
+| platform_only_at | char | PLATFORM_ADMIN 전용 모듈 여부(Y/N, 기본 N, 2026-12-01 적용 전) |
 | created_at  | timestamp | 생성 일시                 |
 | updated_at  | timestamp | 수정 일시                 |
 
@@ -295,6 +297,7 @@
 | permission_nm   | varchar   | 권한 표시명                |
 | sort_order      | int       | 메뉴 관리 화면의 표시 순서 |
 | use_at          | char      | 활성 여부(Y/N)             |
+| platform_only_at | char     | PLATFORM_ADMIN 전용 권한 코드 여부(Y/N, 기본 N, 2026-12-01 적용 전) |
 | created_at      | timestamp | 생성 일시                  |
 | updated_at      | timestamp | 수정 일시                  |
 
@@ -1071,6 +1074,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 | | `unit_nm` | `varchar(30)` | NOT NULL, `''` | NUMBER 단위 |
 | | `version` | `integer` | NOT NULL, `1` | 낙관적 잠금 버전(≥1) |
 | | `system_policy_at` | `char(1)` | NOT NULL, `N` | 기본 정책 여부; 기본 정책 코드 ⇔ `Y` CHECK |
+| | `platform_only_at` | `char(1)` | NOT NULL, `N` | PLATFORM_ADMIN 전용 정책 여부(Y/N, CHECK `ck_system_policy_platform_only_at`); `system_policy_at`과 독립. 소수점 관리 `GRID_DECIMAL_*` 8개를 `Y`로 표시(2026-12-01, 적용 전) |
 | | `created_by`, `updated_by` | `bigint` | NULL | 등록/수정 사용자 ID |
 | | `created_at`, `updated_at` | `timestamp` | NOT NULL, CURRENT_TIMESTAMP | 감사 일시 |
 | `tb_system_policy_history` | `history_id` | `bigint identity` | NOT NULL, PK | 이력 ID |
@@ -1429,6 +1433,54 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 
 - 댓글은 `tb_common_comment`(owner_type `WORKSPACE`), 첨부는 `tb_common_file`(글 `WORKSPACE`, 댓글 `WORKSPACE_COMMENT`)을 재사용한다.
 - 권한: 메뉴 read(진입)·create(방 만들기) 외 쓰기는 방 권한 그룹 수준(read<write<admin)으로 판정한다.
+## 공통 문서 공유·메일 발송 이력 (20261130_003, 적용 전)
+
+- `tb_common_share_link`: 공유 링크. `share_token`(UNIQUE), `code_hash`/`code_salt`(코드 평문 미저장), `doc_type`, `doc_ref_id`, `doc_title`, `payload`(jsonb 스냅샷), `expires_at`(생성+7일), `canceled_yn/at/by`, `fail_count`, `locked_until`, `created_by/at`
+- `tb_common_share_access_log`: 열람 기록(추가만). `share_id`, `event_cd`(`LINK_OPEN`·`CODE_FAIL`·`CODE_OK`·`PRINT`·`EXPIRED_OPEN`·`CANCELED_OPEN`), `ip`, `user_agent`, `occurred_at`
+- `tb_common_mail_log`: 메일 발송 이력(시스템 이력 2번째 탭 원천). `mail_type_cd`, `share_id`, `recipient_name/email`, `subject`, `status_cd`(`REQUESTED`·`SENT`·`FAILED`), `fail_reason`, `sent_at`, `track_token`(UNIQUE), `opened_est_at`
+- 스크립트: [backend/DATABASE/20261130](../../backend/DATABASE/20261130) 및 [docs/database/20261130](20261130) 의 `20261130_003_*`
+
+## 시스템 접속 이력: tb_system_access_log (20261130_004, 적용 전)
+
+| 컬럼 | 타입 | 설명 |
+| --- | --- | --- |
+| access_log_id | BIGINT identity PK | 접속 이력 ID |
+| tenant_id | BIGINT NOT NULL | 테넌트. FK 없음(이력 보존) |
+| event_cd | VARCHAR(20) NOT NULL | `LOGIN_OK`·`LOGIN_FAIL`·`LOGOUT`·`MENU_OPEN` (CHECK) |
+| login_account_id | BIGINT | 계정 ID. 로그인 실패는 NULL |
+| login_code | VARCHAR(100) | 로그인 코드. 실패 시 입력값 |
+| user_nm | VARCHAR(100) | 사용자 이름. 실패는 NULL |
+| menu_code / menu_nm / menu_url | VARCHAR(100)/(200)/(300) | `MENU_OPEN`만. 당시 메뉴명 보존 |
+| fail_reason | VARCHAR(30) | `LOGIN_FAIL`만. `ACCOUNT_LOCKED`·`INVALID_CREDENTIALS` (CHECK 없음) |
+| ip / user_agent | VARCHAR(64)/(500) | 접속 IP, 브라우저 |
+| occurred_at | TIMESTAMP NOT NULL | 발생 시각, 기본 `CURRENT_TIMESTAMP` |
+
+- 추가만 하는 테이블(수정·삭제 없음). 인덱스: `idx_system_access_log_tenant_time (tenant_id, occurred_at DESC)`, `idx_system_access_log_tenant_event_time (tenant_id, event_cd, occurred_at DESC)`.
+- 메뉴 `ST_SYSTEM_HISTORY`(`이력관리`, `/settings/system/history`, 부모 `ST_SYSTEM`)는 `READ` 권한만 정의하고 `PLATFORM_ADMIN`에만 `READ`를 부여한다(seed는 대상 테넌트 지정 필요).
+- 스크립트: [backend/DATABASE/20261130](../../backend/DATABASE/20261130) 및 [docs/database/20261130](20261130) 의 `20261130_004_*`
+
+## 업무 변경 이력: tb_system_change_history (20261201_005, 적용 전)
+
+| 컬럼 | 타입 | 설명 |
+| --- | --- | --- |
+| change_history_id | BIGINT identity PK | 변경 이력 ID |
+| tenant_id | BIGINT NOT NULL | 테넌트. FK 없음(이력 보존) |
+| module_cd | VARCHAR(20) NOT NULL | 모듈(`SALES`, `PURCHASE` …). 서비스 `ChangeDoc`이 결정 |
+| doc_type | VARCHAR(40) NOT NULL | 문서 종류(`SALES_ORDER` …). `ChangeDoc` 이름 |
+| doc_id | BIGINT NOT NULL | 원본 문서 ID |
+| doc_no | VARCHAR(50) | 화면 표시용 문서번호 |
+| action_cd | VARCHAR(10) NOT NULL | `CREATE`·`UPDATE`·`DELETE` (CHECK) |
+| before_snapshot / after_snapshot | JSONB | 헤더+상세 JSON. CREATE는 before 없음, DELETE는 after 없음, UPDATE는 둘 다 필수(CHECK) |
+| changed_by | VARCHAR(100) | 변경자 로그인 코드 |
+| changed_at | TIMESTAMP NOT NULL | 변경 시각, 기본 `CURRENT_TIMESTAMP` |
+
+- 추가만 하는 테이블(수정·삭제 없음). 인덱스: `idx_system_change_history_tenant_time (tenant_id, changed_at DESC)`, `idx_system_change_history_tenant_doc (tenant_id, doc_type, doc_id, changed_at DESC)`.
+- 스크립트: [backend/DATABASE/20261201](../../backend/DATABASE/20261201) 및 [docs/database/20261201](20261201) 의 `20261201_005_*`
+
+## 변경 이력
+
+- 2026-12-01: 시스템 이력관리 2단계로 업무 변경 이력 `tb_system_change_history` 신규 1개를 추가하는 스크립트(20261201_005)를 작성했다. 적용 전. [backend/DATABASE/20261201](../../backend/DATABASE/20261201) 참고.
+- 2026-12-01: 시스템 보호 규칙으로 `tb_module`/`tb_permission`/`tb_system_policy`에 `platform_only_at CHAR(1) NOT NULL DEFAULT 'N'`(CHECK Y/N) 추가 `20261201_002`, `tb_role` PLATFORM_ADMIN 유일 부분 인덱스 `uq_role_platform_admin` `20261201_003`, 소수점 관리 정책 8개 `platform_only_at='Y'` 표시 `20261201_004`를 정의했다. 읽기 전용 MCP로 컬럼 부재, PLATFORM_ADMIN 1건, 정책 8개 존재를 확인했고 실제 DB에는 적용하지 않았다. [docs/database/20261201](20261201) 및 [backend 사본](../../backend/DATABASE/20261201) 참고.
 
 ### tb_purchase_outbound_request_hd / _dt, tb_purchase_outbound_hd / _dt (2026-11-24, 적용·MCP 확인 완료)
 
@@ -1447,6 +1499,8 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 
 ## 변경 이력
 
+- 2026-11-30: 시스템 이력관리 1단계로 접속 이력 `tb_system_access_log` 신규 1개와 `ST_SYSTEM_HISTORY` 이력관리 메뉴 seed를 추가하는 스크립트(20261130_004)를 작성했다. 적용 전. [backend/DATABASE/20261130](../../backend/DATABASE/20261130) 참고.
+- 2026-11-30: 공통 문서 공유(링크+코드)·메일 발송 이력으로 `tb_common_share_link`, `tb_common_share_access_log`, `tb_common_mail_log` 신규 3개를 추가하는 스크립트(20261130_003)를 작성했다. 적용 전. [backend/DATABASE/20261130](../../backend/DATABASE/20261130) 참고.
 - 2026-11-30: 거래처 관리 분류 체계 정비로 `tb_cls_partner.system_code`(분류1 시스템 코드 HQ·BRANCH·PURCHASE·SALES·BOTH, 테넌트 내 유일, 분류1에만 허용)와 `tb_customer_info.telephone_no2`·`sales_manager_user_id`(`tb_user.user_id` FK)를 추가하는 `20261130_002`, 분류1 7개·분류2 시드와 테스트 분류 삭제 `20261130_003`을 정의했다. 거래처 분류는 화면에서 분류1/분류2로 부르며 컬럼명 `business_kind1/2`는 그대로다. 분류1이 본사(HQ)인 거래처는 테넌트당 1곳이며 회사정보(`tb_tenant`)와 겹치는 항목을 서로 맞춘다. 상세주소 `tb_customer_info.address_detail`(`20261130_004`)도 추가했다. 스크립트는 작성 완료 상태이며 실제 DB에는 적용하지 않았다. [backend/DATABASE/20261130](../../backend/DATABASE/20261130) 및 [docs/database/20261130](20261130) 참고.
 - 2026-11-24: 구매자재 출고 테이블 4개(`tb_purchase_outbound_request_hd/dt`, `tb_purchase_outbound_hd/dt`)와 `MATERIALS_OUTBOUND` 메뉴·권한 `20261124_001`을 정의했다. [docs/database/20261124](20261124) 및 [backend 사본](../../backend/DATABASE/20261124) 참고. 적용 후 MCP로 테이블·제약·메뉴를 확인했다.
 - 2026-11-23: 단가 공통단가(거래처 없는 단가)를 폐지하는 `20261123_002`를 정의했다. 공통단가 행 백업·삭제, `tb_item_partner_price.customer_id` NOT NULL, 공통단가 전용 유니크 인덱스 삭제, 거래처 2곳 이상인데 기본 거래처가 없는 매입 품목의 기본 거래처 보정을 포함한다. [docs/database/20261123](20261123) 및 [backend 사본](../../backend/DATABASE/20261123) 참고. 적용 전, 격리된 PGlite에서 실행·재실행·롤백을 검증했다.

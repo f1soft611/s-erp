@@ -57,6 +57,9 @@
         <if test="useAt != null and useAt != ''">
             AND mn.use_at = #{useAt}
         </if>
+        <if test="excludePlatformOnly">
+            AND m.platform_only_at != 'Y'
+        </if>
         ORDER BY
             mn.module_id ASC,
             mn.sort_order ASC,
@@ -212,6 +215,34 @@
             p.permission_id ASC
     </select>
 
+    <select id="countVisibleRole" parameterType="map" resultType="int">
+        SELECT COUNT(*)
+        FROM tb_role
+        WHERE tenant_id = #{tenantId}
+          AND role_id = #{roleId}
+          AND role_code != #{protectedRoleCode}
+    </select>
+
+    <select id="countPlatformOnlyMenu" parameterType="map" resultType="int">
+        SELECT COUNT(*)
+        FROM tb_menu mn
+        JOIN tb_module m
+            ON m.module_id = mn.module_id
+        WHERE mn.menu_id = #{menuId}
+          AND mn.tenant_id = #{tenantId}
+          AND m.platform_only_at = 'Y'
+    </select>
+
+    <select id="countPlatformOnlyPermissionCodes" parameterType="list" resultType="int">
+        SELECT COUNT(*)
+        FROM tb_permission
+        WHERE platform_only_at = 'Y'
+          AND permission_code IN
+          <foreach collection="list" item="permissionCode" open="(" separator="," close=")">
+              #{permissionCode}
+          </foreach>
+    </select>
+
     <select id="selectMenuPermissionCodeRows" parameterType="egovframework.let.system.menus.domain.model.SystemMenuSearchConditionVO" resultType="map">
         SELECT
             mn.menu_id AS "menuId",
@@ -228,6 +259,9 @@
         </if>
         <if test="useAt != null and useAt != ''">
             AND mn.use_at = #{useAt}
+        </if>
+        <if test="excludePlatformOnly">
+            AND p.platform_only_at != 'Y'
         </if>
         ORDER BY
             p.sort_order ASC,
@@ -251,6 +285,9 @@
         </if>
         <if test="useAt != null and useAt != ''">
             AND mn.use_at = #{useAt}
+        </if>
+        <if test="excludePlatformOnly">
+            AND p.platform_only_at != 'Y'
         </if>
         ORDER BY
             p.sort_order ASC,
@@ -289,6 +326,11 @@
         DELETE FROM tb_role_menu_permission
         WHERE role_id = #{roleId}
           AND menu_id = #{menuId}
+        <if test="excludePlatformOnly">
+          AND permission_id NOT IN (
+              SELECT permission_id FROM tb_permission WHERE platform_only_at = 'Y'
+          )
+        </if>
     </delete>
 
     <insert id="insertMenuPermissions" parameterType="map">

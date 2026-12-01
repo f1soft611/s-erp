@@ -1,6 +1,7 @@
 package egovframework.let.uat.uia.web;
 
 import java.util.HashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
@@ -10,6 +11,7 @@ import org.egovframe.rte.fdl.cmmn.trace.LeaveaTrace;
 import org.egovframe.rte.fdl.property.EgovPropertyService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.ui.ModelMap;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,6 +23,8 @@ import egovframework.com.cmm.LoginVO;
 import egovframework.com.cmm.ResponseCode;
 import egovframework.com.cmm.service.ResultVO;
 import egovframework.com.jwt.EgovJwtTokenUtil;
+import egovframework.let.system.history.access.domain.model.SystemAccessLogVO;
+import egovframework.let.system.history.access.service.SystemAccessLogService;
 import egovframework.let.uat.uia.service.EgovLoginService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -49,6 +53,100 @@ public class EgovLoginApiController {
     @Autowired
     private EgovJwtTokenUtil jwtTokenUtil;
 
+    /** 접속 이력 기록. 설정되지 않은 환경(단위 테스트 등)에서는 기록을 건너뛴다. */
+    @Autowired(required = false)
+    private SystemAccessLogService systemAccessLogService;
+
+    /** 서비스 미설정 경고를 한 번만 남기기 위한 플래그. */
+    private final AtomicBoolean missingServiceWarned = new AtomicBoolean(false);
+
+    /** 접속 이력 서비스가 없으면 최초 1회 경고를 남기고 false 를 반환한다. */
+    private boolean isAccessLogAvailable() {
+        if (systemAccessLogService != null) {
+            return true;
+        }
+        if (missingServiceWarned.compareAndSet(false, true)) {
+            log.warn("systemAccessLogService 미설정: 접속 이력이 기록되지 않습니다");
+        }
+        return false;
+    }
+
+    /** 로그인 성공 이력. 기록 실패가 로그인 응답을 바꾸지 않는다. */
+    private void recordLoginSuccess(LoginVO loginResultVO, HttpServletRequest request) {
+        try {
+            if (!isAccessLogAvailable() || loginResultVO == null) {
+                return;
+            }
+            SystemAccessLogVO vo = new SystemAccessLogVO();
+            vo.setTenantId(loginResultVO.getTenantId());
+            vo.setEventCd("LOGIN_OK");
+            vo.setLoginCode(loginResultVO.getId());
+            vo.setUserNm(loginResultVO.getName());
+            vo.setIp(resolveClientIp(request));
+            vo.setUserAgent(request.getHeader("User-Agent"));
+            systemAccessLogService.record(vo);
+        } catch (Exception e) {
+            log.warn("로그인 성공 이력 기록 실패: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 로그인 실패 이력. 클라이언트가 tenantId 를 직접 보낸 요청(위조 가능)과, 서비스가 tenantCode 로도
+     * tenantId 를 채우지 못한 경우(알 수 없는 테넌트)는 기록하지 않는다.
+     * @param clientTenantId actionLogin 호출 전에 요청 본문에서 읽은 tenantId
+     */
+    private void recordLoginFailure(Long clientTenantId, LoginVO requestVO, LoginVO loginResultVO,
+            HttpServletRequest request) {
+        try {
+            if (!isAccessLogAvailable() || requestVO == null || clientTenantId != null
+                    || requestVO.getTenantId() == null) {
+                return;
+            }
+            SystemAccessLogVO vo = new SystemAccessLogVO();
+            vo.setTenantId(requestVO.getTenantId());
+            vo.setEventCd("LOGIN_FAIL");
+            vo.setLoginCode(requestVO.getId());
+            vo.setFailReason(loginResultVO != null && loginResultVO.isAccountLocked()
+                    ? "ACCOUNT_LOCKED" : "INVALID_CREDENTIALS");
+            vo.setIp(resolveClientIp(request));
+            vo.setUserAgent(request.getHeader("User-Agent"));
+            systemAccessLogService.record(vo);
+        } catch (Exception e) {
+            log.warn("로그인 실패 이력 기록 실패: {}", e.getMessage());
+        }
+    }
+
+    /** 로그아웃 이력. 인증된 사용자(테넌트 확인 가능)가 있을 때만 기록한다. */
+    private void recordLogout(LoginVO user, HttpServletRequest request) {
+        try {
+            if (!isAccessLogAvailable() || user == null || user.getTenantId() == null) {
+                return;
+            }
+            SystemAccessLogVO vo = new SystemAccessLogVO();
+            vo.setTenantId(user.getTenantId());
+            vo.setEventCd("LOGOUT");
+            vo.setLoginCode(user.getId());
+            vo.setUserNm(user.getName());
+            vo.setIp(resolveClientIp(request));
+            vo.setUserAgent(request.getHeader("User-Agent"));
+            systemAccessLogService.record(vo);
+        } catch (Exception e) {
+            log.warn("로그아웃 이력 기록 실패: {}", e.getMessage());
+        }
+    }
+
+    /** X-Forwarded-For 첫 값(공백 제거), 없으면 remoteAddr. 신뢰할 수 있는 리버스 프록시가 헤더를 설정한다고 가정한다. */
+    private String resolveClientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null) {
+            String first = forwarded.split(",")[0].trim();
+            if (!first.isEmpty()) {
+                return first;
+            }
+        }
+        return request.getRemoteAddr();
+    }
+
     /** 로그인 실패 메시지. 잠금으로 거부된 경우만 구분해 안내하고 나머지는 기존 실패 문구를 쓴다. */
     private String loginFailureMessage(LoginVO loginResultVO) {
         if (loginResultVO != null && loginResultVO.isAccountLocked()) {
@@ -66,16 +164,19 @@ public class EgovLoginApiController {
     public HashMap<String, Object> actionLogin(@RequestBody LoginVO loginVO, HttpServletRequest request) throws Exception {
         HashMap<String, Object> resultMap = new HashMap<>();
 
+        Long clientTenantId = loginVO.getTenantId();
         LoginVO loginResultVO = loginService.actionLogin(loginVO);
         if (loginResultVO != null && loginResultVO.getId() != null && !"".equals(loginResultVO.getId())) {
             request.getSession().setAttribute("LoginVO", loginResultVO);
             resultMap.put("resultVO", loginResultVO);
             resultMap.put("resultCode", "200");
             resultMap.put("resultMessage", "성공 !!!");
+            recordLoginSuccess(loginResultVO, request);
         } else {
             resultMap.put("resultVO", loginResultVO);
             resultMap.put("resultCode", "300");
             resultMap.put("resultMessage", loginFailureMessage(loginResultVO));
+            recordLoginFailure(clientTenantId, loginVO, loginResultVO, request);
         }
         return resultMap;
     }
@@ -89,6 +190,7 @@ public class EgovLoginApiController {
     public HashMap<String, Object> actionLoginJWT(@RequestBody LoginVO loginVO, HttpServletRequest request, ModelMap model) throws Exception {
         HashMap<String, Object> resultMap = new HashMap<>();
 
+        Long clientTenantId = loginVO.getTenantId();
         LoginVO loginResultVO = loginService.actionLogin(loginVO);
         if (loginResultVO != null && loginResultVO.getId() != null && !loginResultVO.getId().equals("")) {
             String jwtToken = jwtTokenUtil.generateToken(loginResultVO);
@@ -99,10 +201,12 @@ public class EgovLoginApiController {
             resultMap.put("refreshToken", refreshToken);
             resultMap.put("resultCode", "200");
             resultMap.put("resultMessage", "성공 !!!");
+            recordLoginSuccess(loginResultVO, request);
         } else {
             resultMap.put("resultVO", loginResultVO);
             resultMap.put("resultCode", "300");
             resultMap.put("resultMessage", loginFailureMessage(loginResultVO));
+            recordLoginFailure(clientTenantId, loginVO, loginResultVO, request);
         }
         return resultMap;
     }
@@ -116,6 +220,7 @@ public class EgovLoginApiController {
     public HashMap<String, Object> actionLoginAdminJWT(@RequestBody LoginVO loginVO, HttpServletRequest request) throws Exception {
         HashMap<String, Object> resultMap = new HashMap<>();
 
+        Long clientTenantId = loginVO.getTenantId();
         LoginVO loginResultVO = loginService.actionLogin(loginVO);
         if (loginResultVO != null && loginResultVO.getId() != null && !"".equals(loginResultVO.getId())) {
             String jwtToken = jwtTokenUtil.generateToken(loginResultVO);
@@ -126,10 +231,12 @@ public class EgovLoginApiController {
             resultMap.put("refreshToken", refreshToken);
             resultMap.put("resultCode", "200");
             resultMap.put("resultMessage", "성공 !!!");
+            recordLoginSuccess(loginResultVO, request);
         } else {
             resultMap.put("resultVO", loginResultVO);
             resultMap.put("resultCode", "300");
             resultMap.put("resultMessage", loginFailureMessage(loginResultVO));
+            recordLoginFailure(clientTenantId, loginVO, loginResultVO, request);
         }
         return resultMap;
     }
@@ -191,9 +298,12 @@ public class EgovLoginApiController {
     })
     @PostMapping(value = "/auth/logout")
     public ResultVO actionLogoutJSON(@RequestBody(required = false) HashMap<String, Object> params,
-                                    HttpServletRequest request, HttpServletResponse response) throws Exception {
+                                    HttpServletRequest request, HttpServletResponse response,
+                                    @AuthenticationPrincipal LoginVO loginUser) throws Exception {
         ResultVO resultVO = new ResultVO();
         log.info("=== 로그아웃 시작 ===");
+        // SecurityContext 를 비우기 전에 기록한다.
+        recordLogout(loginUser, request);
         new SecurityContextLogoutHandler().logout(request, response, null);
         resultVO.setResultCode(ResponseCode.SUCCESS.getCode());
         resultVO.setResultMessage(ResponseCode.SUCCESS.getMessage());

@@ -25,6 +25,8 @@ import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.sales.shipment.deliveryplan.domain.model.SalesDeliveryPlanDetailRequestVO;
 import egovframework.let.sales.shipment.deliveryplan.domain.model.SalesDeliveryPlanRequestVO;
 import egovframework.let.sales.shipment.deliveryplan.service.SalesDeliveryPlanService;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 import egovframework.com.cmm.DecimalPolicy;
 import egovframework.com.cmm.DecimalColumnContract;
@@ -48,13 +50,16 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
     private final IdSequenceService idSequenceService;
     private final SalesDeliveryPlanService salesDeliveryPlanService;
     private final SystemPolicyService systemPolicyService;
+    private final SystemChangeHistoryService changeHistory;
 
     public SalesOrderServiceImpl(SalesOrderDAO salesOrderDAO, IdSequenceService idSequenceService,
-            SalesDeliveryPlanService salesDeliveryPlanService, SystemPolicyService systemPolicyService) {
+            SalesDeliveryPlanService salesDeliveryPlanService, SystemPolicyService systemPolicyService,
+            SystemChangeHistoryService changeHistory) {
         this.salesOrderDAO = salesOrderDAO;
         this.idSequenceService = idSequenceService;
         this.salesDeliveryPlanService = salesDeliveryPlanService;
         this.systemPolicyService = systemPolicyService;
+        this.changeHistory = changeHistory;
     }
 
     /**
@@ -146,6 +151,9 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
         saved.setTotalAmt(headerTotal);
         saved.setRemark(normalize(payload.getRemark()));
         saved.setDetails(savedDetails);
+        // 업무 변경 이력(실패해도 예외를 던지지 않음). 쓰기가 모두 끝난 뒤 마지막에 기록한다.
+        changeHistory.recordCreateWithSnapshot(ChangeDoc.SALES_ORDER, tenantId, userId, salesOrderId, orderNo,
+                () -> getOrder(tenantId, userId, salesOrderId));
         return saved;
     }
 
@@ -194,6 +202,11 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
         List<PreparedDetail> preparedDetails = prepareDetails(tenantId, payload, decimalPolicy);
         List<SalesOrderDetailVO> existingDetails =
                 salesOrderDAO.selectOrderDetails(orderParams(tenantId, salesOrderId));
+        // 변경 이력의 변경 전 스냅샷: 쓰기 전에, 재조회 결과(getOrder)와 같은 모양(헤더+상세)으로 읽어 둔다.
+        SalesOrderVO beforeSnapshot = salesOrderDAO.selectOrder(orderParams(tenantId, salesOrderId));
+        if (beforeSnapshot != null) {
+            beforeSnapshot.setDetails(new ArrayList<SalesOrderDetailVO>(existingDetails));
+        }
         String planMode = salesDeliveryPlanService.getMode(tenantId);
         boolean allowExcess = "WARN".equals(salesDeliveryPlanService.getOverDeliveryPolicy(tenantId));
         Map<Integer, SalesOrderDetailVO> existingByLine = new HashMap<Integer, SalesOrderDetailVO>();
@@ -298,7 +311,11 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
                         "수주 상세가 동시에 변경되었습니다.");
             }
         }
-        return getOrder(tenantId, userId, salesOrderId);
+        SalesOrderVO updated = getOrder(tenantId, userId, salesOrderId);
+        // 업무 변경 이력(실패해도 예외를 던지지 않음). 같은 내용이면 서비스가 기록하지 않는다.
+        changeHistory.recordUpdate(ChangeDoc.SALES_ORDER, tenantId, userId, salesOrderId, updated.getOrderNo(),
+                beforeSnapshot, updated);
+        return updated;
     }
 
     /**
@@ -322,11 +339,20 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
                     "출하계획 또는 출하 이력이 있는 수주는 삭제할 수 없습니다.");
         }
 
+        // 변경 이력의 삭제 전 스냅샷(헤더+상세). 삭제(소프트) 전에 읽어 둔다.
+        SalesOrderVO beforeSnapshot = salesOrderDAO.selectOrder(order);
+        if (beforeSnapshot != null) {
+            beforeSnapshot.setDetails(salesOrderDAO.selectOrderDetails(orderParams(tenantId, salesOrderId)));
+        }
+
         Map<String, Object> params = orderParams(tenantId, salesOrderId);
         params.put("updatedBy", userId);
         if (salesOrderDAO.softDeleteOrderHeader(params) != 1) {
             throw orderNotFound();
         }
+        // 업무 변경 이력(실패해도 예외를 던지지 않음)
+        changeHistory.recordDelete(ChangeDoc.SALES_ORDER, tenantId, userId, salesOrderId,
+                beforeSnapshot == null ? null : beforeSnapshot.getOrderNo(), beforeSnapshot);
     }
 
     private SalesOrderVO findOrder(Long tenantId, Long salesOrderId) throws Exception {

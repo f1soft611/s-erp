@@ -220,6 +220,7 @@ const permissions: MenuPermissionDefinition[] = [
 ];
 
 const pageProps = {
+  isPlatformAdmin: true,
   selectedModule: {
     id: 'settings',
     name: '환경설정',
@@ -335,6 +336,7 @@ describe('MenuManagementPanel F1Tree integration', () => {
     render(
       <MenuManagementPage
         selectedModule={pageProps.selectedModule}
+        isPlatformAdmin
         currentMenuName={pageProps.currentMenuName}
         content={pageProps.content}
         breadcrumbItems={['환경설정', '시스템관리', '메뉴관리']}
@@ -482,6 +484,7 @@ describe('MenuManagementPanel F1Tree integration', () => {
     render(
       <MenuManagementPage
         selectedModule={pageProps.selectedModule}
+        isPlatformAdmin
         currentMenuName={pageProps.currentMenuName}
         content={pageProps.content}
         breadcrumbItems={['환경설정', '시스템관리', '메뉴관리']}
@@ -626,6 +629,7 @@ describe('MenuManagementPanel F1Tree integration', () => {
     render(
       <MenuManagementPage
         selectedModule={pageProps.selectedModule}
+        isPlatformAdmin
         currentMenuName={pageProps.currentMenuName}
         content={pageProps.content}
         breadcrumbItems={['환경설정', '시스템관리', '메뉴관리']}

@@ -54,7 +54,8 @@ class SalesOrderServiceImplTest {
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new SalesOrderServiceImpl(salesOrderDAO, idSequenceService, salesDeliveryPlanService, systemPolicyService);
+        service = new SalesOrderServiceImpl(salesOrderDAO, idSequenceService, salesDeliveryPlanService, systemPolicyService,
+                org.mockito.Mockito.mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class));
         when(systemPolicyService.getGridDecimals(71L)).thenReturn(Collections.singletonMap("SALES", rule(2, "HALF_UP")));
         when(salesDeliveryPlanService.getMode(71L)).thenReturn("MANUAL");
         when(salesDeliveryPlanService.lockModeForPlanCreation(71L)).thenReturn("MANUAL");

@@ -3,7 +3,7 @@
 <!-- 시스템 정책: 모든 문장은 로그인 tenantId 로 범위를 제한한다. 기본 정책 값은 tb_tenant 컬럼이 실제 원천이다. -->
 <mapper namespace="SystemPolicyDAO">
 
-    <select id="selectPolicyList" parameterType="long" resultType="egovframework.let.system.policies.domain.model.SystemPolicyVO">
+    <select id="selectPolicyList" parameterType="map" resultType="egovframework.let.system.policies.domain.model.SystemPolicyVO">
         SELECT
             p.policy_id AS policyId,
             p.policy_code AS policyCode,
@@ -22,10 +22,14 @@
             p.unit_nm AS unit,
             p.version AS version,
             (p.system_policy_at = 'Y') AS systemPolicy,
+            p.platform_only_at AS platformOnlyAt,
             to_char(p.updated_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS updatedAt
         FROM tb_system_policy p
         JOIN tb_tenant t ON t.tenant_id = p.tenant_id
         WHERE p.tenant_id = #{tenantId}
+        <if test="excludePlatformOnly">
+          AND p.platform_only_at = 'N'
+        </if>
         ORDER BY p.system_policy_at DESC, p.category_nm, p.policy_nm, p.policy_id
     </select>
 
@@ -66,11 +70,15 @@
             p.unit_nm AS unit,
             p.version AS version,
             (p.system_policy_at = 'Y') AS systemPolicy,
+            p.platform_only_at AS platformOnlyAt,
             to_char(p.updated_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS updatedAt
         FROM tb_system_policy p
         JOIN tb_tenant t ON t.tenant_id = p.tenant_id
         WHERE p.tenant_id = #{tenantId}
           AND p.policy_id = #{policyId}
+        <if test="excludePlatformOnly">
+          AND p.platform_only_at = 'N'
+        </if>
     </select>
 
     <select id="selectPolicyByIdForUpdate" parameterType="map" resultType="egovframework.let.system.policies.domain.model.SystemPolicyVO">
@@ -88,10 +96,14 @@
             p.unit_nm AS unit,
             p.version AS version,
             (p.system_policy_at = 'Y') AS systemPolicy,
+            p.platform_only_at AS platformOnlyAt,
             to_char(p.updated_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS updatedAt
         FROM tb_system_policy p
         WHERE p.tenant_id = #{tenantId}
           AND p.policy_id = #{policyId}
+        <if test="excludePlatformOnly">
+          AND p.platform_only_at = 'N'
+        </if>
         FOR UPDATE OF p
     </select>
 
@@ -122,7 +134,7 @@
     <select id="insertPolicy" parameterType="map" resultType="long" flushCache="true">
         INSERT INTO tb_system_policy (
             tenant_id, policy_code, policy_nm, category_nm, policy_dc, value_type,
-            value_json, options_json, min_value, max_value, unit_nm, version, system_policy_at,
+            value_json, options_json, min_value, max_value, unit_nm, version, system_policy_at, platform_only_at,
             created_by, updated_by
         )
         SELECT
@@ -139,6 +151,7 @@
             #{unit},
             1,
             'N',
+            #{platformOnlyAt},
             #{actorId, jdbcType=BIGINT},
             #{actorId, jdbcType=BIGINT}
         FROM tb_tenant t
@@ -156,6 +169,7 @@
             min_value = #{minValue, jdbcType=NUMERIC},
             max_value = #{maxValue, jdbcType=NUMERIC},
             unit_nm = #{unit},
+            platform_only_at = #{platformOnlyAt},
             version = version + 1,
             updated_by = #{actorId, jdbcType=BIGINT},
             updated_at = CURRENT_TIMESTAMP
@@ -218,6 +232,15 @@
          AND u.tenant_id = h.tenant_id
         WHERE h.tenant_id = #{tenantId}
           AND h.policy_id = #{policyId}
+        <if test="excludePlatformOnly">
+          AND EXISTS (
+              SELECT 1
+              FROM tb_system_policy hp
+              WHERE hp.tenant_id = h.tenant_id
+                AND hp.policy_id = h.policy_id
+                AND hp.platform_only_at = 'N'
+          )
+        </if>
         ORDER BY h.changed_at DESC, h.history_id DESC
         LIMIT 50
     </select>

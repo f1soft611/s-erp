@@ -30,4 +30,7 @@ public class SystemMenuSearchConditionVO implements Serializable {
 
     @Schema(description = "사용 여부")
     private String useAt;
+
+    @Schema(description = "플랫폼 전용 모듈·권한 코드 제외 여부(비플랫폼 사용자). 요청 파라미터가 아닌 인증 사용자로 결정")
+    private boolean excludePlatformOnly;
 }

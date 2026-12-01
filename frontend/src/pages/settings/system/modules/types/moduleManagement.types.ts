@@ -7,6 +7,7 @@ export type ModuleManagementRow = {
   sortOrder: number;
   menuCount: number;
   use: boolean;
+  platformOnly: boolean;
 };
 
 export type ModuleSavePayload = {
@@ -16,6 +17,7 @@ export type ModuleSavePayload = {
   moduleUrl?: string | null;
   sortOrder: number;
   useAt: 'Y' | 'N';
+  platformOnlyAt: 'Y' | 'N';
 };
 
 export interface SystemModuleVO {
@@ -28,4 +30,5 @@ export interface SystemModuleVO {
   sortOrder?: unknown;
   useAt?: unknown;
   menuCount?: unknown;
+  platformOnlyAt?: unknown;
 }

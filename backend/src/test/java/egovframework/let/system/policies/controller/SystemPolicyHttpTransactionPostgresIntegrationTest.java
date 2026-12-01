@@ -80,6 +80,8 @@ class SystemPolicyHttpTransactionPostgresIntegrationTest {
                     "DATABASE/20261117/20261117_010_alter_grid_decimal_value_shape.sql" }) {
                 jdbc.execute(new String(Files.readAllBytes(Paths.get(script)), StandardCharsets.UTF_8));
             }
+            // 20261201_002 의 tb_system_policy 부분만 반영(격리 DB 에는 tb_module/tb_permission 이 없다).
+            jdbc.execute("ALTER TABLE tb_system_policy ADD COLUMN IF NOT EXISTS platform_only_at CHAR(1) NOT NULL DEFAULT 'N'");
             // 롤백 검증용: 이 정책의 UPDATE 이력 INSERT만 실패시켜 정책 UPDATE 이후 단계의 오류를 만든다.
             jdbc.execute("CREATE FUNCTION fail_rollback_history() RETURNS trigger AS $f$ BEGIN "
                     + "IF NEW.policy_code = 'GRID_DECIMAL_ROLLBACK' AND NEW.action_cd = 'UPDATE' THEN "
@@ -128,7 +130,9 @@ class SystemPolicyHttpTransactionPostgresIntegrationTest {
 
     @BeforeEach
     void setup() {
-        mvc = MockMvcBuilders.standaloneSetup(new SystemPolicyApiController(new ResultVoHelper(), service))
+        mvc = MockMvcBuilders.standaloneSetup(new SystemPolicyApiController(new ResultVoHelper(), service,
+                new egovframework.let.system.protection.MenuPermissionGuard(
+                        org.mockito.Mockito.mock(egovframework.let.system.menus.service.SystemMenuService.class))))
                 .setCustomArgumentResolvers(new HandlerMethodArgumentResolver() {
                     public boolean supportsParameter(MethodParameter parameter) {
                         return parameter.hasParameterAnnotation(AuthenticationPrincipal.class);

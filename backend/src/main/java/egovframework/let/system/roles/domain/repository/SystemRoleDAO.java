@@ -76,6 +76,14 @@ public class SystemRoleDAO extends EgovAbstractMapper {
     }
 
     /**
+     * 로그인 계정이 보호 역할(protectedRoleCode)을 보유했는지 건수로 확인한다(0 또는 1).
+     */
+    public int countProtectedRoleHolder(Map<String, Object> params) throws Exception {
+        Integer count = selectOne("SystemRoleDAO.countProtectedRoleHolder", params);
+        return count == null ? 0 : count;
+    }
+
+    /**
      * 사용자 ID로 로그인 ID를 조회한다.
      */
     public Long selectLoginIdByUserId(Map<String, Object> params) throws Exception {

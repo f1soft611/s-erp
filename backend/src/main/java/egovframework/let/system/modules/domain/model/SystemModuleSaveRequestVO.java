@@ -36,4 +36,7 @@ public class SystemModuleSaveRequestVO implements Serializable {
 
     @Schema(description = "사용 여부")
     private String useAt;
+
+    @Schema(description = "플랫폼 전용 여부(Y/N, 기본 N)")
+    private String platformOnlyAt;
 }

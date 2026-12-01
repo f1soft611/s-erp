@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, TextField, IconButton } from '@mui/material';
+import { Alert, Box, TextField, IconButton } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
 import SaveIcon from '@mui/icons-material/Save';
@@ -33,6 +33,7 @@ type ModuleManagementPageProps = {
   currentMenuName: string;
   content: PageContent;
   breadcrumbItems?: string[];
+  isPlatformAdmin: boolean;
   selectedMenuPermissions?: {
     read: boolean;
     create: boolean;
@@ -47,6 +48,7 @@ export function ModuleManagementPage({
   currentMenuName,
   content,
   breadcrumbItems,
+  isPlatformAdmin,
   selectedMenuPermissions,
 }: ModuleManagementPageProps) {
   const { showSuccess } = useNotification();
@@ -120,8 +122,10 @@ export function ModuleManagementPage({
   );
 
   useEffect(() => {
+    // 플랫폼 관리자가 아니면 모듈 목록을 조회하지 않는다.
+    if (!isPlatformAdmin) return;
     void loadModules({ showSkeleton: true }).catch(() => undefined);
-  }, [loadModules]);
+  }, [isPlatformAdmin, loadModules]);
 
   const handleModulesSaved = useCallback(async () => {
     await loadModules();
@@ -191,6 +195,10 @@ export function ModuleManagementPage({
       ],
     },
   ];
+
+  if (!isPlatformAdmin) {
+    return <Alert severity="error">플랫폼 관리자만 사용할 수 있습니다.</Alert>;
+  }
 
   return (
     <Box

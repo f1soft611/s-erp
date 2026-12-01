@@ -12,5 +12,6 @@ export type RoleManagementRow = {
   group: string;
   menuCount: number;
   active: boolean;
+  protectedRole?: boolean;
   permissions: PermissionSet;
 };

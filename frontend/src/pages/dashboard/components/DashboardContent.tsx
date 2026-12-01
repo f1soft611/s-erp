@@ -30,6 +30,7 @@ import {
   AccountManagementPage,
   RoleManagementPage,
   SystemPolicyPage,
+  HistoryPage,
   CommonCodeManagementPage,
   CustomerManagementPage,
   CompanyInfoPage,
@@ -494,6 +495,10 @@ function DashboardContentView({
     return <SystemPolicyPage isPlatformAdmin={isPlatformAdmin} selectedMenuPermissions={selectedMenuPermissions} breadcrumbItems={breadcrumbItems} />;
   }
 
+  if (selectedModule.id === 'settings' && currentPageKey === 'history') {
+    return <HistoryPage selectedMenuPermissions={selectedMenuPermissions} breadcrumbItems={breadcrumbItems} />;
+  }
+
   if (selectedModule.id === 'settings' && currentPageKey === 'roles') {
     return (
       <RoleManagementPage
@@ -520,6 +525,7 @@ function DashboardContentView({
         content={content}
         breadcrumbItems={breadcrumbItems}
         selectedMenuPermissions={selectedMenuPermissions}
+        isPlatformAdmin={isPlatformAdmin}
       />
     );
   }
@@ -531,6 +537,7 @@ function DashboardContentView({
         currentMenuName={currentMenuName}
         content={content}
         breadcrumbItems={breadcrumbItems}
+        isPlatformAdmin={isPlatformAdmin}
         selectedMenuPermissions={selectedMenuPermissions}
       />
     );

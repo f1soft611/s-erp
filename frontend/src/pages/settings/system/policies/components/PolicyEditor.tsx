@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Alert, Box, Button, Divider, IconButton, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Divider, FormControlLabel, IconButton, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import { UnsavedChangesConfirmDialog } from '../../../../../shared/components/UnsavedChangesConfirmDialog';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
@@ -8,11 +8,11 @@ import { createPolicy, updatePolicy } from '../services/systemPolicy.service';
 import { defaultGridDecimalTypeValues, initialPolicyValue, isGridDecimalPolicy, newPolicy, POLICY_TYPES, toGridDecimalTypeValues, validatePolicy, type PolicyPayload, type PolicyValueType, type SystemPolicy } from '../types/systemPolicy.types';
 import { PolicyValueInput } from './PolicyValueInput';
 
-export function PolicyEditor({ policy, onClose, onSaved }: { policy: SystemPolicy | null; onClose: () => void; onSaved: (item: SystemPolicy) => void }) {
+export function PolicyEditor({ policy, isPlatformAdmin, onClose, onSaved }: { policy: SystemPolicy | null; isPlatformAdmin: boolean; onClose: () => void; onSaved: (item: SystemPolicy) => void }) {
   const [draft, setDraft] = useState<PolicyPayload>(() => policy ? {
     policyCode: policy.policyCode, policyName: policy.policyName, category: policy.category,
     description: policy.description, valueType: policy.valueType, value: isGridDecimalPolicy(policy) ? toGridDecimalTypeValues(policy.value) : policy.value,
-    options: policy.options ?? [], minValue: policy.minValue, maxValue: policy.maxValue, unit: policy.unit,
+    options: policy.options ?? [], minValue: policy.minValue, maxValue: policy.maxValue, unit: policy.unit, platformOnlyAt: policy.platformOnlyAt ?? 'N',
   } : newPolicy());
   const [initial] = useState(() => JSON.stringify(draft));
   const busy = useRef(false);
@@ -21,7 +21,9 @@ export function PolicyEditor({ policy, onClose, onSaved }: { policy: SystemPolic
   const [discardOpen, setDiscardOpen] = useState(false);
   const dirty = JSON.stringify(draft) !== initial;
   useUnsavedChangesBeforeUnload(dirty);
-  const definitionLocked = Boolean(policy?.systemPolicy);
+  // 비플랫폼 사용자는 정책 정의(코드·이름·분류·유형·선택지·범위·단위·플랫폼 전용 여부)를 바꿀 수 없고 값만 수정한다.
+  const definitionLocked = Boolean(policy?.systemPolicy) || !isPlatformAdmin;
+  const userListLocked = !isPlatformAdmin && draft.valueType === 'USER_LIST';
   const duplicated = (value: string) => value.trim() !== '' && draft.options.filter((item) => item.value.trim() === value.trim()).length > 1;
   const set = <K extends keyof PolicyPayload>(key: K, value: PolicyPayload[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const close = () => { if (!busy.current) { if (dirty) setDiscardOpen(true); else onClose(); } };
@@ -38,7 +40,9 @@ export function PolicyEditor({ policy, onClose, onSaved }: { policy: SystemPolic
       options: draft.options.map((option) => ({ value: option.value.trim(), label: option.label.trim() })),
     };
     try {
-      const saved = policy ? await updatePolicy(policy.policyId, { ...payload, version: policy.version }) : await createPolicy(payload);
+      const saved = policy
+        ? await updatePolicy(policy.policyId, isPlatformAdmin ? { ...payload, version: policy.version } : { value: payload.value, version: policy.version })
+        : await createPolicy(payload);
       onSaved(saved);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '정책 저장에 실패했습니다.');
@@ -59,7 +63,7 @@ export function PolicyEditor({ policy, onClose, onSaved }: { policy: SystemPolic
       >
           <Stack spacing={2.5} sx={{ '& .MuiFormHelperText-root': { fontSize: '0.8125rem', color: 'text.secondary' } }}>
             {error && <Alert severity="error">{error}</Alert>}
-            <Alert severity="info">{policy?.systemPolicy ? '시스템 필수 정책입니다. 허용된 정책값만 변경할 수 있습니다.' : '정책 등록은 설정값을 저장합니다. 실제 업무 적용에는 해당 기능의 정책 연동이 필요합니다.'}</Alert>
+            <Alert severity="info">{!isPlatformAdmin ? '정책 값만 변경할 수 있습니다. 정책 정의 변경은 플랫폼 관리자만 할 수 있습니다.' : policy?.systemPolicy ? '시스템 필수 정책입니다. 허용된 정책값만 변경할 수 있습니다.' : '정책 등록은 설정값을 저장합니다. 실제 업무 적용에는 해당 기능의 정책 연동이 필요합니다.'}</Alert>
             {definitionLocked ? <Stack spacing={1}>
               <Typography variant="h6">{draft.policyName}</Typography>
               <Typography variant="body2" color="text.secondary">{draft.description}</Typography>
@@ -93,9 +97,11 @@ export function PolicyEditor({ policy, onClose, onSaved }: { policy: SystemPolic
               </Box>)}
               {!definitionLocked && <Button sx={{ alignSelf: 'start' }} disabled={saving || draft.options.length >= 50} onClick={() => set('options', [...draft.options, { value: '', label: '' }])}>선택지 추가</Button>}
             </Stack>}
+            {isPlatformAdmin && !policy?.systemPolicy && <FormControlLabel control={<Switch checked={draft.platformOnlyAt === 'Y'} disabled={saving} onChange={(_event, checked) => set('platformOnlyAt', checked ? 'Y' : 'N')} />} label="플랫폼 관리자 전용 정책 (테넌트 관리자에게 숨김)" />}
             <Divider />
             <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>현재 적용값 설정</Typography>
-            <PolicyValueInput draft={draft} disabled={saving} onChange={(value) => set('value', value)} />
+            {userListLocked && <Alert severity="warning">사용자 목록 정책의 값은 플랫폼 관리자만 변경할 수 있습니다.</Alert>}
+            <PolicyValueInput draft={draft} disabled={saving || userListLocked} onChange={(value) => set('value', value)} />
             {policy?.policyCode === 'DELIVERY_PLAN_MODE' && <Alert severity="warning">기존 출하계획이 있으면 운영 방식을 바꿀 수 없습니다. 기존 계획을 자동 변환하지 않습니다.</Alert>}
             {policy?.policyCode === 'OVER_DELIVERY_POLICY' && <Alert severity="warning">차단으로 전환해도 기존 초과 출하 실적은 유지됩니다. 이후 저장은 차단 정책으로 검증합니다.</Alert>}
           </Stack>

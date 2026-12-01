@@ -37,3 +37,12 @@ export function statementPrintPages(details: StatementDetail[]): StatementDetail
   }
   return pages;
 }
+
+/** 인쇄에 쓰는 소수점 규칙. 공유 스냅샷에도 그대로 저장된다(공개 화면에는 정책 조회 컨텍스트가 없다). */
+export type StatementPrintRules = {
+  quantityRule?: SalesAmountRule;
+  priceRule?: SalesAmountRule;
+  amountRule?: SalesAmountRule;
+  supplyRule?: SalesAmountRule;
+  vatRule?: SalesAmountRule;
+};

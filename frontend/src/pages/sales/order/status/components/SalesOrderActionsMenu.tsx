@@ -6,9 +6,11 @@ type SalesOrderActionsMenuProps = {
   canEdit: boolean;
   onView: () => void;
   onEdit: () => void;
+  /** 지정하면 "이력보기" 항목을 보여 준다. 권한은 서버(수주현황 READ)가 확인한다. */
+  onHistory?: () => void;
 };
 
-export function SalesOrderActionsMenu({ canEdit, onView, onEdit }: SalesOrderActionsMenuProps) {
+export function SalesOrderActionsMenu({ canEdit, onView, onEdit, onHistory }: SalesOrderActionsMenuProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 
   return (
@@ -37,6 +39,16 @@ export function SalesOrderActionsMenu({ canEdit, onView, onEdit }: SalesOrderAct
             }}
           >
             수정
+          </MenuItem>
+        )}
+        {onHistory && (
+          <MenuItem
+            onClick={() => {
+              setAnchor(null);
+              onHistory();
+            }}
+          >
+            이력보기
           </MenuItem>
         )}
       </Menu>

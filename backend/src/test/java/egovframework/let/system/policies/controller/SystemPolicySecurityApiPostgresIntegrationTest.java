@@ -62,7 +62,8 @@ class SystemPolicySecurityApiPostgresIntegrationTest {
     @EnableWebMvc
     @EnableTransactionManagement
     @Import({ SecurityConfig.class, EgovJwtTokenUtil.class, JwtAuthenticationEntryPoint.class,
-            egovframework.com.cmm.util.ResultVoHelper.class, SystemPolicyApiController.class })
+            egovframework.com.cmm.util.ResultVoHelper.class, SystemPolicyApiController.class,
+            egovframework.let.system.protection.MenuPermissionGuard.class })
     static class Config {
         @Bean
         DataSource dataSource() throws Exception {
@@ -84,7 +85,14 @@ class SystemPolicySecurityApiPostgresIntegrationTest {
                     "DATABASE/20261117/20261117_010_alter_grid_decimal_value_shape.sql" }) {
                 jdbc.execute(new String(Files.readAllBytes(Paths.get(script)), StandardCharsets.UTF_8));
             }
+            // 20261201_002 의 tb_system_policy 부분만 반영(격리 DB 에는 tb_module/tb_permission 이 없다).
+            jdbc.execute("ALTER TABLE tb_system_policy ADD COLUMN IF NOT EXISTS platform_only_at CHAR(1) NOT NULL DEFAULT 'N'");
             return source;
+        }
+
+        @Bean
+        egovframework.let.system.menus.service.SystemMenuService systemMenuService() {
+            return org.mockito.Mockito.mock(egovframework.let.system.menus.service.SystemMenuService.class);
         }
 
         @Bean

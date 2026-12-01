@@ -217,6 +217,15 @@ export const ModuleManagementPanel = forwardRef<
         align: 'center',
         headerAlign: 'center',
       },
+      {
+        field: 'platformOnly',
+        headerName: '플랫폼 전용',
+        flex: 0.8,
+        type: 'checkbox',
+        editable: !saving,
+        align: 'center',
+        headerAlign: 'center',
+      },
     ],
     [saving],
   );
@@ -231,6 +240,7 @@ export const ModuleManagementPanel = forwardRef<
       sortOrder: 0,
       menuCount: 0,
       use: true,
+      platformOnly: false,
     }),
     [],
   );
@@ -274,6 +284,7 @@ export const ModuleManagementPanel = forwardRef<
         ? Number(row.sortOrder)
         : 0,
       useAt: row.use ? 'Y' : 'N',
+      platformOnlyAt: row.platformOnly ? 'Y' : 'N',
     }),
     [],
   );

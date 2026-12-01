@@ -49,6 +49,7 @@ import {
   fetchMenuFavorites,
 } from './services/menuFavorite.service';
 import type { MenuFavoritesResponse } from './types/menuFavorite.types';
+import { recordMenuOpen } from '../settings/system/history/services/accessHistory.service';
 import { fetchModuleRows } from '../settings/system/modules/services/moduleManagement.service';
 import { DashboardSidebar } from './components/DashboardSidebar';
 import { DashboardContent } from './components/DashboardContent';
@@ -243,6 +244,7 @@ function DashboardPage() {
   const { start, succeed, fail, ...initialLoad } = useInitialLoadState();
   const [menusReloadToken, setMenusReloadToken] = useState(0);
   const lastRecordedMenuRef = useRef('');
+  const lastMenuOpenUrlRef = useRef('');
   const [recentMenuState, setRecentMenuState] = useState(readRecentMenus);
   const defaultModule = moduleItems[0];
   const defaultMenuId = defaultModule?.menus[0]?.id ?? '';
@@ -340,6 +342,9 @@ function DashboardPage() {
   };
   const effectivePath = resolveLegacyRoutePath(location.pathname);
   const isSearchPage = normalizeRoutePath(effectivePath) === '/search';
+  const isInboxPage = ['/groupware/notifications', '/groupware/messages'].includes(
+    normalizeRoutePath(effectivePath),
+  );
   const theme = useTheme();
   const [themeMenuAnchor, setThemeMenuAnchor] = useState<HTMLElement | null>(
     null,
@@ -677,6 +682,14 @@ function DashboardPage() {
     selectedModuleId,
     setRecentMenuState,
   ]);
+
+  const currentMenuUrl = currentMenu.path ?? '';
+  useEffect(() => {
+    if (menusLoading || isSearchPage || isInboxPage || !hasAccessibleMenu || !currentMenuUrl) return;
+    if (lastMenuOpenUrlRef.current === currentMenuUrl) return;
+    lastMenuOpenUrlRef.current = currentMenuUrl;
+    recordMenuOpen(currentMenuUrl);
+  }, [menusLoading, isSearchPage, isInboxPage, hasAccessibleMenu, currentMenuUrl]);
 
   useEffect(() => {
     writeRecentMenus(recentMenuState);

@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import egovframework.let.system.history.change.service.HistoryIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -81,12 +82,14 @@ public class SalesOrderVO implements Serializable {
     private String createdByName;
 
     @Schema(description = "작성자 프로필 이미지 (조회 응답, tb_login_account.profile_image)", example = "data:image/png;base64,...")
+    @HistoryIgnore
     private String createdByProfileImage;
 
     @Schema(description = "등록일시 (조회 응답, yyyy-MM-dd HH:mm)", example = "2026-10-27 13:38")
     private String createdAt;
 
     @Schema(description = "로그인 사용자가 작성자인지 여부 (조회 응답)", example = "true")
+    @HistoryIgnore
     private Boolean writer;
 
     @Schema(description = "저장된 수주 상세 목록")

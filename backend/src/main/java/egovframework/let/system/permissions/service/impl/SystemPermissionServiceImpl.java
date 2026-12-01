@@ -25,7 +25,7 @@ public class SystemPermissionServiceImpl extends EgovAbstractServiceImpl impleme
     }
 
     @Override
-    public List<SystemPermissionVO> listActivePermissions() throws Exception {
-        return systemPermissionDAO.selectActivePermissionList();
+    public List<SystemPermissionVO> listActivePermissions(boolean excludePlatformOnly) throws Exception {
+        return systemPermissionDAO.selectActivePermissionList(excludePlatformOnly);
     }
 }

@@ -24,6 +24,7 @@ const toRow = (module: SystemModuleVO): ModuleManagementRow => ({
   sortOrder: toNumber(module.sortOrder),
   menuCount: toNumber(module.menuCount),
   use: String(module.useAt ?? 'Y') !== 'N',
+  platformOnly: String(module.platformOnlyAt ?? 'N') === 'Y',
 });
 
 export async function fetchModuleRows(): Promise<ModuleManagementRow[]> {

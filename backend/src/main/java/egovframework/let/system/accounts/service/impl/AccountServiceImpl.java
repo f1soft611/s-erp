@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import egovframework.let.system.protection.PlatformAdminGuard;
 import egovframework.let.system.accounts.domain.model.AccountPasswordResetVO;
 import egovframework.let.system.accounts.domain.model.AccountRoleVO;
 import egovframework.let.system.accounts.domain.model.AccountVO;
@@ -49,7 +50,7 @@ public class AccountServiceImpl extends EgovAbstractServiceImpl implements Accou
     }
 
     @Override
-    public List<AccountVO> listAccounts(Long tenantId, String keyword, String status) throws Exception {
+    public List<AccountVO> listAccounts(Long tenantId, String keyword, String status, boolean platformAdmin) throws Exception {
         validateTenantId(tenantId);
         String normalizedStatus = StringUtils.hasText(status) ? status.trim().toUpperCase(Locale.ROOT) : "ALL";
         if (!STATUSES.contains(normalizedStatus)) {
@@ -69,18 +70,28 @@ public class AccountServiceImpl extends EgovAbstractServiceImpl implements Accou
         Map<String, Object> roleParams = new HashMap<String, Object>();
         roleParams.put("tenantId", tenantId);
         attachRoles(accounts, accountDAO.selectAccountRoles(roleParams));
-        return accounts;
+        if (platformAdmin) {
+            return accounts;
+        }
+        List<AccountVO> visible = new ArrayList<AccountVO>();
+        for (AccountVO account : accounts) {
+            if (!holdsProtectedRole(account)) {
+                visible.add(account);
+            }
+        }
+        return visible;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AccountVO updateStatus(Long tenantId, Long actorUserId, String actorLoginCode, Long loginId, String useAt)
+    public AccountVO updateStatus(Long tenantId, Long actorUserId, String actorLoginCode, Long loginId, String useAt,
+            boolean platformAdmin)
             throws Exception {
         validateTenantId(tenantId);
         if (!"Y".equals(useAt) && !"N".equals(useAt)) {
             throw new IllegalArgumentException("허용 여부는 Y 또는 N이어야 합니다.");
         }
-        AccountVO target = findOrThrow(tenantId, loginId);
+        AccountVO target = findOrThrow(tenantId, loginId, platformAdmin);
         if ("N".equals(useAt)) {
             if (actorLoginCode != null && actorLoginCode.equals(target.getLoginCode())) {
                 throw conflict("자기 자신의 계정은 미허용으로 바꿀 수 없습니다.");
@@ -92,14 +103,14 @@ public class AccountServiceImpl extends EgovAbstractServiceImpl implements Accou
         Map<String, Object> params = baseParams(tenantId, actorUserId, loginId);
         params.put("useAt", useAt);
         accountDAO.updateUseAt(params);
-        return findOrThrow(tenantId, loginId);
+        return findOrThrow(tenantId, loginId, platformAdmin);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AccountPasswordResetVO resetPassword(Long tenantId, Long actorUserId, Long loginId) throws Exception {
+    public AccountPasswordResetVO resetPassword(Long tenantId, Long actorUserId, Long loginId, boolean platformAdmin) throws Exception {
         validateTenantId(tenantId);
-        AccountVO target = findOrThrow(tenantId, loginId);
+        AccountVO target = findOrThrow(tenantId, loginId, platformAdmin);
         String temporary = generateTemporaryPassword();
         Map<String, Object> params = baseParams(tenantId, actorUserId, loginId);
         params.put("passwordHash", EgovFileScrty.encryptPassword(temporary, target.getLoginCode()));
@@ -114,16 +125,17 @@ public class AccountServiceImpl extends EgovAbstractServiceImpl implements Accou
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AccountVO unlock(Long tenantId, Long actorUserId, Long loginId) throws Exception {
+    public AccountVO unlock(Long tenantId, Long actorUserId, Long loginId, boolean platformAdmin) throws Exception {
         validateTenantId(tenantId);
-        findOrThrow(tenantId, loginId);
+        findOrThrow(tenantId, loginId, platformAdmin);
         accountDAO.updateUnlock(baseParams(tenantId, actorUserId, loginId));
-        return findOrThrow(tenantId, loginId);
+        return findOrThrow(tenantId, loginId, platformAdmin);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AccountVO updateRoles(Long tenantId, Long actorUserId, Long loginId, List<Long> roleIds) throws Exception {
+    public AccountVO updateRoles(Long tenantId, Long actorUserId, Long loginId, List<Long> roleIds,
+            boolean platformAdmin) throws Exception {
         validateTenantId(tenantId);
         if (roleIds == null || roleIds.isEmpty()) {
             throw new IllegalArgumentException("역할을 1개 이상 선택해 주세요.");
@@ -134,7 +146,10 @@ public class AccountServiceImpl extends EgovAbstractServiceImpl implements Accou
                 throw new IllegalArgumentException("역할 정보가 올바르지 않습니다.");
             }
         }
-        findOrThrow(tenantId, loginId);
+        AccountVO target = findOrThrow(tenantId, loginId, platformAdmin);
+        if (holdsProtectedRole(target)) {
+            throw protectedRoleViolation();
+        }
 
         Map<String, Object> roleParams = new HashMap<String, Object>();
         roleParams.put("tenantId", tenantId);
@@ -142,6 +157,11 @@ public class AccountServiceImpl extends EgovAbstractServiceImpl implements Accou
         List<String> usableCodes = accountDAO.selectUsableRoleCodes(roleParams);
         if (usableCodes == null || usableCodes.size() != distinct.size()) {
             throw new IllegalArgumentException("사용할 수 없는 역할이 포함되어 있습니다.");
+        }
+        for (String code : usableCodes) {
+            if (PlatformAdminGuard.isPlatformAdminRole(code)) {
+                throw protectedRoleViolation();
+            }
         }
         if (holdsAdminRole(tenantId, loginId) && !containsAdminCode(usableCodes)
                 && countOtherAdmins(tenantId, loginId) == 0) {
@@ -155,22 +175,30 @@ public class AccountServiceImpl extends EgovAbstractServiceImpl implements Accou
             accountDAO.insertAccountRole(insertParams);
         }
         accountDAO.touchAccount(baseParams(tenantId, actorUserId, loginId));
-        return findOrThrow(tenantId, loginId);
+        return findOrThrow(tenantId, loginId, platformAdmin);
     }
 
     // ---- 내부 ----
 
-    private AccountVO findOrThrow(Long tenantId, Long loginId) throws Exception {
+    private AccountVO findOrThrow(Long tenantId, Long loginId, boolean platformAdmin) throws Exception {
         Map<String, Object> params = new HashMap<String, Object>();
         params.put("tenantId", tenantId);
         params.put("loginId", loginId);
         AccountVO account = loginId == null ? null : accountDAO.selectAccountById(params);
         if (account == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "계정을 찾을 수 없습니다.");
+            throw accountNotFound();
         }
         Map<String, Object> roleParams = new HashMap<String, Object>(params);
         attachRoles(Collections.singletonList(account), accountDAO.selectAccountRoles(roleParams));
+        // 플랫폼 관리자가 아닌 호출자에게 PLATFORM_ADMIN 보유 계정은 존재하지 않는 계정과 구분되지 않는다.
+        if (!platformAdmin && holdsProtectedRole(account)) {
+            throw accountNotFound();
+        }
         return account;
+    }
+
+    private ResponseStatusException accountNotFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "계정을 찾을 수 없습니다.");
     }
 
     private void attachRoles(List<AccountVO> accounts, List<AccountRoleVO> roles) {
@@ -232,6 +260,22 @@ public class AccountServiceImpl extends EgovAbstractServiceImpl implements Accou
         if (tenantId == null) {
             throw new IllegalArgumentException("테넌트 정보가 없습니다.");
         }
+    }
+
+    private boolean holdsProtectedRole(AccountVO account) {
+        if (account.getRoles() != null) {
+            for (AccountRoleVO role : account.getRoles()) {
+                if (PlatformAdminGuard.isPlatformAdminRole(role.getRoleCode())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** PLATFORM_ADMIN 역할 부여·해제는 누구도(플랫폼 관리자 포함) API로 할 수 없다. */
+    private ResponseStatusException protectedRoleViolation() {
+        return new ResponseStatusException(HttpStatus.FORBIDDEN, "플랫폼 관리자 역할은 변경할 수 없습니다.");
     }
 
     private ResponseStatusException conflict(String message) {

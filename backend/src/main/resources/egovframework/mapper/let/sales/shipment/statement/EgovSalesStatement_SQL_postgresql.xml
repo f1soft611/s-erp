@@ -198,12 +198,14 @@
                h.customer_business_type AS "customerBusinessType", h.customer_business_category AS "customerBusinessCategory",
                h.customer_post_code AS "customerPostCode", h.customer_address AS "customerAddress",
                h.customer_telephone_no AS "customerTelephoneNo", h.customer_facsimile_no AS "customerFacsimileNo",
+               ci.email_address AS "customerEmailAddress",
                h.total_amt AS "totalAmt", h.remark AS "remark", h.created_by AS "createdBy",
                to_char(h.created_at, 'YYYY-MM-DD HH24:MI') AS "createdAt",
                u.user_nm AS "createdByName", la.profile_image AS "createdByProfileImage"
         FROM tb_sales_statement_hd h
         JOIN tb_sales_delivery_hd delivery ON delivery.sales_delivery_id = h.sales_delivery_id
             AND delivery.tenant_id = h.tenant_id
+        LEFT JOIN tb_customer_info ci ON ci.tenant_id = h.tenant_id AND ci.customer_id = delivery.customer_id
         LEFT JOIN tb_tenant t ON t.tenant_id = h.tenant_id
         LEFT JOIN tb_login_account la ON la.login_code = h.created_by AND la.tenant_id = h.tenant_id
         LEFT JOIN tb_user u ON u.login_id = la.login_id AND u.tenant_id = la.tenant_id

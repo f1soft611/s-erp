@@ -72,7 +72,7 @@ class SystemRoleUserMappingApiControllerTest {
                 Arrays.asList(assigned),
                 Arrays.asList(unassigned));
 
-        when(systemRoleService.listRoleUsers(1L, 2L)).thenReturn(mapList);
+        when(systemRoleService.listRoleUsers(1L, 2L, true)).thenReturn(mapList);
 
         mockMvc.perform(get("/api/v1/system/roles/2/users")
                 .principal(adminAuthentication))
@@ -90,7 +90,7 @@ class SystemRoleUserMappingApiControllerTest {
         mappedUser.setUserNm("관리자");
         mappedUser.setAssigned(true);
 
-        when(systemRoleService.assignUserToRole(eq(1L), eq(2L), any(SystemRoleUserAssignRequestVO.class)))
+        when(systemRoleService.assignUserToRole(eq(1L), eq(2L), any(SystemRoleUserAssignRequestVO.class), eq(true)))
                 .thenReturn(mappedUser);
 
         mockMvc.perform(post("/api/v1/system/roles/2/users")
@@ -104,7 +104,7 @@ class SystemRoleUserMappingApiControllerTest {
 
     @Test
     void assignUserToRoleReturnsFriendlyMessageWhenMappingFails() throws Exception {
-        when(systemRoleService.assignUserToRole(eq(1L), eq(2L), any(SystemRoleUserAssignRequestVO.class)))
+        when(systemRoleService.assignUserToRole(eq(1L), eq(2L), any(SystemRoleUserAssignRequestVO.class), eq(true)))
                 .thenThrow(new RuntimeException("권한 사용자 매핑 저장 중 오류가 발생했습니다."));
 
         mockMvc.perform(post("/api/v1/system/roles/2/users")
@@ -125,12 +125,121 @@ class SystemRoleUserMappingApiControllerTest {
 
     @Test
     void removeUserFromRoleReturnsSuccessForAdmin() throws Exception {
-        when(systemRoleService.removeUserFromRole(1L, 2L, 101L)).thenReturn(true);
+        when(systemRoleService.removeUserFromRole(1L, 2L, 101L, true)).thenReturn(true);
 
         mockMvc.perform(delete("/api/v1/system/roles/2/users/101")
                 .principal(adminAuthentication))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result.message").value("권한 사용자 매핑이 삭제되었습니다."));
+    }
+
+    private static org.springframework.web.server.ResponseStatusException forbidden() {
+        return new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN, "플랫폼 관리자 역할은 변경할 수 없습니다.");
+    }
+
+    @Test
+    void protectionViolationsAreMappedToHttp403() throws Exception {
+        when(systemRoleService.createRole(eq(1L), any())).thenThrow(forbidden());
+        when(systemRoleService.updateRole(eq(1L), eq(2L), any())).thenThrow(forbidden());
+        when(systemRoleService.assignUserToRole(eq(1L), eq(2L), any(SystemRoleUserAssignRequestVO.class), eq(true)))
+                .thenThrow(forbidden());
+        when(systemRoleService.removeUserFromRole(1L, 2L, 101L, true)).thenThrow(forbidden());
+
+        mockMvc.perform(post("/api/v1/system/roles").principal(adminAuthentication)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"roleCode\":\"platform_admin\",\"roleNm\":\"x\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/system/roles/2")
+                .principal(adminAuthentication).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"roleNm\":\"x\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/system/roles/2/users").principal(adminAuthentication)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"loginId\":101}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/v1/system/roles/2/users/101").principal(adminAuthentication))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void menuPermissionsOfProtectedRoleAreMappedToHttp403() throws Exception {
+        org.mockito.Mockito.doThrow(forbidden()).when(systemRoleService).requireMenuPermissionsEditable(1L, 2L);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .put("/api/v1/system/roles/2/menu-permissions")
+                .principal(adminAuthentication).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"menuPermissions\":[]}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void menuPermissionsWithEmptyPayloadForProtectedRoleIs403NotInputError() throws Exception {
+        org.mockito.Mockito.doThrow(forbidden()).when(systemRoleService).requireMenuPermissionsEditable(1L, 2L);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .put("/api/v1/system/roles/2/menu-permissions")
+                .principal(adminAuthentication).contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void listPassesPlatformAdminFlagFromAuthenticatedUser() throws Exception {
+        when(systemRoleService.listRoles(1L, true)).thenReturn(Collections.emptyList());
+        when(systemRoleService.listRoles(1L, false)).thenReturn(Collections.emptyList());
+
+        mockMvc.perform(get("/api/v1/system/roles").principal(adminAuthentication)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/system/roles").principal(authenticationFor("ADMIN"))).andExpect(status().isOk());
+        org.mockito.Mockito.verify(systemRoleService).listRoles(1L, true);
+        org.mockito.Mockito.verify(systemRoleService).listRoles(1L, false);
+    }
+
+    @Test
+    void usersOfMissingOrHiddenRoleReturns404() throws Exception {
+        when(systemRoleService.listRoleUsers(1L, 2L, false)).thenThrow(
+                new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "역할을 찾을 수 없습니다."));
+
+        mockMvc.perform(get("/api/v1/system/roles/2/users").principal(authenticationFor("ADMIN")))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void ordinaryValidationErrorsStillReturnInputCheckResult() throws Exception {
+        when(systemRoleService.createRole(eq(1L), any())).thenThrow(new IllegalArgumentException("역할 코드는 필수입니다."));
+
+        mockMvc.perform(post("/api/v1/system/roles").principal(adminAuthentication)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"roleNm\":\"x\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.resultCode").value(900));
+    }
+
+    @Test
+    void platformAdminFlagOfRoleUserMappingComesFromTheAuthenticatedUser() throws Exception {
+        when(systemRoleService.assignUserToRole(eq(1L), eq(2L), any(SystemRoleUserAssignRequestVO.class), eq(true)))
+                .thenReturn(new SystemRoleUserVO());
+        when(systemRoleService.assignUserToRole(eq(1L), eq(2L), any(SystemRoleUserAssignRequestVO.class), eq(false)))
+                .thenReturn(new SystemRoleUserVO());
+        when(systemRoleService.removeUserFromRole(1L, 2L, 101L, false)).thenReturn(true);
+        when(systemRoleService.listRoleUsers(1L, 2L, false))
+                .thenReturn(new SystemRoleUserMapListVO(Collections.<SystemRoleUserVO>emptyList(),
+                        Collections.<SystemRoleUserVO>emptyList()));
+
+        mockMvc.perform(post("/api/v1/system/roles/2/users").principal(adminAuthentication)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"loginId\":101}")).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/system/roles/2/users").principal(authenticationFor("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"loginId\":101,\"platformAdmin\":true}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/system/roles/2/users/101").principal(authenticationFor("TENANT_ADMIN")))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/system/roles/2/users").principal(authenticationFor("ADMIN")))
+                .andExpect(status().isOk());
+
+        org.mockito.Mockito.verify(systemRoleService).assignUserToRole(eq(1L), eq(2L),
+                any(SystemRoleUserAssignRequestVO.class), eq(true));
+        org.mockito.Mockito.verify(systemRoleService).assignUserToRole(eq(1L), eq(2L),
+                any(SystemRoleUserAssignRequestVO.class), eq(false));
+        org.mockito.Mockito.verify(systemRoleService).removeUserFromRole(1L, 2L, 101L, false);
+        org.mockito.Mockito.verify(systemRoleService).listRoleUsers(1L, 2L, false);
     }
 
     private UsernamePasswordAuthenticationToken authenticationFor(String roleCode) {

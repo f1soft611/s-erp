@@ -51,6 +51,7 @@ const permissions = [
 ];
 
 const pageProps = {
+  isPlatformAdmin: true,
   selectedModule: {
     id: 'settings',
     name: '환경설정',

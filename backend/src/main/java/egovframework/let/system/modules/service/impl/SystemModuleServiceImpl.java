@@ -34,8 +34,14 @@ public class SystemModuleServiceImpl extends EgovAbstractServiceImpl implements 
 
     @Override
     public List<SystemModuleVO> listModules(Long tenantId) throws Exception {
+        return listModules(tenantId, false);
+    }
+
+    @Override
+    public List<SystemModuleVO> listModules(Long tenantId, boolean excludePlatformOnly) throws Exception {
         SystemModuleSearchConditionVO condition = new SystemModuleSearchConditionVO();
         condition.setTenantId(tenantId);
+        condition.setExcludePlatformOnly(excludePlatformOnly);
         return systemModuleDAO.selectModuleList(condition);
     }
 
@@ -48,6 +54,7 @@ public class SystemModuleServiceImpl extends EgovAbstractServiceImpl implements 
         if (!StringUtils.hasText(payload.getModuleNm())) {
             throw new IllegalArgumentException("모듈명은 필수입니다.");
         }
+        normalizePlatformOnlyAt(payload.getPlatformOnlyAt());
 
         validateModuleCodeDuplication(tenantId, payload.getModuleCode(), null);
 
@@ -59,6 +66,7 @@ public class SystemModuleServiceImpl extends EgovAbstractServiceImpl implements 
         params.put("moduleUrl", payload.getModuleUrl());
         params.put("sortOrder", payload.getSortOrder() == null ? 0 : payload.getSortOrder());
         params.put("useAt", "N".equalsIgnoreCase(payload.getUseAt()) ? "N" : "Y");
+        params.put("platformOnlyAt", normalizePlatformOnlyAt(payload.getPlatformOnlyAt()));
 
         Long newId = systemModuleDAO.insertModule(params);
         return findByIdOrThrow(tenantId, newId);
@@ -73,8 +81,9 @@ public class SystemModuleServiceImpl extends EgovAbstractServiceImpl implements 
         if (!StringUtils.hasText(payload.getModuleNm())) {
             throw new IllegalArgumentException("모듈명은 필수입니다.");
         }
+        normalizePlatformOnlyAt(payload.getPlatformOnlyAt());
 
-        findByIdOrThrow(tenantId, moduleId);
+        SystemModuleVO existing = findByIdOrThrow(tenantId, moduleId);
 
         String moduleCode = payload.getModuleCode() == null ? null : payload.getModuleCode().trim();
         if (StringUtils.hasText(moduleCode)) {
@@ -90,6 +99,9 @@ public class SystemModuleServiceImpl extends EgovAbstractServiceImpl implements 
         params.put("moduleUrl", payload.getModuleUrl());
         params.put("sortOrder", payload.getSortOrder() == null ? 0 : payload.getSortOrder());
         params.put("useAt", "N".equalsIgnoreCase(payload.getUseAt()) ? "N" : "Y");
+        params.put("platformOnlyAt", StringUtils.hasText(payload.getPlatformOnlyAt())
+                ? normalizePlatformOnlyAt(payload.getPlatformOnlyAt())
+                : ("Y".equalsIgnoreCase(existing.getPlatformOnlyAt()) ? "Y" : "N"));
         systemModuleDAO.updateModule(params);
 
         return findByIdOrThrow(tenantId, moduleId);
@@ -110,6 +122,20 @@ public class SystemModuleServiceImpl extends EgovAbstractServiceImpl implements 
         }
 
         systemModuleDAO.deleteModule(params);
+    }
+
+    private String normalizePlatformOnlyAt(String value) {
+        if (!StringUtils.hasText(value)) {
+            return "N";
+        }
+        String trimmed = value.trim();
+        if ("Y".equalsIgnoreCase(trimmed)) {
+            return "Y";
+        }
+        if ("N".equalsIgnoreCase(trimmed)) {
+            return "N";
+        }
+        throw new IllegalArgumentException("플랫폼 전용 여부는 Y 또는 N이어야 합니다.");
     }
 
     private SystemModuleVO findByIdOrThrow(Long tenantId, Long moduleId) throws Exception {
