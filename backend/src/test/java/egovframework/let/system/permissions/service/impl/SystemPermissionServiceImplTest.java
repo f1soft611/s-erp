@@ -26,14 +26,26 @@ class SystemPermissionServiceImplTest {
                 new SystemPermissionVO(1L, "READ", "조회", 10),
                 new SystemPermissionVO(3L, "CREATE", "등록", 20),
                 new SystemPermissionVO(5L, "EXCEL", "엑셀", 20));
-        when(systemPermissionDAO.selectActivePermissionList()).thenReturn(activePermissions);
+        when(systemPermissionDAO.selectActivePermissionList(false)).thenReturn(activePermissions);
 
-        List<SystemPermissionVO> result = service.listActivePermissions();
+        List<SystemPermissionVO> result = service.listActivePermissions(false);
 
         assertEquals(activePermissions, result);
         assertEquals(Arrays.asList(1L, 3L, 5L), result.stream()
                 .map(SystemPermissionVO::getPermissionId)
             .collect(Collectors.toList()));
-        verify(systemPermissionDAO).selectActivePermissionList();
+        verify(systemPermissionDAO).selectActivePermissionList(false);
+    }
+
+    @DisplayName("비플랫폼 호출은 플랫폼 전용 제외 플래그를 DAO 에 전달한다")
+    @Test
+    void nonPlatformPermissionListExcludesPlatformOnlyCodes() throws Exception {
+        SystemPermissionDAO systemPermissionDAO = mock(SystemPermissionDAO.class);
+        SystemPermissionServiceImpl service = new SystemPermissionServiceImpl(systemPermissionDAO);
+        List<SystemPermissionVO> visible = Arrays.asList(new SystemPermissionVO(1L, "READ", "조회", 10));
+        when(systemPermissionDAO.selectActivePermissionList(true)).thenReturn(visible);
+
+        assertEquals(visible, service.listActivePermissions(true));
+        verify(systemPermissionDAO).selectActivePermissionList(true);
     }
 }

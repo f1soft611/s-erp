@@ -90,6 +90,22 @@ public class SystemMenuDAO extends EgovAbstractMapper {
     }
 
     /**
+     * 플랫폼 전용 모듈에 속한 메뉴인지 건수로 확인한다(0 또는 1).
+     */
+    public int countPlatformOnlyMenu(Map<String, Object> params) throws Exception {
+        Integer count = selectOne("SystemMenuDAO.countPlatformOnlyMenu", params);
+        return count == null ? 0 : count;
+    }
+
+    /**
+     * 요청 권한 코드 중 플랫폼 전용 코드 개수를 조회한다.
+     */
+    public int countPlatformOnlyPermissionCodes(List<String> permissionCodes) throws Exception {
+        Integer count = selectOne("SystemMenuDAO.countPlatformOnlyPermissionCodes", permissionCodes);
+        return count == null ? 0 : count;
+    }
+
+    /**
      * 메뉴 목록 조건에 해당하는 활성 권한 코드를 일괄 조회한다.
      */
     public List<Map<String, Object>> selectMenuPermissionCodeRows(SystemMenuSearchConditionVO condition)
@@ -133,12 +149,21 @@ public class SystemMenuDAO extends EgovAbstractMapper {
     }
 
     /**
-     * 역할별 메뉴 권한 매핑을 모두 삭제한다.
+     * 노출 대상 역할(해당 테넌트에 존재하고 PLATFORM_ADMIN 이 아님)인지 건수로 확인한다(0 또는 1).
      */
-    public void deleteRoleMenuPermissions(Long roleId, Long menuId) throws Exception {
+    public int countVisibleRole(Map<String, Object> params) throws Exception {
+        Integer count = selectOne("SystemMenuDAO.countVisibleRole", params);
+        return count == null ? 0 : count;
+    }
+
+    /**
+     * 역할별 메뉴 권한 매핑을 삭제한다. excludePlatformOnly 이면 플랫폼 전용 권한 코드 매핑은 남긴다.
+     */
+    public void deleteRoleMenuPermissions(Long roleId, Long menuId, boolean excludePlatformOnly) throws Exception {
         Map<String, Object> params = new java.util.HashMap<>();
         params.put("roleId", roleId);
         params.put("menuId", menuId);
+        params.put("excludePlatformOnly", excludePlatformOnly);
         delete("SystemMenuDAO.deleteRoleMenuPermissions", params);
     }
 

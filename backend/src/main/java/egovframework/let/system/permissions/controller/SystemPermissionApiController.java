@@ -15,6 +15,7 @@ import egovframework.com.cmm.ResponseCode;
 import egovframework.com.cmm.service.ResultVO;
 import egovframework.com.cmm.util.EgovAccessControlHelper;
 import egovframework.com.cmm.util.ResultVoHelper;
+import egovframework.let.system.protection.PlatformAdminGuard;
 import egovframework.let.system.permissions.service.SystemPermissionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -50,7 +51,7 @@ public class SystemPermissionApiController {
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         requireAdmin(user);
         Map<String, Object> resultMap = new HashMap<>();
-        resultMap.put("resultList", systemPermissionService.listActivePermissions());
+        resultMap.put("resultList", systemPermissionService.listActivePermissions(!PlatformAdminGuard.isPlatformAdmin(user)));
         return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
     }
 

@@ -15,7 +15,8 @@ public interface SystemPermissionService {
     /**
      * 사용 중인 권한 목록을 조회한다.
      *
+     * @param excludePlatformOnly 비플랫폼 호출자에게 플랫폼 전용 코드를 숨길지 여부
      * @exception Exception
      */
-    List<SystemPermissionVO> listActivePermissions() throws Exception;
+    List<SystemPermissionVO> listActivePermissions(boolean excludePlatformOnly) throws Exception;
 }
