@@ -38,9 +38,10 @@ class SystemPermissionApiControllerTest {
     private UsernamePasswordAuthenticationToken userAuthentication;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         SystemPermissionApiController controller = new SystemPermissionApiController(
-                new ResultVoHelper(), systemPermissionService);
+                new ResultVoHelper(), systemPermissionService,
+                egovframework.let.system.protection.MenuGrantTestSupport.guardGrantingAllExceptRole("TENANT_USER", "/settings/system/roles", "/settings/system/menus", "/settings/system/accounts"));
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
             .setCustomArgumentResolvers(new AuthenticationPrincipalResolver())
             .build();
@@ -103,9 +104,20 @@ class SystemPermissionApiControllerTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void nonPlatformWithMenusReadCanListPermissions() throws Exception {
+        MockMvc readOnly = MockMvcBuilders.standaloneSetup(new SystemPermissionApiController(new ResultVoHelper(),
+                systemPermissionService, egovframework.let.system.protection.MenuGrantTestSupport.guard(true, false,
+                        false, false, "/settings/system/menus")))
+                .setCustomArgumentResolvers(new AuthenticationPrincipalResolver()).build();
+        readOnly.perform(get("/api/v1/system/permissions").principal(authenticationFor("TENANT_USER")))
+                .andExpect(status().isOk());
+    }
+
     private UsernamePasswordAuthenticationToken authenticationFor(String roleCode) {
         LoginVO user = new LoginVO();
         user.setTenantId(1L);
+        user.setId("u1");
         user.setRoleCode(roleCode);
         return new UsernamePasswordAuthenticationToken(user, null, Collections.emptyList());
     }

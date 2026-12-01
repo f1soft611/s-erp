@@ -51,9 +51,9 @@ public interface SystemRoleService {
     SystemRoleUserMapListVO listRoleUsers(Long tenantId, Long roleId, boolean platformAdmin) throws Exception;
 
     /**
-     * 역할 메뉴 권한 변경 가능 여부를 확인한다. PLATFORM_ADMIN 역할이면 403(ResponseStatusException).
+     * 역할 메뉴 권한 변경 가능 여부를 확인한다. PLATFORM_ADMIN 역할은 플랫폼 관리자만 변경할 수 있고 그 외에는 403(ResponseStatusException)이다.
      */
-    void requireMenuPermissionsEditable(Long tenantId, Long roleId) throws Exception;
+    void requireMenuPermissionsEditable(Long tenantId, Long roleId, boolean platformAdmin) throws Exception;
 
     /**
      * 역할에 사용자를 연결한다. 비플랫폼 호출자가 PLATFORM_ADMIN 역할 보유 계정에 어떤 역할이든 연결하면 403 이다.
