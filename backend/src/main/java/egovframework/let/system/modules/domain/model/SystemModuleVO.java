@@ -44,6 +44,9 @@ public class SystemModuleVO implements Serializable {
     @Schema(description = "사용 여부")
     private String useAt;
 
+    @Schema(description = "플랫폼 전용 여부(Y/N)")
+    private String platformOnlyAt;
+
     @Schema(description = "메뉴 보유 개수")
     private int menuCount;
 

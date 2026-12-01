@@ -24,4 +24,7 @@ public class SystemModuleSearchConditionVO implements Serializable {
 
     @Schema(description = "사용 여부")
     private String useAt;
+
+    @Schema(description = "플랫폼 전용 모듈 제외 여부")
+    private boolean excludePlatformOnly;
 }

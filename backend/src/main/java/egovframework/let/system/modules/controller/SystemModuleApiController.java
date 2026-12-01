@@ -14,16 +14,15 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import egovframework.com.cmm.LoginVO;
 import egovframework.com.cmm.ResponseCode;
 import egovframework.com.cmm.service.ResultVO;
-import egovframework.com.cmm.util.EgovAccessControlHelper;
 import egovframework.com.cmm.util.ResultVoHelper;
 import egovframework.let.system.modules.domain.model.SystemModuleSaveRequestVO;
 import egovframework.let.system.modules.domain.model.SystemModuleVO;
 import egovframework.let.system.modules.service.SystemModuleService;
+import egovframework.let.system.protection.PlatformAdminGuard;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -56,7 +55,9 @@ public class SystemModuleApiController {
     @GetMapping
     public ResultVO listModules(@Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         Map<String, Object> resultMap = new HashMap<>();
-        resultMap.put("resultList", systemModuleService.listModules(user.getTenantId()));
+        // 플랫폼 관리자가 아니면 플랫폼 전용 모듈은 목록에서 제외한다.
+        resultMap.put("resultList", systemModuleService.listModules(
+                user.getTenantId(), !PlatformAdminGuard.isPlatformAdmin(user)));
         return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
     }
 
@@ -71,7 +72,7 @@ public class SystemModuleApiController {
     public ResultVO createModule(
             @RequestBody SystemModuleSaveRequestVO payload,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        PlatformAdminGuard.requirePlatformAdmin(user);
         try {
             SystemModuleVO module = systemModuleService.createModule(user.getTenantId(), payload);
             Map<String, Object> resultMap = new HashMap<>();
@@ -96,7 +97,7 @@ public class SystemModuleApiController {
             @PathVariable Long id,
             @RequestBody SystemModuleSaveRequestVO payload,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        PlatformAdminGuard.requirePlatformAdmin(user);
         try {
             SystemModuleVO module = systemModuleService.updateModule(user.getTenantId(), id, payload);
             Map<String, Object> resultMap = new HashMap<>();
@@ -120,7 +121,7 @@ public class SystemModuleApiController {
     public ResultVO deleteModule(
             @PathVariable Long id,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        PlatformAdminGuard.requirePlatformAdmin(user);
         try {
             systemModuleService.deleteModule(user.getTenantId(), id);
             Map<String, Object> resultMap = new HashMap<>();
@@ -130,12 +131,6 @@ public class SystemModuleApiController {
             Map<String, Object> errorMap = new HashMap<>();
             errorMap.put("message", ex.getMessage());
             return resultVoHelper.buildFromMap(errorMap, ResponseCode.INPUT_CHECK_ERROR);
-        }
-    }
-
-    private void requireAdmin(LoginVO user) {
-        if (!EgovAccessControlHelper.isTenantAdmin(user)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ResponseCode.AUTH_ERROR.getMessage());
         }
     }
 }
