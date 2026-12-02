@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
+import org.springframework.util.StreamUtils;
 
 class NotificationMapperXmlTest {
 
@@ -101,7 +102,7 @@ class NotificationMapperXmlTest {
             if (input == null) {
                 throw new IllegalStateException("Notification mapper XML not found");
             }
-            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            return StreamUtils.copyToString(input, StandardCharsets.UTF_8);
         }
     }
 }

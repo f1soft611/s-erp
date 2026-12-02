@@ -7,7 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
-import java.util.List;
+import java.util.Collections;
 import java.sql.SQLException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -79,8 +79,8 @@ class MenuFavoriteServiceImplTest {
         request.setFavoriteName("  공지 바로가기  ");
         when(menuService.getMyMenuTree(4L, "login-code", 2L, "TENANT_USER"))
                 .thenReturn(tree(menu(210L, "/groupware/notice", true)));
-        when(dao.selectFolders(4L, 9L)).thenReturn(List.of());
-        when(dao.selectFavorites(4L, 9L)).thenReturn(List.of());
+        when(dao.selectFolders(4L, 9L)).thenReturn(Collections.emptyList());
+        when(dao.selectFavorites(4L, 9L)).thenReturn(Collections.emptyList());
 
         service.createFavorite(user, request);
 
@@ -96,7 +96,7 @@ class MenuFavoriteServiceImplTest {
                 .thenReturn(tree(menu(210L, "/groupware/notice", true)));
 
         assertThrows(ResponseStatusException.class, () -> service.createFavorite(user, request));
-        request.setFavoriteName("a".repeat(101));
+        request.setFavoriteName(String.join("", Collections.nCopies(101, "a")));
         assertThrows(ResponseStatusException.class, () -> service.createFavorite(user, request));
         verify(dao, never()).insertFavorite(4L, 9L, 210L, null, null);
     }
@@ -107,11 +107,11 @@ class MenuFavoriteServiceImplTest {
         favorite.setFavoriteId(17L);
         favorite.setMenuId(210L);
         favorite.setFolderId(11L);
-        when(dao.selectFavorites(4L, 9L)).thenReturn(List.of(favorite));
+        when(dao.selectFavorites(4L, 9L)).thenReturn(Collections.singletonList(favorite));
         when(dao.moveFavorite(4L, 9L, 17L, null, "공지")).thenReturn(1);
         when(menuService.getMyMenuTree(4L, "login-code", 2L, "TENANT_USER"))
                 .thenReturn(tree(menu(210L, "/groupware/notice", true)));
-        when(dao.selectFolders(4L, 9L)).thenReturn(List.of());
+        when(dao.selectFolders(4L, 9L)).thenReturn(Collections.emptyList());
         MenuFavoriteLocationRequestVO request = new MenuFavoriteLocationRequestVO();
         request.setFolderId(null);
         request.setFavoriteName("  공지  ");
@@ -142,8 +142,8 @@ class MenuFavoriteServiceImplTest {
         MenuFavoriteFolderRequestVO request = new MenuFavoriteFolderRequestVO();
         request.setFolderName("  업무  ");
         when(dao.insertFolder(4L, 9L, "업무")).thenReturn(12L);
-        when(dao.selectFolders(4L, 9L)).thenReturn(List.of());
-        when(dao.selectFavorites(4L, 9L)).thenReturn(List.of());
+        when(dao.selectFolders(4L, 9L)).thenReturn(Collections.emptyList());
+        when(dao.selectFavorites(4L, 9L)).thenReturn(Collections.emptyList());
 
         service.createFolder(user, request);
         verify(dao).insertFolder(4L, 9L, "업무");
@@ -166,8 +166,8 @@ class MenuFavoriteServiceImplTest {
         egovframework.let.system.menus.domain.model.MyMenuResponseVO response =
                 new egovframework.let.system.menus.domain.model.MyMenuResponseVO();
         MenuTreeNodeVO module = new MenuTreeNodeVO();
-        module.setChildren(List.of(child));
-        response.setMenus(List.of(module));
+        module.setChildren(Collections.singletonList(child));
+        response.setMenus(Collections.singletonList(module));
         return response;
     }
 }

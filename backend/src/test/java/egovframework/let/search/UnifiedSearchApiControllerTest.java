@@ -5,7 +5,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import java.util.List;
+import java.util.Collections;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
@@ -47,8 +47,8 @@ class UnifiedSearchApiControllerTest {
 
     @Test
     void exposesBoundedDefaultSearchWithMetadataEnvelope() throws Exception {
-        when(service.search(user, "검색", "ALL", 0, 5)).thenReturn(new SearchResponseVO(List.of(
-                new SearchGroupVO("MENU", List.of(new SearchItemVO(2L, "MENU", "검색", "모듈", "/test")), 1, 0, 5))));
+        when(service.search(user, "검색", "ALL", 0, 5)).thenReturn(new SearchResponseVO(Collections.singletonList(
+                new SearchGroupVO("MENU", Collections.singletonList(new SearchItemVO(2L, "MENU", "검색", "모듈", "/test")), 1, 0, 5))));
 
         mvc.perform(get("/api/v1/search").param("keyword", "검색"))
                 .andExpect(status().isOk())
@@ -59,7 +59,7 @@ class UnifiedSearchApiControllerTest {
 
     @Test
     void forwardsTypeAndPageButNotClientTenant() throws Exception {
-        when(service.search(user, "공지", "NOTICE", 10, 10)).thenReturn(new SearchResponseVO(List.of()));
+        when(service.search(user, "공지", "NOTICE", 10, 10)).thenReturn(new SearchResponseVO(Collections.emptyList()));
         mvc.perform(get("/api/v1/search").param("keyword", "공지").param("type", "NOTICE")
                 .param("offset", "10").param("limit", "10").param("tenantId", "999"))
                 .andExpect(status().isOk());

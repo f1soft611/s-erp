@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Collections;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -78,7 +79,7 @@ class DirectMessageServiceImplTest {
         when(messageDAO.selectThreadForParticipant(anyMap())).thenReturn(thread);
         when(messageDAO.insertMessage(anyMap())).thenReturn(102L);
         when(messageDAO.updateThreadUpdatedAt(anyMap())).thenReturn(1);
-        String prefix = "x".repeat(496);
+        String prefix = String.join("", Collections.nCopies(496, "x"));
         String content = prefix + "\ud83d\ude00tail";
         DirectMessageVO result = service.reply(authenticatedUser(), 65L, content);
         org.junit.jupiter.api.Assertions.assertEquals(content, result.getContent());
@@ -114,7 +115,8 @@ class DirectMessageServiceImplTest {
     @Test
     void rejectsBlankOrOverlongMessageBeforeDatabaseAccess() throws Exception {
         assertBadRequest(() -> service.createThread(authenticatedUser(), request(22L, "   ")));
-        assertBadRequest(() -> service.createThread(authenticatedUser(), request(22L, "x".repeat(5001))));
+        assertBadRequest(() -> service.createThread(authenticatedUser(),
+                request(22L, String.join("", Collections.nCopies(5001, "x")))));
 
         verify(messageDAO, never()).insertThread(anyMap());
         verify(notificationService, never()).createEvent(
