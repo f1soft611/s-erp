@@ -14,11 +14,14 @@ import { defaultAccessPeriod, formatOccurredAt } from '../data/accessHistoryForm
 import { periodOf } from '../data/historyPeriod';
 import { getMailHistory } from '../services/mailHistory.service';
 import {
+  HISTORY_CODE_GROUPS,
+  labelOf,
+  useHistoryCodeOptions,
+  type HistoryCodeOption,
+} from '../hooks/useHistoryCodeOptions';
+import {
   MAIL_HISTORY_PAGE_SIZE,
   MAIL_HISTORY_RECEIPT_LABELS,
-  MAIL_HISTORY_STATUS_LABELS,
-  MAIL_HISTORY_STATUS_OPTIONS,
-  MAIL_HISTORY_TYPE_OPTIONS,
   type MailHistoryQuery,
   type MailHistoryRow,
 } from '../types/mailHistory.types';
@@ -30,11 +33,15 @@ type Props = {
 };
 type SearchValues = Record<string, PageSearchFieldValue>;
 type AppliedFilter = Omit<MailHistoryQuery, 'pageIndex' | 'pageUnit'>;
+/** 발송 상태·메일 종류 선택지는 공통코드(MAIL_STATUS, MAIL_TYPE)에서 읽는다. */
+type MailCodeOptions = { statuses: HistoryCodeOption[]; types: HistoryCodeOption[] };
+
+const textOf = (value: PageSearchFieldValue | undefined) => (typeof value === 'string' ? value : '');
 
 function toFilter(values: SearchValues, recipient: string): AppliedFilter {
   const { from, to } = periodOf(values.period);
-  const statusCd = MAIL_HISTORY_STATUS_OPTIONS.find((option) => option.value === values.statusCd)?.value;
-  const mailTypeCd = MAIL_HISTORY_TYPE_OPTIONS.find((option) => option.value === values.mailTypeCd)?.value;
+  const statusCd = textOf(values.statusCd);
+  const mailTypeCd = textOf(values.mailTypeCd);
   return {
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
@@ -44,7 +51,7 @@ function toFilter(values: SearchValues, recipient: string): AppliedFilter {
   };
 }
 
-function createColumns(): F1GridColumn<MailHistoryRow>[] {
+function createColumns(codes: MailCodeOptions): F1GridColumn<MailHistoryRow>[] {
   const text = (
     field: keyof MailHistoryRow,
     headerName: string,
@@ -52,6 +59,7 @@ function createColumns(): F1GridColumn<MailHistoryRow>[] {
     extra: Partial<F1GridColumn<MailHistoryRow>> = {},
   ): F1GridColumn<MailHistoryRow> => ({ field, headerName, width, editable: false, search: { hidden: true }, ...extra });
   return [
+    { field: 'mailId', headerName: 'No', type: 'rownumber', width: 56, align: 'center', search: { hidden: true } },
     text('sentAt', '발송시각', 160, { align: 'center', getValue: (row) => formatOccurredAt(row.sentAt ?? row.createdAt) }),
     text('recipientEmail', '수신자', 230, {
       getValue: (row) => [row.recipientName, row.recipientEmail].filter(Boolean).join(' · '),
@@ -59,11 +67,11 @@ function createColumns(): F1GridColumn<MailHistoryRow>[] {
     text('subject', '제목', 260),
     text('mailTypeCd', '메일 종류', 120, {
       align: 'center',
-      getValue: (row) => MAIL_HISTORY_TYPE_OPTIONS.find((option) => option.value === row.mailTypeCd)?.label ?? row.mailTypeCd,
+      getValue: (row) => labelOf(codes.types, row.mailTypeCd),
     }),
     text('statusCd', '발송 상태', 110, {
       align: 'center',
-      getValue: (row) => MAIL_HISTORY_STATUS_LABELS[row.statusCd] ?? row.statusCd,
+      getValue: (row) => labelOf(codes.statuses, row.statusCd),
     }),
     text('receiptStatus', '수신 확인', 130, {
       align: 'center',
@@ -73,16 +81,10 @@ function createColumns(): F1GridColumn<MailHistoryRow>[] {
   ];
 }
 
-const fieldsFor = (): PageSearchField[] => [
+const fieldsFor = (codes: MailCodeOptions): PageSearchField[] => [
   { field: 'period', label: '조회 기간', type: 'date', required: true, searchSpan: 2 },
-  {
-    field: 'statusCd', label: '발송 상태', type: 'select', searchSpan: 1,
-    options: MAIL_HISTORY_STATUS_OPTIONS.map((option) => ({ value: option.value, label: option.label })),
-  },
-  {
-    field: 'mailTypeCd', label: '메일 종류', type: 'select', searchSpan: 1,
-    options: MAIL_HISTORY_TYPE_OPTIONS.map((option) => ({ value: option.value, label: option.label })),
-  },
+  { field: 'statusCd', label: '발송 상태', type: 'select', searchSpan: 1, options: codes.statuses },
+  { field: 'mailTypeCd', label: '메일 종류', type: 'select', searchSpan: 1, options: codes.types },
 ];
 
 const errorMessage = (cause: unknown) =>
@@ -110,8 +112,13 @@ export function MailHistoryTab({ canExportExcel, onSearchAction }: Props) {
   const loadId = useRef(0);
   const lastFilter = useRef<AppliedFilter>(toFilter(defaults, ''));
   const lastPage = useRef(1);
-  const fieldsDef = useMemo(() => fieldsFor(), []);
-  const columns = useMemo(() => createColumns(), []);
+  const { options: codeGroups } = useHistoryCodeOptions([HISTORY_CODE_GROUPS.mailStatus, HISTORY_CODE_GROUPS.mailType]);
+  const codes = useMemo<MailCodeOptions>(() => ({
+    statuses: codeGroups[HISTORY_CODE_GROUPS.mailStatus] ?? [],
+    types: codeGroups[HISTORY_CODE_GROUPS.mailType] ?? [],
+  }), [codeGroups]);
+  const fieldsDef = useMemo(() => fieldsFor(codes), [codes]);
+  const columns = useMemo(() => createColumns(codes), [codes]);
 
   const load = useCallback(async (filter: AppliedFilter, nextPage: number) => {
     const id = ++loadId.current;
@@ -216,7 +223,7 @@ export function MailHistoryTab({ canExportExcel, onSearchAction }: Props) {
         <Box sx={{ flex: 1, minHeight: 320, minWidth: 0, overflow: 'hidden' }}>
           <F1Grid
             ariaLabel="메일 발송 이력 목록"
-            storageKey="settings-mail-history-v1"
+            storageKey="settings-mail-history-v2"
             rows={rows}
             columns={columns}
             rowKey="mailId"

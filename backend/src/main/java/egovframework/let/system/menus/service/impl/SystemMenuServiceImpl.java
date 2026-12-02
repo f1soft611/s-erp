@@ -224,6 +224,10 @@ public class SystemMenuServiceImpl extends EgovAbstractServiceImpl implements Sy
         if (childCount > 0) {
             throw new IllegalArgumentException("하위 메뉴가 존재하는 메뉴는 삭제할 수 없습니다.");
         }
+        // tb_board_type.menu_id 는 ON DELETE RESTRICT 라 DB 오류(500) 대신 사유를 안내한다.
+        if (systemMenuDAO.countBoardTypes(menuId) > 0) {
+            throw new IllegalArgumentException("게시판 유형이 연결된 메뉴는 삭제할 수 없습니다. 연결된 게시판 유형을 먼저 정리해 주세요.");
+        }
 
         systemMenuDAO.deleteMenuPermissions(menuId);
         systemMenuDAO.deleteMenu(params);

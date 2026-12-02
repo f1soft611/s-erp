@@ -85,6 +85,7 @@ function createColumns(): F1GridColumn<AccessLogRow>[] {
     field: keyof AccessLogRow, headerName: string, width: number, extra: Partial<F1GridColumn<AccessLogRow>> = {},
   ): F1GridColumn<AccessLogRow> => ({ field, headerName, width, editable: false, search: { hidden: true }, ...extra });
   return [
+    { field: 'accessLogId', headerName: 'No', type: 'rownumber', width: 56, align: 'center', search: { hidden: true } },
     text('occurredAt', '발생시각', 160, { align: 'center', getValue: (row) => formatOccurredAt(row.occurredAt) }),
     text('eventCd', '구분', 100, { align: 'center', getValue: (row) => ACCESS_EVENT_LABELS[row.eventCd] ?? row.eventCd }),
     text('loginCode', '사용자', 200, {
@@ -96,7 +97,7 @@ function createColumns(): F1GridColumn<AccessLogRow>[] {
       getValue: (row) => (row.eventCd === 'LOGIN_FAIL' && row.failReason
         ? ACCESS_FAIL_REASON_LABELS[row.failReason as AccessFailReason] ?? row.failReason : ''),
     }),
-    text('ip', 'IP', 130),
+    text('ip', 'IP', 130, { align: 'center' }),
     text('userAgent', '브라우저', 200, {
       renderCell: ({ row }) => (
         <Tooltip title={row.userAgent ?? ''}>
@@ -247,7 +248,7 @@ export function AccessHistoryTab({ canExportExcel, onSearchAction }: Props) {
         <Box sx={{ flex: 1, minHeight: 320, minWidth: 0, overflow: 'hidden' }}>
           <F1Grid
             ariaLabel="접속 이력 목록"
-            storageKey="settings-access-history-v1"
+            storageKey="settings-access-history-v2"
             rows={rows}
             columns={columns}
             rowKey="accessLogId"
