@@ -40,6 +40,7 @@ import { useF1GridFormattedInput } from './f1-grid/editing/useF1GridFormattedInp
 import { QUICK_DATE_PRESETS, resolveQuickDate } from './page-search/quickDates';
 import { getSystemDate } from '../services/systemDateService';
 import dayjs from 'dayjs';
+import { getDependentOptions } from './page-search/searchFields';
 import type {
   PageSearchField,
   PageSearchFieldValue,
@@ -286,9 +287,55 @@ export function PageSearchArea({
     return () => requests.clear();
   }, []);
 
+  /** 부모 필드를 따르는 모든 자식 필드(자식의 자식 포함). */
+  const dependentFieldsOf = (parentName: string): PageSearchField[] => {
+    const found: PageSearchField[] = [];
+    const queue = [parentName];
+    while (queue.length > 0) {
+      const name = queue.shift() as string;
+      for (const candidate of detailFields) {
+        if (candidate.dependsOn === name && !found.includes(candidate)) {
+          found.push(candidate);
+          queue.push(candidate.field);
+        }
+      }
+    }
+    return found;
+  };
+
+  const readParentValue = (
+    field: PageSearchField,
+    values: Record<string, PageSearchFieldValue>,
+  ): PageSearchFieldValue | undefined => {
+    const parent = detailFields.find((candidate) => candidate.field === field.dependsOn);
+    return parent ? getFieldValue(values, parent, defaultValues) : undefined;
+  };
+
+  const clearDependentValues = (
+    parentName: string,
+    values: Record<string, PageSearchFieldValue>,
+  ) => {
+    const next = { ...values };
+    const cleared: PageSearchField[] = [];
+    for (const child of dependentFieldsOf(parentName)) {
+      if (!isFieldValueEmpty(child, getFieldValue(next, child, defaultValues))) {
+        next[child.field] = '';
+        cleared.push(child);
+      }
+    }
+    return { next, cleared };
+  };
+
   const updateValue = (field: string, value: PageSearchFieldValue) => {
     quickDateRequestsRef.current.delete(field);
-    const next = { ...draftValuesRef.current, [field]: value };
+    let next = { ...draftValuesRef.current, [field]: value };
+    const changedField = detailFields.find((candidate) => candidate.field === field);
+    if (changedField && dependentFieldsOf(field).length > 0) {
+      const previous = getFieldValue(draftValuesRef.current, changedField, defaultValues);
+      if (JSON.stringify(previous) !== JSON.stringify(value)) {
+        next = clearDependentValues(field, next).next;
+      }
+    }
     draftValuesRef.current = next;
     setDraftValues(next);
     setPendingRemovalFields((current) => {
@@ -413,6 +460,17 @@ export function PageSearchArea({
     ) {
       return null;
     }
+    for (const field of detailFields) {
+      if (!field.dependsOn || next[field.field] === undefined) continue;
+      const parent = detailFields.find((candidate) => candidate.field === field.dependsOn);
+      if (
+        parent &&
+        isFieldValueEmpty(parent, getFieldValue(next, parent, defaultValues)) &&
+        !isFieldValueEmpty(field, next[field.field])
+      ) {
+        next[field.field] = '';
+      }
+    }
     return next;
   };
 
@@ -436,6 +494,17 @@ export function PageSearchArea({
       sm: `span ${Math.min(span, 2)}`,
       md: `span ${span}`,
     };
+
+    const isDependent = field.dependsOn !== undefined;
+    const selectOptions = isDependent
+      ? getDependentOptions(field, readParentValue(field, draftValues))
+      : (field.options ?? []);
+    const rawSelectValue = value === null || value === undefined ? '' : String(value);
+    const selectValue =
+      isDependent && !selectOptions.some((option) => String(option.value) === rawSelectValue)
+        ? ''
+        : rawSelectValue;
+    const selectDisabled = isDependent && selectOptions.length === 0;
 
     const showQuickDates = field.type === 'date' && field.required === true;
     const quickSpan = Math.max(5 - span, 1);
@@ -565,6 +634,7 @@ export function PageSearchArea({
             fullWidth
             required={field.required}
             error={requiredErrors[field.field]}
+            disabled={selectDisabled}
           >
             <InputLabel
               id={`${field.field}-search-label`}
@@ -575,14 +645,12 @@ export function PageSearchArea({
             <Select
               labelId={`${field.field}-search-label`}
               label={field.label}
-              value={
-                value === null || value === undefined ? '' : String(value)
-              }
+              value={selectValue}
               onChange={(event) => updateValue(field.field, event.target.value)}
               inputProps={{ 'aria-label': field.label }}
             >
               {field.allowEmpty === false ? null : <MenuItem value="">전체</MenuItem>}
-              {(field.options ?? []).map((option) => (
+              {selectOptions.map((option) => (
                 <MenuItem
                   key={String(option.value)}
                   value={String(option.value)}
@@ -690,14 +758,20 @@ export function PageSearchArea({
     const currentValue = getFieldValue(draftValues, field, defaultValues);
     if (field.required || isFieldValueEmpty(field, currentValue)) return;
 
-    const next = {
+    const { next, cleared } = clearDependentValues(field.field, {
       ...draftValues,
       [field.field]: field.type === 'date' ? { from: '', to: '' } : '',
-    };
+    });
     quickDateRequestsRef.current.delete(field.field);
     draftValuesRef.current = next;
     setDraftValues(next);
-    setPendingRemovalFields((current) => ({ ...current, [field.field]: true }));
+    setPendingRemovalFields((current) => {
+      const nextPending = { ...current, [field.field]: true };
+      for (const child of cleared) {
+        if (!isFieldValueEmpty(child, appliedDetailValues[child.field])) nextPending[child.field] = true;
+      }
+      return nextPending;
+    });
     setDateErrors((current) =>
       Object.fromEntries(
         Object.entries(current).filter(([key]) => !key.startsWith(`${field.field}.`)),

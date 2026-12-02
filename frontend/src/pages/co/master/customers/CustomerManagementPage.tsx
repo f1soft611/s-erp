@@ -75,7 +75,6 @@ function toCustomerSearchFilters(session: CustomerSearchSession): CustomerFilter
     businessItem1: selected(session.detailValues.businessItem1) || undefined,
     businessKind1: positiveId(selected(session.detailValues.searchBusinessKind1)),
     businessKind2: positiveId(selected(session.detailValues.searchBusinessKind2)),
-    countryCode: selected(session.detailValues.searchCountryCode) || undefined,
     salesManagerName: selected(session.detailValues.searchSalesManagerName) || undefined,
     useAt: useAt === 'Y' || useAt === 'N' ? useAt : undefined,
   };
@@ -172,10 +171,12 @@ export function CustomerManagementPage({
   const detailFields = useMemo<PageSearchField[]>(() => [
     ...toPageSearchFields(columns),
     { field: 'searchBusinessKind1', label: '분류1', type: 'select', searchSpan: 1, options: options.kind1Options },
-    { field: 'searchBusinessKind2', label: '분류2', type: 'select', searchSpan: 1, options: options.kind2Options },
-    { field: 'searchCountryCode', label: '국가', type: 'select', searchSpan: 1, options: options.countryOptions },
+    {
+      field: 'searchBusinessKind2', label: '분류2', type: 'select', searchSpan: 1,
+      dependsOn: 'searchBusinessKind1', options: options.kind2Options,
+    },
     { field: 'searchSalesManagerName', label: '영업담당자', type: 'text', searchSpan: 1 },
-  ], [columns, options.kind1Options, options.kind2Options, options.countryOptions]);
+  ], [columns, options.kind1Options, options.kind2Options]);
 
   const requestSearch = useCallback(
     (filters: CustomerFilters, session: CustomerSearchSession) => {

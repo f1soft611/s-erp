@@ -111,6 +111,9 @@ public class PurchaseOrderPrintVO implements Serializable {
     @Schema(description = "발주서 출력용 구매처 담당자")
     private String vendorCharge;
 
+    @Schema(description = "구매처 이메일(공유 메일 기본 수신자용, 공유 스냅샷에는 담지 않음)", example = "vendor@example.com")
+    private String vendorEmailAddress;
+
     @Schema(description = "발주 담당자 이름", example = "홍길동")
     private String ordererName;
 

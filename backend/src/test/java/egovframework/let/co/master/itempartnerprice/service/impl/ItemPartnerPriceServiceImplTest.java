@@ -18,12 +18,14 @@ import egovframework.let.co.master.itempartnerprice.domain.model.ItemPartnerPric
 import egovframework.let.co.master.itempartnerprice.domain.model.ItemPartnerPriceVO;
 import egovframework.let.co.master.itempartnerprice.domain.model.ItemPartnerPriceSearchCondition;
 import egovframework.let.co.master.itempartnerprice.domain.repository.ItemPartnerPriceDAO;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 
 class ItemPartnerPriceServiceImplTest {
     private final ItemPartnerPriceDAO dao = mock(ItemPartnerPriceDAO.class);
     private final SystemPolicyService systemPolicyService = mock(SystemPolicyService.class);
-    private final ItemPartnerPriceServiceImpl service = new ItemPartnerPriceServiceImpl(dao, systemPolicyService);
+    private final ItemPartnerPriceServiceImpl service = new ItemPartnerPriceServiceImpl(dao, systemPolicyService,
+            mock(SystemChangeHistoryService.class));
 
     @Test
     void listRequiresTenantAndNormalizesFilters() throws Exception {

@@ -38,6 +38,7 @@ import egovframework.let.materials.request.confirm.domain.model.PurchaseRequestD
 import egovframework.let.materials.request.confirm.domain.repository.PurchaseRequestConfirmDAO;
 import egovframework.let.materials.request.create.domain.repository.PurchaseRequestDAO;
 import egovframework.let.materials.common.DecimalPolicyTestSupport;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 class PurchaseOrderUpdateCancelTest {
 
@@ -59,7 +60,8 @@ class PurchaseOrderUpdateCancelTest {
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new PurchaseOrderServiceImpl(orderDAO, requestDAO, confirmDAO, idSequenceService, DecimalPolicyTestSupport.policyService());
+        service = new PurchaseOrderServiceImpl(orderDAO, requestDAO, confirmDAO, idSequenceService, DecimalPolicyTestSupport.policyService(),
+                org.mockito.Mockito.mock(SystemChangeHistoryService.class));
         when(confirmDAO.existsWarehouse(anyMap())).thenReturn(true);
         when(orderDAO.existsTaxType(anyMap())).thenReturn(true);
         when(orderDAO.selectOrderForUpdate(anyMap())).thenReturn(lockedOrder("Y", "CONFIRM"));

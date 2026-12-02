@@ -366,6 +366,7 @@
                COALESCE(oh.vendor_telephone_no, c.telephone_no) AS vendorTelephoneNo,
                COALESCE(oh.vendor_facsimile_no, c.facsimile_no) AS vendorFacsimileNo,
                COALESCE(oh.vendor_charge, c.customer_charge) AS vendorCharge,
+               c.email_address AS vendorEmailAddress,
                COALESCE(oh.orderer_name, u.user_nm) AS ordererName,
                COALESCE(oh.orderer_mobile_no, u.mobile_no) AS ordererMobileNo
         FROM tb_purchase_order_hd oh

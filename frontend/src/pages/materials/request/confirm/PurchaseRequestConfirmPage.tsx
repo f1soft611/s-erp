@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined';
+import HistoryIcon from '@mui/icons-material/History';
 import NoteAddOutlinedIcon from '@mui/icons-material/NoteAddOutlined';
 import PlaylistRemoveIcon from '@mui/icons-material/PlaylistRemove';
 import SaveIcon from '@mui/icons-material/Save';
@@ -8,15 +9,18 @@ import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import TaskAltRoundedIcon from '@mui/icons-material/TaskAltRounded';
 import UndoRoundedIcon from '@mui/icons-material/UndoRounded';
 import { Alert, Box, Button, Paper, TextField, Typography } from '@mui/material';
+import { ChangeHistoryDialog } from '../../../../shared/components/change-history/ChangeHistoryDialog';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import { useNotification } from '../../../../shared/context/notification';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
+import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { resetGridDecimalPolicyCache } from '../../../../shared/services/gridDecimalPolicy.service';
 import { useInitialLoadTracker } from '../../../../shared/hooks/useInitialLoadTracker';
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
-import { MasterPickerDialog } from '../../../../shared/components/master-picker/MasterPickerDialog';
+import { CustomerPickerDialog } from '../../../../shared/components/customer-picker';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
 import { F1Grid, type F1GridChanges, type F1GridRef } from '../../../../shared/components/f1-grid';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
@@ -46,7 +50,8 @@ import {
   fetchWarehouseOptions,
   getPurchaseConfirm,
   savePurchaseConfirmOrderClose,
-  searchSuppliers,
+  SUPPLIER_PICKER_KIND1_CODE,
+  toSupplierOption,
   toConfirmRows,
   validateConfirmInput,
 } from './services/purchaseRequestConfirm.service';
@@ -104,6 +109,7 @@ export function PurchaseRequestConfirmPage({
   const [currencyOptions, setCurrencyOptions] = useState<ConfirmSelectOption[]>([]);
   const [sourceOpen, setSourceOpen] = useState(false);
   const [confirmPickerOpen, setConfirmPickerOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [supplierTarget, setSupplierTarget] = useState<SupplierTarget | null>(null);
   const [busy, setBusy] = useState(false);
   const {
@@ -129,6 +135,7 @@ export function PurchaseRequestConfirmPage({
   const currencies = useMemo(() => distinctCurrencies(activeRows), [activeRows]);
   const requestCount = useMemo(() => new Set(activeRows.map((row) => row.purchaseRequestId)).size, [activeRows]);
 
+  const policyState = usePolicyDecimalStatus();
   const initialLoad = useInitialLoadTracker();
   const { track: trackLoad, version: loadVersion } = initialLoad;
 
@@ -354,6 +361,7 @@ export function PurchaseRequestConfirmPage({
         { label: '신규', icon: NoteAddOutlinedIcon, visible: true, disabled: busy, onClick: () => void handleNew() },
         { label: '요청 불러오기', icon: SearchOutlinedIcon, visible: canUpdate, disabled: busy, onClick: () => void openSourcePicker() },
         { label: '확정 불러오기', icon: FactCheckOutlinedIcon, visible: true, disabled: busy, onClick: () => void openConfirmPicker() },
+        { label: '변경 이력', icon: HistoryIcon, visible: loaded !== null, disabled: busy, onClick: () => setHistoryOpen(true) },
       ],
     },
     {
@@ -409,7 +417,7 @@ export function PurchaseRequestConfirmPage({
         description={content.description}
         actionGroups={actions}
       />
-      <PageLoadBoundary error={initialLoad.error} loading={initialLoad.loading} label="구매확정" onRetry={() => { clearMessages(); initialLoad.retry(); }}>
+      <PageLoadBoundary error={initialLoad.error ?? (policyState.network ? 'network' : null)} loading={initialLoad.loading} label="구매확정" onRetry={() => { clearMessages(); if (policyState.network) resetGridDecimalPolicyCache(); initialLoad.retry(); }}>
         <Box
           role="region"
           aria-label="구매요청 확정 내용"
@@ -584,12 +592,19 @@ export function PurchaseRequestConfirmPage({
         onClose={() => setConfirmPickerOpen(false)}
         onSelect={selectConfirm}
       />
-      <MasterPickerDialog
+      <CustomerPickerDialog
         open={supplierTarget !== null}
-        label="구매처"
-        search={searchSuppliers}
+        title="구매처 선택"
+        businessKind1SystemCode={SUPPLIER_PICKER_KIND1_CODE}
         onClose={() => setSupplierTarget(null)}
-        onChange={(option) => void selectSupplier(option)}
+        onChange={(customer) => void selectSupplier(toSupplierOption(customer))}
+      />
+      <ChangeHistoryDialog
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        docType="PURCHASE_CONFIRM"
+        docId={loaded?.purchaseConfirmId}
+        description={loaded ? `확정번호: ${loaded.confirmNo}` : undefined}
       />
       <ConfirmRouteLeaveGuard when={hasUnsavedChanges} />
       {dialog}

@@ -10,6 +10,7 @@ import {
 } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
+import { COMMON_DIALOG_BODY_PADDING } from '../../../../shared/components/commonDialogLayout';
 import { useNotification } from '../../../../shared/context/notification';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
 import { useInitialLoadTracker } from '../../../../shared/hooks/useInitialLoadTracker';
@@ -17,7 +18,7 @@ import { resetGridDecimalPolicyCache } from '../../../../shared/services/gridDec
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
-import { MasterPickerDialog } from '../../../../shared/components/master-picker/MasterPickerDialog';
+import { CustomerPickerDialog } from '../../../../shared/components/customer-picker';
 import { MaterialPickerDialog } from '../../../../shared/components/master-picker/MasterPickers';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
 import { F1Grid, type F1GridChanges, type F1GridRef } from '../../../../shared/components/f1-grid';
@@ -27,7 +28,8 @@ import {
   fetchDefaultUnitPrice,
   fetchOrderTypeOptions,
   fetchWarehouseOptions,
-  searchSuppliers,
+  SUPPLIER_PICKER_KIND1_CODE,
+  toSupplierOption,
 } from '../../request/confirm/services/purchaseRequestConfirm.service';
 import type { PurchaseMaterialOption } from '../../request/create/data/purchaseRequestDetail';
 import { fetchPurchaseUseTypeOptions, searchPurchaseMaterials } from '../../request/create/services/purchaseRequest.service';
@@ -666,9 +668,7 @@ export function PurchaseOrderCreatePage({
             minWidth: 0,
             overflowX: 'hidden',
             overflowY: 'auto',
-            px: embedded ? 0 : 2,
-            pt: embedded ? 0 : 2,
-            pb: embedded ? 0 : 2,
+            ...(embedded ? COMMON_DIALOG_BODY_PADDING : { px: 2, pt: 2, pb: 2 }),
           }}
         >
           <PageMessageSlot>
@@ -940,12 +940,12 @@ export function PurchaseOrderCreatePage({
         onClose={() => setConfirmPickerOpen(false)}
         onSelect={loadConfirmRows}
       />
-      <MasterPickerDialog
+      <CustomerPickerDialog
         open={supplierPickerOpen}
-        label="구매처"
-        search={searchSuppliers}
+        title="구매처 선택"
+        businessKind1SystemCode={SUPPLIER_PICKER_KIND1_CODE}
         onClose={() => setSupplierPickerOpen(false)}
-        onChange={selectSupplier}
+        onChange={(customer) => selectSupplier(toSupplierOption(customer))}
       />
       <MaterialPickerDialog
         open={materialPickerOpen && editable}

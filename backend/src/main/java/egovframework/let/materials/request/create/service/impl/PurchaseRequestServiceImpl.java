@@ -29,6 +29,8 @@ import egovframework.let.materials.request.create.domain.repository.PurchaseRequ
 import egovframework.let.materials.request.create.service.PurchaseRequestService;
 import egovframework.com.cmm.DecimalColumnContract;
 import egovframework.com.cmm.DecimalPolicy;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 
 /**
@@ -52,12 +54,15 @@ public class PurchaseRequestServiceImpl extends EgovAbstractServiceImpl implemen
     private final PurchaseRequestDAO purchaseRequestDAO;
     private final IdSequenceService idSequenceService;
     private final SystemPolicyService systemPolicyService;
+    private final SystemChangeHistoryService changeHistory;
 
     public PurchaseRequestServiceImpl(PurchaseRequestDAO purchaseRequestDAO,
-            IdSequenceService idSequenceService, SystemPolicyService systemPolicyService) {
+            IdSequenceService idSequenceService, SystemPolicyService systemPolicyService,
+            SystemChangeHistoryService changeHistory) {
         this.purchaseRequestDAO = purchaseRequestDAO;
         this.idSequenceService = idSequenceService;
         this.systemPolicyService = systemPolicyService;
+        this.changeHistory = changeHistory;
     }
 
     @Override
@@ -88,7 +93,11 @@ public class PurchaseRequestServiceImpl extends EgovAbstractServiceImpl implemen
         for (PreparedDetail detail : details) {
             insertDetail(tenantId, purchaseRequestId, lineNo++, detail, userId);
         }
-        return getRequest(tenantId, purchaseRequestId);
+        PurchaseRequestVO created = getRequest(tenantId, purchaseRequestId);
+        // 업무 변경 이력(실패해도 예외를 던지지 않음). 쓰기가 모두 끝난 뒤 마지막에 기록한다.
+        changeHistory.recordCreate(ChangeDoc.PURCHASE_REQUEST, tenantId, userId, purchaseRequestId,
+                created.getRequestNo(), created);
+        return created;
     }
 
     @Override
@@ -112,6 +121,8 @@ public class PurchaseRequestServiceImpl extends EgovAbstractServiceImpl implemen
         validateHeader(payload);
         requireEditable(tenantId, purchaseRequestId);
         List<PreparedDetail> details = prepareDetails(tenantId, payload);
+        // 변경 이력의 수정 전 스냅샷(헤더+상세). 쓰기 전에 읽어 둔다.
+        PurchaseRequestVO beforeSnapshot = getRequest(tenantId, purchaseRequestId);
 
         Map<Long, PurchaseRequestDetailVO> existingById = new HashMap<Long, PurchaseRequestDetailVO>();
         for (PurchaseRequestDetailVO existing
@@ -172,7 +183,11 @@ public class PurchaseRequestServiceImpl extends EgovAbstractServiceImpl implemen
                 throw concurrentChange();
             }
         }
-        return getRequest(tenantId, purchaseRequestId);
+        PurchaseRequestVO updated = getRequest(tenantId, purchaseRequestId);
+        // 업무 변경 이력(실패해도 예외를 던지지 않음). 같은 내용이면 서비스가 기록하지 않는다.
+        changeHistory.recordUpdate(ChangeDoc.PURCHASE_REQUEST, tenantId, userId, purchaseRequestId,
+                updated.getRequestNo(), beforeSnapshot, updated);
+        return updated;
     }
 
     @Override
@@ -180,11 +195,16 @@ public class PurchaseRequestServiceImpl extends EgovAbstractServiceImpl implemen
     public void deleteRequest(Long tenantId, String userId, Long purchaseRequestId) throws Exception {
         validatePrincipal(tenantId, userId);
         requireEditable(tenantId, purchaseRequestId);
+        // 변경 이력의 삭제 전 스냅샷(헤더+상세). 삭제(소프트) 전에 읽어 둔다.
+        PurchaseRequestVO beforeSnapshot = getRequest(tenantId, purchaseRequestId);
         Map<String, Object> params = requestParams(tenantId, purchaseRequestId);
         params.put("updatedBy", userId);
         if (purchaseRequestDAO.softDeleteRequestHeader(params) != 1) {
             throw notFound();
         }
+        // 업무 변경 이력(실패해도 예외를 던지지 않음)
+        changeHistory.recordDelete(ChangeDoc.PURCHASE_REQUEST, tenantId, userId, purchaseRequestId,
+                beforeSnapshot.getRequestNo(), beforeSnapshot);
     }
 
     private void requireEditable(Long tenantId, Long purchaseRequestId) throws Exception {

@@ -44,6 +44,7 @@ import egovframework.let.materials.request.confirm.domain.repository.PurchaseReq
 import egovframework.let.materials.request.create.domain.model.PurchaseRequestRequesterVO;
 import egovframework.let.materials.request.create.domain.repository.PurchaseRequestDAO;
 import egovframework.let.materials.common.DecimalPolicyTestSupport;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 class PurchaseArrivalServiceImplTest {
 
@@ -72,7 +73,8 @@ class PurchaseArrivalServiceImplTest {
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
         service = new PurchaseArrivalServiceImpl(arrivalDAO, orderDAO, confirmDAO, requestDAO, idSequenceService,
-                receiptService, DecimalPolicyTestSupport.policyService());
+                receiptService, DecimalPolicyTestSupport.policyService(),
+                org.mockito.Mockito.mock(SystemChangeHistoryService.class));
         orderRows.clear();
         orderRows.put(11L, orderRow(11L, "10", "3", "Y"));
         orderRows.put(12L, orderRow(12L, "4", "0", "N"));

@@ -31,6 +31,8 @@ import egovframework.let.materials.outbound.request.service.PurchaseOutboundRequ
 import egovframework.let.materials.request.create.domain.model.PurchaseRequestRequesterVO;
 import egovframework.com.cmm.DecimalColumnContract;
 import egovframework.com.cmm.DecimalPolicy;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 
 /**
@@ -55,12 +57,15 @@ public class PurchaseOutboundRequestServiceImpl extends EgovAbstractServiceImpl
     private final PurchaseOutboundRequestDAO requestDAO;
     private final IdSequenceService idSequenceService;
     private final SystemPolicyService systemPolicyService;
+    private final SystemChangeHistoryService changeHistory;
 
     public PurchaseOutboundRequestServiceImpl(PurchaseOutboundRequestDAO requestDAO,
-            IdSequenceService idSequenceService, SystemPolicyService systemPolicyService) {
+            IdSequenceService idSequenceService, SystemPolicyService systemPolicyService,
+            SystemChangeHistoryService changeHistory) {
         this.requestDAO = requestDAO;
         this.idSequenceService = idSequenceService;
         this.systemPolicyService = systemPolicyService;
+        this.changeHistory = changeHistory;
     }
 
     @Override
@@ -72,9 +77,10 @@ public class PurchaseOutboundRequestServiceImpl extends EgovAbstractServiceImpl
         List<PreparedDetail> details = prepareDetails(tenantId, payload);
         PurchaseRequestRequesterVO requester = findRequester(tenantId, userId);
 
+        String requestNo = generateRequestNo(tenantId, payload.getRequestDt());
         Map<String, Object> header = new HashMap<String, Object>();
         header.put("tenantId", tenantId);
-        header.put("requestNo", generateRequestNo(tenantId, payload.getRequestDt()));
+        header.put("requestNo", requestNo);
         header.put("requestDt", payload.getRequestDt());
         header.put("requesterId", requester.getUserId());
         header.put("requestDeptId", requester.getDepartmentId());
@@ -89,7 +95,10 @@ public class PurchaseOutboundRequestServiceImpl extends EgovAbstractServiceImpl
         for (PreparedDetail detail : details) {
             insertDetail(tenantId, requestId, lineNo++, detail, userId);
         }
-        return getRequest(tenantId, requestId);
+        PurchaseOutboundRequestVO saved = getRequest(tenantId, requestId);
+        // 업무 변경 이력(실패해도 예외를 던지지 않음). 쓰기가 모두 끝난 뒤 마지막에 기록한다.
+        changeHistory.recordCreate(ChangeDoc.PURCHASE_OUTBOUND_REQUEST, tenantId, userId, requestId, requestNo, saved);
+        return saved;
     }
 
     @Override
@@ -140,6 +149,9 @@ public class PurchaseOutboundRequestServiceImpl extends EgovAbstractServiceImpl
             }
         }
 
+        // 변경 이력의 수정 전 스냅샷(헤더+상세). 쓰기 전에 읽어 둔다.
+        PurchaseOutboundRequestVO before = getRequest(tenantId, purchaseOutboundRequestId);
+
         Map<String, Object> header = requestParams(tenantId, purchaseOutboundRequestId);
         header.put("requestDt", payload.getRequestDt());
         header.put("remark", normalize(payload.getRemark()));
@@ -187,7 +199,11 @@ public class PurchaseOutboundRequestServiceImpl extends EgovAbstractServiceImpl
                 throw concurrentChange();
             }
         }
-        return getRequest(tenantId, purchaseOutboundRequestId);
+        PurchaseOutboundRequestVO updated = getRequest(tenantId, purchaseOutboundRequestId);
+        // 업무 변경 이력(실패해도 예외를 던지지 않음). 같은 내용이면 서비스가 기록하지 않는다.
+        changeHistory.recordUpdate(ChangeDoc.PURCHASE_OUTBOUND_REQUEST, tenantId, userId,
+                purchaseOutboundRequestId, updated.getRequestNo(), before, updated);
+        return updated;
     }
 
     @Override
@@ -201,11 +217,15 @@ public class PurchaseOutboundRequestServiceImpl extends EgovAbstractServiceImpl
                 throw lockedConflict("삭제");
             }
         }
+        // 변경 이력의 삭제 전 스냅샷(헤더+상세). 삭제(소프트) 전에 읽어 둔다.
+        PurchaseOutboundRequestVO before = getRequest(tenantId, purchaseOutboundRequestId);
         Map<String, Object> params = requestParams(tenantId, purchaseOutboundRequestId);
         params.put("updatedBy", userId);
         if (requestDAO.softDeleteRequestHeader(params) != 1) {
             throw notFound();
         }
+        changeHistory.recordDelete(ChangeDoc.PURCHASE_OUTBOUND_REQUEST, tenantId, userId,
+                purchaseOutboundRequestId, before.getRequestNo(), before);
     }
 
     /** 헤더와 상세 행을 잠그고 상세를 ID 키로 읽는다(출고 등록과 동시 변경 방지). */

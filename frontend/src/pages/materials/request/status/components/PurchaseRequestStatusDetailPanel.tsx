@@ -17,6 +17,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useState, type ReactNode } from 'react';
+import { ChangeHistoryDialog } from '../../../../../shared/components/change-history/ChangeHistoryDialog';
 import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetailPanel';
 import { PageAreaOverlay } from '../../../../../shared/components/view-mode/PageAreaOverlay';
 import { purchaseRequestStatusLabel } from '../../create/services/purchaseRequest.service';
@@ -49,7 +50,12 @@ function InfoItem({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function ActionsMenu({ canEdit, onView, onEdit }: { canEdit: boolean; onView: () => void; onEdit: () => void }) {
+function ActionsMenu({ canEdit, onView, onEdit, onHistory }: {
+  canEdit: boolean;
+  onView: () => void;
+  onEdit: () => void;
+  onHistory: () => void;
+}) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   return (
     <>
@@ -75,12 +81,21 @@ function ActionsMenu({ canEdit, onView, onEdit }: { canEdit: boolean; onView: ()
             수정
           </MenuItem>
         ) : null}
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            onHistory();
+          }}
+        >
+          이력보기
+        </MenuItem>
       </Menu>
     </>
   );
 }
 
 export function PurchaseRequestStatusDetailPanel({ item, loading, error, canEdit, onClose, onView, onEdit }: Props) {
+  const [historyOpen, setHistoryOpen] = useState(false);
   return (
     <PageAreaOverlay onClose={onClose}>
       <PostDetailPanel
@@ -105,7 +120,7 @@ export function PurchaseRequestStatusDetailPanel({ item, loading, error, canEdit
                   label={purchaseRequestStatusLabel(item.status)}
                 />
                 <Divider orientation="vertical" flexItem />
-                <ActionsMenu canEdit={canEdit} onView={onView} onEdit={onEdit} />
+                <ActionsMenu canEdit={canEdit} onView={onView} onEdit={onEdit} onHistory={() => setHistoryOpen(true)} />
               </Stack>
             </Stack>
             <Box
@@ -156,6 +171,15 @@ export function PurchaseRequestStatusDetailPanel({ item, loading, error, canEdit
           </Stack>
         ) : null}
       </PostDetailPanel>
+      {item ? (
+        <ChangeHistoryDialog
+          open={historyOpen}
+          onClose={() => setHistoryOpen(false)}
+          docType="PURCHASE_REQUEST"
+          docId={item.purchaseRequestId}
+          description={`구매요청번호: ${item.requestNo}`}
+        />
+      ) : null}
     </PageAreaOverlay>
   );
 }

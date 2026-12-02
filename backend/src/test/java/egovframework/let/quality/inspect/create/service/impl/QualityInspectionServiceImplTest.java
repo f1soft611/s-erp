@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -33,6 +34,7 @@ import egovframework.let.quality.inspect.create.domain.model.QualityInspectionSa
 import egovframework.let.quality.inspect.create.domain.model.QualityInspectionVO;
 import egovframework.let.quality.inspect.create.domain.repository.QualityInspectionDAO;
 import egovframework.let.materials.common.DecimalPolicyTestSupport;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 class QualityInspectionServiceImplTest {
 
@@ -53,7 +55,8 @@ class QualityInspectionServiceImplTest {
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new QualityInspectionServiceImpl(inspectionDAO, requestDAO, idSequenceService, DecimalPolicyTestSupport.policyService());
+        service = new QualityInspectionServiceImpl(inspectionDAO, requestDAO, idSequenceService, DecimalPolicyTestSupport.policyService(),
+                mock(SystemChangeHistoryService.class));
         when(requestDAO.selectRequester(anyMap())).thenReturn(requester(5L, 7L));
         when(inspectionDAO.selectInspector(anyMap())).thenReturn(requester(6L, 8L));
         when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);

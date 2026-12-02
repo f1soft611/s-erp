@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import egovframework.let.system.history.change.service.HistoryIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -94,27 +95,34 @@ public class PurchaseOrderDetailVO implements Serializable {
     @Schema(description = "입고대기 마감 여부(Y 마감, N 미마감)", example = "N")
     private String receiptCloseAt;
 
+    @HistoryIgnore
     @Schema(description = "가입고수량. 유효 가입고 합계에서 유효 수입검사 불합격 수량 합계를 뺀 값(상세 조회에서만 채워지며 가입고가 없으면 0). 0보다 크면 이 행은 수정할 수 없다", example = "4")
     private BigDecimal arrivedQty;
 
     @Schema(description = "비고")
     private String remark;
 
+    @HistoryIgnore
     @Schema(description = "확정 기준값(화면의 \"확정 대비\" 표시용). remainQty는 이 행을 뺀 다른 유효 발주 수량을 제외한 잔량이다", example = "10")
     private BigDecimal confirmQty;
 
+    @HistoryIgnore
     @Schema(description = "발주 잔량", example = "8")
     private BigDecimal remainQty;
 
+    @HistoryIgnore
     @Schema(description = "확정 구매처 ID", example = "4")
     private Long confirmSupplierId;
 
+    @HistoryIgnore
     @Schema(description = "확정단가", example = "1250")
     private BigDecimal confirmUnitPrice;
 
+    @HistoryIgnore
     @Schema(description = "확정납기일", example = "2026-11-20")
     private LocalDate confirmDeliveryDt;
 
+    @HistoryIgnore
     @Schema(description = "확정 입고창고 ID", example = "1")
     private Long confirmWarehouseId;
 }

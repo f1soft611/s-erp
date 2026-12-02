@@ -27,6 +27,7 @@ import egovframework.let.co.master.classification.domain.model.ClassificationVO;
 import egovframework.let.co.master.classification.domain.repository.ClassificationDAO;
 import egovframework.let.co.master.classification.service.ClassificationSelectionValidator;
 import egovframework.let.system.policies.service.SystemPolicyService;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 @ExtendWith(MockitoExtension.class)
 class MaterialInfoServiceImplTest {
@@ -38,7 +39,7 @@ class MaterialInfoServiceImplTest {
 
     @BeforeEach void setup() {
         service = new MaterialInfoServiceImpl(dao, generator, new ClassificationSelectionValidator(classificationDao),
-                systemPolicyService);
+                systemPolicyService, org.mockito.Mockito.mock(SystemChangeHistoryService.class));
     }
 
     @Test void rejectsSafeStockBeyondTheCommonPolicyPlaces() throws Exception {

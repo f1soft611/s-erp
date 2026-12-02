@@ -891,6 +891,8 @@
 | expiryed_count | integer | NULL | NULL 또는 양수 CHECK |
 
 - 추가 CHECK `ck_tb_material_info_expiryed_pair`: `NONE`이면 `expiryed_count IS NULL`, `DAY`/`MONTH`/`YEAR`이면 양수여야 한다. 기존 기준/숫자 CHECK를 보완한다. [변경 이력과 적용/롤백 SQL](20261023/20261023_004_change_material_expiry_count.md)은 작성했으며 실제 DB에는 적용하지 않았다.
+- 단위중량·PKG(2026-12-01, 미적용): `material_weight`를 `bigint`→`numeric(19,6)`(단위중량, 소수 허용)으로 넓히고 `pkg_weight`·`pkg_qty numeric(19,6)`(NULL 허용)과 CHECK `ck_tb_material_info_weights_nonneg`(0 이상)를 추가한다. PKG수량 = PKG중량 ÷ 단위중량은 서버·화면이 계산·검증한다. [변경 이력](20261201/20261201_005_change_alter_material_weight_add_pkg.md), [SQL](20261201/20261201_005_alter_material_weight_add_pkg.sql), [롤백](20261201/20261201_005_rollback.sql).
+- 상위·하위 품목(2026-12-01, 미적용): `parent_material_id bigint NULL`(복합 FK `fk_tb_material_info_parent (parent_material_id, tenant_id) → (material_id, tenant_id)`, 자기 참조 금지 CHECK `ck_tb_material_info_parent_not_self`)과 `use_at varchar(1) NOT NULL DEFAULT 'Y'`(CHECK `ck_tb_material_info_use_at`), 인덱스 `ix_tb_material_info_tenant_parent (tenant_id, parent_material_id) WHERE parent_material_id IS NOT NULL`. 상위·하위 규칙은 서버가 검증한다. [변경 이력](20261201/20261201_003_change_add_material_parent_and_use.md), [SQL](20261201/20261201_003_add_material_parent_and_use.sql), [롤백](20261201/20261201_003_rollback.sql).
 - PK: `material_id`; unique: `(material_id, tenant_id)`, `(tenant_id, material_code)`; FK: `tenant_id → tb_tenant`.
 - 별도 B-tree 인덱스: `ix_tb_material_info_material_name (material_name)`, `ix_tb_material_info_tenant_id (tenant_id)`. 기본 시퀀스는 BIGSERIAL 소유 `tb_material_info_material_id_seq`다.
 - 조회/수정은 인증 tenant 및 `delete_status = 'N' AND deleted_at IS NULL` 조건으로 제한한다. 코드 중복 검사는 삭제 행을 포함한다.

@@ -1,7 +1,7 @@
 const materialTextFieldDefinitions = [
   {
     field: 'materialTypeCode',
-    label: '품목계정코드',
+    label: '품목계정',
     max: 14,
     group: '기본정보',
     visible: true,
@@ -19,19 +19,6 @@ const materialTextFieldDefinitions = [
   {
     field: 'materialName',
     label: '품목명',
-    max: 200,
-    group: '기본정보',
-    visible: true,
-  },
-  {
-    field: 'materialEngName',
-    label: '품목영문명',
-    max: 200,
-    group: '기본정보',
-  },
-  {
-    field: 'materialModelName',
-    label: '품목모델명',
     max: 200,
     group: '기본정보',
     visible: true,
@@ -61,7 +48,6 @@ const materialTextFieldDefinitions = [
     visible: true,
     search: true,
   },
-  { field: 'itemType', label: '품목계정', max: 10, group: '규격·분류' },
   { field: 'materialQuality', label: '품목재질', max: 6, group: '규격·분류' },
   {
     field: 'materialKind',
@@ -75,17 +61,18 @@ const materialTextFieldDefinitions = [
   },
   {
     field: 'customerCode',
-    label: '제조사 코드',
+    label: '제조사',
     max: 10,
     group: '재고·위치',
     search: true,
   },
   {
     field: 'warehouseCode',
-    label: '창고코드',
+    label: '기본창고',
     max: 10,
     group: '재고·위치',
     search: true,
+    codeGroup: 'WAREHOUSE',
   },
   { field: 'location', label: '위치정보', max: 1000, group: '재고·위치' },
   {
@@ -98,22 +85,7 @@ const materialTextFieldDefinitions = [
     codeGroup: 'STORE_METHOD',
     align: 'center',
   },
-  {
-    field: 'accountingCode',
-    label: '회계코드',
-    max: 7,
-    group: '기타·소비기한',
-  },
-  { field: 'drawing', label: '도면번호', max: 10, group: '기타·소비기한' },
   { field: 'etc', label: '비고', max: 100, group: '기타·소비기한' },
-  { field: 'partNo', label: 'Part No', max: 30, group: '기타·소비기한' },
-  { field: 'manufactory', label: '제조', max: 100, group: '기타·소비기한' },
-  {
-    field: 'searchItemName',
-    label: '통합검색명칭',
-    max: 200,
-    group: '기본정보',
-  },
   {
     field: 'itemBarcode',
     label: '품목바코드',
@@ -121,7 +93,7 @@ const materialTextFieldDefinitions = [
     group: '기타·소비기한',
     search: true,
   },
-  { field: 'materialNo', label: '품목번호', max: 20, group: '기타·소비기한' },
+  { field: 'materialNo', label: '고객사품번', max: 20, group: '기타·소비기한' },
   {
     field: 'kfdaReportNo',
     label: '품목보고번호',
@@ -138,15 +110,36 @@ export const materialTextFields: readonly ((typeof materialTextFieldDefinitions)
 export const expiryStatuses = ['NONE', 'DAY', 'MONTH', 'YEAR'] as const;
 export type ExpiryStatus = (typeof expiryStatuses)[number];
 export type MaterialTextField = (typeof materialTextFields)[number]['field'];
+export const materialUseAts = ['Y', 'N'] as const;
+export type MaterialUseAt = (typeof materialUseAts)[number];
 export type MaterialPayload = Record<MaterialTextField, string> & {
   itemClsId?: number | null;
+  /** 상위 품목 ID. 등록할 때만 정하고 이후 바꾸지 않는다. 독립·상위 품목은 null. */
+  parentMaterialId?: number | null;
+  useAt: MaterialUseAt;
+  /** 단위중량: 낱개 1개의 무게(기본단위당). */
   materialWeight: number | null;
+  /** PKG중량: 한 포장의 무게. PKG수량 × 단위중량. */
+  pkgWeight: number | null;
+  /** PKG수량: 한 포장에 든 낱개 수. PKG중량 ÷ 단위중량. */
+  pkgQty: number | null;
   safeInvoice: number | null;
   expiryedStatus: ExpiryStatus;
   expiryedCount: number | null;
 };
 export type MaterialRow = MaterialPayload & {
   itemClsPath?: string;
+  parentMaterialCode?: string;
+  parentMaterialName?: string;
+  /** 제조사(거래처) 이름. 제조사 코드가 가리키는 거래처의 표시용 값. */
+  customerName?: string;
+  /** 품목 폼에서 제거되어 저장하지 않는 읽기 전용 값. 수주 화면이 표시용으로 읽는다. */
+  materialModelName?: string;
+  /** PKG중량·PKG수량 중 마지막에 직접 입력한 쪽(화면 상태, 저장하지 않는다). 단위중량이 바뀔 때 이 쪽을 유지하고 다른 쪽을 다시 계산한다. */
+  pkgBasis?: 'WEIGHT' | 'QTY';
+  childCount?: number;
+  /** 조회 조건에는 맞지 않지만 하위 품목의 상위라서 함께 내려온 품목. 수정할 수 없다. */
+  contextOnly?: boolean;
   materialId: string | number;
   tenantId?: number;
   createdBy?: string;
@@ -164,9 +157,13 @@ export const materialSearchFields = [
   'materialKind',
   'storeMethod',
   'expiryedStatus',
+  'useAt',
 ] as const;
+/** 품목 목록 보기 방식: 트리(상위·하위 계층) 또는 목록(평면, 헤더 정렬·필터 사용). */
+export type MaterialViewMode = 'TREE' | 'LIST';
+export const materialViewModes: readonly MaterialViewMode[] = ['TREE', 'LIST'];
 export type MaterialFilters = Partial<
-  Record<(typeof materialSearchFields)[number] | 'keyword', string>
+  Record<(typeof materialSearchFields)[number] | 'keyword' | 'includeAncestors', string>
 >;
 export type MaterialOption = {
   groupCode: string;
@@ -185,31 +182,27 @@ export function emptyMaterialPayload(): MaterialPayload {
   return {
     materialCode: '',
     materialName: '',
-    materialEngName: '',
-    materialModelName: '',
     materialSpec: '',
     materialSpec2: '',
     unit: '',
     materialTypeCode: '',
     customerCode: '',
-    accountingCode: '',
     warehouseCode: '',
-    drawing: '',
     etc: '',
-    partNo: '',
-    manufactory: '',
     matCataType: '',
     itemClsId: null,
     location: '',
-    itemType: '',
-    searchItemName: '',
     materialQuality: '',
     itemBarcode: '',
     materialNo: '',
     materialKind: '',
     storeMethod: '',
     kfdaReportNo: '',
+    parentMaterialId: null,
+    useAt: 'Y',
     materialWeight: null,
+    pkgWeight: null,
+    pkgQty: null,
     safeInvoice: null,
     expiryedStatus: 'NONE',
     expiryedCount: null,

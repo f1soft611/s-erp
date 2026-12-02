@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrderManagePage } from '../src/pages/hr/order/OrderManagePage';
 import { todayString } from '../src/pages/hr/order/data/orderGridData';
+import { ApiNetworkError } from '../src/shared/services/apiErrors';
 import type { OrderEmployee, OrderTypeDef } from '../src/pages/hr/order/types/order.types';
 
 const mocks = vi.hoisted(() => ({
@@ -199,6 +200,59 @@ describe('인사명령 페이지', () => {
     fireEvent.click(screen.getByRole('tab', { name: '처리 내역' }));
 
     expect(await screen.findByText('처리 내역을 불러오지 못했습니다.')).toBeInTheDocument();
+  });
+
+  it('첫 조회가 서버 연결 실패면 본문 오류 화면을 보여 주고 다시 불러오면 화면이 열린다', async () => {
+    mocks.fetchOrderTypes.mockRejectedValueOnce(new ApiNetworkError());
+    render(<OrderManagePage {...PAGE_PROPS} />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('서버에 연결하지 못했습니다.');
+    expect(screen.queryByRole('combobox', { name: /명령 유형/ })).toBeNull();
+    expect(screen.getByRole('tab', { name: '인사명령 처리' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '인사명령 유형 다시 불러오기' }));
+    expect(await screen.findByRole('combobox', { name: /명령 유형/ })).toBeInTheDocument();
+    expect(mocks.fetchOrderTypes).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: '인사명령 유형 다시 불러오기' })).toBeNull();
+  });
+
+  it('처리 내역 첫 조회가 서버 연결 실패면 그 탭에 오류 화면을 보여 주고 다시 불러오면 표가 열린다', async () => {
+    mocks.fetchOrderHistory
+      .mockRejectedValueOnce(new ApiNetworkError())
+      .mockResolvedValue([{
+        orderDtId: 1, orderId: 3, createdAt: '2026-11-20 10:30', orderDt: '2026-11-20', orderType: 'TRANSFER', orderTypeName: '부서이동',
+        source: 'ORDER', userId: 11, userNm: '홍길동', employeeNo: '261101', fieldCode: 'DEPARTMENT', fieldName: '부서',
+        preName: '생산1팀', postName: '경영지원팀', remark: '', createdByName: '관리자',
+      }]);
+    await renderPage();
+    expect(await screen.findByRole('combobox', { name: /명령 유형/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: '처리 내역' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: '처리 내역 다시 불러오기' }));
+    expect(await screen.findByRole('gridcell', { name: '경영지원팀' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '처리 내역 다시 불러오기' })).toBeNull();
+  });
+
+  it('한 번 조회된 뒤의 연결 실패는 오류 화면 대신 상단 메시지로 보여 주고 다시 조회하면 메시지가 사라진다', async () => {
+    const networkMessage = '서버에 연결하지 못했습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요.';
+    mocks.fetchOrderHistory
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new ApiNetworkError())
+      .mockResolvedValue([]);
+    await renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: '처리 내역' }));
+    await waitFor(() => expect(mocks.fetchOrderHistory).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: '조회' })).toBeEnabled());
+
+    fireEvent.click(screen.getByRole('button', { name: '조회' }));
+    expect(await screen.findByText(networkMessage)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '처리 내역 다시 불러오기' })).toBeNull();
+    expect(screen.getByRole('grid', { name: '인사명령 처리 내역' })).toBeInTheDocument();
+
+    await waitFor(() => expect(screen.getByRole('button', { name: '조회' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: '조회' }));
+    await waitFor(() => expect(screen.queryByText(networkMessage)).toBeNull());
   });
 
   it('테넌트 관리자가 아니면 처리 버튼이 없고 입력이 잠긴다', async () => {

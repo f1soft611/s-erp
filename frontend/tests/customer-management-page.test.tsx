@@ -530,6 +530,43 @@ describe('customer management page', () => {
     });
   });
 
+  it('makes the 분류2 search depend on 분류1 and no longer searches by 국가', async () => {
+    const classification = (id: number, name: string, level: number, parentId: number | null, sortSeq: number) =>
+      ({ id, name, level, parentId, sortSeq, useAt: 'Y' });
+    apiMocks.apiGet.mockImplementation(async (url: string) => ({
+      resultList: url === '/api/v1/co/master/classifications/partners'
+        ? [
+          classification(6, '매입처', 1, null, 20), classification(7, '매출처', 1, null, 30),
+          classification(11, '구매', 2, 6, 10), classification(12, '수입', 2, 6, 20), classification(14, '국내매출', 2, 7, 10),
+        ]
+        : [customer],
+    }));
+    renderCustomerPage();
+    await screen.findByText('Acme');
+    fireEvent.click(screen.getByRole('button', { name: '상세 검색 열기' }));
+    const detailDialog = screen.getByRole('dialog', { name: '상세 검색' });
+
+    expect(within(detailDialog).queryByRole('combobox', { name: '국가' })).not.toBeInTheDocument();
+    const kind2 = () => within(detailDialog).getByRole('combobox', { name: '분류2' });
+    expect(kind2()).toHaveAttribute('aria-disabled', 'true');
+
+    const kind1 = within(detailDialog).getByRole('combobox', { name: '분류1' });
+    fireEvent.mouseDown(kind1);
+    fireEvent.click(await screen.findByRole('option', { name: '매입처' }));
+    expect(kind2()).not.toHaveAttribute('aria-disabled', 'true');
+    fireEvent.mouseDown(kind2());
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['전체', '구매', '수입']);
+    fireEvent.click(screen.getByRole('option', { name: '수입' }));
+
+    fireEvent.mouseDown(within(detailDialog).getByRole('combobox', { name: '분류1' }));
+    fireEvent.click(screen.getByRole('option', { name: '매출처' }));
+    expect(kind2()).not.toHaveTextContent('수입');
+
+    fireEvent.click(within(detailDialog).getByRole('button', { name: '조회' }));
+    await waitFor(() =>
+      expect(apiMocks.apiGet).toHaveBeenCalledWith('/api/v1/co/master/customers?businessKind1=7'));
+  });
+
   it('restores the executed customer search from the tab session', async () => {
     window.sessionStorage.setItem(
       's-erp:page:customer-management',

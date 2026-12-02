@@ -31,6 +31,7 @@ import egovframework.let.materials.order.create.domain.repository.PurchaseOrderD
 import egovframework.let.materials.request.confirm.domain.repository.PurchaseRequestConfirmDAO;
 import egovframework.let.materials.request.create.domain.repository.PurchaseRequestDAO;
 import egovframework.let.materials.common.DecimalPolicyTestSupport;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 /**
  * 가입고가 있는 발주 행은 값(수량·단가·납기·창고·검사대상)을 바꾸거나 삭제할 수 없고, 가입고가 하나라도 있으면
@@ -56,7 +57,8 @@ class PurchaseOrderArrivalGuardTest {
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new PurchaseOrderServiceImpl(orderDAO, requestDAO, confirmDAO, idSequenceService, DecimalPolicyTestSupport.policyService());
+        service = new PurchaseOrderServiceImpl(orderDAO, requestDAO, confirmDAO, idSequenceService, DecimalPolicyTestSupport.policyService(),
+                org.mockito.Mockito.mock(SystemChangeHistoryService.class));
         when(confirmDAO.existsWarehouse(anyMap())).thenReturn(true);
         when(orderDAO.existsTaxType(anyMap())).thenReturn(true);
         when(orderDAO.selectOrderForUpdate(anyMap())).thenReturn(lockedOrder());

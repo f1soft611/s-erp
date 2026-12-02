@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import egovframework.let.system.history.change.service.HistoryIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -69,6 +70,7 @@ public class PurchaseRequestVO implements Serializable {
     private String updatedBy;
 
     @Schema(description = "수정자 이름", example = "홍길동")
+    @HistoryIgnore
     private String updatedByName;
 
     @Schema(description = "수정일시", example = "2026-11-12 09:10")

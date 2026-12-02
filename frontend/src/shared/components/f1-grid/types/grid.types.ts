@@ -90,6 +90,11 @@ export type F1GridColumnFormOptions<T extends object> = {
    */
   groupOrder?: number;
   span?: 1 | 2 | 3;
+  /**
+   * 3칸 배치(1280px 이상)에서 이 칸을 항상 새 줄 첫 칸에서 시작한다. 이전 줄에 남은 칸은 비워 둔다.
+   * 줄을 다 채우지 않고 다음 줄로 넘기고 싶을 때(예: 2칸만 둔 줄 다음 줄) 쓴다. 좁은 화면 배치에는 영향이 없다.
+   */
+  newRow?: boolean;
   multiple?: boolean;
   /** 행 폼의 텍스트 칸을 비밀번호 입력(`type="password"`)으로 가린다. 목록 셀 표시와 값 저장에는 영향이 없다. */
   inputType?: 'password';

@@ -1,10 +1,10 @@
 import { apiGet, apiPost, apiPut } from '../../../../../shared/services/apiClient';
-import type { MasterPickerSearch } from '../../../../../shared/components/master-picker/masterPicker.types';
+import type { CustomerPickerOption } from '../../../../../shared/components/customer-picker';
+import type { MasterPickerOption } from '../../../../../shared/components/master-picker/masterPicker.types';
 import {
   fetchCommonCodeGroups,
   fetchCommonCodeItems,
 } from '../../../../co/master/common-code/services/commonCodeManagement.service';
-import { fetchCustomers } from '../../../../co/master/customers/services/customerManagement.service';
 import { fetchWarehouses } from '../../../../co/master/warehouse/services/warehouseManagement.service';
 import { calculateAmount, type PurchaseRequestConfirmRow } from '../data/purchaseRequestConfirmColumns';
 import type {
@@ -139,22 +139,13 @@ export async function fetchCurrencyOptions(): Promise<ConfirmSelectOption[]> {
     : [{ value: DEFAULT_CURRENCY, label: DEFAULT_CURRENCY }, ...options];
 }
 
-export const searchSuppliers: MasterPickerSearch = async (keyword) => {
-  const customers = await fetchCustomers({ keyword, useAt: 'Y' });
-  return customers.map((customer) => {
-    const id = Number(customer.customerId);
-    if (!Number.isSafeInteger(id) || id <= 0) throw new Error('거래처 ID 응답을 확인할 수 없습니다.');
-    const details = [['사업자번호', customer.businessNo], ['대표자명', customer.presidentName]]
-      .filter(([, value]) => typeof value === 'string' && value.trim())
-      .map(([label, value]) => ({ label: String(label), value: String(value).trim() }));
-    return {
-      id,
-      code: String(customer.customerCode ?? ''),
-      name: String(customer.customerName ?? ''),
-      ...(details.length ? { details } : {}),
-    };
-  });
-};
+/** 구매처를 고르는 거래처 도움창을 열 때 처음 보여 줄 분류1(시스템 코드). 구매처는 매입처가 기본이다. */
+export const SUPPLIER_PICKER_KIND1_CODE = 'PURCHASE';
+
+/** 거래처 도움창이 돌려준 거래처를 화면의 구매처 값(ID·코드·이름)으로 바꾼다. */
+export function toSupplierOption(customer: CustomerPickerOption): MasterPickerOption {
+  return { id: customer.customerId, code: customer.customerCode, name: customer.customerName };
+}
 
 /** 상세 행을 그리드 행으로 바꾼다. 신규 확정이면 확정수량·확정납기일 기본값을 요청값으로 채운다. */
 export function toConfirmRows(details: PurchaseRequestConfirmDetail[], draft: boolean): PurchaseRequestConfirmRow[] {

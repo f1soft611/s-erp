@@ -98,6 +98,7 @@ export function PurchaseRequestEditorDialog({
         title={isEditMode ? '구매요청 수정' : '구매요청 상세보기'}
         size="lg"
         bodyMode="fill"
+        disableBodyGutters
         paperHeight="min(900px, 92vh)"
         fullScreenOnMobile
         actions={footerActions}

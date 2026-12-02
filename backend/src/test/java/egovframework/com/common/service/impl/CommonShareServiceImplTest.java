@@ -196,6 +196,19 @@ class CommonShareServiceImplTest {
     }
 
     @Test
+    void createAcceptsThePurchaseOrderDocTypeAndKeepsSharesPerDocType() throws Exception {
+        CreatedShare order = service.create(1L, "user1", "PURCHASE_ORDER", 10L, "발주서 PO-1", "{\"a\":1}");
+        CommonShareLinkVO row = dao.rows.get(order.getShareId());
+
+        assertThat(row.getDocType()).isEqualTo("PURCHASE_ORDER");
+        assertThat(row.getDocRefId()).isEqualTo(10L);
+        // 같은 문서 번호라도 문서 종류가 다르면 서로 다른 문서이므로 중복 공유가 아니다.
+        assertThat(createFor(10L).getShareId()).isNotEqualTo(order.getShareId());
+        assertThatThrownBy(() -> service.create(1L, "user1", "PURCHASE_ORDER", 10L, "발주서 PO-1", "{\"a\":1}"))
+                .isInstanceOf(ShareConflictException.class);
+    }
+
+    @Test
     void createRejectsOversizedPayloadUnknownDocTypeAndBlankPayload() {
         StringBuilder big = new StringBuilder("{\"x\":\"");
         for (int i = 0; i < 1048577; i++) {

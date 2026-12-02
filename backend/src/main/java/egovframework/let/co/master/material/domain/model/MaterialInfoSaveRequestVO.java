@@ -1,9 +1,11 @@
 package egovframework.let.co.master.material.domain.model;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import egovframework.let.co.master.classification.domain.model.ClassificationIdDeserializer;
+import egovframework.let.system.history.change.service.HistoryIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -17,15 +19,20 @@ public class MaterialInfoSaveRequestVO implements Serializable {
     private String materialCode;
     @Schema(description = "품목명", required = true)
     private String materialName;
-    @Schema(description = "품목영문명")
+    @Schema(description = "품목영문명. 품목 폼에서 제거되어 저장하지 않으며 요청 값은 무시합니다")
+    @HistoryIgnore
     private String materialEngName;
-    @Schema(description = "품목모델명")
+    @Schema(description = "품목모델명. 품목 폼에서 제거되어 저장하지 않으며 요청 값은 무시합니다")
+    @HistoryIgnore
     private String materialModelName;
     @Schema(description = "품목규격")
     private String materialSpec;
-    @Schema(description = "중량. 선택 정수")
-    @JsonDeserialize(using = MaterialIntegerJsonDeserializers.LongValue.class)
-    private Long materialWeight;
+    @Schema(description = "단위중량(낱개 1개의 무게, 기본단위당). 선택, 0 이상, 소수 자릿수는 소수점 정책(co.material)을 따름")
+    private BigDecimal materialWeight;
+    @Schema(description = "PKG중량(한 포장의 무게). 선택, 0 이상. PKG수량 × 단위중량. PKG수량과 함께 입력")
+    private BigDecimal pkgWeight;
+    @Schema(description = "PKG수량(한 포장에 든 낱개 수). 선택, 0 이상. PKG중량 ÷ 단위중량. PKG중량과 함께 입력")
+    private BigDecimal pkgQty;
     @Schema(description = "단위")
     private String unit;
     @Schema(description = "품목계정코드", required = true)
@@ -34,17 +41,21 @@ public class MaterialInfoSaveRequestVO implements Serializable {
     private String customerCode;
     @Schema(description = "안전재고. 선택 유한 실수")
     private Double safeInvoice;
-    @Schema(description = "회계코드")
+    @Schema(description = "회계코드. 품목 폼에서 제거되어 저장하지 않으며 요청 값은 무시합니다")
+    @HistoryIgnore
     private String accountingCode;
     @Schema(description = "창고코드")
     private String warehouseCode;
-    @Schema(description = "도면번호")
+    @Schema(description = "도면번호. 품목 폼에서 제거되어 저장하지 않으며 요청 값은 무시합니다")
+    @HistoryIgnore
     private String drawing;
     @Schema(description = "비고")
     private String etc;
-    @Schema(description = "Part No")
+    @Schema(description = "Part No. 품목 폼에서 제거되어 저장하지 않으며 요청 값은 무시합니다")
+    @HistoryIgnore
     private String partNo;
-    @Schema(description = "제조")
+    @Schema(description = "제조. 품목 폼에서 제거되어 저장하지 않으며 요청 값은 무시합니다")
+    @HistoryIgnore
     private String manufactory;
     @Schema(description = "품목분류. 빈 문자열 허용")
     private String matCataType;
@@ -62,15 +73,17 @@ public class MaterialInfoSaveRequestVO implements Serializable {
     private String location;
     @Schema(description = "품목규격2")
     private String materialSpec2;
-    @Schema(description = "품목계정")
+    @Schema(description = "품목계정(item_type). 품목 폼에서 제거되어 저장하지 않으며 요청 값은 무시합니다")
+    @HistoryIgnore
     private String itemType;
-    @Schema(description = "통합검색명칭")
+    @Schema(description = "통합검색명칭. 품목 폼에서 제거되어 저장하지 않으며 요청 값은 무시합니다")
+    @HistoryIgnore
     private String searchItemName;
     @Schema(description = "품목재질")
     private String materialQuality;
     @Schema(description = "품목바코드")
     private String itemBarcode;
-    @Schema(description = "품목번호")
+    @Schema(description = "품목번호(화면 이름은 고객사품번)")
     private String materialNo;
     @Schema(description = "품목유형. MATERIAL_TYPE 공통코드")
     private String materialKind;
@@ -83,4 +96,15 @@ public class MaterialInfoSaveRequestVO implements Serializable {
     private Integer expiryedCount;
     @Schema(description = "품목보고번호")
     private String kfdaReportNo;
+    @Schema(description = "상위 품목 ID. 등록 시에만 지정하며 수정 시에는 기존 값과 같아야 합니다. 수정 시 미전송은 기존 값 유지")
+    private Long parentMaterialId;
+    @JsonIgnore
+    private boolean parentMaterialIdProvided;
+
+    public void setParentMaterialId(Long parentMaterialId) {
+        this.parentMaterialId = parentMaterialId;
+        this.parentMaterialIdProvided = true;
+    }
+    @Schema(description = "사용 여부. 미전송 시 등록은 Y, 수정은 기존 값 유지", allowableValues = {"Y", "N"})
+    private String useAt;
 }

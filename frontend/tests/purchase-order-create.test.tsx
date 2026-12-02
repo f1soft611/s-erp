@@ -197,6 +197,23 @@ describe('purchase order rows and payload', () => {
   });
 });
 
+const PICKER_SUPPLIER = {
+  customerId: 77, customerCode: '000123', customerName: '(주)테스트구매처', custNameAbbr: '테스트구매처',
+  businessNo: '142-85-01275', presidentName: '이승우', businessKind1: 6, businessKind1Name: '매입처',
+  businessKind2: 11, businessKind2Name: '구매',
+};
+const PICKER_KIND1 = [{ id: 6, name: '매입처', systemCode: 'PURCHASE' }, { id: 7, name: '매출처', systemCode: 'SALES' }];
+
+/** 거래처 도움창이 부르는 API를 기존 응답 흉내에 얹는다. */
+function withCustomerPicker(base: (path: string) => Promise<unknown>) {
+  return async (path: string) => {
+    if (path.startsWith('/api/v1/co/master/customers/picker/classifications')) return { resultList: PICKER_KIND1 };
+    if (path.startsWith('/api/v1/co/master/customers/picker')) return { resultList: [PICKER_SUPPLIER] };
+    if (path.includes('/unit-price')) return { item: null };
+    return base(path);
+  };
+}
+
 describe('PurchaseOrderCreatePage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -254,6 +271,20 @@ describe('PurchaseOrderCreatePage', () => {
       ],
     });
     expect(await screen.findByText(/발주번호: PO-20261113-0001/)).toBeInTheDocument();
+  });
+
+  it('opens the customer picker on 매입처 from the supplier field and applies the chosen supplier', async () => {
+    apiGetMock.mockImplementation(withCustomerPicker(async () => ({ resultList: [] })));
+    renderPage();
+    fireEvent.click(await screen.findByRole('textbox', { name: /구매처/ }));
+    const dialog = await screen.findByRole('dialog', { name: '구매처 선택' });
+    expect(apiGetMock).toHaveBeenCalledWith(
+      '/api/v1/co/master/customers/picker?businessKind1SystemCode=PURCHASE', expect.anything());
+    expect(within(dialog).getByLabelText('통합검색')).toHaveValue('');
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: '분류1' })).toHaveTextContent('매입처'));
+    fireEvent.doubleClick(await within(dialog).findByRole('gridcell', { name: '(주)테스트구매처' }, { timeout: 4000 }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '구매처 선택' })).not.toBeInTheDocument());
+    expect(screen.getByRole('textbox', { name: /구매처/ })).toHaveValue('(주)테스트구매처 (000123)');
   });
 
   it('exempt tax type disables the vat-included switch', async () => {

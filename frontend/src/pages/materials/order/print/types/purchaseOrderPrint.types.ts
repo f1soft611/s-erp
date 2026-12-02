@@ -44,6 +44,8 @@ export type PurchaseOrderPrintData = {
   vendorTelephoneNo: string | null;
   vendorFacsimileNo: string | null;
   vendorCharge: string | null;
+  /** 구매처 이메일. 공유 메일의 기본 수신자로만 쓰며 공유 스냅샷에는 담기지 않는다. */
+  vendorEmailAddress?: string | null;
   ordererName: string | null;
   ordererMobileNo: string | null;
   details: PurchaseOrderPrintDetail[];

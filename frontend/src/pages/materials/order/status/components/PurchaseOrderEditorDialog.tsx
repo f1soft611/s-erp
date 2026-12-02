@@ -117,6 +117,7 @@ export function PurchaseOrderEditorDialog({
         title={isEditMode ? '발주 수정' : isCloseMode ? '입고대기마감' : '발주 상세보기'}
         size="lg"
         bodyMode="fill"
+        disableBodyGutters
         paperHeight="min(900px, 92vh)"
         fullScreenOnMobile
         actions={footerActions}

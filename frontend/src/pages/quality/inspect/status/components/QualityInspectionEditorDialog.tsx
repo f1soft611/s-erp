@@ -98,6 +98,7 @@ export function QualityInspectionEditorDialog({
         title={isEditMode ? '검사 수정' : '검사 상세보기'}
         size="lg"
         bodyMode="fill"
+        disableBodyGutters
         paperHeight="min(900px, 92vh)"
         fullScreenOnMobile
         actions={footerActions}

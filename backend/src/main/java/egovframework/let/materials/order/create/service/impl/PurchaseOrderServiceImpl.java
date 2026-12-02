@@ -43,6 +43,8 @@ import egovframework.let.materials.request.create.domain.model.PurchaseRequestRe
 import egovframework.let.materials.request.create.domain.repository.PurchaseRequestDAO;
 import egovframework.com.cmm.DecimalColumnContract;
 import egovframework.com.cmm.DecimalPolicy;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 
 /**
@@ -74,15 +76,17 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
     private final PurchaseRequestConfirmDAO confirmDAO;
     private final IdSequenceService idSequenceService;
     private final SystemPolicyService systemPolicyService;
+    private final SystemChangeHistoryService changeHistory;
 
     public PurchaseOrderServiceImpl(PurchaseOrderDAO orderDAO, PurchaseRequestDAO requestDAO,
             PurchaseRequestConfirmDAO confirmDAO, IdSequenceService idSequenceService,
-            SystemPolicyService systemPolicyService) {
+            SystemPolicyService systemPolicyService, SystemChangeHistoryService changeHistory) {
         this.orderDAO = orderDAO;
         this.requestDAO = requestDAO;
         this.confirmDAO = confirmDAO;
         this.idSequenceService = idSequenceService;
         this.systemPolicyService = systemPolicyService;
+        this.changeHistory = changeHistory;
     }
 
     @Override
@@ -189,6 +193,7 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
 
         PurchaseOrderVO saved = getOrder(tenantId, purchaseOrderId);
         saved.setOverOrderedLineNos(findOverOrderedLines(tenantId, rows));
+        changeHistory.recordCreate(ChangeDoc.PURCHASE_ORDER, tenantId, userId, purchaseOrderId, orderNo, saved);
         return saved;
     }
 
@@ -340,6 +345,8 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
             throw badRequest("합계금액이 허용 범위를 초과했습니다.");
         }
 
+        PurchaseOrderVO before = getOrder(tenantId, purchaseOrderId);
+
         // 행번호 유일 제약 때문에 삭제를 먼저 하고, 남은 행은 기존 행번호 오름차순으로 다시 매긴다.
         for (PurchaseOrderDetailVO existing : existingById.values()) {
             if (requestedById.containsKey(existing.getPurchaseOrderDetailId())) {
@@ -419,6 +426,8 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
 
         PurchaseOrderVO saved = getOrder(tenantId, purchaseOrderId);
         saved.setOverOrderedLineNos(findOverOrderedLines(tenantId, prepared));
+        changeHistory.recordUpdate(ChangeDoc.PURCHASE_ORDER, tenantId, userId, purchaseOrderId, saved.getOrderNo(),
+                before, saved);
         return saved;
     }
 
@@ -482,6 +491,7 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
                 throw badRequest("입고대기 마감 값은 Y 또는 N이어야 합니다.");
             }
         }
+        PurchaseOrderVO before = getOrder(tenantId, purchaseOrderId);
         for (PurchaseOrderReceiptCloseDetailVO detail : payload.getDetails()) {
             Map<String, Object> values = tenantParams(tenantId);
             values.put("purchaseOrderId", purchaseOrderId);
@@ -490,7 +500,10 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
             values.put("updatedBy", userId);
             orderDAO.updateReceiptClose(values);
         }
-        return getOrder(tenantId, purchaseOrderId);
+        PurchaseOrderVO saved = getOrder(tenantId, purchaseOrderId);
+        changeHistory.recordUpdate(ChangeDoc.PURCHASE_ORDER, tenantId, userId, purchaseOrderId, saved.getOrderNo(),
+                before, saved);
+        return saved;
     }
 
     @Override
@@ -509,6 +522,7 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
             throw arrivalConflict("가입고가 있는 발주는 취소할 수 없습니다.");
         }
 
+        PurchaseOrderVO before = getOrder(tenantId, purchaseOrderId);
         Map<String, Object> cancelParams = tenantParams(tenantId);
         cancelParams.put("purchaseOrderId", purchaseOrderId);
         cancelParams.put("updatedBy", userId);
@@ -519,7 +533,10 @@ public class PurchaseOrderServiceImpl extends EgovAbstractServiceImpl implements
         if (SOURCE_DIRECT.equals(locked.getSourceType())) {
             cancelAutoRequestAndConfirm(tenantId, userId, details);
         }
-        return getOrder(tenantId, purchaseOrderId);
+        PurchaseOrderVO canceled = getOrder(tenantId, purchaseOrderId);
+        changeHistory.recordUpdate(ChangeDoc.PURCHASE_ORDER, tenantId, userId, purchaseOrderId, canceled.getOrderNo(),
+                before, canceled);
+        return canceled;
     }
 
     /** 직접 발주가 자동 생성한 확정(MC)을 취소하고 구매요청(MR)을 삭제 처리한다. */

@@ -199,8 +199,8 @@ export function EmployeeManagePage({
           onDetailSearch={requestSearch}
           detailLoading={management.loading}
         />
-        <PageMessageArea message={management.error} onClose={() => management.setError('')} />
-        <Box sx={{ flex: 1, minHeight: 320, minWidth: 0, p: 1 }}>
+        <PageMessageArea message={management.error} onClose={() => management.setError('')} pageSpacing="outer" />
+        <Box sx={{ flex: 1, minHeight: 320, minWidth: 0, p: 2 }}>
           <EmployeeGrid
             rows={management.rows}
             columns={columns}

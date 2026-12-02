@@ -42,7 +42,9 @@
     "moq": { "type": "number" }
   },
   "co.material": {
-    "materialWeight": { "type": "number" },
+    "materialWeight": { "type": "decimal" },
+    "pkgWeight": { "type": "decimal" },
+    "pkgQty": { "type": "decimal" },
     "safeInvoice": { "type": "number" },
     "expiryedCount": { "type": "number" }
   },

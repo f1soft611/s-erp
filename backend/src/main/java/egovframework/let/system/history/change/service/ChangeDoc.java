@@ -11,7 +11,18 @@ package egovframework.let.system.history.change.service;
  */
 public enum ChangeDoc {
 
-    SALES_ORDER("SALES", "수주", "/sales/order/status");
+    SALES_ORDER("SALES", "수주", "/sales/order/status"),
+    PURCHASE_REQUEST("MATERIALS", "구매요청", "/materials/request/request-status"),
+    PURCHASE_CONFIRM("MATERIALS", "구매요청확정", "/materials/request/request-confirm"),
+    PURCHASE_ORDER("MATERIALS", "발주", "/materials/order/order-status"),
+    PURCHASE_ARRIVAL("MATERIALS", "가입고", "/materials/arrival/arrival-status"),
+    PURCHASE_RECEIPT("MATERIALS", "입고", "/materials/receipt/receipt-status"),
+    PURCHASE_OUTBOUND_REQUEST("MATERIALS", "출고의뢰", "/materials/outbound/outbound-request-status"),
+    PURCHASE_OUTBOUND("MATERIALS", "출고", "/materials/outbound/outbound-request-status"),
+    QUALITY_INSPECTION("QUALITY", "수입검사", "/quality/inspect/inspect-status"),
+    MATERIAL("COMMON", "품목", "/co/master/materials"),
+    ITEM_PURCHASE_PRICE("COMMON", "매입단가", "/co/master/item-purchase-prices"),
+    ITEM_SALES_PRICE("COMMON", "매출단가", "/co/master/item-sales-prices");
 
     private final String moduleCd;
     private final String label;

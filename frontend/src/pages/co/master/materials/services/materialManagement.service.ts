@@ -2,9 +2,9 @@ import { apiGet, apiPost } from '../../../../../shared/services/apiClient';
 import { normalizeClassificationId } from '../../classification/services/classification.service';
 import { GridSaveReconciliationError, resolveSavedGridRows, type F1GridSavedRow } from '../../../../../shared/components/f1-grid';
 import {
-  emptyMaterialPayload, expiryStatuses, materialTextFields,
+  emptyMaterialPayload, expiryStatuses, materialTextFields, materialUseAts,
   type ExpiryStatus, type MaterialBatchPayload, type MaterialFilters,
-  type MaterialOption, type MaterialPayload, type MaterialRow,
+  type MaterialOption, type MaterialPayload, type MaterialRow, type MaterialUseAt,
 } from '../types/materialManagement.types';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -15,6 +15,20 @@ function requireExpiryStatus(value: unknown): ExpiryStatus {
   const status = expiryStatuses.find((candidate) => candidate === value);
   if (!status) throw new Error('소비기한기준은 NONE/DAY/MONTH/YEAR 중 하나여야 합니다.');
   return status;
+}
+
+function requireUseAt(value: unknown): MaterialUseAt {
+  if (value == null || value === '') return 'Y';
+  const useAt = materialUseAts.find((candidate) => candidate === value);
+  if (!useAt) throw new Error('사용 여부는 Y 또는 N이어야 합니다.');
+  return useAt;
+}
+
+function optionalPositiveId(value: unknown, label: string): number | null {
+  if (value == null || value === '') return null;
+  const id = Number(value);
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error(`${label} ID를 확인해 주세요.`);
+  return id;
 }
 
 function numeric(value: unknown, label: string, integer = false): number | null {
@@ -42,8 +56,19 @@ export function toMaterialPayload(row: MaterialPayload, isNew: boolean): Materia
   if (!payload.materialName) throw new Error('품목명은 필수입니다.');
   if (!payload.materialTypeCode) throw new Error('품목계정코드는 필수입니다.');
   if (!isNew && !payload.materialCode) throw new Error('수정 시 품목코드를 입력해 주세요.');
-  payload.materialWeight = numeric(row.materialWeight, '중량', true);
+  payload.materialWeight = numeric(row.materialWeight, '단위중량');
+  payload.pkgWeight = numeric(row.pkgWeight, 'PKG중량');
+  payload.pkgQty = numeric(row.pkgQty, 'PKG수량');
+  for (const [label, value] of [['단위중량', payload.materialWeight], ['PKG중량', payload.pkgWeight], ['PKG수량', payload.pkgQty]] as const) {
+    if (value !== null && value < 0) throw new Error(`${label}은 0 이상이어야 합니다.`);
+  }
+  if ((payload.pkgWeight === null) !== (payload.pkgQty === null)) throw new Error('PKG중량과 PKG수량은 함께 입력해 주세요.');
+  if (payload.pkgWeight !== null && !(payload.materialWeight !== null && payload.materialWeight > 0)) {
+    throw new Error('PKG중량·PKG수량은 단위중량을 먼저 입력해야 합니다.');
+  }
   payload.itemClsId = normalizeClassificationId(row.itemClsId);
+  payload.parentMaterialId = optionalPositiveId(row.parentMaterialId, '상위 품목');
+  payload.useAt = requireUseAt(row.useAt);
   payload.safeInvoice = numeric(row.safeInvoice, '안전재고');
   payload.expiryedStatus = requireExpiryStatus(row.expiryedStatus);
   payload.expiryedCount = numeric(row.expiryedCount, '소비기한 숫자', true);
@@ -75,12 +100,25 @@ export function normalizeMaterialRow(source: Record<string, unknown>): MaterialR
     if (value != null && typeof value !== 'string') throw new Error(`품목 ${field} 응답을 확인할 수 없습니다.`);
     row[field] = value ?? '';
   }
-  row.materialWeight = numeric(source.materialWeight, '중량', true);
+  row.materialWeight = numeric(source.materialWeight, '단위중량');
+  row.pkgWeight = numeric(source.pkgWeight, 'PKG중량');
+  row.pkgQty = numeric(source.pkgQty, 'PKG수량');
   row.itemClsId = normalizeClassificationId(source.itemClsId);
   if (source.itemClsPath != null && typeof source.itemClsPath !== 'string') {
     throw new Error('품목분류 경로 응답을 확인할 수 없습니다.');
   }
   row.itemClsPath = source.itemClsPath ?? '';
+  row.parentMaterialId = optionalPositiveId(source.parentMaterialId, '상위 품목');
+  row.useAt = requireUseAt(source.useAt);
+  for (const field of ['parentMaterialCode', 'parentMaterialName'] as const) {
+    const value = source[field];
+    if (value != null && typeof value !== 'string') throw new Error(`품목 ${field} 응답을 확인할 수 없습니다.`);
+    row[field] = value ?? '';
+  }
+  row.customerName = typeof source.customerName === 'string' ? source.customerName : '';
+  row.materialModelName = typeof source.materialModelName === 'string' ? source.materialModelName : '';
+  row.childCount = numeric(source.childCount, '하위 품목 수', true) ?? 0;
+  row.contextOnly = source.contextOnly === true;
   row.safeInvoice = numeric(source.safeInvoice, '안전재고');
   row.expiryedCount = numeric(source.expiryedCount, '소비기한계산숫자', true);
   row.expiryedStatus = requireExpiryStatus(source.expiryedStatus);

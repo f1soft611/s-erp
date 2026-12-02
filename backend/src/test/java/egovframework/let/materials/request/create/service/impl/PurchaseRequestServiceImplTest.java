@@ -32,6 +32,7 @@ import egovframework.let.materials.request.create.domain.model.PurchaseRequestRe
 import egovframework.let.materials.request.create.domain.model.PurchaseRequestSaveRequestVO;
 import egovframework.let.materials.request.create.domain.model.PurchaseRequestVO;
 import egovframework.let.materials.request.create.domain.repository.PurchaseRequestDAO;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 class PurchaseRequestServiceImplTest {
 
@@ -44,12 +45,16 @@ class PurchaseRequestServiceImplTest {
     @Mock
     private IdSequenceService idSequenceService;
 
+    @Mock
+    private SystemChangeHistoryService changeHistory;
+
     private PurchaseRequestServiceImpl service;
 
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new PurchaseRequestServiceImpl(dao, idSequenceService, DecimalPolicyTestSupport.policyService());
+        service = new PurchaseRequestServiceImpl(dao, idSequenceService, DecimalPolicyTestSupport.policyService(),
+                changeHistory);
         PurchaseRequestRequesterVO requester = new PurchaseRequestRequesterVO();
         requester.setUserId(7L);
         requester.setDepartmentId(3L);
@@ -225,7 +230,8 @@ class PurchaseRequestServiceImplTest {
 
     @Test
     void acceptsFractionalQuantityWhenPolicyAllowsTwoPlaces() throws Exception {
-        service = new PurchaseRequestServiceImpl(dao, idSequenceService, DecimalPolicyTestSupport.policyService(2, 2, 2));
+        service = new PurchaseRequestServiceImpl(dao, idSequenceService, DecimalPolicyTestSupport.policyService(2, 2, 2),
+                changeHistory);
         PurchaseRequestSaveRequestVO payload = validPayload();
         payload.getDetails().get(0).setRequestQty(new BigDecimal("1.25"));
 

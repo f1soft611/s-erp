@@ -11,14 +11,17 @@ const materialColumn = (field: string) => createMaterialColumns(true).find((colu
 it('uses the contract types for the item price and material quantity, price and weight columns', () => {
   expect(priceColumn('unitPrice')).toMatchObject({ type: 'decimal', decimal: {} });
   expect(priceColumn('foreignUnitPrice')).toMatchObject({ type: 'decimal', decimal: {} });
-  expect(materialColumn('materialWeight')).toMatchObject({ type: 'number', decimal: {} });
+  expect(materialColumn('materialWeight')).toMatchObject({ type: 'decimal', decimal: {} });
+  expect(materialColumn('pkgWeight')).toMatchObject({ type: 'decimal', decimal: {} });
+  expect(materialColumn('pkgQty')).toMatchObject({ type: 'decimal', decimal: {} });
   expect(materialColumn('safeInvoice')).toMatchObject({ type: 'number', decimal: {} });
   expect(materialColumn('expiryedCount')).toMatchObject({ type: 'number', decimal: {} });
 });
 
 it('does not set decimal places on the columns directly so the policy decides', () => {
   for (const column of [priceColumn('unitPrice'), priceColumn('foreignUnitPrice'),
-    materialColumn('materialWeight'), materialColumn('safeInvoice'), materialColumn('expiryedCount')]) {
+    materialColumn('materialWeight'), materialColumn('pkgWeight'), materialColumn('pkgQty'),
+    materialColumn('safeInvoice'), materialColumn('expiryedCount')]) {
     expect(column?.decimalPlaces).toBeUndefined();
     expect(column?.rounding).toBeUndefined();
     expect(column?.trailingZeros).toBeUndefined();

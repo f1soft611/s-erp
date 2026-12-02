@@ -129,6 +129,7 @@ export function PurchaseOutboundEditorDialog({
         title={title}
         size="lg"
         bodyMode="fill"
+        disableBodyGutters
         paperHeight="min(900px, 92vh)"
         fullScreenOnMobile
         actions={footerActions}
