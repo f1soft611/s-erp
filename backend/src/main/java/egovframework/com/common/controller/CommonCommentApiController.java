@@ -26,6 +26,8 @@ import egovframework.com.cmm.util.ResultVoHelper;
 import egovframework.com.common.domain.model.CommonCommentVO;
 import egovframework.com.common.domain.model.CommonCommentPageVO;
 import egovframework.com.common.domain.model.CommonCommentSearchVO;
+import egovframework.com.common.service.CommentOwnerAccessService;
+import egovframework.com.common.service.CommentOwnerRef;
 import egovframework.com.common.service.CommonCommentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -38,10 +40,13 @@ public class CommonCommentApiController {
 
     private final ResultVoHelper resultVoHelper;
     private final CommonCommentService commonCommentService;
+    private final CommentOwnerAccessService commentOwnerAccessService;
 
-    public CommonCommentApiController(ResultVoHelper resultVoHelper, CommonCommentService commonCommentService) {
+    public CommonCommentApiController(ResultVoHelper resultVoHelper, CommonCommentService commonCommentService,
+            CommentOwnerAccessService commentOwnerAccessService) {
         this.resultVoHelper = resultVoHelper;
         this.commonCommentService = commonCommentService;
+        this.commentOwnerAccessService = commentOwnerAccessService;
     }
 
     @Operation(summary = "공통 댓글 목록 조회", security = @SecurityRequirement(name = "Authorization"))
@@ -56,14 +61,16 @@ public class CommonCommentApiController {
         if (search.getOwnerType() == null || search.getOwnerId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "댓글 대상 정보가 올바르지 않습니다.");
         }
-        requireNonApprovalOwnerType(search.getOwnerType());
+        commentOwnerAccessService.requireAccess(user, search.getOwnerType(), search.getOwnerId());
         search.setTenantId(user.getTenantId());
-        search.setPageUnit(pageUnit != null ? pageUnit : limit);
+        // 요청한 건수를 그대로 서비스에 전달한다. search.getRecordCountPerPage()는 기본값(10)이라 limit을 무시한다.
+        int effectiveLimit = pageUnit != null ? pageUnit : limit;
+        search.setPageUnit(effectiveLimit);
         search.setBeforeCommentId(beforeCommentId);
         HashMap<String, Object> resultMap = new HashMap<>();
         CommonCommentPageVO commentPage = commonCommentService.listComments(
             user.getTenantId(), search.getOwnerType(), search.getOwnerId(),
-            search.getRecordCountPerPage(), beforeCommentId);
+            effectiveLimit, beforeCommentId);
         List<CommonCommentVO> comments = commentPage.getComments();
         resultMap.put("resultList", comments);
         resultMap.put("comments", comments);
@@ -82,14 +89,34 @@ public class CommonCommentApiController {
         if (request == null || !StringUtils.hasText(request.getOwnerType()) || request.getOwnerId() == null || !StringUtils.hasText(request.getContent())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "댓글 정보가 올바르지 않습니다.");
         }
-        requireNonApprovalOwnerType(request.getOwnerType());
+        commentOwnerAccessService.requireAccess(user, request.getOwnerType(), request.getOwnerId());
+        // 멘션 대상은 저장 전에 검증해 잘못된 요청이 댓글을 남기지 않게 한다.
+        List<Long> mentionRecipients = commonCommentService.resolveMentionRecipients(user.getTenantId(), user.getId(),
+                request.getOwnerType(), request.getMentionedUserIds(), request.isMentionAll());
 
         CommonCommentVO created = commonCommentService.createComment(user.getTenantId(), request.getOwnerType(), request.getOwnerId(),
                 request.getContent(), user.getId(), user.getName(), request.getParentCommentId());
+        // 알림은 댓글 저장(트랜잭션 종료) 이후에 만들고, 실패해도 댓글은 유지한다.
+        if (!mentionRecipients.isEmpty()) {
+            commonCommentService.notifyMentions(user.getTenantId(), created.getCommentId(), request.getContent(), mentionRecipients);
+        }
         HashMap<String, Object> resultMap = new HashMap<>();
         resultMap.put("item", created);
         resultMap.put("message", "댓글이 등록되었습니다.");
         return ResponseEntity.status(HttpStatus.CREATED).body(resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS));
+    }
+
+    @Operation(summary = "공통 댓글 멘션 후보 조회", security = @SecurityRequirement(name = "Authorization"))
+    @GetMapping("/common/comments/mention-users")
+    public ResultVO listMentionUsers(
+            @RequestParam String ownerType,
+            @RequestParam Long ownerId,
+            @AuthenticationPrincipal LoginVO user) throws Exception {
+        requireAuthenticated(user);
+        commentOwnerAccessService.requireAccess(user, ownerType, ownerId);
+        HashMap<String, Object> resultMap = new HashMap<>();
+        resultMap.put("resultList", commonCommentService.listMentionUsers(user.getTenantId(), user.getId(), ownerType));
+        return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
     }
 
     @Operation(summary = "공통 댓글 수정", security = @SecurityRequirement(name = "Authorization"))
@@ -102,6 +129,7 @@ public class CommonCommentApiController {
         if (commentId == null || request == null || !StringUtils.hasText(request.getContent())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "댓글 수정 정보가 올바르지 않습니다.");
         }
+        requireMutableComment(user, commentId);
 
         CommonCommentVO updated = commonCommentService.updateComment(user.getTenantId(), commentId, request.getContent(), user.getId(), user.getName());
         HashMap<String, Object> resultMap = new HashMap<>();
@@ -116,6 +144,7 @@ public class CommonCommentApiController {
             @PathVariable Long commentId,
             @AuthenticationPrincipal LoginVO user) throws Exception {
         requireAuthenticated(user);
+        requireMutableComment(user, commentId);
         commonCommentService.deleteComment(user.getTenantId(), commentId, user.getId(), user.getName());
         HashMap<String, Object> resultMap = new HashMap<>();
         resultMap.put("message", "댓글이 삭제되었습니다.");
@@ -128,11 +157,12 @@ public class CommonCommentApiController {
         }
     }
 
-    private void requireNonApprovalOwnerType(String ownerType) {
-        String normalized = ownerType.trim().toUpperCase();
-        if ("APPROVAL".equals(normalized) || "APPROVAL_COMMENT".equals(normalized)
-                || "WORKSPACE".equals(normalized) || "WORKSPACE_COMMENT".equals(normalized)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "전용 권한 확인 경로가 필요한 댓글입니다.");
+    /** 수정·삭제 대상 댓글의 소유 대상을 확인해 접근 권한을 검사하고, 시스템 댓글은 거부한다. */
+    private void requireMutableComment(LoginVO user, Long commentId) throws Exception {
+        CommentOwnerRef owner = commentOwnerAccessService.resolveCommentOwner(user.getTenantId(), commentId);
+        commentOwnerAccessService.requireAccess(user, owner.getOwnerType(), owner.getOwnerId());
+        if ("SYSTEM".equalsIgnoreCase(owner.getCommentType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "시스템 댓글은 수정하거나 삭제할 수 없습니다.");
         }
     }
 
@@ -141,6 +171,8 @@ public class CommonCommentApiController {
         private Long ownerId;
         private String content;
         private Long parentCommentId;
+        private List<Long> mentionedUserIds;
+        private boolean mentionAll;
 
         public String getOwnerType() { return ownerType; }
         public void setOwnerType(String ownerType) { this.ownerType = ownerType; }
@@ -150,6 +182,10 @@ public class CommonCommentApiController {
         public void setContent(String content) { this.content = content; }
         public Long getParentCommentId() { return parentCommentId; }
         public void setParentCommentId(Long parentCommentId) { this.parentCommentId = parentCommentId; }
+        public List<Long> getMentionedUserIds() { return mentionedUserIds; }
+        public void setMentionedUserIds(List<Long> mentionedUserIds) { this.mentionedUserIds = mentionedUserIds; }
+        public boolean isMentionAll() { return mentionAll; }
+        public void setMentionAll(boolean mentionAll) { this.mentionAll = mentionAll; }
     }
 
     public static class CommonCommentUpdateRequest {

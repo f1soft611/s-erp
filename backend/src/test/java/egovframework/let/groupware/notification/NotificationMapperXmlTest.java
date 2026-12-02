@@ -29,9 +29,9 @@ class NotificationMapperXmlTest {
         String query = selectBlock(readMapper(), "selectNotifications").replaceAll("\\s+", " ");
         assertTrue(query.contains("n.source_type = 'WORKSPACE_COMMENT'"));
         assertTrue(query.contains("wc.owner_type = 'WORKSPACE'"));
-        assertTrue(query.contains("COALESCE(c.owner_id, wp.room_id) AS targetId"));
+        assertTrue(query.contains("COALESCE(c.owner_id, wp.room_id, sc.owner_id) AS targetId"));
         String owned = selectBlock(readMapper(), "selectOwnedNotification").replaceAll("\\s+", " ");
-        assertTrue(owned.contains("COALESCE(c.owner_id, wp.room_id) AS targetId"));
+        assertTrue(owned.contains("COALESCE(c.owner_id, wp.room_id, sc.owner_id) AS targetId"));
     }
     @Test
     void ownedNotificationResolvesApprovalWorkflowSourceToItsDocument() throws Exception {
@@ -40,7 +40,7 @@ class NotificationMapperXmlTest {
         assertTrue(query.contains("n.source_type IN ('APPROVAL_COMMENT', 'APPROVAL_STATUS_EVENT')"));
         assertTrue(query.contains("c.comment_id = n.source_id"));
         assertTrue(query.contains("c.owner_type = 'APPROVAL'"));
-        assertTrue(query.contains("c.owner_id, wp.room_id) AS targetId"));
+        assertTrue(query.contains("c.owner_id, wp.room_id, sc.owner_id) AS targetId"));
     }
 
     @Test

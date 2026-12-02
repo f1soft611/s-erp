@@ -17,7 +17,8 @@
                n.event_type AS eventType,
                n.source_type AS sourceType,
                n.source_id AS sourceId,
-               COALESCE(c.owner_id, wp.room_id) AS targetId,
+               COALESCE(c.owner_id, wp.room_id, sc.owner_id) AS targetId,
+               sc.owner_type AS targetType,
                n.title,
                n.summary,
                n.created_at AS createdAt,
@@ -36,6 +37,11 @@
         LEFT JOIN public.tb_groupware_workspace_post wp
           ON wp.tenant_id = wc.tenant_id
          AND wp.post_id = wc.owner_id
+        LEFT JOIN public.tb_common_comment sc
+          ON n.source_type = 'SALES_COMMENT'
+         AND sc.tenant_id = n.tenant_id
+         AND sc.comment_id = n.source_id
+         AND sc.owner_type IN ('SALES_QUOTATION', 'SALES_ORDER', 'SALES_DELIVERY_PLAN', 'SALES_DELIVERY', 'SALES_STATEMENT')
         WHERE n.tenant_id = #{tenantId}
           AND n.recipient_user_id = #{userId}
           AND n.archived_at IS NULL
@@ -58,7 +64,8 @@
                n.event_type AS eventType,
                n.source_type AS sourceType,
                n.source_id AS sourceId,
-               COALESCE(c.owner_id, wp.room_id) AS targetId,
+               COALESCE(c.owner_id, wp.room_id, sc.owner_id) AS targetId,
+               sc.owner_type AS targetType,
                n.title,
                n.summary,
                n.created_at AS createdAt,
@@ -77,6 +84,11 @@
         LEFT JOIN public.tb_groupware_workspace_post wp
           ON wp.tenant_id = wc.tenant_id
          AND wp.post_id = wc.owner_id
+        LEFT JOIN public.tb_common_comment sc
+          ON n.source_type = 'SALES_COMMENT'
+         AND sc.tenant_id = n.tenant_id
+         AND sc.comment_id = n.source_id
+         AND sc.owner_type IN ('SALES_QUOTATION', 'SALES_ORDER', 'SALES_DELIVERY_PLAN', 'SALES_DELIVERY', 'SALES_STATEMENT')
         WHERE n.tenant_id = #{tenantId}
           AND n.recipient_user_id = #{userId}
           AND n.notification_id = #{notificationId}

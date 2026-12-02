@@ -12,6 +12,8 @@ public class NotificationVO {
     private String sourceType;
     private Long sourceId;
     private Long targetId;
+    @Schema(description = "이동 대상 유형(영업 문서 댓글 알림의 ownerType, 그 외 null)", nullable = true)
+    private String targetType;
     private String title;
     private String summary;
     private LocalDateTime createdAt;
@@ -27,6 +29,8 @@ public class NotificationVO {
     public void setSourceId(Long sourceId) { this.sourceId = sourceId; }
     public Long getTargetId() { return targetId; }
     public void setTargetId(Long targetId) { this.targetId = targetId; }
+    public String getTargetType() { return targetType; }
+    public void setTargetType(String targetType) { this.targetType = targetType; }
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
     public String getSummary() { return summary; }

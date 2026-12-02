@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="CommentOwnerDAO">
+
+    <!-- ownerType별 고정 SELECT 5개. 동적 테이블명을 쓰지 않는다. -->
+    <select id="selectOwnerExists" parameterType="map" resultType="int">
+        <choose>
+            <when test="ownerType == 'SALES_QUOTATION'">
+                SELECT 1 FROM tb_sales_quotation_hd
+                WHERE tenant_id = #{tenantId} AND quotation_id = #{ownerId}
+                LIMIT 1
+            </when>
+            <when test="ownerType == 'SALES_ORDER'">
+                SELECT 1 FROM tb_sales_order_hd
+                WHERE tenant_id = #{tenantId} AND sales_order_id = #{ownerId}
+                LIMIT 1
+            </when>
+            <when test="ownerType == 'SALES_DELIVERY_PLAN'">
+                SELECT 1 FROM tb_sales_delivery_plan_hd
+                WHERE tenant_id = #{tenantId} AND sales_delivery_plan_id = #{ownerId}
+                LIMIT 1
+            </when>
+            <when test="ownerType == 'SALES_DELIVERY'">
+                SELECT 1 FROM tb_sales_delivery_hd
+                WHERE tenant_id = #{tenantId} AND sales_delivery_id = #{ownerId}
+                LIMIT 1
+            </when>
+            <when test="ownerType == 'SALES_STATEMENT'">
+                SELECT 1 FROM tb_sales_statement_hd
+                WHERE tenant_id = #{tenantId} AND sales_statement_id = #{ownerId}
+                LIMIT 1
+            </when>
+            <otherwise>
+                SELECT 1 WHERE FALSE
+            </otherwise>
+        </choose>
+    </select>
+</mapper>

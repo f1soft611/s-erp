@@ -8,6 +8,7 @@ import java.util.concurrent.Callable;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -50,8 +51,17 @@ public class SystemChangeHistoryServiceImpl implements SystemChangeHistoryServic
     private final TransactionTemplate nestedTransaction;
     private final ChangeSnapshotSerializer serializer = new ChangeSnapshotSerializer();
 
+    private final SystemCommentWriter commentWriter;
+
     public SystemChangeHistoryServiceImpl(SystemChangeHistoryDAO dao, PlatformTransactionManager transactionManager) {
+        this(dao, transactionManager, null);
+    }
+
+    @Autowired
+    public SystemChangeHistoryServiceImpl(SystemChangeHistoryDAO dao, PlatformTransactionManager transactionManager,
+            SystemCommentWriter commentWriter) {
         this.dao = dao;
+        this.commentWriter = commentWriter;
         this.nestedTransaction = new TransactionTemplate(transactionManager);
         this.nestedTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
     }
@@ -132,9 +142,35 @@ public class SystemChangeHistoryServiceImpl implements SystemChangeHistoryServic
             vo.setAfterSnapshot(afterJson);
             vo.setChangedBy(truncate(userId, CHANGED_BY_LENGTH));
             insertInSavepoint(vo);
+            writeSystemComment(doc, tenantId, userId, docId, docNo, action);
         } catch (Exception e) {
             // 스냅샷 내용과 DB 메시지(행 상세 포함)는 로그에 남기지 않고 예외 종류만 남긴다.
             LOGGER.error("업무 변경 이력 기록 실패: doc={}, docId={}, action={}, cause={}", doc, docId, action,
+                    e.getClass().getSimpleName());
+        }
+    }
+
+    /** 이력 insert 와 별도의 savepoint 로 SYSTEM 댓글을 남긴다. 실패해도 이력 행과 업무 저장은 유지된다. */
+    private void writeSystemComment(final ChangeDoc doc, final Long tenantId, final String userId, final Long docId,
+            final String docNo, final String action) {
+        if (commentWriter == null || !commentWriter.supports(doc)) {
+            return;
+        }
+        try {
+            nestedTransaction.execute(new TransactionCallbackWithoutResult() {
+                @Override
+                protected void doInTransactionWithoutResult(TransactionStatus status) {
+                    try {
+                        commentWriter.record(doc, tenantId, userId, docId, docNo, action);
+                    } catch (RuntimeException e) {
+                        throw e;
+                    } catch (Exception e) {
+                        throw new IllegalStateException(e);
+                    }
+                }
+            });
+        } catch (Exception e) {
+            LOGGER.error("업무 변경 시스템 댓글 기록 실패: doc={}, docId={}, action={}, cause={}", doc, docId, action,
                     e.getClass().getSimpleName());
         }
     }

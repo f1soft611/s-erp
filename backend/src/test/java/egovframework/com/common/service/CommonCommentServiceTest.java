@@ -35,7 +35,8 @@ class CommonCommentServiceTest {
 
     @Test
     void commonCommentApiRejectsApprovalOwnerForListAndCreate() {
-        CommonCommentApiController controller = new CommonCommentApiController(null, null);
+        CommonCommentApiController controller = new CommonCommentApiController(null, null,
+            new egovframework.com.common.service.impl.CommentOwnerAccessServiceImpl(null, null, null));
         LoginVO user = new LoginVO();
         user.setTenantId(1L);
         user.setId("login-code");
@@ -312,6 +313,11 @@ class CommonCommentServiceTest {
                 assertThat(params.get("limit")).isEqualTo(4);
                 return Arrays.asList(comment(20L), comment(19L), comment(18L), comment(17L));
             }
+
+            @Override
+            public Long countCommonComments(Map<String, Object> params) {
+                return 0L;
+            }
         };
 
         CommonCommentPageVO page = new CommonCommentServiceImpl(stubDao)
@@ -321,6 +327,30 @@ class CommonCommentServiceTest {
             .containsExactly(18L, 19L, 20L);
         assertThat(page.isHasPrevious()).isTrue();
         assertThat(page.getNextBeforeCommentId()).isEqualTo(18L);
+    }
+
+    @Test
+    void listCommentsPageReturnsTotalRootCountAndHasPreviousWhenRootsExceedLimit() throws Exception {
+        CommonCommentDAO stubDao = new CommonCommentDAO() {
+            @Override
+            public List<CommonCommentVO> selectCommonCommentPage(Map<String, Object> params) {
+                return Arrays.asList(comment(40L), comment(30L), comment(20L), comment(10L));
+            }
+
+            @Override
+            public Long countCommonComments(Map<String, Object> params) {
+                assertThat(params.get("ownerType")).isEqualTo("SALES_ORDER");
+                assertThat(params.get("ownerId")).isEqualTo(77L);
+                return 10L;
+            }
+        };
+
+        CommonCommentPageVO page = new CommonCommentServiceImpl(stubDao)
+            .listComments(1L, "sales_order", 77L, 3, null);
+
+        assertThat(page.getComments()).hasSize(3);
+        assertThat(page.isHasPrevious()).isTrue();
+        assertThat(page.getResultCnt()).isEqualTo(10L);
     }
 
     @Test
@@ -365,6 +395,11 @@ class CommonCommentServiceTest {
                     comment(9L, null)
                 );
             }
+
+            @Override
+            public Long countCommonComments(Map<String, Object> params) {
+                return 0L;
+            }
         };
 
         CommonCommentPageVO page = new CommonCommentServiceImpl(stubDao)
@@ -389,6 +424,11 @@ class CommonCommentServiceTest {
             public List<CommonCommentVO> selectCommonCommentPage(Map<String, Object> params) {
                 return Arrays.asList(deletedParent, reply);
             }
+
+            @Override
+            public Long countCommonComments(Map<String, Object> params) {
+                return 0L;
+            }
         };
 
         CommonCommentPageVO page = new CommonCommentServiceImpl(stubDao)
@@ -399,6 +439,75 @@ class CommonCommentServiceTest {
         assertThat(page.getComments().get(0).getContent()).isEqualTo("[삭제된 댓글입니다.]");
         assertThat(page.getComments().get(0).getWriterName()).isEqualTo("삭제된 댓글");
         assertThat(page.getComments().get(1).getParentCommentId()).isEqualTo(10L);
+    }
+
+    @Test
+    void listCommentsPageFillsAttachmentsInOneBatchForSalesOwner() throws Exception {
+        CommonCommentVO system = comment(12L, null);
+        system.setCommentType("SYSTEM");
+        CommonCommentVO deleted = comment(13L, null);
+        deleted.setDeletedYn("Y");
+        CommonCommentDAO stubDao = new CommonCommentDAO() {
+            @Override
+            public List<CommonCommentVO> selectCommonCommentPage(Map<String, Object> params) {
+                return Arrays.asList(comment(10L, null), comment(11L, 10L), system, deleted);
+            }
+
+            @Override
+            public Long countCommonComments(Map<String, Object> params) {
+                return 0L;
+            }
+        };
+        egovframework.com.common.domain.model.CommonFileVO file = new egovframework.com.common.domain.model.CommonFileVO();
+        file.setFileId(500L);
+        file.setOwnerId(11L);
+        int[] calls = new int[1];
+        List<Long>[] requested = new List[1];
+        CommonFileService fileService = org.mockito.Mockito.mock(CommonFileService.class);
+        org.mockito.Mockito.when(fileService.listFilesByOwnerIds(
+            org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.eq("SALES_ORDER_COMMENT"),
+            org.mockito.ArgumentMatchers.anyList()))
+            .thenAnswer(invocation -> {
+                calls[0]++;
+                requested[0] = invocation.getArgument(2);
+                Map<Long, List<egovframework.com.common.domain.model.CommonFileVO>> grouped = new HashMap<>();
+                grouped.put(11L, Arrays.asList(file));
+                return grouped;
+            });
+
+        CommonCommentPageVO page = new CommonCommentServiceImpl(stubDao, null, fileService)
+            .listComments(1L, "sales_order", 77L, 10, null);
+
+        assertThat(calls[0]).isEqualTo(1);
+        assertThat(requested[0]).containsExactlyInAnyOrder(10L, 11L);
+        CommonCommentVO reply = byId(page, 11L);
+        assertThat(reply.getAttachments()).hasSize(1);
+        assertThat(reply.getAttachments().get(0).getFileId()).isEqualTo(500L);
+        assertThat(byId(page, 10L).getAttachments()).isEmpty();
+        assertThat(byId(page, 12L).getAttachments()).isEmpty();
+        assertThat(byId(page, 13L).getAttachments()).isEmpty();
+    }
+
+    @Test
+    void listCommentsPageDoesNotFillAttachmentsForNoticeOwner() throws Exception {
+        CommonCommentDAO stubDao = new CommonCommentDAO() {
+            @Override
+            public List<CommonCommentVO> selectCommonCommentPage(Map<String, Object> params) {
+                return Arrays.asList(comment(10L, null));
+            }
+
+            @Override
+            public Long countCommonComments(Map<String, Object> params) {
+                return 0L;
+            }
+        };
+        CommonFileService fileService = org.mockito.Mockito.mock(CommonFileService.class);
+
+        CommonCommentPageVO page = new CommonCommentServiceImpl(stubDao, null, fileService)
+            .listComments(1L, "NOTICE", 10L, 3, null);
+
+        org.mockito.Mockito.verifyNoInteractions(fileService);
+        assertThat(page.getComments().get(0).getAttachments()).isEmpty();
     }
 
     @Test
@@ -524,6 +633,15 @@ class CommonCommentServiceTest {
         assertThat(mapperXml).contains("<result property=\"commentType\" column=\"comment_type\"/>");
         assertThat(mapperXml).contains("<result property=\"eventType\" column=\"event_type\"/>");
         assertThat(mapperXml).contains("<select id=\"insertSystemComment\"");
+    }
+
+    private static CommonCommentVO byId(CommonCommentPageVO page, Long id) {
+        for (CommonCommentVO c : page.getComments()) {
+            if (id.equals(c.getCommentId())) {
+                return c;
+            }
+        }
+        throw new AssertionError("missing comment " + id);
     }
 
     private static CommonCommentVO comment(Long commentId) {
