@@ -4,6 +4,7 @@ import {
   type F1GridChanges,
   type F1GridColumn,
   type F1GridRef,
+  type F1GridRowId,
   type F1GridValidationError,
 } from '../../../../shared/components/f1-grid';
 import { createEmployeeRow } from '../data/employeeGridData';
@@ -20,13 +21,14 @@ export type EmployeeGridProps = {
   gridKey: number;
   gridRef: RefObject<F1GridRef<EmployeeRow> | null>;
   onChangesChange: (changes: F1GridChanges<EmployeeRow>) => void;
+  onSelectionChange?: (rowIds: F1GridRowId[]) => void;
   onValidationErrors: (errors: F1GridValidationError[]) => void;
 };
 
 /** 사원 목록. 창고·품목처럼 공통 행 폼(연필 "정보 수정" 열)으로 등록·수정하고 화면의 저장 버튼으로 일괄 저장한다. */
 export function EmployeeGrid({
   rows, columns, highlightKeyword, canCreate, canUpdate, canExportExcel, loading, gridKey, gridRef,
-  onChangesChange, onValidationErrors,
+  onChangesChange, onSelectionChange, onValidationErrors,
 }: EmployeeGridProps) {
   const rowFormPlugin = useMemo(() => {
     if (!canCreate && !canUpdate) return { enabled: false };
@@ -49,6 +51,7 @@ export function EmployeeGrid({
       rowFormPlugin={rowFormPlugin}
       createRow={createEmployeeRow}
       onChangesChange={onChangesChange}
+      onSelectionChange={onSelectionChange}
       onValidationErrors={onValidationErrors}
       loading={loading}
       height="100%"

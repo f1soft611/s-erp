@@ -22,7 +22,8 @@ public enum ChangeDoc {
     QUALITY_INSPECTION("QUALITY", "수입검사", "/quality/inspect/inspect-status"),
     MATERIAL("COMMON", "품목", "/co/master/materials"),
     ITEM_PURCHASE_PRICE("COMMON", "매입단가", "/co/master/item-purchase-prices"),
-    ITEM_SALES_PRICE("COMMON", "매출단가", "/co/master/item-sales-prices");
+    ITEM_SALES_PRICE("COMMON", "매출단가", "/co/master/item-sales-prices"),
+    EMPLOYEE("HR", "사원", "/hr/info/employee-manage");
 
     private final String moduleCd;
     private final String label;

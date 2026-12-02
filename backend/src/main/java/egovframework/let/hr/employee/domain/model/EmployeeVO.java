@@ -2,6 +2,7 @@ package egovframework.let.hr.employee.domain.model;
 
 import java.io.Serializable;
 
+import egovframework.let.system.history.change.service.HistoryIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -45,6 +46,7 @@ public class EmployeeVO implements Serializable {
     private String contractFromDt;
     private String contractToDt;
     @Schema(description = "주민등록번호 마스킹 표시값(900101-1******)")
+    @HistoryIgnore
     private String residentNoMasked;
     private String mobileNo;
     private String homePhoneNo;
@@ -54,14 +56,20 @@ public class EmployeeVO implements Serializable {
     private String addressDetail;
     @Schema(description = "실사용자(시스템 사용) 여부 Y/N")
     private String realUserAt;
+    @HistoryIgnore
     private Long loginId;
+    @HistoryIgnore
     private String loginCode;
     @Schema(description = "연결된 로그인 계정의 사용 여부 Y/N")
+    @HistoryIgnore
     private String loginUseAt;
     @Schema(description = "사원 사진(데이터 URL)")
+    @HistoryIgnore
     private String photoImage;
     @Schema(description = "재직상태 ACTIVE(재직)/LEAVE(휴직)/RETIRED(퇴직), 날짜로 계산")
+    @HistoryIgnore
     private String employmentStatus;
     @Schema(description = "사용 중인 부서의 부서장 여부 Y/N")
+    @HistoryIgnore
     private String departmentManagerYn;
 }

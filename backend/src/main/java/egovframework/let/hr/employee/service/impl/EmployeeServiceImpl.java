@@ -27,6 +27,8 @@ import egovframework.let.hr.employee.domain.model.EmployeeVO;
 import egovframework.let.hr.employee.domain.repository.EmployeeDAO;
 import egovframework.let.hr.order.service.HrOrderHistoryRecorder;
 import egovframework.let.hr.employee.service.EmployeeService;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.utl.sim.service.EgovFileScrty;
 
 @Service("employeeService")
@@ -48,16 +50,19 @@ public class EmployeeServiceImpl extends EgovAbstractServiceImpl implements Empl
     private final IdSequenceService idSequenceService;
     private final ResidentNumberCipher residentNumberCipher;
     private final HrOrderHistoryRecorder historyRecorder;
+    private final SystemChangeHistoryService changeHistory;
 
     public EmployeeServiceImpl(
             EmployeeDAO employeeDAO,
             IdSequenceService idSequenceService,
             ResidentNumberCipher residentNumberCipher,
-            HrOrderHistoryRecorder historyRecorder) {
+            HrOrderHistoryRecorder historyRecorder,
+            SystemChangeHistoryService changeHistory) {
         this.employeeDAO = employeeDAO;
         this.idSequenceService = idSequenceService;
         this.residentNumberCipher = residentNumberCipher;
         this.historyRecorder = historyRecorder;
+        this.changeHistory = changeHistory;
     }
 
     // ---- 조회 ----
@@ -172,6 +177,8 @@ public class EmployeeServiceImpl extends EgovAbstractServiceImpl implements Empl
         EmployeeVO created = findOrThrow(tenantId, userId);
         // 신규 등록은 입사 이력(입사일·부서·직위)을 같은 트랜잭션에서 남긴다.
         historyRecorder.recordJoin(tenantId, currentUserId, created);
+        changeHistory.recordCreate(ChangeDoc.EMPLOYEE, tenantId, historyUser(tenantId, currentUserId), userId,
+                historyDocNo(created), created);
         return created;
     }
 
@@ -254,7 +261,31 @@ public class EmployeeServiceImpl extends EgovAbstractServiceImpl implements Empl
             // 사원관리 직접 수정: 부서·직위 등 추적 항목이 실제로 바뀐 경우에만 이력을 남긴다.
             historyRecorder.recordDirectEdit(tenantId, currentUserId, existing, saved);
         }
+        // 공통 변경 이력은 인사명령 처리 경로(recordHistory=false)를 포함해 사원 마스터가 바뀐 모든 저장에서 남긴다.
+        changeHistory.recordUpdate(ChangeDoc.EMPLOYEE, tenantId, historyUser(tenantId, currentUserId), userId,
+                historyDocNo(saved), existing, saved);
         return saved;
+    }
+
+    /** 변경 이력의 문서번호: 사번, 없으면 사원명. */
+    private String historyDocNo(EmployeeVO employee) {
+        return StringUtils.hasText(employee.getEmployeeNo()) ? employee.getEmployeeNo() : employee.getUserNm();
+    }
+
+    /** 변경 이력의 변경자는 로그인 코드다(이력관리 화면이 로그인 코드로 이름을 찾는다). 찾지 못하면 사용자 ID를 그대로 쓴다. */
+    private String historyUser(Long tenantId, Long currentUserId) {
+        if (currentUserId == null) {
+            return null;
+        }
+        try {
+            Map<String, Object> params = new HashMap<>();
+            params.put("tenantId", tenantId);
+            params.put("userId", currentUserId);
+            String loginCode = employeeDAO.selectLoginCodeByUserId(params);
+            return StringUtils.hasText(loginCode) ? loginCode : String.valueOf(currentUserId);
+        } catch (Exception ex) {
+            return String.valueOf(currentUserId);
+        }
     }
 
     // ---- 검증과 파라미터 구성 ----

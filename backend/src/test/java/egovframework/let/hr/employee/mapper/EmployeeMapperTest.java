@@ -153,4 +153,11 @@ class EmployeeMapperTest {
         assertThat(sql("updateLoginProfileImage", params("tenantId", 1L, "loginId", 2L)))
                 .contains("UPDATE tb_login_account SET profile_image = ?").contains("tenant_id = ?");
     }
+    @Test
+    void theLoginCodeLookupComparesTheNumericUserIdWithoutCastingAndIsTenantScoped() {
+        String login = sql("selectLoginCodeByUserId", params("tenantId", 1L, "userId", 2L));
+        assertThat(login).contains("FROM tb_user u JOIN tb_login_account la ON la.login_id = u.login_id AND la.tenant_id = u.tenant_id")
+                .contains("u.tenant_id = ?").contains("u.user_id = ?").contains("LIMIT 1")
+                .doesNotContainIgnoringCase("CAST(");
+    }
 }

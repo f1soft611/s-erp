@@ -33,6 +33,7 @@ export const CHANGE_DOC_OPTIONS: { value: string; moduleCd: string; label: strin
   { value: 'MATERIAL', moduleCd: 'COMMON', label: '품목' },
   { value: 'ITEM_PURCHASE_PRICE', moduleCd: 'COMMON', label: '매입단가' },
   { value: 'ITEM_SALES_PRICE', moduleCd: 'COMMON', label: '매출단가' },
+  { value: 'EMPLOYEE', moduleCd: 'HR', label: '사원' },
 ];
 
 export const CHANGE_MODULE_OPTIONS: { value: string; label: string }[] = [
@@ -40,4 +41,5 @@ export const CHANGE_MODULE_OPTIONS: { value: string; label: string }[] = [
   { value: 'MATERIALS', label: '구매자재' },
   { value: 'QUALITY', label: '품질관리' },
   { value: 'COMMON', label: '기준정보' },
+  { value: 'HR', label: '인사관리' },
 ];

@@ -33,7 +33,7 @@ class EmployeePickerServiceTest {
     @BeforeEach
     void setUp() {
         employeeDAO = mock(EmployeeDAO.class);
-        service = new EmployeeServiceImpl(employeeDAO, mock(IdSequenceService.class), mock(ResidentNumberCipher.class), mock(egovframework.let.hr.order.service.HrOrderHistoryRecorder.class));
+        service = new EmployeeServiceImpl(employeeDAO, mock(IdSequenceService.class), mock(ResidentNumberCipher.class), mock(egovframework.let.hr.order.service.HrOrderHistoryRecorder.class), mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class));
     }
 
     @SuppressWarnings("unchecked")

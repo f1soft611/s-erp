@@ -198,6 +198,14 @@
           AND u.use_at = 'Y'
     </select>
 
+    <select id="selectLoginCodeByUserId" parameterType="map" resultType="string">
+        SELECT la.login_code
+        FROM tb_user u
+        JOIN tb_login_account la ON la.login_id = u.login_id AND la.tenant_id = u.tenant_id
+        WHERE u.tenant_id = #{tenantId} AND u.user_id = #{userId}
+        LIMIT 1
+    </select>
+
     <!-- 사원 선택 도움창: 선택에 필요한 항목만 읽는다(연락처·주민번호·주소·이메일·로그인 정보 제외). 퇴직자는 제외하고 휴직자는 포함한다. -->
     <select id="selectPickerEmployees" parameterType="map" resultType="egovframework.let.hr.employee.domain.model.EmployeePickerVO">
         <include refid="departmentTreeOrder"/>
