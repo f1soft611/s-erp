@@ -19,6 +19,8 @@ function isNotificationItem(value: unknown): value is NotificationItem {
       && value.sourceType === 'APPROVAL_COMMENT')
     || (value.eventType === 'WORKSPACE_COMMENT_MENTION'
       && value.sourceType === 'WORKSPACE_COMMENT')
+    || (value.eventType === 'SALES_COMMENT_MENTION'
+      && value.sourceType === 'SALES_COMMENT')
     || (value.eventType === 'DIRECT_MESSAGE_RECEIVED'
       && value.sourceType === 'DIRECT_MESSAGE')
     || (value.eventType === 'APPROVAL_WORKFLOW'
@@ -29,6 +31,8 @@ function isNotificationItem(value: unknown): value is NotificationItem {
     && (value.sourceType === 'DIRECT_MESSAGE'
       ? value.targetId === null
       : Number.isSafeInteger(value.targetId) && Number(value.targetId) > 0)
+    && (value.targetType === undefined || value.targetType === null
+      || typeof value.targetType === 'string')
     && typeof value.title === 'string'
     && typeof value.summary === 'string'
     && typeof value.createdAt === 'string'

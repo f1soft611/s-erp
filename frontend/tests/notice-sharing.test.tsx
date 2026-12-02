@@ -6,6 +6,7 @@ import { NoticeFeedList } from '../src/pages/groupware/community/notice/componen
 import { noticeFeed } from '../src/pages/groupware/community/notice/data/noticeData';
 import { NoticeLinkedDetailPanel } from '../src/pages/groupware/community/notice/components/NoticeLinkedDetailPanel';
 import { DocumentLinkPreviews } from '../src/pages/groupware/documents/write/components/DocumentLinkPreviews';
+import { ApiResponseError } from '../src/shared/services/apiErrors';
 
 const noticeShareMocks = vi.hoisted(() => ({
   getSharedNoticePreview: vi.fn(),
@@ -76,12 +77,21 @@ describe('notice sharing UI', () => {
     expect(screen.queryByRole('button', { name: '상단 고정 패널 공지' })).not.toBeInTheDocument();
   });
 
+  it('shows the common panel failure state with retry for a server failure', async () => {
+    noticeShareMocks.fetchNoticePostDetail.mockRejectedValueOnce(new ApiResponseError('boom', 500));
+    render(<NoticeLinkedDetailPanel noticeId={99} onClose={vi.fn()} onOpenNotice={vi.fn()} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '공지사항 상세 다시 불러오기' })).toBeInTheDocument();
+  });
+
   it('keeps a denied linked notice unavailable and allows closing the panel', async () => {
     const onClose = vi.fn();
-    noticeShareMocks.fetchNoticePostDetail.mockRejectedValueOnce(new Error('unavailable'));
+    noticeShareMocks.fetchNoticePostDetail.mockRejectedValueOnce(new ApiResponseError('unavailable', 404));
     render(<NoticeLinkedDetailPanel noticeId={99} onClose={onClose} onOpenNotice={vi.fn()} />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('공지사항 상세 정보를 불러오지 못했습니다.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('삭제되었거나 존재하지 않는 문서입니다.');
     expect(screen.queryByTestId('notice-feed-card-99')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '상세 닫기' }));
     expect(onClose).toHaveBeenCalledOnce();

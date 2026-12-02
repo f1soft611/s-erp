@@ -28,3 +28,37 @@ describe('resolveNotificationPath for workspace comments', () => {
     expect(resolveNotificationPath(item({ targetId: null }))).toBeNull();
   });
 });
+
+describe('resolveNotificationPath for sales comments', () => {
+  const sales = (overrides: Partial<NotificationItem>) => item({
+    eventType: 'SALES_COMMENT_MENTION', sourceType: 'SALES_COMMENT', sourceId: 77,
+    targetType: 'SALES_ORDER', targetId: 5, title: '영업 문서 댓글에 언급되었습니다.', ...overrides,
+  });
+
+  it('resolveNotificationPath_salesComment opens the sales order status deep link', () => {
+    expect(resolveNotificationPath(sales({}))).toBe('/sales/order/status?salesOrderId=5');
+  });
+
+  it.each([
+    ['SALES_QUOTATION', '/sales/quotation/quotation-status?quotationId=5'],
+    ['SALES_ORDER', '/sales/order/status?salesOrderId=5'],
+    ['SALES_DELIVERY_PLAN', '/sales/delivery-plan/delivery-plan-status?deliveryPlanId=5'],
+    ['SALES_DELIVERY', '/sales/delivery/delivery-status?deliveryId=5'],
+    ['SALES_STATEMENT', '/sales/delivery/statement-status?statementId=5'],
+  ])('maps %s to its status screen', (targetType, path) => {
+    expect(resolveNotificationPath(sales({ targetType }))).toBe(path);
+  });
+
+  it.each([
+    ['unknown targetType', { targetType: 'SALES_UNKNOWN' }],
+    ['prototype key targetType', { targetType: 'toString' }],
+    ['missing targetType', { targetType: null }],
+    ['absent targetType', { targetType: undefined }],
+    ['null targetId', { targetId: null }],
+    ['zero targetId', { targetId: 0 }],
+    ['negative targetId', { targetId: -3 }],
+    ['fractional targetId', { targetId: 1.5 }],
+  ])('returns null for %s', (_name, overrides) => {
+    expect(resolveNotificationPath(sales(overrides as Partial<NotificationItem>))).toBeNull();
+  });
+});

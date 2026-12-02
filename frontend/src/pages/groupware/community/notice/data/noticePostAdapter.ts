@@ -1,4 +1,7 @@
-import type { CommonFileItem } from '../../../../../shared/services/commonContentApi';
+import {
+  toOwnerCommentTree,
+  toPlainText,
+} from '../../../../../shared/comments/ownerCommentTree';
 import { getStoredAuth } from '../../../../../shared/services/authService';
 import type {
   NoticeCommentItem,
@@ -6,18 +9,8 @@ import type {
   NoticeBoardPostApi,
 } from '../types/community.types';
 
-export const toPlainText = (value = '') =>
-  value
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/?p\s*>/gi, '\n')
-    .replace(/<\/?li\s*>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/\r\n/g, '\n')
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+export { toPlainText };
+export const toNoticeCommentTree = toOwnerCommentTree;
 
 const formatNoticeMeta = (post: NoticeBoardPostApi): string => {
   const writerName = post.writerName || '관리자';
@@ -32,86 +25,8 @@ const formatNoticeMeta = (post: NoticeBoardPostApi): string => {
   return `${writerName} · ${createdAt} · 조회 ${viewCount}`;
 };
 
-const formatCommentTime = (value: string | Date | null | undefined): string => {
-  if (!value) return '방금';
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return '방금';
-  return date.toLocaleString('ko-KR', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
-
 const countNestedComments = (comments: NoticeCommentItem[] = []): number =>
   comments.filter((comment) => !comment.isDeleted).length;
-
-export const toNoticeCommentTree = (
-  records: Array<{
-    commentId?: number | string | null;
-    parentCommentId?: number | string | null;
-    deletedYn?: string | null;
-    writerName?: string | null;
-    writerId?: string | null;
-    writerProfileImage?: string | null;
-    content?: string | null;
-    createdAt?: string | Date | null;
-    attachments?: CommonFileItem[];
-  }> = [],
-): NoticeCommentItem[] => {
-  const commentMap = new Map<number, NoticeCommentItem>();
-  const roots: NoticeCommentItem[] = [];
-
-  records.forEach((record) => {
-    const commentId = Number(record.commentId ?? 0);
-    if (!commentId) return;
-    commentMap.set(commentId, {
-      id: commentId,
-      author:
-        record.deletedYn === 'Y'
-          ? '삭제된 댓글'
-          : record.writerName || record.writerId || '사용자',
-      authorProfileImageUrl:
-        record.deletedYn === 'Y' ? null : record.writerProfileImage,
-      time: formatCommentTime(record.createdAt),
-      content:
-        record.deletedYn === 'Y'
-          ? '[작성자에 의해 삭제 되었습니다.]'
-          : (record.content ?? ''),
-      isDeleted: record.deletedYn === 'Y',
-      isEditable:
-        record.deletedYn !== 'Y' &&
-        Boolean(record.writerId) &&
-        record.writerId === getStoredAuth()?.userId,
-      attachments: (record.attachments ?? []).map((file) => ({
-        id: String(file.fileId ?? file.objectKey ?? file.fileName ?? ''),
-        name: file.fileName ?? '첨부파일',
-        size: Number(file.fileSize ?? 0) || undefined,
-        mimeType: file.mimeType ?? file.contentType ?? undefined,
-      })),
-      replies: [],
-    });
-  });
-
-  records.forEach((record) => {
-    const item = commentMap.get(Number(record.commentId ?? 0));
-    if (!item) return;
-    const parentCommentId =
-      record.parentCommentId == null ? null : Number(record.parentCommentId);
-    if (parentCommentId && commentMap.has(parentCommentId)) {
-      const parent = commentMap.get(parentCommentId);
-      if (parent) {
-        parent.replies = [...(parent.replies ?? []), item];
-        return;
-      }
-    }
-    roots.push(item);
-  });
-
-  return roots;
-};
 
 export function mapNoticePost(
   post: NoticeBoardPostApi,
@@ -137,7 +52,7 @@ export function mapNoticePost(
       objectKey: attachment.objectKey,
       bucketName: attachment.bucketName,
     }));
-  const comments = toNoticeCommentTree(post.comments ?? []);
+  const comments = toOwnerCommentTree(post.comments ?? []);
   const categoryName =
     (post.noticeGubunCode
       ? noticeGubunNames.get(post.noticeGubunCode)

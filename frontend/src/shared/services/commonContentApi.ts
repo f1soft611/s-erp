@@ -8,12 +8,30 @@ import {
   apiPut,
 } from './apiClient';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
+import type { CommentMentionOption } from '../components/feed/CommentThread';
 
 export type CommonOwnerType =
   | 'NOTICE'
   | 'NOTICE_COMMENT'
   | 'BOARD'
-  | 'APPROVAL';
+  | 'APPROVAL'
+  | 'SALES_QUOTATION'
+  | 'SALES_QUOTATION_COMMENT'
+  | 'SALES_ORDER'
+  | 'SALES_ORDER_COMMENT'
+  | 'SALES_DELIVERY_PLAN'
+  | 'SALES_DELIVERY_PLAN_COMMENT'
+  | 'SALES_DELIVERY'
+  | 'SALES_DELIVERY_COMMENT'
+  | 'SALES_STATEMENT'
+  | 'SALES_STATEMENT_COMMENT';
+
+export type SalesCommentOwnerType =
+  | 'SALES_QUOTATION'
+  | 'SALES_ORDER'
+  | 'SALES_DELIVERY_PLAN'
+  | 'SALES_DELIVERY'
+  | 'SALES_STATEMENT';
 
 export const COMMON_COMMENT_OWNER_TYPE = 'NOTICE_COMMENT' as const;
 
@@ -36,6 +54,8 @@ export type CommonCommentItem = {
   ownerType?: CommonOwnerType | string | null;
   ownerId?: number | string | null;
   parentCommentId?: number | string | null;
+  commentType?: string | null;
+  eventType?: string | null;
   content?: string | null;
   writerId?: string | null;
   writerName?: string | null;
@@ -48,6 +68,11 @@ export type CommonCommentItem = {
 export type CommonCommentWritePayload = {
   content: string;
   parentCommentId?: number | string;
+};
+
+export type CommonCommentMentions = {
+  mentionedUserIds?: number[];
+  mentionAll?: boolean;
 };
 
 export type CommonCommentPageOptions = {
@@ -222,7 +247,15 @@ export async function createCommonComment(
   ownerId: number | string,
   content: string | CommonCommentWritePayload,
   parentCommentId?: number | string,
+  mentions?: CommonCommentMentions,
 ): Promise<CommonCommentItem> {
+  const mentionPayload: CommonCommentMentions = {};
+  if (mentions?.mentionedUserIds !== undefined) {
+    mentionPayload.mentionedUserIds = mentions.mentionedUserIds;
+  }
+  if (mentions?.mentionAll !== undefined) {
+    mentionPayload.mentionAll = mentions.mentionAll;
+  }
   const payload =
     typeof content === 'string'
       ? { content: sanitizeHtml(content), parentCommentId }
@@ -236,6 +269,7 @@ export async function createCommonComment(
       ownerType,
       ownerId,
       ...payload,
+      ...mentionPayload,
     },
   );
 
@@ -244,6 +278,32 @@ export async function createCommonComment(
     ownerId,
     ...payload,
   }) as CommonCommentItem;
+}
+
+export async function fetchCommonMentionUsers(
+  ownerType: CommonOwnerType | string,
+  ownerId: number | string,
+): Promise<CommentMentionOption[]> {
+  const result = await apiGet<{
+    resultList?: Array<{
+      userId?: number | string | null;
+      userNm?: string | null;
+      departmentNm?: string | null;
+    }>;
+  }>(
+    `/api/v1/common/comments/mention-users?ownerType=${encodeURIComponent(String(ownerType))}&ownerId=${encodeURIComponent(String(ownerId))}`,
+  );
+  const options: CommentMentionOption[] = [];
+  (result.resultList ?? []).forEach((row) => {
+    const userId = Number(row.userId);
+    if (!Number.isFinite(userId) || userId <= 0) return;
+    options.push({
+      userId,
+      name: row.userNm ?? '',
+      departmentName: row.departmentNm ?? undefined,
+    });
+  });
+  return options;
 }
 
 export async function updateCommonComment(

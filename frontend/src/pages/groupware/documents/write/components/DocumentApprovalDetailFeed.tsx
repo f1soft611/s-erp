@@ -23,6 +23,7 @@ import { FEED_COMMENT_LIST_SX, FeedEngagementSection } from '../../../../../shar
 import { FeedCard } from '../../../../../shared/components/feed/FeedCard';
 import { ProfileAvatar } from '../../../../../shared/components/ProfileAvatar';
 import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetailPanel';
+import { toPanelLoadError, type PanelLoadError } from '../../../../../shared/hooks/useInitialLoadState';
 import { ImageViewerDialog } from '../../../../../shared/components/ImageViewerDialog';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { useNotification } from '../../../../../shared/context/notification';
@@ -419,6 +420,7 @@ export function DocumentApprovalDetailFeed(
   >(null);
   const [isLiked, setIsLiked] = useState(false);
   const [isBookmarked, setIsBookmarked] = useState(false);
+  const [detailLoadError, setDetailLoadError] = useState<PanelLoadError | null>(null);
   const [detailRetryRequest, setDetailRetryRequest] = useState({
     version: 0,
     quiet: false,
@@ -498,6 +500,7 @@ export function DocumentApprovalDetailFeed(
       && detailRetryRequest.version !== previousDetailRetryVersion.current;
     previousDetailRetryVersion.current = detailRetryRequest.version;
     if (!isQuietReload) setIsLoading(true);
+    setDetailLoadError(null);
     setLoadError('');
     if (!isQuietReload) {
       setActionError('');
@@ -535,6 +538,7 @@ export function DocumentApprovalDetailFeed(
     void detailRequest
       .catch((error: unknown) => {
         if (active) {
+          if (!isQuietReload) setDetailLoadError(toPanelLoadError(error));
           setLoadError(
             error instanceof Error
               ? error.message
@@ -2151,6 +2155,8 @@ export function DocumentApprovalDetailFeed(
           onClose={props.onClose}
           isLoading={isLoading}
           loadingLabel="문서 상세 불러오는 중"
+          loadError={detailLoadError}
+          onRetry={() => setDetailRetryRequest((current) => ({ version: current.version + 1, quiet: false }))}
         >
           {detailCard}
         </PostDetailPanel>

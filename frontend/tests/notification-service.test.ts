@@ -98,6 +98,30 @@ describe('notification service', () => {
     await expect(listNotifications()).rejects.toThrow('알림 목록 응답을 확인할 수 없습니다.');
   });
 
+  it('accepts sales comment mention items and keeps the target type', async () => {
+    const sales = {
+      notificationId: 31,
+      eventType: 'SALES_COMMENT_MENTION',
+      sourceType: 'SALES_COMMENT',
+      sourceId: 77,
+      targetId: 5,
+      targetType: 'SALES_ORDER',
+      title: '영업 문서 댓글에 언급되었습니다.',
+      summary: '확인 부탁드립니다',
+      createdAt: '2026-12-02T09:30:00',
+      readAt: null,
+    };
+    apiGet.mockResolvedValue({ resultList: [sales], hasNext: false, nextBeforeNotificationId: null });
+    await expect(listNotifications()).resolves.toMatchObject({
+      resultList: [{ eventType: 'SALES_COMMENT_MENTION', targetId: 5, targetType: 'SALES_ORDER' }],
+    });
+
+    apiGet.mockResolvedValue({
+      resultList: [{ ...sales, targetType: 7 }], hasNext: false, nextBeforeNotificationId: null,
+    });
+    await expect(listNotifications()).rejects.toThrow('알림 목록 응답을 확인할 수 없습니다.');
+  });
+
   it('does not turn unread summary or read failures into successful fallbacks', async () => {
     const failure = new Error('network failure');
     apiGet.mockRejectedValueOnce(failure);
