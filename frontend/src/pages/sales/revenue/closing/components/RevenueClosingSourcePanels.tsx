@@ -1,3 +1,4 @@
+import { toPanelLoadError, type PanelLoadError } from '../../../../../shared/hooks/useInitialLoadState';
 import { useEffect, useState } from 'react';
 import type { MenuPermission } from '../../../../dashboard/types/dashboard';
 import { getDelivery } from '../../../shipment/delivery/create/services/salesDelivery.service';
@@ -25,7 +26,8 @@ export function RevenueClosingSourcePanels({ target, onClose, page }: Props) {
   const order = useSalesOrderStatusDetail();
   const { openDetail: openOrder, closeDetail: closeOrder, closeEditor: closeOrderEditor } = order;
   const [delivery, setDelivery] = useState<DeliveryItem | null>(null);
-  const [deliveryError, setDeliveryError] = useState('');
+  const [deliveryError, setDeliveryError] = useState<PanelLoadError | null>(null);
+  const [deliveryRefresh, setDeliveryRefresh] = useState(0);
   const [deliveryLoading, setDeliveryLoading] = useState(false);
   const [deliveryEditor, setDeliveryEditor] = useState(false);
   const deliveryId = target?.type === 'delivery' ? target.id : null;
@@ -36,24 +38,24 @@ export function RevenueClosingSourcePanels({ target, onClose, page }: Props) {
     openOrder(orderId);
   }, [orderId, openOrder, closeOrder]);
   useEffect(() => {
-    setDelivery(null); setDeliveryError(''); setDeliveryEditor(false);
+    setDelivery(null); setDeliveryError(null); setDeliveryEditor(false);
     if (deliveryId === null) { setDeliveryLoading(false); return undefined; }
     let active = true;
-    setDeliveryLoading(true);
+    setDeliveryLoading(true); setDeliveryError(null);
     getDelivery(deliveryId).then((value) => { if (active) setDelivery(value); })
-      .catch((cause: unknown) => { if (active) setDeliveryError(cause instanceof Error ? cause.message : '출하 조회에 실패했습니다.'); })
+      .catch((cause: unknown) => { if (active) setDeliveryError(toPanelLoadError(cause)); })
       .finally(() => { if (active) setDeliveryLoading(false); });
     return () => { active = false; };
-  }, [deliveryId]);
+  }, [deliveryId, deliveryRefresh]);
 
   return <>
-    {deliveryId !== null ? <DeliveryStatusDetailPanel item={delivery} loading={deliveryLoading} error={deliveryError}
+    {deliveryId !== null ? <DeliveryStatusDetailPanel item={delivery} loading={deliveryLoading} loadError={deliveryError} onRetry={() => setDeliveryRefresh((value) => value + 1)}
       canEdit={false} deliveryMethodOptions={codes.deliveryMethodOptions}
       onClose={() => { if (!deliveryEditor) onClose(); }} onView={() => setDeliveryEditor(true)} onEdit={() => undefined} /> : null}
     {deliveryId !== null && deliveryEditor ? <DeliveryEditorDialog id={deliveryId} mode="view" page={page}
       permissions={READ_ONLY} onClose={() => setDeliveryEditor(false)}
       onSaved={() => setDeliveryEditor(false)} onDeleted={() => setDeliveryEditor(false)} /> : null}
-    {orderId !== null ? <SalesOrderStatusDetailPanel order={order.order} loading={order.loading} error={order.error}
+    {orderId !== null ? <SalesOrderStatusDetailPanel order={order.order} loading={order.loading} loadError={order.loadError} onRetry={order.refreshDetail}
       canEdit={false} orderStatusOptions={codes.orderStatusOptions} progressStatusOptions={codes.progressStatusOptions}
       deliveryMethodOptions={codes.deliveryMethodOptions}
       onClose={() => { if (order.editorMode === null) onClose(); }}

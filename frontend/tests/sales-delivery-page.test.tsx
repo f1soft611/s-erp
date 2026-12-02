@@ -3,6 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { SalesDeliveryCreatePage } from '../src/pages/sales/shipment/delivery/create/SalesDeliveryCreatePage';
 import { SalesDeliveryStatusPage } from '../src/pages/sales/shipment/delivery/status/SalesDeliveryStatusPage';
+import { DeliveryStatusDetailPanel } from '../src/pages/sales/shipment/delivery/status/components/DeliveryStatusDetailPanel';
 import { SourceOrderPicker } from '../src/pages/sales/shipment/delivery/create/components/SourceOrderPicker';
 import { createDelivery, getDelivery, updateDelivery, getDeliveryStatus, searchSourceOrders, deleteDelivery, OverDeliveryConfirmationRequired } from '../src/pages/sales/shipment/delivery/create/services/salesDelivery.service';
 import type { ModuleItem } from '../src/pages/dashboard/types/dashboard';
@@ -10,7 +11,19 @@ import { getSystemDate } from '../src/shared/services/systemDateService';
 import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 import * as decimalColumns from '../src/shared/services/decimalColumnContract';
+import { ApiResponseError } from '../src/shared/services/apiErrors';
 
+vi.mock('../src/shared/components/feed/OwnerCommentsSection', async () => {
+  const { useEffect } = await import('react');
+  return {
+  OwnerCommentsSection: ({ ownerType, ownerId, renderContentPreview, onSettled }: { ownerType: string; ownerId: number; renderContentPreview?: unknown; onSettled?: (id: number) => void }) => {
+    useEffect(() => { onSettled?.(ownerId); }, [ownerId]);
+    return (
+    <div data-testid="owner-comments" data-owner-type={ownerType} data-owner-id={ownerId} data-preview-type={typeof renderContentPreview} />
+    );
+  },
+  };
+});
 vi.mock('../src/shared/services/systemDateService', async (original) => ({
   ...await original<object>(),
   getSystemDate: vi.fn(),
@@ -49,9 +62,38 @@ const props = {
   breadcrumbItems: ['영업관리', '출하등록'],
   selectedMenuPermissions: { read: true, create: true, update: true, delete: true, excel: false },
 };
-function mount(node: React.ReactNode) {
-  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: node }])} />);
+function mount(node: React.ReactNode, entry = '/') {
+  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: node }], { initialEntries: [entry] })} />);
 }
+it('detailPanel_rendersOwnerCommentsSection_withOwnerTypeAndId', () => {
+  const handlers = { loading: false, error: '', canEdit: false, onClose: vi.fn(), onView: vi.fn(), onEdit: vi.fn() };
+  const { rerender } = render(<DeliveryStatusDetailPanel item={null} {...handlers} />);
+  expect(screen.queryByTestId('owner-comments')).not.toBeInTheDocument();
+  rerender(<DeliveryStatusDetailPanel item={item as unknown as Parameters<typeof DeliveryStatusDetailPanel>[0]['item']} {...handlers} />);
+  expect(screen.getByTestId('owner-comments')).toHaveAttribute('data-owner-type', 'SALES_DELIVERY');
+  expect(screen.getByTestId('owner-comments')).toHaveAttribute('data-preview-type', 'function');
+  expect(screen.getByTestId('owner-comments')).toHaveAttribute('data-owner-id', '1');
+});
+it('statusPage_opensDetailFromQueryParam', async () => {
+  mount(<SalesDeliveryStatusPage {...props} />, '/?deliveryId=1');
+  const panel = await screen.findByRole('region', { name: '출하 상세' });
+  expect(await within(panel).findByTestId('owner-comments')).toHaveAttribute('data-owner-id', '1');
+  expect(getDelivery).toHaveBeenCalledWith(1);
+});
+it('statusPage_invalidParam_showsNoCrash', async () => {
+  mount(<SalesDeliveryStatusPage {...props} />, '/?deliveryId=abc');
+  await waitFor(() => expect(getDeliveryStatus).toHaveBeenCalled());
+  expect(screen.queryByRole('region', { name: '출하 상세' })).not.toBeInTheDocument();
+  expect(getDelivery).not.toHaveBeenCalled();
+});
+it('statusPage_missingDocument_showsPanelError', async () => {
+  vi.mocked(getDelivery).mockRejectedValue(new ApiResponseError('출하를 찾을 수 없습니다.', 403));
+  mount(<SalesDeliveryStatusPage {...props} />, '/?deliveryId=999');
+  const panel = await screen.findByRole('region', { name: '출하 상세' });
+  expect(await within(panel).findByText('조회 권한이 없습니다. 접근 권한을 확인해 주세요.')).toBeInTheDocument();
+  expect(within(panel).queryByRole('status')).not.toBeInTheDocument();
+  expect(screen.queryByTestId('owner-comments')).not.toBeInTheDocument();
+});
 async function searchSourceOrderByEnter() {
   const searchInput = screen.getByRole('textbox', { name: '수주 선택 빠른 검색' });
   await waitFor(() => expect(searchInput).toBeEnabled());
@@ -213,10 +255,25 @@ it('shows the delivery creator name, profile image, and registration time in sta
   fireEvent.click(await screen.findByRole('button', { name: 'SD-1 상세 보기' }));
 
   const panel = await screen.findByRole('region', { name: '출하 상세' });
+  await waitFor(() => expect(screen.queryByRole('status', { name: /불러오는 중/ })).toBeNull());
   expect(within(panel).getByText('홍길동')).toBeInTheDocument();
   expect(within(panel).getByText('작성자 · 등록 2026-11-16 13:00')).toBeInTheDocument();
   expect(within(panel).getByRole('img', { name: '홍길동' })).toHaveAttribute('src', '/profile/user01.png');
 });
+it('copies the delivery document link from the 더보기 menu 문서 공유하기 item', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.assign(navigator, { clipboard: { writeText } });
+  vi.mocked(getDeliveryStatus).mockResolvedValue([{ ...item, ...item.details[0] }] as Awaited<ReturnType<typeof getDeliveryStatus>>);
+  vi.mocked(getDelivery).mockResolvedValue(item as Awaited<ReturnType<typeof getDelivery>>);
+  mount(<SalesDeliveryStatusPage {...props} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'SD-1 상세 보기' }));
+  const panel = await screen.findByRole('region', { name: '출하 상세' });
+  await waitFor(() => expect(screen.queryByRole('status', { name: /불러오는 중/ })).toBeNull());
+  fireEvent.click(within(panel).getByRole('button', { name: '출하 더보기' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: '문서 공유하기' }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/sales/delivery/delivery-status?deliveryId=1`));
+});
+
 it('uses shipment field overrides in status and detail displays', async () => {
   const rule = { places: 3, trailingZeros: 'FIXED', rounding: 'DOWN' } as const;
   const rules = { SALES: { number: rule, decimal: rule, currency: rule } };

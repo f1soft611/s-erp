@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { toPanelLoadError, type PanelLoadError } from '../../../../../shared/hooks/useInitialLoadState';
 import { getQuotation } from '../../create/services/quotation.service';
 import type { QuotationItem } from '../../create/types/quotation.types';
 
@@ -8,7 +9,7 @@ export function useQuotationStatusDetail() {
   const [selectedQuotationId, setSelectedQuotationId] = useState<number | null>(null);
   const [quotation, setQuotation] = useState<QuotationItem | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState<PanelLoadError | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
   const [editorMode, setEditorMode] = useState<QuotationEditorMode | null>(null);
   const [previousRequest, setPreviousRequest] = useState({ id: selectedQuotationId, token: refreshToken });
@@ -17,7 +18,7 @@ export function useQuotationStatusDetail() {
     setPreviousRequest({ id: selectedQuotationId, token: refreshToken });
     if (selectedQuotationId !== null) {
       setLoading(true);
-      setError('');
+      setLoadError(null);
     }
   }
 
@@ -26,10 +27,10 @@ export function useQuotationStatusDetail() {
     let active = true;
     getQuotation(selectedQuotationId)
       .then((loaded) => { if (active) setQuotation(loaded); })
-      .catch((loadError: unknown) => {
+      .catch((cause: unknown) => {
         if (!active) return;
         setQuotation(null);
-        setError(loadError instanceof Error ? loadError.message : '견적 상세를 불러오지 못했습니다.');
+        setLoadError(toPanelLoadError(cause));
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -42,7 +43,7 @@ export function useQuotationStatusDetail() {
   const closeDetail = useCallback(() => {
     setSelectedQuotationId(null);
     setQuotation(null);
-    setError('');
+    setLoadError(null);
     setEditorMode(null);
   }, []);
   const refreshDetail = useCallback(() => setRefreshToken((token) => token + 1), []);
@@ -53,7 +54,7 @@ export function useQuotationStatusDetail() {
     selectedQuotationId,
     quotation,
     loading,
-    error,
+    loadError,
     editorMode,
     openDetail,
     closeDetail,

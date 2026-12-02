@@ -2,6 +2,7 @@ import { Box, Alert } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import { useCallback } from 'react';
 import { PageHeader } from '../../../../shared/components/PageHeader';
+import { useOpenDetailFromQuery } from '../../../../shared/hooks/useOpenDetailFromQuery';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
@@ -65,6 +66,7 @@ export function QuotationStatusPage({
     openDetail, closeDetail, closeEditor, refreshDetail,
   } = detail;
   const { refreshQuietly: refreshListQuietly } = list;
+  useOpenDetailFromQuery('quotationId', openDetail);
 
   const handleOpenQuotation = useCallback(
     (row: QuotationStatusRow) => openDetail(row.quotationId),
@@ -170,7 +172,7 @@ export function QuotationStatusPage({
         <QuotationStatusDetailPanel
           quotation={detail.quotation}
           loading={detail.loading}
-          error={detail.error}
+          loadError={detail.loadError} onRetry={detail.refreshDetail}
           canEdit={canEditQuotation(detail.quotation, createPermissions)}
           onClose={handleDetailClose}
           onView={() => detail.openEditor('view')}

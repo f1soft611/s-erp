@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createRef, type ReactNode } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { DeliveryDetailGrid } from '../src/pages/sales/shipment/delivery/create/components/DeliveryDetailGrid';
 import { newDeliveryRow } from '../src/pages/sales/shipment/delivery/create/services/salesDelivery.service';
 import type { DeliveryRow } from '../src/pages/sales/shipment/delivery/create/types/salesDelivery.types';
@@ -14,12 +15,25 @@ import { AppSettingsContext } from '../src/shared/context/appSettings';
 import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 import * as decimalColumns from '../src/shared/services/decimalColumnContract';
+import { ApiResponseError } from '../src/shared/services/apiErrors';
 
 vi.setConfig({ testTimeout: 15000 });
 
 const notification = vi.hoisted(() => ({ showSuccess: vi.fn(), showWarning: vi.fn(), showError: vi.fn() }));
 // 성공 문구는 공통 토스트(showSuccess)로 표시된다.
 vi.mock('../src/shared/context/notification', () => ({ useNotification: () => notification }));
+
+vi.mock('../src/shared/components/feed/OwnerCommentsSection', async () => {
+  const { useEffect } = await import('react');
+  return {
+  OwnerCommentsSection: ({ ownerType, ownerId, renderContentPreview, onSettled }: { ownerType: string; ownerId: number; renderContentPreview?: unknown; onSettled?: (id: number) => void }) => {
+    useEffect(() => { onSettled?.(ownerId); }, [ownerId]);
+    return (
+    <div data-testid="owner-comments" data-owner-type={ownerType} data-owner-id={ownerId} data-preview-type={typeof renderContentPreview} />
+    );
+  },
+  };
+});
 
 vi.mock('../src/pages/sales/shipment/deliveryplan/services/salesDeliveryPlan.service', async (original) => ({
   ...await original<object>(),
@@ -209,7 +223,7 @@ it('persists registration and status detail layouts separately', async () => {
   const create = await renderReady(<SalesDeliveryPlanCreatePage {...props} />);
   expect(localStorage.getItem(createKey)).not.toBeNull();
   create.unmount();
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   await screen.findByRole('group', { name: '출하계획 정보' });
   fireEvent.click(screen.getByRole('button', { name: '출하계획 더보기' }));
@@ -222,10 +236,23 @@ it('persists registration and status detail layouts separately', async () => {
 });
 
 it('opens plan details by clicking the plan number like shipment status', async () => {
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   const panel = await screen.findByRole('region', { name: '출하계획 상세' });
+  await waitFor(() => expect(screen.queryByRole('status', { name: /불러오는 중/ })).toBeNull());
   expect(within(panel).getByRole('button', { name: '출하계획 더보기' })).toBeInTheDocument();
+});
+
+it('copies the delivery plan document link from the 더보기 menu 문서 공유하기 item', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.assign(navigator, { clipboard: { writeText } });
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
+  const panel = await screen.findByRole('region', { name: '출하계획 상세' });
+  await waitFor(() => expect(screen.queryByRole('status', { name: /불러오는 중/ })).toBeNull());
+  fireEvent.click(within(panel).getByRole('button', { name: '출하계획 더보기' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: '문서 공유하기' }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/sales/delivery-plan/delivery-plan-status?deliveryPlanId=9`));
 });
 
 it('formats status detail quantities and decimal differences using the quantity policy', async () => {
@@ -240,7 +267,7 @@ it('formats status detail quantities and decimal differences using the quantity 
       ...plan, details: [{ ...plan.details[0], orderQty: 0.3, plannedQty: 0.3, deliveredQty: 0.1 }],
     });
     try {
-      render(<GridDecimalModuleProvider moduleCode="SALES"><SalesDeliveryPlanStatusPage {...props} /></GridDecimalModuleProvider>);
+      render(<GridDecimalModuleProvider moduleCode="SALES"><MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter></GridDecimalModuleProvider>);
       fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
       const table = await screen.findByRole('table', { name: '출하계획 상세 목록' });
       await waitFor(() => {
@@ -262,7 +289,7 @@ it('displays the planned quantity with its column override in status detail', as
     ...plan, details: [{ ...plan.details[0], plannedQty: '1.25' }],
   });
   try {
-    render(<GridDecimalModuleProvider moduleCode="SALES"><SalesDeliveryPlanStatusPage {...props} /></GridDecimalModuleProvider>);
+    render(<GridDecimalModuleProvider moduleCode="SALES"><MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter></GridDecimalModuleProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
     const table = await screen.findByRole('table', { name: '출하계획 상세 목록' });
     await waitFor(() => {
@@ -283,7 +310,7 @@ it('displays exact plan quantities and their small difference in status detail',
   vi.mocked(getDeliveryPlan).mockResolvedValue({ ...plan, details: [{ ...plan.details[0],
     orderQty: '1234567890123.100001', plannedQty: '1234567890123.100001', deliveredQty: '1234567890123.100000' }] });
   try {
-    render(<GridDecimalModuleProvider moduleCode="SALES"><SalesDeliveryPlanStatusPage {...props} /></GridDecimalModuleProvider>);
+    render(<GridDecimalModuleProvider moduleCode="SALES"><MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter></GridDecimalModuleProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
     const table = await screen.findByRole('table', { name: '출하계획 상세 목록' });
     await waitFor(() => {
@@ -299,7 +326,7 @@ it('shows the detail response writer profile instead of the status list writer',
     ...plan, createdByName: '검증 작성자',
     createdByProfileImage: 'data:image/png;base64,c3ludGhldGlj', createdAt: '2026-11-09 10:30',
   } as DeliveryPlanItem);
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   const panel = await screen.findByRole('region', { name: '출하계획 상세' });
   const avatar = await within(panel).findByRole('img', { name: '검증 작성자' });
@@ -308,7 +335,7 @@ it('shows the detail response writer profile instead of the status list writer',
 });
 
 it('uses the standard grid for the status list', async () => {
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   const grid = await screen.findByRole('grid', { name: '출하계획 현황 목록' });
   expect(screen.getByTestId('sales-status-content')).toHaveStyle({
     paddingTop: '16px',
@@ -329,7 +356,7 @@ it('renders each item status row for one plan and opens the containing plan', as
       orderNo: 'SO-8', materialId: 30, materialCode: 'M30', materialName: '품목2' },
   ];
   vi.mocked(getDeliveryPlanStatus).mockResolvedValue(statusRows);
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
 
   const grid = await screen.findByRole('grid', { name: '출하계획 현황 목록' });
   expect(await within(grid).findByText('M20')).toBeInTheDocument();
@@ -340,7 +367,7 @@ it('renders each item status row for one plan and opens the containing plan', as
 });
 
 it('edits plan quantity as a native grid cell and saves it', async () => {
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   await screen.findByRole('group', { name: '출하계획 정보' });
   fireEvent.click(screen.getByRole('button', { name: '출하계획 더보기' }));
@@ -380,7 +407,7 @@ it.each([[null, 28.8], [1.2, 38.4]])(
       .gridTemplateRows).toContain(`${shipmentHeight}px`);
     shipment.unmount();
 
-    await renderReady(wrap(<SalesDeliveryPlanStatusPage {...props} />));
+    await renderReady(wrap(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>));
     fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
     await screen.findByRole('group', { name: '출하계획 정보' });
     fireEvent.click(screen.getByRole('button', { name: '출하계획 더보기' }));
@@ -399,7 +426,7 @@ it.each([[null, 28.8], [1.2, 38.4]])(
 );
 
 it('commits a cell when save is clicked without pressing Enter', async () => {
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   await screen.findByRole('group', { name: '출하계획 정보' });
   fireEvent.click(screen.getByRole('button', { name: '출하계획 더보기' }));
@@ -418,7 +445,7 @@ it('commits a cell when save is clicked without pressing Enter', async () => {
 
 it('shows a save failure only inside the edit dialog and keeps it off the status page', async () => {
   vi.mocked(updateDeliveryPlan).mockRejectedValueOnce(new Error('계획 저장 서버 오류'));
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   await screen.findByRole('group', { name: '출하계획 정보' });
   fireEvent.click(screen.getByRole('button', { name: '출하계획 더보기' }));
@@ -447,7 +474,7 @@ it('keeps the status list quiet while saving in the edit dialog and while reload
   let finishSave!: (value: DeliveryPlanItem) => void;
   let finishReload!: (value: DeliveryPlanStatusRow[]) => void;
   vi.mocked(updateDeliveryPlan).mockImplementationOnce(() => new Promise((resolve) => { finishSave = resolve; }));
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   const grid = screen.getByRole('grid', { name: '출하계획 현황 목록' });
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   await screen.findByRole('group', { name: '출하계획 정보' });
@@ -475,7 +502,7 @@ it('keeps the status list quiet while saving in the edit dialog and while reload
 });
 
 it('opens and closes the standard status detail panel', async () => {
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   expect(await screen.findByLabelText('출하계획 상세')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: '상세 닫기' }));
@@ -483,16 +510,17 @@ it('opens and closes the standard status detail panel', async () => {
 });
 
 it('keeps a detail lookup failure inside the detail panel only', async () => {
-  vi.mocked(getDeliveryPlan).mockRejectedValueOnce(new Error('상세 조회 실패'));
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  vi.mocked(getDeliveryPlan).mockRejectedValueOnce(new ApiResponseError('상세 조회 실패', 500));
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   const panel = await screen.findByLabelText('출하계획 상세');
-  const panelMessage = await within(panel).findByText('상세 조회 실패');
-  expectAlertWithoutPageGutter(panelMessage.closest('[role="alert"]') as HTMLElement);
-  expect(screen.getAllByText('상세 조회 실패')).toHaveLength(1);
+  const panelMessage = await within(panel).findByText('정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
+  expect(panelMessage.closest('[role="alert"]')).not.toBeNull();
+  expect(within(panel).queryByRole('status')).toBeNull();
+  expect(screen.getAllByText('정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: '상세 닫기' }));
   await waitFor(() => expect(screen.queryByLabelText('출하계획 상세')).not.toBeInTheDocument());
-  expect(screen.queryByText('상세 조회 실패')).not.toBeInTheDocument();
+  expect(screen.queryByText('정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')).not.toBeInTheDocument();
 });
 
 it('loads and updates an existing AUTO plan instead of creating another plan', async () => {
@@ -714,7 +742,7 @@ it('matches search control dimensions and provides explicit item selection actio
 });
 
 it('loads, edits, and saves plan quantities from the status detail', async () => {
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   await waitFor(() => expect(getDeliveryPlanStatus).toHaveBeenCalled());
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   await screen.findByRole('group', { name: '출하계획 정보' });
@@ -735,8 +763,8 @@ it('allows status editing with registration menu update permission', async () =>
     pageKey: 'delivery-plan-create', children: [],
     permissions: { read: true, create: true, update: true, delete: false, excel: false },
   }] } as unknown as ModuleItem;
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} selectedModule={selectedModule}
-    selectedMenuPermissions={{ read: true, create: false, update: false, delete: false, excel: false }} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} selectedModule={selectedModule}
+    selectedMenuPermissions={{ read: true, create: false, update: false, delete: false, excel: false }} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   await screen.findByRole('group', { name: '출하계획 정보' });
   fireEvent.click(screen.getByRole('button', { name: '출하계획 더보기' }));
@@ -748,8 +776,8 @@ it('does not expose status editing when registration menu read is denied', async
     pageKey: 'delivery-plan-create', children: [],
     permissions: { read: false, create: false, update: true, delete: false, excel: false },
   }] } as unknown as ModuleItem;
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} selectedModule={selectedModule}
-    selectedMenuPermissions={{ read: true, create: false, update: false, delete: false, excel: false }} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} selectedModule={selectedModule}
+    selectedMenuPermissions={{ read: true, create: false, update: false, delete: false, excel: false }} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   await screen.findByRole('group', { name: '출하계획 정보' });
   fireEvent.click(screen.getByRole('button', { name: '출하계획 더보기' }));
@@ -760,7 +788,7 @@ it('shows excess separately and permits preserving the planned baseline when del
   vi.mocked(getDeliveryPlan).mockResolvedValue({
     ...plan, details: [{ ...plan.details[0], deliveredQty: 15, remainingQty: -5 }],
   });
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   const table = await screen.findByRole('table', { name: '출하계획 상세 목록' });
   await within(table).findByText('15');
@@ -778,7 +806,7 @@ it('shows excess separately and permits preserving the planned baseline when del
 });
 
 it('uses the registration form in status editing and saves split rows', async () => {
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   await screen.findByRole('group', { name: '출하계획 정보' });
   fireEvent.click(screen.getByRole('button', { name: '출하계획 더보기' }));
@@ -812,7 +840,7 @@ it('prevents editing or splitting shipped rows while allowing unshipped siblings
       { ...plan.details[0], salesDeliveryPlanDetailId: 91, plannedQty: 4, deliveredQty: 0 },
     ],
   });
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   await screen.findByRole('group', { name: '출하계획 정보' });
   fireEvent.click(screen.getByRole('button', { name: '출하계획 더보기' }));
@@ -840,7 +868,7 @@ it('inserts a split after its source and immediately edits the new quantity', as
         materialId: 21, materialCode: 'M21', materialName: '품목2', orderQty: 4, plannedQty: 4 },
     ],
   });
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   await screen.findByRole('group', { name: '출하계획 정보' });
   fireEvent.click(screen.getByRole('button', { name: '출하계획 더보기' }));
@@ -877,7 +905,7 @@ it('keeps split rows grouped with their order line after reopening a saved plan'
       { ...plan.details[0], salesDeliveryPlanDetailId: 92, planDt: null, plannedQty: 4 },
     ],
   });
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   await screen.findByRole('group', { name: '출하계획 정보' });
   fireEvent.click(screen.getByRole('button', { name: '출하계획 더보기' }));
@@ -890,7 +918,7 @@ it('keeps split rows grouped with their order line after reopening a saved plan'
 });
 
 it('retains edited values after deleting a split row and warns before closing', async () => {
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   await screen.findByRole('group', { name: '출하계획 정보' });
   fireEvent.click(screen.getByRole('button', { name: '출하계획 더보기' }));
@@ -912,7 +940,7 @@ it('retains edited values after deleting a split row and warns before closing', 
 });
 
 it('applies registration quantity validation in status editing', async () => {
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   await screen.findByRole('group', { name: '출하계획 정보' });
   fireEvent.click(screen.getByRole('button', { name: '출하계획 더보기' }));
@@ -926,7 +954,7 @@ it('applies registration quantity validation in status editing', async () => {
 
 it('opens a read-only detail dialog and keeps edits after a failed save', async () => {
   vi.mocked(updateDeliveryPlan).mockRejectedValue(new Error('저장 실패'));
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
   await screen.findByRole('group', { name: '출하계획 정보' });
   fireEvent.click(screen.getByRole('button', { name: '출하계획 더보기' }));
@@ -946,9 +974,45 @@ it('opens a read-only detail dialog and keeps edits after a failed save', async 
 });
 
 it('does not allow opening an empty editor when loading plan details fails', async () => {
-  vi.mocked(getDeliveryPlan).mockRejectedValue(new Error('상세 조회 실패'));
-  await renderReady(<SalesDeliveryPlanStatusPage {...props} />);
+  vi.mocked(getDeliveryPlan).mockRejectedValue(new ApiResponseError('상세 조회 실패', 500));
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
-  await within(screen.getByRole('region', { name: '출하계획 상세' })).findByText('상세 조회 실패');
-  expect(screen.getByRole('button', { name: '출하계획 더보기' })).toBeDisabled();
+  await within(screen.getByRole('region', { name: '출하계획 상세' })).findByText('정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
+  expect(screen.queryByRole('button', { name: '출하계획 더보기' })).not.toBeInTheDocument();
+});
+
+it('detailPanel_rendersOwnerCommentsSection_withOwnerTypeAndId', async () => {
+  let release: (value: DeliveryPlanItem) => void = () => undefined;
+  vi.mocked(getDeliveryPlan).mockReturnValueOnce(new Promise<DeliveryPlanItem>((resolve) => { release = resolve; }));
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
+  expect(screen.queryByTestId('owner-comments')).not.toBeInTheDocument();
+  await act(async () => { release(plan); });
+  const section = await screen.findByTestId('owner-comments');
+  expect(section).toHaveAttribute('data-owner-type', 'SALES_DELIVERY_PLAN');
+  expect(section).toHaveAttribute('data-preview-type', 'function');
+  expect(section).toHaveAttribute('data-owner-id', '9');
+});
+
+it('statusPage_opensDetailFromQueryParam', async () => {
+  await renderReady(<MemoryRouter initialEntries={['/?deliveryPlanId=9']}><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
+  const panel = await screen.findByLabelText('출하계획 상세');
+  expect(await within(panel).findByTestId('owner-comments')).toHaveAttribute('data-owner-id', '9');
+  expect(getDeliveryPlan).toHaveBeenCalledWith(9);
+});
+
+it('statusPage_invalidParam_showsNoCrash', async () => {
+  await renderReady(<MemoryRouter initialEntries={['/?deliveryPlanId=abc']}><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
+  await screen.findByRole('button', { name: 'DP-9 상세 보기' });
+  expect(screen.queryByLabelText('출하계획 상세')).not.toBeInTheDocument();
+  expect(getDeliveryPlan).not.toHaveBeenCalled();
+});
+
+it('statusPage_missingDocument_showsPanelError', async () => {
+  vi.mocked(getDeliveryPlan).mockRejectedValueOnce(new ApiResponseError('출하계획을 찾을 수 없습니다.', 404));
+  await renderReady(<MemoryRouter initialEntries={['/?deliveryPlanId=999']}><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
+  const panel = await screen.findByLabelText('출하계획 상세');
+  expect(await within(panel).findByText('삭제되었거나 존재하지 않는 문서입니다.')).toBeInTheDocument();
+  expect(within(panel).queryByRole('status')).not.toBeInTheDocument();
+  expect(screen.queryByTestId('owner-comments')).not.toBeInTheDocument();
 });

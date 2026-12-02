@@ -1,17 +1,22 @@
 import { useState, type ReactNode } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import {
-  Alert, Box, Chip, Divider, IconButton, Menu, MenuItem, Stack, Table, TableBody,
+  Box, Chip, Divider, IconButton, Menu, MenuItem, Stack, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, Typography,
 } from '@mui/material';
+import { OwnerCommentsSection } from '../../../../../../shared/components/feed/OwnerCommentsSection';
+import { useReloadKey } from '../../../../../../shared/comments/useReloadKey';
+import type { PanelLoadError } from '../../../../../../shared/hooks/useInitialLoadState';
 import { PostDetailPanel } from '../../../../../../shared/components/feed/PostDetailPanel';
 import { ProfileAvatar } from '../../../../../../shared/components/ProfileAvatar';
+import { useCopySalesDocumentLink } from '../../../../../../shared/hooks/useCopySalesDocumentLink';
 import { PageAreaOverlay } from '../../../../../../shared/components/view-mode/PageAreaOverlay';
 import { usePolicyDecimalRule } from '../../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../../shared/services/decimalColumnContract';
 import { formatSalesOrderAmount, type SalesAmountRule } from '../../../../order/create/data/salesOrderAmounts';
 import { getSalesOrderCodeLabel, type SalesOrderCodeOption } from '../../../../order/services/salesOrderCommonCode.service';
 import type { DeliveryItem } from '../../create/types/salesDelivery.types';
+import { renderGroupwareLinkPreview } from '../../../../../groupware/shared/components/renderGroupwareLinkPreview';
 
 function InfoItem({ label, children }: { label: string; children: ReactNode }) {
   return <Box sx={{ minWidth: 0 }}>
@@ -27,8 +32,8 @@ function InfoGroup({ title, children }: { title: string; children: ReactNode }) 
 }
 const amount = (value: number | string, rule?: SalesAmountRule) => formatSalesOrderAmount(value, rule);
 
-export function DeliveryStatusDetailPanel({ item, loading, error, canEdit, deliveryMethodOptions = [], onClose, onView, onEdit }: {
-  item: DeliveryItem | null; loading: boolean; error: string; canEdit: boolean; deliveryMethodOptions?: SalesOrderCodeOption[];
+export function DeliveryStatusDetailPanel({ item, loading, loadError, onRetry, canEdit, deliveryMethodOptions = [], onClose, onView, onEdit }: {
+  item: DeliveryItem | null; loading: boolean; loadError: PanelLoadError | null; onRetry: () => void; canEdit: boolean; deliveryMethodOptions?: SalesOrderCodeOption[];
   onClose: () => void; onView: () => void; onEdit: () => void;
 }) {
   const policy = usePolicyDecimalRule();
@@ -38,11 +43,15 @@ export function DeliveryStatusDetailPanel({ item, loading, error, canEdit, deliv
   const amountRule = policy && resolveDecimalColumn(contract.totalAmt, policy);
   const totalRule = policy && resolveDecimalColumn(contract.deliveryTotal, policy);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const copyLink = useCopySalesDocumentLink();
+  // 본문+댓글을 단일 스피너로 표시하기 위해 댓글 조회 완료 owner를 추적한다.
+  const [settledOwnerId, setSettledOwnerId] = useState<number | null>(null);
+  // 저장 후 본문이 재조회되면 댓글(시스템 댓글)도 조용히 다시 조회한다.
+  const commentsReloadKey = useReloadKey(item, item?.salesDeliveryId);
   const writer = item?.createdByName || item?.createdBy || '-';
   return <PageAreaOverlay onClose={onClose}>
-    <PostDetailPanel title="출하 상세" subtitle={item ? `출하번호: ${item.deliveryNo}` : undefined}
-      onClose={onClose} isLoading={loading && !item} loadingLabel="출하 상세를 불러오는 중입니다.">
-      {error ? <Alert severity="error">{error}</Alert> : null}
+    <PostDetailPanel bordered title="출하 상세" subtitle={item ? `출하번호: ${item.deliveryNo}` : undefined}
+      onClose={onClose} isLoading={(loading && !item) || (item !== null && settledOwnerId !== item.salesDeliveryId)} keepChildrenMountedWhileLoading loadingLabel="출하 상세를 불러오는 중입니다." loadError={loadError} onRetry={onRetry}>
       {item ? <Stack spacing={2} sx={{ minWidth: 0 }}>
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 1, minWidth: 0 }}>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0, flex: '1 1 220px' }}>
@@ -60,6 +69,8 @@ export function DeliveryStatusDetailPanel({ item, loading, error, canEdit, deliv
               onClick={(event) => setAnchor(event.currentTarget)}><MoreVertIcon fontSize="small" /></IconButton>
             <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
               <MenuItem onClick={() => { setAnchor(null); onView(); }}>자세히보기</MenuItem>
+              <MenuItem onClick={() => { setAnchor(null); void copyLink('sales-delivery', item.salesDeliveryId); }}>문서 공유하기</MenuItem>
+              <Divider />
               {canEdit ? <MenuItem onClick={() => { setAnchor(null); onEdit(); }}>수정</MenuItem> : null}
             </Menu>
           </Stack>
@@ -108,6 +119,7 @@ export function DeliveryStatusDetailPanel({ item, loading, error, canEdit, deliv
             </Table>
           </TableContainer>
         </Box>
+        <OwnerCommentsSection ownerType="SALES_DELIVERY" ownerId={item.salesDeliveryId} renderContentPreview={renderGroupwareLinkPreview} onSettled={setSettledOwnerId} reloadKey={commentsReloadKey} />
       </Stack> : null}
     </PostDetailPanel>
   </PageAreaOverlay>;

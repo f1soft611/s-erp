@@ -18,6 +18,16 @@ import type { StatementItem } from '../src/pages/sales/shipment/statement/types/
 
 const apiGet = vi.hoisted(() => vi.fn());
 vi.mock('../src/shared/services/apiClient', () => ({ apiGet }));
+// 댓글 섹션은 별도 테스트에서 검증하므로 즉시 완료 처리하는 스텁으로 대체한다.
+vi.mock('../src/shared/components/feed/OwnerCommentsSection', async () => {
+  const { useEffect } = await import('react');
+  return {
+    OwnerCommentsSection: ({ ownerId, onSettled }: { ownerId: number; onSettled?: (id: number) => void }) => {
+      useEffect(() => { onSettled?.(ownerId); }, [ownerId, onSettled]);
+      return null;
+    },
+  };
+});
 
 const line = {
   salesOrderDetailId: 1, quotationDetailId: 1, salesDeliveryDetailId: 1, salesStatementDetailId: 1,
