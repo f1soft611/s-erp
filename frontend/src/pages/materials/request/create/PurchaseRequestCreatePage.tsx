@@ -15,7 +15,7 @@ import { useInitialLoadTracker } from '../../../../shared/hooks/useInitialLoadTr
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
-import { MaterialPickerDialog } from '../../../../shared/components/master-picker/MasterPickers';
+import { MaterialSelectDialog, type MaterialPickerOption } from '../../../../shared/components/material-picker';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
 import type { F1GridChanges, F1GridRef } from '../../../../shared/components/f1-grid';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
@@ -24,6 +24,7 @@ import { fetchMyProfile } from '../../../dashboard/services/profileSettings.serv
 import { PurchaseRequestDetailGrid } from './components/PurchaseRequestDetailGrid';
 import {
   materialPatch,
+  toPurchaseMaterialOption,
   type PurchaseMaterialOption,
   type PurchaseRequestDetailRow,
 } from './data/purchaseRequestDetail';
@@ -34,7 +35,7 @@ import {
   fetchPurchaseUseTypeOptions,
   getPurchaseRequest,
   purchaseRequestStatusLabel,
-  searchPurchaseMaterials,
+  PURCHASABLE_MATERIAL_TYPE_CODES,
   toPurchaseRequestRows,
   updatePurchaseRequest,
   validatePurchaseRequestInput,
@@ -111,6 +112,7 @@ export function PurchaseRequestCreatePage({
   const [totalQty, setTotalQty] = useState(0);
   const [hasDetailChanges, setHasDetailChanges] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [addPickerOpen, setAddPickerOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(purchaseRequestId != null);
   const [isLocked, setIsLocked] = useState(false);
@@ -175,6 +177,7 @@ export function PurchaseRequestCreatePage({
     selectedMaterialRowIdRef.current = null;
     materialApplyPatchRef.current = null;
     setPickerOpen(false);
+    setAddPickerOpen(false);
   }, [setValidationMessages]);
 
   const applyLoaded = useCallback((item: PurchaseRequestItem) => {
@@ -276,6 +279,14 @@ export function PurchaseRequestCreatePage({
     closeMaterialPicker();
     clearMessages();
   }, [clearMessages, closeMaterialPicker]);
+
+  // 도움창에서 고른 품목마다 새 행을 한 번에 만든다. 기본값은 그리드의 새 행 생성 규칙을 그대로 따른다.
+  const addMaterials = useCallback((options: MaterialPickerOption[]) => {
+    setAddPickerOpen(false);
+    if (options.length === 0) return;
+    options.forEach((option) => gridRef.current?.addRow(materialPatch(toPurchaseMaterialOption(option))));
+    clearMessages();
+  }, [clearMessages]);
 
   const handleSave = useCallback(async () => {
     if (savingRef.current || !isEditable) return;
@@ -539,7 +550,7 @@ export function PurchaseRequestCreatePage({
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
                   {isEditable
-                    ? '행을 추가해 품목을 선택하세요. 마우스 오른쪽 버튼으로 행 복사·삭제를 할 수 있습니다.'
+                    ? '품목 추가로 여러 품목을 한 번에 담을 수 있습니다. 빈 행을 추가해 직접 입력하거나 마우스 오른쪽 버튼으로 행 복사·삭제를 할 수 있습니다.'
                     : '구매요청 품목 내역입니다.'}
                 </Typography>
               </Box>
@@ -548,6 +559,14 @@ export function PurchaseRequestCreatePage({
                   data-testid="purchase-request-detail-toolbar"
                   sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}
                 >
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<AddIcon fontSize="small" />}
+                    onClick={() => setAddPickerOpen(true)}
+                  >
+                    품목 추가
+                  </Button>
                   <Button
                     size="small"
                     variant="outlined"
@@ -605,11 +624,21 @@ export function PurchaseRequestCreatePage({
           </Paper>
         </Box>
       </PageLoadBoundary>
-      <MaterialPickerDialog
+      <MaterialSelectDialog
+        open={addPickerOpen && isEditable}
+        title="품목 추가"
+        selectionMode="multiple"
+        tradeType="매입"
+        materialTypeCodes={PURCHASABLE_MATERIAL_TYPE_CODES}
+        onClose={() => setAddPickerOpen(false)}
+        onApply={addMaterials}
+      />
+      <MaterialSelectDialog
         open={pickerOpen && isEditable}
-        search={searchPurchaseMaterials}
+        tradeType="매입"
+        materialTypeCodes={PURCHASABLE_MATERIAL_TYPE_CODES}
         onClose={closeMaterialPicker}
-        onChange={selectMaterial}
+        onChange={(option) => selectMaterial(toPurchaseMaterialOption(option))}
       />
       {embedded ? null : <PurchaseRequestRouteLeaveGuard when={hasUnsavedChanges} />}
       <UnsavedChangesConfirmDialog

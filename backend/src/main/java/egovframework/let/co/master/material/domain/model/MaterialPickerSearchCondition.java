@@ -1,0 +1,23 @@
+package egovframework.let.co.master.material.domain.model;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+@Schema(description = "품목 도움창 검색 조건. 테넌트는 인증 정보에서 결정")
+public class MaterialPickerSearchCondition {
+    @Schema(description = "통합검색어. 품목관리 목록의 keyword와 같은 대상(코드·품목명·영문명·모델명·통합검색명칭)")
+    private String keyword;
+    @Schema(description = "허용 품목계정 코드 목록(쉼표 구분, 최대 20개). 없으면 모든 계정")
+    private String materialTypeCodes;
+    @Schema(description = "거래처 ID. 없으면 전체 조회")
+    private String customerId;
+    @Schema(description = "거래구분 매입/매출. 없으면 매입·매출 모두 연결로 보고 단가 값은 주지 않는다", allowableValues = {"매입", "매출"})
+    private String tradeType;
+    @Schema(description = "true이면 거래처가 있어도 전체 품목을 돌려준다. 기본 false")
+    private boolean includeAll;
+    @Schema(description = "단가 기준일 yyyy-MM-dd. 없으면 서버 오늘")
+    private String baseDate;
+}

@@ -50,7 +50,7 @@ function renderPage(update = true) {
   </NotificationProvider></ThemeProvider>);
 }
 
-const toggle = () => screen.getByRole('button', { name: /^이미지 미리보기/ });
+const toggle = () => screen.getByRole('button', { name: /^이미지 (미리보기|등록)/ });
 const imageCalls = () => api.apiGet.mock.calls.filter(([url]) => /\/images$/.test(String(url)));
 
 describe('material image preview toggle', () => {
@@ -75,22 +75,24 @@ describe('material image preview toggle', () => {
     expect(toggle()).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('shows the image count badge for the selected item without opening the panel or fetching content', async () => {
+  it('shows the image count badge and a "미리보기" label for the selected item without opening the panel or fetching content', async () => {
     renderPage();
     fireEvent.click(await screen.findByText('사진 있는 품목'));
     const button = await screen.findByRole('button', { name: '이미지 미리보기, 3장' });
+    expect(button).toHaveTextContent('미리보기');
     expect(button.closest('.MuiBadge-root')?.querySelector('.MuiBadge-badge')).toHaveTextContent('3');
     expect(button.closest('.MuiBadge-root')?.querySelector('.MuiBadge-invisible')).toBeNull();
     expect(screen.queryByRole('region', { name: '품목 이미지 미리보기' })).not.toBeInTheDocument();
     expect(api.apiGetBlob).not.toHaveBeenCalled();
   });
 
-  it('hides the badge for an item without images and keeps the button usable', async () => {
+  it('hides the badge and switches the label to "등록" for an item without images, and keeps the button usable', async () => {
     renderPage();
     fireEvent.click(await screen.findByText('사진 있는 품목'));
     await screen.findByRole('button', { name: '이미지 미리보기, 3장' });
     fireEvent.click(screen.getByText('사진 없는 품목'));
-    await waitFor(() => expect(toggle()).toHaveAttribute('aria-label', '이미지 미리보기'));
+    await waitFor(() => expect(toggle()).toHaveAttribute('aria-label', '이미지 등록'));
+    expect(toggle()).toHaveTextContent('등록');
     expect(toggle().closest('.MuiBadge-root')?.querySelector('.MuiBadge-invisible')).not.toBeNull();
     expect(toggle()).toBeEnabled();
     fireEvent.click(toggle());
@@ -103,7 +105,7 @@ describe('material image preview toggle', () => {
     await screen.findByRole('button', { name: '이미지 미리보기, 3장' });
     const blue = getComputedStyle(toggle()).color;
     fireEvent.click(screen.getByText('사진 없는 품목'));
-    await waitFor(() => expect(toggle()).toHaveAttribute('aria-label', '이미지 미리보기'));
+    await waitFor(() => expect(toggle()).toHaveAttribute('aria-label', '이미지 등록'));
     expect(getComputedStyle(toggle()).color).not.toBe(blue);
   });
 

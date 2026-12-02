@@ -301,7 +301,7 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
         <Badge badgeContent={imageCount} color="primary" invisible={imageCount === 0} overlap="rectangular"
           sx={{ ml: 1, '& .MuiBadge-badge': { minWidth: 16, height: 16, fontSize: 10, px: 0.5 } }}>
           <ToggleButton value="preview" size="small" selected={previewOpen} onChange={togglePreview}
-            aria-label={imageCount > 0 ? `이미지 미리보기, ${imageCount}장` : '이미지 미리보기'}
+            aria-label={imageCount > 0 ? `이미지 미리보기, ${imageCount}장` : '이미지 등록'}
             sx={(theme) => ({
               height: 40, gap: 0.5, px: 1.5,
               ...(imageCount > 0 ? {
@@ -311,7 +311,7 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
                 '&.Mui-selected': { color: theme.palette.primary.main, backgroundColor: alpha(theme.palette.primary.main, 0.16) },
               } : {}),
             })}>
-            <CameraAltOutlinedIcon fontSize="small" />미리보기
+            <CameraAltOutlinedIcon fontSize="small" />{imageCount > 0 ? '미리보기' : '등록'}
           </ToggleButton>
         </Badge>
       </Box>

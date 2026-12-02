@@ -57,6 +57,31 @@ vi.mock('../src/pages/co/master/common-code/services/commonCodeManagement.servic
   }),
 }));
 
+const pickerSpy = vi.hoisted(() => ({ props: null as Record<string, any> | null }));
+vi.mock('../src/shared/components/material-picker', () => ({
+  MaterialSelectDialog: (props: Record<string, any>) => {
+    pickerSpy.props = props;
+    return props.open ? (
+      <div role="dialog" aria-label="품목 도움창 스텁">
+        <button type="button" onClick={() => props.onChange?.(PICKED_ITEMS[0])}>스텁 단건 선택</button>
+        <button type="button" onClick={() => props.onApply?.(PICKED_ITEMS)}>스텁 다건 적용</button>
+      </div>
+    ) : null;
+  },
+}));
+
+/** 품목 도움창이 돌려주는 값(필요한 필드만 의미 있고 나머지는 빈 값). */
+const PICKED_ITEMS = [
+  { materialId: 202, materialCode: 'M-202', materialName: '품목 202', materialSpec: '20mm', materialSpec2: '', unit: 'KG' },
+  { materialId: 203, materialCode: 'M-203', materialName: '품목 203', materialSpec: '', materialSpec2: '', unit: 'EA' },
+].map((item) => ({
+  materialTypeCode: 'RAW', materialKind: '', storeMethod: '', expiryedStatus: 'NONE', expiryedCount: null, itemClsId: null,
+  itemClsPath: '', parentAt: 'N', parentMaterialId: null, parentMaterialCode: '', parentMaterialName: '', warehouseCode: '',
+  customerCode: '', customerName: '', safeInvoice: null, materialWeight: null, pkgWeight: null, pkgQty: null, itemBarcode: '',
+  materialNo: '', etc: '', imageCount: 0, mapped: 'N', relatedOnly: 'N', unitPrice: null, currency: '', foreignUnitPrice: null,
+  taxType: '', vatIncludedAt: '', ...item,
+}));
+
 const apiGetMock = vi.mocked(apiGet);
 const apiPostMock = vi.mocked(apiPost);
 
@@ -285,6 +310,55 @@ describe('PurchaseOrderCreatePage', () => {
     fireEvent.doubleClick(await within(dialog).findByRole('gridcell', { name: '(주)테스트구매처' }, { timeout: 4000 }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '구매처 선택' })).not.toBeInTheDocument());
     expect(screen.getByRole('textbox', { name: /구매처/ })).toHaveValue('(주)테스트구매처 (000123)');
+  });
+
+  it('asks for a supplier first and does not open the material dialog without one', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: '품목 추가' }));
+    expect(await screen.findByText('품목을 추가하기 전에 구매처를 먼저 선택해 주세요.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: '품목 도움창 스텁' })).not.toBeInTheDocument();
+  });
+
+  it('opens the multi-select material dialog with the supplier and adds every chosen material with its default and unit price', async () => {
+    const picker = withCustomerPicker(async () => ({ resultList: [] }));
+    apiGetMock.mockImplementation(async (path: string) => {
+      if (path.includes('/material-default')) return { item: { inspectAt: 'N' } };
+      if (path.includes('/unit-price')) {
+        return path.includes('materialId=202')
+          ? { item: { unitPrice: 1500, currency: 'KRW', taxType: 'TAXABLE', vatIncludedAt: 'N' } }
+          : { item: null };
+      }
+      return picker(path);
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('textbox', { name: /구매처/ }));
+    const supplierDialog = await screen.findByRole('dialog', { name: '구매처 선택' });
+    fireEvent.doubleClick(await within(supplierDialog).findByRole('gridcell', { name: '(주)테스트구매처' }, { timeout: 4000 }));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: /구매처/ })).toHaveValue('(주)테스트구매처 (000123)'));
+
+    fireEvent.click(screen.getByRole('button', { name: '품목 추가' }));
+    const dialog = await screen.findByRole('dialog', { name: '품목 도움창 스텁' });
+    expect(pickerSpy.props).toMatchObject({
+      open: true,
+      selectionMode: 'multiple',
+      tradeType: '매입',
+      materialTypeCodes: ['RAW', 'SUB', 'SUPPLY'],
+      customer: { customerId: 77, customerCode: '000123', customerName: '(주)테스트구매처' },
+      baseDate: '2026-11-17',
+    });
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '스텁 다건 적용' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '품목 도움창 스텁' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('M-202')).toBeInTheDocument());
+    expect(screen.getByText('M-203')).toBeInTheDocument();
+    expect(apiGetMock).toHaveBeenCalledWith('/api/v1/materials/purchase-orders/material-default?materialId=202');
+    expect(apiGetMock).toHaveBeenCalledWith('/api/v1/materials/purchase-orders/material-default?materialId=203');
+    const unitPriceCalls = apiGetMock.mock.calls.map(([path]) => String(path)).filter((path) => path.includes('/unit-price'));
+    expect(unitPriceCalls).toHaveLength(2);
+    expect(unitPriceCalls.every((path) => path.includes('supplierId=77'))).toBe(true);
+    // 첫 품목의 단가(1,500원, 수량 1)로 합계가 채워진다: 공급가 1,500 + 부가세 150.
+    await waitFor(() => expect(screen.getByLabelText('공급가액')).toHaveValue('1,500'));
+    expect(screen.getByLabelText('합계액')).toHaveValue('1,650');
   });
 
   it('exempt tax type disables the vat-included switch', async () => {

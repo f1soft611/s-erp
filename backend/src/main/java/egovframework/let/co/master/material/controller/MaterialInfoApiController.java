@@ -23,8 +23,10 @@ import egovframework.com.cmm.util.ResultVoHelper;
 import egovframework.let.co.master.material.domain.model.MaterialImageContentVO;
 import egovframework.let.co.master.material.domain.model.MaterialInfoSaveRequestVO;
 import egovframework.let.co.master.material.domain.model.MaterialInfoSearchCondition;
+import egovframework.let.co.master.material.domain.model.MaterialPickerSearchCondition;
 import egovframework.let.co.master.material.domain.model.MaterialInfoBatchSaveRequestVO;
 import egovframework.let.co.master.material.service.MaterialImageService;
+import egovframework.let.co.master.material.service.MaterialPickerService;
 import egovframework.let.co.master.material.service.MaterialInfoService;
 import egovframework.let.co.master.material.service.MaterialInfoBatchService;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -40,11 +42,19 @@ public class MaterialInfoApiController {
     private final MaterialInfoBatchService batchService;
     private final MaterialInfoService service;
     private final MaterialImageService imageService;
+    private final MaterialPickerService pickerService;
 
     @GetMapping
     public ResultVO listMaterials(@ModelAttribute MaterialInfoSearchCondition condition,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         return result("resultList", service.listMaterials(tenant(user), condition));
+    }
+
+    /** 품목 도움창 목록: 사용 중 품목만, 메뉴 권한 없이 로그인 사용자 누구나 호출할 수 있다. */
+    @GetMapping("/picker")
+    public ResultVO listPickerMaterials(@ModelAttribute MaterialPickerSearchCondition condition,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        return result("resultList", pickerService.listPickerMaterials(tenant(user), condition));
     }
 
     @GetMapping("/options")

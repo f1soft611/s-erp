@@ -19,7 +19,6 @@ import { UnsavedChangesConfirmDialog } from '../../../../shared/components/Unsav
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import { CustomerPickerDialog } from '../../../../shared/components/customer-picker';
-import { MaterialPickerDialog } from '../../../../shared/components/master-picker/MasterPickers';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
 import { F1Grid, type F1GridChanges, type F1GridRef } from '../../../../shared/components/f1-grid';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
@@ -31,8 +30,8 @@ import {
   SUPPLIER_PICKER_KIND1_CODE,
   toSupplierOption,
 } from '../../request/confirm/services/purchaseRequestConfirm.service';
-import type { PurchaseMaterialOption } from '../../request/create/data/purchaseRequestDetail';
-import { fetchPurchaseUseTypeOptions, searchPurchaseMaterials } from '../../request/create/services/purchaseRequest.service';
+import { MaterialSelectDialog, type MaterialPickerOption } from '../../../../shared/components/material-picker';
+import { fetchPurchaseUseTypeOptions, PURCHASABLE_MATERIAL_TYPE_CODES } from '../../request/create/services/purchaseRequest.service';
 import { PurchaseOrderConfirmPicker } from './components/PurchaseOrderConfirmPicker';
 import { calculateOrderAmounts, isTaxable, resolvePurchaseAmountRules, sumOrderAmounts } from './data/purchaseOrderAmounts';
 import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
@@ -445,60 +444,72 @@ export function PurchaseOrderCreatePage({
     setMaterialPickerOpen(true);
   }, [clearMessages, setError, sourceType, supplier]);
 
-  /** 직접 발주 품목 추가: 검사대상 기본값과 단가관리의 매입 단가를 채운다. */
-  const addMaterial = useCallback((option: MasterPickerOption) => {
+  /** 직접 발주 품목 추가(여러 건 가능): 검사대상 기본값과 단가관리의 매입 단가를 품목마다 채운다. */
+  const addMaterials = useCallback((options: MaterialPickerOption[]) => {
     setMaterialPickerOpen(false);
-    if (!supplier) return;
-    const material = option as PurchaseMaterialOption;
+    if (!supplier || options.length === 0) return;
     void runBusy(async () => {
-      const [defaults, price] = await Promise.all([
-        fetchMaterialDefault(material.id),
-        fetchDefaultUnitPrice(material.id, supplier.id, orderDt),
-      ]);
-      const unitPrice = price ? Number(price.unitPrice) : null;
-      if (price?.currency && hasRows && price.currency !== currencyCode) {
-        setError(`품목 단가의 통화(${price.currency})가 발주서 통화(${currencyCode})와 다릅니다. 단가를 직접 확인해 주세요.`);
-      }
-      const base: PurchaseOrderRow = {
-        ...emptyRowDefaults(),
-        rowId: `direct-${material.id}-${Date.now()}`,
-        purchaseOrderDetailId: null,
-        purchaseRequestDetailId: null,
-        materialId: material.id,
-        materialCode: material.code,
-        materialName: material.name,
-        materialSpec: material.spec ?? '',
-        unit: material.unit ?? '',
-        orderQty: 1,
-        unitPrice,
-        deliveryDt: orderDt,
-        warehouseId,
-        inspectAt: defaults.inspectAt === 'Y',
-        receiptClosed: false,
-        arrivedQty: 0,
-        supplyAmt: 0,
-        vatAmt: 0,
-        totalAmt: 0,
-        remark: '',
-      };
+      const prepared = await Promise.all(options.map(async (material) => {
+        const [defaults, price] = await Promise.all([
+          fetchMaterialDefault(material.materialId),
+          fetchDefaultUnitPrice(material.materialId, supplier.id, orderDt),
+        ]);
+        return { material, defaults, price };
+      }));
       // 단가를 처음 참고하는 첫 품목이 발주 헤더의 부가세구분·부가세포함·통화를 정한다. 이후 품목은 헤더를 따른다.
+      let rowsExist = hasRows;
       let rowTaxType = taxType;
       let rowVatIncluded = vatIncluded;
-      if (price && !hasRows) {
-        rowTaxType = (price.taxType as PurchaseOrderTaxType | null | undefined) || 'TAXABLE';
-        rowVatIncluded = rowTaxType === 'TAXABLE' && price.vatIncludedAt === 'Y';
-        setTaxType(rowTaxType);
-        setVatIncluded(rowVatIncluded);
-      } else if (price && hasRows) {
-        const priceTax = (price.taxType as PurchaseOrderTaxType | null | undefined) || 'TAXABLE';
-        const priceVat = priceTax === 'TAXABLE' && price.vatIncludedAt === 'Y';
-        if (priceTax !== taxType || priceVat !== vatIncluded) {
-          setWarning('단가 정보(부가세구분·부가세포함)가 발주서 설정과 다릅니다. 단가를 직접 확인해 주세요.');
+      let rowCurrency = currencyCode;
+      const added: PurchaseOrderRow[] = [];
+      prepared.forEach(({ material, defaults, price }, index) => {
+        const unitPrice = price ? Number(price.unitPrice) : null;
+        if (price?.currency && rowsExist && price.currency !== rowCurrency) {
+          setError(`품목 단가의 통화(${price.currency})가 발주서 통화(${rowCurrency})와 다릅니다. 단가를 직접 확인해 주세요.`);
         }
-      }
-      const amounts = calculateOrderAmounts(base.orderQty, base.unitPrice, rowTaxType, rowVatIncluded, null, amountRules);
-      if (!hasRows && price?.currency) setCurrencyCode(price.currency);
-      resetGrid([...currentRows(), { ...base, ...amounts }]);
+        const base: PurchaseOrderRow = {
+          ...emptyRowDefaults(),
+          rowId: `direct-${material.materialId}-${Date.now()}-${index}`,
+          purchaseOrderDetailId: null,
+          purchaseRequestDetailId: null,
+          materialId: material.materialId,
+          materialCode: material.materialCode,
+          materialName: material.materialName,
+          materialSpec: material.materialSpec,
+          unit: material.unit,
+          orderQty: 1,
+          unitPrice,
+          deliveryDt: orderDt,
+          warehouseId,
+          inspectAt: defaults.inspectAt === 'Y',
+          receiptClosed: false,
+          arrivedQty: 0,
+          supplyAmt: 0,
+          vatAmt: 0,
+          totalAmt: 0,
+          remark: '',
+        };
+        if (price && !rowsExist) {
+          rowTaxType = (price.taxType as PurchaseOrderTaxType | null | undefined) || 'TAXABLE';
+          rowVatIncluded = rowTaxType === 'TAXABLE' && price.vatIncludedAt === 'Y';
+          setTaxType(rowTaxType);
+          setVatIncluded(rowVatIncluded);
+        } else if (price && rowsExist) {
+          const priceTax = (price.taxType as PurchaseOrderTaxType | null | undefined) || 'TAXABLE';
+          const priceVat = priceTax === 'TAXABLE' && price.vatIncludedAt === 'Y';
+          if (priceTax !== rowTaxType || priceVat !== rowVatIncluded) {
+            setWarning('단가 정보(부가세구분·부가세포함)가 발주서 설정과 다릅니다. 단가를 직접 확인해 주세요.');
+          }
+        }
+        const amounts = calculateOrderAmounts(base.orderQty, base.unitPrice, rowTaxType, rowVatIncluded, null, amountRules);
+        if (!rowsExist && price?.currency) {
+          rowCurrency = price.currency;
+          setCurrencyCode(price.currency);
+        }
+        rowsExist = true;
+        added.push({ ...base, ...amounts });
+      });
+      resetGrid([...currentRows(), ...added]);
     });
   }, [amountRules, currencyCode, currentRows, hasRows, orderDt, resetGrid, runBusy, setError, setWarning, supplier, taxType, vatIncluded, warehouseId]);
 
@@ -947,11 +958,15 @@ export function PurchaseOrderCreatePage({
         onClose={() => setSupplierPickerOpen(false)}
         onChange={(customer) => selectSupplier(toSupplierOption(customer))}
       />
-      <MaterialPickerDialog
-        open={materialPickerOpen && editable}
-        search={searchPurchaseMaterials}
+      <MaterialSelectDialog
+        open={materialPickerOpen && editable && supplier !== null}
+        selectionMode="multiple"
+        customer={supplier ? { customerId: supplier.id, customerCode: supplier.code, customerName: supplier.name } : undefined}
+        tradeType="매입"
+        materialTypeCodes={PURCHASABLE_MATERIAL_TYPE_CODES}
+        baseDate={/^\d{4}-\d{2}-\d{2}$/.test(orderDt) ? orderDt : undefined}
         onClose={() => setMaterialPickerOpen(false)}
-        onChange={addMaterial}
+        onApply={addMaterials}
       />
       {embedded ? null : <OrderRouteLeaveGuard when={hasUnsavedChanges} />}
       {dialog}

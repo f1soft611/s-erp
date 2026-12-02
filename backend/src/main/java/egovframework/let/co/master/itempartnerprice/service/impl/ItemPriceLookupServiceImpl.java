@@ -64,6 +64,70 @@ public class ItemPriceLookupServiceImpl implements ItemPriceLookupService {
     }
 
     @Override
+    public Map<Long, ItemPriceLookupVO> findPrices(Long tenantId, String tradeType, Long customerId,
+            Collection<Long> materialIds, LocalDate baseDt) throws Exception {
+        requireTenant(tenantId);
+        String normalizedTradeType = tradeType == null ? "" : tradeType.trim();
+        if (!PURCHASE.equals(normalizedTradeType) && !SALES.equals(normalizedTradeType)) {
+            throw new IllegalArgumentException("거래구분은 매입 또는 매출이어야 합니다.");
+        }
+        if (customerId == null || customerId < 1L || baseDt == null) {
+            throw new IllegalArgumentException("거래처와 기준일이 필요합니다.");
+        }
+        Map<Long, ItemPriceLookupVO> result = new LinkedHashMap<Long, ItemPriceLookupVO>();
+        Set<Long> ids = positiveIds(materialIds);
+        if (ids.isEmpty()) {
+            return result;
+        }
+        Map<String, Object> params = tenantParams(tenantId);
+        params.put("customerId", customerId);
+        params.put("tradeType", normalizedTradeType);
+        params.put("materialIds", ids);
+        params.put("baseDt", baseDt.toString());
+        List<ItemPriceLookupVO> rows = dao.selectLookupPrices(params);
+        if (rows == null) {
+            return result;
+        }
+        for (ItemPriceLookupVO row : rows) {
+            row.setSupplierId(customerId);
+            applyPriceDefaults(row);
+            result.put(row.getMaterialId(), row);
+        }
+        return result;
+    }
+
+    @Override
+    public Set<Long> findMappedMaterialIds(Long tenantId, Long customerId, String tradeType) throws Exception {
+        requireTenant(tenantId);
+        if (customerId == null || customerId < 1L) {
+            throw new IllegalArgumentException("거래처가 필요합니다.");
+        }
+        Map<String, Object> params = tenantParams(tenantId);
+        params.put("customerId", customerId);
+        if (StringUtils.hasText(tradeType)) {
+            String normalizedTradeType = tradeType.trim();
+            if (!PURCHASE.equals(normalizedTradeType) && !SALES.equals(normalizedTradeType)) {
+                throw new IllegalArgumentException("거래구분은 매입 또는 매출이어야 합니다.");
+            }
+            params.put("tradeType", normalizedTradeType);
+        }
+        List<Long> ids = dao.selectMappedMaterialIds(params);
+        return ids == null ? new LinkedHashSet<Long>() : new LinkedHashSet<Long>(ids);
+    }
+
+    private Set<Long> positiveIds(Collection<Long> materialIds) {
+        Set<Long> ids = new LinkedHashSet<Long>();
+        if (materialIds != null) {
+            for (Long id : materialIds) {
+                if (id != null && id > 0L) {
+                    ids.add(id);
+                }
+            }
+        }
+        return ids;
+    }
+
+    @Override
     public Map<Long, ItemPriceLookupVO> findPurchasePrices(Long tenantId, Collection<Long> materialIds,
             LocalDate baseDt) throws Exception {
         requireTenant(tenantId);

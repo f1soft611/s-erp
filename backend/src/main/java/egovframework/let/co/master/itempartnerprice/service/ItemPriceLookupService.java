@@ -37,4 +37,21 @@ public interface ItemPriceLookupService {
      */
     Map<Long, ItemPriceLookupVO> findPurchasePrices(Long tenantId, Collection<Long> materialIds,
             LocalDate baseDt) throws Exception;
+
+    /**
+     * 거래처 지정 일괄 조회(품목 도움창 등). 한 거래처의 기준일 유효 단가를 여러 품목에 대해 한 번에 돌려준다.
+     * 선택 규칙은 {@link #findPrice}와 같다. 유효한 단가가 없는 품목은 결과에 없다.
+     *
+     * @param tradeType 매입 또는 매출
+     * @return 품목 ID별 결과
+     */
+    Map<Long, ItemPriceLookupVO> findPrices(Long tenantId, String tradeType, Long customerId,
+            Collection<Long> materialIds, LocalDate baseDt) throws Exception;
+
+    /**
+     * 거래처에 단가가 등록된(사용 중, 기간 무관) 품목 ID 집합.
+     *
+     * @param tradeType 매입 또는 매출. null이면 어느 쪽이든 연결로 본다.
+     */
+    java.util.Set<Long> findMappedMaterialIds(Long tenantId, Long customerId, String tradeType) throws Exception;
 }
