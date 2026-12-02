@@ -11,6 +11,8 @@ export const MATERIAL_LABELS: Record<string, FieldEntry> = {
   parentMaterialId: HIDDEN('품군 ID'),
   parentMaterialCode: '품군 코드',
   parentMaterialName: '품군',
+  imageNames: '이미지',
+  imageCount: '이미지 수',
   materialSpec: '품목규격',
   materialSpec2: '품목규격2',
   materialQuality: '품목재질',

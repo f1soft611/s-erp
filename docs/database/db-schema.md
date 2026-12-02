@@ -897,6 +897,26 @@
 - 조회/수정은 인증 tenant 및 `delete_status = 'N' AND deleted_at IS NULL` 조건으로 제한한다. 코드 중복 검사는 삭제 행을 포함한다.
 - 품목코드는 `materialCodeIdGnrService`의 기존 IDS/`tb_material_info` 키, 6자리, block size 1을 사용한다. `20261022_010`은 기존 1~6자리 숫자 품목코드 최댓값 다음 값으로 카운터를 초기화하며 더 높은 카운터를 유지한다. SQL은 작성만 했으며 현재 DB에 적용하지 않았다.
 
+### tb_material_images (2026-12-02, 미적용)
+
+품목당 여러 장의 이미지를 DB 바이너리로 보관한다. 품목 목록 조회는 이 테이블을 읽지 않고, 미리보기에서 한 품목씩 조회한다. [변경 이력](20261202/20261202_011_change_create_material_images.md), [SQL](20261202/20261202_011_create_material_images.sql), [롤백](20261202/20261202_011_rollback_create_material_images.sql). 실제 DB에는 적용하지 않았다(MCP로 `tb_material_info`의 `UNIQUE (material_id, tenant_id)`와 감사 컬럼 `varchar` 형식만 확인).
+
+| 컬럼 | 타입 | NULL/기본값 | 설명 |
+| --- | --- | --- | --- |
+| image_id | bigint | NOT NULL, BIGSERIAL | PK |
+| tenant_id | bigint | NOT NULL | 테넌트 |
+| material_id | bigint | NOT NULL | 품목 ID. 복합 FK `(material_id, tenant_id) → tb_material_info`, ON DELETE CASCADE |
+| file_name | varchar(200) | NOT NULL | 원본 파일명(경로 제거) |
+| content_type | varchar(30) | NOT NULL | `image/png`·`image/jpeg`·`image/webp` CHECK |
+| file_size | integer | NOT NULL | 바이트, 1 이상 3145728 이하 CHECK |
+| sort_seq | integer | NOT NULL, 0 | 표시 순서(등록 시 현재 최대+1) |
+| image_data | bytea | NOT NULL | 이미지 내용(저장 방식 EXTERNAL) |
+| created_by, updated_by | varchar(10) | NULL | 감사 사용자 ID 문자열 |
+| created_at, updated_at | timestamp | NOT NULL, now() | 감사 시각 |
+
+- 인덱스 `ix_tb_material_images_tenant_material (tenant_id, material_id, sort_seq, image_id)`.
+- 형식 시그니처·장수(품목당 5장)·3MB 한도는 서버가 검증하고 `tb_material_info` 행을 `FOR UPDATE`로 잠근 뒤 장수와 `sort_seq`를 정한다. 변경 이력은 `tb_system_change_history`(`MATERIAL`)에 이미지 이름 목록·장수로 남긴다.
+
 ### ids (전자정부 ID Generator 관리 테이블)
 
 | 컬럼 | 타입 | NULL | 기본값 | 설명 |
@@ -1485,6 +1505,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 - 2026-12-01: 시스템 이력관리 2단계로 업무 변경 이력 `tb_system_change_history` 신규 1개를 추가하는 스크립트(20261201_005)를 작성했다. 적용 전. [backend/DATABASE/20261201](../../backend/DATABASE/20261201) 참고.
 - 2026-12-01: 환경설정 메뉴별 권한 전환으로 `tb_menu.platform_only_at CHAR(1) NOT NULL DEFAULT 'N'`(CHECK Y/N) 추가 및 모듈관리 메뉴 `Y` 표시 `20261201_006`, `tb_system_policy` 제약 `ck_system_policy_builtin` 제거와 소수점 관리 8개·영업관리 3개 `system_policy_at='Y'`(소수점 `platform_only_at='N'`) `20261201_007`을 정의했다. 읽기 전용 MCP로 `tb_menu` 컬럼 부재, `system_policy_at='Y'` 2건, 제약 정의를 확인했고 실제 DB에는 적용하지 않았다. [docs/database/20261201](20261201) 및 [backend 사본](../../backend/DATABASE/20261201) 참고.
 - 2026-12-02: 품목 상위 품목 여부로 `tb_material_info.parent_at VARCHAR(1) NOT NULL DEFAULT 'N'`(CHECK `ck_tb_material_info_parent_at` Y/N)을 추가하고 하위가 있는 상위 품목을 `Y`로 채우는 `20261202_009`를 정의했다(상위 품목은 반제품만 가능, 서버가 하위 등록 시 갱신). 읽기 전용 MCP로 `parent_at` 컬럼 부재와 상위 2건(모두 반제품)·하위 3건(모두 제품)을 확인했고 실제 DB에는 적용하지 않았다. [docs/database/20261202](20261202), [backend 사본](../../backend/DATABASE/20261202) 참고.
+- 2026-12-02: 품목 이미지 보관용 `tb_material_images`(품목당 여러 장, `bytea`, 형식·크기 CHECK, 복합 FK CASCADE)를 만드는 `20261202_011`을 정의했다. 읽기 전용 MCP로 `tb_material_info`의 UNIQUE `(material_id, tenant_id)`와 감사 컬럼 형식을 확인했고 실제 DB에는 적용하지 않았다. [docs/database/20261202](20261202), [backend 사본](../../backend/DATABASE/20261202) 참고.
 - 2026-12-02: 변경 이력 문서 종류 공통코드(`tb_common_code_item`, 그룹 `CHANGE_DOC_TYPE`)에 구매요청·구매요청확정·발주·가입고·입고·출고의뢰·출고·수입검사·품목·매입단가·매출단가 11개 항목을 추가하는 데이터 시드 `20261202_002`를 정의했다(스키마 변경 없음, `20261202_001`의 그룹 시드 선행 필요). 읽기 전용 MCP로 테넌트 1개·그룹 1개(항목 SALES_ORDER 1건)와 유니크 키 `(group_id, item_code)`, 11개 모두 신규 추가임을 확인했고 실제 DB에는 적용하지 않았다. [docs/database/20261202](20261202) 및 [backend 사본](../../backend/DATABASE/20261202) 참고.
 - 2026-12-02: 변경 이력 문서 종류 공통코드(`tb_common_code_item`, 그룹 `CHANGE_DOC_TYPE`)에 사원(`EMPLOYEE`) 항목 1개를 추가하는 데이터 시드 `20261202_005`를 정의했다(스키마 변경 없음, `20261202_001`의 그룹 시드 선행 필요, `20261202_002`와 독립). 읽기 전용 MCP로 그룹 id 52와 `EMPLOYEE` 미등록, 최대 정렬 120을 확인했고 실제 DB에는 적용하지 않았다. [docs/database/20261202](20261202) 및 [backend 사본](../../backend/DATABASE/20261202) 참고.
 - 2026-12-01: 시스템 보호 규칙으로 `tb_module`/`tb_permission`/`tb_system_policy`에 `platform_only_at CHAR(1) NOT NULL DEFAULT 'N'`(CHECK Y/N) 추가 `20261201_002`, `tb_role` PLATFORM_ADMIN 유일 부분 인덱스 `uq_role_platform_admin` `20261201_003`, 소수점 관리 정책 8개 `platform_only_at='Y'` 표시 `20261201_004`를 정의했다. 읽기 전용 MCP로 컬럼 부재, PLATFORM_ADMIN 1건, 정책 8개 존재를 확인했고 실제 DB에는 적용하지 않았다. [docs/database/20261201](20261201) 및 [backend 사본](../../backend/DATABASE/20261201) 참고.

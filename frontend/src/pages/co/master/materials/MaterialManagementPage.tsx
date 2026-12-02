@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
+import CameraAltOutlinedIcon from '@mui/icons-material/CameraAltOutlined';
 import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRight';
 import ViewListOutlinedIcon from '@mui/icons-material/ViewListOutlined';
 import ClearIcon from '@mui/icons-material/Clear';
@@ -8,7 +9,7 @@ import HistoryIcon from '@mui/icons-material/History';
 import SaveIcon from '@mui/icons-material/Save';
 import SearchIcon from '@mui/icons-material/Search';
 import SettingsIcon from '@mui/icons-material/Settings';
-import { Box, IconButton, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { Badge, Box, IconButton, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
@@ -31,6 +32,8 @@ import { ClassificationSettingsDialog } from '../classification/components/Class
 import { ClassificationPickerDialog } from '../classification/components/ClassificationPickerDialog';
 import { CustomerPickerDialog } from '../../../../shared/components/customer-picker';
 import { MaterialGrid } from './components/MaterialGrid';
+import { MaterialImagePreviewPanel } from './image/MaterialImagePreviewPanel';
+import { useMaterialImages } from './image/useMaterialImages';
 import { createMaterialColumns } from './data/materialGridData';
 import { ADD_CHILD_ITEM_LABEL, buildChildMaterialDraft, canAddChildMaterial } from './data/materialHierarchy';
 import { resolvePackagingRules } from './data/materialPackaging';
@@ -48,6 +51,8 @@ type MaterialSearchSession = {
   detailValues: Record<string, PageSearchFieldValue>;
   /** 보기 방식. 없으면 트리. */
   viewMode?: MaterialViewMode;
+  /** 이미지 미리보기 패널이 열려 있는지. 없으면 닫힘. */
+  previewOpen?: boolean;
 };
 
 const DEFAULT_MATERIAL_SEARCH_SESSION: MaterialSearchSession = { keyword: '', detailValues: {} };
@@ -61,7 +66,8 @@ function isMaterialSearchSession(value: unknown): value is MaterialSearchSession
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<MaterialSearchSession>;
   return typeof candidate.keyword === 'string' && isPageSearchValues(candidate.detailValues)
-    && (candidate.viewMode === undefined || materialViewModes.includes(candidate.viewMode));
+    && (candidate.viewMode === undefined || materialViewModes.includes(candidate.viewMode))
+    && (candidate.previewOpen === undefined || typeof candidate.previewOpen === 'boolean');
 }
 
 function toMaterialSearchFilters(
@@ -171,6 +177,12 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
   const historyDocId = historyTarget && !String(historyTarget.materialId).startsWith('new-material-')
     ? Number(historyTarget.materialId) : NaN;
   const canViewHistory = Number.isFinite(historyDocId);
+  // 이미지 미리보기: 저장된 품목 하나를 골랐을 때만 이미지가 있다. 장수 배지는 패널이 닫혀 있어도 보이고, 내용은 패널이 열릴 때만 받는다.
+  const previewOpen = searchSession?.previewOpen === true;
+  const imageMaterialId = canViewHistory ? historyDocId : null;
+  const imageState = useMaterialImages(imageMaterialId, previewOpen);
+  const imageCount = imageMaterialId === null ? 0 : imageState.count;
+  const unsavedNewSelected = Boolean(historyTarget) && !canViewHistory;
   // 그리드는 선택이 같아도 새 배열을 넘기므로, 값이 같으면 상태를 바꾸지 않아 다시 그리기 반복을 막는다.
   const handleSelectionChange = useCallback((rowIds: F1GridRowId[]) => {
     setSelectedRowIds((current) => (
@@ -189,16 +201,37 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
       keyword: keyword.trim(),
       detailValues: searchSession?.detailValues ?? {},
       viewMode,
+      previewOpen,
     };
     search(toMaterialSearchFilters(session), session);
   };
   const searchDetails = (values: Record<string, PageSearchFieldValue>) => {
-    const session = { keyword: keyword.trim(), detailValues: values, viewMode };
+    const session = { keyword: keyword.trim(), detailValues: values, viewMode, previewOpen };
     search(toMaterialSearchFilters(session), session);
+  };
+  const previewPanelRef = useRef<HTMLDivElement>(null);
+  const scrollPanelIntoView = useRef(false);
+  // 좁은 화면에서는 패널이 그리드 아래에 쌓이므로, 버튼으로 열었을 때 보이는 곳까지 내려 준다.
+  useEffect(() => {
+    if (!previewOpen || !scrollPanelIntoView.current) return;
+    scrollPanelIntoView.current = false;
+    if (window.matchMedia?.('(max-width: 899.95px)').matches) {
+      previewPanelRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [previewOpen]);
+  const togglePreview = () => {
+    const session: MaterialSearchSession = {
+      keyword: searchSession?.keyword ?? '',
+      detailValues: searchSession?.detailValues ?? {},
+      viewMode,
+      previewOpen: !previewOpen,
+    };
+    setSearchSession(session);
+    scrollPanelIntoView.current = !previewOpen;
   };
   const changeViewMode = (next: MaterialViewMode) => {
     if (next === viewMode) return;
-    const session = { keyword: keyword.trim(), detailValues: searchSession?.detailValues ?? {}, viewMode: next };
+    const session = { keyword: keyword.trim(), detailValues: searchSession?.detailValues ?? {}, viewMode: next, previewOpen };
     search(toMaterialSearchFilters(session), session);
   };
   const actions: PermissionActionGroupDefinition[] = [
@@ -260,10 +293,23 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
             <ViewListOutlinedIcon fontSize="small" />목록
           </ToggleButton>
         </ToggleButtonGroup>
+        <Badge badgeContent={imageCount} color="primary" invisible={imageCount === 0} overlap="rectangular" sx={{ ml: 1 }}>
+          <ToggleButton value="preview" size="small" selected={previewOpen} onChange={togglePreview}
+            aria-label={imageCount > 0 ? `이미지 미리보기, ${imageCount}장` : '이미지 미리보기'}
+            sx={{ height: 40, gap: 0.5, px: 1.5 }}>
+            <CameraAltOutlinedIcon fontSize="small" />미리보기
+          </ToggleButton>
+        </Badge>
       </Box>
     </PageSearchArea>
     <PageMessageArea message={management.error} onClose={() => management.setError('')} pageSpacing="outer" />
-    <Box sx={{ flex: 1, minHeight: 280, minWidth: 0, p: 2 }}>
+    <Box sx={previewOpen ? {
+      flex: 1, minHeight: 280, minWidth: 0, p: 2, display: 'grid', gap: 1.5,
+      gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 360px' },
+      gridTemplateRows: { xs: 'minmax(420px, 60vh) minmax(360px, 55vh)', md: 'minmax(0, 1fr)' },
+      overflowY: { xs: 'auto', md: 'hidden' },
+    } : { flex: 1, minHeight: 280, minWidth: 0, p: 2 }}>
+      <Box sx={{ minWidth: 0, minHeight: 0, height: '100%' }}>
       <MaterialGrid rows={management.rows} columns={columns} viewMode={viewMode}
         highlightKeyword={management.appliedFilters.keyword}
         canCreate={canCreate && !management.loading && !management.saving}
@@ -273,6 +319,13 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
         treeRef={treeRef} listRef={listRef} onChangesChange={management.handleChangesChange}
         onSelectionChange={handleSelectionChange} onAddRoot={addRoot} onAddChild={addChild}
         isAddChildDisabled={isAddChildDisabled} />
+      </Box>
+      {previewOpen ? <Box ref={previewPanelRef} sx={{ minWidth: 0, minHeight: 0, display: 'flex' }}>
+        <MaterialImagePreviewPanel state={imageState} canEdit={canUpdate}
+          unsavedNew={unsavedNewSelected}
+          target={imageMaterialId !== null && historyTarget
+            ? { materialId: imageMaterialId, label: `${historyTarget.materialCode} ${historyTarget.materialName}` } : null} />
+      </Box> : null}
     </Box>
     {historyTarget && canViewHistory ? <ChangeHistoryDialog open={historyOpen}
       onClose={() => setHistoryOpen(false)} docType="MATERIAL" docId={historyDocId}
