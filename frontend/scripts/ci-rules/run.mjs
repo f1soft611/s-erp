@@ -130,6 +130,7 @@ export function runRules({ files, rules, config, catalog, exceptions, baseline =
           level,
           file: file.repoPath ?? file.path,
           line: hit.line,
+          lineCount: hit.lineCount,
           message: hit.message,
           fix: entry.fix ?? '',
           tool: entry.tool ?? '',
@@ -153,12 +154,32 @@ export function runRules({ files, rules, config, catalog, exceptions, baseline =
   }
   // 기준선(baseline): 동결된 기존 위반 파일은 제외한다.
   const frozen = (ruleId) => (config[ruleId]?.baseline === true ? new Set((baseline[ruleId] ?? []).map(normalizeRepoPath)) : new Set());
+  const baselineLineCount = (ruleId, file) => {
+    const counts = baseline._lineCounts?.[ruleId] ?? {};
+    const path = Object.keys(counts).find((candidate) => normalizeRepoPath(candidate) === normalizeRepoPath(file));
+    return path === undefined ? undefined : counts[path];
+  };
+  if (config['QUAL-001']?.baseline === true && Array.isArray(baseline['QUAL-001'])) {
+    for (const path of baseline['QUAL-001']) {
+      const count = baselineLineCount('QUAL-001', path);
+      if (!Number.isInteger(count) || count < 0) {
+        throw new Error(`QUAL-001 기준 줄 수가 없습니다: ${path}. --write-quality-line-baseline 으로 기준선을 갱신하세요.`);
+      }
+    }
+  }
   const stillViolating = new Map();
   for (const v of found) {
     if (!stillViolating.has(v.rule)) stillViolating.set(v.rule, new Set());
     stillViolating.get(v.rule).add(normalizeRepoPath(v.file));
   }
-  const afterBaseline = found.filter((v) => !frozen(v.rule).has(normalizeRepoPath(v.file)));
+  const afterBaseline = found.filter((v) => {
+    if (!frozen(v.rule).has(normalizeRepoPath(v.file))) return true;
+    if (v.rule !== 'QUAL-001') return false;
+    const originalLines = baselineLineCount(v.rule, v.file);
+    if (typeof originalLines !== 'number' || typeof v.lineCount !== 'number' || v.lineCount <= originalLines) return false;
+    v.message = `기준선 ${originalLines}줄에서 ${v.lineCount}줄로 ${v.lineCount - originalLines}줄 증가했습니다(한도 ${config[v.rule]?.maxLines ?? 1000}줄). 파일을 분리하세요`;
+    return true;
+  });
   for (const ruleId of Object.keys(baseline)) {
     if (config[ruleId]?.baseline !== true || offRules.has(ruleId)) continue;
     for (const path of baseline[ruleId]) {
@@ -240,6 +261,31 @@ async function main(argv) {
   const sourceFiles = collectFiles(root, listScannablePaths(root));
   const files = [...sourceFiles, ...trackedPaths];
   const baselinePath = argValue(argv, '--baseline') ?? join(SCRIPT_DIR, 'baseline.json');
+  const readBaseline = () => existsSync(baselinePath) ? readJson(baselinePath) : {};
+
+  if (argv.includes('--write-quality-line-baseline')) {
+    const previous = readBaseline();
+    const qualityPaths = previous['QUAL-001'];
+    if (!Array.isArray(qualityPaths)) throw new Error('baseline.json 에 QUAL-001 파일 목록이 없습니다.');
+    const sourceByPath = new Map(sourceFiles.map((file) => [normalizeRepoPath(file.repoPath ?? file.path), file]));
+    const counts = {};
+    for (const path of qualityPaths) {
+      const file = sourceByPath.get(normalizeRepoPath(path));
+      if (!file || typeof file.text !== 'string') throw new Error(`QUAL-001 기준선 파일을 읽을 수 없습니다: ${path}`);
+      const lineCount = file.text.endsWith('\n') ? file.text.split('\n').length - 1 : file.text.split('\n').length;
+      counts[path] = lineCount;
+    }
+    const next = {
+      ...previous,
+      _lineCounts: {
+        ...previous._lineCounts,
+        'QUAL-001': Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b))),
+      },
+    };
+    writeFileSync(baselinePath, `${JSON.stringify(next, null, 2)}\n`);
+    console.log(`QUAL-001 줄 수 기준선을 기록했습니다: ${baselinePath} (${qualityPaths.length}개 파일)`);
+    return;
+  }
 
   // 기준선 생성: baseline:true 규칙의 현재 위반 파일을 baseline.json 에 기록한다(기존 위반 동결).
   if (argv.includes('--write-baseline')) {
@@ -249,8 +295,10 @@ async function main(argv) {
       if (config[v.rule]?.baseline === true) (out[v.rule] ??= new Set()).add(v.file);
     }
     const sorted = Object.fromEntries(Object.keys(out).sort().map((id) => [id, [...out[id]].sort()]));
+    const previousLineCounts = readBaseline()._lineCounts;
+    if (previousLineCounts) sorted._lineCounts = previousLineCounts;
     writeFileSync(baselinePath, `${JSON.stringify(sorted, null, 2)}\n`);
-    console.log(`기준선을 기록했습니다: ${baselinePath} (${Object.keys(sorted).map((id) => `${id} ${sorted[id].length}건`).join(', ') || '없음'})`);
+    console.log(`기준선을 기록했습니다: ${baselinePath} (${Object.keys(out).sort().map((id) => `${id} ${out[id].size}건`).join(', ') || '없음'})`);
     return;
   }
   const baseline = existsSync(baselinePath) ? readJson(baselinePath) : {};
