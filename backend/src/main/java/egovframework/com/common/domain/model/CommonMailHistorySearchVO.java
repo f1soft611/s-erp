@@ -22,6 +22,7 @@ public class CommonMailHistorySearchVO implements Serializable {
     private String mailTypeCd;
     private int pageIndex = 1;
     private int pageUnit = DEFAULT_PAGE_UNIT;
+    private boolean unpaged;
 
     public Long getTenantId() { return tenantId; }
     public void setTenantId(Long tenantId) { this.tenantId = tenantId; }
@@ -38,6 +39,8 @@ public class CommonMailHistorySearchVO implements Serializable {
     public int getPageIndex() { return pageIndex; }
     public void setPageIndex(int pageIndex) { this.pageIndex = pageIndex < 1 ? 1 : Math.min(pageIndex, MAX_PAGE_INDEX); }
     public int getPageUnit() { return pageUnit; }
+    public boolean isUnpaged() { return unpaged; }
+    public void setUnpaged(boolean unpaged) { this.unpaged = unpaged; }
 
     public void setPageUnit(int pageUnit) {
         this.pageUnit = pageUnit < 1 ? DEFAULT_PAGE_UNIT : Math.min(pageUnit, MAX_PAGE_UNIT);

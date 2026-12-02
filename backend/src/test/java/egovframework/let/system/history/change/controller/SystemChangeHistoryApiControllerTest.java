@@ -16,6 +16,10 @@ import java.util.Collections;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 
 import egovframework.com.cmm.LoginVO;
@@ -94,6 +98,42 @@ class SystemChangeHistoryApiControllerTest {
         verify(service).search(captor.capture());
         assertThat(captor.getValue().getSize()).isEqualTo(50);
         assertThat(captor.getValue().getPage()).isEqualTo(2);
+    }
+
+    @Test
+    void unpagedListForwardsRecentFilterAndStillRequiresPermissionAndDates() throws Exception {
+        stubPage();
+        controller.listUnpaged("2026-12-01", "2026-12-07", null, null, null, null, true, user());
+        ArgumentCaptor<SystemChangeHistorySearchVO> captor = ArgumentCaptor.forClass(SystemChangeHistorySearchVO.class);
+        verify(service).search(captor.capture());
+        assertThat(captor.getValue().isUnpaged()).isTrue();
+        assertThat(captor.getValue().isRecentOnly()).isTrue();
+        verify(guard).requireRead(any(LoginVO.class));
+    }
+
+    @Test
+    void httpRoutesBothUnpagedAndLegacyRequests() throws Exception {
+        stubPage();
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user(), "test"));
+        try {
+            org.springframework.test.web.servlet.MockMvc mvc = MockMvcBuilders.standaloneSetup(controller)
+                    .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                    .get("/api/v1/system/history/change")
+                    .param("from", "2026-12-01").param("to", "2026-12-07")
+                    .param("unpaged", "true").param("recentOnly", "true"))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                    .get("/api/v1/system/history/change")
+                    .param("from", "2026-12-01").param("to", "2026-12-07"))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+            ArgumentCaptor<SystemChangeHistorySearchVO> captor = ArgumentCaptor.forClass(SystemChangeHistorySearchVO.class);
+            verify(service, org.mockito.Mockito.times(2)).search(captor.capture());
+            assertThat(captor.getAllValues().get(0).isUnpaged()).isTrue();
+            assertThat(captor.getAllValues().get(1).isUnpaged()).isFalse();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 
     @Test

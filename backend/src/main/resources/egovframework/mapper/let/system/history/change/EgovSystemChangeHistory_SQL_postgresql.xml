@@ -52,22 +52,36 @@
         </if>
     </sql>
 
+    <sql id="filteredChangeHistory">
+        WITH filtered AS (
+            SELECT h.*,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY h.module_cd, h.doc_type, NULLIF(h.doc_no, ''),
+                           CASE WHEN NULLIF(h.doc_no, '') IS NULL THEN h.doc_id END, h.changed_by
+                       ORDER BY h.changed_at DESC, h.change_history_id DESC
+                   ) AS change_rank
+            FROM tb_system_change_history h
+            <include refid="changeHistoryWhere"/>
+        )
+    </sql>
+
     <select id="selectChangeHistoryList"
             parameterType="egovframework.let.system.history.change.domain.model.SystemChangeHistorySearchVO"
             resultType="egovframework.let.system.history.change.domain.model.SystemChangeHistoryRowVO">
+        <include refid="filteredChangeHistory"/>
         SELECT <include refid="changeHistoryColumns"/>
-        FROM tb_system_change_history h
-        <include refid="changeHistoryWhere"/>
+        FROM filtered h
+        <if test="recentOnly">WHERE h.change_rank = 1</if>
         ORDER BY h.changed_at DESC, h.change_history_id DESC
-        LIMIT #{size} OFFSET #{offset}
+        <if test="!unpaged">LIMIT #{size} OFFSET #{offset}</if>
     </select>
 
     <select id="selectChangeHistoryCount"
             parameterType="egovframework.let.system.history.change.domain.model.SystemChangeHistorySearchVO"
             resultType="long">
-        SELECT COUNT(*)
-        FROM tb_system_change_history h
-        <include refid="changeHistoryWhere"/>
+        <include refid="filteredChangeHistory"/>
+        SELECT COUNT(*) FROM filtered h
+        <if test="recentOnly">WHERE h.change_rank = 1</if>
     </select>
 
     <!-- 문서별 조회: 기간 없이 (tenant, doc_type, doc_id) 로 조회한다. 다른 테넌트 문서는 결과가 비어 있다. -->

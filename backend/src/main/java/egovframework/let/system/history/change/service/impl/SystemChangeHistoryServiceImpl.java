@@ -203,6 +203,8 @@ public class SystemChangeHistoryServiceImpl implements SystemChangeHistoryServic
         query.setDocType(search.getDocType());
         query.setActionCd(search.getActionCd());
         query.setKeyword(search.getKeyword());
+        query.setUnpaged(search.isUnpaged());
+        query.setRecentOnly(search.isRecentOnly());
         query.setFromAt(Date.from(search.getFrom().atStartOfDay(zone).toInstant()));
         // 종료일은 그날 끝까지 포함하므로 다음 날 0시 미만으로 조회한다.
         query.setToBeforeAt(Date.from(search.getTo().plusDays(1).atStartOfDay(zone).toInstant()));

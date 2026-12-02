@@ -15,6 +15,6 @@ export type ChangeHistoryQuery = {
   docType?: string;
   actionCd?: ChangeActionCd;
   keyword?: string;
-  page: number;
-  size: number;
+  unpaged: boolean;
+  recentOnly: boolean;
 };

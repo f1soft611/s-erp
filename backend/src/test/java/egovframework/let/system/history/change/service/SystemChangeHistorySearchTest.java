@@ -42,6 +42,23 @@ class SystemChangeHistorySearchTest {
     }
 
     @Test
+    void unpagedRecentQueryIsPassedToMapper() throws Exception {
+        SystemChangeHistorySearchVO search = range();
+        search.setUnpaged(true);
+        search.setRecentOnly(true);
+        when(dao.selectCount(any(SystemChangeHistorySearchVO.class))).thenReturn(1L);
+        when(dao.selectList(any(SystemChangeHistorySearchVO.class)))
+                .thenReturn(Collections.singletonList(row("SALES_ORDER")));
+
+        service.search(search);
+
+        ArgumentCaptor<SystemChangeHistorySearchVO> captor = ArgumentCaptor.forClass(SystemChangeHistorySearchVO.class);
+        verify(dao).selectList(captor.capture());
+        assertThat(captor.getValue().isUnpaged()).isTrue();
+        assertThat(captor.getValue().isRecentOnly()).isTrue();
+    }
+
+    @Test
     void searchRequiresTenant() throws Exception {
         SystemChangeHistorySearchVO search = range();
         search.setTenantId(null);

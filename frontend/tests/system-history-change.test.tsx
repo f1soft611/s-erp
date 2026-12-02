@@ -54,24 +54,30 @@ describe('이력관리 업무 변경 이력', () => {
     historyCodeMocks.fetchCommonCodeGroups.mockResolvedValue([
       { id: 'change-action', groupCode: 'CHANGE_ACTION', useAt: 'Y' },
       { id: 'change-doc-type', groupCode: 'CHANGE_DOC_TYPE', useAt: 'Y' },
+      { id: 'change-module', groupCode: 'CHANGE_MODULE', useAt: 'Y' },
     ]);
     historyCodeMocks.fetchCommonCodeItems.mockImplementation((groupId: string) =>
       Promise.resolve(
         groupId === 'change-action'
           ? [{ itemCode: 'UPDATE', itemNm: '변경', sortOrder: 1, useAt: 'Y' }]
-          : [{ itemCode: 'SALES_ORDER', itemNm: '수주', sortOrder: 1, useAt: 'Y' }],
+          : groupId === 'change-module'
+            ? [{ id: 's', itemCode: 'SALES', itemNm: '영업관리', sortOrder: 1, useAt: 'Y' },
+              { id: 'm', itemCode: 'MATERIALS', itemNm: '구매자재', sortOrder: 2, useAt: 'Y' }]
+            : [{ itemCode: 'SALES_ORDER', itemNm: '수주', parentItemId: 's', sortOrder: 1, useAt: 'Y' },
+              { itemCode: 'PURCHASE_ORDER', itemNm: '발주', parentItemId: 'm', sortOrder: 2, useAt: 'Y' }],
       ),
     );
     historyCodeMocks.fetchCommonCodeModuleOptions.mockResolvedValue([
       { value: 'SALES', label: '영업관리' },
+      { value: 'MATERIALS', label: '구매자재' },
     ]);
   });
 
-  it('탭을 열면 오늘 포함 최근 7일, 1페이지, 20건 단위로 조회하고 목록을 보여 준다', async () => {
+  it('탭을 열면 최근 7일 동안 최신 이력을 페이징 없이 조회한다', async () => {
     await openChangeTab();
 
     const query = mockedChange.mock.calls[0][0];
-    expect(query).toMatchObject({ page: 1, size: 20 });
+    expect(query).toMatchObject({ unpaged: true, recentOnly: true });
     expect((Date.parse(`${query.to}T00:00:00`) - Date.parse(`${query.from}T00:00:00`)) / 86_400_000).toBe(6);
     expect(query).not.toHaveProperty('tenantId');
     expect(query.actionCd).toBeUndefined();
@@ -79,6 +85,20 @@ describe('이력관리 업무 변경 이력', () => {
     expect(screen.getByText('변경')).toBeInTheDocument();
     expect(screen.getByText('삭제')).toBeInTheDocument();
     expect(screen.getAllByText('홍길동 (hong.gd)')).toHaveLength(3);
+  });
+
+  it('최근 이력만 보기 해제 후 전체를 조회하고 초기화하면 다시 켜진다', async () => {
+    await openChangeTab();
+    openDetail();
+    const dialog = screen.getByRole('dialog', { name: '상세 검색' });
+    const toggle = within(dialog).getByRole('switch', { name: '최근 이력만 보기' });
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    fireEvent.click(within(dialog).getByRole('button', { name: '조회' }));
+    await waitFor(() => expect(mockedChange).toHaveBeenLastCalledWith(expect.objectContaining({ unpaged: true, recentOnly: false })));
+    openDetail();
+    fireEvent.click(within(screen.getByRole('dialog', { name: '상세 검색' })).getByRole('button', { name: '초기화' }));
+    await waitFor(() => expect(mockedChange).toHaveBeenLastCalledWith(expect.objectContaining({ unpaged: true, recentOnly: true })));
   });
 
   it('기간·모듈·문서 종류·구분·검색어가 요청에 실린다', async () => {
@@ -99,8 +119,30 @@ describe('이력관리 업무 변경 이력', () => {
     await waitFor(() => expect(mockedChange).toHaveBeenCalledTimes(2));
     expect(mockedChange).toHaveBeenLastCalledWith({
       from: '2026-11-20', to: '2026-11-25', moduleCd: 'SALES', docType: 'SALES_ORDER', actionCd: 'UPDATE',
-      keyword: 'SO-1', page: 1, size: 20,
+      keyword: 'SO-1', unpaged: true, recentOnly: true,
     });
+
+  });
+
+  it('모듈에 따라 상위코드가 일치하는 문서 종류만 표시하고 변경 시 기존 선택을 지운다', async () => {
+      await openChangeTab();
+      openDetail();
+      const dialog = screen.getByRole('dialog', { name: '상세 검색' });
+      fireEvent.mouseDown(within(dialog).getByLabelText('문서 종류'));
+      expect(await screen.findByRole('option', { name: '수주' })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: '발주' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('option', { name: '수주' }));
+      fireEvent.mouseDown(within(dialog).getByLabelText('모듈'));
+      fireEvent.click(await screen.findByRole('option', { name: '구매자재' }));
+      fireEvent.mouseDown(within(dialog).getByLabelText('문서 종류'));
+      expect(await screen.findByRole('option', { name: '발주' })).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: '수주' })).not.toBeInTheDocument();
+      expect(screen.getByRole('option', { name: '전체' })).toHaveAttribute('aria-selected', 'true');
+      fireEvent.click(screen.getByRole('option', { name: '발주' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: '조회' }));
+      await waitFor(() => expect(mockedChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ moduleCd: 'MATERIALS', docType: 'PURCHASE_ORDER' }),
+      ));
   });
 
   it('기간을 비우면 조회하지 않고 검증 메시지 1개만 보인다', async () => {

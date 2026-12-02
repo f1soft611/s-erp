@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ClearIcon from '@mui/icons-material/Clear';
-import { Alert, Box, IconButton, Pagination, TextField } from '@mui/material';
+import { Alert, Box, IconButton, TextField } from '@mui/material';
 import { F1Grid, type F1GridColumn } from '../../../../../shared/components/f1-grid';
 import { PageLoadBoundary } from '../../../../../shared/components/PageLoadBoundary';
 import { PageMessageArea } from '../../../../../shared/components/PageMessageArea';
@@ -9,9 +9,8 @@ import { PageSearchArea } from '../../../../../shared/components/PageSearchArea'
 import type { PageSearchField, PageSearchFieldValue } from '../../../../../shared/components/page-search/searchFields';
 import { SearchResultMessage } from '../../../../../shared/components/SearchResultMessage';
 import { useInitialLoadState } from '../../../../../shared/hooks/useInitialLoadState';
-import { usePagination } from '../../../../../shared/hooks/usePagination';
 import { defaultAccessPeriod, formatOccurredAt } from '../data/accessHistoryFormat';
-import { periodOf } from '../data/historyPeriod';
+import { periodOf, validatePeriod } from '../data/historyPeriod';
 import { getMailHistory } from '../services/mailHistory.service';
 import {
   HISTORY_CODE_GROUPS,
@@ -20,7 +19,6 @@ import {
   type HistoryCodeOption,
 } from '../hooks/useHistoryCodeOptions';
 import {
-  MAIL_HISTORY_PAGE_SIZE,
   MAIL_HISTORY_RECEIPT_LABELS,
   type MailHistoryQuery,
   type MailHistoryRow,
@@ -32,7 +30,7 @@ type Props = {
   onSearchAction?: (action: AccessSearchAction) => void;
 };
 type SearchValues = Record<string, PageSearchFieldValue>;
-type AppliedFilter = Omit<MailHistoryQuery, 'pageIndex' | 'pageUnit'>;
+type AppliedFilter = MailHistoryQuery;
 /** 발송 상태·메일 종류 선택지는 공통코드(MAIL_STATUS, MAIL_TYPE)에서 읽는다. */
 type MailCodeOptions = { statuses: HistoryCodeOption[]; types: HistoryCodeOption[] };
 
@@ -43,6 +41,7 @@ function toFilter(values: SearchValues, recipient: string): AppliedFilter {
   const statusCd = textOf(values.statusCd);
   const mailTypeCd = textOf(values.mailTypeCd);
   return {
+    unpaged: true,
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
     ...(statusCd ? { statusCd } : {}),
@@ -90,7 +89,7 @@ const fieldsFor = (codes: MailCodeOptions): PageSearchField[] => [
 const errorMessage = (cause: unknown) =>
   cause instanceof Error && cause.message ? cause.message : '메일 발송 이력을 조회하지 못했습니다.';
 
-/** 메일 발송 이력 탭: 기존 API의 선택 조건과 20건 단위 페이징을 사용한다. */
+/** 메일 발송 이력 탭: 접속 이력과 같은 기간 조건으로 조회한다. */
 export function MailHistoryTab({ canExportExcel, onSearchAction }: Props) {
   const defaults = useMemo<SearchValues>(() => ({
     period: defaultAccessPeriod(),
@@ -107,11 +106,9 @@ export function MailHistoryTab({ canExportExcel, onSearchAction }: Props) {
   const [error, setError] = useState('');
   const [validation, setValidation] = useState('');
   const [searchSeq, setSearchSeq] = useState(0);
-  const { page, setPage } = usePagination({ initialPageSize: MAIL_HISTORY_PAGE_SIZE });
   const { start, succeed, fail, ...initialLoad } = useInitialLoadState({ networkOnly: true });
   const loadId = useRef(0);
   const lastFilter = useRef<AppliedFilter>(toFilter(defaults, ''));
-  const lastPage = useRef(1);
   const { options: codeGroups } = useHistoryCodeOptions([HISTORY_CODE_GROUPS.mailStatus, HISTORY_CODE_GROUPS.mailType]);
   const codes = useMemo<MailCodeOptions>(() => ({
     statuses: codeGroups[HISTORY_CODE_GROUPS.mailStatus] ?? [],
@@ -120,19 +117,17 @@ export function MailHistoryTab({ canExportExcel, onSearchAction }: Props) {
   const fieldsDef = useMemo(() => fieldsFor(codes), [codes]);
   const columns = useMemo(() => createColumns(codes), [codes]);
 
-  const load = useCallback(async (filter: AppliedFilter, nextPage: number) => {
+  const load = useCallback(async (filter: AppliedFilter) => {
     const id = ++loadId.current;
     lastFilter.current = filter;
-    lastPage.current = nextPage;
     setLoading(true);
     setError('');
     start();
     try {
-      const result = await getMailHistory({ ...filter, pageIndex: nextPage, pageUnit: MAIL_HISTORY_PAGE_SIZE });
+      const result = await getMailHistory(filter);
       if (id !== loadId.current) return;
       setRows(result.items);
       setTotal(result.total);
-      setPage(nextPage);
       setLoaded(true);
       setSearchSeq((value) => value + 1);
       succeed();
@@ -143,23 +138,23 @@ export function MailHistoryTab({ canExportExcel, onSearchAction }: Props) {
     } finally {
       if (id === loadId.current) setLoading(false);
     }
-  }, [start, succeed, fail, setPage]);
+  }, [start, succeed, fail]);
 
   useEffect(() => {
     let active = true;
-    queueMicrotask(() => { if (active) void load(lastFilter.current, 1); });
+    queueMicrotask(() => { if (active) void load(lastFilter.current); });
     return () => { active = false; };
   }, [load]);
 
   const runSearch = (values: SearchValues, searchRecipient: string) => {
-    const { from, to } = periodOf(values.period);
-    if (!from || !to) {
-      setValidation('조회 기간의 시작일과 종료일을 모두 입력해 주세요.');
+    const errors = validatePeriod(values.period);
+    if (errors.length) {
+      setValidation(errors.join('\n'));
       return;
     }
     setValidation('');
     setApplied(values);
-    void load(toFilter(values, searchRecipient), 1);
+    void load(toFilter(values, searchRecipient));
   };
 
   const runRef = useRef<() => void>(() => undefined);
@@ -167,9 +162,8 @@ export function MailHistoryTab({ canExportExcel, onSearchAction }: Props) {
   const runStable = useCallback(() => runRef.current(), []);
   useEffect(() => { onSearchAction?.({ run: runStable, disabled: loading }); }, [onSearchAction, runStable, loading]);
 
-  const pageCount = Math.max(1, Math.ceil(total / MAIL_HISTORY_PAGE_SIZE));
   return (
-    <PageLoadBoundary {...initialLoad} label="메일 발송 이력" onRetry={() => void load(lastFilter.current, lastPage.current)}>
+    <PageLoadBoundary {...initialLoad} label="메일 발송 이력" onRetry={() => void load(lastFilter.current)}>
       <PageSearchArea
         searchField={(
           <TextField
@@ -206,7 +200,7 @@ export function MailHistoryTab({ canExportExcel, onSearchAction }: Props) {
           setDraft(values);
           setApplied(values);
           setRecipient('');
-          void load(toFilter(values, ''), 1);
+          void load(toFilter(values, ''));
         }}
         detailLoading={loading}
       />
@@ -239,16 +233,6 @@ export function MailHistoryTab({ canExportExcel, onSearchAction }: Props) {
             allowAddRowInContextMenu={false}
           />
         </Box>
-        {pageCount > 1 ? (
-          <Pagination
-            count={pageCount}
-            page={page}
-            onChange={(_event, nextPage) => void load(lastFilter.current, nextPage)}
-            disabled={loading}
-            aria-label="메일 발송 이력 페이지"
-            sx={{ alignSelf: 'center', pt: 1 }}
-          />
-        ) : null}
       </Box>
     </PageLoadBoundary>
   );

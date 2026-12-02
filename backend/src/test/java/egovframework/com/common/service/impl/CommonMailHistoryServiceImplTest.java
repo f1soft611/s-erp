@@ -94,10 +94,25 @@ class CommonMailHistoryServiceImplTest {
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> serviceWithEmptyResult().list(search))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("조회 기간");
         }
+
         CommonMailHistorySearchVO ok = new CommonMailHistorySearchVO();
         ok.setFrom("2026-12-01");
         ok.setTo("2026-12-01");
         org.assertj.core.api.Assertions.assertThatCode(() -> serviceWithEmptyResult().list(ok)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void unpagedQueryRequiresAValidPeriodOfAtMost31Days() {
+        CommonMailHistorySearchVO search = new CommonMailHistorySearchVO();
+        search.setUnpaged(true);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> serviceWithEmptyResult().list(search))
+                .isInstanceOf(IllegalArgumentException.class);
+        search.setFrom("2026-11-01");
+        search.setTo("2026-12-02");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> serviceWithEmptyResult().list(search))
+                .isInstanceOf(IllegalArgumentException.class);
+        search.setTo("2026-12-01");
+        org.assertj.core.api.Assertions.assertThatCode(() -> serviceWithEmptyResult().list(search)).doesNotThrowAnyException();
     }
 
     @Test

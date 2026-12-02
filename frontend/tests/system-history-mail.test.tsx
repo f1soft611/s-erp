@@ -61,7 +61,7 @@ describe('이력관리 메일 발송 이력', () => {
     ));
   });
 
-  it('기존 조회 API의 행 필드와 서버 페이징을 표시한다', async () => {
+  it('메일 발송 이력을 페이지 구분 없이 표시한다', async () => {
     render(<HistoryPage selectedMenuPermissions={permissions} />);
     fireEvent.click(screen.getByRole('tab', { name: '메일 발송 이력' }));
 
@@ -69,8 +69,8 @@ describe('이력관리 메일 발송 이력', () => {
     expect(screen.getByText('홍길동 · hong@example.com')).toBeInTheDocument();
     expect(screen.getByText('발송 완료')).toBeInTheDocument();
     expect(screen.getByText('링크 접속 확인')).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: '메일 발송 이력 페이지' })).toBeInTheDocument();
-    expect(mockedApiGet).toHaveBeenCalledWith(expect.stringContaining('pageIndex=1&pageUnit=20'));
+    expect(screen.queryByRole('navigation', { name: '메일 발송 이력 페이지' })).not.toBeInTheDocument();
+    expect(mockedApiGet).toHaveBeenCalledWith(expect.stringContaining('unpaged=true'));
 
     fireEvent.change(screen.getByRole('textbox', { name: '메일 발송 이력 검색' }), {
       target: { value: 'hong@example.com' },
@@ -80,10 +80,6 @@ describe('이력관리 메일 발송 이력', () => {
       expect.stringContaining('recipient=hong%40example.com'),
     ));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Go to page 2' }));
-    await waitFor(() => expect(mockedApiGet).toHaveBeenLastCalledWith(
-      expect.stringContaining('pageIndex=2&pageUnit=20'),
-    ));
   });
 
   it('첫 조회는 오늘을 포함한 최근 7일 기간으로 요청한다', async () => {
@@ -123,6 +119,21 @@ describe('이력관리 메일 발송 이력', () => {
     expect(mockedApiGet.mock.calls.filter(([path]) => path.includes('/system/mail-history'))).toHaveLength(initialRequestCount);
   });
 
+  it('메일 기간이 31일을 넘으면 빠른 조회를 차단한다', async () => {
+    render(<HistoryPage selectedMenuPermissions={permissions} />);
+    fireEvent.click(screen.getByRole('tab', { name: '메일 발송 이력' }));
+    expect(await screen.findByText('공유 문서 안내')).toBeInTheDocument();
+    const count = mockedApiGet.mock.calls.filter(([path]) => path.includes('/system/mail-history')).length;
+    fireEvent.click(screen.getByRole('button', { name: '상세 검색 열기' }));
+    const dialog = screen.getByRole('dialog', { name: '상세 검색' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /조회 기간 시작일/ }), { target: { value: '2026-10-01' } });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /조회 기간 종료일/ }), { target: { value: '2026-12-01' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: '검색 닫기' }));
+    fireEvent.click(screen.getByRole('button', { name: '조회' }));
+    expect(await screen.findByText(/최대 31일/)).toBeInTheDocument();
+    expect(mockedApiGet.mock.calls.filter(([path]) => path.includes('/system/mail-history'))).toHaveLength(count);
+  });
+
   it('상세검색 초기화는 최근 7일 기간을 복원하고 첫 페이지를 조회한다', async () => {
     render(<HistoryPage selectedMenuPermissions={permissions} />);
     fireEvent.click(screen.getByRole('tab', { name: '메일 발송 이력' }));
@@ -145,8 +156,7 @@ describe('이력관리 메일 발송 이력', () => {
     expect(from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect((Date.parse(`${to}T00:00:00`) - Date.parse(`${from}T00:00:00`)) / 86_400_000).toBe(6);
-    expect(query.get('pageIndex')).toBe('1');
-    expect(query.get('pageUnit')).toBe('20');
+    expect(query.get('unpaged')).toBe('true');
   });
 
   it('빈 조회 조건은 생략하고 입력된 기존 API 조건만 전달한다', async () => {
