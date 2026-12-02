@@ -226,6 +226,21 @@ describe('CommonCode management page', () => {
     );
   }
 
+  const makeGroup = (
+    id: string,
+    moduleCd: string,
+    parentGroupId: string | null = null,
+  ) => ({
+    id,
+    groupCode: id,
+    groupNm: id,
+    moduleCd,
+    parentGroupId,
+    groupDc: '',
+    sortOrder: 1,
+    useAt: 'Y' as const,
+  });
+
   it('aligns each panel title and grid with a 16px inner gutter', async () => {
     renderRealPage();
     await screen.findByRole('grid', { name: '공통코드 그룹 트리' });
@@ -239,6 +254,63 @@ describe('CommonCode management page', () => {
       const heading = within(content as HTMLElement).getByText(title).parentElement!;
       expect([parseFloat(getComputedStyle(heading).paddingLeft), parseFloat(getComputedStyle(heading).paddingRight)]).toEqual([0, 0]);
     }
+  });
+
+  it('orders common-code group siblings by module order', async () => {
+    apiMocks.apiGet.mockResolvedValue({ resultList: [] });
+    render(
+      <CommonCodeManagementPanel
+        groups={[
+          makeGroup('purchase', 'PURCHASE'),
+          makeGroup('sales-parent', 'SALES'),
+          makeGroup('sales-child', 'SALES', 'sales-parent'),
+          makeGroup('common', ''),
+          makeGroup('sales-second', 'SALES'),
+          makeGroup('inactive', 'INACTIVE'),
+        ]}
+        moduleOptions={[
+          { value: 'SALES', label: '영업' },
+          { value: 'PURCHASE', label: '구매' },
+        ]}
+        groupsLoading={false}
+      />,
+    );
+
+    const tree = await screen.findByRole('grid', {
+      name: '공통코드 그룹 트리',
+    });
+    const rowIds = Array.from(
+      tree.querySelectorAll('[data-f1-grid-row-id]'),
+      (row) => row.getAttribute('data-f1-grid-row-id'),
+    );
+    expect(rowIds).toEqual([
+      'common',
+      'sales-parent',
+      'sales-child',
+      'sales-second',
+      'purchase',
+      'inactive',
+    ]);
+  });
+
+  it('keeps non-common group order when module options are unavailable', async () => {
+    apiMocks.apiGet.mockResolvedValue({ resultList: [] });
+    const groups = [
+      makeGroup('purchase', 'PURCHASE'),
+      makeGroup('common', ''),
+      makeGroup('sales', 'SALES'),
+    ];
+
+    render(<CommonCodeManagementPanel groups={groups} groupsLoading={false} />);
+
+    const tree = await screen.findByRole('grid', {
+      name: '공통코드 그룹 트리',
+    });
+    const rowIds = Array.from(
+      tree.querySelectorAll('[data-f1-grid-row-id]'),
+      (row) => row.getAttribute('data-f1-grid-row-id'),
+    );
+    expect(rowIds).toEqual(['common', 'purchase', 'sales']);
   });
 
   async function editDetailName(value: string) {

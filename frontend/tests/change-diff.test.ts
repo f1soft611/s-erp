@@ -70,6 +70,10 @@ describe('formatDiffValue', () => {
     expect(formatDiffValue(null)).toBe('(없음)');
     expect(formatDiffValue(undefined)).toBe('');
     expect(formatDiffValue(12.5)).toBe('12.5');
+    expect(formatDiffValue(1234567)).toBe('1,234,567');
+    expect(formatDiffValue(-1234567.125)).toBe('-1,234,567.125');
+    expect(formatDiffValue(0)).toBe('0');
+    expect(formatDiffValue(999)).toBe('999');
     expect(formatDiffValue(true)).toBe('true');
     expect(formatDiffValue([])).toBe('[]');
     expect(formatDiffValue({})).toBe('{}');

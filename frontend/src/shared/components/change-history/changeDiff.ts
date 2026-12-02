@@ -63,10 +63,20 @@ export function diffSnapshots(before: unknown, after: unknown): DiffRow[] {
   });
 }
 
-/** 비교 표에 보여 줄 값 문자열. 문자열은 그대로, null은 (없음), 값 자체가 없으면 빈 문자열. */
+/** 숫자는 정수부에 천단위 콤마를 넣고 소수부는 자릿수를 그대로 유지한다(반올림하지 않는다). */
+function formatNumber(value: number): string {
+  const text = String(value);
+  if (!/^-?\d+(\.\d+)?$/.test(text)) return text;
+  const [integer, fraction] = text.split('.');
+  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return fraction === undefined ? grouped : `${grouped}.${fraction}`;
+}
+
+/** 비교 표에 보여 줄 값 문자열. 문자열은 그대로, 숫자는 천단위 콤마, null은 (없음), 값 자체가 없으면 빈 문자열. */
 export function formatDiffValue(value: unknown): string {
   if (value === undefined) return '';
   if (value === null) return '(없음)';
   if (typeof value === 'string') return value;
+  if (typeof value === 'number') return formatNumber(value);
   return JSON.stringify(value);
 }

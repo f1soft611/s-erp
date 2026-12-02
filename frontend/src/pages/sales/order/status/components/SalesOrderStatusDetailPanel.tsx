@@ -1,5 +1,4 @@
 import {
-  Alert,
   Box,
   Chip,
   Divider,
@@ -12,10 +11,14 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
+import type { PanelLoadError } from '../../../../../shared/hooks/useInitialLoadState';
 import { useState, type ReactNode } from 'react';
 import { ChangeHistoryPanel } from '../../../../../shared/components/change-history/ChangeHistoryPanel';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
+import { OwnerCommentsSection } from '../../../../../shared/components/feed/OwnerCommentsSection';
+import { useReloadKey } from '../../../../../shared/comments/useReloadKey';
 import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetailPanel';
+import { useCopySalesDocumentLink } from '../../../../../shared/hooks/useCopySalesDocumentLink';
 import { ProfileAvatar } from '../../../../../shared/components/ProfileAvatar';
 import { PageAreaOverlay } from '../../../../../shared/components/view-mode/PageAreaOverlay';
 import { usePolicyDecimalRule } from '../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
@@ -27,11 +30,13 @@ import {
   getSalesOrderCodeLabel,
   type SalesOrderCodeOption,
 } from '../../services/salesOrderCommonCode.service';
+import { renderGroupwareLinkPreview } from '../../../../groupware/shared/components/renderGroupwareLinkPreview';
 
 type SalesOrderStatusDetailPanelProps = {
   order: SalesOrderItem | null;
   loading: boolean;
-  error: string;
+  loadError: PanelLoadError | null;
+  onRetry: () => void;
   canEdit: boolean;
   orderStatusOptions: SalesOrderCodeOption[];
   progressStatusOptions: SalesOrderCodeOption[];
@@ -94,7 +99,8 @@ function InfoGroup({ title, children }: { title: string; children: ReactNode }) 
 export function SalesOrderStatusDetailPanel({
   order,
   loading,
-  error,
+  loadError,
+  onRetry,
   canEdit,
   orderStatusOptions,
   progressStatusOptions,
@@ -104,6 +110,11 @@ export function SalesOrderStatusDetailPanel({
   onEdit,
 }: SalesOrderStatusDetailPanelProps) {
   const [historyOpen, setHistoryOpen] = useState(false);
+  const copyLink = useCopySalesDocumentLink();
+  // 본문+댓글을 단일 스피너로 표시하기 위해 댓글 조회 완료 owner를 추적한다.
+  const [settledOwnerId, setSettledOwnerId] = useState<number | null>(null);
+  // 저장 후 본문이 재조회되면 댓글(시스템 댓글)도 조용히 다시 조회한다.
+  const commentsReloadKey = useReloadKey(order, order?.salesOrderId);
   const policy = usePolicyDecimalRule();
   const contract = getDecimalColumnContract('sales.order');
   const quantityRule = policy && resolveDecimalColumn(contract.orderQty, policy);
@@ -114,14 +125,16 @@ export function SalesOrderStatusDetailPanel({
 
   return (
     <PageAreaOverlay onClose={onClose}>
-      <PostDetailPanel
+      <PostDetailPanel bordered
         title="수주 상세"
         subtitle={order ? `수주번호: ${order.orderNo}` : undefined}
         onClose={onClose}
-        isLoading={loading && order === null}
+        isLoading={(loading && order === null) || (order !== null && settledOwnerId !== order.salesOrderId)}
+        keepChildrenMountedWhileLoading
         loadingLabel="수주 상세를 불러오는 중입니다."
+        loadError={loadError}
+        onRetry={onRetry}
       >
-        {error ? <Alert severity="error">{error}</Alert> : null}
         {order ? (
           <Stack spacing={2} sx={{ minWidth: 0 }}>
             <Stack
@@ -162,6 +175,7 @@ export function SalesOrderStatusDetailPanel({
                   canEdit={canEdit}
                   onView={onView}
                   onEdit={onEdit}
+                  onShare={() => { void copyLink('sales-order', order.salesOrderId); }}
                   onHistory={() => setHistoryOpen(true)}
                 />
               </Stack>
@@ -309,6 +323,7 @@ export function SalesOrderStatusDetailPanel({
                 </Table>
               </TableContainer>
             </Box>
+            <OwnerCommentsSection ownerType="SALES_ORDER" ownerId={order.salesOrderId} renderContentPreview={renderGroupwareLinkPreview} onSettled={setSettledOwnerId} reloadKey={commentsReloadKey} />
           </Stack>
         ) : null}
       </PostDetailPanel>

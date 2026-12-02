@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { apiGet, apiPut } from '../src/shared/services/apiClient';
 import { SalesOrderStatusPage } from '../src/pages/sales/order/status/SalesOrderStatusPage';
 import { SalesOrderStatusGrid } from '../src/pages/sales/order/status/components/SalesOrderStatusGrid';
@@ -14,6 +15,7 @@ import { fetchSalesOrderCommonCodes } from '../src/pages/sales/order/services/sa
 import type { SalesOrderStatusFilters, SalesOrderStatusRow } from '../src/pages/sales/order/status/types/salesOrderStatus.types';
 import type { SalesOrderItem } from '../src/pages/sales/order/create/types/salesOrder.types';
 import type { MenuPermission, ModuleItem } from '../src/pages/dashboard/types/dashboard';
+import { ApiResponseError } from '../src/shared/services/apiErrors';
 
 vi.mock('../src/shared/services/apiClient', () => {
   const get = vi.fn();
@@ -27,6 +29,17 @@ vi.mock('../src/shared/services/apiClient', () => {
     apiPut: put,
     apiPutWithExactDecimals: (path: string, data: unknown) => put(path, data),
     apiDelete: vi.fn(),
+  };
+});
+vi.mock('../src/shared/components/feed/OwnerCommentsSection', async () => {
+  const { useEffect } = await import('react');
+  return {
+  OwnerCommentsSection: ({ ownerType, ownerId, renderContentPreview, onSettled, reloadKey }: { ownerType: string; ownerId: number; renderContentPreview?: unknown; onSettled?: (id: number) => void; reloadKey?: number }) => {
+    useEffect(() => { onSettled?.(ownerId); }, [ownerId]);
+    return (
+    <div data-testid="owner-comments" data-owner-type={ownerType} data-owner-id={ownerId} data-preview-type={typeof renderContentPreview} data-reload-key={reloadKey} />
+    );
+  },
   };
 });
 vi.mock('../src/pages/sales/order/services/salesOrderCommonCode.service', () => ({
@@ -173,15 +186,18 @@ const salesModule: ModuleItem = {
 
 function renderStatusPage(
   permissions: MenuPermission = { read: true, create: false, update: false, delete: false, excel: true },
+  initialEntry = '/',
 ) {
   return render(
+    <MemoryRouter initialEntries={[initialEntry]}>
     <SalesOrderStatusPage
       selectedModule={salesModule}
       currentMenuName="수주현황"
       breadcrumbItems={['영업관리', '수주관리', '수주현황']}
       content={{ title: '수주현황', description: '수주 현황을 조회합니다.', cards: [], items: [] }}
       selectedMenuPermissions={permissions}
-    />,
+    />
+    </MemoryRouter>,
   );
 }
 
@@ -190,10 +206,61 @@ async function openOrderDetailPanel() {
   fireEvent.click(
     await screen.findByRole('button', { name: 'SO-20261027-0001 상세 보기' }, { timeout: 5000 }),
   );
-  return screen.findByRole('region', { name: '수주 상세' });
+  const panel = await screen.findByRole('region', { name: '수주 상세' });
+  // 본문+댓글 단일 스피너가 사라질 때까지 기다린다.
+  await waitFor(() => expect(screen.queryByRole('status', { name: /불러오는 중/ })).toBeNull());
+  return panel;
 }
 
 describe('sales order status page', () => {
+  it('detailPanel_commentsReloadKey_staysOnFirstLoad_incrementsWhenOrderRefetched', () => {
+    const props = { loading: false, error: '', canEdit: false, orderStatusOptions: [], progressStatusOptions: [],
+      deliveryMethodOptions: [], onClose: () => undefined, onView: () => undefined, onEdit: () => undefined };
+    const base = createOrderItem();
+    const { rerender } = render(<SalesOrderStatusDetailPanel order={null} {...props} />);
+    rerender(<SalesOrderStatusDetailPanel order={base} {...props} />);
+    expect(screen.getByTestId('owner-comments')).toHaveAttribute('data-reload-key', '0');
+    rerender(<SalesOrderStatusDetailPanel order={{ ...base }} {...props} />);
+    expect(screen.getByTestId('owner-comments')).toHaveAttribute('data-reload-key', '1');
+  });
+
+  it('detailPanel_rendersOwnerCommentsSection_withOwnerTypeAndId', () => {
+    const props = { loading: false, error: '', canEdit: false, orderStatusOptions: [], progressStatusOptions: [],
+      deliveryMethodOptions: [], onClose: () => undefined, onView: () => undefined, onEdit: () => undefined };
+    const { rerender } = render(<SalesOrderStatusDetailPanel order={null} {...props} />);
+    expect(screen.queryByTestId('owner-comments')).not.toBeInTheDocument();
+    rerender(<SalesOrderStatusDetailPanel order={createOrderItem()} {...props} />);
+    expect(screen.getByTestId('owner-comments')).toHaveAttribute('data-owner-type', 'SALES_ORDER');
+    expect(screen.getByTestId('owner-comments')).toHaveAttribute('data-preview-type', 'function');
+    expect(screen.getByTestId('owner-comments')).toHaveAttribute('data-owner-id', '300');
+  });
+
+  it('statusPage_opensDetailFromQueryParam', async () => {
+    renderStatusPage(undefined, '/?salesOrderId=300');
+    const panel = await screen.findByRole('region', { name: '수주 상세' }, { timeout: 5000 });
+    expect(await within(panel).findByTestId('owner-comments')).toHaveAttribute('data-owner-id', '300');
+    expect(apiGetMock).toHaveBeenCalledWith('/api/v1/sales/orders/300');
+  });
+
+  it('statusPage_invalidParam_showsNoCrash', async () => {
+    renderStatusPage(undefined, '/?salesOrderId=abc');
+    await screen.findByRole('button', { name: 'SO-20261027-0001 상세 보기' }, { timeout: 5000 });
+    expect(screen.queryByRole('region', { name: '수주 상세' })).not.toBeInTheDocument();
+  });
+
+  it('statusPage_missingDocument_showsPanelError', async () => {
+    apiGetMock.mockImplementation((path: string) => {
+      if (path.includes('/common/system-date')) return Promise.resolve({ today: SYSTEM_TODAY });
+      if (path === '/api/v1/sales/orders/999') return Promise.reject(new ApiResponseError('수주를 찾을 수 없습니다.', 403));
+      return Promise.resolve({ resultList: [statusRow], resultCnt: 1 });
+    });
+    renderStatusPage(undefined, '/?salesOrderId=999');
+    const panel = await screen.findByRole('region', { name: '수주 상세' }, { timeout: 5000 });
+    expect(await within(panel).findByText('조회 권한이 없습니다. 접근 권한을 확인해 주세요.')).toBeInTheDocument();
+    expect(within(panel).queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('owner-comments')).not.toBeInTheDocument();
+  });
+
   beforeEach(() => {
     window.sessionStorage.clear();
     window.history.replaceState(null, '', '/');
@@ -233,22 +300,22 @@ describe('sales order status page', () => {
     apiGetMock.mockImplementation(() => new Promise<{ item: SalesOrderItem }>((resolve, reject) => {
       requests.push({ resolve, reject });
     }));
-    const commits: Array<{ id: number | null; loading: boolean; error: string }> = [];
+    const commits: Array<{ id: number | null; loading: boolean; error: string | null }> = [];
     const { result } = renderHook(() => {
       const detail = useSalesOrderStatusDetail();
       useLayoutEffect(() => {
-        commits.push({ id: detail.selectedOrderId, loading: detail.loading, error: detail.error });
+        commits.push({ id: detail.selectedOrderId, loading: detail.loading, error: detail.loadError });
       });
       return detail;
     });
 
     act(() => result.current.openDetail(300));
-    expect(commits.find(({ id }) => id === 300)).toEqual({ id: 300, loading: true, error: '' });
-    await act(async () => requests[0].reject(new Error('Owned order detail failure')));
-    expect(result.current.error).toBe('Owned order detail failure');
+    expect(commits.find(({ id }) => id === 300)).toEqual({ id: 300, loading: true, error: null });
+    await act(async () => requests[0].reject(new ApiResponseError('Owned order detail failure', 403)));
+    expect(result.current.loadError).toBe('forbidden');
     commits.length = 0;
     act(() => result.current.refreshDetail());
-    expect(commits[0]).toEqual({ id: 300, loading: true, error: '' });
+    expect(commits[0]).toEqual({ id: 300, loading: true, error: null });
     await act(async () => requests[1].resolve({ item: createOrderItem() }));
     expect(result.current.order?.salesOrderId).toBe(300);
     expect(result.current.loading).toBe(false);
@@ -259,14 +326,14 @@ describe('sales order status page', () => {
     expect(result.current.order?.salesOrderId).toBe(300);
     commits.length = 0;
     act(() => result.current.refreshDetail());
-    expect(commits[0]).toEqual({ id: 300, loading: true, error: '' });
+    expect(commits[0]).toEqual({ id: 300, loading: true, error: null });
     expect(result.current.order?.salesOrderId).toBe(300);
     await act(async () => requests[2].resolve({ item: createOrderItem() }));
     act(() => result.current.openDetail(301));
     act(() => result.current.closeDetail());
     commits.length = 0;
     act(() => result.current.openDetail(300));
-    expect(commits[0]).toEqual({ id: 300, loading: true, error: '' });
+    expect(commits[0]).toEqual({ id: 300, loading: true, error: null });
     expect(requests).toHaveLength(5);
     await act(async () => requests[3].resolve({ item: createOrderItem({ salesOrderId: 301 }) }));
     expect(result.current.selectedOrderId).toBe(300);
@@ -570,6 +637,21 @@ describe('sales order status page', () => {
 
     expect(await screen.findByRole('menuitem', { name: '자세히보기' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: '수정' })).not.toBeInTheDocument();
+  });
+
+  it('copies the order document link from the 더보기 menu 문서 공유하기 item', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    renderStatusPage();
+    const panel = await openOrderDetailPanel();
+    await within(panel).findByText('홍길동');
+
+    fireEvent.click(within(panel).getByRole('button', { name: '수주 더보기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '문서 공유하기' }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(
+      `${window.location.origin}/sales/order/status?salesOrderId=300`,
+    ));
   });
 
   it('offers 이력보기 in the 더보기 menu for any order, and opens the document change history', async () => {

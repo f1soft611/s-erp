@@ -75,6 +75,15 @@ public class SystemMenuDAO extends EgovAbstractMapper {
     }
 
     /**
+     * 메뉴에 연결된 게시판 유형(tb_board_type) 개수를 조회한다.
+     * tb_board_type.menu_id 는 ON DELETE RESTRICT 로 메뉴를 참조하므로 연결된 메뉴는 삭제할 수 없다.
+     */
+    public int countBoardTypes(Long menuId) throws Exception {
+        Integer count = selectOne("SystemMenuDAO.countBoardTypes", menuId);
+        return count == null ? 0 : count;
+    }
+
+    /**
      * 하위 메뉴 개수를 조회한다.
      */
     public int countChildMenus(Map<String, Object> params) throws Exception {

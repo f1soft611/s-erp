@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import org.junit.jupiter.api.Test;
+import org.springframework.util.StreamUtils;
 
 class MenuFavoriteMapperXmlTest {
 
@@ -72,7 +73,7 @@ class MenuFavoriteMapperXmlTest {
             if (input == null) {
                 throw new IllegalStateException("Menu favorite mapper XML not found");
             }
-            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            return StreamUtils.copyToString(input, StandardCharsets.UTF_8);
         }
     }
 
@@ -84,6 +85,6 @@ class MenuFavoriteMapperXmlTest {
         if (!Files.exists(schema)) {
             throw new IllegalStateException("Menu favorite schema migration not found: " + schema);
         }
-        return Files.readString(schema, StandardCharsets.UTF_8);
+        return new String(Files.readAllBytes(schema), StandardCharsets.UTF_8);
     }
 }

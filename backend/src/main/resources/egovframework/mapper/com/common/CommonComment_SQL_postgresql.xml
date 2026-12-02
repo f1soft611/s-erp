@@ -704,6 +704,16 @@
         RETURNING comment_id
     </select>
 
+    <select id="selectWriterNameByLoginCode" parameterType="map" resultType="string">
+        SELECT u.user_nm
+        FROM public.tb_login_account la
+        JOIN public.tb_user u ON u.tenant_id = la.tenant_id AND u.login_id = la.login_id
+        WHERE la.tenant_id = #{tenantId}
+          AND la.login_code = #{loginCode}
+        ORDER BY u.user_id
+        LIMIT 1
+    </select>
+
     <update id="updateCommonComment" parameterType="map">
         UPDATE tb_common_comment
         SET content = #{content},
@@ -761,4 +771,44 @@
           AND comment_type = 'USER'
           AND deleted_yn = 'N'
     </update>
+
+    <!-- 멘션 후보: 같은 테넌트에서 해당 메뉴(menu_url)의 READ 권한을 가진 역할의 사용자. 본인은 self=true 로 표시해 서비스가 걸러낸다. -->
+    <select id="selectMentionCandidates" parameterType="map"
+            resultType="egovframework.com.common.domain.model.CommentMentionUserVO">
+        SELECT u.user_id AS userId,
+               u.user_nm AS userNm,
+               d.department_nm AS departmentNm,
+               (la.login_code = #{loginCode}) AS self
+        FROM public.tb_user u
+        JOIN public.tb_login_account la
+          ON la.login_id = u.login_id
+         AND la.tenant_id = u.tenant_id
+         AND la.use_at = 'Y'
+        LEFT JOIN public.tb_department d
+          ON d.tenant_id = u.tenant_id
+         AND d.department_id = u.department_id
+        WHERE u.tenant_id = #{tenantId}
+          AND u.use_at = 'Y'
+          AND EXISTS (
+              SELECT 1
+              FROM public.tb_login_account_role lar
+              JOIN public.tb_role r
+                ON r.role_id = lar.role_id
+               AND r.tenant_id = u.tenant_id
+               AND r.use_at = 'Y'
+              JOIN public.tb_role_menu_permission rmp
+                ON rmp.role_id = r.role_id
+              JOIN public.tb_permission p
+                ON p.permission_id = rmp.permission_id
+               AND p.permission_code = 'READ'
+               AND p.use_at = 'Y'
+              JOIN public.tb_menu m
+                ON m.menu_id = rmp.menu_id
+               AND m.tenant_id = u.tenant_id
+               AND m.use_at = 'Y'
+               AND m.menu_url = #{menuPath}
+              WHERE lar.login_id = la.login_id
+          )
+        ORDER BY u.user_nm, u.user_id
+    </select>
 </mapper>

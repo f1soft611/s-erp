@@ -1,18 +1,23 @@
 import { useState } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
-import { Alert, Box, Chip, Divider, IconButton, Menu, MenuItem, Stack, Table, TableBody,
+import { Box, Chip, Divider, IconButton, Menu, MenuItem, Stack, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
+import { OwnerCommentsSection } from '../../../../../../shared/components/feed/OwnerCommentsSection';
+import { useReloadKey } from '../../../../../../shared/comments/useReloadKey';
+import type { PanelLoadError } from '../../../../../../shared/hooks/useInitialLoadState';
 import { PostDetailPanel } from '../../../../../../shared/components/feed/PostDetailPanel';
 import { ProfileAvatar } from '../../../../../../shared/components/ProfileAvatar';
+import { useCopySalesDocumentLink } from '../../../../../../shared/hooks/useCopySalesDocumentLink';
 import { PageAreaOverlay } from '../../../../../../shared/components/view-mode/PageAreaOverlay';
 import { usePolicyDecimalRule } from '../../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../../shared/services/decimalColumnContract';
 import { formatSalesOrderAmount, type SalesAmountRule } from '../../../../order/create/data/salesOrderAmounts';
 import type { StatementItem } from '../../types/salesStatement.types';
+import { renderGroupwareLinkPreview } from '../../../../../groupware/shared/components/renderGroupwareLinkPreview';
 
 const amount = (value: number | string, rule?: SalesAmountRule) => formatSalesOrderAmount(value, rule);
-export function StatementDetailPanel({ item, loading, error, canEdit, onClose, onView, onEdit, onPrint }: {
-  item: StatementItem | null; loading: boolean; error: string; canEdit: boolean;
+export function StatementDetailPanel({ item, loading, loadError, onRetry, canEdit, onClose, onView, onEdit, onPrint }: {
+  item: StatementItem | null; loading: boolean; loadError: PanelLoadError | null; onRetry: () => void; canEdit: boolean;
   onClose: () => void; onView: () => void; onEdit: () => void; onPrint: () => void;
 }) {
   const policy = usePolicyDecimalRule();
@@ -22,11 +27,15 @@ export function StatementDetailPanel({ item, loading, error, canEdit, onClose, o
   const lineRule = policy && resolveDecimalColumn(contract.totalAmt, policy);
   const amountRule = policy && resolveDecimalColumn(contract.deliveryTotal, policy);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const copyLink = useCopySalesDocumentLink();
+  // 본문+댓글을 단일 스피너로 표시하기 위해 댓글 조회 완료 owner를 추적한다.
+  const [settledOwnerId, setSettledOwnerId] = useState<number | null>(null);
+  // 저장 후 본문이 재조회되면 댓글(시스템 댓글)도 조용히 다시 조회한다.
+  const commentsReloadKey = useReloadKey(item, item?.salesStatementId);
   const writer = item?.createdByName || item?.createdBy || '-';
   return <PageAreaOverlay onClose={onClose}>
-    <PostDetailPanel title="거래명세서 상세" subtitle={item ? `명세번호: ${item.statementNo}` : undefined}
-      onClose={onClose} isLoading={loading && !item} loadingLabel="거래명세서를 불러오는 중입니다.">
-      {error ? <Alert severity="error">{error}</Alert> : null}
+    <PostDetailPanel bordered title="거래명세서 상세" subtitle={item ? `명세번호: ${item.statementNo}` : undefined}
+      onClose={onClose} isLoading={(loading && !item) || (item !== null && settledOwnerId !== item.salesStatementId)} keepChildrenMountedWhileLoading loadingLabel="거래명세서를 불러오는 중입니다." loadError={loadError} onRetry={onRetry}>
       {item ? <Stack spacing={2} sx={{ minWidth: 0 }}>
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0 }}>
@@ -42,6 +51,8 @@ export function StatementDetailPanel({ item, loading, error, canEdit, onClose, o
               onClick={(event) => setAnchor(event.currentTarget)}><MoreVertIcon fontSize="small" /></IconButton>
             <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
               <MenuItem onClick={() => { setAnchor(null); onView(); }}>자세히보기</MenuItem>
+              <MenuItem onClick={() => { setAnchor(null); void copyLink('sales-statement', item.salesStatementId); }}>문서 공유하기</MenuItem>
+              <Divider />
               {canEdit ? <MenuItem onClick={() => { setAnchor(null); onEdit(); }}>수정</MenuItem> : null}
               <MenuItem onClick={() => { setAnchor(null); onPrint(); }}>출력</MenuItem>
             </Menu>
@@ -79,6 +90,7 @@ export function StatementDetailPanel({ item, loading, error, canEdit, onClose, o
             </Table>
           </TableContainer>
         </Box>
+        <OwnerCommentsSection ownerType="SALES_STATEMENT" ownerId={item.salesStatementId} renderContentPreview={renderGroupwareLinkPreview} onSettled={setSettledOwnerId} reloadKey={commentsReloadKey} />
       </Stack> : null}
     </PostDetailPanel>
   </PageAreaOverlay>;

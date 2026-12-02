@@ -4,13 +4,26 @@ import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-d
 import { beforeEach, expect, it, vi } from 'vitest';
 import { SalesStatementCreatePage } from '../src/pages/sales/shipment/statement/create/SalesStatementCreatePage';
 import { SalesStatementStatusPage } from '../src/pages/sales/shipment/statement/status/SalesStatementStatusPage';
+import { StatementDetailPanel } from '../src/pages/sales/shipment/statement/status/components/StatementDetailPanel';
 import { createStatement, deleteStatement, getStatement, getStatementStatus, searchStatementSources, updateStatement } from '../src/pages/sales/shipment/statement/services/salesStatement.service';
 import { getDelivery } from '../src/pages/sales/shipment/delivery/create/services/salesDelivery.service';
 import type { ModuleItem } from '../src/pages/dashboard/types/dashboard';
 import { getSystemDate } from '../src/shared/services/systemDateService';
+import { ApiResponseError } from '../src/shared/services/apiErrors';
 import { NotificationProvider } from '../src/shared/context/NotificationContext';
 import type { StatementItem, StatementStatusRow } from '../src/pages/sales/shipment/statement/types/salesStatement.types';
 
+vi.mock('../src/shared/components/feed/OwnerCommentsSection', async () => {
+  const { useEffect } = await import('react');
+  return {
+  OwnerCommentsSection: ({ ownerType, ownerId, renderContentPreview, onSettled }: { ownerType: string; ownerId: number; renderContentPreview?: unknown; onSettled?: (id: number) => void }) => {
+    useEffect(() => { if (!(globalThis as { __holdSettle?: boolean }).__holdSettle) onSettled?.(ownerId); }, [ownerId]);
+    return (
+    <div data-testid="owner-comments" data-owner-type={ownerType} data-owner-id={ownerId} data-preview-type={typeof renderContentPreview} />
+    );
+  },
+  };
+});
 vi.mock('../src/shared/services/systemDateService', async (original) => ({
   ...await original<object>(),
   getSystemDate: vi.fn(),
@@ -39,9 +52,55 @@ const props = {
   breadcrumbItems: ['영업관리', '거래명세서'],
   selectedMenuPermissions: { read: true, create: true, update: true, delete: true, excel: false },
 };
-function mount(node: React.ReactNode) {
-  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: node }])} />);
+function mount(node: React.ReactNode, entry = '/') {
+  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: node }], { initialEntries: [entry] })} />);
 }
+it('detailPanel_rendersOwnerCommentsSection_withOwnerTypeAndId', () => {
+  const handlers = { loading: false, error: '', canEdit: false, onClose: vi.fn(), onView: vi.fn(), onEdit: vi.fn(), onPrint: vi.fn() };
+  const { rerender } = render(<StatementDetailPanel item={null} {...handlers} />);
+  expect(screen.queryByTestId('owner-comments')).not.toBeInTheDocument();
+  rerender(<StatementDetailPanel item={item} {...handlers} />);
+  expect(screen.getByTestId('owner-comments')).toHaveAttribute('data-owner-type', 'SALES_STATEMENT');
+  expect(screen.getByTestId('owner-comments')).toHaveAttribute('data-preview-type', 'function');
+  expect(screen.getByTestId('owner-comments')).toHaveAttribute('data-owner-id', '3');
+});
+it('detailPanel_singleSpinner_untilCommentsSettled_thenShowsBodyAndComments', () => {
+  const handlers = { loading: false, error: '', canEdit: false, onClose: vi.fn(), onView: vi.fn(), onEdit: vi.fn(), onPrint: vi.fn() };
+  (globalThis as { __holdSettle?: boolean }).__holdSettle = true;
+  try {
+    render(<StatementDetailPanel item={item} {...handlers} />);
+  } finally {
+    (globalThis as { __holdSettle?: boolean }).__holdSettle = false;
+  }
+  expect(screen.getAllByRole('status', { name: '거래명세서를 불러오는 중입니다.' }).length).toBeGreaterThan(0);
+  expect(screen.getByTestId('owner-comments')).not.toBeVisible();
+});
+it('detailPanel_loadError_noItem_showsErrorWithoutSpinner', () => {
+  const handlers = { loading: false, loadError: 'server' as const, onRetry: vi.fn(), canEdit: false, onClose: vi.fn(), onView: vi.fn(), onEdit: vi.fn(), onPrint: vi.fn() };
+  render(<StatementDetailPanel item={null} {...handlers} />);
+  expect(screen.getByText('정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeVisible();
+  expect(screen.queryByRole('status')).toBeNull();
+});
+it('statusPage_opensDetailFromQueryParam', async () => {
+  mount(<SalesStatementStatusPage {...props} />, '/?statementId=3');
+  const panel = await screen.findByRole('region', { name: '거래명세서 상세' });
+  expect(await within(panel).findByTestId('owner-comments')).toHaveAttribute('data-owner-id', '3');
+  expect(getStatement).toHaveBeenCalledWith(3);
+});
+it('statusPage_invalidParam_showsNoCrash', async () => {
+  mount(<SalesStatementStatusPage {...props} />, '/?statementId=abc');
+  await waitFor(() => expect(getStatementStatus).toHaveBeenCalled());
+  expect(screen.queryByRole('region', { name: '거래명세서 상세' })).not.toBeInTheDocument();
+  expect(getStatement).not.toHaveBeenCalled();
+});
+it('statusPage_missingDocument_showsPanelError', async () => {
+  vi.mocked(getStatement).mockRejectedValue(new ApiResponseError('거래명세서를 찾을 수 없습니다.', 404));
+  mount(<SalesStatementStatusPage {...props} />, '/?statementId=999');
+  const panel = await screen.findByRole('region', { name: '거래명세서 상세' });
+  expect(await within(panel).findByText('삭제되었거나 존재하지 않는 문서입니다.')).toBeInTheDocument();
+  expect(within(panel).queryByRole('status')).not.toBeInTheDocument();
+  expect(screen.queryByTestId('owner-comments')).not.toBeInTheDocument();
+});
 async function searchPicker(picker: HTMLElement) {
   const input = within(picker).getByRole('textbox', { name: '출하번호·거래처 검색' });
   await waitFor(() => expect(input).toBeEnabled());
@@ -108,14 +167,14 @@ it('starts statement detail loading in its first page commit and ignores a close
     const panel = screen.queryByRole('region', { name: '거래명세서 상세' });
     if (panel) commits.push({
       loading: Boolean(panel.querySelector('[data-testid="post-detail-panel-content"][role="status"]')),
-      oldError: panel.textContent?.includes('Owned statement detail failure') ?? false,
+      oldError: panel.textContent?.includes('조회 권한이 없습니다. 접근 권한을 확인해 주세요.') ?? false,
     });
   }}><SalesStatementStatusPage {...props} /></Profiler>);
   const open = await screen.findByRole('button', { name: 'TS-1 상세 보기' });
   fireEvent.click(open);
   expect(commits[0]).toEqual({ loading: true, oldError: false });
-  await act(async () => requests[0].reject(new Error('Owned statement detail failure')));
-  expect(screen.getByText('Owned statement detail failure')).toBeInTheDocument();
+  await act(async () => requests[0].reject(new ApiResponseError('Owned statement detail failure', 403)));
+  expect(screen.getByText('조회 권한이 없습니다. 접근 권한을 확인해 주세요.')).toBeInTheDocument();
   fireEvent.click(within(screen.getByRole('region', { name: '거래명세서 상세' })).getByRole('button', { name: '상세 닫기' }));
   commits.length = 0;
   fireEvent.click(open);
@@ -324,6 +383,20 @@ it('opens the same registration form from status detail and prints its stored sn
   }
   await waitFor(() => expect(getStatement).toHaveBeenCalledWith(3));
 });
+it('copies the statement document link from the 더보기 menu 문서 공유하기 item', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.assign(navigator, { clipboard: { writeText } });
+  vi.mocked(getStatementStatus).mockResolvedValue([{ ...detail, salesStatementId: 3, statementNo: 'TS-1',
+    statementDt: '2026-11-09', deliveryNo: 'SD-1', customerCode: 'C1', customerName: '거래처', lineTotalAmt: 220 }]);
+  mount(<SalesStatementStatusPage {...props} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'TS-1 상세 보기' }));
+  const panel = await screen.findByRole('region', { name: '거래명세서 상세' });
+  await within(panel).findByRole('table', { name: '거래명세서 품목 목록' });
+  fireEvent.click(within(panel).getByRole('button', { name: '거래명세서 더보기' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: '문서 공유하기' }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/sales/delivery/statement-status?statementId=3`));
+});
+
 it('refreshes the status list quietly after saving in the edit dialog', async () => {
   const row = { ...detail, salesStatementId: 3, statementNo: 'TS-1',
     statementDt: '2026-11-09', deliveryNo: 'SD-1', customerCode: 'C1', customerName: '거래처', lineTotalAmt: 220 };

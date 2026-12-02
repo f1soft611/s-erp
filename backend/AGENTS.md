@@ -72,7 +72,7 @@ src/test/java/egovframework/let/sales/shipment/
 
 업무 문서(수주, 구매 등)의 등록·변경·삭제 이력은 업무별 테이블을 만들지 않고 공통 서비스 `SystemChangeHistoryService`(`egovframework.let.system.history.change.service`)로 `tb_system_change_history`에 기록합니다. 상세 계약과 예시는 [업무 변경 이력 상세사양서 §6](../docs/spec/20261201/20261201_003_업무변경이력_상세사양서.md)을 따릅니다.
 
-1. `ChangeDoc` enum에 문서 종류를 등록합니다(`SALES_ORDER("SALES", "수주", "/sales/order/status")`처럼 모듈, 표시명, 문서별 이력 조회에 필요한 메뉴 READ 경로). 등록되지 않은 종류는 기록되지 않습니다. 프론트 `shared/components/change-history/changeFieldLabels.ts`에 화면 컬럼명 등록부(ID류는 숨김)와 이력관리 탭 선택지(`CHANGE_DOC_OPTIONS`)도 함께 추가해야 사용자가 컬럼명으로 이력을 봅니다.
+1. `ChangeDoc` enum에 문서 종류를 등록합니다(`SALES_ORDER("SALES", "수주", "/sales/order/status")`처럼 모듈, 표시명, 문서별 이력 조회에 필요한 메뉴 READ 경로). 등록되지 않은 종류는 기록되지 않습니다. 프론트 `shared/components/change-history/changeFieldLabels.ts`에 화면 컬럼명 등록부(ID류는 숨김)도 함께 추가해야 사용자가 컬럼명으로 이력을 봅니다. **문서 종류는 공통코드 그룹 `CHANGE_DOC_TYPE`에 항목(코드 = enum 이름, 이름 = 표시명)으로도 반드시 등록**해야 합니다(이력관리 문서 종류 선택박스·목록 표시명의 출처이며, 미등록 시 선택박스에 나타나지 않고 목록에는 서버 표시명이 쓰입니다). 시드는 날짜별 `docs/database`·`backend/DATABASE` 스크립트(참고: `20261202_001_seed_history_common_codes.sql`)로 남깁니다. 모듈 선택박스는 모듈관리 등록 데이터, 구분은 `CHANGE_ACTION`, 메일 이력의 발송 상태·종류는 `MAIL_STATUS`·`MAIL_TYPE` 공통코드를 사용합니다.
 2. 서비스 구현체의 저장 메서드(`@Transactional`) 안에서 `recordCreate` / `recordUpdate` / `recordDelete`를 호출합니다. 컨트롤러·DAO에서 호출하지 않습니다.
 3. 업무 쓰기가 모두 성공한 **뒤** 메서드 마지막 부분에서 호출하고, `before`는 수정·삭제 **전에** 조회해 둔 객체를 씁니다. 헤더와 상세(`details`)를 한 객체로 넘기며 JSON을 직접 만들지 않습니다.
    등록 직후 조회한 값이 필요하면 `recordCreateWithSnapshot`에 조회 콜백을 전달합니다. 조회와 기록 실패는 이력 savepoint에서 격리됩니다.

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { toPanelLoadError, type PanelLoadError } from '../../../../../shared/hooks/useInitialLoadState';
 import { getSalesOrder } from '../../create/services/salesOrder.service';
 import type { SalesOrderItem } from '../../create/types/salesOrder.types';
 import type { SalesOrderPageMode } from '../../create/SalesOrderCreatePage';
@@ -9,7 +10,7 @@ export function useSalesOrderStatusDetail() {
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
   const [order, setOrder] = useState<SalesOrderItem | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState<PanelLoadError | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
   const [editorMode, setEditorMode] = useState<SalesOrderEditorMode | null>(null);
   const [previousRequest, setPreviousRequest] = useState({ id: selectedOrderId, token: refreshToken });
@@ -18,7 +19,7 @@ export function useSalesOrderStatusDetail() {
     setPreviousRequest({ id: selectedOrderId, token: refreshToken });
     if (selectedOrderId !== null) {
       setLoading(true);
-      setError('');
+      setLoadError(null);
     }
   }
 
@@ -29,12 +30,10 @@ export function useSalesOrderStatusDetail() {
       .then((loaded) => {
         if (active) setOrder(loaded);
       })
-      .catch((loadError: unknown) => {
+      .catch((cause: unknown) => {
         if (!active) return;
         setOrder(null);
-        setError(
-          loadError instanceof Error ? loadError.message : '수주 상세를 불러오지 못했습니다.',
-        );
+        setLoadError(toPanelLoadError(cause));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -52,7 +51,7 @@ export function useSalesOrderStatusDetail() {
   const closeDetail = useCallback(() => {
     setSelectedOrderId(null);
     setOrder(null);
-    setError('');
+    setLoadError(null);
     setEditorMode(null);
   }, []);
 
@@ -72,7 +71,7 @@ export function useSalesOrderStatusDetail() {
     selectedOrderId,
     order,
     loading,
-    error,
+    loadError,
     editorMode,
     openDetail,
     closeDetail,

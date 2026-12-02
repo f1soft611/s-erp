@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react';
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiGet } from '../src/shared/services/apiClient';
@@ -12,12 +12,25 @@ import { useQuotationStatusList } from '../src/pages/sales/quotation/status/hook
 import type { QuotationStatusFilters, QuotationStatusRow } from '../src/pages/sales/quotation/status/types/quotationStatus.types';
 import type { QuotationItem } from '../src/pages/sales/quotation/create/types/quotation.types';
 import type { ModuleItem } from '../src/pages/dashboard/types/dashboard';
+import { ApiResponseError } from '../src/shared/services/apiErrors';
 
 vi.mock('../src/shared/services/apiClient', () => {
   const apiGet = vi.fn();
   return {
     apiGet, apiPost: vi.fn(), apiPut: vi.fn(), apiDelete: vi.fn(),
     apiGetWithExactDecimals: (path: string) => apiGet(path),
+  };
+});
+
+vi.mock('../src/shared/components/feed/OwnerCommentsSection', async () => {
+  const { useEffect } = await import('react');
+  return {
+  OwnerCommentsSection: ({ ownerType, ownerId, renderContentPreview, onSettled }: { ownerType: string; ownerId: number; renderContentPreview?: unknown; onSettled?: (id: number) => void }) => {
+    useEffect(() => { onSettled?.(ownerId); }, [ownerId]);
+    return (
+    <div data-testid="owner-comments" data-owner-type={ownerType} data-owner-id={ownerId} data-preview-type={typeof renderContentPreview} />
+    );
+  },
   };
 });
 
@@ -130,6 +143,64 @@ describe('quotation status page', () => {
     });
   });
 
+  const statusPageElement = (
+    <QuotationStatusPage selectedModule={moduleItem} currentMenuName="견적현황"
+      breadcrumbItems={[]} content={{ title: '견적현황', description: '', cards: [], items: [] }}
+      selectedMenuPermissions={{ read: true }} />
+  );
+  const renderAt = (entry: string) => render(<RouterProvider router={createMemoryRouter(
+    [{ path: '/', element: statusPageElement }], { initialEntries: [entry] })} />);
+
+  it('detailPanel_rendersOwnerCommentsSection_withOwnerTypeAndId', () => {
+    const handlers = { loading: false, error: '', canEdit: false,
+      onClose: () => undefined, onView: () => undefined, onEdit: () => undefined };
+    const { rerender } = render(<QuotationStatusDetailPanel quotation={null} {...handlers} />);
+    expect(screen.queryByTestId('owner-comments')).not.toBeInTheDocument();
+    rerender(<QuotationStatusDetailPanel quotation={quotation} {...handlers} />);
+    expect(screen.getByTestId('owner-comments')).toHaveAttribute('data-owner-type', 'SALES_QUOTATION');
+    expect(screen.getByTestId('owner-comments')).toHaveAttribute('data-preview-type', 'function');
+    expect(screen.getByTestId('owner-comments')).toHaveAttribute('data-owner-id', '21');
+  });
+
+  it('statusPage_opensDetailFromQueryParam', async () => {
+    renderAt('/?quotationId=21');
+    expect(await screen.findByTestId('owner-comments', undefined, { timeout: 5000 }))
+      .toHaveAttribute('data-owner-id', '21');
+    expect(apiGetMock).toHaveBeenCalledWith('/api/v1/sales/quotations/21');
+  });
+
+  it('copies the quotation document link from the 더보기 menu 문서 공유하기 item', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    renderAt('/?quotationId=21');
+    fireEvent.click(await screen.findByRole('button', { name: '견적 더보기' }, { timeout: 5000 }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '문서 공유하기' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(
+      `${window.location.origin}/sales/quotation/quotation-status?quotationId=21`,
+    ));
+  });
+
+  it('statusPage_invalidParam_showsNoCrash', async () => {
+    renderAt('/?quotationId=abc');
+    await screen.findByRole('button', { name: 'QT-20261116-0001 상세 보기' }, { timeout: 5000 });
+    expect(screen.queryByRole('region', { name: '견적 상세' })).not.toBeInTheDocument();
+    expect(apiGetMock).not.toHaveBeenCalledWith(expect.stringContaining('/api/v1/sales/quotations/'));
+  });
+
+  it('statusPage_missingDocument_showsPanelError', async () => {
+    apiGetMock.mockImplementation((path: string) => {
+      if (path === '/api/v1/common/system-date') return Promise.resolve({ today: '2026-11-16' });
+      if (path === '/api/v1/sales/quotations/999') return Promise.reject(new ApiResponseError('견적을 찾을 수 없습니다.', 404));
+      return Promise.resolve({ resultList: [statusRow], resultCnt: 1 });
+    });
+    renderAt('/?quotationId=999');
+    const panel = await screen.findByRole('region', { name: '견적 상세' }, { timeout: 5000 });
+    expect(await within(panel).findByText('삭제되었거나 존재하지 않는 문서입니다.')).toBeInTheDocument();
+    expect(within(panel).queryByRole('status')).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: '견적 상세 다시 불러오기' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('owner-comments')).not.toBeInTheDocument();
+  });
+
   it('publishes quotation request-start state in the first commit without changing cancellation or same-ID behavior', async () => {
     const requests: Array<{
       resolve: (value: { item: QuotationItem }) => void;
@@ -138,22 +209,22 @@ describe('quotation status page', () => {
     apiGetMock.mockImplementation(() => new Promise<{ item: QuotationItem }>((resolve, reject) => {
       requests.push({ resolve, reject });
     }));
-    const commits: Array<{ id: number | null; loading: boolean; error: string }> = [];
+    const commits: Array<{ id: number | null; loading: boolean; error: string | null }> = [];
     const { result } = renderHook(() => {
       const detail = useQuotationStatusDetail();
       useLayoutEffect(() => {
-        commits.push({ id: detail.selectedQuotationId, loading: detail.loading, error: detail.error });
+        commits.push({ id: detail.selectedQuotationId, loading: detail.loading, error: detail.loadError });
       });
       return detail;
     });
 
     act(() => result.current.openDetail(21));
-    expect(commits.find(({ id }) => id === 21)).toEqual({ id: 21, loading: true, error: '' });
-    await act(async () => requests[0].reject(new Error('Owned quotation detail failure')));
-    expect(result.current.error).toBe('Owned quotation detail failure');
+    expect(commits.find(({ id }) => id === 21)).toEqual({ id: 21, loading: true, error: null });
+    await act(async () => requests[0].reject(new ApiResponseError('Owned quotation detail failure', 403)));
+    expect(result.current.loadError).toBe('forbidden');
     commits.length = 0;
     act(() => result.current.refreshDetail());
-    expect(commits[0]).toEqual({ id: 21, loading: true, error: '' });
+    expect(commits[0]).toEqual({ id: 21, loading: true, error: null });
     await act(async () => requests[1].resolve({ item: quotation }));
     expect(result.current.quotation?.quotationId).toBe(21);
     expect(result.current.loading).toBe(false);
@@ -164,14 +235,14 @@ describe('quotation status page', () => {
     expect(result.current.quotation?.quotationId).toBe(21);
     commits.length = 0;
     act(() => result.current.refreshDetail());
-    expect(commits[0]).toEqual({ id: 21, loading: true, error: '' });
+    expect(commits[0]).toEqual({ id: 21, loading: true, error: null });
     expect(result.current.quotation?.quotationId).toBe(21);
     await act(async () => requests[2].resolve({ item: quotation }));
     act(() => result.current.openDetail(22));
     act(() => result.current.closeDetail());
     commits.length = 0;
     act(() => result.current.openDetail(21));
-    expect(commits[0]).toEqual({ id: 21, loading: true, error: '' });
+    expect(commits[0]).toEqual({ id: 21, loading: true, error: null });
     expect(requests).toHaveLength(5);
     await act(async () => requests[3].resolve({ item: { ...quotation, quotationId: 22 } }));
     expect(result.current.selectedQuotationId).toBe(21);
@@ -280,6 +351,7 @@ describe('quotation status page', () => {
 
     await waitFor(() => expect(apiGetMock).toHaveBeenCalledWith('/api/v1/sales/quotations/21'));
     expect(await screen.findByText('견적 조건')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('status', { name: /불러오는 중/ })).toBeNull());
     expect(screen.getAllByText('직접 입력 품목').length).toBeGreaterThan(0);
     expect(screen.getByText('FOB')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '견적 더보기' }));

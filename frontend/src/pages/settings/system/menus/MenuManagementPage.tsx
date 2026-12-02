@@ -654,11 +654,6 @@ export function MenuManagementPage({
         </FormControl>
       </PageSearchArea>
       <PageMessageArea message={error} onClose={() => setError('')} pageSpacing="outer" />
-      {readOnly ? (
-        <Typography role="note" variant="body2" sx={{ px: 1, py: 0.5, color: 'text.secondary' }}>
-          메뉴 구조는 플랫폼 관리자만 변경할 수 있습니다. 역할별 메뉴 권한은 역할을 선택해 변경할 수 있습니다.
-        </Typography>
-      ) : null}
       {hasRequiredSelection ? (
         <MenuManagementPanel
           ref={menuPanelRef}

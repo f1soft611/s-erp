@@ -484,6 +484,20 @@ class SystemMenuPermissionServiceTest {
         inOrder.verify(systemMenuDAO).deleteMenu(anyMap());
     }
 
+    @Test
+    void deleteMenuRejectsMenuLinkedToBoardTypeWithoutTouchingData() throws Exception {
+        SystemMenuDAO systemMenuDAO = mock(SystemMenuDAO.class);
+        SystemMenuServiceImpl service = new SystemMenuServiceImpl(systemMenuDAO, mock(SystemModuleService.class));
+        when(systemMenuDAO.selectMenuById(anyMap())).thenReturn(menu(menuId));
+        when(systemMenuDAO.countChildMenus(anyMap())).thenReturn(0);
+        when(systemMenuDAO.countBoardTypes(menuId)).thenReturn(1);
+
+        assertThrows(IllegalArgumentException.class, () -> service.deleteMenu(tenantId, menuId));
+
+        org.mockito.Mockito.verify(systemMenuDAO, org.mockito.Mockito.never()).deleteMenuPermissions(menuId);
+        org.mockito.Mockito.verify(systemMenuDAO, org.mockito.Mockito.never()).deleteMenu(anyMap());
+    }
+
     private SystemMenuPermissionSaveRequestVO request(String... codes) {
         SystemMenuPermissionSaveRequestVO request = new SystemMenuPermissionSaveRequestVO();
         request.setPermissionCodes(Arrays.asList(codes));

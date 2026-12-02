@@ -41,6 +41,7 @@ import type {
 } from '../types/commonCodeManagement.types';
 import type { CommonCodeModuleOption } from '../types/commonCodeManagement.types';
 import {
+  buildGroupRowOrder,
   buildGroupColumns,
   getGroupDeleteBlockedMessage,
   getItemCodeValidationMessage,
@@ -283,6 +284,10 @@ export const CommonCodeManagementPanel = forwardRef<
       ? savedGroupBaseline.rows
       : groups;
   }, [groups, savedGroupBaseline]);
+  const groupRowOrder = useMemo(
+    () => buildGroupRowOrder(moduleOptions),
+    [moduleOptions],
+  );
 
   useEffect(() => {
     if (!groupSelectionRestoredRef.current) {
@@ -881,6 +886,7 @@ export const CommonCodeManagementPanel = forwardRef<
                 ref={treeRef}
                 rows={filteredGroups}
                 columns={groupGridColumns}
+                getRowOrder={groupRowOrder}
                 highlightKeyword={highlightKeyword}
                 rowKey="id"
                 parentKey="parentGroupId"

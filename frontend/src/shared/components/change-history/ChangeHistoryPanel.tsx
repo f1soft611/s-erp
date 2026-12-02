@@ -14,6 +14,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getDocumentChangeHistory } from '../../services/changeHistory.service';
 import {
+  CHANGE_ACTION_COLORS,
   CHANGE_ACTION_LABELS,
   CHANGE_HISTORY_PAGE_SIZE,
   type ChangeActionCd,
@@ -25,12 +26,6 @@ type Props = {
   /** 서버 `ChangeDoc` 이름(예: SALES_ORDER) */
   docType: string;
   docId: number;
-};
-
-const ACTION_COLORS: Record<ChangeActionCd, 'success' | 'warning' | 'error'> = {
-  CREATE: 'success',
-  UPDATE: 'warning',
-  DELETE: 'error',
 };
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -106,7 +101,7 @@ export function ChangeHistoryPanel({ docType, docId }: Props) {
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', minWidth: 0 }}>
                 <Chip
                   size="small"
-                  color={ACTION_COLORS[action] ?? 'default'}
+                  color={CHANGE_ACTION_COLORS[action] ?? 'default'}
                   label={CHANGE_ACTION_LABELS[action] ?? row.actionCd}
                 />
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>{formatChangedAt(row.changedAt)}</Typography>

@@ -2,6 +2,7 @@ import { Alert, Box, Button } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import { useCallback, useState } from 'react';
 import { PageHeader } from '../../../../shared/components/PageHeader';
+import { useOpenDetailFromQuery } from '../../../../shared/hooks/useOpenDetailFromQuery';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
@@ -70,6 +71,7 @@ export function SalesOrderStatusPage({
     SALES_ORDER_CREATE_PAGE_KEY,
   );
   const { openDetail, closeDetail, closeEditor, refreshDetail } = detail;
+  useOpenDetailFromQuery('salesOrderId', openDetail);
   const { applySearch: submitSearch, appliedDetailValues } = search;
   const { refreshQuietly: refreshList, retry: retryListRequest } = list;
   const refreshListQuietly = useCallback(() => {
@@ -224,7 +226,7 @@ export function SalesOrderStatusPage({
         <SalesOrderStatusDetailPanel
           order={detail.order}
           loading={detail.loading}
-          error={detail.error}
+          loadError={detail.loadError} onRetry={detail.refreshDetail}
           canEdit={canEditOrder(detail.order, createPermissions)}
           orderStatusOptions={search.commonCodes.orderStatusOptions}
           progressStatusOptions={search.commonCodes.progressStatusOptions}

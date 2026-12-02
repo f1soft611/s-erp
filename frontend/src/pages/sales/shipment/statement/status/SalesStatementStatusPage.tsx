@@ -21,7 +21,7 @@ export function SalesStatementStatusPage(props: StatementPageProps) {
     initialLoad, retry, defaults, values, setValues, applied, keyword, setKeyword, appliedKeyword, rows, loading, error, setError,
     loaded, selectedId, detail, detailError, detailLoading, editor, setEditor, printing, setPrinting,
     canRead, detailPermissions, search, columns, resetSearch, closeDetail, saved, deleted,
-    deliveryId, delivery, deliveryError, deliveryLoading, deliveryEditor, setDeliveryEditor, closeDelivery,
+    deliveryId, delivery, deliveryError, deliveryLoading, deliveryEditor, setDeliveryEditor, closeDelivery, refreshDetail, refreshDelivery,
   } = useSalesStatementStatus(props);
   const { codes: commonCodes } = useSalesOrderCommonCodes();
   if (!canRead) return <Alert severity="warning">거래명세서현황 조회 권한이 없습니다.</Alert>;
@@ -62,14 +62,14 @@ export function SalesStatementStatusPage(props: StatementPageProps) {
       </Box>
     </Box>
     </PageLoadBoundary>
-    {selectedId !== null ? <StatementDetailPanel item={detail} loading={detailLoading} error={detailError}
+    {selectedId !== null ? <StatementDetailPanel item={detail} loading={detailLoading} loadError={detailError} onRetry={refreshDetail}
       canEdit={Boolean(detail && (detailPermissions.update || detailPermissions.delete))}
       onClose={closeDetail}
       onView={() => setEditor('view')} onEdit={() => setEditor('edit')} onPrint={() => setPrinting(true)} /> : null}
     {selectedId !== null && editor ? <StatementEditorDialog id={selectedId} mode={editor} page={props}
       permissions={detailPermissions} onClose={() => setEditor(null)}
       onSaved={saved} onDeleted={deleted} /> : null}
-    {deliveryId !== null ? <DeliveryStatusDetailPanel item={delivery} loading={deliveryLoading} error={deliveryError}
+    {deliveryId !== null ? <DeliveryStatusDetailPanel item={delivery} loading={deliveryLoading} loadError={deliveryError} onRetry={refreshDelivery}
       canEdit={false} deliveryMethodOptions={commonCodes.deliveryMethodOptions}
       onClose={closeDelivery} onView={() => setDeliveryEditor('view')} onEdit={() => undefined} /> : null}
     {deliveryId !== null && deliveryEditor ? <DeliveryEditorDialog id={deliveryId} mode="view" page={props}

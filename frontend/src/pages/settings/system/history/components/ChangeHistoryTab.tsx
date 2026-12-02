@@ -16,10 +16,14 @@ import { defaultAccessPeriod, formatOccurredAt } from '../data/accessHistoryForm
 import { periodOf, validatePeriod } from '../data/historyPeriod';
 import { getChangeHistory } from '../services/changeHistory.service';
 import {
+  HISTORY_CODE_GROUPS,
+  labelOf,
+  useHistoryCodeOptions,
+  type HistoryCodeOption,
+} from '../hooks/useHistoryCodeOptions';
+import {
   CHANGE_ACTION_LABELS,
-  CHANGE_DOC_OPTIONS,
   CHANGE_HISTORY_PAGE_SIZE,
-  CHANGE_MODULE_OPTIONS,
   type ChangeActionCd,
   type ChangeHistoryQuery,
   type ChangeHistoryRow,
@@ -36,11 +40,20 @@ type AppliedFilter = Omit<ChangeHistoryQuery, 'page' | 'size'>;
 
 const ACTION_CODES = Object.keys(CHANGE_ACTION_LABELS) as ChangeActionCd[];
 
+/** 선택지는 모듈관리(모듈)와 공통코드(구분·문서 종류)에서 읽는다. */
+type ChangeCodeOptions = {
+  modules: HistoryCodeOption[];
+  docTypes: HistoryCodeOption[];
+  actions: HistoryCodeOption[];
+};
+
+const textOf = (value: PageSearchFieldValue | undefined) => (typeof value === 'string' ? value : '');
+
 function toFilter(values: SearchValues, keyword: string): AppliedFilter {
   const { from, to } = periodOf(values.period);
   const actionCd = ACTION_CODES.find((code) => code === values.actionCd);
-  const moduleCd = CHANGE_MODULE_OPTIONS.find((option) => option.value === values.moduleCd)?.value;
-  const docType = CHANGE_DOC_OPTIONS.find((option) => option.value === values.docType)?.value;
+  const moduleCd = textOf(values.moduleCd);
+  const docType = textOf(values.docType);
   return {
     from,
     to,
@@ -52,19 +65,27 @@ function toFilter(values: SearchValues, keyword: string): AppliedFilter {
 }
 
 const whoOf = (row: ChangeHistoryRow) => [row.changedByNm, row.changedBy ? `(${row.changedBy})` : ''].filter(Boolean).join(' ');
-const moduleLabel = (row: ChangeHistoryRow) =>
-  CHANGE_MODULE_OPTIONS.find((option) => option.value === row.moduleCd)?.label ?? row.moduleCd;
-const actionLabel = (row: ChangeHistoryRow) => CHANGE_ACTION_LABELS[row.actionCd as ChangeActionCd] ?? row.actionCd;
+const moduleLabel = (row: ChangeHistoryRow, codes: ChangeCodeOptions) => labelOf(codes.modules, row.moduleCd);
+const actionLabelOf = (row: ChangeHistoryRow, codes: ChangeCodeOptions) =>
+  labelOf(codes.actions, row.actionCd) !== row.actionCd
+    ? labelOf(codes.actions, row.actionCd)
+    : CHANGE_ACTION_LABELS[row.actionCd as ChangeActionCd] ?? row.actionCd;
+/** 공통코드에 없는 문서 종류는 서버가 내려준 표시명, 그것도 없으면 코드 원문을 보여 준다. */
+const docTypeLabelOf = (row: ChangeHistoryRow, codes: ChangeCodeOptions) => {
+  const label = labelOf(codes.docTypes, row.docType);
+  return label !== row.docType ? label : row.docTypeNm ?? row.docType;
+};
 
-function createColumns(onOpen: (row: ChangeHistoryRow) => void): F1GridColumn<ChangeHistoryRow>[] {
+function createColumns(onOpen: (row: ChangeHistoryRow) => void, codes: ChangeCodeOptions): F1GridColumn<ChangeHistoryRow>[] {
   const text = (
     field: keyof ChangeHistoryRow, headerName: string, width: number, extra: Partial<F1GridColumn<ChangeHistoryRow>> = {},
   ): F1GridColumn<ChangeHistoryRow> => ({ field, headerName, width, editable: false, search: { hidden: true }, ...extra });
   return [
+    { field: 'changeHistoryId', headerName: 'No', type: 'rownumber', width: 56, align: 'center', search: { hidden: true } },
     text('changedAt', '변경시각', 160, { align: 'center', getValue: (row) => formatOccurredAt(row.changedAt) }),
-    text('actionCd', '구분', 80, { align: 'center', getValue: (row) => actionLabel(row) }),
-    text('moduleCd', '모듈', 100, { align: 'center', getValue: (row) => moduleLabel(row) }),
-    text('docType', '문서 종류', 110, { align: 'center', getValue: (row) => row.docTypeNm ?? row.docType }),
+    text('actionCd', '구분', 80, { align: 'center', getValue: (row) => actionLabelOf(row, codes) }),
+    text('moduleCd', '모듈', 100, { align: 'center', getValue: (row) => moduleLabel(row, codes) }),
+    text('docType', '문서 종류', 110, { align: 'center', getValue: (row) => docTypeLabelOf(row, codes) }),
     text('docNo', '문서번호', 170, {
       type: 'text',
       align: 'center',
@@ -94,20 +115,11 @@ function createColumns(onOpen: (row: ChangeHistoryRow) => void): F1GridColumn<Ch
   ];
 }
 
-const fieldsFor = (): PageSearchField[] => [
+const fieldsFor = (codes: ChangeCodeOptions): PageSearchField[] => [
   { field: 'period', label: '조회 기간', type: 'date', required: true, searchSpan: 2 },
-  {
-    field: 'moduleCd', label: '모듈', type: 'select', searchSpan: 1,
-    options: CHANGE_MODULE_OPTIONS.map((option) => ({ value: option.value, label: option.label })),
-  },
-  {
-    field: 'docType', label: '문서 종류', type: 'select', searchSpan: 1,
-    options: CHANGE_DOC_OPTIONS.map((option) => ({ value: option.value, label: option.label })),
-  },
-  {
-    field: 'actionCd', label: '구분', type: 'select', searchSpan: 1,
-    options: ACTION_CODES.map((code) => ({ value: code, label: CHANGE_ACTION_LABELS[code] })),
-  },
+  { field: 'moduleCd', label: '모듈', type: 'select', searchSpan: 1, options: codes.modules },
+  { field: 'docType', label: '문서 종류', type: 'select', searchSpan: 1, options: codes.docTypes },
+  { field: 'actionCd', label: '구분', type: 'select', searchSpan: 1, options: codes.actions },
 ];
 
 const errorMessage = (cause: unknown) => (cause instanceof Error && cause.message ? cause.message : '업무 변경 이력을 조회하지 못했습니다.');
@@ -131,8 +143,19 @@ export function ChangeHistoryTab({ canExportExcel, onSearchAction }: Props) {
   const loadId = useRef(0);
   const lastFilter = useRef<AppliedFilter>(toFilter(defaults, ''));
   const lastPage = useRef(1);
-  const fieldsDef = useMemo(() => fieldsFor(), []);
-  const columns = useMemo(() => createColumns(setSelected), []);
+  const { options: codeGroups, modules } = useHistoryCodeOptions(
+    [HISTORY_CODE_GROUPS.changeAction, HISTORY_CODE_GROUPS.changeDocType], true,
+  );
+  const codes = useMemo<ChangeCodeOptions>(() => ({
+    modules,
+    docTypes: codeGroups[HISTORY_CODE_GROUPS.changeDocType] ?? [],
+    // 구분 공통코드가 아직 없으면 기존 고정 문구로 선택지를 채운다.
+    actions: codeGroups[HISTORY_CODE_GROUPS.changeAction]?.length
+      ? codeGroups[HISTORY_CODE_GROUPS.changeAction]
+      : ACTION_CODES.map((code) => ({ value: code, label: CHANGE_ACTION_LABELS[code] })),
+  }), [modules, codeGroups]);
+  const fieldsDef = useMemo(() => fieldsFor(codes), [codes]);
+  const columns = useMemo(() => createColumns(setSelected, codes), [codes]);
 
   const load = useCallback(async (filter: AppliedFilter, nextPage: number) => {
     const id = ++loadId.current;
@@ -234,7 +257,7 @@ export function ChangeHistoryTab({ canExportExcel, onSearchAction }: Props) {
         <Box sx={{ flex: 1, minHeight: 320, minWidth: 0, overflow: 'hidden' }}>
           <F1Grid
             ariaLabel="업무 변경 이력 목록"
-            storageKey="settings-change-history-v1"
+            storageKey="settings-change-history-v2"
             rows={rows}
             columns={columns}
             rowKey="changeHistoryId"
@@ -271,7 +294,7 @@ export function ChangeHistoryTab({ canExportExcel, onSearchAction }: Props) {
         title="변경 내용 비교"
         size="lg"
         description={selected
-          ? `${selected.docTypeNm ?? selected.docType} ${selected.docNo ?? selected.docId} · ${actionLabel(selected)} · ${formatOccurredAt(selected.changedAt)} · ${whoOf(selected)}`
+          ? `${docTypeLabelOf(selected, codes)} ${selected.docNo ?? selected.docId} · ${actionLabelOf(selected, codes)} · ${formatOccurredAt(selected.changedAt)} · ${whoOf(selected)}`
           : undefined}
       >
         {selected ? <ChangeDiffView before={selected.beforeSnapshot} after={selected.afterSnapshot} docType={selected.docType} /> : null}

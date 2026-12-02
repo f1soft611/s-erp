@@ -204,6 +204,12 @@
           AND tenant_id = #{tenantId}
     </delete>
 
+    <select id="countBoardTypes" parameterType="long" resultType="int">
+        SELECT COUNT(*)
+        FROM tb_board_type
+        WHERE menu_id = #{value}
+    </select>
+
     <select id="countChildMenus" parameterType="map" resultType="int">
         SELECT COUNT(*)
         FROM tb_menu

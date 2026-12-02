@@ -55,16 +55,16 @@
   "ARCH-001": {
     "forbiddenPrefixes": [
       {
-        "prefix": "src/pages/sales/delivery/",
-        "use": "src/pages/sales/shipment/delivery"
+        "prefix": "frontend/src/pages/sales/delivery/",
+        "use": "frontend/src/pages/sales/shipment/delivery"
       },
       {
-        "prefix": "src/pages/sales/deliveryplan/",
-        "use": "src/pages/sales/shipment/deliveryplan"
+        "prefix": "frontend/src/pages/sales/deliveryplan/",
+        "use": "frontend/src/pages/sales/shipment/deliveryplan"
       },
       {
-        "prefix": "src/pages/sales/statement/",
-        "use": "src/pages/sales/shipment/statement"
+        "prefix": "frontend/src/pages/sales/statement/",
+        "use": "frontend/src/pages/sales/shipment/statement"
       },
       {
         "prefix": "backend/src/main/java/egovframework/let/sales/delivery/",
@@ -76,6 +76,30 @@
       },
       {
         "prefix": "backend/src/main/java/egovframework/let/sales/statement/",
+        "use": "sales/shipment/statement"
+      },
+      {
+        "prefix": "backend/src/main/resources/egovframework/mapper/let/sales/delivery/",
+        "use": "sales/shipment/delivery"
+      },
+      {
+        "prefix": "backend/src/main/resources/egovframework/mapper/let/sales/deliveryplan/",
+        "use": "sales/shipment/deliveryplan"
+      },
+      {
+        "prefix": "backend/src/main/resources/egovframework/mapper/let/sales/statement/",
+        "use": "sales/shipment/statement"
+      },
+      {
+        "prefix": "backend/src/test/java/egovframework/let/sales/delivery/",
+        "use": "sales/shipment/delivery"
+      },
+      {
+        "prefix": "backend/src/test/java/egovframework/let/sales/deliveryplan/",
+        "use": "sales/shipment/deliveryplan"
+      },
+      {
+        "prefix": "backend/src/test/java/egovframework/let/sales/statement/",
         "use": "sales/shipment/statement"
       }
     ]
@@ -104,5 +128,19 @@
   },
   "DOC-002": {
     "baseline": true
+  },
+  "UI-007": {
+    "baseline": true,
+    "baselineLevel": "warning",
+    "exemptDirs": [
+      "src/pages/groupware/"
+    ]
+  },
+  "UI-008": {
+    "baseline": true,
+    "baselineLevel": "warning",
+    "exemptDirs": [
+      "src/pages/groupware/"
+    ]
   }
 }

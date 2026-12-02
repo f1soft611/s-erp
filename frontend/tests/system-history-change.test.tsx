@@ -26,6 +26,16 @@ const rows: ChangeHistoryRow[] = [
 const props = { selectedMenuPermissions: { read: true, create: false, update: false, delete: false, excel: false } };
 
 const mockedChange = vi.mocked(getChangeHistory);
+const historyCodeMocks = vi.hoisted(() => ({
+  fetchCommonCodeGroups: vi.fn(),
+  fetchCommonCodeItems: vi.fn(),
+  fetchCommonCodeModuleOptions: vi.fn(),
+}));
+
+vi.mock(
+  '../src/pages/co/master/common-code/services/commonCodeManagement.service',
+  () => historyCodeMocks,
+);
 
 async function openChangeTab() {
   render(<HistoryPage {...props} />);
@@ -41,6 +51,20 @@ describe('이력관리 업무 변경 이력', () => {
     vi.clearAllMocks();
     vi.mocked(getAccessHistory).mockResolvedValue({ items: [], total: 0 });
     mockedChange.mockResolvedValue({ items: rows, total: rows.length });
+    historyCodeMocks.fetchCommonCodeGroups.mockResolvedValue([
+      { id: 'change-action', groupCode: 'CHANGE_ACTION', useAt: 'Y' },
+      { id: 'change-doc-type', groupCode: 'CHANGE_DOC_TYPE', useAt: 'Y' },
+    ]);
+    historyCodeMocks.fetchCommonCodeItems.mockImplementation((groupId: string) =>
+      Promise.resolve(
+        groupId === 'change-action'
+          ? [{ itemCode: 'UPDATE', itemNm: '변경', sortOrder: 1, useAt: 'Y' }]
+          : [{ itemCode: 'SALES_ORDER', itemNm: '수주', sortOrder: 1, useAt: 'Y' }],
+      ),
+    );
+    historyCodeMocks.fetchCommonCodeModuleOptions.mockResolvedValue([
+      { value: 'SALES', label: '영업관리' },
+    ]);
   });
 
   it('탭을 열면 오늘 포함 최근 7일, 1페이지, 20건 단위로 조회하고 목록을 보여 준다', async () => {
