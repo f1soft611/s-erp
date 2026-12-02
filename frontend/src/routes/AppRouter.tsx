@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
-import { Alert, Button } from '@mui/material';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { resolvePushNotificationPath } from '../shared/utils/notificationPath';
 import { readShortLinkReturnAfterPasswordChange, resolveShortLinkReturnPath } from '../shared/utils/shortLinkPath';
 import { getShortLinkScope } from '../shared/services/documentShareApi';
 import { ApiResponseError } from '../shared/services/apiErrors';
 import { ShareLinkLoading } from '../shared/components/ShareLinkLoading';
+import { CenteredErrorState } from '../shared/components/CenteredErrorState';
 import {
   isAuthenticated,
   isPasswordChangeRequired,
@@ -109,13 +109,11 @@ function ShortLinkRoute() {
       });
     return () => { active = false; };
   }, [token, retry]);
-  if (loadError) return <Alert severity="error" action={
-    <Button color="inherit" size="small" onClick={() => setRetry((value) => value + 1)}>다시 시도</Button>
-  }>{loadError}</Alert>;
+  if (loadError) return <CenteredErrorState message={loadError} onRetry={() => setRetry((value) => value + 1)} />;
   if (scope === undefined) return <ShareLinkLoading />;
   if (scope === 'EXTERNAL') return <SharedDocumentPage />;
   if (scope === 'INTERNAL') return <ProtectedRoute><InternalShortLinkPage /></ProtectedRoute>;
-  return <Alert severity="error">열 수 없는 링크입니다.</Alert>;
+  return <CenteredErrorState message="열 수 없는 링크입니다." />;
 }
 
 function AppRouter() {

@@ -70,6 +70,7 @@ describe('internal short-link destination', () => {
     } });
     openPage();
     expect(await screen.findByText('접근할 수 없거나 삭제된 문서입니다.')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveStyle({ flex: '1', justifyContent: 'center', alignItems: 'center' });
     expect(screen.queryByText('잘못된 페이지')).not.toBeInTheDocument();
   });
 });

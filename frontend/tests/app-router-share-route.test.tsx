@@ -24,9 +24,11 @@ describe('shared document route', () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response('{}', { status: 429 }));
     render(<AppSettingsProvider><MemoryRouter initialEntries={[`/s/${'A'.repeat(22)}`]}><AppRouter /></MemoryRouter></AppSettingsProvider>);
     expect(await screen.findByText('요청이 많습니다. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveStyle({ flex: '1', justifyContent: 'center', alignItems: 'center' });
     expect(screen.queryByText('열 수 없는 링크입니다.')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
     expect(await screen.findByText(/열 수 없는 링크입니다/)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveStyle({ flex: '1', justifyContent: 'center', alignItems: 'center' });
   });
 
   it('distinguishes a network failure from an invalid link', async () => {

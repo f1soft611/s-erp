@@ -1,7 +1,7 @@
-import { Alert } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ShareLinkLoading } from '../../shared/components/ShareLinkLoading';
+import { CenteredErrorState } from '../../shared/components/CenteredErrorState';
 import { apiGet } from '../../shared/services/apiClient';
 import type { ShortLinkDetails, ShortLinkContentType } from '../../shared/services/shortLink.service';
 import { clearShortLinkReturnAfterPasswordChange } from '../../shared/utils/shortLinkPath';
@@ -43,5 +43,5 @@ export default function InternalShortLinkPage() {
     return () => { active = false; };
   }, [navigate, token]);
 
-  return error ? <Alert severity="error">접근할 수 없거나 삭제된 문서입니다.</Alert> : <ShareLinkLoading />;
+  return error ? <CenteredErrorState message="접근할 수 없거나 삭제된 문서입니다." /> : <ShareLinkLoading />;
 }

@@ -58,6 +58,7 @@ describe('SharedDocumentPage', () => {
     getSharedMeta.mockResolvedValue({ available: false });
     renderPage();
     expect(await screen.findByRole('alert')).toHaveTextContent('열 수 없는 링크입니다');
+    expect(screen.getByRole('alert')).toHaveStyle({ flex: '1', justifyContent: 'center', alignItems: 'center' });
     expect(screen.queryByLabelText('접근 코드')).not.toBeInTheDocument();
   });
 

@@ -1,9 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
 import { describe, expect, it, vi } from 'vitest';
 import { PanelLoadState } from '../src/shared/components/feed/PanelLoadState';
 import { PostDetailPanel } from '../src/shared/components/feed/PostDetailPanel';
+import { PageLoadBoundary } from '../src/shared/components/PageLoadBoundary';
 import { toPanelLoadError, type PanelLoadError } from '../src/shared/hooks/useInitialLoadState';
 import { ApiNetworkError, ApiResponseError } from '../src/shared/services/apiErrors';
+import { createAppTheme } from '../src/theme/theme';
 
 describe('toPanelLoadError', () => {
   it.each([
@@ -19,6 +22,27 @@ describe('toPanelLoadError', () => {
 });
 
 describe('PanelLoadState', () => {
+  it.each(['light', 'dark'] as const)('uses the correct error background in %s mode', (mode) => {
+    const theme = createAppTheme(mode);
+    render(
+      <ThemeProvider theme={theme}>
+        <PanelLoadState error="notFound" label="문서 상세" />
+      </ThemeProvider>,
+    );
+    const background = getComputedStyle(screen.getByRole('alert')).backgroundColor;
+    if (mode === 'light') {
+      render(<ThemeProvider theme={theme}>
+        <PageLoadBoundary error="network" loading={false} label="목록" onRetry={() => undefined} />
+      </ThemeProvider>);
+      expect(background).toBe(getComputedStyle(screen.getAllByRole('alert')[1]).backgroundColor);
+      expect(screen.getAllByRole('alert')[0]).toHaveStyle({ backgroundColor: theme.palette.background.default });
+      const [panelText, pageText] = screen.getAllByRole('alert').map((alert) => getComputedStyle(alert.querySelector('p')!));
+      expect([panelText.fontSize, panelText.fontWeight]).toEqual([pageText.fontSize, pageText.fontWeight]);
+    } else {
+      expect(background).toBe(getComputedStyle(document.createElement('div')).backgroundColor);
+    }
+  });
+
   it.each<[PanelLoadError, string, boolean]>([
     ['network', '서버에 연결하지 못했습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요.', true],
     ['server', '정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.', true],
@@ -55,6 +79,10 @@ describe('PostDetailPanel loadError', () => {
     fireEvent.click(screen.getByRole('button', { name: '상세 닫기' }));
     expect(onClose).toHaveBeenCalled();
     expect(screen.getByRole('alert')).toHaveTextContent('삭제되었거나 존재하지 않는 문서입니다.');
+    expect(screen.getByTestId('post-detail-panel-content')).toHaveStyle({ display: 'flex' });
+    expect(screen.getByTestId('post-detail-panel-content')).toHaveStyle({ flexDirection: 'column' });
+    expect(screen.getByTestId('post-detail-panel-content')).toHaveStyle({ padding: '0px' });
+    expect(screen.getByRole('alert')).toHaveStyle({ flex: '1', justifyContent: 'center', alignItems: 'center' });
     expect(screen.queryByText('본문')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByTestId('post-detail-panel-card')).toBeNull();
