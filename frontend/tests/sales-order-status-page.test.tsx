@@ -16,6 +16,9 @@ import type { SalesOrderStatusFilters, SalesOrderStatusRow } from '../src/pages/
 import type { SalesOrderItem } from '../src/pages/sales/order/create/types/salesOrder.types';
 import type { MenuPermission, ModuleItem } from '../src/pages/dashboard/types/dashboard';
 import { ApiResponseError } from '../src/shared/services/apiErrors';
+import { createShortLink } from '../src/shared/services/shortLink.service';
+
+vi.mock('../src/shared/services/shortLink.service', () => ({ createShortLink: vi.fn() }));
 
 vi.mock('../src/shared/services/apiClient', () => {
   const get = vi.fn();
@@ -641,6 +644,7 @@ describe('sales order status page', () => {
 
   it('copies the order document link from the 더보기 menu 문서 공유하기 item', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(createShortLink).mockResolvedValue(`${window.location.origin}/s/${'A'.repeat(22)}`);
     Object.assign(navigator, { clipboard: { writeText } });
     renderStatusPage();
     const panel = await openOrderDetailPanel();
@@ -650,8 +654,9 @@ describe('sales order status page', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: '문서 공유하기' }));
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(
-      `${window.location.origin}/sales/order/status?salesOrderId=300`,
+      `${window.location.origin}/s/${'A'.repeat(22)}`,
     ));
+    expect(createShortLink).toHaveBeenCalledWith('SALES_ORDER', 300);
   });
 
   it('offers 이력보기 in the 더보기 menu for any order, and opens the document change history', async () => {

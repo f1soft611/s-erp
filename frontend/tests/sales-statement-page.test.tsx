@@ -12,6 +12,9 @@ import { getSystemDate } from '../src/shared/services/systemDateService';
 import { ApiResponseError } from '../src/shared/services/apiErrors';
 import { NotificationProvider } from '../src/shared/context/NotificationContext';
 import type { StatementItem, StatementStatusRow } from '../src/pages/sales/shipment/statement/types/salesStatement.types';
+import { createShortLink } from '../src/shared/services/shortLink.service';
+
+vi.mock('../src/shared/services/shortLink.service', () => ({ createShortLink: vi.fn() }));
 
 vi.mock('../src/shared/components/feed/OwnerCommentsSection', async () => {
   const { useEffect } = await import('react');
@@ -385,6 +388,7 @@ it('opens the same registration form from status detail and prints its stored sn
 });
 it('copies the statement document link from the 더보기 menu 문서 공유하기 item', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.mocked(createShortLink).mockResolvedValue(`${window.location.origin}/s/${'A'.repeat(22)}`);
   Object.assign(navigator, { clipboard: { writeText } });
   vi.mocked(getStatementStatus).mockResolvedValue([{ ...detail, salesStatementId: 3, statementNo: 'TS-1',
     statementDt: '2026-11-09', deliveryNo: 'SD-1', customerCode: 'C1', customerName: '거래처', lineTotalAmt: 220 }]);
@@ -394,7 +398,8 @@ it('copies the statement document link from the 더보기 menu 문서 공유하�
   await within(panel).findByRole('table', { name: '거래명세서 품목 목록' });
   fireEvent.click(within(panel).getByRole('button', { name: '거래명세서 더보기' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: '문서 공유하기' }));
-  await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/sales/delivery/statement-status?statementId=3`));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/s/${'A'.repeat(22)}`));
+  expect(createShortLink).toHaveBeenCalledWith('SALES_STATEMENT', 3);
 });
 
 it('refreshes the status list quietly after saving in the edit dialog', async () => {

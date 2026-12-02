@@ -13,6 +13,9 @@ import type { QuotationStatusFilters, QuotationStatusRow } from '../src/pages/sa
 import type { QuotationItem } from '../src/pages/sales/quotation/create/types/quotation.types';
 import type { ModuleItem } from '../src/pages/dashboard/types/dashboard';
 import { ApiResponseError } from '../src/shared/services/apiErrors';
+import { createShortLink } from '../src/shared/services/shortLink.service';
+
+vi.mock('../src/shared/services/shortLink.service', () => ({ createShortLink: vi.fn() }));
 
 vi.mock('../src/shared/services/apiClient', () => {
   const apiGet = vi.fn();
@@ -171,13 +174,15 @@ describe('quotation status page', () => {
 
   it('copies the quotation document link from the 더보기 menu 문서 공유하기 item', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(createShortLink).mockResolvedValue(`${window.location.origin}/s/${'A'.repeat(22)}`);
     Object.assign(navigator, { clipboard: { writeText } });
     renderAt('/?quotationId=21');
     fireEvent.click(await screen.findByRole('button', { name: '견적 더보기' }, { timeout: 5000 }));
     fireEvent.click(await screen.findByRole('menuitem', { name: '문서 공유하기' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(
-      `${window.location.origin}/sales/quotation/quotation-status?quotationId=21`,
+      `${window.location.origin}/s/${'A'.repeat(22)}`,
     ));
+    expect(createShortLink).toHaveBeenCalledWith('SALES_QUOTATION', 21);
   });
 
   it('statusPage_invalidParam_showsNoCrash', async () => {
@@ -350,8 +355,8 @@ describe('quotation status page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'QT-20261116-0001 상세 보기' }));
 
     await waitFor(() => expect(apiGetMock).toHaveBeenCalledWith('/api/v1/sales/quotations/21'));
-    expect(await screen.findByText('견적 조건')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('status', { name: /불러오는 중/ })).toBeNull());
+    await waitFor(() => expect(screen.getByText('견적 조건')).toBeInTheDocument());
     expect(screen.getAllByText('직접 입력 품목').length).toBeGreaterThan(0);
     expect(screen.getByText('FOB')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '견적 더보기' }));

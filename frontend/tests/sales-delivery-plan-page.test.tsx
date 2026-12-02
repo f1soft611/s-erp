@@ -16,6 +16,9 @@ import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 import * as decimalColumns from '../src/shared/services/decimalColumnContract';
 import { ApiResponseError } from '../src/shared/services/apiErrors';
+import { createShortLink } from '../src/shared/services/shortLink.service';
+
+vi.mock('../src/shared/services/shortLink.service', () => ({ createShortLink: vi.fn() }));
 
 vi.setConfig({ testTimeout: 15000 });
 
@@ -245,6 +248,7 @@ it('opens plan details by clicking the plan number like shipment status', async 
 
 it('copies the delivery plan document link from the 더보기 menu 문서 공유하기 item', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.mocked(createShortLink).mockResolvedValue(`${window.location.origin}/s/${'A'.repeat(22)}`);
   Object.assign(navigator, { clipboard: { writeText } });
   await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
@@ -252,7 +256,8 @@ it('copies the delivery plan document link from the 더보기 menu 문서 공유
   await waitFor(() => expect(screen.queryByRole('status', { name: /불러오는 중/ })).toBeNull());
   fireEvent.click(within(panel).getByRole('button', { name: '출하계획 더보기' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: '문서 공유하기' }));
-  await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/sales/delivery-plan/delivery-plan-status?deliveryPlanId=9`));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/s/${'A'.repeat(22)}`));
+  expect(createShortLink).toHaveBeenCalledWith('SALES_DELIVERY_PLAN', 9);
 });
 
 it('formats status detail quantities and decimal differences using the quantity policy', async () => {
