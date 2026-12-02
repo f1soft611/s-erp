@@ -325,8 +325,9 @@ describe('material management contract', () => {
     expect(fields).not.toContain('tenantId');
     expect(columns.find((c) => c.field === 'materialKind')?.options)
       .toContainEqual({ value: 'FOOD', label: '식품' });
+    // 조회조건은 품목계정·품목유형·사용여부 3개만 보이고 나머지는 숨긴다.
     expect(toPageSearchFields(columns).map((f) => f.field))
-      .toEqual(expect.arrayContaining(['materialSpec', 'materialTypeCode', 'materialKind']));
+      .toEqual(['materialTypeCode', 'materialKind', 'useAt']);
   });
 
   it('preserves inactive saved codes and allows clearing optional lookups', () => {
@@ -479,7 +480,8 @@ describe('material workflow', () => {
         version: 1,
         value: {
           keyword: 'Restored',
-          detailValues: { materialSpec: 'A', materialKind: 'FOOD' },
+          // 품목규격은 이제 조회조건에서 숨겨진 항목이다. 세션에 남아 있어도 보이지 않는 조건이 조회를 몰래 좁히지 않아야 한다.
+          detailValues: { materialSpec: 'A', materialTypeCode: 'RAW', materialKind: 'FOOD' },
         },
       }),
     );
@@ -498,13 +500,14 @@ describe('material workflow', () => {
     expect(keyword).toHaveValue('Restored');
     await waitFor(() =>
       expect(api.apiGet).toHaveBeenCalledWith(
-        '/api/v1/co/master/materials?keyword=Restored&materialSpec=A&materialKind=FOOD&includeAncestors=true',
+        '/api/v1/co/master/materials?keyword=Restored&materialTypeCode=RAW&materialKind=FOOD&includeAncestors=true',
       ),
     );
     const toggle = screen.getByRole('button', { name: '상세 검색 열기' });
     expect(toggle).toHaveAttribute('aria-description', '적용된 상세 검색 조건 2개');
+    expect(api.apiGet).not.toHaveBeenCalledWith(expect.stringContaining('materialSpec='));
     fireEvent.click(toggle);
-    expect(screen.getByRole('textbox', { name: '품목규격' })).toHaveValue('A');
+    expect(screen.queryByRole('textbox', { name: '품목규격' })).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: '품목유형' })).toHaveTextContent('식품');
 
     fireEvent.change(keyword, { target: { value: 'Unsubmitted' } });

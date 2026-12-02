@@ -143,7 +143,12 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
     (_row, apply) => { setCustomerPicker({ apply }); return undefined; },
     packagingRules,
   ), [canCreate, canUpdate, management.saving, management.options, management.rows, viewMode, packagingRules]);
-  const detailFields = useMemo(() => toPageSearchFields(columns), [columns]);
+  // 품목계정은 입력 필수라 조회조건에서 '선택 안 함'(빈 값)은 의미가 없어 뺀다. 컬럼·폼의 선택지는 그대로 둔다.
+  const detailFields = useMemo(() => toPageSearchFields(columns).map((field) => (
+    field.field === 'materialTypeCode' && 'options' in field && field.options
+      ? { ...field, options: field.options.filter((option) => option.value !== '') }
+      : field
+  )), [columns]);
   const findMaterial = useCallback(
     (rowId?: F1GridRowId) => management.rows.find((row) => row.materialId === rowId),
     [management.rows],

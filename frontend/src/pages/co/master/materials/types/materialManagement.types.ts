@@ -138,6 +138,8 @@ export type MaterialRow = MaterialPayload & {
   /** PKG중량·PKG수량 중 마지막에 직접 입력한 쪽(화면 상태, 저장하지 않는다). 단위중량이 바뀔 때 이 쪽을 유지하고 다른 쪽을 다시 계산한다. */
   pkgBasis?: 'WEIGHT' | 'QTY';
   childCount?: number;
+  /** 상위 품목 여부. 하위 품목이 한 번이라도 지정된 상위 품목은 Y(서버가 관리, 반제품만 가능). */
+  parentAt?: 'Y' | 'N';
   /** 조회 조건에는 맞지 않지만 하위 품목의 상위라서 함께 내려온 품목. 수정할 수 없다. */
   contextOnly?: boolean;
   materialId: string | number;
@@ -147,16 +149,10 @@ export type MaterialRow = MaterialPayload & {
   updatedBy?: string;
   updatedAt?: string;
 };
+/** 조회 요청에 싣는 상세검색 조건. 화면에 보이는 조회조건(품목계정·품목유형·사용여부)과 같아야 한다: 숨긴 조건이 세션에 남아 보이지 않게 목록을 좁히지 않도록 한다. */
 export const materialSearchFields = [
-  'materialSpec',
   'materialTypeCode',
-  'matCataType',
-  'customerCode',
-  'warehouseCode',
-  'itemBarcode',
   'materialKind',
-  'storeMethod',
-  'expiryedStatus',
   'useAt',
 ] as const;
 /** 품목 목록 보기 방식: 트리(상위·하위 계층) 또는 목록(평면, 헤더 정렬·필터 사용). */

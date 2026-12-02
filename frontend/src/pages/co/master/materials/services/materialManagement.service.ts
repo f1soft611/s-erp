@@ -67,7 +67,7 @@ export function toMaterialPayload(row: MaterialPayload, isNew: boolean): Materia
     throw new Error('PKG중량·PKG수량은 단위중량을 먼저 입력해야 합니다.');
   }
   payload.itemClsId = normalizeClassificationId(row.itemClsId);
-  payload.parentMaterialId = optionalPositiveId(row.parentMaterialId, '상위 품목');
+  payload.parentMaterialId = optionalPositiveId(row.parentMaterialId, '품군');
   payload.useAt = requireUseAt(row.useAt);
   payload.safeInvoice = numeric(row.safeInvoice, '안전재고');
   payload.expiryedStatus = requireExpiryStatus(row.expiryedStatus);
@@ -108,7 +108,7 @@ export function normalizeMaterialRow(source: Record<string, unknown>): MaterialR
     throw new Error('품목분류 경로 응답을 확인할 수 없습니다.');
   }
   row.itemClsPath = source.itemClsPath ?? '';
-  row.parentMaterialId = optionalPositiveId(source.parentMaterialId, '상위 품목');
+  row.parentMaterialId = optionalPositiveId(source.parentMaterialId, '품군');
   row.useAt = requireUseAt(source.useAt);
   for (const field of ['parentMaterialCode', 'parentMaterialName'] as const) {
     const value = source[field];
@@ -117,7 +117,8 @@ export function normalizeMaterialRow(source: Record<string, unknown>): MaterialR
   }
   row.customerName = typeof source.customerName === 'string' ? source.customerName : '';
   row.materialModelName = typeof source.materialModelName === 'string' ? source.materialModelName : '';
-  row.childCount = numeric(source.childCount, '하위 품목 수', true) ?? 0;
+  row.childCount = numeric(source.childCount, '품규 수', true) ?? 0;
+  row.parentAt = source.parentAt === 'Y' ? 'Y' : 'N';
   row.contextOnly = source.contextOnly === true;
   row.safeInvoice = numeric(source.safeInvoice, '안전재고');
   row.expiryedCount = numeric(source.expiryedCount, '소비기한계산숫자', true);

@@ -8,7 +8,8 @@ import {
   CONTEXT_ONLY_HINT,
   buildChildMaterialDraft,
   canAddChildMaterial,
-  isHierarchyMaterialType,
+  CHILD_DEFAULT_MATERIAL_TYPE,
+  isParentMaterialType,
 } from '../src/pages/co/master/materials/data/materialHierarchy';
 import {
   normalizeMaterialRow,
@@ -55,7 +56,7 @@ describe('material hierarchy data rules', () => {
     const legacy = normalizeMaterialRow({ ...base, materialId: 3, materialName: 'x', materialTypeCode: 'RAW' });
     expect(legacy).toMatchObject({ parentMaterialId: null, useAt: 'Y', childCount: 0, contextOnly: false });
     expect(() => normalizeMaterialRow({ ...childSource, useAt: 'X' })).toThrow('사용 여부');
-    expect(() => normalizeMaterialRow({ ...childSource, parentMaterialId: 'abc' })).toThrow('상위 품목');
+    expect(() => normalizeMaterialRow({ ...childSource, parentMaterialId: 'abc' })).toThrow('품군');
   });
 
   it('sends the parent and use flag in the save payload', () => {
@@ -66,27 +67,31 @@ describe('material hierarchy data rules', () => {
     expect(() => toMaterialPayload({ ...child, useAt: 'Q' as never }, false)).toThrow('사용 여부');
   });
 
-  it('allows adding a child only under a saved, used, top-level semi-product/product/goods', () => {
-    expect(isHierarchyMaterialType('SEMI') && isHierarchyMaterialType('PRODUCT') && isHierarchyMaterialType('GOODS')).toBe(true);
-    expect(isHierarchyMaterialType('RAW')).toBe(false);
+  it('allows adding a child only under a saved, used, top-level semi-product', () => {
+    expect(isParentMaterialType('SEMI')).toBe(true);
+    ['PRODUCT', 'GOODS', 'RAW', 'SUB', 'SUPPLY', '', undefined, null].forEach((type) => {
+      expect(isParentMaterialType(type)).toBe(false);
+    });
     const parent = normalizeMaterialRow(parentSource);
     expect(canAddChildMaterial(parent)).toBe(true);
-    expect(canAddChildMaterial({ ...parent, materialTypeCode: 'GOODS' })).toBe(true);
-    expect(canAddChildMaterial({ ...parent, materialTypeCode: 'RAW' })).toBe(false);
+    ['PRODUCT', 'GOODS', 'RAW'].forEach((type) => {
+      expect(canAddChildMaterial({ ...parent, materialTypeCode: type })).toBe(false);
+    });
     expect(canAddChildMaterial({ ...parent, useAt: 'N' })).toBe(false);
     expect(canAddChildMaterial(normalizeMaterialRow(childSource))).toBe(false);
     expect(canAddChildMaterial({ ...parent, materialId: 'new-material-1' })).toBe(false);
     expect(canAddChildMaterial(undefined)).toBe(false);
   });
 
-  it('copies the parent into a child draft but blanks code, account, barcode, report number and spec', () => {
+  it('copies the parent into a child draft, blanks code, barcode, report number and spec, and defaults the account to product', () => {
     const parent = normalizeMaterialRow(parentSource);
     const draft = buildChildMaterialDraft(parent);
 
-    expect(CHILD_DRAFT_BLANK_FIELDS).toEqual(['materialCode', 'materialTypeCode', 'itemBarcode', 'kfdaReportNo', 'materialSpec']);
+    expect(CHILD_DRAFT_BLANK_FIELDS).toEqual(['materialCode', 'itemBarcode', 'kfdaReportNo', 'materialSpec']);
+    expect(CHILD_DEFAULT_MATERIAL_TYPE).toBe('PRODUCT');
     expect(draft).toMatchObject({
       materialName: '생초콜릿 반제품', storeMethod: 'COLD', unit: 'KG',
-      materialCode: '', materialTypeCode: '', itemBarcode: '', kfdaReportNo: '', materialSpec: '',
+      materialCode: '', materialTypeCode: 'PRODUCT', itemBarcode: '', kfdaReportNo: '', materialSpec: '',
       parentMaterialId: 1, parentMaterialCode: '000001', parentMaterialName: '생초콜릿 반제품',
       useAt: 'Y', childCount: 0, contextOnly: false,
     });
@@ -105,7 +110,7 @@ describe('material hierarchy columns', () => {
     expect(useAt?.search?.hidden).not.toBe(true);
 
     const parent = columns.find((column) => column.field === 'parentMaterialName');
-    expect(parent).toMatchObject({ headerName: '상위 품목', hidden: true, editable: false });
+    expect(parent).toMatchObject({ headerName: '품군', hidden: true, editable: false });
     expect(parent?.form?.readOnly).toBe(true);
     const visible = parent?.form?.visible as (row: unknown) => boolean;
     expect(visible(rows[1])).toBe(true);
@@ -149,7 +154,7 @@ describe('material tree page', () => {
     window.sessionStorage.clear();
     api.apiGet.mockImplementation(async (url: string) => ({
       resultList: url.endsWith('/options')
-        ? [{ groupCode: 'ITEM_TYPE', itemCode: 'PRODUCT', itemName: '제품' }, { groupCode: 'ITEM_TYPE', itemCode: 'SEMI', itemName: '반제품' }]
+        ? [{ groupCode: 'ITEM_TYPE', itemCode: 'PRODUCT', itemName: '제품' }, { groupCode: 'ITEM_TYPE', itemCode: 'SEMI', itemName: '반제품' }, { groupCode: 'ITEM_TYPE', itemCode: 'GOODS', itemName: '상품' }]
         : url.includes('/classifications/') ? [] : [parentSource, childSource, contextSource, contextChildSource],
     }));
   });
@@ -209,11 +214,11 @@ describe('material tree page', () => {
     fireEvent.click(addChild);
     const dialog = await screen.findByRole('dialog', { name: '품목 등록' });
     expect(within(dialog).getByDisplayValue('000001 생초콜릿 반제품')).toBeInTheDocument();
-    // 계정은 복사하지 않고 비워 두므로 고르기 전에는 적용되지 않는다.
-    fireEvent.click(within(dialog).getByRole('button', { name: '적용' }));
-    expect(screen.getByRole('dialog', { name: '품목 등록' })).toBeInTheDocument();
+    // 품규의 계정 기본값은 제품이고 상품으로 바꿀 수 있다.
+    expect(within(dialog).getByRole('combobox', { name: /품목계정/ })).toHaveTextContent('제품');
     fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: /품목계정/ }));
-    fireEvent.click(await screen.findByRole('option', { name: '제품' }));
+    fireEvent.click(await screen.findByRole('option', { name: '상품' }));
+    expect(within(dialog).getByRole('combobox', { name: /품목계정/ })).toHaveTextContent('상품');
     fireEvent.click(within(dialog).getByRole('button', { name: '적용' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '품목 등록' })).not.toBeInTheDocument());
 

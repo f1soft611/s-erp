@@ -167,6 +167,49 @@ class MaterialInfoHierarchyTest {
 
         assertThat(captureInsert()).containsEntry("parentMaterialId", 1L).containsEntry("useAt", "Y")
                 .containsEntry("materialCode", "000104");
+        ArgumentCaptor<Map<String, Object>> marked = ArgumentCaptor.forClass(Map.class);
+        verify(dao).updateParentAt(marked.capture());
+        assertThat(marked.getValue()).containsEntry("tenantId", 9L).containsEntry("materialId", 1L);
+    }
+
+    @Test
+    void doesNotTouchParentAtForAStandaloneItem() throws Exception {
+        stubLookup();
+        stubInsert();
+
+        service.createMaterial(9L, "101", payload("SEMI"));
+
+        verify(dao, never()).updateParentAt(anyMap());
+    }
+
+    @Test
+    void createsAChildAccountOfProductGoodsOrSemiUnderASemiParent() throws Exception {
+        for (String childType : new String[] {"PRODUCT", "GOODS", "SEMI"}) {
+            stored.clear();
+            org.mockito.Mockito.reset(dao);
+            material(1L, "000001", "SEMI", null, "Y", 0);
+            stubLookup();
+            stubInsert();
+            MaterialInfoSaveRequestVO p = payload(childType);
+            p.setParentMaterialId(1L);
+
+            service.createMaterial(9L, "101", p);
+
+            assertThat(captureInsert()).containsEntry("materialTypeCode", childType);
+        }
+    }
+
+    @Test
+    void parentAtIsNeverTakenFromTheRequest() throws Exception {
+        material(1L, "000001", "SEMI", null, "Y", 0);
+        stubLookup();
+        stubInsert();
+        MaterialInfoSaveRequestVO p = payload("PRODUCT");
+        p.setParentMaterialId(1L);
+
+        service.createMaterial(9L, "101", p);
+
+        assertThat(captureInsert()).doesNotContainKey("parentAt");
     }
 
     @Test
@@ -185,41 +228,53 @@ class MaterialInfoHierarchyTest {
         stubLookup();
         MaterialInfoSaveRequestVO missing = payload("PRODUCT");
         missing.setParentMaterialId(77L);
-        assertThatThrownBy(() -> service.createMaterial(9L, "101", missing)).hasMessage("상위 품목을 찾을 수 없습니다.");
+        assertThatThrownBy(() -> service.createMaterial(9L, "101", missing)).hasMessage("품군을 찾을 수 없습니다.");
         MaterialInfoSaveRequestVO deeper = payload("PRODUCT");
         deeper.setParentMaterialId(2L);
         assertThatThrownBy(() -> service.createMaterial(9L, "101", deeper))
-                .hasMessage("하위 품목 아래에는 하위 품목을 둘 수 없습니다.");
+                .hasMessage("품규 아래에는 품규를 둘 수 없습니다.");
         verify(dao, never()).insertMaterial(anyMap());
     }
 
     @Test
-    void rejectsParentOrChildAccountsOutsideSemiProductGoods() throws Exception {
+    void rejectsChildAccountsOutsideSemiProductGoodsAndParentsThatAreNotSemi() throws Exception {
         material(1L, "000001", "SEMI", null, "Y", 0);
         material(5L, "000005", "RAW", null, "Y", 0);
+        material(6L, "000006", "PRODUCT", null, "Y", 0);
+        material(7L, "000007", "GOODS", null, "Y", 0);
         stubLookup();
         MaterialInfoSaveRequestVO rawChild = payload("RAW");
         rawChild.setParentMaterialId(1L);
         assertThatThrownBy(() -> service.createMaterial(9L, "101", rawChild))
-                .hasMessage("상위·하위 품목은 반제품·제품·상품만 가능합니다.");
-        MaterialInfoSaveRequestVO underRaw = payload("PRODUCT");
-        underRaw.setParentMaterialId(5L);
-        assertThatThrownBy(() -> service.createMaterial(9L, "101", underRaw))
-                .hasMessage("상위·하위 품목은 반제품·제품·상품만 가능합니다.");
+                .hasMessage("품규는 반제품·제품·상품만 가능합니다.");
+        for (long parentId : new long[] {5L, 6L, 7L}) {
+            MaterialInfoSaveRequestVO child = payload("PRODUCT");
+            child.setParentMaterialId(parentId);
+            assertThatThrownBy(() -> service.createMaterial(9L, "101", child))
+                    .hasMessage("품군은 반제품만 가능합니다.");
+        }
         verify(dao, never()).insertMaterial(anyMap());
+        verify(dao, never()).updateParentAt(anyMap());
     }
 
     @Test
-    void acceptsGoodsAndProductsAsParentsAndChildren() throws Exception {
+    void refusesAGoodsOrProductParentButAcceptsAGoodsChildUnderASemiParent() throws Exception {
         material(1L, "000001", "GOODS", null, "Y", 0);
+        material(2L, "000002", "SEMI", null, "Y", 0);
         stubLookup();
+        MaterialInfoSaveRequestVO underGoods = payload("GOODS");
+        underGoods.setParentMaterialId(1L);
+        assertThatThrownBy(() -> service.createMaterial(9L, "101", underGoods))
+                .hasMessage("품군은 반제품만 가능합니다.");
+        verify(dao, never()).insertMaterial(anyMap());
+
         stubInsert();
-        MaterialInfoSaveRequestVO p = payload("GOODS");
-        p.setParentMaterialId(1L);
+        MaterialInfoSaveRequestVO goodsChild = payload("GOODS");
+        goodsChild.setParentMaterialId(2L);
 
-        service.createMaterial(9L, "101", p);
+        service.createMaterial(9L, "101", goodsChild);
 
-        assertThat(captureInsert()).containsEntry("parentMaterialId", 1L);
+        assertThat(captureInsert()).containsEntry("parentMaterialId", 2L).containsEntry("materialTypeCode", "GOODS");
     }
 
     @Test
@@ -230,7 +285,7 @@ class MaterialInfoHierarchyTest {
         p.setParentMaterialId(1L);
 
         assertThatThrownBy(() -> service.createMaterial(9L, "101", p))
-                .hasMessage("미사용 상위 품목 아래에는 하위 품목을 등록할 수 없습니다.");
+                .hasMessage("미사용 품군 아래에는 품규를 등록할 수 없습니다.");
     }
 
     @Test
@@ -259,13 +314,13 @@ class MaterialInfoHierarchyTest {
 
         MaterialInfoSaveRequestVO moved = payload("PRODUCT");
         moved.setParentMaterialId(3L);
-        assertThatThrownBy(() -> service.updateMaterial(9L, "101", 2L, moved)).hasMessage("상위 품목은 변경할 수 없습니다.");
+        assertThatThrownBy(() -> service.updateMaterial(9L, "101", 2L, moved)).hasMessage("품군은 변경할 수 없습니다.");
         MaterialInfoSaveRequestVO detached = payload("PRODUCT");
         detached.setParentMaterialId(null);
-        assertThatThrownBy(() -> service.updateMaterial(9L, "101", 2L, detached)).hasMessage("상위 품목은 변경할 수 없습니다.");
+        assertThatThrownBy(() -> service.updateMaterial(9L, "101", 2L, detached)).hasMessage("품군은 변경할 수 없습니다.");
         MaterialInfoSaveRequestVO attached = payload("SEMI");
         attached.setParentMaterialId(1L);
-        assertThatThrownBy(() -> service.updateMaterial(9L, "101", 3L, attached)).hasMessage("상위 품목은 변경할 수 없습니다.");
+        assertThatThrownBy(() -> service.updateMaterial(9L, "101", 3L, attached)).hasMessage("품군은 변경할 수 없습니다.");
         verify(dao, never()).updateMaterial(anyMap());
 
         MaterialInfoSaveRequestVO same = payload("PRODUCT");
@@ -286,9 +341,11 @@ class MaterialInfoHierarchyTest {
         when(dao.updateMaterial(anyMap())).thenReturn(1);
 
         assertThatThrownBy(() -> service.updateMaterial(9L, "101", 1L, payload("RAW")))
-                .hasMessage("상위·하위 관계가 있는 품목의 계정은 반제품·제품·상품만 선택할 수 있습니다.");
+                .hasMessage("품규가 있는 품군의 계정은 반제품이어야 합니다.");
+        assertThatThrownBy(() -> service.updateMaterial(9L, "101", 1L, payload("PRODUCT")))
+                .hasMessage("품규가 있는 품군의 계정은 반제품이어야 합니다.");
         assertThatThrownBy(() -> service.updateMaterial(9L, "101", 2L, payload("SUB")))
-                .hasMessage("상위·하위 관계가 있는 품목의 계정은 반제품·제품·상품만 선택할 수 있습니다.");
+                .hasMessage("품규의 계정은 반제품·제품·상품만 선택할 수 있습니다.");
         service.updateMaterial(9L, "101", 2L, payload("SEMI"));
         service.updateMaterial(9L, "101", 8L, payload("SUPPLY"));
         verify(dao, org.mockito.Mockito.times(2)).updateMaterial(anyMap());
@@ -303,7 +360,7 @@ class MaterialInfoHierarchyTest {
         p.setUseAt("N");
 
         assertThatThrownBy(() -> service.updateMaterial(9L, "101", 1L, p))
-                .hasMessage("사용 중인 하위 품목이 있는 상위 품목은 미사용으로 바꿀 수 없습니다.");
+                .hasMessage("사용 중인 품규가 있는 품군은 미사용으로 바꿀 수 없습니다.");
         verify(dao, never()).updateMaterial(anyMap());
     }
 
@@ -334,7 +391,7 @@ class MaterialInfoHierarchyTest {
         p.setUseAt("Y");
 
         assertThatThrownBy(() -> service.updateMaterial(9L, "101", 2L, p))
-                .hasMessage("미사용 상위 품목의 하위 품목은 사용으로 바꿀 수 없습니다.");
+                .hasMessage("미사용 품군의 품규는 사용으로 바꿀 수 없습니다.");
     }
 
     // ---- 일괄 저장 순서 ----
@@ -397,17 +454,20 @@ class MaterialInfoHierarchyTest {
         params.put("useAt", "Y");
         String byIds = configuration.getMappedStatement("MaterialInfoDAO.selectMaterialsByIds").getBoundSql(params)
                 .getSql().replaceAll("\\s+", " ");
-        assertThat(byIds.replace(" ", "")).contains("material_idIN(?,?)", "parent_material_id", "use_at");
+        assertThat(byIds.replace(" ", "")).contains("material_idIN(?,?)", "parent_material_id", "use_at", "parent_at");
         String list = configuration.getMappedStatement("MaterialInfoDAO.selectMaterialList").getBoundSql(params)
                 .getSql().replaceAll("\\s+", " ");
-        assertThat(list).contains("AND use_at = ?", "AS parent_material_code", "AS child_count");
+        assertThat(list).contains("AND use_at = ?", "AS parent_material_code", "AS child_count", "parent_at");
         assertThat(configuration.getMappedStatement("MaterialInfoDAO.selectActiveChildCount").getBoundSql(params)
                 .getSql().replaceAll("\\s+", " ")).contains("parent_material_id = ?", "use_at = 'Y'");
         String insert = configuration.getMappedStatement("MaterialInfoDAO.insertMaterial").getBoundSql(params)
                 .getSql().replaceAll("\\s+", " ");
-        assertThat(insert).contains("parent_material_id, use_at");
+        assertThat(insert).contains("parent_material_id, use_at").doesNotContain("parent_at");
         String update = configuration.getMappedStatement("MaterialInfoDAO.updateMaterial").getBoundSql(params)
                 .getSql().replaceAll("\\s+", " ");
-        assertThat(update).contains("use_at = ?").doesNotContain("parent_material_id =");
+        assertThat(update).contains("use_at = ?").doesNotContain("parent_material_id =").doesNotContain("parent_at");
+        String parentAt = configuration.getMappedStatement("MaterialInfoDAO.updateParentAt").getBoundSql(params)
+                .getSql().replaceAll("\\s+", " ");
+        assertThat(parentAt).contains("SET parent_at = 'Y'", "material_id = ?", "parent_at <> 'Y'");
     }
 }

@@ -1,4 +1,5 @@
-import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
+import { Chip } from '@mui/material';
+import { F1GridHighlightText, type F1GridColumn } from '../../../../../shared/components/f1-grid';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 import {
   emptyMaterialPayload,
@@ -18,6 +19,18 @@ import {
   type PackagingRules,
 } from './materialPackaging';
 
+/** 그리드에서 품목명 오른쪽에 붙는 품군(상위 품목) 뱃지 문구. */
+export const PARENT_BADGE_LABEL = '품군';
+
+/** 그리드 컬럼의 앞쪽 고정 순서(No 다음). 나머지 컬럼은 이 뒤에 기존 상대 순서로 둔다. */
+export const MATERIAL_GRID_LEAD_FIELDS = [
+  'materialTypeCode', 'materialCode', 'materialName', 'materialSpec', 'unit', 'materialKind',
+  'storeMethod', 'expiryedCount', 'expiryedStatus', 'itemClsId', 'safeInvoice',
+] as const;
+
+/** 조회조건에 보이는 항목과 순서. 나머지 컬럼의 조회조건은 숨긴다. */
+const SEARCH_ORDER: Record<string, number> = { materialTypeCode: 1, materialKind: 2, useAt: 3 };
+
 const useAtOptions = [
   { value: 'Y', label: '사용' },
   { value: 'N', label: '미사용' },
@@ -25,6 +38,7 @@ const useAtOptions = [
 
 /** 행 폼에서 항목이 놓이는 순서(같은 그룹 안). 3칸 격자에서 한 줄에 3개씩 차례로 놓인다. */
 const FORM_ORDER: Record<string, number> = {
+  materialTypeCode: 1, materialName: 2, useAt: 3, parentMaterialName: 4,
   materialSpec: 10, materialSpec2: 11, materialQuality: 12, unit: 13, materialWeight: 14, pkgWeight: 15, pkgQty: 16,
   materialKind: 17, itemClsId: 18,
   warehouseCode: 20, location: 21, safeInvoice: 22, storeMethod: 23, customerCode: 24,
@@ -83,7 +97,7 @@ export function createMaterialColumns(
         onOpenCodePicker: onOpenCustomer,
         onValueChange: () => { throw new Error('코드 선택으로 제조사를 선택해 주세요.'); },
         form: { hidden: false, group: definition.group, order: FORM_ORDER.customerCode },
-        search: { order: index },
+        search: { hidden: true },
       });
       return;
     }
@@ -123,6 +137,19 @@ export function createMaterialColumns(
         .includes(definition.field)
         ? { highlightSearch: true }
         : {}),
+      ...(definition.field === 'materialName'
+        ? {
+            renderCell: (context) => (
+              <>
+                <F1GridHighlightText text={String(context.value ?? '')} keyword={context.highlightKeyword} />
+                {context.row.parentAt === 'Y' ? (
+                  <Chip label={PARENT_BADGE_LABEL} size="small" color="primary" variant="outlined"
+                    sx={{ ml: 0.5, height: 16, fontSize: 10, flexShrink: 0, '& .MuiChip-label': { px: 0.5 } }} />
+                ) : null}
+              </>
+            ),
+          }
+        : {}),
       ...(codeGroup ? { options: fieldOptions } : {}),
       form: definition.field === 'materialCode'
         ? { hidden: true }
@@ -135,7 +162,7 @@ export function createMaterialColumns(
             // 규격·분류 2행은 두 칸만 쓰므로 3행(품목유형·품목분류)을 새 줄에서 시작한다.
             ...(definition.field === 'materialKind' ? { newRow: true } : {}),
           },
-      search: 'search' in definition ? { order: index } : { hidden: true },
+      search: SEARCH_ORDER[definition.field] !== undefined ? { order: SEARCH_ORDER[definition.field] } : { hidden: true },
     });
   });
   columns.splice(4, 0, {
@@ -148,7 +175,7 @@ export function createMaterialColumns(
   columns.splice(5, 0, {
     field: 'useAt', headerName: '사용여부', type: 'select', width: 100, align: 'center',
     editable: canEdit, options: useAtOptions, required: true,
-    form: { group: '기본정보', order: 1.5 }, search: { order: 31 },
+    form: { group: '기본정보', order: FORM_ORDER.useAt }, search: { order: SEARCH_ORDER.useAt },
   });
   const expiryOptions = options
     .filter((item) => item.groupCode === 'EXPIRY_STATUS' &&
@@ -241,7 +268,7 @@ export function createMaterialColumns(
         };
       },
       form: { group: '기타·소비기한', order: FORM_ORDER.expiryedStatus },
-      search: { order: 30 },
+      search: { hidden: true },
     },
     {
       field: 'expiryedCount',
@@ -280,12 +307,21 @@ export function createMaterialColumns(
       width: 200,
       editable: false,
       getValue: (row) => (row.parentMaterialCode ? `${row.parentMaterialCode} ${row.parentMaterialName ?? ''}`.trim() : ''),
-      form: { hidden: false, group: '기본정보', order: 1.6, readOnly: true, visible: (row) => row.parentMaterialId != null },
+      form: { hidden: false, group: '기본정보', order: FORM_ORDER.parentMaterialName, readOnly: true, visible: (row) => row.parentMaterialId != null },
       search: { hidden: true },
     },
   );
+  // No 다음에 지정한 11개를 정해진 순서로 두고, 나머지 컬럼은 기존 상대 순서로 그 뒤에 둔다.
+  const leadRank = new Map<string, number>(MATERIAL_GRID_LEAD_FIELDS.map((field, rank) => [field, rank]));
+  const ordered = [
+    ...columns.filter((column) => column.type === 'rownumber'),
+    ...MATERIAL_GRID_LEAD_FIELDS
+      .map((field) => columns.find((column) => column.field === field))
+      .filter((column): column is F1GridColumn<MaterialRow> => column !== undefined),
+    ...columns.filter((column) => column.type !== 'rownumber' && !leadRank.has(String(column.field))),
+  ];
   // 조회 조건에는 맞지 않지만 하위 품목의 상위라서 함께 보이는 행은 흐리게 표시한다.
-  return columns.map((column) => ({
+  return ordered.map((column) => ({
     ...column,
     getCellStyle: (context) => (context.row.contextOnly
       ? { opacity: 0.55, fontStyle: 'italic' }

@@ -83,8 +83,9 @@ describe('material form items', () => {
       { value: '002', label: '완제품창고' },
       { value: 'OLD', label: 'OLD' },
     ]);
-    expect(toPageSearchFields(createMaterialColumns(true, warehouseOptions)).find((field) => field.field === 'warehouseCode'))
-      .toMatchObject({ type: 'select' });
+    // 조회조건은 품목계정/품목유형/사용여부만 보이므로 기본창고는 상세검색에 나오지 않는다.
+    expect(toPageSearchFields(createMaterialColumns(true, warehouseOptions)).some((field) => field.field === 'warehouseCode'))
+      .toBe(false);
   });
 
   it('lays the form out in the requested rows and names', () => {
@@ -93,7 +94,7 @@ describe('material form items', () => {
     const layout = (group: string) => sections.find((section) => section.group === group)?.fields
       .map((field) => `${String(field.field)}:${field.span}${field.newRow ? '+' : ''}`);
 
-    expect(layout('기본정보')).toEqual(['materialTypeCode:1', 'useAt:1', 'materialName:1']);
+    expect(layout('기본정보')).toEqual(['materialTypeCode:1', 'materialName:1', 'useAt:1']);
     expect(layout('규격·분류')).toEqual([
       'materialSpec:1', 'materialSpec2:1', 'materialQuality:1', 'unit:1', 'materialWeight:1',
       'pkgWeight:1+', 'pkgQty:1', 'materialKind:1+', 'itemClsId:2',
