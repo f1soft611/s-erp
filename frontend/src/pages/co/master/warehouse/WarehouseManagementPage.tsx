@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import ClearIcon from '@mui/icons-material/Clear';
+import HistoryIcon from '@mui/icons-material/History';
 import SaveIcon from '@mui/icons-material/Save';
 import SearchIcon from '@mui/icons-material/Search';
 import { Box, IconButton, TextField } from '@mui/material';
@@ -9,11 +10,13 @@ import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
+import { ChangeHistoryDialog } from '../../../../shared/components/change-history/ChangeHistoryDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import { usePageSessionState } from '../../../../shared/hooks/usePageSessionState';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import {
   type F1GridRef,
+  type F1GridRowId,
   type F1GridValidationError,
 } from '../../../../shared/components/f1-grid';
 import {
@@ -100,6 +103,8 @@ export function WarehouseManagementPage({
   const [managerPicker, setManagerPicker] = useState<{
     apply: (patch: Partial<WarehouseRow>) => void;
   } | null>(null);
+  const [selectedRowIds, setSelectedRowIds] = useState<F1GridRowId[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const pagePermissions = {
     read: Boolean(selectedMenuPermissions?.read),
@@ -157,6 +162,18 @@ export function WarehouseManagementPage({
     void management.saveChanges(grid.getChanges(), (savedRows) => grid.acceptSavedRows(savedRows));
   };
 
+  // 변경 이력은 저장된 창고 한 곳을 골랐고 저장하지 않은 변경이 없을 때만 볼 수 있다.
+  const historyTarget = selectedRowIds.length === 1
+    ? management.rows.find((row) => row.warehouseId === selectedRowIds[0]) : undefined;
+  const historyDocId = typeof historyTarget?.warehouseId === 'number' ? historyTarget.warehouseId : NaN;
+  const canViewHistory = Number.isSafeInteger(historyDocId) && historyDocId > 0;
+  // 그리드는 선택이 같아도 새 배열을 넘기므로, 값이 같으면 상태를 바꾸지 않아 다시 그리기 반복을 막는다.
+  const handleSelectionChange = useCallback((rowIds: F1GridRowId[]) => {
+    setSelectedRowIds((current) => (
+      current.length === rowIds.length && current.every((id, index) => id === rowIds[index]) ? current : rowIds
+    ));
+  }, []);
+
   const handleValidationErrors = (errors: F1GridValidationError[]) => {
     management.setError(
       [...new Set(errors.map((error) => error.message))].join('\n'),
@@ -202,6 +219,13 @@ export function WarehouseManagementPage({
           visible: pagePermissions.read,
           disabled: management.saving,
           onClick: handleDefaultSearch,
+        },
+        {
+          label: '변경 이력',
+          icon: HistoryIcon,
+          visible: pagePermissions.read,
+          disabled: !canViewHistory || management.hasChanges || management.saving || management.loading,
+          onClick: () => setHistoryOpen(true),
         },
       ],
     },
@@ -306,9 +330,19 @@ export function WarehouseManagementPage({
           gridKey={management.gridKey}
           gridRef={gridRef}
           onChangesChange={management.handleChangesChange}
+          onSelectionChange={handleSelectionChange}
           onValidationErrors={handleValidationErrors}
         />
       </Box>
+      {historyTarget && canViewHistory ? (
+        <ChangeHistoryDialog
+          open={historyOpen}
+          onClose={() => setHistoryOpen(false)}
+          docType="WAREHOUSE"
+          docId={historyDocId}
+          description={`창고: ${historyTarget.warehouseCode} ${historyTarget.warehouseName}`.trim()}
+        />
+      ) : null}
       <EmployeePickerDialog
         open={managerPicker !== null}
         title="담당자 선택"

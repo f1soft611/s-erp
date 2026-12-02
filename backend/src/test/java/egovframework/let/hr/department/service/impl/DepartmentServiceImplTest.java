@@ -3,6 +3,7 @@ package egovframework.let.hr.department.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -23,6 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 import egovframework.let.hr.department.domain.model.DepartmentSaveRequestVO;
 import egovframework.let.hr.department.domain.model.DepartmentVO;
 import egovframework.let.hr.department.domain.repository.DepartmentDAO;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 class DepartmentServiceImplTest {
 
@@ -37,7 +39,7 @@ class DepartmentServiceImplTest {
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new DepartmentServiceImpl(departmentDAO);
+        service = new DepartmentServiceImpl(departmentDAO, mock(SystemChangeHistoryService.class));
         when(departmentDAO.insertDepartment(anyMap())).thenReturn(100L);
         when(departmentDAO.updateDepartment(anyMap())).thenReturn(1);
         when(departmentDAO.updateDepartmentUse(anyMap())).thenReturn(1);

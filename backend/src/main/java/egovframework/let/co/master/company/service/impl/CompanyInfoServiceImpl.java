@@ -20,17 +20,25 @@ import org.springframework.web.server.ResponseStatusException;
 import egovframework.let.co.master.company.domain.model.CompanyInfoVO;
 import egovframework.let.co.master.company.domain.repository.CompanyInfoDAO;
 import egovframework.let.co.master.company.service.CompanyInfoService;
+import egovframework.let.co.master.customer.domain.model.CustomerInfoVO;
 import egovframework.let.co.master.customer.service.HeadquartersCompanySyncService;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 @Service("companyInfoService")
 public class CompanyInfoServiceImpl extends EgovAbstractServiceImpl implements CompanyInfoService {
 
     private final CompanyInfoDAO companyInfoDAO;
     private final HeadquartersCompanySyncService headquarters;
+    private final SystemChangeHistoryService changeHistory;
 
-    public CompanyInfoServiceImpl(CompanyInfoDAO companyInfoDAO, HeadquartersCompanySyncService headquarters) {
+    public CompanyInfoServiceImpl(
+            CompanyInfoDAO companyInfoDAO,
+            HeadquartersCompanySyncService headquarters,
+            SystemChangeHistoryService changeHistory) {
         this.companyInfoDAO = companyInfoDAO;
         this.headquarters = headquarters;
+        this.changeHistory = changeHistory;
     }
 
     @Override
@@ -50,6 +58,7 @@ public class CompanyInfoServiceImpl extends EgovAbstractServiceImpl implements C
         validateTenantId(tenantId);
         validatePayload(payload);
         Long headquartersId = headquarters.lockHeadquartersClassification(tenantId);
+        CustomerInfoVO headquartersBefore = headquarters.findHeadquartersCustomer(tenantId, headquartersId);
         headquarters.pullFromCompany(tenantId, currentUserId, headquartersId, payload);
 
         Map<String, Object> params = new HashMap<String, Object>();
@@ -68,7 +77,22 @@ public class CompanyInfoServiceImpl extends EgovAbstractServiceImpl implements C
         if (companyInfoDAO.updateCompanyInfo(params) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "회사정보를 찾을 수 없습니다.");
         }
+        recordHeadquartersChange(tenantId, currentUserId, headquartersId, headquartersBefore);
         return getCompanyInfo(tenantId);
+    }
+
+    /** 회사정보 저장으로 본사 거래처가 함께 갱신됐으면 거래처 변경 이력으로 남긴다(변경 없는 경우는 공통 서비스가 건너뛴다). */
+    private void recordHeadquartersChange(
+            Long tenantId, Long currentUserId, Long headquartersId, CustomerInfoVO before) throws Exception {
+        if (before == null) {
+            return;
+        }
+        CustomerInfoVO after = headquarters.findHeadquartersCustomer(tenantId, headquartersId);
+        if (after == null) {
+            return;
+        }
+        changeHistory.recordUpdate(ChangeDoc.CUSTOMER, tenantId, headquarters.historyUser(tenantId, currentUserId),
+                after.getCustomerId(), after.getCustomerCode(), before, after);
     }
 
     private void validateTenantId(Long tenantId) {

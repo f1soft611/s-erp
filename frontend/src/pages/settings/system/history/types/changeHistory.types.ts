@@ -34,6 +34,9 @@ export const CHANGE_DOC_OPTIONS: { value: string; moduleCd: string; label: strin
   { value: 'ITEM_PURCHASE_PRICE', moduleCd: 'COMMON', label: '매입단가' },
   { value: 'ITEM_SALES_PRICE', moduleCd: 'COMMON', label: '매출단가' },
   { value: 'EMPLOYEE', moduleCd: 'HR', label: '사원' },
+  { value: 'CUSTOMER', moduleCd: 'COMMON', label: '거래처' },
+  { value: 'WAREHOUSE', moduleCd: 'COMMON', label: '창고' },
+  { value: 'DEPARTMENT', moduleCd: 'HR', label: '부서' },
 ];
 
 export const CHANGE_MODULE_OPTIONS: { value: string; label: string }[] = [

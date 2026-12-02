@@ -220,4 +220,12 @@
         ORDER BY u.user_nm ASC, u.user_id ASC
     </select>
 
+    <select id="selectLoginCodeByUserId" parameterType="map" resultType="string">
+        SELECT la.login_code
+        FROM tb_user u
+        JOIN tb_login_account la ON la.login_id = u.login_id AND la.tenant_id = u.tenant_id
+        WHERE u.tenant_id = #{tenantId} AND u.user_id = #{userId}
+        LIMIT 1
+    </select>
+
 </mapper>

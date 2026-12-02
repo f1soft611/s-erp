@@ -156,7 +156,8 @@ class CustomerInfoBatchServiceImplTest {
         service = new CustomerInfoBatchServiceImpl(new CustomerInfoServiceImpl(dao, generator,
                 new egovframework.let.co.master.classification.service.ClassificationSelectionValidator(
                         org.mockito.Mockito.mock(egovframework.let.co.master.classification.domain.repository.ClassificationDAO.class)),
-                org.mockito.Mockito.mock(egovframework.let.co.master.customer.service.HeadquartersCompanySyncService.class)));
+                org.mockito.Mockito.mock(egovframework.let.co.master.customer.service.HeadquartersCompanySyncService.class),
+                org.mockito.Mockito.mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class)));
         CustomerInfoBatchSaveRequestVO payload = batch();
         payload.getCustomers().setInsertedRows(Arrays.asList(
                 row("new-1", ""), row("new-2", "")));
@@ -185,7 +186,8 @@ class CustomerInfoBatchServiceImplTest {
         service = new CustomerInfoBatchServiceImpl(new CustomerInfoServiceImpl(dao, generator,
                 new egovframework.let.co.master.classification.service.ClassificationSelectionValidator(
                         org.mockito.Mockito.mock(egovframework.let.co.master.classification.domain.repository.ClassificationDAO.class)),
-                org.mockito.Mockito.mock(egovframework.let.co.master.customer.service.HeadquartersCompanySyncService.class)));
+                org.mockito.Mockito.mock(egovframework.let.co.master.customer.service.HeadquartersCompanySyncService.class),
+                org.mockito.Mockito.mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class)));
         CustomerInfoChangeVO first = row("new-1", "");
         first.setCustomerName("First");
         first.setBusinessNo("012-34-56789");

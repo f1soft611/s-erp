@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
+import HistoryIcon from '@mui/icons-material/History';
 import SearchIcon from '@mui/icons-material/Search';
 import { Box, Checkbox, FormControlLabel, MenuItem, TextField, Typography } from '@mui/material';
 import { PageHeader } from '../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../shared/components/PageLoadBoundary';
 import { PageMessageArea } from '../../../shared/components/PageMessageArea';
 import { PageMessageSlot } from '../../../shared/components/PageMessageSlot';
+import { ChangeHistoryDialog } from '../../../shared/components/change-history/ChangeHistoryDialog';
 import type { PermissionActionGroupDefinition } from '../../../shared/components/PermissionGroup';
 import { useCommonConfirmDialog } from '../../../shared/hooks/useCommonConfirmDialog';
 import type { MenuPermission, ModuleItem, PageContent } from '../../dashboard/types/dashboard';
@@ -32,6 +34,7 @@ export function DepartmentManagePage({
   const management = useDepartmentManage();
   const { confirm, dialog: confirmDialog } = useCommonConfirmDialog();
   const [form, setForm] = useState<DepartmentFormInitial | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const canCreate = Boolean(isTenantAdmin && selectedMenuPermissions?.create) && !management.saving;
   const canUpdate = Boolean(isTenantAdmin && selectedMenuPermissions?.update) && !management.saving;
   const selected = management.selected;
@@ -39,6 +42,8 @@ export function DepartmentManagePage({
     () => buildTreeRows(management.companyName, management.rows),
     [management.companyName, management.rows],
   );
+  // 변경 이력은 트리에서 실제 부서(회사 루트 제외)를 골랐을 때만 볼 수 있다.
+  const canViewHistory = Boolean(selected) && !management.companySelected;
   const selectedTreeId = management.companySelected ? COMPANY_ROW_ID : (selected?.departmentId ?? null);
   const companyLabel = management.companyName || '회사';
 
@@ -92,6 +97,12 @@ export function DepartmentManagePage({
       visible: Boolean(selectedMenuPermissions?.read),
       disabled: management.saving,
       onClick: management.reload,
+    }, {
+      label: '변경 이력',
+      icon: HistoryIcon,
+      visible: Boolean(selectedMenuPermissions?.read),
+      disabled: !canViewHistory || management.saving || management.loading,
+      onClick: () => setHistoryOpen(true),
     }] },
   ];
 
@@ -195,6 +206,15 @@ export function DepartmentManagePage({
               ? management.create(payload)
               : management.update(form.departmentId, payload))}
             onClose={() => setForm(null)}
+          />
+        ) : null}
+        {selected && canViewHistory ? (
+          <ChangeHistoryDialog
+            open={historyOpen}
+            onClose={() => setHistoryOpen(false)}
+            docType="DEPARTMENT"
+            docId={selected.departmentId}
+            description={`부서: ${selected.departmentNm}`}
           />
         ) : null}
         {confirmDialog}

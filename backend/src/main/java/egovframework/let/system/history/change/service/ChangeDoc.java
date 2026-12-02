@@ -23,7 +23,10 @@ public enum ChangeDoc {
     MATERIAL("COMMON", "품목", "/co/master/materials"),
     ITEM_PURCHASE_PRICE("COMMON", "매입단가", "/co/master/item-purchase-prices"),
     ITEM_SALES_PRICE("COMMON", "매출단가", "/co/master/item-sales-prices"),
-    EMPLOYEE("HR", "사원", "/hr/info/employee-manage");
+    EMPLOYEE("HR", "사원", "/hr/info/employee-manage"),
+    CUSTOMER("COMMON", "거래처", "/co/master/customers"),
+    WAREHOUSE("COMMON", "창고", "/co/master/warehouse"),
+    DEPARTMENT("HR", "부서", "/hr/info/department-manage");
 
     private final String moduleCd;
     private final String label;

@@ -69,4 +69,9 @@ public class DepartmentDAO extends EgovAbstractMapper {
     public List<DepartmentUserVO> selectUnassignedUsers(Map<String, Object> params) throws Exception {
         return selectList("DepartmentDAO.selectUnassignedUsers", params);
     }
+
+    /** 변경 이력의 변경자 표시용: 사용자 ID로 로그인 코드를 찾는다(params: tenantId, userId). */
+    public String selectLoginCodeByUserId(Map<String, Object> params) throws Exception {
+        return selectOne("DepartmentDAO.selectLoginCodeByUserId", params);
+    }
 }

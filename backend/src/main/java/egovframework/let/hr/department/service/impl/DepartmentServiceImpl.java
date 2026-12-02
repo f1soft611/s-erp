@@ -20,6 +20,8 @@ import egovframework.let.hr.department.domain.model.DepartmentUserVO;
 import egovframework.let.hr.department.domain.model.DepartmentVO;
 import egovframework.let.hr.department.domain.repository.DepartmentDAO;
 import egovframework.let.hr.department.service.DepartmentService;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 @Service("departmentService")
 public class DepartmentServiceImpl extends EgovAbstractServiceImpl implements DepartmentService {
@@ -31,9 +33,11 @@ public class DepartmentServiceImpl extends EgovAbstractServiceImpl implements De
     static final String PARENT_INACTIVE_MESSAGE = "상위 부서가 사용안함이라 복원할 수 없습니다. 상위 부서를 먼저 복원해 주세요.";
 
     private final DepartmentDAO departmentDAO;
+    private final SystemChangeHistoryService changeHistory;
 
-    public DepartmentServiceImpl(DepartmentDAO departmentDAO) {
+    public DepartmentServiceImpl(DepartmentDAO departmentDAO, SystemChangeHistoryService changeHistory) {
         this.departmentDAO = departmentDAO;
+        this.changeHistory = changeHistory;
     }
 
     @Override
@@ -72,7 +76,10 @@ public class DepartmentServiceImpl extends EgovAbstractServiceImpl implements De
         if (departmentId == null) {
             throw new IllegalStateException("부서 등록 결과를 확인할 수 없습니다.");
         }
-        return findByIdOrThrow(tenantId, departmentId);
+        DepartmentVO created = findByIdOrThrow(tenantId, departmentId);
+        changeHistory.recordCreate(ChangeDoc.DEPARTMENT, tenantId, historyUser(tenantId, currentUserId),
+                departmentId, created.getDepartmentNm(), created);
+        return created;
     }
 
     @Override
@@ -111,7 +118,10 @@ public class DepartmentServiceImpl extends EgovAbstractServiceImpl implements De
         if (updatedRows == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "부서를 찾을 수 없습니다.");
         }
-        return findByIdOrThrow(tenantId, departmentId);
+        DepartmentVO saved = findByIdOrThrow(tenantId, departmentId);
+        changeHistory.recordUpdate(ChangeDoc.DEPARTMENT, tenantId, historyUser(tenantId, currentUserId),
+                departmentId, saved.getDepartmentNm(), existing, saved);
+        return saved;
     }
 
     @Override
@@ -145,7 +155,27 @@ public class DepartmentServiceImpl extends EgovAbstractServiceImpl implements De
         if (departmentDAO.updateDepartmentUse(params) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "부서를 찾을 수 없습니다.");
         }
-        return findByIdOrThrow(tenantId, departmentId);
+        DepartmentVO saved = findByIdOrThrow(tenantId, departmentId);
+        // 사용안함·복원은 삭제가 아니라 사용 여부 변경이므로 수정으로 기록한다.
+        changeHistory.recordUpdate(ChangeDoc.DEPARTMENT, tenantId, historyUser(tenantId, currentUserId),
+                departmentId, saved.getDepartmentNm(), existing, saved);
+        return saved;
+    }
+
+    /** 변경 이력의 변경자는 로그인 코드다(이력관리 화면이 로그인 코드로 이름을 찾는다). 찾지 못하면 사용자 ID를 그대로 쓴다. */
+    private String historyUser(Long tenantId, Long currentUserId) {
+        if (currentUserId == null) {
+            return null;
+        }
+        try {
+            Map<String, Object> params = new HashMap<>();
+            params.put("tenantId", tenantId);
+            params.put("userId", currentUserId);
+            String loginCode = departmentDAO.selectLoginCodeByUserId(params);
+            return StringUtils.hasText(loginCode) ? loginCode : String.valueOf(currentUserId);
+        } catch (Exception ex) {
+            return String.valueOf(currentUserId);
+        }
     }
 
     @Override

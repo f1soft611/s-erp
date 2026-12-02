@@ -40,6 +40,7 @@ import egovframework.let.co.master.classification.domain.model.ClassificationVO;
 import egovframework.let.co.master.classification.domain.repository.ClassificationDAO;
 import egovframework.let.co.master.classification.service.ClassificationSelectionValidator;
 import egovframework.let.co.master.customer.service.HeadquartersCompanySyncService;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 @ExtendWith(MockitoExtension.class)
 class CustomerInfoServiceImplTest {
@@ -53,13 +54,15 @@ class CustomerInfoServiceImplTest {
     private ClassificationDAO classificationDao;
     @Mock
     private HeadquartersCompanySyncService headquarters;
+    @Mock
+    private SystemChangeHistoryService changeHistory;
 
     private CustomerInfoServiceImpl service;
 
     @BeforeEach
     void setUp() throws Exception {
         service = new CustomerInfoServiceImpl(customerInfoDAO, customerCodeIdGnrService,
-                new ClassificationSelectionValidator(classificationDao), headquarters);
+                new ClassificationSelectionValidator(classificationDao), headquarters, changeHistory);
         org.mockito.Mockito.lenient().when(customerInfoDAO.selectCustomerIdByName(anyMap())).thenReturn(null);
         org.mockito.Mockito.lenient().when(customerInfoDAO.selectCustomerIdByCode(anyMap())).thenReturn(null);
         org.mockito.Mockito.lenient().when(customerInfoDAO.selectCustomerIdByBusinessNo(anyMap())).thenReturn(null);

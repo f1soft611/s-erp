@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import ClearIcon from '@mui/icons-material/Clear';
+import HistoryIcon from '@mui/icons-material/History';
 import SaveIcon from '@mui/icons-material/Save';
 import SearchIcon from '@mui/icons-material/Search';
 import SettingsIcon from '@mui/icons-material/Settings';
 import { Box, IconButton, TextField } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
+import { ChangeHistoryDialog } from '../../../../shared/components/change-history/ChangeHistoryDialog';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
@@ -18,6 +20,7 @@ import type { PermissionActionGroupDefinition } from '../../../../shared/compone
 import {
   type F1GridChanges,
   type F1GridRef,
+  type F1GridRowId,
   type F1GridValidationError,
 } from '../../../../shared/components/f1-grid';
 import {
@@ -126,6 +129,8 @@ export function CustomerManagementPage({
     Record<string, PageSearchFieldValue>
   >(searchSession?.detailValues ?? {});
   const [refreshConfirmOpen, setRefreshConfirmOpen] = useState(false);
+  const [selectedRowIds, setSelectedRowIds] = useState<F1GridRowId[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [classificationOpen, setClassificationOpen] = useState(false);
   const [classificationPicker, setClassificationPicker] = useState<{
     apply: (patch: Partial<CustomerRow>) => void;
@@ -151,6 +156,18 @@ export function CustomerManagementPage({
     excel: Boolean(selectedMenuPermissions?.excel),
   };
   const canWrite = pagePermissions.create || pagePermissions.update;
+  // 변경 이력은 저장된 거래처 한 곳을 골랐고 저장하지 않은 변경이 없을 때만 볼 수 있다.
+  const historyTarget = selectedRowIds.length === 1
+    ? management.rows.find((row) => row.customerId === selectedRowIds[0]) : undefined;
+  const historyDocId = historyTarget && !String(historyTarget.customerId).startsWith('new-customer-')
+    ? Number(historyTarget.customerId) : NaN;
+  const canViewHistory = Number.isSafeInteger(historyDocId) && historyDocId > 0;
+  // 그리드는 선택이 같아도 새 배열을 넘기므로, 값이 같으면 상태를 바꾸지 않아 다시 그리기 반복을 막는다.
+  const handleSelectionChange = useCallback((rowIds: F1GridRowId[]) => {
+    setSelectedRowIds((current) => (
+      current.length === rowIds.length && current.every((id, index) => id === rowIds[index]) ? current : rowIds
+    ));
+  }, []);
   useEffect(() => {
     // 주소 검색 창을 클릭과 같은 동작 안에서 바로 열 수 있도록(브라우저 팝업 차단 방지) 스크립트를 미리 불러 둔다.
     if (canWrite) loadPostcodeScript().catch(() => undefined);
@@ -283,6 +300,13 @@ export function CustomerManagementPage({
           disabled: management.saving,
           onClick: handleDefaultSearch,
         },
+        {
+          label: '변경 이력',
+          icon: HistoryIcon,
+          visible: pagePermissions.read,
+          disabled: !canViewHistory || management.hasChanges || management.saving || management.loading,
+          onClick: () => setHistoryOpen(true),
+        },
       ],
     },
     {
@@ -386,9 +410,19 @@ export function CustomerManagementPage({
           gridKey={management.gridKey}
           gridRef={gridRef}
           onChangesChange={management.handleChangesChange}
+          onSelectionChange={handleSelectionChange}
           onValidationErrors={handleValidationErrors}
         />
       </Box>
+      {historyTarget && canViewHistory ? (
+        <ChangeHistoryDialog
+          open={historyOpen}
+          onClose={() => setHistoryOpen(false)}
+          docType="CUSTOMER"
+          docId={historyDocId}
+          description={`거래처: ${historyTarget.customerCode} ${historyTarget.customerName}`.trim()}
+        />
+      ) : null}
       <ClassificationSettingsDialog open={classificationOpen} kind="partner"
         canCreate={canCreateClassification} canUpdate={canUpdateClassification}
         onClose={() => setClassificationOpen(false)} />

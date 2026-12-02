@@ -47,6 +47,10 @@ public class CustomerInfoDAO extends EgovAbstractMapper {
         return selectOne("CustomerInfoDAO.selectHeadquartersCustomerName", tenantId);
     }
 
+    public String selectLoginCodeByUserId(Map<String, Object> params) throws Exception {
+        return selectOne("CustomerInfoDAO.selectLoginCodeByUserId", params);
+    }
+
     public Long selectUserIdInTenant(Map<String, Object> params) throws Exception {
         return selectOne("CustomerInfoDAO.selectUserIdInTenant", params);
     }
