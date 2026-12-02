@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.mocked(listDocumentApprovals).mockResolvedValue([record]);
   vi.mocked(createShortLink).mockResolvedValue(url());
   vi.mocked(loadShortLinkPreview).mockResolvedValue({
-    label: '시스템 문서', title: '링크된 문서', subtitle: '테스트 기안자', description: '문서 요약',
+    label: '결재 문서', title: '링크된 문서', subtitle: '테스트 기안자', description: '문서 요약',
   });
   vi.mocked(getExternalLinkPreview).mockResolvedValue({
     siteName: 'Example', title: '외부 링크', description: '합성 미리보기', imageUrl: null,

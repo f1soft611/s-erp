@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadShortLinkPreview } from '../src/shared/components/feed/shortLinkPreview';
 import { getShortLinkScope } from '../src/shared/services/documentShareApi';
 import { resolveShortLink } from '../src/shared/services/shortLink.service';
+import { ApiResponseError } from '../src/shared/services/apiErrors';
 import { fetchNoticePostDetail } from '../src/pages/groupware/community/notice/services/noticeBoardService';
 
 vi.mock('../src/shared/services/documentShareApi', () => ({ getShortLinkScope: vi.fn() }));
@@ -34,12 +35,17 @@ vi.mock('../src/pages/sales/shipment/statement/services/salesStatement.service',
 }));
 
 describe('short-link preview data', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getShortLinkScope).mockReset();
+    vi.mocked(resolveShortLink).mockReset();
+  });
 
-  it('does not request document data for an external link', async () => {
+  it.each([401, 404])('does not request document data for an external link after %s', async (status) => {
+    vi.mocked(resolveShortLink).mockRejectedValue(new ApiResponseError('unavailable', status));
     vi.mocked(getShortLinkScope).mockResolvedValue({ scope: 'EXTERNAL' });
     expect(await loadShortLinkPreview('code')).toMatchObject({ label: '외부 공유 문서', title: '공유 문서 열기' });
-    expect(resolveShortLink).not.toHaveBeenCalled();
+    expect(resolveShortLink).toHaveBeenCalledTimes(1);
   });
 
   it('uses the authorized notice preview without recording a notice view', async () => {
@@ -53,7 +59,7 @@ describe('short-link preview data', () => {
   });
 
   it.each([
-    ['DOCUMENT', '결재 제목', '시스템 문서'],
+    ['DOCUMENT', '결재 제목', '결재 문서'],
     ['SALES_QUOTATION', 'QT-42', '견적 문서'],
     ['SALES_ORDER', 'SO-42', '수주 문서'],
     ['SALES_DELIVERY_PLAN', 'DP-42', '출하계획 문서'],
@@ -63,5 +69,43 @@ describe('short-link preview data', () => {
     vi.mocked(getShortLinkScope).mockResolvedValue({ scope: 'INTERNAL' });
     vi.mocked(resolveShortLink).mockResolvedValue({ contentType, contentId: 42, destination: '/test' });
     expect(await loadShortLinkPreview('code')).toMatchObject({ title, label });
+  });
+
+  it('loads repeated internal previews even when the public classifier is rate-limited', async () => {
+    vi.mocked(getShortLinkScope).mockRejectedValue(new ApiResponseError('rate limited', 429));
+    vi.mocked(resolveShortLink).mockResolvedValue({ contentType: 'SALES_ORDER', contentId: 42, destination: '/test' });
+    for (let index = 0; index < 40; index++) {
+      expect((await loadShortLinkPreview('code')).title).toBe('SO-42');
+    }
+    expect(getShortLinkScope).not.toHaveBeenCalled();
+    expect(resolveShortLink).toHaveBeenCalledTimes(40);
+  });
+
+  it.each([401, 404])('preserves a %s internal error unless classification finds an external link', async (status) => {
+    const error = new ApiResponseError('unavailable', status);
+    vi.mocked(resolveShortLink).mockRejectedValue(error);
+    vi.mocked(getShortLinkScope).mockResolvedValue({ scope: 'INTERNAL' });
+    await expect(loadShortLinkPreview('code')).rejects.toBe(error);
+  });
+
+  it('keeps missing links unavailable after classification', async () => {
+    const error = new ApiResponseError('unavailable', 404);
+    vi.mocked(resolveShortLink).mockRejectedValue(error);
+    vi.mocked(getShortLinkScope).mockResolvedValue({ scope: null });
+    await expect(loadShortLinkPreview('code')).rejects.toBe(error);
+  });
+
+  it('does not mask an internal server failure by classifying it as external', async () => {
+    const error = new ApiResponseError('server', 500);
+    vi.mocked(resolveShortLink).mockRejectedValue(error);
+    await expect(loadShortLinkPreview('code')).rejects.toBe(error);
+    expect(getShortLinkScope).not.toHaveBeenCalled();
+  });
+
+  it('propagates temporary public classifier failures for external fallback', async () => {
+    vi.mocked(resolveShortLink).mockRejectedValue(new ApiResponseError('unavailable', 404));
+    const error = new ApiResponseError('rate limited', 429);
+    vi.mocked(getShortLinkScope).mockRejectedValue(error);
+    await expect(loadShortLinkPreview('code')).rejects.toBe(error);
   });
 });

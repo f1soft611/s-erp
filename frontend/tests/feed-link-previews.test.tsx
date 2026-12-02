@@ -11,7 +11,7 @@ describe('shared feed link previews', () => {
     const doc = `${window.location.origin}/s/${'A'.repeat(22)}`;
     const notice = `${window.location.origin}/s/${'B'.repeat(21)}A`;
     vi.mocked(loadShortLinkPreview).mockImplementation(async (code) => code.startsWith('A')
-      ? { label: '시스템 문서', title: '공유 문서', subtitle: '업무연락', description: '문서 설명' }
+      ? { label: '결재 문서', title: '공유 문서', subtitle: '업무연락', description: '문서 설명' }
       : { label: '공지사항', title: '공유 공지', subtitle: '운영', description: '공지 설명' });
     const onOpenDocument = vi.fn();
     const onOpenNotice = vi.fn();

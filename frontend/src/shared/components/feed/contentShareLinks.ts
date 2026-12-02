@@ -81,7 +81,7 @@ function salesLinkParser(
   };
 }
 
-registerContentLinkKind({ kind: 'document', label: '시스템 문서', parse: parseDocumentLink });
+registerContentLinkKind({ kind: 'document', label: '결재 문서', parse: parseDocumentLink });
 registerContentLinkKind({ kind: 'notice', label: '공지사항', parse: parseNoticeLink });
 // 영업 문서 링크의 단일 원천: 등록(parse)과 생성(build)이 같은 표를 써서 어긋나지 않게 한다.
 const SALES_LINK_KINDS = [

@@ -10,7 +10,7 @@ export type ShortLinkPreview = {
 };
 
 const LABELS: Record<ShortLinkContentType, string> = {
-  DOCUMENT: '시스템 문서',
+  DOCUMENT: '결재 문서',
   NOTICE: '공지사항',
   SALES_QUOTATION: '견적 문서',
   SALES_ORDER: '수주 문서',
@@ -20,12 +20,18 @@ const LABELS: Record<ShortLinkContentType, string> = {
 };
 
 export async function loadShortLinkPreview(code: string): Promise<ShortLinkPreview> {
-  const { scope } = await getShortLinkScope(code);
-  if (scope === 'EXTERNAL') {
-    return { label: '외부 공유 문서', title: '공유 문서 열기', subtitle: '', description: '' };
+  let details: Awaited<ReturnType<typeof resolveShortLink>>;
+  try {
+    details = await resolveShortLink(code);
+  } catch (error) {
+    if (!(error instanceof ApiResponseError) || ![401, 404].includes(error.status)) throw error;
+    const { scope } = await getShortLinkScope(code);
+    if (scope === 'EXTERNAL') {
+      return { label: '외부 공유 문서', title: '공유 문서 열기', subtitle: '', description: '' };
+    }
+    throw error;
   }
-  if (scope !== 'INTERNAL') throw new ApiResponseError('공유 링크를 찾을 수 없습니다.', 404);
-  const { contentType, contentId, preview } = await resolveShortLink(code);
+  const { contentType, contentId, preview } = details;
   const label = LABELS[contentType];
   if (!label || !Number.isSafeInteger(contentId) || contentId <= 0) throw new Error('공유 링크가 올바르지 않습니다.');
 

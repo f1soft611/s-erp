@@ -49,7 +49,7 @@ function InternalLinkPreview({
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable' | 'error'>('loading');
   const [retryToken, setRetryToken] = useState(0);
   const isDocument = link.kind === 'document';
-  const kindLabel = isDocument ? '시스템 문서' : '공지사항';
+  const kindLabel = isDocument ? '결재 문서' : '공지사항';
   const unavailableMessage = isDocument
     ? '접근할 수 없거나 삭제된 문서입니다.'
     : '접근할 수 없거나 삭제된 공지입니다.';

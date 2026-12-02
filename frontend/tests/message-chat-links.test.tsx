@@ -61,7 +61,7 @@ describe('message chat link previews', () => {
     const documentUrl = `${window.location.origin}/s/${token('A')}`;
     const noticeUrl = `${window.location.origin}/s/${token('B')}`;
     mocks.loadShortLinkPreview.mockImplementation(async (code: string) => code.startsWith('A')
-      ? { label: '시스템 문서', title: '공유 결재 문서', subtitle: '업무연락', description: '문서 요약' }
+      ? { label: '결재 문서', title: '공유 결재 문서', subtitle: '업무연락', description: '문서 요약' }
       : { label: '공지사항', title: '공유 공지', subtitle: '운영', description: '공지 요약' });
     mocks.getSharedDocumentPreview.mockResolvedValue({
       electronicApprovalId: 21,

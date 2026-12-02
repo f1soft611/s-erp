@@ -44,7 +44,7 @@ beforeEach(() => {
   vi.mocked(listDocumentApprovals).mockResolvedValue([record]);
   vi.mocked(getSharedDocumentPreview).mockResolvedValue(record);
   vi.mocked(loadShortLinkPreview).mockResolvedValue({
-    label: '시스템 문서', title: record.title, subtitle: record.drafterName, description: record.summary,
+    label: '결재 문서', title: record.title, subtitle: record.drafterName, description: record.summary,
   });
   vi.mocked(getExternalLinkPreview).mockResolvedValue({
     siteName: 'Example', title: 'External page', description: 'External summary',

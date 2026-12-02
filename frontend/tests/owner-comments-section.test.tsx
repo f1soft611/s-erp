@@ -306,7 +306,7 @@ describe('OwnerCommentsSection', () => {
     );
     const resolveDocument = vi.fn();
     vi.mocked(loadShortLinkPreview).mockResolvedValue({
-      label: '시스템 문서', title: '공유 문서', subtitle: '업무연락', description: '',
+      label: '결재 문서', title: '공유 문서', subtitle: '업무연락', description: '',
     });
     render(
       <OwnerCommentsSection
