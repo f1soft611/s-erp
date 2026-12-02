@@ -6,10 +6,29 @@ import type {
   CommonCodeItemRow,
   CommonCodeModuleOption,
 } from '../types/commonCodeManagement.types';
-import { COMMON_CODE_MODULE_COMMON_OPTION } from '../types/commonCodeManagement.types';
+import {
+  COMMON_CODE_MODULE_COMMON_OPTION,
+  normalizeModuleCd,
+} from '../types/commonCodeManagement.types';
 
 export function normalizeRowId(value: unknown): string {
   return String(value ?? '').trim();
+}
+
+export function buildGroupRowOrder(
+  moduleOptions: CommonCodeModuleOption[],
+): (row: CommonCodeGroupRow) => number {
+  const moduleOrder = new Map<string, number>();
+  moduleOptions.forEach((option, index) => {
+    const moduleCd = normalizeModuleCd(option.value);
+    if (moduleCd) moduleOrder.set(moduleCd, index + 1);
+  });
+
+  return (row) => {
+    const moduleCd = normalizeModuleCd(row.moduleCd);
+    if (!moduleCd) return 0;
+    return moduleOrder.get(moduleCd) ?? moduleOptions.length + 1;
+  };
 }
 
 export function getItemCodeValidationMessage(

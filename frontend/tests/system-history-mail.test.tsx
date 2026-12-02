@@ -6,11 +6,20 @@ import { apiGet } from '../src/shared/services/apiClient';
 import { ApiNetworkError } from '../src/shared/services/apiErrors';
 
 const mockedApiGet = vi.hoisted(() => vi.fn());
+const commonCodeMocks = vi.hoisted(() => ({
+  fetchCommonCodeGroups: vi.fn(),
+  fetchCommonCodeItems: vi.fn(),
+  fetchCommonCodeModuleOptions: vi.fn(),
+}));
 
 vi.mock('../src/shared/services/apiClient', () => ({
   apiGet: mockedApiGet,
   apiPost: vi.fn(),
 }));
+vi.mock(
+  '../src/pages/co/master/common-code/services/commonCodeManagement.service',
+  () => commonCodeMocks,
+);
 vi.mock('../src/pages/settings/system/history/services/accessHistory.service', () => ({
   getAccessHistory: vi.fn().mockResolvedValue({ items: [], total: 0 }),
 }));
@@ -33,6 +42,18 @@ const mockedGet = vi.mocked(getMailHistory);
 describe('이력관리 메일 발송 이력', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    commonCodeMocks.fetchCommonCodeGroups.mockResolvedValue([
+      { id: 'mail-status', groupCode: 'MAIL_STATUS', useAt: 'Y' },
+      { id: 'mail-type', groupCode: 'MAIL_TYPE', useAt: 'Y' },
+    ]);
+    commonCodeMocks.fetchCommonCodeItems.mockImplementation((groupId: string) =>
+      Promise.resolve(
+        groupId === 'mail-status'
+          ? [{ itemCode: 'SENT', itemNm: '발송 완료', sortOrder: 1, useAt: 'Y' }]
+          : [{ itemCode: 'DOCUMENT_SHARE', itemNm: '문서 공유', sortOrder: 1, useAt: 'Y' }],
+      ),
+    );
+    commonCodeMocks.fetchCommonCodeModuleOptions.mockResolvedValue([]);
     mockedApiGet.mockImplementation((path: string) => Promise.resolve(
       path.includes('/system/mail-history')
         ? { resultList: [mailRow], resultCnt: 21 }

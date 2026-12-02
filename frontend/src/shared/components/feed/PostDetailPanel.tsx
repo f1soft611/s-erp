@@ -7,6 +7,8 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import type { ReactNode } from 'react';
 import { AppLoadingSpinner } from '../AppLoadingSpinner';
+import type { PanelLoadError } from '../../hooks/useInitialLoadState';
+import { PanelLoadState } from './PanelLoadState';
 
 type PostDetailPanelProps = {
   title?: string;
@@ -14,6 +16,13 @@ type PostDetailPanelProps = {
   onClose: () => void;
   isLoading?: boolean;
   loadingLabel?: string;
+  /** true면 본문 전체를 상세 카드(1px divider border)로 감싼다. */
+  bordered?: boolean;
+  /** true면 로딩 중에도 children을 display:none으로 마운트 유지한다(자식의 선조회용). */
+  keepChildrenMountedWhileLoading?: boolean;
+  /** 설정하면 본문·스피너 대신 공통 조회 실패 상태를 표시한다(헤더는 유지). */
+  loadError?: PanelLoadError | null;
+  onRetry?: () => void;
   children: ReactNode;
 };
 
@@ -23,8 +32,13 @@ export function PostDetailPanel({
   onClose,
   isLoading = false,
   loadingLabel = '상세 불러오는 중',
+  bordered = false,
+  keepChildrenMountedWhileLoading = false,
+  loadError = null,
+  onRetry,
   children,
 }: PostDetailPanelProps) {
+  const showSpinner = isLoading && !loadError;
   return (
     <Paper
       component="section"
@@ -75,8 +89,8 @@ export function PostDetailPanel({
       <Box
         data-testid="post-detail-panel-content"
         data-scroll-container="true"
-        role={isLoading ? 'status' : undefined}
-        aria-label={isLoading ? loadingLabel : undefined}
+        role={showSpinner ? 'status' : undefined}
+        aria-label={showSpinner ? loadingLabel : undefined}
         sx={{
           minWidth: 0,
           minHeight: 0,
@@ -84,15 +98,36 @@ export function PostDetailPanel({
           overflowY: 'auto',
           overflowX: 'hidden',
           p: 1.5,
-          ...(isLoading && {
+          ...(showSpinner && {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
           }),
         }}
       >
-        {isLoading ? (
-          <AppLoadingSpinner size={40} aria-label={loadingLabel} />
+        {loadError ? (
+          <PanelLoadState error={loadError} label={title} onRetry={onRetry} />
+        ) : isLoading ? (
+          <>
+            <AppLoadingSpinner size={40} aria-label={loadingLabel} />
+            {keepChildrenMountedWhileLoading && (
+              <Box sx={{ display: 'none' }}>{children}</Box>
+            )}
+          </>
+        ) : bordered ? (
+          <Box
+            data-testid="post-detail-panel-card"
+            sx={{
+              minWidth: 0,
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: 1,
+              p: { xs: 1.5, sm: 2 },
+              bgcolor: 'background.paper',
+            }}
+          >
+            {children}
+          </Box>
         ) : (
           children
         )}

@@ -1,16 +1,17 @@
 import MoreVertIcon from '@mui/icons-material/MoreVert';
-import { IconButton, Menu, MenuItem } from '@mui/material';
+import { Divider, IconButton, Menu, MenuItem } from '@mui/material';
 import { useState } from 'react';
 
 type SalesOrderActionsMenuProps = {
   canEdit: boolean;
   onView: () => void;
   onEdit: () => void;
+  onShare: () => void;
   /** 지정하면 "이력보기" 항목을 보여 준다. 권한은 서버(수주현황 READ)가 확인한다. */
   onHistory?: () => void;
 };
 
-export function SalesOrderActionsMenu({ canEdit, onView, onEdit, onHistory }: SalesOrderActionsMenuProps) {
+export function SalesOrderActionsMenu({ canEdit, onView, onEdit, onShare, onHistory }: SalesOrderActionsMenuProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 
   return (
@@ -31,6 +32,15 @@ export function SalesOrderActionsMenu({ canEdit, onView, onEdit, onHistory }: Sa
         >
           자세히보기
         </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            onShare();
+          }}
+        >
+          문서 공유하기
+        </MenuItem>
+        <Divider />
         {canEdit && (
           <MenuItem
             onClick={() => {

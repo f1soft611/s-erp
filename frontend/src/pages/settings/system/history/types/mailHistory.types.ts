@@ -28,22 +28,7 @@ export type MailHistoryResult = {
 
 export const MAIL_HISTORY_PAGE_SIZE = 20;
 
-export const MAIL_HISTORY_STATUS_OPTIONS = [
-  { value: 'REQUESTED', label: '발송 요청' },
-  { value: 'SENT', label: '발송 완료' },
-  { value: 'FAILED', label: '발송 실패' },
-] as const;
-
-export const MAIL_HISTORY_TYPE_OPTIONS = [
-  { value: 'DOCUMENT_SHARE', label: '문서 공유' },
-] as const;
-
-export const MAIL_HISTORY_STATUS_LABELS: Record<string, string> = {
-  REQUESTED: '발송 요청',
-  SENT: '발송 완료',
-  FAILED: '발송 실패',
-};
-
+/** 발송 상태·메일 종류 선택지는 공통코드(MAIL_STATUS, MAIL_TYPE)에서 읽는다. */
 export const MAIL_HISTORY_RECEIPT_LABELS: Record<string, string> = {
   LINK_CONFIRMED: '링크 접속 확인',
   OPENED_ESTIMATED: '열람 추정',

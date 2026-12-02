@@ -41,6 +41,8 @@ public class NotificationServiceImpl implements NotificationService {
                 && "APPROVAL_COMMENT".equals(sourceType))
                 || ("WORKSPACE_COMMENT_MENTION".equals(eventType)
                 && "WORKSPACE_COMMENT".equals(sourceType))
+                || ("SALES_COMMENT_MENTION".equals(eventType)
+                && "SALES_COMMENT".equals(sourceType))
                 || ("DIRECT_MESSAGE_RECEIVED".equals(eventType)
                 && "DIRECT_MESSAGE".equals(sourceType))
                 || ("APPROVAL_WORKFLOW".equals(eventType)
@@ -193,6 +195,7 @@ public class NotificationServiceImpl implements NotificationService {
     private void validateEventType(String eventType) {
         if (eventType != null && !"APPROVAL_COMMENT_MENTION".equals(eventType)
                 && !"WORKSPACE_COMMENT_MENTION".equals(eventType)
+                && !"SALES_COMMENT_MENTION".equals(eventType)
                 && !"DIRECT_MESSAGE_RECEIVED".equals(eventType)
                 && !"APPROVAL_WORKFLOW".equals(eventType)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "알림 구분이 올바르지 않습니다.");

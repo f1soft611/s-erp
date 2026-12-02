@@ -3,7 +3,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
 import { Alert, Box, IconButton, Link, TextField } from '@mui/material';
 import { PageHeader } from '../../../../../shared/components/PageHeader';
-import { toPageLoadError, type PageLoadError } from '../../../../../shared/hooks/useInitialLoadState';
+import { toPageLoadError, toPanelLoadError, type PageLoadError, type PanelLoadError } from '../../../../../shared/hooks/useInitialLoadState';
 import { PageLoadBoundary } from '../../../../../shared/components/PageLoadBoundary';
 import { PageMessageArea } from '../../../../../shared/components/PageMessageArea';
 import { PageSearchArea } from '../../../../../shared/components/PageSearchArea';
@@ -11,6 +11,7 @@ import { SearchResultMessage } from '../../../../../shared/components/SearchResu
 import { F1Grid, F1GridHighlightText, type F1GridColumn } from '../../../../../shared/components/f1-grid';
 import type { PageSearchField, PageSearchFieldValue } from '../../../../../shared/components/page-search/searchFields';
 import { usePageSessionState } from '../../../../../shared/hooks/usePageSessionState';
+import { useOpenDetailFromQuery } from '../../../../../shared/hooks/useOpenDetailFromQuery';
 import type { MenuPermission, MenuTreeNode } from '../../../../dashboard/types/dashboard';
 import { defaultDeliveryFilters, getDelivery, getDeliveryStatus, restoreDeliveryFilters, validDeliveryPeriod } from '../create/services/salesDelivery.service';
 import type { DeliveryFilters, DeliveryItem, DeliveryPageProps, DeliveryStatusRow } from '../create/types/salesDelivery.types';
@@ -68,7 +69,7 @@ export function SalesDeliveryStatusPage(props: DeliveryPageProps) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<DeliveryItem | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState('');
+  const [detailError, setDetailError] = useState<PanelLoadError | null>(null);
   const [editorMode, setEditorMode] = useState<'view' | 'edit' | null>(null);
   const [detailRefresh, setDetailRefresh] = useState(0);
   const [refresh, setRefresh] = useState(0);
@@ -106,12 +107,16 @@ export function SalesDeliveryStatusPage(props: DeliveryPageProps) {
   useEffect(() => {
     if (selectedId === null || !canRead) return;
     let active = true;
-    setDetailLoading(true); setDetailError('');
+    setDetailLoading(true); setDetailError(null);
     getDelivery(selectedId).then((item) => { if (active) setDetail(item); })
-      .catch((cause) => { if (active) setDetailError(cause instanceof Error ? cause.message : '출하 조회에 실패했습니다.'); })
+      .catch((cause) => { if (active) setDetailError(toPanelLoadError(cause)); })
       .finally(() => { if (active) setDetailLoading(false); });
     return () => { active = false; };
   }, [selectedId, detailRefresh, canRead]);
+  const openDeliveryById = useCallback((id: number) => {
+    closeOrderDetail(); setDetail(null); setSelectedId(id);
+  }, [closeOrderDetail]);
+  useOpenDetailFromQuery('deliveryId', openDeliveryById);
   const closeEditor = useCallback(() => setEditorMode(null), []);
   const handleSaved = useCallback(() => {
     setEditorMode(null); setDetailRefresh((value) => value + 1);
@@ -197,7 +202,7 @@ export function SalesDeliveryStatusPage(props: DeliveryPageProps) {
         </Box>
       </Box>
     </PageLoadBoundary>
-    {selectedId !== null ? <DeliveryStatusDetailPanel item={detail} loading={detailLoading} error={detailError}
+    {selectedId !== null ? <DeliveryStatusDetailPanel item={detail} loading={detailLoading} loadError={detailError} onRetry={() => setDetailRefresh((value) => value + 1)}
       canEdit={Boolean(detail && (detailPermissions.update || detailPermissions.delete))}
       deliveryMethodOptions={commonCodes.deliveryMethodOptions}
       onClose={() => { if (!editorMode) { setSelectedId(null); setDetail(null); } }}
@@ -205,7 +210,7 @@ export function SalesDeliveryStatusPage(props: DeliveryPageProps) {
     {selectedId !== null && editorMode ? <DeliveryEditorDialog id={selectedId} mode={editorMode} page={props} permissions={detailPermissions}
       onClose={closeEditor} onSaved={handleSaved} onDeleted={handleDeleted} /> : null}
     {orderDetail.selectedOrderId !== null ? <SalesOrderStatusDetailPanel order={orderDetail.order} loading={orderDetail.loading}
-      error={orderDetail.error} canEdit={false} orderStatusOptions={commonCodes.orderStatusOptions}
+      loadError={orderDetail.loadError} onRetry={orderDetail.refreshDetail} canEdit={false} orderStatusOptions={commonCodes.orderStatusOptions}
       progressStatusOptions={commonCodes.progressStatusOptions} deliveryMethodOptions={commonCodes.deliveryMethodOptions}
       onClose={() => { if (orderDetail.editorMode === null) closeOrderDetail(); }}
       onView={() => orderDetail.openEditor('view')} onEdit={() => undefined} /> : null}

@@ -114,6 +114,20 @@ public class CommonFileServiceImpl extends EgovAbstractServiceImpl implements Co
     }
 
     @Override
+    public CommonFileVO findFile(Long tenantId, Long fileId) throws Exception {
+        if (tenantId == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "인증 정보가 없습니다.");
+        }
+        if (fileId == null || commonFileDAO == null) {
+            return null;
+        }
+        HashMap<String, Object> params = new HashMap<>();
+        params.put("tenantId", tenantId);
+        params.put("fileId", fileId);
+        return commonFileDAO.selectCommonFileById(params);
+    }
+
+    @Override
     @Transactional
     public CommonFileVO uploadFile(Long tenantId, String ownerType, Long ownerId, MultipartFile file, String uploaderId) throws Exception {
         if (tenantId == null) {

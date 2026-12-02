@@ -4,7 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-import java.util.List;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -44,10 +45,10 @@ class UnifiedSearchServiceTest {
     @Test
     void onlySearchesReadableInternalLeafMenusAndPaginates() throws Exception {
         MenuTreeNodeVO parent = menu(1L, "그룹", "/group", true);
-        parent.setChildren(List.of(menu(2L, "문서", "/docs", true),
+        parent.setChildren(Collections.unmodifiableList(Arrays.asList(menu(2L, "문서", "/docs", true),
                 menu(3L, "문서 숨김", "/hidden", false),
                 menu(4L, "문서 외부", "//example.test", true),
-                menu(5L, "문서 작성", "/docs/write", true)));
+                menu(5L, "문서 작성", "/docs/write", true))));
         tree(parent);
 
         SearchGroupVO page = service.search(user, " 문서 ", "MENU", 1, 1).getGroups().get(0);
@@ -78,7 +79,7 @@ class UnifiedSearchServiceTest {
         item.setTitle("검색 문서");
         item.setDocumentNo("DOC-18");
         DocumentApprovalListPageVO page = new DocumentApprovalListPageVO();
-        page.setResultList(List.of(item));
+        page.setResultList(Collections.singletonList(item));
         page.setTotalRowCount(12L);
         when(documents.searchDocuments(eq(user), eq("ALL"), any())).thenReturn(page);
 
@@ -101,7 +102,7 @@ class UnifiedSearchServiceTest {
         NoticeBoardPostVO post = new NoticeBoardPostVO();
         post.setPostId(20L);
         post.setTitle("검색 공지");
-        when(notices.selectNoticePostList(anyMap())).thenReturn(List.of(post));
+        when(notices.selectNoticePostList(anyMap())).thenReturn(Collections.singletonList(post));
         when(notices.selectNoticePostCount(anyMap())).thenReturn(1L);
 
         SearchGroupVO group = service.search(user, "검색", "NOTICE", 0, 5).getGroups().get(0);
@@ -121,7 +122,8 @@ class UnifiedSearchServiceTest {
                 assertThrows(ResponseStatusException.class,
                         () -> service.search(null, "검색", "ALL", 0, 5)).getStatus());
         assertThrows(ResponseStatusException.class, () -> service.search(user, " ", "ALL", 0, 5));
-        assertThrows(ResponseStatusException.class, () -> service.search(user, "a".repeat(101), "ALL", 0, 5));
+        assertThrows(ResponseStatusException.class, () -> service.search(user,
+                String.join("", Collections.nCopies(101, "a")), "ALL", 0, 5));
         assertThrows(ResponseStatusException.class, () -> service.search(user, "검색", "OTHER", 0, 5));
         assertThrows(ResponseStatusException.class, () -> service.search(user, "검색", "ALL", 1, 5));
         assertThrows(ResponseStatusException.class, () -> service.search(user, "검색", "MENU", -1, 5));
@@ -147,7 +149,7 @@ class UnifiedSearchServiceTest {
         item.setDocumentNo("\u2003");
         item.setDrafterName("작성자");
         DocumentApprovalListPageVO page = new DocumentApprovalListPageVO();
-        page.setResultList(List.of(item));
+        page.setResultList(Collections.singletonList(item));
         page.setTotalRowCount(1L);
         when(documents.searchDocuments(eq(user), eq("ALL"), any())).thenReturn(page);
 
@@ -165,8 +167,8 @@ class UnifiedSearchServiceTest {
     private void tree(MenuTreeNodeVO... nodes) throws Exception {
         MyMenuResponseVO response = new MyMenuResponseVO();
         MenuTreeNodeVO root = menu(100L, "그룹웨어", "/groupware", false);
-        root.setChildren(List.of(nodes));
-        response.setMenus(List.of(root));
+        root.setChildren(Collections.unmodifiableList(Arrays.asList(nodes)));
+        response.setMenus(Collections.singletonList(root));
         when(menus.getMyMenuTree(eq(4L), eq("test-login"), any(), any())).thenReturn(response);
     }
 

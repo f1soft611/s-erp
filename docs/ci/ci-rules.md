@@ -24,10 +24,10 @@
 | `frontend-rules` | `npm run ci:rules` | `frontend-required`에 포함되어 blocking 위반 시 병합 차단 |
 | `frontend-security` | `npm audit --omit=dev --audit-level=high` | 경고만(병합 차단 안 함) |
 | `frontend-required` | 위 체크의 성공 집계 | 필수 (Ruleset) |
-| `backend-test` / `backend-required` | `mvn -B -ntp test` (JDK 17) | 새 워크플로. Ruleset 필수 체크에는 **아직 미등록** |
+| `backend-test` | `mvn -B -ntp test` (JDK 17, Java 8 API `--release 8`) | 필수 (Ruleset) |
+| `backend-required` | `backend-test` 성공 집계 | 필수 (Ruleset) |
 
-- GitHub Ruleset `main-branch-protection`은 `frontend-tests`, `frontend-required`, `frontend-lint`, `frontend-build`를 필수 체크로 지정합니다. 이 이름을 바꾸면 PR이 영구 차단되므로 유지합니다. 새 규칙 검사는 `frontend-required` 집계에 포함되어 Ruleset 수정 없이 차단됩니다.
-- `backend-required`를 필수로 만들려면 저장소 관리자가 Ruleset에 체크를 추가해야 합니다(미적용).
+- 2026-12-02 활성 GitHub Ruleset `main-branch-protection`에서 `frontend-tests`, `frontend-required`, `frontend-lint`, `frontend-build`, `backend-required`, `backend-test`를 필수 체크로 확인했습니다. 체크 이름을 바꾸면 PR이 차단될 수 있으므로 유지합니다. 새 frontend 규칙 검사는 `frontend-required` 집계에 포함됩니다.
 
 ### 실패 결과 확인
 - `frontend-rules` 로그와 PR "Files changed"의 어노테이션, 체크 요약(Summary)에 **규칙 ID, 파일:줄, 내용, 수정 방법, 검사 도구**가 표시됩니다.
@@ -53,8 +53,10 @@
 | UI-001 | 공통 Dialog 사용(`CommonDialog`) | ci-rules |
 | UI-002 | 공통 Grid 사용(Grid 라이브러리 직접 import 금지) | ci-rules |
 | UI-003 | 브라우저 기본 대화상자(`window.alert/confirm/prompt`) 금지 | ci-rules |
+| UI-007 | 우측 상세 패널(`PostDetailPanel`)을 쓰는 파일은 공통 댓글 섹션(`OwnerCommentsSection`)을 사용(`src/pages/groupware/` 제외). 신규 화면은 Blocking, 기존 구매자재·품질 6개 파일은 기준선에 동결하고 Warning으로 보고 | ci-rules |
+| UI-008 | 우측 상세 패널(`PostDetailPanel`)을 쓰는 파일은 `ChangeHistoryPanel`을 `docType` 문자열 리터럴로 연결하고, 그 값이 백엔드 `ChangeDoc` 상수이며 다른 Java 파일에서 `ChangeDoc.<이름>`으로 참조(이력 기록)되어야 함(`src/pages/groupware/` 제외). 신규 화면은 Blocking, 기존 영업(견적·출하계획·출하·거래명세서)·구매자재·품질 10개 파일은 기준선에 동결하고 Warning으로 보고 | ci-rules |
 | UX-001 | 서버 연결 실패라고 메시지 저장을 건너뛰지 않음 | ci-rules |
-| ARCH-001 | 출하관리 소스 구조(`sales/shipment/...`) 준수 | ci-rules |
+| ARCH-001 | 출하관리 소스 구조(`sales/shipment/...`) 준수(프론트, 백엔드 main source, Mapper, 테스트 경로) | ci-rules |
 | LIB-001 | 금지 라이브러리(**목록 현재 비어 있음, 팀 확정 필요**) | ci-rules |
 | JAVA8-001 | Java 9+ API·문법 금지(백엔드, 대표 패턴만) | ci-rules |
 | ARCH-002 | 백엔드 계층 의존 방향(Controller가 Mapper 직접 사용 금지, Service가 Controller import 금지) | ci-rules |
@@ -85,7 +87,7 @@
 | DB-001 | DB 이력 폴더 규칙(양쪽 폴더 동일 파일, YYYYMMDD 폴더, SQL·변경 이력·롤백 세트). 기존 134건은 기준선에 동결 | ci-rules(git ls-files) |
 | BE-002 | 컨트롤러가 쓰는 VO의 Swagger `@Schema`(컨트롤러가 참조하지 않는 내부·DB 전용 VO는 제외). 기존 59개 파일은 기준선에 동결 | ci-rules |
 | UI-004 | `src/theme` 밖의 `#hex` 색상 직접 사용(`theme.palette` 토큰 사용). 기존 33개 파일은 기준선에 동결 | ci-rules |
-| QUAL-001 | 소스 파일 1,000줄 초과(프론트 ts/tsx, 백엔드 java). 기존 17개 파일은 기준선에 동결 | ci-rules |
+| QUAL-001 | 소스 파일 1,000줄 초과(프론트 ts/tsx, 백엔드 java). 기존 17개 파일은 기준선에 동결하고 증가분도 Warning | ci-rules |
 | DOC-002 | 날짜 문서(작업지시서·계획서·상세사양서) 파일명 `YYYYMMDD_NNN_제목_<유형>.md`, 폴더와 유형·날짜 일치, 한글 3종만 허용. 기존 264개 파일은 기준선에 동결 | ci-rules(git ls-files) |
 
 `tests/` 폴더의 `any`·TS 억제 주석은 oxlint warning으로 운영합니다(`src`는 error).
@@ -140,7 +142,7 @@ AI 코드 리뷰는 코드를 외부 서비스로 보내는 결정이므로 팀 
 1. 규칙 선정 → 2. 검사 구현 + 테스트 → 3. 기존 코드 전체 검사 → 4. 위반·오탐 분석 → 5. Warning 운영 → 6. 안정성 확인 → 7. Blocking 전환.
 - 전환은 `rules.config.json`의 `"<규칙ID>": { "level": "blocking" }` 한 줄로 합니다. 반대로 `"warning"` 또는 `"off"`로 낮출 수도 있습니다.
 - 문서에 이미 명시되고 현재 코드에 위반이 없는 규칙(API-001, UI-001, UI-003, UX-001, ARCH-001, JAVA8-001, ARCH-002, SEC-005)은 처음부터 Blocking입니다. 휴리스틱 규칙(SEC-001~003, SEC-006, CODE-004)과 구조 규칙(ARCH-003, ARCH-004, API-002, UI-005, UI-006, BE-001, DB-001)은 Warning으로 시작했습니다.
-- **기준선(baseline, 기존 위반 동결)**: 기존 위반이 많은 규칙은 `rules.config.json`에 `"<규칙ID>": { "baseline": true }`를 두고 `cd frontend && npm run ci:rules -- --write-baseline`으로 `baseline.json`에 현재 위반 파일을 기록합니다. 기록된 파일의 위반은 무시하고 **신규 파일의 위반만** 보고합니다. 정리되어 더 이상 위반이 아닌 항목은 `EXC-003`(warning)으로 삭제를 안내합니다. 현재 기준선: ARCH-004 85개 파일, DB-001 134개 파일, DOC-001 13개 파일, BE-002 59개 파일, UI-004 33개 파일, QUAL-001 17개 파일, DOC-002 264개 파일. 한계: QUAL-001은 동결된 파일의 줄 수 증가분을 잡지 않습니다.
+- **기준선(baseline, 기존 위반 동결)**: 기존 위반이 많은 규칙은 `rules.config.json`에 `"<규칙ID>": { "baseline": true }`를 두고 `cd frontend && node scripts/ci-rules/run.mjs --write-baseline`으로 `baseline.json`에 현재 위반 파일을 기록합니다. 기록된 파일의 위반은 무시하고 **신규 파일의 위반만** 보고합니다. 정리되어 더 이상 위반이 아닌 항목은 `EXC-003`(warning)으로 삭제를 안내합니다. 현재 기준선: ARCH-004 85개 파일, DB-001 134개 파일, DOC-001 13개 파일, BE-002 59개 파일, UI-004 33개 파일, QUAL-001 17개 파일, DOC-002 264개 파일, UI-007 7개 파일, UI-008 11개 파일(둘 다 `baselineLevel: "warning"`이라 동결 파일은 무시하지 않고 Warning으로 보고, 신규 파일은 Blocking). QUAL-001은 기존 17개 파일의 줄 수를 `_lineCounts`에 보관해 기준보다 늘면 Warning을 냅니다. 줄 수 기준만 갱신하려면 `cd frontend && node scripts/ci-rules/run.mjs --write-quality-line-baseline`을 사용합니다. 이 명령은 기준선 파일 목록을 바꾸지 않으며, 일반 `--write-baseline`도 `_lineCounts`를 보존합니다. QUAL-001 기준선 파일의 줄 수 누락·비정수 값은 CI 오류입니다.
 - **팀 확정 기준(2026-11-30)**: BE-002는 컨트롤러가 쓰는 VO만, UI-004는 `src/theme` 밖의 `#hex` 신규 금지(pages·shared 모두), QUAL-001은 1,000줄, DOC-002는 한글 3종만 허용(영문 접미사 불허). 모두 Warning으로 시작하며, 기준 변경은 `rules.config.json`(예: `QUAL-001.maxLines`)과 이 문서·`catalog.json`을 함께 갱신합니다.
 - 기준선은 "문제없음"이 아니라 "기존 부채 동결"입니다. 항목을 줄이는 방향으로만 갱신하고, 새 위반을 숨기려고 다시 생성하지 않습니다(리뷰 대상).
 
@@ -169,10 +171,9 @@ AI 코드 리뷰는 코드를 외부 서비스로 보내는 결정이므로 팀 
   - UX-001은 문서에 명시된 `if (!isApiNetworkError(e)) setXxx(...)` 형태(else 분기에서 저장하면 제외)만 검사합니다. `if (isApiNetworkError(e)) return; setError()` 같은 조기 반환 형태는 첫 조회 전용 화면에서 정당할 수 있어 검사하지 않습니다.
   - SEC-002는 식별자 이름의 부분 문자열(`token`, `password` 등)로 판정해 `tokenCount` 같은 이름도 경고할 수 있고, 문자열 인자(`console.log('Authorization', headers)`)는 놓칩니다. CODE-004는 주석 범위가 아니라 줄 단위로 검사해 문자열 안의 `// eslint-disable...` 텍스트도 경고할 수 있습니다.
   - 줄을 지정한 예외(`line`)는 코드가 밀리면 무효가 되어 위반이 다시 나타납니다. 그때 `exceptions.json`의 줄 번호를 갱신하거나 줄 없이 파일 단위로 등록합니다.
-  - ARCH-001은 백엔드 Mapper 리소스(`src/main/resources/.../mapper`)와 백엔드 테스트(`src/test/java`)의 과거 경로는 검사하지 않습니다.
   - `frontend-security`는 `npm audit` 자체가 실패한 경우(네트워크·레지스트리 오류)도 "취약점 발견" 경고로 표시합니다. 병합은 막지 않습니다.
-- 이월한 개선 후보: `backend-ci`에서 `-Dmaven.compiler.release=8`로 컴파일해 javac가 Java 8 API 호환성을 직접 검사하게 하는 방안(현재 pom은 source/target 1.8만 지정해 JDK 17 컴파일이 Java 9+ API를 막지 않음. 빌드 설정 변경이라 별도 작업으로 검토), 문서 표의 수준과 카탈로그 수준 일치 검사.
-- `backend-test`는 이 저장소의 커밋된 상태를 새로 복제한 로컬 환경에서 `mvn -B -ntp test`로 1,648개 테스트(스킵 9) 통과를 확인했습니다. GitHub 러너에서의 실행은 첫 PR에서 확인해야 합니다.
+- Java 8 API 검증: `backend/pom.xml` Maven Compiler Plugin 3.13.0의 `<release>8</release>`를 사용해 JDK 17 컴파일러가 Java 8 표준 API만 허용하게 합니다. `JAVA8-001`은 대표 패턴을 빠르게 알려주는 보조 검사입니다. 두 검사는 의존성 라이브러리의 class-file 버전이나 Java 8 런타임 적합성을 보증하지 않습니다.
+- `backend-test`와 `backend-required`는 활성 Ruleset 필수 체크로 확인했습니다(2026-12-02).
 - 별도 권장: GitHub Secret Scanning 활성화(저장소 설정, 이번 작업에서 변경하지 않음).
 
 ## 10. 유지보수

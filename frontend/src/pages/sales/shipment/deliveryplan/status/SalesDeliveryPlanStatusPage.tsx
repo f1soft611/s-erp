@@ -8,11 +8,15 @@ import { COMMON_DIALOG_BODY_PADDING } from '../../../../../shared/components/com
 import { ProfileAvatar } from '../../../../../shared/components/ProfileAvatar';
 import { resetGridDecimalPolicyCache } from '../../../../../shared/services/gridDecimalPolicy.service';
 import { PageLoadBoundary } from '../../../../../shared/components/PageLoadBoundary';
-import { useInitialLoadState } from '../../../../../shared/hooks/useInitialLoadState';
+import { toPanelLoadError, useInitialLoadState, type PanelLoadError } from '../../../../../shared/hooks/useInitialLoadState';
 import { PageHeader } from '../../../../../shared/components/PageHeader';
 import { PageMessageArea } from '../../../../../shared/components/PageMessageArea';
 import { PageSearchArea } from '../../../../../shared/components/PageSearchArea';
+import { OwnerCommentsSection } from '../../../../../shared/components/feed/OwnerCommentsSection';
+import { useReloadKey } from '../../../../../shared/comments/useReloadKey';
 import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetailPanel';
+import { useOpenDetailFromQuery } from '../../../../../shared/hooks/useOpenDetailFromQuery';
+import { useCopySalesDocumentLink } from '../../../../../shared/hooks/useCopySalesDocumentLink';
 import { PageAreaOverlay } from '../../../../../shared/components/view-mode/PageAreaOverlay';
 import { F1Grid, F1GridHighlightText, type F1GridColumn, type F1GridRef } from '../../../../../shared/components/f1-grid';
 import { usePolicyDecimalStatus } from '../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
@@ -27,6 +31,7 @@ import { SearchResultMessage } from '../../../../../shared/components/SearchResu
 import type { PermissionActionGroupDefinition } from '../../../../../shared/components/PermissionGroup';
 import type { DeliveryPlanDetail, DeliveryPlanFilters, DeliveryPlanItem, DeliveryPlanPageProps, DeliveryPlanStatusRow, PlanRow } from '../types/salesDeliveryPlan.types';
 import { defaultDeliveryPlanFilters, getDeliveryPlan, getDeliveryPlanStatus, planRowsFromDetails, updateDeliveryPlan, validDeliveryPlanPeriod, validateDeliveryPlan } from '../services/salesDeliveryPlan.service';
+import { renderGroupwareLinkPreview } from '../../../../groupware/shared/components/renderGroupwareLinkPreview';
 
 const fields: PageSearchField[] = [
   { field: 'planDt', label: '계획일', type: 'date', required: true, searchSpan: 2 },
@@ -75,14 +80,21 @@ export function SalesDeliveryPlanStatusPage({
   const editGridRef = useRef<F1GridRef<PlanRow>>(null);
   const [dialogMode, setDialogMode] = useState<'view' | 'edit' | null>(null);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const copyLink = useCopySalesDocumentLink();
   const [loading, setLoading] = useState(true);
   // 수정 창 저장 중(목록 로딩과 분리: 저장 중에도 현황 목록은 그대로 둔다)
   const [saving, setSaving] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailLoaded, setDetailLoaded] = useState(false);
+  // 본문+댓글을 단일 스피너로 표시하기 위해 댓글 조회 완료 owner를 추적한다.
+  const [settledOwnerId, setSettledOwnerId] = useState<number | null>(null);
+  // 수정 저장으로 품목이 교체되면 댓글(시스템 댓글)도 조용히 다시 조회한다.
+  const commentsReloadKey = useReloadKey(details, selected?.salesDeliveryPlanId);
   const [error, setError] = useState('');
   // 상세 패널의 조회 오류는 패널 안에만 표시한다(페이지 상단 메시지와 공유하지 않음).
-  const [detailError, setDetailError] = useState('');
+  const [detailError, setDetailError] = useState<PanelLoadError | null>(null);
+  const detailIdRef = useRef<number | null>(null);
+  const detailRowRef = useRef<DeliveryPlanStatusRow | undefined>(undefined);
   // 수정 창 안에서만 보여 줄 실패 메시지(현황 화면 메시지 영역과 분리)
   const [dialogError, setDialogError] = useState('');
   const { showSuccess } = useNotification();
@@ -119,23 +131,28 @@ export function SalesDeliveryPlanStatusPage({
     return () => { active = false; };
   }, [startLoad, succeedLoad, failLoad]);
 
-  const open = useCallback(async (row: DeliveryPlanStatusRow) => {
-    setSelected(row);
+  // row가 없으면(딥링크) 상세 조회가 끝날 때까지 selected 없이 패널만 연다.
+  const openById = useCallback(async (id: number, row?: DeliveryPlanStatusRow) => {
+    detailIdRef.current = id; detailRowRef.current = row;
+    setSelected(row ?? null);
     setDetails([]);
     setEditRows([]);
     setDetailLoading(true);
     setDetailLoaded(false);
-    setDetailError('');
+    setDetailError(null);
     setDialogMode(null);
     try {
-      const item = await getDeliveryPlan(row.salesDeliveryPlanId);
+      const item = await getDeliveryPlan(id);
       setSelected(item);
       setDetails(item.details);
       setEditRows(planRowsFromDetails(item.details));
       setDetailLoaded(true);
-    } catch (cause) { setDetailError(cause instanceof Error ? cause.message : '출하계획 상세 조회에 실패했습니다.'); }
+    } catch (cause) { setDetailError(toPanelLoadError(cause)); }
     finally { setDetailLoading(false); }
   }, []);
+  const open = useCallback((row: DeliveryPlanStatusRow) => openById(row.salesDeliveryPlanId, row), [openById]);
+  useOpenDetailFromQuery('deliveryPlanId', openById);
+  const closePanel = useCallback(() => { setSelected(null); setDetailLoading(false); setDetailError(null); }, []);
 
   const save = async () => {
     if (!selected || !policyReady) return;
@@ -292,12 +309,11 @@ export function SalesDeliveryPlanStatusPage({
       </Box>
     </Box>
     </PageLoadBoundary>
-      {selected ? <PageAreaOverlay onClose={() => setSelected(null)}>
-      <PostDetailPanel title="출하계획 상세" subtitle={`계획번호: ${selected.planNo}`}
-        onClose={() => setSelected(null)} isLoading={detailLoading} loadingLabel="출하계획 상세를 불러오는 중입니다.">
-        {/* 패널 안 오류는 패널 본문 폭에 맞춰 Alert을 바로 둔다(페이지용 PageMessageArea 여백을 쓰지 않음). */}
-        {detailError ? <Alert severity="error" onClose={() => setDetailError('')} sx={{ mb: 2, overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{detailError}</Alert> : null}
-        <Stack spacing={2} sx={{ minWidth: 0 }}>
+      {selected || detailLoading || detailError ? <PageAreaOverlay onClose={closePanel}>
+      <PostDetailPanel bordered title="출하계획 상세" subtitle={selected ? `계획번호: ${selected.planNo}` : undefined}
+        onClose={closePanel} isLoading={detailLoading || (detailLoaded && selected !== null && settledOwnerId !== selected.salesDeliveryPlanId)} keepChildrenMountedWhileLoading loadingLabel="출하계획 상세를 불러오는 중입니다."
+        loadError={detailError} onRetry={() => { if (detailIdRef.current !== null) void openById(detailIdRef.current, detailRowRef.current); }}>
+        {selected ? <Stack spacing={2} sx={{ minWidth: 0 }}>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 1, minWidth: 0 }}>
             <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0, flex: '1 1 220px' }}>
               <ProfileAvatar name={selected.createdByName || selected.createdBy || '-'} imageUrl={selected.createdByProfileImage}
@@ -311,6 +327,8 @@ export function SalesDeliveryPlanStatusPage({
                 disabled={detailLoading || !detailLoaded} onClick={(event) => setAnchor(event.currentTarget)}><MoreVertIcon fontSize="small" /></IconButton>
               <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
                 <MenuItem onClick={() => { setAnchor(null); setEditRows(planRowsFromDetails(details)); setDialogError(''); setDialogMode('view'); }}>자세히보기</MenuItem>
+                <MenuItem onClick={() => { setAnchor(null); void copyLink('sales-delivery-plan', selected.salesDeliveryPlanId); }}>문서 공유하기</MenuItem>
+                <Divider />
                 {canEdit ? <MenuItem onClick={() => { setAnchor(null); setEditRows(planRowsFromDetails(details)); setDialogError(''); setDialogMode('edit'); }}>수정</MenuItem> : null}
               </Menu>
             </Stack>
@@ -336,7 +354,8 @@ export function SalesDeliveryPlanStatusPage({
             <Typography component="h3" variant="subtitle2" sx={{ fontWeight: 700 }}>출하계획 품목</Typography>
             <Chip size="small" variant="outlined" label={`${details.length}건`} /></Stack>
             {detailTable}</Box>
-        </Stack>
+          {detailLoaded ? <OwnerCommentsSection ownerType="SALES_DELIVERY_PLAN" ownerId={selected.salesDeliveryPlanId} renderContentPreview={renderGroupwareLinkPreview} onSettled={setSettledOwnerId} reloadKey={commentsReloadKey} /> : null}
+        </Stack> : null}
       </PostDetailPanel></PageAreaOverlay> : null}
     {selected && dialogMode ? <CommonDialog open title={dialogMode === 'edit' ? '출하계획 수정' : '출하계획 상세보기'}
       onClose={closeDialog} size="lg" bodyMode="fill" disableBodyGutters paperHeight="min(900px, 92vh)" fullScreenOnMobile

@@ -56,7 +56,8 @@ export const CompanyInfoPage = lazyPage(() => import('../../co/master/company/Co
 export const WarehouseManagementPage = lazyPage(() => import('../../co/master/warehouse/WarehouseManagementPage'), 'WarehouseManagementPage');
 export const MaterialManagementPage = lazyPage(() => import('../../co/master/materials/MaterialManagementPage'), 'MaterialManagementPage');
 export const ItemPartnerPriceManagementPage = lazyPage(() => import('../../co/master/item-partner-prices/ItemPartnerPriceManagementPage'), 'ItemPartnerPriceManagementPage');
-export const WorkStandardRecipePage = lazyPage(() => import('../../co/work-standard/recipe/WorkStandardRecipePage'), 'WorkStandardRecipePage');
+export const WorkStandardCreatePage = lazyPage(() => import('../../co/work-standard/create/WorkStandardCreatePage'), 'WorkStandardCreatePage');
+export const WorkStandardStatusPage = lazyPage(() => import('../../co/work-standard/status/WorkStandardStatusPage'), 'WorkStandardStatusPage');
 export const ProcessManagementPage = lazyPage(() => import('../../pr/process/ProcessManagementPage'), 'ProcessManagementPage');
 export const SalesOrderCreatePage = lazyPage(() => import('../../sales/order/create/SalesOrderCreatePage'), 'SalesOrderCreatePage');
 export const SalesDestinationPage = lazyPage(() => import('../../sales/master/destination/SalesDestinationPage'), 'SalesDestinationPage');

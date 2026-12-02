@@ -1,14 +1,15 @@
 import MoreVertIcon from '@mui/icons-material/MoreVert';
-import { IconButton, Menu, MenuItem } from '@mui/material';
+import { Divider, IconButton, Menu, MenuItem } from '@mui/material';
 import { useState } from 'react';
 
 type Props = {
   canEdit: boolean;
   onView: () => void;
   onEdit: () => void;
+  onShare: () => void;
 };
 
-export function QuotationActionsMenu({ canEdit, onView, onEdit }: Props) {
+export function QuotationActionsMenu({ canEdit, onView, onEdit, onShare }: Props) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = () => setAnchor(null);
   return (
@@ -19,6 +20,8 @@ export function QuotationActionsMenu({ canEdit, onView, onEdit }: Props) {
       </IconButton>
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={close}>
         <MenuItem onClick={() => { close(); onView(); }}>자세히보기</MenuItem>
+        <MenuItem onClick={() => { close(); onShare(); }}>문서 공유하기</MenuItem>
+        <Divider />
         {canEdit ? <MenuItem onClick={() => { close(); onEdit(); }}>수정</MenuItem> : null}
       </Menu>
     </>

@@ -106,6 +106,44 @@ describe('NotificationInboxPage', () => {
     expect(screen.getByText('일정을 확인해 주세요')).toBeVisible();
   });
 
+  it('inbox_showsSalesMentionLabel_andFilter', async () => {
+    mocks.listNotifications.mockResolvedValue({
+      resultList: [{
+        notificationId: 31,
+        eventType: 'SALES_COMMENT_MENTION',
+        sourceType: 'SALES_COMMENT',
+        sourceId: 77,
+        targetId: 5,
+        targetType: 'SALES_ORDER',
+        title: '영업 문서 댓글에 언급되었습니다.',
+        summary: '수주 확인 부탁드립니다',
+        createdAt: '2026-12-02T09:30:00',
+        readAt: null,
+      }],
+      hasNext: false,
+      nextBeforeNotificationId: null,
+    });
+    render(
+      <MemoryRouter>
+        <NotificationInboxPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('영업 문서 댓글에 언급되었습니다.')).toBeVisible();
+    expect(screen.getByRole('img', { name: '영업 멘션' })).toBeVisible();
+
+    const typeFilter = screen.getByRole('group', { name: '알림 구분' });
+    fireEvent.click(within(typeFilter).getByRole('button', { name: '영업 멘션' }));
+    await waitFor(() => {
+      expect(mocks.listNotifications).toHaveBeenLastCalledWith({
+        limit: 20,
+        beforeNotificationId: undefined,
+        unreadOnly: false,
+        eventType: 'SALES_COMMENT_MENTION',
+      });
+    });
+  });
+
   it('filters notifications by event type without changing the read filter', async () => {
     render(
       <MemoryRouter>

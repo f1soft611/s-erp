@@ -8,6 +8,7 @@ import { getExternalLinkPreview } from '../../services/contentLinkPreview.servic
 import type { ExternalLinkPreview } from '../../services/contentLinkPreview.service';
 import {
   extractContentShareLinks,
+  getContentLinkKindLabel,
   type ContentShareLink,
   type DocumentShareReference,
 } from './contentShareLinks';
@@ -38,7 +39,7 @@ function InternalLinkPreview({
   resolveNotice,
   onOpen,
 }: {
-  link: ContentShareLink;
+  link: Extract<ContentShareLink, { kind: 'document' | 'notice' }>;
   resolveDocument: FeedLinkPreviewsProps['resolveDocument'];
   resolveNotice: FeedLinkPreviewsProps['resolveNotice'];
   onOpen: (id: number) => void;
@@ -132,6 +133,28 @@ function InternalLinkPreview({
     >
       {content}
     </ButtonBase>
+  );
+}
+
+function RegisteredLinkCard({ kind, href }: { kind: string; href: string }) {
+  const label = getContentLinkKindLabel(kind) ?? '문서';
+  return (
+    <Box
+      component="a"
+      href={href}
+      aria-label={`${label} 열기`}
+      sx={{
+        display: 'flex', alignItems: 'center', gap: 1.5, width: '100%', minWidth: 0,
+        border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5,
+        color: 'inherit', textDecoration: 'none', bgcolor: 'background.paper',
+        overflowWrap: 'anywhere',
+        '&:hover': { bgcolor: 'action.hover' },
+        '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
+      }}
+    >
+      <DescriptionOutlinedIcon color="primary" sx={{ flexShrink: 0 }} />
+      <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{label} 열기</Typography>
+    </Box>
   );
 }
 
@@ -267,6 +290,9 @@ export function FeedLinkPreviews({
                 }}
               />
             );
+          }
+          if (link.kind !== 'external') {
+            return <RegisteredLinkCard key={`${link.kind}:${link.href}`} kind={link.kind} href={link.href} />;
           }
           return (
             <ExternalLinkPreview

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { run } from './helpers';
 // @ts-expect-error .mjs 모듈
 import * as arch001 from '../../scripts/ci-rules/rules/ARCH-001.mjs';
@@ -16,15 +18,40 @@ import * as java8 from '../../scripts/ci-rules/rules/JAVA8-001.mjs';
 const PAGE = 'src/pages/a/Page.tsx';
 
 describe('ARCH-001 소스 구조', () => {
-  const opts = { forbiddenPrefixes: [{ prefix: 'src/pages/sales/delivery/', use: 'sales/shipment/delivery' }] };
-  it('flags files under the legacy path', () => {
-    const v = run(arch001, 'src/pages/sales/delivery/plan/Page.tsx', 'export {};', opts);
-    expect(v).toHaveLength(1);
-    expect(v[0].message).toContain('sales/shipment/delivery');
+  const options = JSON.parse(readFileSync(join(__dirname, '../../scripts/ci-rules/rules.config.json'), 'utf8'))['ARCH-001'];
+  const checkPath = (path: string) => arch001.check({ path }, options);
+
+  it('declares itself as a tracked path rule', () => {
+    expect(arch001.appliesTo).toBe('paths');
   });
-  it('allows the current structure and passes without options', () => {
-    expect(run(arch001, 'src/pages/sales/shipment/delivery/status/Page.tsx', 'export {};', opts)).toEqual([]);
-    expect(run(arch001, 'src/pages/sales/delivery/x.tsx', 'export {};')).toEqual([]);
+
+  it('flags legacy frontend, backend source, Mapper, and test paths', () => {
+    const legacyPaths = [
+      'frontend/src/pages/sales/delivery/plan/Page.tsx',
+      'backend/src/main/java/egovframework/let/sales/delivery/DeliveryController.java',
+      'backend/src/main/resources/egovframework/mapper/let/sales/delivery/Delivery_SQL.xml',
+      'backend/src/test/java/egovframework/let/sales/delivery/DeliveryMapperTest.java',
+      'backend/src/main/resources/egovframework/mapper/let/sales/deliveryplan/DeliveryPlan_SQL.xml',
+      'backend/src/test/java/egovframework/let/sales/deliveryplan/DeliveryPlanMapperTest.java',
+      'backend/src/main/resources/egovframework/mapper/let/sales/statement/Statement_SQL.xml',
+      'backend/src/test/java/egovframework/let/sales/statement/StatementMapperTest.java',
+    ];
+    for (const path of legacyPaths) {
+      expect(checkPath(path), path).toHaveLength(1);
+    }
+  });
+
+  it('allows shipment paths and unrelated backend paths', () => {
+    const allowedPaths = [
+      'frontend/src/pages/sales/shipment/delivery/status/Page.tsx',
+      'backend/src/main/java/egovframework/let/sales/shipment/delivery/DeliveryController.java',
+      'backend/src/main/resources/egovframework/mapper/let/sales/shipment/delivery/Delivery_SQL.xml',
+      'backend/src/test/java/egovframework/let/sales/shipment/delivery/DeliveryMapperTest.java',
+      'backend/src/test/java/egovframework/let/materials/order/OrderTest.java',
+    ];
+    for (const path of allowedPaths) {
+      expect(checkPath(path), path).toEqual([]);
+    }
   });
 });
 

@@ -10,6 +10,13 @@ export function toPageLoadError(cause: unknown): PageLoadError {
         : 'server';
 }
 
+/** 상세 패널 조회 실패 종류. 문서가 없거나 삭제된 경우(404)를 notFound로 구분한다. */
+export type PanelLoadError = PageLoadError | 'notFound';
+
+export function toPanelLoadError(cause: unknown): PanelLoadError {
+  return cause instanceof ApiResponseError && cause.status === 404 ? 'notFound' : toPageLoadError(cause);
+}
+
 /** networkOnly: 서버 연결 실패(network)일 때만 페이지 오류 화면을 표시하고, 그 외 오류는 기존 화면 내 메시지에 맡긴다. */
 export function useInitialLoadState({ networkOnly = false }: { networkOnly?: boolean } = {}) {
   const hasSucceeded = useRef(false);

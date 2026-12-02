@@ -40,6 +40,7 @@ function collectGridUsages() {
       file: string;
       line: number;
       storageKey?: string;
+      storageKeyScope?: string;
     }> = [];
 
     function visit(node: ts.Node) {
@@ -59,6 +60,7 @@ function collectGridUsages() {
             ? storageKeyAttribute.initializer
             : undefined;
         let storageKey: string | undefined;
+        let storageKeyScope: string | undefined;
 
         if (initializer && ts.isStringLiteral(initializer)) {
           storageKey = initializer.text;
@@ -72,6 +74,7 @@ function collectGridUsages() {
             storageKey = expression.text;
           } else if (expression) {
             storageKey = expression.getText(sourceFile);
+            storageKeyScope = relative(sourceRoot, filePath);
           }
         }
 
@@ -81,6 +84,7 @@ function collectGridUsages() {
             sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile))
               .line + 1,
           storageKey,
+          storageKeyScope,
         });
       }
       ts.forEachChild(node, visit);
@@ -106,9 +110,12 @@ describe('F1-Grid storage keys', () => {
     const keysByUsage = new Map<string, string[]>();
     for (const usage of usages) {
       if (!usage.storageKey) continue;
-      const matchingUsages = keysByUsage.get(usage.storageKey) ?? [];
+      const key = usage.storageKeyScope
+        ? `expression:${usage.storageKeyScope}:${usage.storageKey}`
+        : `literal:${usage.storageKey}`;
+      const matchingUsages = keysByUsage.get(key) ?? [];
       matchingUsages.push(`${usage.file}:${usage.line}`);
-      keysByUsage.set(usage.storageKey, matchingUsages);
+      keysByUsage.set(key, matchingUsages);
     }
 
     const duplicateKeys = [...keysByUsage.entries()]

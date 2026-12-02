@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useInitialLoadState } from '../../../../../../shared/hooks/useInitialLoadState';
+import { toPanelLoadError, useInitialLoadState, type PanelLoadError } from '../../../../../../shared/hooks/useInitialLoadState';
+import { useOpenDetailFromQuery } from '../../../../../../shared/hooks/useOpenDetailFromQuery';
 import type { PageSearchFieldValue } from '../../../../../../shared/components/page-search/searchFields';
 import type { MenuPermission, MenuTreeNode } from '../../../../../dashboard/types/dashboard';
 import { localDate } from '../../../delivery/create/services/salesDelivery.service';
@@ -36,19 +37,20 @@ export function useSalesStatementStatus(props: StatementPageProps) {
   const [loaded, setLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<StatementItem | null>(null);
-  const [detailError, setDetailError] = useState('');
+  const [detailError, setDetailError] = useState<PanelLoadError | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [editor, setEditor] = useState<'view' | 'edit' | null>(null);
   const [printing, setPrinting] = useState(false);
   const [deliveryId, setDeliveryId] = useState<number | null>(null);
   const [delivery, setDelivery] = useState<DeliveryItem | null>(null);
-  const [deliveryError, setDeliveryError] = useState('');
+  const [deliveryError, setDeliveryError] = useState<PanelLoadError | null>(null);
   const [deliveryLoading, setDeliveryLoading] = useState(false);
   const [deliveryEditor, setDeliveryEditor] = useState<'view' | null>(null);
   const [refresh, setRefresh] = useState(0);
   // 수정 창 저장·삭제 후 재조회처럼 목록 로딩 표시 없이 처리할 refresh 번호
   const [quietRefresh, setQuietRefresh] = useState<number | null>(null);
   const [detailRefresh, setDetailRefresh] = useState(0);
+  const [deliveryRefresh, setDeliveryRefresh] = useState(0);
   const request = useRef(0);
   const { start, succeed, fail, ...initialLoad } = useInitialLoadState({ networkOnly: true });
   const canRead = Boolean(props.selectedMenuPermissions?.read);
@@ -83,7 +85,7 @@ export function useSalesStatementStatus(props: StatementPageProps) {
     setPreviousDetailRequest({ id: selectedId, refresh: detailRefresh });
     if (selectedId) {
       setDetailLoading(true);
-      setDetailError('');
+      setDetailError(null);
     }
   }
   useEffect(() => {
@@ -105,30 +107,30 @@ export function useSalesStatementStatus(props: StatementPageProps) {
     if (!deliveryId) return;
     let active = true;
     getDelivery(deliveryId).then((value) => { if (active) setDelivery(value); })
-      .catch((cause) => { if (active) setDeliveryError(cause instanceof Error ? cause.message : '출하 조회에 실패했습니다.'); })
+      .catch((cause) => { if (active) setDeliveryError(toPanelLoadError(cause)); })
       .finally(() => { if (active) setDeliveryLoading(false); });
     return () => { active = false; };
-  }, [deliveryId]);
+  }, [deliveryId, deliveryRefresh]);
   useEffect(() => {
     if (!selectedId) return;
     let active = true;
     getStatement(selectedId).then((value) => { if (active) setDetail(value); })
-      .catch((cause) => { if (active) setDetailError(cause instanceof Error ? cause.message : '상세 조회에 실패했습니다.'); })
+      .catch((cause) => { if (active) setDetailError(toPanelLoadError(cause)); })
       .finally(() => { if (active) setDetailLoading(false); });
     return () => { active = false; };
   }, [selectedId, detailRefresh]);
   const columns = useMemo(() => createStatementStatusColumns((row) => {
-    setDeliveryId(null); setDelivery(null); setDeliveryError('');
+    setDeliveryId(null); setDelivery(null); setDeliveryError(null);
     setDetail(null);
     setSelectedId(row.salesStatementId);
   }, (row) => {
     if (!row.sourceDeliveryId) return;
     setSelectedId(null); setDetail(null);
-    setDelivery(null); setDeliveryError(''); setDeliveryLoading(true);
+    setDelivery(null); setDeliveryError(null); setDeliveryLoading(true);
     setDeliveryId(row.sourceDeliveryId);
   }), []);
   const closeDelivery = () => {
-    if (!deliveryEditor) { setDeliveryId(null); setDelivery(null); setDeliveryError(''); }
+    if (!deliveryEditor) { setDeliveryId(null); setDelivery(null); setDeliveryError(null); }
   };
   const resetSearch = () => {
     setKeyword(''); setAppliedKeyword(''); setValues(defaults); setApplied(defaults);
@@ -149,11 +151,17 @@ export function useSalesStatementStatus(props: StatementPageProps) {
   };
 
   const retry = () => setRefresh((value) => value + 1);
+  const refreshDetail = () => setDetailRefresh((value) => value + 1);
+  const refreshDelivery = () => { setDeliveryError(null); setDeliveryLoading(true); setDeliveryRefresh((value) => value + 1); };
+  useOpenDetailFromQuery('statementId', (id) => {
+    setDeliveryId(null); setDelivery(null); setDeliveryError(null);
+    setDetail(null); setSelectedId(id);
+  });
 
   return {
     initialLoad, retry, defaults, values, setValues, applied, keyword, setKeyword, appliedKeyword, rows, loading, error, setError,
     loaded, selectedId, detail, detailError, detailLoading, editor, setEditor, printing, setPrinting,
     canRead, detailPermissions, search, columns, resetSearch, closeDetail, saved, deleted,
-    deliveryId, delivery, deliveryError, deliveryLoading, deliveryEditor, setDeliveryEditor, closeDelivery,
+    deliveryId, delivery, deliveryError, deliveryLoading, deliveryEditor, setDeliveryEditor, closeDelivery, refreshDetail, refreshDelivery,
   };
 }

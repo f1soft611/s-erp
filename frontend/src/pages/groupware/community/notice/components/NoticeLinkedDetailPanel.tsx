@@ -1,7 +1,9 @@
-import { Alert, useTheme } from '@mui/material';
+import { useTheme } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetailPanel';
 import { useNotification } from '../../../../../shared/context/notification';
+import { toPanelLoadError, type PanelLoadError } from '../../../../../shared/hooks/useInitialLoadState';
+import { ApiResponseError } from '../../../../../shared/services/apiErrors';
 import { mapNoticePost } from '../data/noticePostAdapter';
 import { useNoticeComments } from '../hooks/useNoticeComments';
 import { useNoticeInteractions } from '../hooks/useNoticeInteractions';
@@ -23,7 +25,8 @@ export function NoticeLinkedDetailPanel({
   const theme = useTheme();
   const { showError, showSuccess } = useNotification();
   const [items, setItems] = useState<NoticeFeedItem[]>([]);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<PanelLoadError | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [expanded, setExpanded] = useState(true);
   const comments = useNoticeComments({ setNoticeItems: setItems, showError, showSuccess });
   const interactions = useNoticeInteractions({
@@ -32,26 +35,27 @@ export function NoticeLinkedDetailPanel({
 
   useEffect(() => {
     let active = true;
+    setError(null);
     void fetchNoticePostDetail(noticeId).then((post) => {
       if (!active) return;
-      if (Number(post.postId) !== noticeId) throw new Error('Notice unavailable');
+      if (Number(post.postId) !== noticeId) throw new ApiResponseError('Notice unavailable', 404);
       setItems([mapNoticePost(post)]);
-    }).catch(() => {
-      if (active) setError(true);
+    }).catch((cause: unknown) => {
+      if (active) setError(toPanelLoadError(cause));
     });
     return () => { active = false; };
-  }, [noticeId]);
+  }, [noticeId, reloadKey]);
 
   return (
     <PostDetailPanel
       title="공지사항 상세"
       onClose={onClose}
       isLoading={!error && items.length === 0}
+      loadError={error}
+      onRetry={() => setReloadKey((value) => value + 1)}
       loadingLabel="공지사항 상세 불러오는 중"
     >
-      {error ? (
-        <Alert severity="error">공지사항 상세 정보를 불러오지 못했습니다.</Alert>
-      ) : (
+      {error ? null : (
         <NoticeFeedList
           items={items}
           isDark={theme.palette.mode === 'dark'}

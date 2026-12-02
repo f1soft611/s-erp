@@ -78,11 +78,8 @@ describe('MenuManagementPage platform protection', () => {
     const selector = await renderAndLoad(false);
     await selectOperator(selector);
 
-    expect(
-      screen.getByText(
-        '메뉴 구조는 플랫폼 관리자만 변경할 수 있습니다. 역할별 메뉴 권한은 역할을 선택해 변경할 수 있습니다.',
-      ),
-    ).toBeVisible();
+    // 안내 문구는 화면 여백을 차지해 제거했다. 읽기 전용은 버튼 비활성으로만 표현한다.
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '삭제' })).toBeDisabled();
 

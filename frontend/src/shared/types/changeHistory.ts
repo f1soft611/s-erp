@@ -24,4 +24,11 @@ export const CHANGE_ACTION_LABELS: Record<ChangeActionCd, string> = {
   DELETE: '삭제',
 };
 
+/** 변경 이력 패널과 시스템 댓글 뱃지가 공유하는 동작별 색상. */
+export const CHANGE_ACTION_COLORS: Record<ChangeActionCd, 'success' | 'warning' | 'error'> = {
+  CREATE: 'success',
+  UPDATE: 'warning',
+  DELETE: 'error',
+};
+
 export const CHANGE_HISTORY_PAGE_SIZE = 20;
