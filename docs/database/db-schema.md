@@ -1440,6 +1440,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 ## 공통 문서 공유·메일 발송 이력 (20261130_003, 적용 전)
 
 - `tb_common_share_link`: 공유 링크. `share_token`(UNIQUE), `code_hash`/`code_salt`(코드 평문 미저장), `doc_type`, `doc_ref_id`, `doc_title`, `payload`(jsonb 스냅샷), `expires_at`(생성+7일), `canceled_yn/at/by`, `fail_count`, `locked_until`, `created_by/at`
+- `tb_common_share_link.link_scope`: 내부·외부 공유 구분. 내부 공유의 접근 코드·스냅샷·만료일은 NULL이며 외부 공유는 기존 필수 조건을 유지한다. 스크립트 `20261202_004`, 적용 전.
 - `tb_common_share_access_log`: 열람 기록(추가만). `share_id`, `event_cd`(`LINK_OPEN`·`CODE_FAIL`·`CODE_OK`·`PRINT`·`EXPIRED_OPEN`·`CANCELED_OPEN`), `ip`, `user_agent`, `occurred_at`
 - `tb_common_mail_log`: 메일 발송 이력(시스템 이력 2번째 탭 원천). `mail_type_cd`, `share_id`, `recipient_name/email`, `subject`, `status_cd`(`REQUESTED`·`SENT`·`FAILED`), `fail_reason`, `sent_at`, `track_token`(UNIQUE), `opened_est_at`
 - 스크립트: [backend/DATABASE/20261130](../../backend/DATABASE/20261130) 및 [docs/database/20261130](20261130) 의 `20261130_003_*`

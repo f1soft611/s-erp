@@ -94,7 +94,6 @@ public class CommonShareServiceImpl implements CommonShareService {
         String salt = generator.newSalt();
         CommonShareLinkVO vo = new CommonShareLinkVO();
         vo.setTenantId(tenantId);
-        vo.setShareToken(generator.newToken());
         vo.setCodeSalt(salt);
         vo.setCodeHash(generator.hash(code, salt));
         vo.setDocType(docType);
@@ -103,14 +102,18 @@ public class CommonShareServiceImpl implements CommonShareService {
         vo.setPayload(payloadJson);
         vo.setExpiresAt(new Date(clock.millis() + expireDays * DAY_MS));
         vo.setCreatedBy(userId);
-        Long shareId;
-        try {
-            shareId = dao.insertShare(vo);
-        } catch (DuplicateKeyException e) {
-            // 동시에 두 요청이 들어오면 DB의 유효 공유 유일 인덱스가 막는다.
-            throw new ShareConflictException();
+        for (int attempt = 0; attempt < 5; attempt++) {
+            vo.setShareToken(generator.newShortToken());
+            try {
+                Long shareId = dao.insertShare(vo);
+                if (shareId != null) {
+                    return new CreatedShare(shareId, vo.getShareToken(), code, vo.getExpiresAt());
+                }
+            } catch (DuplicateKeyException e) {
+                throw new ShareConflictException();
+            }
         }
-        return new CreatedShare(shareId, vo.getShareToken(), code, vo.getExpiresAt());
+        throw new IllegalStateException("공유 링크를 생성하지 못했습니다.");
     }
 
     @Override
@@ -138,7 +141,7 @@ public class CommonShareServiceImpl implements CommonShareService {
         if (userId == null || !userId.equals(share.getCreatedBy())) {
             throw new AccessDeniedException("공유를 만든 사용자만 사용할 수 있습니다.");
         }
-        if (!"ACTIVE".equals(statusOf(share))
+        if (!isShortToken(share.getShareToken()) || !"ACTIVE".equals(statusOf(share))
                 || !generator.matches(code, share.getCodeSalt(), share.getCodeHash())) {
             throw new ShareUnavailableException();
         }
@@ -147,7 +150,7 @@ public class CommonShareServiceImpl implements CommonShareService {
 
     @Override
     public ShareMeta findMeta(String token, String ip, String userAgent) throws Exception {
-        CommonShareLinkVO share = token == null ? null : dao.selectShareByToken(token);
+        CommonShareLinkVO share = isShortToken(token) ? dao.selectShareByToken(token) : null;
         if (share == null) {
             return new ShareMeta(null, null, false);
         }
@@ -166,7 +169,7 @@ public class CommonShareServiceImpl implements CommonShareService {
 
     @Override
     public String verify(String token, String code, String ip, String userAgent) throws Exception {
-        CommonShareLinkVO share = token == null ? null : dao.selectShareByToken(token);
+        CommonShareLinkVO share = isShortToken(token) ? dao.selectShareByToken(token) : null;
         if (share == null) {
             throw new ShareAccessException();
         }
@@ -191,7 +194,7 @@ public class CommonShareServiceImpl implements CommonShareService {
 
     @Override
     public void logPrint(String token, String ip, String userAgent) throws Exception {
-        CommonShareLinkVO share = token == null ? null : dao.selectShareByToken(token);
+        CommonShareLinkVO share = isShortToken(token) ? dao.selectShareByToken(token) : null;
         if (share != null && "ACTIVE".equals(statusOf(share))) {
             dao.insertAccessLog(share.getShareId(), "PRINT", ip, userAgent);
         }
@@ -202,7 +205,12 @@ public class CommonShareServiceImpl implements CommonShareService {
         if (share == null) {
             throw new ShareUnavailableException();
         }
+
         return share;
+    }
+
+    private boolean isShortToken(String token) {
+        return token != null && token.matches("[A-Za-z0-9_-]{21}[AQgw]");
     }
 
     private String statusOf(CommonShareLinkVO share) {

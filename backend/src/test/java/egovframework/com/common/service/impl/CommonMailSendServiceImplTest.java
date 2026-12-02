@@ -145,7 +145,7 @@ class CommonMailSendServiceImplTest {
         assertThat(log.toString() + log.getSubject()).doesNotContain(created.getCode());
 
         String body = bodyOf(sender.sent.get(0));
-        assertThat(body).contains("https://erp.example.com/share/" + created.getToken())
+        assertThat(body).contains("https://erp.example.com/s/" + created.getToken())
                 .contains(created.getCode())
                 .contains("https://api.example.com/api/public/mail-track/" + log.getTrackToken() + ".gif");
     }
@@ -160,7 +160,7 @@ class CommonMailSendServiceImplTest {
         MimeMessage message = sender.sent.get(0);
         String html = bodyOf(message, "text/html");
         String plain = bodyOf(message, "text/plain");
-        String link = "https://erp.example.com/share/" + created.getToken();
+        String link = "https://erp.example.com/s/" + created.getToken();
 
         assertThat(html).contains("<table").contains("role=\"presentation\"").contains("문서 확인하기")
                 .contains("href=\"" + link + "\"").contains(created.getCode()).contains("유효기간")

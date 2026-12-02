@@ -94,7 +94,7 @@ public class CommonShareApiController {
                     request.getDocRefId(), document.getTitle(), objectMapper.writeValueAsString(document.getPayload()));
             Map<String, Object> result = new HashMap<String, Object>();
             result.put("shareId", created.getShareId());
-            result.put("url", publicBaseUrl + "/share/" + created.getToken());
+            result.put("url", publicBaseUrl + "/s/" + created.getToken());
             result.put("code", created.getCode());
             result.put("expiresAt", created.getExpiresAt());
             return resultVoHelper.buildFromMap(result, ResponseCode.SUCCESS);

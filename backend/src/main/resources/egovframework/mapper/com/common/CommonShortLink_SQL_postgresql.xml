@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="CommonShortLinkDAO">
+    <insert id="insertInternal" parameterType="map">
+        INSERT INTO tb_common_share_link (share_token, link_scope, tenant_id, doc_type, doc_ref_id, created_by)
+        VALUES (#{code}, 'INTERNAL', #{tenantId}, #{contentType}, #{contentId}, #{createdBy})
+        ON CONFLICT (share_token) DO NOTHING
+    </insert>
+    <select id="findByCode" parameterType="string" resultType="egovframework.com.common.domain.model.CommonShortLinkVO">
+        SELECT share_token AS "shortCode", link_scope AS "linkScope", tenant_id AS "tenantId",
+               doc_type AS "contentType", doc_ref_id AS "contentId", share_id AS "shareId"
+        FROM tb_common_share_link WHERE share_token = #{value}
+    </select>
+</mapper>

@@ -30,6 +30,7 @@
             #{tenantId}, #{shareToken}, #{codeHash}, #{codeSalt}, #{docType}, #{docRefId}, #{docTitle},
             CAST(#{payload} AS jsonb), #{expiresAt}, #{createdBy}, CURRENT_TIMESTAMP
         )
+        ON CONFLICT (share_token) DO NOTHING
         RETURNING share_id
     </select>
 
@@ -39,6 +40,7 @@
                fail_count, locked_until, created_by, created_at
         FROM tb_common_share_link
         WHERE share_token = #{value}
+          AND link_scope = 'EXTERNAL'
     </select>
 
     <select id="selectShareById" parameterType="map" resultMap="shareMap">
@@ -47,6 +49,7 @@
                fail_count, locked_until, created_by, created_at
         FROM tb_common_share_link
         WHERE tenant_id = #{tenantId}
+          AND link_scope = 'EXTERNAL'
           AND share_id = #{shareId}
     </select>
 
@@ -55,6 +58,7 @@
                expires_at, canceled_yn, canceled_at, canceled_by, created_by, created_at
         FROM tb_common_share_link
         WHERE tenant_id = #{tenantId}
+          AND link_scope = 'EXTERNAL'
           AND doc_type = #{docType}
           AND doc_ref_id = #{docRefId}
         ORDER BY share_id DESC
@@ -66,6 +70,7 @@
             canceled_at = #{now},
             canceled_by = 'SYSTEM_EXPIRED'
         WHERE tenant_id = #{tenantId}
+          AND link_scope = 'EXTERNAL'
           AND doc_type = #{docType}
           AND doc_ref_id = #{docRefId}
           AND canceled_yn = 'N'
@@ -76,6 +81,7 @@
         SELECT COUNT(*)
         FROM tb_common_share_link
         WHERE tenant_id = #{tenantId}
+          AND link_scope = 'EXTERNAL'
           AND doc_type = #{docType}
           AND doc_ref_id = #{docRefId}
           AND canceled_yn = 'N'
@@ -88,6 +94,7 @@
             canceled_at = CURRENT_TIMESTAMP,
             canceled_by = #{canceledBy}
         WHERE tenant_id = #{tenantId}
+          AND link_scope = 'EXTERNAL'
           AND share_id = #{shareId}
           AND canceled_yn = 'N'
     </update>
