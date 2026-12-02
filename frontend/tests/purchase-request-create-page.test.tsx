@@ -37,6 +37,32 @@ vi.mock('../src/pages/materials/request/create/services/purchaseRequest.service'
   };
 });
 
+const pickerSpy = vi.hoisted(() => ({ props: null as Record<string, any> | null, multi: null as Record<string, any> | null }));
+vi.mock('../src/shared/components/material-picker', () => ({
+  MaterialSelectDialog: (props: Record<string, any>) => {
+    if (props.selectionMode === 'multiple') pickerSpy.multi = props; else pickerSpy.props = props;
+    return props.open ? (
+      <div role="dialog" aria-label="품목 도움창 스텁">
+        <button type="button" onClick={() => props.onChange?.(PICKED_ITEMS[0])}>스텁 단건 선택</button>
+        <button type="button" onClick={() => props.onApply?.(PICKED_ITEMS)}>스텁 다건 적용</button>
+        <button type="button" onClick={() => props.onApply?.([])}>스텁 0건 적용</button>
+      </div>
+    ) : null;
+  },
+}));
+
+/** 품목 도움창이 돌려주는 값(필요한 필드만 의미 있고 나머지는 빈 값). */
+const PICKED_ITEMS = [
+  { materialId: 202, materialCode: 'M-202', materialName: '품목 202', materialSpec: '20mm', materialSpec2: '', unit: 'KG' },
+  { materialId: 203, materialCode: 'M-203', materialName: '품목 203', materialSpec: '', materialSpec2: '', unit: 'EA' },
+].map((item) => ({
+  materialTypeCode: 'RAW', materialKind: '', storeMethod: '', expiryedStatus: 'NONE', expiryedCount: null, itemClsId: null,
+  itemClsPath: '', parentAt: 'N', parentMaterialId: null, parentMaterialCode: '', parentMaterialName: '', warehouseCode: '',
+  customerCode: '', customerName: '', safeInvoice: null, materialWeight: null, pkgWeight: null, pkgQty: null, itemBarcode: '',
+  materialNo: '', etc: '', imageCount: 0, mapped: 'N', relatedOnly: 'N', unitPrice: null, currency: '', foreignUnitPrice: null,
+  taxType: '', vatIncludedAt: '', ...item,
+}));
+
 vi.mock('../src/pages/dashboard/services/profileSettings.service', () => ({
   fetchMyProfile: vi.fn(async () => ({
     userId: 'user01',
@@ -69,7 +95,7 @@ describe('purchase request create page', () => {
     expect(screen.getByLabelText('요청자')).toHaveAttribute('readonly');
     const toolbar = screen.getByTestId('purchase-request-detail-toolbar');
     expect(within(toolbar).getAllByRole('button').map((button) => button.textContent))
-      .toEqual(['상세 행 추가', '품목 선택']);
+      .toEqual(['품목 추가']);
   });
 
   it('blocks saving without detail rows', async () => {
@@ -115,6 +141,51 @@ describe('purchase request create page', () => {
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '삭제' }));
     await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(300));
     expect(onDeleted).toHaveBeenCalled();
+  });
+
+  it('adds one row per chosen material from the multi-select dialog opened by the add button', async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByLabelText('요청자')).toHaveValue('홍길동'));
+    fireEvent.click(screen.getByRole('button', { name: '품목 추가' }));
+    const dialog = await screen.findByRole('dialog', { name: '품목 도움창 스텁' });
+    expect(pickerSpy.multi).toMatchObject({
+      open: true, selectionMode: 'multiple', tradeType: '매입', materialTypeCodes: ['RAW', 'SUB', 'SUPPLY'],
+    });
+    expect(pickerSpy.multi?.customer).toBeUndefined();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '스텁 다건 적용' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '품목 도움창 스텁' })).not.toBeInTheDocument());
+    const grid = screen.getByRole('grid', { name: '구매요청 상세 목록' });
+    expect(within(grid).getAllByRole('gridcell', { name: 'M-202' })).toHaveLength(1);
+    expect(within(grid).getAllByRole('gridcell', { name: 'M-203' })).toHaveLength(1);
+    expect(grid).toHaveTextContent('품목 202');
+    expect(grid).toHaveTextContent('20mm');
+    expect(grid).toHaveTextContent('품목 203');
+
+    // 같은 품목을 다시 골라도 막지 않는다(중복 허용).
+    fireEvent.click(screen.getByRole('button', { name: '품목 추가' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: '품목 도움창 스텁' })).getByRole('button', { name: '스텁 다건 적용' }));
+    await waitFor(() => expect(within(grid).getAllByRole('gridcell', { name: 'M-202' })).toHaveLength(2));
+  });
+
+  it('changes nothing when the multi-select dialog is applied with no material', async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByLabelText('요청자')).toHaveValue('홍길동'));
+    fireEvent.click(screen.getByRole('button', { name: '품목 추가' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: '품목 도움창 스텁' })).getByRole('button', { name: '스텁 0건 적용' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '품목 도움창 스텁' })).not.toBeInTheDocument());
+    expect(screen.getByRole('grid', { name: '구매요청 상세 목록' })).not.toHaveTextContent('M-202');
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it('has only the add-items button in the detail toolbar', async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByLabelText('요청자')).toHaveValue('홍길동'));
+    expect(screen.queryByRole('button', { name: '상세 행 추가' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '품목 추가' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '품목 선택' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: '품목 도움창 스텁' })).not.toBeInTheDocument();
   });
 
   it('hides save and delete without permissions', () => {

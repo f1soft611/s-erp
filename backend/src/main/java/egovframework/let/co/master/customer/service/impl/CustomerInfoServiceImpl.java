@@ -24,6 +24,8 @@ import egovframework.let.co.master.customer.domain.repository.CustomerInfoDAO;
 import egovframework.let.co.master.customer.service.CustomerInfoService;
 import egovframework.let.co.master.customer.service.HeadquartersCompanySyncService;
 import egovframework.let.co.master.classification.service.ClassificationSelectionValidator;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 @Service("customerInfoService")
 public class CustomerInfoServiceImpl extends EgovAbstractServiceImpl implements CustomerInfoService {
@@ -38,16 +40,19 @@ public class CustomerInfoServiceImpl extends EgovAbstractServiceImpl implements 
 
     private final ClassificationSelectionValidator classifications;
     private final HeadquartersCompanySyncService headquarters;
+    private final SystemChangeHistoryService changeHistory;
 
     public CustomerInfoServiceImpl(
             CustomerInfoDAO customerInfoDAO,
             @Qualifier("customerCodeIdGnrService") EgovIdGnrService customerCodeIdGnrService,
             ClassificationSelectionValidator classifications,
-            HeadquartersCompanySyncService headquarters) {
+            HeadquartersCompanySyncService headquarters,
+            SystemChangeHistoryService changeHistory) {
         this.customerInfoDAO = customerInfoDAO;
         this.customerCodeIdGnrService = customerCodeIdGnrService;
         this.classifications = classifications;
         this.headquarters = headquarters;
+        this.changeHistory = changeHistory;
     }
 
     @Override
@@ -130,6 +135,8 @@ public class CustomerInfoServiceImpl extends EgovAbstractServiceImpl implements 
             headquarters.linkFirstTime(tenantId, currentUserId, saved);
             saved = findByIdOrThrow(tenantId, customerId);
         }
+        changeHistory.recordCreate(ChangeDoc.CUSTOMER, tenantId, headquarters.historyUser(tenantId, currentUserId),
+                customerId, saved.getCustomerCode(), saved);
         return saved;
     }
 
@@ -181,6 +188,8 @@ public class CustomerInfoServiceImpl extends EgovAbstractServiceImpl implements 
             headquarters.linkFirstTime(tenantId, currentUserId, saved);
             saved = findByIdOrThrow(tenantId, customerId);
         }
+        changeHistory.recordUpdate(ChangeDoc.CUSTOMER, tenantId, headquarters.historyUser(tenantId, currentUserId),
+                customerId, saved.getCustomerCode(), existing, saved);
         return saved;
     }
 

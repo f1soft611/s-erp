@@ -11,10 +11,10 @@ import type {
   PurchaseOutboundRequestResponse,
 } from '../types/purchaseOutboundRequest.types';
 
-// 품목 선택(구매자재 계정 필터), 사용용도, 창고 옵션은 구매요청·확정 화면의 조회 함수를 그대로 쓴다.
+// 품목 선택 도움창의 허용 계정(구매자재 계정), 사용용도, 창고 옵션은 구매요청·확정 화면의 조회 함수를 그대로 쓴다.
 export {
   fetchPurchaseUseTypeOptions,
-  searchPurchaseMaterials,
+  PURCHASABLE_MATERIAL_TYPE_CODES,
 } from '../../../request/create/services/purchaseRequest.service';
 export { fetchWarehouseOptions } from '../../../request/confirm/services/purchaseRequestConfirm.service';
 

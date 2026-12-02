@@ -112,6 +112,14 @@ public class ItemPartnerPriceDAO extends EgovAbstractMapper {
         return selectOne("ItemPartnerPriceDAO.selectLookupPrice", params);
     }
 
+    public List<ItemPriceLookupVO> selectLookupPrices(Map<String, Object> params) throws Exception {
+        return selectList("ItemPartnerPriceDAO.selectLookupPrices", params);
+    }
+
+    public List<Long> selectMappedMaterialIds(Map<String, Object> params) throws Exception {
+        return selectList("ItemPartnerPriceDAO.selectMappedMaterialIds", params);
+    }
+
     public List<ItemPriceLookupVO> selectPurchasePrices(Map<String, Object> params) throws Exception {
         return selectList("ItemPartnerPriceDAO.selectPurchasePrices", params);
     }

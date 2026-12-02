@@ -167,6 +167,7 @@ public class CommonCodeBatchServiceImpl extends EgovAbstractServiceImpl implemen
         payload.setItemDc(row.getItemDc());
         payload.setParentItemId(toLong(row.getParentItemId()));
         payload.setSortOrder(row.getSortOrder());
+        payload.setItemNmAbbr(row.getItemNmAbbr());
         payload.setUseAt(row.getUseAt());
         return payload;
     }

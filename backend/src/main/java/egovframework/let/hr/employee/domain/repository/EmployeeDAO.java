@@ -20,6 +20,11 @@ public class EmployeeDAO extends EgovAbstractMapper {
         return selectOne("EmployeeDAO.selectEmployeeById", params);
     }
 
+    /** 변경 이력의 변경자 표시용: 사용자 ID로 같은 테넌트의 로그인 코드를 찾는다. */
+    public String selectLoginCodeByUserId(Map<String, Object> params) throws Exception {
+        return selectOne("EmployeeDAO.selectLoginCodeByUserId", params);
+    }
+
     /** 사원 선택 도움창용 목록(선택에 필요한 항목만). */
     public List<EmployeePickerVO> selectPickerEmployees(Map<String, Object> params) throws Exception {
         return selectList("EmployeeDAO.selectPickerEmployees", params);

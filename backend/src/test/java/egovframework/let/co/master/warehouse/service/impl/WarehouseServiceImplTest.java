@@ -3,6 +3,7 @@ package egovframework.let.co.master.warehouse.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -21,6 +22,7 @@ import egovframework.let.co.master.warehouse.domain.model.WarehouseSaveRequestVO
 import egovframework.let.co.master.warehouse.domain.model.WarehouseSearchCondition;
 import egovframework.let.co.master.warehouse.domain.model.WarehouseVO;
 import egovframework.let.co.master.warehouse.domain.repository.WarehouseDAO;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 class WarehouseServiceImplTest {
 
@@ -37,7 +39,7 @@ class WarehouseServiceImplTest {
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new WarehouseServiceImpl(warehouseDAO, idGnrService);
+        service = new WarehouseServiceImpl(warehouseDAO, idGnrService, mock(SystemChangeHistoryService.class));
         when(idGnrService.getNextStringId()).thenReturn("008");
         when(warehouseDAO.selectWarehouseIdByCode(anyMap())).thenReturn(null);
         when(warehouseDAO.insertWarehouse(anyMap())).thenReturn(10L);

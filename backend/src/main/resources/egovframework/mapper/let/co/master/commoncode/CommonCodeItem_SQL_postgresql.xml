@@ -12,6 +12,7 @@
         <result property="parentItemId" column="parent_item_id"/>
         <result property="parentItemNm" column="parent_item_nm"/>
         <result property="sortOrder" column="sort_order"/>
+        <result property="itemNmAbbr" column="item_nm_abbr"/>
         <result property="useAt" column="use_at"/>
         <result property="createdAt" column="created_at"/>
         <result property="updatedAt" column="updated_at"/>
@@ -28,6 +29,7 @@
             i.parent_item_id,
             p.item_nm AS parent_item_nm,
             i.sort_order,
+            i.item_nm_abbr,
             i.use_at,
             i.created_at,
             i.updated_at
@@ -50,6 +52,7 @@
             i.parent_item_id,
             NULL AS parent_item_nm,
             i.sort_order,
+            i.item_nm_abbr,
             i.use_at,
             i.created_at,
             i.updated_at
@@ -70,6 +73,7 @@
             i.parent_item_id,
             p.item_nm AS parent_item_nm,
             i.sort_order,
+            i.item_nm_abbr,
             i.use_at,
             i.created_at,
             i.updated_at
@@ -99,6 +103,7 @@
             item_dc,
             parent_item_id,
             sort_order,
+            item_nm_abbr,
             use_at,
             created_by,
             updated_by
@@ -110,6 +115,7 @@
             #{itemDc},
             #{parentItemId, jdbcType=BIGINT},
             #{sortOrder},
+            #{itemNmAbbr, jdbcType=VARCHAR},
             #{useAt},
             NULL,
             NULL
@@ -124,6 +130,7 @@
             item_dc = #{itemDc},
             parent_item_id = #{parentItemId, jdbcType=BIGINT},
             sort_order = #{sortOrder},
+            item_nm_abbr = #{itemNmAbbr, jdbcType=VARCHAR},
             use_at = #{useAt},
             updated_at = now(),
             updated_by = NULL

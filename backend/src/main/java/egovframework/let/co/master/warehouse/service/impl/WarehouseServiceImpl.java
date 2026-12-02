@@ -21,6 +21,8 @@ import egovframework.let.co.master.warehouse.domain.model.WarehouseUserOptionVO;
 import egovframework.let.co.master.warehouse.domain.model.WarehouseVO;
 import egovframework.let.co.master.warehouse.domain.repository.WarehouseDAO;
 import egovframework.let.co.master.warehouse.service.WarehouseService;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 @Service("warehouseService")
 public class WarehouseServiceImpl extends EgovAbstractServiceImpl implements WarehouseService {
@@ -30,12 +32,15 @@ public class WarehouseServiceImpl extends EgovAbstractServiceImpl implements War
 
     private final WarehouseDAO warehouseDAO;
     private final EgovIdGnrService warehouseCodeIdGnrService;
+    private final SystemChangeHistoryService changeHistory;
 
     public WarehouseServiceImpl(
             WarehouseDAO warehouseDAO,
-            @Qualifier("warehouseCodeIdGnrService") EgovIdGnrService warehouseCodeIdGnrService) {
+            @Qualifier("warehouseCodeIdGnrService") EgovIdGnrService warehouseCodeIdGnrService,
+            SystemChangeHistoryService changeHistory) {
         this.warehouseDAO = warehouseDAO;
         this.warehouseCodeIdGnrService = warehouseCodeIdGnrService;
+        this.changeHistory = changeHistory;
     }
 
     @Override
@@ -88,7 +93,10 @@ public class WarehouseServiceImpl extends EgovAbstractServiceImpl implements War
         if (warehouseId == null) {
             throw new IllegalStateException("창고 등록 결과를 확인할 수 없습니다.");
         }
-        return findByIdOrThrow(tenantId, warehouseId);
+        WarehouseVO created = findByIdOrThrow(tenantId, warehouseId);
+        changeHistory.recordCreate(ChangeDoc.WAREHOUSE, tenantId, historyUser(tenantId, currentUserId),
+                warehouseId, created.getWarehouseCode(), created);
+        return created;
     }
 
     @Override
@@ -121,7 +129,26 @@ public class WarehouseServiceImpl extends EgovAbstractServiceImpl implements War
         if (updatedRows == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "창고를 찾을 수 없습니다.");
         }
-        return findByIdOrThrow(tenantId, warehouseId);
+        WarehouseVO saved = findByIdOrThrow(tenantId, warehouseId);
+        changeHistory.recordUpdate(ChangeDoc.WAREHOUSE, tenantId, historyUser(tenantId, currentUserId),
+                warehouseId, saved.getWarehouseCode(), existing, saved);
+        return saved;
+    }
+
+    /** 변경 이력의 변경자는 로그인 코드다(이력관리 화면이 로그인 코드로 이름을 찾는다). 찾지 못하면 사용자 ID를 그대로 쓴다. */
+    private String historyUser(Long tenantId, Long currentUserId) {
+        if (currentUserId == null) {
+            return null;
+        }
+        try {
+            Map<String, Object> params = new HashMap<>();
+            params.put("tenantId", tenantId);
+            params.put("userId", currentUserId);
+            String loginCode = warehouseDAO.selectLoginCodeByUserId(params);
+            return StringUtils.hasText(loginCode) ? loginCode : String.valueOf(currentUserId);
+        } catch (Exception ex) {
+            return String.valueOf(currentUserId);
+        }
     }
 
     @Override

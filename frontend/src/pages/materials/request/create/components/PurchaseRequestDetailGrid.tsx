@@ -18,7 +18,7 @@ type Props = {
   rows: PurchaseRequestDetailRow[];
   useTypeOptions: PurchaseRequestUseTypeOption[];
   onChangesChange: (changes: F1GridChanges<PurchaseRequestDetailRow>) => void;
-  onSelectionChange: (rowIds: (string | number)[]) => void;
+  onSelectionChange?: (rowIds: (string | number)[]) => void;
   onOpenMaterialPicker: OpenMaterialPicker;
   disabled?: boolean;
 };

@@ -39,6 +39,8 @@ class EmployeeServiceImplTest {
     private IdSequenceService idSequenceService;
     @Mock
     private egovframework.let.hr.order.service.HrOrderHistoryRecorder historyRecorder;
+    @Mock
+    private egovframework.let.system.history.change.service.SystemChangeHistoryService changeHistory;
 
     private ResidentNumberCipher cipher;
     private EmployeeServiceImpl service;
@@ -53,7 +55,7 @@ class EmployeeServiceImplTest {
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
         cipher = new ResidentNumberCipher(key(), "v1");
-        service = new EmployeeServiceImpl(employeeDAO, idSequenceService, cipher, historyRecorder);
+        service = new EmployeeServiceImpl(employeeDAO, idSequenceService, cipher, historyRecorder, changeHistory);
         when(employeeDAO.existsActiveDepartment(anyMap())).thenReturn(true);
         when(employeeDAO.existsCommonCodeItem(anyMap())).thenReturn(true);
         when(employeeDAO.existsLevel(anyMap())).thenReturn(true);
@@ -300,7 +302,7 @@ class EmployeeServiceImplTest {
 
     @Test
     void residentNumberIsBlockedWithServiceUnavailableWhenTheKeyIsMissingButOtherSavesStillWork() throws Exception {
-        service = new EmployeeServiceImpl(employeeDAO, idSequenceService, new ResidentNumberCipher("", ""), historyRecorder);
+        service = new EmployeeServiceImpl(employeeDAO, idSequenceService, new ResidentNumberCipher("", ""), historyRecorder, changeHistory);
         EmployeeSaveRequestVO withResidentNo = payload();
         withResidentNo.setResidentNo("9001011234567");
 

@@ -18,6 +18,9 @@ public class MaterialInfoDAO extends EgovAbstractMapper {
     public List<MaterialInfoVO> selectMaterialsByIds(Map<String, Object> params) throws Exception {
         return selectList("MaterialInfoDAO.selectMaterialsByIds", params);
     }
+    public List<MaterialInfoVO> selectChildrenByParentIds(Map<String, Object> params) throws Exception {
+        return selectList("MaterialInfoDAO.selectChildrenByParentIds", params);
+    }
     public Long selectActiveChildCount(Map<String, Object> params) throws Exception {
         return selectOne("MaterialInfoDAO.selectActiveChildCount", params);
     }
@@ -29,6 +32,9 @@ public class MaterialInfoDAO extends EgovAbstractMapper {
     }
     public int updateMaterial(Map<String, Object> params) throws Exception {
         return update("MaterialInfoDAO.updateMaterial", params);
+    }
+    public int updateParentAt(Map<String, Object> params) throws Exception {
+        return update("MaterialInfoDAO.updateParentAt", params);
     }
     public String selectCustomerNameByCode(Map<String, Object> params) throws Exception {
         return selectOne("MaterialInfoDAO.selectCustomerNameByCode", params);

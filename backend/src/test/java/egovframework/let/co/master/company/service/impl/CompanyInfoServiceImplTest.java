@@ -23,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import egovframework.let.co.master.company.domain.model.CompanyInfoVO;
 import egovframework.let.co.master.company.domain.repository.CompanyInfoDAO;
 import egovframework.let.co.master.customer.service.HeadquartersCompanySyncService;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 @ExtendWith(MockitoExtension.class)
 class CompanyInfoServiceImplTest {
@@ -32,12 +33,14 @@ class CompanyInfoServiceImplTest {
 
     @Mock
     private HeadquartersCompanySyncService headquarters;
+    @Mock
+    private SystemChangeHistoryService changeHistory;
 
     private CompanyInfoServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new CompanyInfoServiceImpl(companyInfoDAO, headquarters);
+        service = new CompanyInfoServiceImpl(companyInfoDAO, headquarters, changeHistory);
     }
 
     @Test

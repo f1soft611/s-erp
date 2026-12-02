@@ -44,6 +44,37 @@ public class HeadquartersCompanySyncService {
         return customerInfoDAO.selectHeadquartersCustomerName(tenantId);
     }
 
+    /** 변경 이력 기록용: 본사 거래처의 현재 값. 본사 분류가 없거나 본사 거래처가 없으면 null(둘 이상이어도 첫 건). */
+    public CustomerInfoVO findHeadquartersCustomer(Long tenantId, Long headquartersClassificationId) throws Exception {
+        if (headquartersClassificationId == null) {
+            return null;
+        }
+        List<Long> ids = findHeadquartersCustomerIds(tenantId, headquartersClassificationId, null);
+        if (ids.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> params = new HashMap<>();
+        params.put("tenantId", tenantId);
+        params.put("customerId", ids.get(0));
+        return customerInfoDAO.selectCustomerById(params);
+    }
+
+    /** 변경 이력의 변경자는 로그인 코드다(이력관리 화면이 로그인 코드로 이름을 찾는다). 찾지 못하면 사용자 ID를 그대로 쓴다. */
+    public String historyUser(Long tenantId, Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        try {
+            Map<String, Object> params = new HashMap<>();
+            params.put("tenantId", tenantId);
+            params.put("userId", userId);
+            String loginCode = customerInfoDAO.selectLoginCodeByUserId(params);
+            return StringUtils.hasText(loginCode) ? loginCode : String.valueOf(userId);
+        } catch (Exception ex) {
+            return String.valueOf(userId);
+        }
+    }
+
     public void requireNoOtherHeadquarters(Long tenantId, Long headquartersClassificationId, Long excludeCustomerId)
             throws Exception {
         if (!findHeadquartersCustomerIds(tenantId, headquartersClassificationId, excludeCustomerId).isEmpty()) {

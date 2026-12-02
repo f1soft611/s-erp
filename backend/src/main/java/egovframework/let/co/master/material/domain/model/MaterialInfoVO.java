@@ -19,9 +19,14 @@ public class MaterialInfoVO extends MaterialInfoSaveRequestVO {
     private String parentMaterialName;
     @Schema(description = "제조사 거래처명(표시용). 제조사 코드가 가리키는 거래처")
     private String customerName;
+    @Schema(description = "상위 품목 여부 Y/N. 하위 품목이 한 번이라도 지정된 상위 품목은 Y(반제품만 가능). 서버가 하위 품목 등록 시 갱신하며 요청으로 바꿀 수 없다")
+    private String parentAt;
     @Schema(description = "삭제되지 않은 하위 품목 수")
     @HistoryIgnore
     private Integer childCount;
+    @Schema(description = "등록된 이미지 장수(목록 표시용, 이미지 내용은 포함하지 않는다). 저장되지 않는 값")
+    @HistoryIgnore
+    private Integer imageCount;
     @Schema(description = "조회 조건에는 맞지 않지만 하위 품목의 상위라서 함께 내려준 품목이면 true. 저장되지 않는 값")
     @HistoryIgnore
     private boolean contextOnly;

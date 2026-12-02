@@ -3,6 +3,7 @@ package egovframework.let.hr.department.domain.model;
 import java.io.Serializable;
 import java.util.Date;
 
+import egovframework.let.system.history.change.service.HistoryIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -32,8 +33,10 @@ public class DepartmentVO implements Serializable {
     private Integer sortOrder;
     @Schema(description = "사용 여부(Y/N)")
     private String useAt;
+    @HistoryIgnore
     @Schema(description = "사용 중인 하위 부서 수")
     private Integer childCount;
+    @HistoryIgnore
     @Schema(description = "사용 중인 소속 사원 수")
     private Integer userCount;
     @Schema(description = "등록자 ID")

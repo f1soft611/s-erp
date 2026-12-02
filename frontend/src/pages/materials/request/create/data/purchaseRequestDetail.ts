@@ -1,5 +1,6 @@
 import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
 import type { MasterPickerOption } from '../../../../../shared/components/master-picker/masterPicker.types';
+import type { MaterialPickerOption } from '../../../../../shared/components/material-picker';
 import type { PurchaseRequestUseTypeOption } from '../types/purchaseRequest.types';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 
@@ -25,6 +26,17 @@ export type PurchaseMaterialOption = MasterPickerOption & {
   spec?: string;
   unit?: string;
 };
+
+/** 품목 공통 도움창의 선택값을 구매 화면이 쓰는 품목 선택 옵션(id·code·name·spec·unit)으로 바꾼다. */
+export function toPurchaseMaterialOption(option: MaterialPickerOption): PurchaseMaterialOption {
+  return {
+    id: option.materialId,
+    code: option.materialCode,
+    name: option.materialName,
+    spec: option.materialSpec,
+    unit: option.unit,
+  };
+}
 
 export type OpenMaterialPicker = (
   applyPatch: (changes: Partial<PurchaseRequestDetailRow>) => void,

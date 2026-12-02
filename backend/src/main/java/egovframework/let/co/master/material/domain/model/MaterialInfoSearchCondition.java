@@ -30,6 +30,6 @@ public class MaterialInfoSearchCondition {
     private String expiryedStatus;
     @Schema(description = "사용 여부 정확검색. 미지정이면 사용·미사용 모두", allowableValues = {"Y", "N"})
     private String useAt;
-    @Schema(description = "true이면 조건에 맞는 품목의 상위 품목을 함께 반환하고 contextOnly=true로 표시한다. 기본 false")
+    @Schema(description = "true이면 조건에 맞는 품목의 상위 품목(품군)과 조건에 맞는 품군의 품규를 함께 반환하고 조건에 맞지 않아 덧붙인 행은 contextOnly=true로 표시한다. 기본 false")
     private boolean includeAncestors;
 }

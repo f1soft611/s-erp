@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import ClearIcon from '@mui/icons-material/Clear';
+import HistoryIcon from '@mui/icons-material/History';
 import SaveIcon from '@mui/icons-material/Save';
 import SearchIcon from '@mui/icons-material/Search';
 import { Box, IconButton, TextField } from '@mui/material';
@@ -9,15 +10,16 @@ import { PageLoadBoundary } from '../../../shared/components/PageLoadBoundary';
 import { PageMessageArea } from '../../../shared/components/PageMessageArea';
 import { PageSearchArea } from '../../../shared/components/PageSearchArea';
 import { UnsavedChangesConfirmDialog } from '../../../shared/components/UnsavedChangesConfirmDialog';
+import { ChangeHistoryDialog } from '../../../shared/components/change-history/ChangeHistoryDialog';
 import { DepartmentPickerDialog } from '../../../shared/components/department-picker';
 import type { PermissionActionGroupDefinition } from '../../../shared/components/PermissionGroup';
-import type { F1GridRef, F1GridValidationError } from '../../../shared/components/f1-grid';
+import type { F1GridRef, F1GridRowId, F1GridValidationError } from '../../../shared/components/f1-grid';
 import type { PageSearchFieldValue } from '../../../shared/components/page-search/searchFields';
 import { useUnsavedChangesBeforeUnload } from '../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import { loadPostcodeScript, openPostcodeSearch } from '../../../shared/services/postcode';
 import type { MenuPermission, ModuleItem, PageContent } from '../../dashboard/types/dashboard';
 import { EmployeeGrid } from './components/EmployeeGrid';
-import { createEmployeeColumns } from './data/employeeGridData';
+import { createEmployeeColumns, isNewEmployeeRow } from './data/employeeGridData';
 import {
   EMPLOYEE_DEFAULT_VALUES,
   EMPLOYEE_STATUS_FIELD,
@@ -59,6 +61,8 @@ export function EmployeeManagePage({
   const [pendingSearch, setPendingSearch] = useState<PendingSearch | null>(null);
   // 부서 선택 버튼(표 셀·행 폼)이 열어 둔 도움창. 선택 결과는 그 칸의 행에 적용한다.
   const [departmentPicker, setDepartmentPicker] = useState<{ apply: (patch: Partial<EmployeeRow>) => void } | null>(null);
+  const [selectedRowIds, setSelectedRowIds] = useState<F1GridRowId[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const canCreate = Boolean(isTenantAdmin && selectedMenuPermissions?.create);
   const canUpdate = Boolean(isTenantAdmin && selectedMenuPermissions?.update);
@@ -118,6 +122,18 @@ export function EmployeeManagePage({
     void management.saveChanges(grid.getChanges(), (savedRows) => grid.acceptSavedRows(savedRows));
   };
 
+  // 변경 이력은 저장된 사원 한 명을 골랐고 저장하지 않은 변경이 없을 때만 볼 수 있다.
+  const historyTarget = selectedRowIds.length === 1
+    ? management.rows.find((row) => row.userId === selectedRowIds[0]) : undefined;
+  const historyDocId = historyTarget && !isNewEmployeeRow(historyTarget) ? Number(historyTarget.userId) : NaN;
+  const canViewHistory = Number.isSafeInteger(historyDocId) && historyDocId > 0;
+  // 그리드는 선택이 같아도 새 배열을 넘기므로, 값이 같으면 상태를 바꾸지 않아 다시 그리기 반복을 막는다.
+  const handleSelectionChange = useCallback((rowIds: F1GridRowId[]) => {
+    setSelectedRowIds((current) => (
+      current.length === rowIds.length && current.every((id, index) => id === rowIds[index]) ? current : rowIds
+    ));
+  }, []);
+
   const handleValidationErrors = (errors: F1GridValidationError[]) => {
     management.setError([...new Set(errors.map((error) => error.message))].join('\n'));
   };
@@ -141,6 +157,12 @@ export function EmployeeManagePage({
         visible: Boolean(selectedMenuPermissions?.read),
         disabled: management.saving,
         onClick: () => requestSearch(appliedValues),
+      }, {
+        label: '변경 이력',
+        icon: HistoryIcon,
+        visible: Boolean(selectedMenuPermissions?.read),
+        disabled: !canViewHistory || management.hasChanges || management.saving || management.loading,
+        onClick: () => setHistoryOpen(true),
       }],
     },
     {
@@ -212,9 +234,19 @@ export function EmployeeManagePage({
             gridKey={management.gridKey}
             gridRef={gridRef}
             onChangesChange={management.handleChangesChange}
+            onSelectionChange={handleSelectionChange}
             onValidationErrors={handleValidationErrors}
           />
         </Box>
+        {historyTarget && canViewHistory ? (
+          <ChangeHistoryDialog
+            open={historyOpen}
+            onClose={() => setHistoryOpen(false)}
+            docType="EMPLOYEE"
+            docId={historyDocId}
+            description={`사원: ${historyTarget.employeeNo} ${historyTarget.userNm}`.trim()}
+          />
+        ) : null}
         <DepartmentPickerDialog
           open={departmentPicker !== null}
           onClose={() => setDepartmentPicker(null)}

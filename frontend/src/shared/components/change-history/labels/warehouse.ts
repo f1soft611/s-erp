@@ -1,0 +1,31 @@
+import { HIDDEN, type FieldEntry } from './fieldEntry';
+
+/** WAREHOUSE(창고) 컬럼명. 창고관리 화면의 컬럼명·행 폼과 같은 이름을 쓴다. 키는 JSON 경로. */
+export const WAREHOUSE_LABELS: Record<string, FieldEntry> = {
+  warehouseId: HIDDEN('창고 ID'),
+  tenantId: HIDDEN('테넌트'),
+  warehouseCode: '창고코드',
+  warehouseName: '창고명',
+  warehouseType: '창고구분',
+  deleteLockAt: '삭제불가',
+  disuseAt: '불용창고',
+  useAt: '사용',
+  stockQtyDispAt: '현재고표시',
+  stockIoAt: '수불처리',
+  safetyStockAlertAt: '안전재고미달알림',
+  stockDefaultAt: '재고현황기본조회',
+  plantId: '사업장',
+  customerId: HIDDEN('거래처 ID'),
+  managerUserId: HIDDEN('담당자 ID'),
+  managerUserName: '담당자',
+  departmentId: HIDDEN('부서 ID'),
+  departmentName: '담당부서',
+  telNo: '전화번호',
+  faxNo: '팩스번호',
+  address: '주소',
+  remark: '비고',
+  createdBy: HIDDEN('등록자'),
+  createdAt: '등록일시',
+  updatedBy: HIDDEN('수정자'),
+  updatedAt: '수정일시',
+};

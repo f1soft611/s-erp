@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MaterialManagementPage } from '../src/pages/co/master/materials/MaterialManagementPage';
 import { CustomerManagementPage } from '../src/pages/co/master/customers/CustomerManagementPage';
 import { createMaterialColumns } from '../src/pages/co/master/materials/data/materialGridData';
@@ -25,6 +25,15 @@ const props = {
   selectedMenuPermissions: { read: true, create: true, update: true, delete: false, excel: false },
   isTenantAdmin: true,
 };
+const originalClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+beforeAll(() => {
+  // jsdom은 폭이 0이라 그리드가 800px로 가정해 뒤쪽 컬럼을 가상화로 그리지 않는다. 모든 컬럼이 렌더되도록 넓게 모의한다.
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 4000 });
+});
+afterAll(() => {
+  if (originalClientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', originalClientWidth);
+  else delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth;
+});
 beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
@@ -52,7 +61,8 @@ const show = (kind: 'item' | 'partner') => render(
 );
 async function openPicker(kind: 'item' | 'partner', field: string) {
   const columns = kind === 'item' ? createMaterialColumns(true) : createCustomerColumns(true);
-  const index = columns.findIndex((column) => column.field === field);
+  // 행에는 보이는 컬럼의 셀만 있으므로 숨김 컬럼을 뺀 순서로 위치를 센다.
+  const index = columns.filter((column) => column.hidden !== true).findIndex((column) => column.field === field);
   expect(index).toBeGreaterThan(-1);
   const row = document.querySelector(`[data-f1-grid-row-id="${kind === 'item' ? 12 : 14}"]`) as HTMLElement;
   fireEvent.doubleClick(within(row).getAllByRole('gridcell')[index]);

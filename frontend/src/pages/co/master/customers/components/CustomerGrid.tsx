@@ -4,6 +4,7 @@ import {
   type F1GridChanges,
   type F1GridColumn,
   type F1GridRef,
+  type F1GridRowId,
   type F1GridValidationError,
 } from '../../../../../shared/components/f1-grid';
 import type { CustomerRow } from '../types/customerManagement.types';
@@ -20,6 +21,7 @@ export type CustomerGridProps = {
   gridKey: number;
   gridRef: RefObject<F1GridRef<CustomerRow> | null>;
   onChangesChange: (changes: F1GridChanges<CustomerRow>) => void;
+  onSelectionChange?: (rowIds: F1GridRowId[]) => void;
   onValidationErrors: (errors: F1GridValidationError[]) => void;
 };
 
@@ -34,6 +36,7 @@ export function CustomerGrid({
   gridKey,
   gridRef,
   onChangesChange,
+  onSelectionChange,
   onValidationErrors,
 }: CustomerGridProps) {
   const rowFormPlugin = useMemo(() => {
@@ -59,6 +62,7 @@ export function CustomerGrid({
       rowFormPlugin={rowFormPlugin}
       createRow={createCustomerRow}
       onChangesChange={onChangesChange}
+      onSelectionChange={onSelectionChange}
       onValidationErrors={onValidationErrors}
       loading={loading}
       height="100%"

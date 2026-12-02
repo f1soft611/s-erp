@@ -4,6 +4,7 @@ import {
   type F1GridChanges,
   type F1GridColumn,
   type F1GridRef,
+  type F1GridRowId,
   type F1GridValidationError,
 } from '../../../../../shared/components/f1-grid';
 import type { WarehouseRow } from '../types/warehouseManagement.types';
@@ -20,6 +21,7 @@ export type WarehouseGridProps = {
   gridKey: number;
   gridRef: RefObject<F1GridRef<WarehouseRow> | null>;
   onChangesChange: (changes: F1GridChanges<WarehouseRow>) => void;
+  onSelectionChange?: (rowIds: F1GridRowId[]) => void;
   onValidationErrors: (errors: F1GridValidationError[]) => void;
 };
 
@@ -35,6 +37,7 @@ export function WarehouseGrid({
   gridKey,
   gridRef,
   onChangesChange,
+  onSelectionChange,
   onValidationErrors,
 }: WarehouseGridProps) {
   const rowFormPlugin = useMemo(() => {
@@ -60,6 +63,7 @@ export function WarehouseGrid({
       rowFormPlugin={rowFormPlugin}
       createRow={createWarehouseRow}
       onChangesChange={onChangesChange}
+      onSelectionChange={onSelectionChange}
       onValidationErrors={onValidationErrors}
       loading={loading}
       height="100%"

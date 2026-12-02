@@ -132,7 +132,6 @@ try {
       return Boolean(input);
     });
     assert.equal(await form.getByLabel('상태').inputValue(), '요청');
-    await page.getByRole('button', { name: '상세 행 추가' }).click();
     await page.screenshot({ path: fileURLToPath(new URL(`create-${width}.png`, createOutput)), animations: 'disabled' });
 
     await page.goto(`${origin}/materials/request/request-status`);

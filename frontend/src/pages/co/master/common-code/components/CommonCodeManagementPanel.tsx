@@ -122,6 +122,7 @@ const createItemRow = (groupId: string): CommonCodeItemRow => ({
   parentItemId: null,
   parentItemNm: '',
   sortOrder: 0,
+  itemNmAbbr: '',
   useAt: 'Y',
   itemDc: '',
 });
@@ -187,6 +188,12 @@ const itemColumns = (
     onValueChange: (_row, value) => ({
       sortOrder: Number(value ?? 0),
     }),
+  },
+  {
+    field: 'itemNmAbbr',
+    headerName: '약어',
+    editable: true,
+    width: 120,
   },
   {
     field: 'itemDc',

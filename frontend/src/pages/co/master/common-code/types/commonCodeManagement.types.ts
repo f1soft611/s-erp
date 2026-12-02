@@ -28,6 +28,7 @@ export type CommonCodeItemRow = {
   parentItemId: string | null;
   parentItemNm: string;
   sortOrder: number;
+  itemNmAbbr?: string;
   useAt: 'Y' | 'N';
   itemDc: string;
 };

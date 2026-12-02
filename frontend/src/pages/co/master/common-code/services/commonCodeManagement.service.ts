@@ -19,7 +19,7 @@ export type CommonCodeBatchPayload = {
 
 export type CommonCodeItemSavePayload = Pick<
   CommonCodeItemRow,
-  'itemCode' | 'itemNm' | 'itemDc' | 'sortOrder' | 'useAt'
+  'itemCode' | 'itemNm' | 'itemDc' | 'sortOrder' | 'itemNmAbbr' | 'useAt'
 >;
 
 export type CommonCodeGroupSearchFilters = {
@@ -52,6 +52,7 @@ interface CommonCodeItemApiRow {
   parentItemId?: number | string | null;
   parentItemNm?: string | null;
   sortOrder?: number | string | null;
+  itemNmAbbr?: string | null;
   useAt?: string | null;
 }
 
@@ -88,6 +89,7 @@ export function toItemRow(row: CommonCodeItemApiRow): CommonCodeItemRow {
         : String(row.parentItemId),
     parentItemNm: String(row.parentItemNm ?? ''),
     sortOrder: toNumber(row.sortOrder),
+    itemNmAbbr: String(row.itemNmAbbr ?? ''),
     useAt: String(row.useAt ?? 'Y') === 'N' ? 'N' : 'Y',
     itemDc: String(row.itemDc ?? ''),
   };

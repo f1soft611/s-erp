@@ -18,6 +18,10 @@ import { QUALITY_INSPECTION_LABELS } from './labels/qualityInspection';
 import { MATERIAL_LABELS } from './labels/material';
 import { ITEM_PURCHASE_PRICE_LABELS } from './labels/itemPurchasePrice';
 import { ITEM_SALES_PRICE_LABELS } from './labels/itemSalesPrice';
+import { EMPLOYEE_LABELS } from './labels/employee';
+import { CUSTOMER_LABELS } from './labels/customer';
+import { WAREHOUSE_LABELS } from './labels/warehouse';
+import { DEPARTMENT_LABELS } from './labels/department';
 
 const SALES_ORDER: Record<string, FieldEntry> = {
   salesOrderId: HIDDEN('수주 ID'),
@@ -75,6 +79,10 @@ const FIELD_LABELS: Record<string, Record<string, FieldEntry>> = {
   MATERIAL: MATERIAL_LABELS,
   ITEM_PURCHASE_PRICE: ITEM_PURCHASE_PRICE_LABELS,
   ITEM_SALES_PRICE: ITEM_SALES_PRICE_LABELS,
+  EMPLOYEE: EMPLOYEE_LABELS,
+  CUSTOMER: CUSTOMER_LABELS,
+  WAREHOUSE: WAREHOUSE_LABELS,
+  DEPARTMENT: DEPARTMENT_LABELS,
 };
 
 export type ChangePathDescription = { label: string; hidden: boolean };

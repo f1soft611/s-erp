@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="MaterialPickerDAO">
+    <resultMap id="pickerMap" type="egovframework.let.co.master.material.domain.model.MaterialPickerVO">
+        <id property="materialId" column="material_id"/>
+        <result property="materialCode" column="material_code"/>
+        <result property="materialName" column="material_name"/>
+        <result property="materialSpec" column="material_spec"/>
+        <result property="materialSpec2" column="material_spec2"/>
+        <result property="unit" column="unit"/>
+        <result property="materialTypeCode" column="material_type_code"/>
+        <result property="materialKind" column="material_kind"/>
+        <result property="storeMethod" column="store_method"/>
+        <result property="expiryedStatus" column="expiryed_status"/>
+        <result property="expiryedCount" column="expiryed_count"/>
+        <result property="itemClsId" column="item_cls_id"/>
+        <result property="itemClsPath" column="item_cls_path"/>
+        <result property="parentAt" column="parent_at"/>
+        <result property="parentMaterialId" column="parent_material_id"/>
+        <result property="parentMaterialCode" column="parent_material_code"/>
+        <result property="parentMaterialName" column="parent_material_name"/>
+        <result property="warehouseCode" column="warehouse_code"/>
+        <result property="customerCode" column="customer_code"/>
+        <result property="customerName" column="customer_name"/>
+        <result property="safeInvoice" column="safe_invoice"/>
+        <result property="materialWeight" column="material_weight"/>
+        <result property="pkgWeight" column="pkg_weight"/>
+        <result property="pkgQty" column="pkg_qty"/>
+        <result property="itemBarcode" column="item_barcode"/>
+        <result property="materialNo" column="material_no"/>
+        <result property="etc" column="etc"/>
+        <result property="imageCount" column="image_count"/>
+    </resultMap>
+    <sql id="pickerColumns">
+        m.material_id, m.material_code, m.material_name, m.material_spec, m.material_spec2, m.unit,
+        m.material_type_code, m.material_kind, m.store_method, m.expiryed_status, m.expiryed_count,
+        m.item_cls_id, m.parent_at, m.parent_material_id, m.warehouse_code, m.customer_code,
+        m.safe_invoice, m.material_weight, m.pkg_weight, m.pkg_qty, m.item_barcode, m.material_no, m.etc,
+        (SELECT parent.material_code FROM tb_material_info parent
+         WHERE parent.tenant_id = m.tenant_id AND parent.material_id = m.parent_material_id) AS parent_material_code,
+        (SELECT parent.material_name FROM tb_material_info parent
+         WHERE parent.tenant_id = m.tenant_id AND parent.material_id = m.parent_material_id) AS parent_material_name,
+        (SELECT customer.customer_name FROM tb_customer_info customer
+         WHERE customer.tenant_id = m.tenant_id AND customer.customer_code = m.customer_code
+         LIMIT 1) AS customer_name,
+        (SELECT COUNT(*) FROM tb_material_images material_image
+         WHERE material_image.tenant_id = m.tenant_id AND material_image.material_id = m.material_id) AS image_count,
+        (SELECT concat_ws(' > ', grandparent.item_cls_nm, parent.item_cls_nm, selected.item_cls_nm)
+         FROM tb_cls_item selected
+         LEFT JOIN tb_cls_item parent ON parent.tenant_id = selected.tenant_id
+             AND parent.item_cls_id = selected.upper_item_cls_id
+         LEFT JOIN tb_cls_item grandparent ON grandparent.tenant_id = parent.tenant_id
+             AND grandparent.item_cls_id = parent.upper_item_cls_id
+         WHERE selected.tenant_id = m.tenant_id AND selected.item_cls_id = m.item_cls_id) AS item_cls_path
+    </sql>
+    <sql id="pickerActive">
+        m.tenant_id = #{tenantId} AND m.delete_status = 'N' AND m.deleted_at IS NULL AND m.use_at = 'Y'
+    </sql>
+    <sql id="typeFilter">
+        <if test="materialTypeCodes != null and materialTypeCodes.size() > 0">
+            AND m.material_type_code IN
+            <foreach collection="materialTypeCodes" item="typeCode" open="(" separator="," close=")">#{typeCode}</foreach>
+        </if>
+    </sql>
+    <!--
+      mappedIdCsv: 거래처에 단가가 연결된 품목 ID를 쉼표로 이은 한 개의 바인드 값(개수와 관계없이 파라미터 수가 늘지 않는다).
+      mappedOnly=true이면 그 품목만, 아니면 전체에서 연결 품목을 먼저 정렬한다.
+    -->
+    <select id="selectPickerMaterials" parameterType="map" resultMap="pickerMap">
+        SELECT <include refid="pickerColumns"/> FROM tb_material_info m
+        WHERE <include refid="pickerActive"/>
+        <if test="keyword != null and keyword != ''">
+            AND (m.material_code ILIKE '%' || #{keyword} || '%'
+                OR m.material_name ILIKE '%' || #{keyword} || '%'
+                OR m.material_eng_name ILIKE '%' || #{keyword} || '%'
+                OR m.material_model_name ILIKE '%' || #{keyword} || '%'
+                OR m.search_item_name ILIKE '%' || #{keyword} || '%')
+        </if>
+        <include refid="typeFilter"/>
+        <if test="mappedOnly">
+            AND m.material_id = ANY (string_to_array(#{mappedIdCsv}, ',')::bigint[])
+        </if>
+        ORDER BY
+        <if test="mappedIdCsv != null and mappedIdCsv != ''">
+            CASE WHEN m.material_id = ANY (string_to_array(#{mappedIdCsv}, ',')::bigint[]) THEN 0 ELSE 1 END,
+        </if>
+        m.material_code ASC, m.material_id ASC
+        LIMIT #{limit}
+    </select>
+    <select id="selectPickerChildren" parameterType="map" resultMap="pickerMap">
+        SELECT <include refid="pickerColumns"/> FROM tb_material_info m
+        WHERE <include refid="pickerActive"/>
+          AND m.parent_material_id IN
+          <foreach collection="parentIds" item="parentId" open="(" separator="," close=")">#{parentId}</foreach>
+        <include refid="typeFilter"/>
+        ORDER BY m.material_code ASC, m.material_id ASC
+    </select>
+</mapper>

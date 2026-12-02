@@ -42,6 +42,8 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
     /** 상위·하위 관계를 맺을 수 있는 품목계정: 반제품, 제품, 상품. */
     private static final Set<String> HIERARCHY_TYPES = Collections.unmodifiableSet(
             new HashSet<>(Arrays.asList("SEMI", "PRODUCT", "GOODS")));
+    /** 상위 품목이 될 수 있는 계정: 반제품만. */
+    private static final String PARENT_TYPE = "SEMI";
     private final MaterialInfoDAO dao;
     private final EgovIdGnrService generator;
     private final ClassificationSelectionValidator classifications;
@@ -90,25 +92,43 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
         return c != null && c.isIncludeAncestors() ? withAncestors(tenantId, rows) : rows;
     }
 
-    /** 조건에 맞는 품목의 상위 품목 중 결과에 없는 것을 contextOnly로 표시해 함께 돌려준다(코드 순). */
+    /**
+     * 조건에 맞는 품목에 덧붙여 돌려준다: 결과에 없는 상위 품목(품군)과, 조건에 맞는 품군의 품규 중 결과에 없는 것.
+     * 덧붙인 행은 contextOnly로 표시하고 전체를 코드 순으로 정렬한다.
+     */
     private List<MaterialInfoVO> withAncestors(Long tenantId, List<MaterialInfoVO> rows) throws Exception {
         if (rows == null || rows.isEmpty()) return rows;
         Set<Long> present = new HashSet<>();
         for (MaterialInfoVO row : rows) present.add(row.getMaterialId());
         Set<Long> missingParents = new LinkedHashSet<>();
+        Set<Long> parentIds = new LinkedHashSet<>();
         for (MaterialInfoVO row : rows) {
             Long parentId = row.getParentMaterialId();
             if (parentId != null && !present.contains(parentId)) missingParents.add(parentId);
+            if ("Y".equals(row.getParentAt())) parentIds.add(row.getMaterialId());
         }
-        if (missingParents.isEmpty()) return rows;
-        Map<String, Object> params = tenantParams(tenantId);
-        params.put("materialIds", new ArrayList<>(missingParents));
-        List<MaterialInfoVO> parents = dao.selectMaterialsByIds(params);
-        if (parents == null || parents.isEmpty()) return rows;
+        List<MaterialInfoVO> added = new ArrayList<>();
+        if (!missingParents.isEmpty()) {
+            Map<String, Object> params = tenantParams(tenantId);
+            params.put("materialIds", new ArrayList<>(missingParents));
+            List<MaterialInfoVO> parents = dao.selectMaterialsByIds(params);
+            if (parents != null) added.addAll(parents);
+        }
+        if (!parentIds.isEmpty()) {
+            Map<String, Object> params = tenantParams(tenantId);
+            params.put("parentIds", new ArrayList<>(parentIds));
+            List<MaterialInfoVO> children = dao.selectChildrenByParentIds(params);
+            if (children != null) {
+                for (MaterialInfoVO child : children) {
+                    if (!present.contains(child.getMaterialId())) added.add(child);
+                }
+            }
+        }
+        if (added.isEmpty()) return rows;
         List<MaterialInfoVO> merged = new ArrayList<>(rows);
-        for (MaterialInfoVO parent : parents) {
-            parent.setContextOnly(true);
-            merged.add(parent);
+        for (MaterialInfoVO extra : added) {
+            extra.setContextOnly(true);
+            merged.add(extra);
         }
         Collections.sort(merged, new Comparator<MaterialInfoVO>() {
             @Override
@@ -162,6 +182,12 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
             throw duplicateCode();
         }
         if (id == null) throw new IllegalStateException("품목 등록 결과를 확인할 수 없습니다.");
+        if (payload.getParentMaterialId() != null) {
+            // 부수 변경(상위 품목의 parent_at)이라 상위 품목의 변경 이력은 남기지 않는다. 하위 품목 등록 이력이 이 사건을 기록한다.
+            Map<String, Object> parentParams = tenantParams(tenantId);
+            parentParams.put("materialId", payload.getParentMaterialId());
+            dao.updateParentAt(parentParams);
+        }
         MaterialInfoVO created = findById(tenantId, id);
         changeHistory.recordCreate(ChangeDoc.MATERIAL, tenantId, historyUser(tenantId, actor), id, created.getMaterialCode(), created);
         return created;
@@ -213,6 +239,10 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
         return materialTypeCode != null && HIERARCHY_TYPES.contains(materialTypeCode.trim());
     }
 
+    private static boolean isParentType(String materialTypeCode) {
+        return materialTypeCode != null && PARENT_TYPE.equals(materialTypeCode.trim());
+    }
+
     private static boolean isUsed(MaterialInfoVO material) {
         return material.getUseAt() == null || "Y".equals(material.getUseAt());
     }
@@ -224,16 +254,19 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
     }
 
     private void validateNewParent(Long tenantId, Long parentId, String childType) throws Exception {
-        if (parentId <= 0) throw new IllegalArgumentException("올바른 상위 품목 ID가 필요합니다.");
+        if (parentId <= 0) throw new IllegalArgumentException("올바른 품군 ID가 필요합니다.");
         MaterialInfoVO parent = findOrNull(tenantId, parentId);
-        if (parent == null) throw new IllegalArgumentException("상위 품목을 찾을 수 없습니다.");
+        if (parent == null) throw new IllegalArgumentException("품군을 찾을 수 없습니다.");
         if (parent.getParentMaterialId() != null) {
-            throw new IllegalArgumentException("하위 품목 아래에는 하위 품목을 둘 수 없습니다.");
+            throw new IllegalArgumentException("품규 아래에는 품규를 둘 수 없습니다.");
         }
-        if (!isHierarchyType(parent.getMaterialTypeCode()) || !isHierarchyType(childType)) {
-            throw new IllegalArgumentException("상위·하위 품목은 반제품·제품·상품만 가능합니다.");
+        if (!isParentType(parent.getMaterialTypeCode())) {
+            throw new IllegalArgumentException("품군은 반제품만 가능합니다.");
         }
-        if (!isUsed(parent)) throw new IllegalArgumentException("미사용 상위 품목 아래에는 하위 품목을 등록할 수 없습니다.");
+        if (!isHierarchyType(childType)) {
+            throw new IllegalArgumentException("품규는 반제품·제품·상품만 가능합니다.");
+        }
+        if (!isUsed(parent)) throw new IllegalArgumentException("미사용 품군 아래에는 품규를 등록할 수 없습니다.");
     }
 
     /** 수정 시 상위·하위 규칙을 검사하고 저장할 사용 여부를 돌려준다. */
@@ -241,12 +274,15 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
             MaterialInfoSaveRequestVO payload, String materialTypeCode) throws Exception {
         if (payload.isParentMaterialIdProvided()
                 && !Objects.equals(payload.getParentMaterialId(), existing.getParentMaterialId())) {
-            throw new IllegalArgumentException("상위 품목은 변경할 수 없습니다.");
+            throw new IllegalArgumentException("품군은 변경할 수 없습니다.");
         }
         boolean hasParent = existing.getParentMaterialId() != null;
         boolean hasChildren = existing.getChildCount() != null && existing.getChildCount() > 0;
-        if ((hasParent || hasChildren) && !isHierarchyType(materialTypeCode)) {
-            throw new IllegalArgumentException("상위·하위 관계가 있는 품목의 계정은 반제품·제품·상품만 선택할 수 있습니다.");
+        if (hasChildren && !isParentType(materialTypeCode)) {
+            throw new IllegalArgumentException("품규가 있는 품군의 계정은 반제품이어야 합니다.");
+        }
+        if (hasParent && !isHierarchyType(materialTypeCode)) {
+            throw new IllegalArgumentException("품규의 계정은 반제품·제품·상품만 선택할 수 있습니다.");
         }
         boolean wasUsed = isUsed(existing);
         String useAt = useAt(payload.getUseAt(), wasUsed ? "Y" : "N");
@@ -255,13 +291,13 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
             params.put("materialId", id);
             Long activeChildren = dao.selectActiveChildCount(params);
             if (activeChildren != null && activeChildren > 0) {
-                throw new IllegalArgumentException("사용 중인 하위 품목이 있는 상위 품목은 미사용으로 바꿀 수 없습니다.");
+                throw new IllegalArgumentException("사용 중인 품규가 있는 품군은 미사용으로 바꿀 수 없습니다.");
             }
         }
         if ("Y".equals(useAt) && !wasUsed && hasParent) {
             MaterialInfoVO parent = findOrNull(tenantId, existing.getParentMaterialId());
             if (parent != null && !isUsed(parent)) {
-                throw new IllegalArgumentException("미사용 상위 품목의 하위 품목은 사용으로 바꿀 수 없습니다.");
+                throw new IllegalArgumentException("미사용 품군의 품규는 사용으로 바꿀 수 없습니다.");
             }
         }
         return useAt;

@@ -7,6 +7,8 @@ import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import { Box, IconButton, TextField, Typography } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
+import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { resetGridDecimalPolicyCache } from '../../../../shared/services/gridDecimalPolicy.service';
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import type { F1GridRef } from '../../../../shared/components/f1-grid';
@@ -62,6 +64,7 @@ export function ItemPriceByCustomerPage({
 }: Props) {
   const codeOptions = useItemPartnerPriceCodes();
   const management = useItemPriceByCustomer(tradeType);
+  const policyState = usePolicyDecimalStatus();
   const { confirm, dialog: confirmDialog } = useCommonConfirmDialog();
   useUnsavedChangesBeforeUnload(management.hasChanges);
   useEffect(() => { onDirtyChange?.(management.hasChanges); }, [management.hasChanges, onDirtyChange]);
@@ -198,8 +201,12 @@ export function ItemPriceByCustomerPage({
       {tabs}
       <PageLoadBoundary
         {...management.initialLoad}
+        error={management.initialLoad.error ?? (policyState.network ? 'network' : null)}
         label="거래처 목록"
-        onRetry={() => management.searchCustomers(management.customerFilters)}
+        onRetry={() => {
+          if (policyState.network) resetGridDecimalPolicyCache();
+          management.searchCustomers(management.customerFilters);
+        }}
       >
         <PageSearchArea
           searchField={

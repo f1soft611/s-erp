@@ -42,4 +42,9 @@ public class WarehouseDAO extends EgovAbstractMapper {
     public List<WarehouseUserOptionVO> selectUserOptions(Long tenantId) throws Exception {
         return selectList("WarehouseDAO.selectUserOptions", tenantId);
     }
+
+    /** 변경 이력의 변경자 표시용: 사용자 ID로 로그인 코드를 찾는다(params: tenantId, userId). */
+    public String selectLoginCodeByUserId(Map<String, Object> params) throws Exception {
+        return selectOne("WarehouseDAO.selectLoginCodeByUserId", params);
+    }
 }

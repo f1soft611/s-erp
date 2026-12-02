@@ -3,7 +3,6 @@ import { useBlocker } from 'react-router-dom';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteForeverOutlinedIcon from '@mui/icons-material/DeleteForeverOutlined';
 import NoteAddOutlinedIcon from '@mui/icons-material/NoteAddOutlined';
-import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import SaveIcon from '@mui/icons-material/Save';
 import { Alert, Box, Button, Paper, TextField, Typography } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
@@ -15,7 +14,7 @@ import { useInitialLoadTracker } from '../../../../shared/hooks/useInitialLoadTr
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
-import { MaterialPickerDialog } from '../../../../shared/components/master-picker/MasterPickers';
+import { MaterialSelectDialog, type MaterialPickerOption } from '../../../../shared/components/material-picker';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
 import type { F1GridChanges, F1GridRef } from '../../../../shared/components/f1-grid';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
@@ -24,6 +23,7 @@ import { fetchMyProfile } from '../../../dashboard/services/profileSettings.serv
 import { PurchaseRequestDetailGrid } from './components/PurchaseRequestDetailGrid';
 import {
   materialPatch,
+  toPurchaseMaterialOption,
   type PurchaseMaterialOption,
   type PurchaseRequestDetailRow,
 } from './data/purchaseRequestDetail';
@@ -34,7 +34,7 @@ import {
   fetchPurchaseUseTypeOptions,
   getPurchaseRequest,
   purchaseRequestStatusLabel,
-  searchPurchaseMaterials,
+  PURCHASABLE_MATERIAL_TYPE_CODES,
   toPurchaseRequestRows,
   updatePurchaseRequest,
   validatePurchaseRequestInput,
@@ -95,7 +95,6 @@ export function PurchaseRequestCreatePage({
   const isReadOnly = mode === 'view';
   const gridRef = useRef<F1GridRef<PurchaseRequestDetailRow>>(null);
   const savingRef = useRef(false);
-  const selectedMaterialRowIdRef = useRef<string | null>(null);
   const materialApplyPatchRef = useRef<((changes: Partial<PurchaseRequestDetailRow>) => void) | null>(null);
   const gridValidationActiveRef = useRef(false);
 
@@ -107,10 +106,10 @@ export function PurchaseRequestCreatePage({
   const [loaded, setLoaded] = useState<PurchaseRequestItem | null>(null);
   const [gridRows, setGridRows] = useState<PurchaseRequestDetailRow[]>([]);
   const [gridKey, setGridKey] = useState(0);
-  const [selectedRowIds, setSelectedRowIds] = useState<(string | number)[]>([]);
   const [totalQty, setTotalQty] = useState(0);
   const [hasDetailChanges, setHasDetailChanges] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [addPickerOpen, setAddPickerOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(purchaseRequestId != null);
   const [isLocked, setIsLocked] = useState(false);
@@ -169,12 +168,11 @@ export function PurchaseRequestCreatePage({
     setGridKey((key) => key + 1);
     setTotalQty(rows.reduce((sum, row) => sum + Number(row.requestQty || 0), 0));
     setHasDetailChanges(false);
-    setSelectedRowIds([]);
     setValidationMessages([]);
     gridValidationActiveRef.current = false;
-    selectedMaterialRowIdRef.current = null;
     materialApplyPatchRef.current = null;
     setPickerOpen(false);
+    setAddPickerOpen(false);
   }, [setValidationMessages]);
 
   const applyLoaded = useCallback((item: PurchaseRequestItem) => {
@@ -248,34 +246,28 @@ export function PurchaseRequestCreatePage({
   }, [clearMessages, gridRows, setValidationMessages]);
 
   const openMaterialPicker = useCallback((applyPatch: (changes: Partial<PurchaseRequestDetailRow>) => void) => {
-    selectedMaterialRowIdRef.current = null;
     materialApplyPatchRef.current = applyPatch;
     setPickerOpen(true);
   }, []);
 
   const closeMaterialPicker = useCallback(() => {
-    selectedMaterialRowIdRef.current = null;
     materialApplyPatchRef.current = null;
     setPickerOpen(false);
   }, []);
 
-  const openSelectedMaterialPicker = useCallback(() => {
-    const [selectedRow] = gridRef.current?.getSelectedRows() ?? [];
-    if (!selectedRow) return;
-    selectedMaterialRowIdRef.current = selectedRow.rowId;
-    setPickerOpen(true);
-  }, []);
-
   const selectMaterial = useCallback((option: MasterPickerOption) => {
-    const selectedRowId = selectedMaterialRowIdRef.current;
-    if (selectedRowId !== null) {
-      gridRef.current?.setCellValue(selectedRowId, 'materialCode', option);
-    } else {
-      materialApplyPatchRef.current?.(materialPatch(option as PurchaseMaterialOption));
-    }
+    materialApplyPatchRef.current?.(materialPatch(option as PurchaseMaterialOption));
     closeMaterialPicker();
     clearMessages();
   }, [clearMessages, closeMaterialPicker]);
+
+  // 도움창에서 고른 품목마다 새 행을 한 번에 만든다. 기본값은 그리드의 새 행 생성 규칙을 그대로 따른다.
+  const addMaterials = useCallback((options: MaterialPickerOption[]) => {
+    setAddPickerOpen(false);
+    if (options.length === 0) return;
+    options.forEach((option) => gridRef.current?.addRow(materialPatch(toPurchaseMaterialOption(option))));
+    clearMessages();
+  }, [clearMessages]);
 
   const handleSave = useCallback(async () => {
     if (savingRef.current || !isEditable) return;
@@ -539,7 +531,7 @@ export function PurchaseRequestCreatePage({
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
                   {isEditable
-                    ? '행을 추가해 품목을 선택하세요. 마우스 오른쪽 버튼으로 행 복사·삭제를 할 수 있습니다.'
+                    ? '품목 추가로 여러 품목을 한 번에 담을 수 있습니다. 빈 행은 마우스 오른쪽 버튼으로 추가해 직접 입력하거나 행 복사·삭제를 할 수 있습니다.'
                     : '구매요청 품목 내역입니다.'}
                 </Typography>
               </Box>
@@ -552,18 +544,9 @@ export function PurchaseRequestCreatePage({
                     size="small"
                     variant="outlined"
                     startIcon={<AddIcon fontSize="small" />}
-                    onClick={() => gridRef.current?.addRow()}
+                    onClick={() => setAddPickerOpen(true)}
                   >
-                    상세 행 추가
-                  </Button>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={<SearchOutlinedIcon fontSize="small" />}
-                    disabled={selectedRowIds.length !== 1}
-                    onClick={openSelectedMaterialPicker}
-                  >
-                    품목 선택
+                    품목 추가
                   </Button>
                 </Box>
               ) : null}
@@ -575,7 +558,6 @@ export function PurchaseRequestCreatePage({
                 rows={gridRows}
                 useTypeOptions={useTypeOptions}
                 onChangesChange={handleChangesChange}
-                onSelectionChange={setSelectedRowIds}
                 onOpenMaterialPicker={openMaterialPicker}
                 disabled={!isEditable}
               />
@@ -605,11 +587,21 @@ export function PurchaseRequestCreatePage({
           </Paper>
         </Box>
       </PageLoadBoundary>
-      <MaterialPickerDialog
+      <MaterialSelectDialog
+        open={addPickerOpen && isEditable}
+        title="품목 추가"
+        selectionMode="multiple"
+        tradeType="매입"
+        materialTypeCodes={PURCHASABLE_MATERIAL_TYPE_CODES}
+        onClose={() => setAddPickerOpen(false)}
+        onApply={addMaterials}
+      />
+      <MaterialSelectDialog
         open={pickerOpen && isEditable}
-        search={searchPurchaseMaterials}
+        tradeType="매입"
+        materialTypeCodes={PURCHASABLE_MATERIAL_TYPE_CODES}
         onClose={closeMaterialPicker}
-        onChange={selectMaterial}
+        onChange={(option) => selectMaterial(toPurchaseMaterialOption(option))}
       />
       {embedded ? null : <PurchaseRequestRouteLeaveGuard when={hasUnsavedChanges} />}
       <UnsavedChangesConfirmDialog

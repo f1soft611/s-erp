@@ -153,6 +153,9 @@ export const PURCHASABLE_MATERIAL_TYPES: Record<string, string> = {
   SUPPLY: '소모품',
 };
 
+/** 품목 선택 도움창에 넘기는 허용 품목계정 코드. */
+export const PURCHASABLE_MATERIAL_TYPE_CODES: string[] = Object.keys(PURCHASABLE_MATERIAL_TYPES);
+
 export const searchPurchaseMaterials: MasterPickerSearch = async (keyword) => {
   const materials = await fetchMaterials({ keyword });
   const purchasable = materials.filter((material) =>

@@ -7,6 +7,8 @@ import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import { Box, IconButton, TextField, Typography } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
+import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { resetGridDecimalPolicyCache } from '../../../../shared/services/gridDecimalPolicy.service';
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import type { F1GridRef } from '../../../../shared/components/f1-grid';
@@ -62,6 +64,7 @@ export function ItemPriceOverviewPage({
 }: Props) {
   const codeOptions = useItemPartnerPriceCodes();
   const management = useItemPriceOverview(tradeType);
+  const policyState = usePolicyDecimalStatus();
   const detailFields = useMemo<PageSearchField[]>(
     () => [priceStatusField(tradeType), PRICE_ITEM_TYPE_FIELD],
     [tradeType],
@@ -203,8 +206,12 @@ export function ItemPriceOverviewPage({
       {tabs}
       <PageLoadBoundary
         {...management.initialLoad}
+        error={management.initialLoad.error ?? (policyState.network ? 'network' : null)}
         label="품목 목록"
-        onRetry={() => management.searchItems(management.itemFilters)}
+        onRetry={() => {
+          if (policyState.network) resetGridDecimalPolicyCache();
+          management.searchItems(management.itemFilters);
+        }}
       >
         <PageSearchArea
           searchField={

@@ -118,6 +118,20 @@ describe('commonCodeManagement.service', () => {
     );
   });
 
+  it('maps the item abbreviation and defaults it to an empty string', async () => {
+    vi.mocked(apiClient.apiGet).mockResolvedValue({
+      resultList: [
+        { commonCodeItemId: 10, groupId: 2, itemCode: 'A', itemNm: '가', itemNmAbbr: '가약', sortOrder: 1, useAt: 'Y' },
+        { commonCodeItemId: 11, groupId: 2, itemCode: 'B', itemNm: '나', sortOrder: 2, useAt: 'Y' },
+      ],
+    });
+
+    await expect(fetchCommonCodeItems('2')).resolves.toMatchObject([
+      { itemCode: 'A', itemNmAbbr: '가약' },
+      { itemCode: 'B', itemNmAbbr: '' },
+    ]);
+  });
+
   it('creates an item through the common-code item endpoint', async () => {
     vi.mocked(apiClient.apiPost).mockResolvedValue({ item: { id: 1 } });
     await createCommonCodeItem('11', {
