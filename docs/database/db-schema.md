@@ -432,12 +432,12 @@
 | --------------------- | --------- | ------------------------------------------- |
 | comment_id            | bigint    | 공통 댓글 PK                                |
 | tenant_id             | bigint    | 소속 테넌트                                 |
-| owner_type            | varchar   | 소유자 타입 (`NOTICE`, `BOARD`, `APPROVAL`) |
+| owner_type            | varchar   | 소유자 타입 (`NOTICE`, `BOARD`, `APPROVAL`, 영업 상세 `SALES_QUOTATION`·`SALES_ORDER`·`SALES_DELIVERY_PLAN`·`SALES_DELIVERY`·`SALES_STATEMENT`) |
 | owner_id              | bigint    | 소유 객체 PK                                |
 | parent_comment_id     | bigint    | 상위 댓글 FK(대댓글)                        |
 | content               | text      | 댓글 내용                                   |
 | comment_type          | varchar   | 댓글 유형 (`USER`, `SYSTEM`), 기본값 `USER`  |
-| event_type            | varchar   | SYSTEM 이벤트 코드(`APPROVED`, `REJECTED`, `RETURNED`, `DRAFT_SAVED`, `SUBMITTED`, `RESUBMITTED`, `COMPLETED`, `DELETED`, `SUBMISSION_CANCELED`, `APPROVAL_CANCELED`, `REFERENCE_CONFIRMED`, `REFERENCE_ADDED`, `FINAL_CONFIRMATION_CONFIRMED`), USER에서는 NULL |
+| event_type            | varchar   | SYSTEM 이벤트 코드(`APPROVED`, `REJECTED`, `RETURNED`, `DRAFT_SAVED`, `SUBMITTED`, `RESUBMITTED`, `COMPLETED`, `DELETED`, `SUBMISSION_CANCELED`, `APPROVAL_CANCELED`, `REFERENCE_CONFIRMED`, `REFERENCE_ADDED`, `FINAL_CONFIRMATION_CONFIRMED`, 영업 상세 문서 이력 `DOC_CREATED`, `DOC_UPDATED`, `DOC_DELETED`(20261202_002)), USER에서는 NULL |
 | writer_id             | varchar   | 작성자 ID                                   |
 | writer_name           | varchar   | 작성자 이름                                 |
 | deleted_yn            | char      | 삭제 여부 (`Y`/`N`)                         |
@@ -451,7 +451,8 @@
 - 댓글/답글을 범용적으로 보관하는 공통 테이블
 - 도메인별 댓글이 서로 다른 API에 묶이지 않도록 `owner_type + owner_id` 기준으로 조회
 - DB를 통해 공통 댓글 API의 목록/등록/수정/삭제를 영속화한다
-- 현재 PostgreSQL MCP에서 확인한 `chk_tb_common_comment_event_type`은 기존 SYSTEM 이벤트 12종과 USER의 NULL `event_type` 조건을 허용한다. 최종확인 migration `20261102_003`은 SYSTEM 이벤트 `FINAL_CONFIRMATION_CONFIRMED`를 추가한다. 결재 처리 및 임시저장/취소/참조확인/최종확인 메시지는 `owner_type='APPROVAL'`, `comment_type='SYSTEM'`으로 같은 타임라인에 표시하며 서비스/API에서 수정·삭제·답글·좋아요를 차단한다.
+- 현재 PostgreSQL MCP에서 확인한 `chk_tb_common_comment_event_type`은 SYSTEM 이벤트 13종(결재 12종 + 최종확인 `FINAL_CONFIRMATION_CONFIRMED`, migration `20261102_003`)과 USER의 NULL `event_type` 조건을 허용한다. 결재 처리 및 임시저장/취소/참조확인/최종확인 메시지는 `owner_type='APPROVAL'`, `comment_type='SYSTEM'`으로 같은 타임라인에 표시하며 서비스/API에서 수정·삭제·답글·좋아요를 차단한다.
+- 20261202_002는 `chk_tb_common_comment_event_type`의 SYSTEM 허용 값을 실제 DB 13종에서 `DOC_CREATED`/`DOC_UPDATED`/`DOC_DELETED`를 더한 16종으로 확장한다(MCP 확인: 기존 정의는 13종이며 위 12종 서술은 이전 시점 기준). 영업 상세(수주 등 영업 5종) 공통댓글은 `owner_type`에 `SALES_*` 값을 사용하고, 문서 등록/변경/삭제 시스템 댓글은 `comment_type='SYSTEM'`으로 같은 타임라인에 표시한다. 적용 전 스크립트이며 [docs/database/20261202](20261202)를 참고한다.
 - `(tenant_id, comment_id)` unique 키는 댓글 좋아요의 tenant 일치 FK를 지원한다.
 
 ### 2-18. tb_board_type
@@ -1150,7 +1151,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 
 | 테이블 | 주요 컬럼 및 제약 |
 |---|---|
-| `tb_notification` | `notification_id` PK, `tenant_id`, `recipient_user_id`, `event_type`, polymorphic `source_type/source_id`, `title`, `summary`, nullable `read_at`, nullable `archived_at`, `created_at`; `(tenant_id, recipient_user_id, event_type, source_type, source_id)` unique; allowed pairs: `APPROVAL_COMMENT_MENTION`/`APPROVAL_COMMENT`, `DIRECT_MESSAGE_RECEIVED`/`DIRECT_MESSAGE`, `APPROVAL_WORKFLOW`/`APPROVAL_STATUS_EVENT` |
+| `tb_notification` | `notification_id` PK, `tenant_id`, `recipient_user_id`, `event_type`, polymorphic `source_type/source_id`, `title`, `summary`, nullable `read_at`, nullable `archived_at`, `created_at`; `(tenant_id, recipient_user_id, event_type, source_type, source_id)` unique; allowed pairs: `APPROVAL_COMMENT_MENTION`/`APPROVAL_COMMENT`, `DIRECT_MESSAGE_RECEIVED`/`DIRECT_MESSAGE`, `APPROVAL_WORKFLOW`/`APPROVAL_STATUS_EVENT`, `WORKSPACE_COMMENT_MENTION`/`WORKSPACE_COMMENT`, `SALES_COMMENT_MENTION`/`SALES_COMMENT`(20261202_003) |
 | `tb_direct_message_thread` | `thread_id` PK, `tenant_id`, 참여자 2명, nullable `subject`, `created_at`, `updated_at`, nullable `participant_a_hidden_at`/`participant_b_hidden_at`(20261030_009); 두 사용자 ID 오름차순 CHECK 및 `(tenant_id, thread_id)` unique |
 | `tb_direct_message` | `message_id` PK, `tenant_id`, `thread_id`, 발신/수신 사용자, plain-text `content`, `created_at`, nullable 수신자 `read_at`; `(tenant_id, thread_id)` 복합 FK 및 발신/수신자 구분 CHECK |
 
@@ -1480,6 +1481,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 
 ## 변경 이력
 
+- 2026-12-02: 영업 상세 공통댓글을 위해 `tb_common_comment.chk_tb_common_comment_event_type`에 SYSTEM 이벤트 `DOC_CREATED`/`DOC_UPDATED`/`DOC_DELETED`를 추가하는 `20261202_002`, `tb_notification.chk_notification_event_source`에 (`SALES_COMMENT_MENTION`, `SALES_COMMENT`) 조합을 추가하는 `20261202_003`을 정의했다. 읽기 전용 MCP `pg_get_constraintdef`로 기존 정의(13종 이벤트, 4개 알림 조합)를 확인했고 행 데이터는 조회하지 않았다. 실제 DB에는 적용하지 않았다(사용자 반영). [docs/database/20261202](20261202) 및 [backend 사본](../../backend/DATABASE/20261202) 참고.
 - 2026-12-01: 시스템 이력관리 2단계로 업무 변경 이력 `tb_system_change_history` 신규 1개를 추가하는 스크립트(20261201_005)를 작성했다. 적용 전. [backend/DATABASE/20261201](../../backend/DATABASE/20261201) 참고.
 - 2026-12-01: 환경설정 메뉴별 권한 전환으로 `tb_menu.platform_only_at CHAR(1) NOT NULL DEFAULT 'N'`(CHECK Y/N) 추가 및 모듈관리 메뉴 `Y` 표시 `20261201_006`, `tb_system_policy` 제약 `ck_system_policy_builtin` 제거와 소수점 관리 8개·영업관리 3개 `system_policy_at='Y'`(소수점 `platform_only_at='N'`) `20261201_007`을 정의했다. 읽기 전용 MCP로 `tb_menu` 컬럼 부재, `system_policy_at='Y'` 2건, 제약 정의를 확인했고 실제 DB에는 적용하지 않았다. [docs/database/20261201](20261201) 및 [backend 사본](../../backend/DATABASE/20261201) 참고.
 - 2026-12-01: 시스템 보호 규칙으로 `tb_module`/`tb_permission`/`tb_system_policy`에 `platform_only_at CHAR(1) NOT NULL DEFAULT 'N'`(CHECK Y/N) 추가 `20261201_002`, `tb_role` PLATFORM_ADMIN 유일 부분 인덱스 `uq_role_platform_admin` `20261201_003`, 소수점 관리 정책 8개 `platform_only_at='Y'` 표시 `20261201_004`를 정의했다. 읽기 전용 MCP로 컬럼 부재, PLATFORM_ADMIN 1건, 정책 8개 존재를 확인했고 실제 DB에는 적용하지 않았다. [docs/database/20261201](20261201) 및 [backend 사본](../../backend/DATABASE/20261201) 참고.
