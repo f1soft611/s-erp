@@ -1,5 +1,5 @@
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
-import { Box, Chip } from '@mui/material';
+import { Chip } from '@mui/material';
 import { F1GridHighlightText, type F1GridColumn } from '../../../../../shared/components/f1-grid';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 import {
@@ -150,11 +150,10 @@ export function createMaterialColumns(
                     sx={{ ml: 0.5, height: 16, fontSize: 10, flexShrink: 0, '& .MuiChip-label': { px: 0.5 } }} />
                 ) : null}
                 {(imageCounts[Number(context.row.materialId)] ?? context.row.imageCount ?? 0) > 0 ? (
-                  <Box component="span" role="img" title="등록된 이미지가 있습니다."
+                  <Chip role="img" title="등록된 이미지가 있습니다." size="small" color="primary" variant="outlined"
                     aria-label={`이미지 ${imageCounts[Number(context.row.materialId)] ?? context.row.imageCount}장`}
-                    sx={{ ml: 0.5, flexShrink: 0, display: 'inline-flex', alignItems: 'center', color: 'primary.main' }}>
-                    <ImageOutlinedIcon sx={{ fontSize: 16 }} />
-                  </Box>
+                    label={<ImageOutlinedIcon sx={{ fontSize: 12, display: 'block' }} />}
+                    sx={{ ml: 0.5, height: 16, flexShrink: 0, '& .MuiChip-label': { px: 0.5, display: 'flex', alignItems: 'center' } }} />
                 ) : null}
               </>
             ),
