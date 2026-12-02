@@ -152,11 +152,8 @@ export function createMaterialColumns(
                 {(imageCounts[Number(context.row.materialId)] ?? context.row.imageCount ?? 0) > 0 ? (
                   <Box component="span" role="img" title="등록된 이미지가 있습니다."
                     aria-label={`이미지 ${imageCounts[Number(context.row.materialId)] ?? context.row.imageCount}장`}
-                    sx={{
-                      ml: 0.5, height: 16, px: 0.25, flexShrink: 0, display: 'inline-flex', alignItems: 'center',
-                      border: 1, borderColor: 'text.secondary', borderRadius: 0.5, color: 'text.secondary',
-                    }}>
-                    <ImageOutlinedIcon sx={{ fontSize: 12 }} />
+                    sx={{ ml: 0.5, flexShrink: 0, display: 'inline-flex', alignItems: 'center', color: 'primary.main' }}>
+                    <ImageOutlinedIcon sx={{ fontSize: 16 }} />
                   </Box>
                 ) : null}
               </>
