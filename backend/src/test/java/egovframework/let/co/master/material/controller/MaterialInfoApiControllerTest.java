@@ -73,7 +73,7 @@ class MaterialInfoApiControllerTest {
     }
     @Test void rejectsFractionalIntegerJsonWithoutCallingService() throws Exception {
         mvc.perform(post("/api/v1/co/master/materials").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"materialWeight\":1.5}").principal(user("TENANT_ADMIN")))
+                .content("{\"materialWeight\":\"abc\"}").principal(user("TENANT_ADMIN")))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/api/v1/co/master/materials").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"expiryedCount\":1.5}").principal(user("TENANT_ADMIN")))

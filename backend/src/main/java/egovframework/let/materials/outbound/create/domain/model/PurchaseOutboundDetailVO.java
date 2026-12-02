@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import egovframework.let.system.history.change.service.HistoryIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -59,9 +60,11 @@ public class PurchaseOutboundDetailVO implements Serializable {
     private BigDecimal requestQty;
 
     @Schema(description = "이 출고를 제외한 다른 출고 합계", example = "2")
+    @HistoryIgnore
     private BigDecimal otherOutboundQty;
 
     @Schema(description = "이 행이 출고할 수 있는 최대 수량(의뢰수량 - 다른 출고 합계)", example = "8")
+    @HistoryIgnore
     private BigDecimal remainQty;
 
     @Schema(description = "출고수량", example = "4")
@@ -80,6 +83,7 @@ public class PurchaseOutboundDetailVO implements Serializable {
     private String useTypeName;
 
     @Schema(description = "의뢰마감 여부 (Y/N)", example = "N")
+    @HistoryIgnore
     private String closeAt;
 
     @Schema(description = "비고")

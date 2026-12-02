@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+import egovframework.let.system.history.change.service.HistoryIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -52,6 +53,7 @@ public class PurchaseConfirmVO implements Serializable {
     private String useAt;
 
     @Schema(description = "수정자 이름", example = "관리자")
+    @HistoryIgnore
     private String updatedByName;
 
     @Schema(description = "수정 일시", example = "2026-11-17T11:00:00")

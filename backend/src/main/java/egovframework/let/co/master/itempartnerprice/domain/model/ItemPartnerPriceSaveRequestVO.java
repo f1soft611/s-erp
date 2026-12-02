@@ -2,6 +2,7 @@ package egovframework.let.co.master.itempartnerprice.domain.model;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import egovframework.let.system.history.change.service.HistoryIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -40,5 +41,6 @@ public class ItemPartnerPriceSaveRequestVO implements Serializable {
     private String orderType;
 
     @Schema(description = "기본 거래처 지정. true는 거래처가 있는 사용 중 매입 단가에서만 허용, false는 이 거래처가 기본이면 해제, 생략하면 변경 없음")
+    @HistoryIgnore
     private Boolean defaultSupplier;
 }

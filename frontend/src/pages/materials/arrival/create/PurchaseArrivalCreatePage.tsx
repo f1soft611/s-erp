@@ -9,6 +9,7 @@ import {
 } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
+import { COMMON_DIALOG_BODY_PADDING } from '../../../../shared/components/commonDialogLayout';
 import { useNotification } from '../../../../shared/context/notification';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
 import { useInitialLoadTracker } from '../../../../shared/hooks/useInitialLoadTracker';
@@ -482,9 +483,7 @@ export function PurchaseArrivalCreatePage({
             minWidth: 0,
             overflowX: 'hidden',
             overflowY: 'auto',
-            px: embedded ? 0 : 2,
-            pt: embedded ? 0 : 2,
-            pb: embedded ? 0 : 2,
+            ...(embedded ? COMMON_DIALOG_BODY_PADDING : { px: 2, pt: 2, pb: 2 }),
           }}
         >
           <PageMessageSlot>

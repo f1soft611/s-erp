@@ -43,6 +43,7 @@ import egovframework.let.materials.request.confirm.domain.model.PurchaseRequestO
 import egovframework.let.materials.request.confirm.domain.model.PurchaseUnitPriceVO;
 import egovframework.let.materials.request.confirm.domain.repository.PurchaseRequestConfirmDAO;
 import egovframework.let.materials.common.DecimalPolicyTestSupport;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 class PurchaseRequestConfirmServiceImplTest {
 
@@ -59,12 +60,16 @@ class PurchaseRequestConfirmServiceImplTest {
     @Mock
     private ItemPriceLookupService priceLookupService;
 
+    @Mock
+    private SystemChangeHistoryService changeHistory;
+
     private PurchaseRequestConfirmServiceImpl service;
 
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new PurchaseRequestConfirmServiceImpl(dao, idSequenceService, priceLookupService, DecimalPolicyTestSupport.policyService());
+        service = new PurchaseRequestConfirmServiceImpl(dao, idSequenceService, priceLookupService,
+                DecimalPolicyTestSupport.policyService(), changeHistory);
         // 요청 5의 행 51·52(52는 이번에 고르지 않을 수 있음), 요청 6의 행 61
         when(dao.selectDetailLocksForUpdate(anyMap())).thenReturn(Arrays.asList(lock(51L, 5L, null), lock(61L, 6L, null)));
         when(dao.selectDetailLocks(anyMap())).thenReturn(Arrays.asList(lock(51L, 5L, null), lock(61L, 6L, null)));

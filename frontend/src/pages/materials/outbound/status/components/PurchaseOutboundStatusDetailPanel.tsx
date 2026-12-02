@@ -1,3 +1,4 @@
+import HistoryIcon from '@mui/icons-material/History';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import {
   Alert,
@@ -18,6 +19,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useState, type ReactNode } from 'react';
+import { ChangeHistoryDialog } from '../../../../../shared/components/change-history/ChangeHistoryDialog';
 import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetailPanel';
 import { PageAreaOverlay } from '../../../../../shared/components/view-mode/PageAreaOverlay';
 import type { PurchaseOutboundRequestItem } from '../../request/types/purchaseOutboundRequest.types';
@@ -59,7 +61,17 @@ function InfoItem({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function ActionsMenu({ canEdit, onView, onEdit }: { canEdit: boolean; onView: () => void; onEdit: () => void }) {
+function ActionsMenu({
+  canEdit,
+  onView,
+  onEdit,
+  onHistory,
+}: {
+  canEdit: boolean;
+  onView: () => void;
+  onEdit: () => void;
+  onHistory: () => void;
+}) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   return (
     <>
@@ -85,6 +97,14 @@ function ActionsMenu({ canEdit, onView, onEdit }: { canEdit: boolean; onView: ()
             수정
           </MenuItem>
         ) : null}
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            onHistory();
+          }}
+        >
+          이력보기
+        </MenuItem>
       </Menu>
     </>
   );
@@ -106,6 +126,8 @@ export function PurchaseOutboundStatusDetailPanel({
   onEditRequest,
   onOpenOutbound,
 }: Props) {
+  const [requestHistoryOpen, setRequestHistoryOpen] = useState(false);
+  const [outboundHistoryTarget, setOutboundHistoryTarget] = useState<PurchaseOutboundHistoryRow | null>(null);
   return (
     <PageAreaOverlay onClose={onClose}>
       <PostDetailPanel
@@ -130,7 +152,12 @@ export function PurchaseOutboundStatusDetailPanel({
                   label={purchaseOutboundStatusLabel(canceled ? 'CANCELED' : 'ACTIVE')}
                 />
                 <Divider orientation="vertical" flexItem />
-                <ActionsMenu canEdit={canEditRequest && !canceled} onView={onViewRequest} onEdit={onEditRequest} />
+                <ActionsMenu
+                  canEdit={canEditRequest && !canceled}
+                  onView={onViewRequest}
+                  onEdit={onEditRequest}
+                  onHistory={() => setRequestHistoryOpen(true)}
+                />
               </Stack>
             </Stack>
             <Box
@@ -200,6 +227,7 @@ export function PurchaseOutboundStatusDetailPanel({
                       <TableCell align="right">출고량</TableCell>
                       <TableCell align="center">출고창고</TableCell>
                       <TableCell align="center">상태</TableCell>
+                      <TableCell align="center">이력</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -230,6 +258,15 @@ export function PurchaseOutboundStatusDetailPanel({
                         <TableCell align="right">{formatQty(row.outboundQty)}</TableCell>
                         <TableCell align="center">{row.warehouseName ?? '-'}</TableCell>
                         <TableCell align="center">{purchaseOutboundStatusLabel(row.status)}</TableCell>
+                        <TableCell align="center">
+                          <IconButton
+                            size="small"
+                            aria-label={`${row.outboundNo} 변경 이력`}
+                            onClick={() => setOutboundHistoryTarget(row)}
+                          >
+                            <HistoryIcon fontSize="small" />
+                          </IconButton>
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -239,6 +276,24 @@ export function PurchaseOutboundStatusDetailPanel({
           </Stack>
         ) : null}
       </PostDetailPanel>
+      {item ? (
+        <ChangeHistoryDialog
+          open={requestHistoryOpen}
+          onClose={() => setRequestHistoryOpen(false)}
+          docType="PURCHASE_OUTBOUND_REQUEST"
+          docId={item.purchaseOutboundRequestId}
+          description={`의뢰번호: ${item.requestNo}`}
+        />
+      ) : null}
+      {outboundHistoryTarget ? (
+        <ChangeHistoryDialog
+          open
+          onClose={() => setOutboundHistoryTarget(null)}
+          docType="PURCHASE_OUTBOUND"
+          docId={outboundHistoryTarget.purchaseOutboundId}
+          description={`출고번호: ${outboundHistoryTarget.outboundNo}`}
+        />
+      ) : null}
     </PageAreaOverlay>
   );
 }

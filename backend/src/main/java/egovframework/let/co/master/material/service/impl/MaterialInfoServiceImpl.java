@@ -1,11 +1,17 @@
 package egovframework.let.co.master.material.service.impl;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
 import org.egovframe.rte.fdl.idgnr.EgovIdGnrService;
@@ -25,21 +31,29 @@ import egovframework.let.co.master.material.domain.repository.MaterialInfoDAO;
 import egovframework.let.co.master.material.service.MaterialInfoService;
 import egovframework.let.co.master.classification.service.ClassificationSelectionValidator;
 import egovframework.com.cmm.DecimalPolicy;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 
 @Service("materialInfoService")
 public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements MaterialInfoService {
     private static final Set<String> EXPIRY_STATUSES = Collections.unmodifiableSet(
             new HashSet<>(Arrays.asList("NONE", "DAY", "MONTH", "YEAR")));
+    /** 상위·하위 관계를 맺을 수 있는 품목계정: 반제품, 제품, 상품. */
+    private static final Set<String> HIERARCHY_TYPES = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList("SEMI", "PRODUCT", "GOODS")));
     private final MaterialInfoDAO dao;
     private final EgovIdGnrService generator;
     private final ClassificationSelectionValidator classifications;
     private final SystemPolicyService systemPolicyService;
+    private final SystemChangeHistoryService changeHistory;
 
     public MaterialInfoServiceImpl(MaterialInfoDAO dao,
             @Qualifier("materialCodeIdGnrService") EgovIdGnrService generator,
-            ClassificationSelectionValidator classifications, SystemPolicyService systemPolicyService) {
+            ClassificationSelectionValidator classifications, SystemPolicyService systemPolicyService,
+            SystemChangeHistoryService changeHistory) {
         this.systemPolicyService = systemPolicyService;
+        this.changeHistory = changeHistory;
         this.dao = dao;
         this.generator = generator;
         this.classifications = classifications;
@@ -68,13 +82,60 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
             if (StringUtils.hasText(c.getExpiryedStatus())) {
                 p.put("expiryedStatus", expiryStatus(c.getExpiryedStatus()));
             }
+            if (StringUtils.hasText(c.getUseAt())) {
+                p.put("useAt", useAt(c.getUseAt(), null));
+            }
         }
-        return dao.selectMaterialList(p);
+        List<MaterialInfoVO> rows = dao.selectMaterialList(p);
+        return c != null && c.isIncludeAncestors() ? withAncestors(tenantId, rows) : rows;
+    }
+
+    /** 조건에 맞는 품목의 상위 품목 중 결과에 없는 것을 contextOnly로 표시해 함께 돌려준다(코드 순). */
+    private List<MaterialInfoVO> withAncestors(Long tenantId, List<MaterialInfoVO> rows) throws Exception {
+        if (rows == null || rows.isEmpty()) return rows;
+        Set<Long> present = new HashSet<>();
+        for (MaterialInfoVO row : rows) present.add(row.getMaterialId());
+        Set<Long> missingParents = new LinkedHashSet<>();
+        for (MaterialInfoVO row : rows) {
+            Long parentId = row.getParentMaterialId();
+            if (parentId != null && !present.contains(parentId)) missingParents.add(parentId);
+        }
+        if (missingParents.isEmpty()) return rows;
+        Map<String, Object> params = tenantParams(tenantId);
+        params.put("materialIds", new ArrayList<>(missingParents));
+        List<MaterialInfoVO> parents = dao.selectMaterialsByIds(params);
+        if (parents == null || parents.isEmpty()) return rows;
+        List<MaterialInfoVO> merged = new ArrayList<>(rows);
+        for (MaterialInfoVO parent : parents) {
+            parent.setContextOnly(true);
+            merged.add(parent);
+        }
+        Collections.sort(merged, new Comparator<MaterialInfoVO>() {
+            @Override
+            public int compare(MaterialInfoVO left, MaterialInfoVO right) {
+                int byCode = nullSafe(left.getMaterialCode()).compareTo(nullSafe(right.getMaterialCode()));
+                if (byCode != 0) return byCode;
+                long leftId = left.getMaterialId() == null ? 0L : left.getMaterialId();
+                long rightId = right.getMaterialId() == null ? 0L : right.getMaterialId();
+                return leftId < rightId ? -1 : (leftId == rightId ? 0 : 1);
+            }
+        });
+        return merged;
+    }
+
+    private static String nullSafe(String value) {
+        return value == null ? "" : value;
     }
 
     @Override
     public List<MaterialInfoOptionVO> listOptions(Long tenantId) throws Exception {
-        return dao.selectMaterialOptions(tenantParams(tenantId));
+        Map<String, Object> params = tenantParams(tenantId);
+        List<MaterialInfoOptionVO> options = new ArrayList<>();
+        List<MaterialInfoOptionVO> codes = dao.selectMaterialOptions(params);
+        if (codes != null) options.addAll(codes);
+        List<MaterialInfoOptionVO> warehouses = dao.selectWarehouseOptions(params);
+        if (warehouses != null) options.addAll(warehouses);
+        return options;
     }
 
     private void putSearch(Map<String, Object> params, String field, String value) {
@@ -87,6 +148,12 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
         Map<String, Object> params = saveParams(tenantId, actor, payload);
         classifications.item(tenantId, payload.getItemClsId(), null);
         params.put("itemClsId", payload.getItemClsId());
+        params.put("useAt", useAt(payload.getUseAt(), "Y"));
+        validateCustomer(tenantId, (String) params.get("customerCode"), null);
+        params.put("parentMaterialId", payload.getParentMaterialId());
+        if (payload.getParentMaterialId() != null) {
+            validateNewParent(tenantId, payload.getParentMaterialId(), (String) params.get("materialTypeCode"));
+        }
         params.put("materialCode", resolveCode(tenantId));
         Long id;
         try {
@@ -95,7 +162,9 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
             throw duplicateCode();
         }
         if (id == null) throw new IllegalStateException("품목 등록 결과를 확인할 수 없습니다.");
-        return findById(tenantId, id);
+        MaterialInfoVO created = findById(tenantId, id);
+        changeHistory.recordCreate(ChangeDoc.MATERIAL, tenantId, historyUser(tenantId, actor), id, created.getMaterialCode(), created);
+        return created;
     }
 
     @Override
@@ -108,12 +177,94 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
         classifications.item(tenantId, itemClsId, existing.getItemClsId());
         params.put("itemClsId", itemClsId);
         params.put("materialId", id);
+        params.put("useAt", validateHierarchyUpdate(tenantId, id, existing, payload,
+                (String) params.get("materialTypeCode")));
+        validateCustomer(tenantId, (String) params.get("customerCode"), existing.getCustomerCode());
         try {
             if (dao.updateMaterial(params) == 0) throw notFound();
         } catch (DuplicateKeyException ex) {
             throw duplicateCode();
         }
-        return findById(tenantId, id);
+        MaterialInfoVO updated = findById(tenantId, id);
+        changeHistory.recordUpdate(ChangeDoc.MATERIAL, tenantId, historyUser(tenantId, actor), id, updated.getMaterialCode(), existing, updated);
+        return updated;
+    }
+
+    /** 제조사 코드가 비어 있지 않고 기존 값과 달라졌으면 같은 테넌트의 거래처여야 한다. */
+    private void validateCustomer(Long tenantId, String customerCode, String currentCode) throws Exception {
+        if (!StringUtils.hasText(customerCode)) return;
+        if (currentCode != null && customerCode.equals(currentCode.trim())) return;
+        Map<String, Object> params = tenantParams(tenantId);
+        params.put("customerCode", customerCode);
+        if (dao.selectCustomerNameByCode(params) == null) {
+            throw new IllegalArgumentException("제조사(거래처)를 찾을 수 없습니다.");
+        }
+    }
+
+    /** 사용 여부 값을 검증한다. 비어 있으면 defaultValue(없으면 null)를 돌려준다. */
+    private String useAt(String raw, String defaultValue) {
+        if (!StringUtils.hasText(raw)) return defaultValue;
+        String value = raw.trim();
+        if (!"Y".equals(value) && !"N".equals(value)) throw new IllegalArgumentException("사용 여부는 Y 또는 N이어야 합니다.");
+        return value;
+    }
+
+    private static boolean isHierarchyType(String materialTypeCode) {
+        return materialTypeCode != null && HIERARCHY_TYPES.contains(materialTypeCode.trim());
+    }
+
+    private static boolean isUsed(MaterialInfoVO material) {
+        return material.getUseAt() == null || "Y".equals(material.getUseAt());
+    }
+
+    private MaterialInfoVO findOrNull(Long tenantId, Long id) throws Exception {
+        Map<String, Object> params = tenantParams(tenantId);
+        params.put("materialId", id);
+        return dao.selectMaterialById(params);
+    }
+
+    private void validateNewParent(Long tenantId, Long parentId, String childType) throws Exception {
+        if (parentId <= 0) throw new IllegalArgumentException("올바른 상위 품목 ID가 필요합니다.");
+        MaterialInfoVO parent = findOrNull(tenantId, parentId);
+        if (parent == null) throw new IllegalArgumentException("상위 품목을 찾을 수 없습니다.");
+        if (parent.getParentMaterialId() != null) {
+            throw new IllegalArgumentException("하위 품목 아래에는 하위 품목을 둘 수 없습니다.");
+        }
+        if (!isHierarchyType(parent.getMaterialTypeCode()) || !isHierarchyType(childType)) {
+            throw new IllegalArgumentException("상위·하위 품목은 반제품·제품·상품만 가능합니다.");
+        }
+        if (!isUsed(parent)) throw new IllegalArgumentException("미사용 상위 품목 아래에는 하위 품목을 등록할 수 없습니다.");
+    }
+
+    /** 수정 시 상위·하위 규칙을 검사하고 저장할 사용 여부를 돌려준다. */
+    private String validateHierarchyUpdate(Long tenantId, Long id, MaterialInfoVO existing,
+            MaterialInfoSaveRequestVO payload, String materialTypeCode) throws Exception {
+        if (payload.isParentMaterialIdProvided()
+                && !Objects.equals(payload.getParentMaterialId(), existing.getParentMaterialId())) {
+            throw new IllegalArgumentException("상위 품목은 변경할 수 없습니다.");
+        }
+        boolean hasParent = existing.getParentMaterialId() != null;
+        boolean hasChildren = existing.getChildCount() != null && existing.getChildCount() > 0;
+        if ((hasParent || hasChildren) && !isHierarchyType(materialTypeCode)) {
+            throw new IllegalArgumentException("상위·하위 관계가 있는 품목의 계정은 반제품·제품·상품만 선택할 수 있습니다.");
+        }
+        boolean wasUsed = isUsed(existing);
+        String useAt = useAt(payload.getUseAt(), wasUsed ? "Y" : "N");
+        if ("N".equals(useAt) && wasUsed) {
+            Map<String, Object> params = tenantParams(tenantId);
+            params.put("materialId", id);
+            Long activeChildren = dao.selectActiveChildCount(params);
+            if (activeChildren != null && activeChildren > 0) {
+                throw new IllegalArgumentException("사용 중인 하위 품목이 있는 상위 품목은 미사용으로 바꿀 수 없습니다.");
+            }
+        }
+        if ("Y".equals(useAt) && !wasUsed && hasParent) {
+            MaterialInfoVO parent = findOrNull(tenantId, existing.getParentMaterialId());
+            if (parent != null && !isUsed(parent)) {
+                throw new IllegalArgumentException("미사용 상위 품목의 하위 품목은 사용으로 바꿀 수 없습니다.");
+            }
+        }
+        return useAt;
     }
 
     private MaterialInfoVO findById(Long tenantId, Long id) throws Exception {
@@ -168,27 +319,53 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
         params.put(field, value);
     }
 
+    private void requireNonNegative(BigDecimal value, String label) {
+        if (value != null && value.signum() < 0) throw new IllegalArgumentException(label + "은 0 이상이어야 합니다.");
+    }
+
+    /** PKG수량 = PKG중량 ÷ 단위중량. 둘 중 한쪽이 다른 쪽의 정책 반올림값이면 일관된 값으로 본다. */
+    private void validatePackaging(DecimalPolicy decimalPolicy, BigDecimal unitWeight, BigDecimal pkgWeight,
+            BigDecimal pkgQty) {
+        if (pkgWeight == null && pkgQty == null) return;
+        if (pkgWeight == null || pkgQty == null) {
+            throw new IllegalArgumentException("PKG중량과 PKG수량은 함께 입력해 주세요.");
+        }
+        if (unitWeight == null || unitWeight.signum() <= 0) {
+            throw new IllegalArgumentException("PKG중량·PKG수량은 단위중량을 먼저 입력해야 합니다.");
+        }
+        BigDecimal qtyFromWeight = decimalPolicy.amount("pkgQty", pkgWeight.divide(unitWeight, 12, RoundingMode.HALF_UP), "PKG수량");
+        BigDecimal weightFromQty = decimalPolicy.amount("pkgWeight", pkgQty.multiply(unitWeight), "PKG중량");
+        if (qtyFromWeight.compareTo(pkgQty) != 0 && weightFromQty.compareTo(pkgWeight) != 0) {
+            throw new IllegalArgumentException("PKG중량·PKG수량이 단위중량과 맞지 않습니다.");
+        }
+    }
+
+    /** 변경 이력의 변경자는 로그인 코드다(이력관리 화면이 로그인 코드로 이름을 찾는다). 찾지 못하면 actor 를 그대로 쓴다. */
+    private String historyUser(Long tenantId, String actor) {
+        try {
+            Map<String, Object> params = new HashMap<String, Object>();
+            params.put("tenantId", tenantId);
+            params.put("userId", Long.valueOf(actor));
+            String loginCode = dao.selectLoginCodeByUserId(params);
+            return StringUtils.hasText(loginCode) ? loginCode : actor;
+        } catch (Exception ex) {
+            return actor;
+        }
+    }
+
     private Map<String, Object> saveParams(Long tenantId, String actor, MaterialInfoSaveRequestVO p) throws Exception {
         Map<String, Object> params = tenantParams(tenantId);
         if (p == null) throw new IllegalArgumentException("품목 저장 요청이 비어 있습니다.");
         putText(params, "materialName", "품목명", p.getMaterialName(), 200, true);
-        putText(params, "materialEngName", "품목영문명", p.getMaterialEngName(), 200, false);
-        putText(params, "materialModelName", "품목모델명", p.getMaterialModelName(), 200, false);
         putText(params, "materialSpec", "품목규격", p.getMaterialSpec(), 100, false);
         putText(params, "materialSpec2", "품목규격2", p.getMaterialSpec2(), 100, false);
         putText(params, "unit", "단위", p.getUnit(), 6, false);
         putText(params, "materialTypeCode", "품목계정코드", p.getMaterialTypeCode(), 14, true);
         putText(params, "customerCode", "제조사 코드", p.getCustomerCode(), 10, false);
-        putText(params, "accountingCode", "회계코드", p.getAccountingCode(), 7, false);
         putText(params, "warehouseCode", "창고코드", p.getWarehouseCode(), 10, false);
-        putText(params, "drawing", "도면번호", p.getDrawing(), 10, false);
         putText(params, "etc", "비고", p.getEtc(), 100, false);
-        putText(params, "partNo", "Part No", p.getPartNo(), 30, false);
-        putText(params, "manufactory", "제조", p.getManufactory(), 100, false);
         putText(params, "matCataType", "품목분류", p.getMatCataType(), 10, false);
         putText(params, "location", "위치정보", p.getLocation(), 1000, false);
-        putText(params, "itemType", "품목계정", p.getItemType(), 10, false);
-        putText(params, "searchItemName", "통합검색명칭", p.getSearchItemName(), 200, false);
         putText(params, "materialQuality", "품목재질", p.getMaterialQuality(), 6, false);
         putText(params, "itemBarcode", "품목바코드", p.getItemBarcode(), 20, false);
         putText(params, "materialNo", "품목번호", p.getMaterialNo(), 20, false);
@@ -202,14 +379,18 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
         if (p.getSafeInvoice() != null && !Double.isFinite(p.getSafeInvoice())) {
             throw new IllegalArgumentException("안전재고는 유한한 숫자여야 합니다.");
         }
-        if (p.getMaterialWeight() != null && (p.getMaterialWeight() < -9007199254740991L
-                || p.getMaterialWeight() > 9007199254740991L)) {
-            throw new IllegalArgumentException("중량은 안전한 정수 범위여야 합니다.");
-        }
+        requireNonNegative(p.getMaterialWeight(), "단위중량");
+        requireNonNegative(p.getPkgWeight(), "PKG중량");
+        requireNonNegative(p.getPkgQty(), "PKG수량");
         Double safeInvoice = p.getSafeInvoice() == null ? null : Double.valueOf(decimalPolicy
                 .input("safeInvoice", new java.math.BigDecimal(p.getSafeInvoice().toString()), "안전재고").doubleValue());
-        Long materialWeight = p.getMaterialWeight() == null ? null : Long.valueOf(decimalPolicy
-                .input("materialWeight", java.math.BigDecimal.valueOf(p.getMaterialWeight().longValue()), "중량").longValueExact());
+        BigDecimal materialWeight = p.getMaterialWeight() == null ? null
+                : decimalPolicy.input("materialWeight", p.getMaterialWeight(), "단위중량");
+        BigDecimal pkgWeight = p.getPkgWeight() == null ? null
+                : decimalPolicy.input("pkgWeight", p.getPkgWeight(), "PKG중량");
+        BigDecimal pkgQty = p.getPkgQty() == null ? null
+                : decimalPolicy.input("pkgQty", p.getPkgQty(), "PKG수량");
+        validatePackaging(decimalPolicy, materialWeight, pkgWeight, pkgQty);
         String expiryStatusValue = expiryStatus(p.getExpiryedStatus());
         Integer expiryCount = p.getExpiryedCount();
         if ("NONE".equals(expiryStatusValue) && expiryCount != null) {
@@ -220,6 +401,8 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
             throw new IllegalArgumentException("소비기한 숫자는 양의 정수여야 합니다.");
         }
         params.put("materialWeight", materialWeight);
+        params.put("pkgWeight", pkgWeight);
+        params.put("pkgQty", pkgQty);
         params.put("safeInvoice", safeInvoice);
         params.put("expiryedStatus", expiryStatusValue);
         if (expiryCount != null) {

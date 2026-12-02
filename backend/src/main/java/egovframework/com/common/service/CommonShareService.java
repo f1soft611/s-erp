@@ -9,6 +9,7 @@ public interface CommonShareService {
 
     /** 허용하는 문서 종류. 문서를 추가할 때 여기에 상수를 더한다. */
     String DOC_TYPE_SALES_STATEMENT = "SALES_STATEMENT";
+    String DOC_TYPE_PURCHASE_ORDER = "PURCHASE_ORDER";
 
     class CreatedShare {
         private final Long shareId;

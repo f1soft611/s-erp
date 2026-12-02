@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import egovframework.let.system.history.change.service.HistoryIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -77,6 +78,7 @@ public class PurchaseOrderVO implements Serializable {
     @Schema(description = "상세 행 목록")
     private List<PurchaseOrderDetailVO> details;
 
+    @HistoryIgnore
     @Schema(description = "발주 잔량을 초과한 행 번호 목록(경고용)")
     private List<Integer> overOrderedLineNos;
 }

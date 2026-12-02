@@ -31,6 +31,8 @@ import egovframework.let.materials.outbound.create.domain.repository.PurchaseOut
 import egovframework.let.materials.outbound.create.service.PurchaseOutboundService;
 import egovframework.com.cmm.DecimalColumnContract;
 import egovframework.com.cmm.DecimalPolicy;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 
 /**
@@ -52,12 +54,14 @@ public class PurchaseOutboundServiceImpl extends EgovAbstractServiceImpl impleme
     private final PurchaseOutboundDAO outboundDAO;
     private final IdSequenceService idSequenceService;
     private final SystemPolicyService systemPolicyService;
+    private final SystemChangeHistoryService changeHistory;
 
     public PurchaseOutboundServiceImpl(PurchaseOutboundDAO outboundDAO, IdSequenceService idSequenceService,
-            SystemPolicyService systemPolicyService) {
+            SystemPolicyService systemPolicyService, SystemChangeHistoryService changeHistory) {
         this.outboundDAO = outboundDAO;
         this.idSequenceService = idSequenceService;
         this.systemPolicyService = systemPolicyService;
+        this.changeHistory = changeHistory;
     }
 
     @Override
@@ -89,9 +93,10 @@ public class PurchaseOutboundServiceImpl extends EgovAbstractServiceImpl impleme
                 lockAndLoadRequestRows(tenantId, requestDetailIds(details), null);
         validateAgainstRequests(details, requestRows, payload.getOutboundDt());
 
+        String outboundNo = generateOutboundNo(tenantId, payload.getOutboundDt());
         Map<String, Object> header = new HashMap<String, Object>();
         header.put("tenantId", tenantId);
-        header.put("outboundNo", generateOutboundNo(tenantId, payload.getOutboundDt()));
+        header.put("outboundNo", outboundNo);
         header.put("outboundDt", payload.getOutboundDt());
         header.put("outbounderId", outbounderId);
         header.put("remark", normalize(payload.getRemark()));
@@ -104,7 +109,10 @@ public class PurchaseOutboundServiceImpl extends EgovAbstractServiceImpl impleme
         for (PreparedDetail detail : details) {
             insertDetail(tenantId, outboundId, lineNo++, detail, userId);
         }
-        return getOutbound(tenantId, outboundId);
+        PurchaseOutboundVO saved = getOutbound(tenantId, outboundId);
+        // 업무 변경 이력(실패해도 예외를 던지지 않음). 쓰기가 모두 끝난 뒤 마지막에 기록한다.
+        changeHistory.recordCreate(ChangeDoc.PURCHASE_OUTBOUND, tenantId, userId, outboundId, outboundNo, saved);
+        return saved;
     }
 
     @Override
@@ -159,6 +167,9 @@ public class PurchaseOutboundServiceImpl extends EgovAbstractServiceImpl impleme
         }
         validateAgainstRequests(details, requestRows, payload.getOutboundDt());
 
+        // 변경 이력의 수정 전 스냅샷(헤더+상세). 쓰기 전에 읽어 둔다.
+        PurchaseOutboundVO before = getOutbound(tenantId, purchaseOutboundId);
+
         Map<String, Object> header = outboundParams(tenantId, purchaseOutboundId);
         header.put("outboundDt", payload.getOutboundDt());
         header.put("remark", normalize(payload.getRemark()));
@@ -204,7 +215,11 @@ public class PurchaseOutboundServiceImpl extends EgovAbstractServiceImpl impleme
                 throw concurrentChange();
             }
         }
-        return getOutbound(tenantId, purchaseOutboundId);
+        PurchaseOutboundVO updated = getOutbound(tenantId, purchaseOutboundId);
+        // 업무 변경 이력(실패해도 예외를 던지지 않음). 같은 내용이면 서비스가 기록하지 않는다.
+        changeHistory.recordUpdate(ChangeDoc.PURCHASE_OUTBOUND, tenantId, userId, purchaseOutboundId,
+                updated.getOutboundNo(), before, updated);
+        return updated;
     }
 
     @Override
@@ -217,11 +232,16 @@ public class PurchaseOutboundServiceImpl extends EgovAbstractServiceImpl impleme
             requestIds.add(existing.getPurchaseOutboundRequestDetailId());
         }
         assertEditable(existingList, lockAndLoadRequestRows(tenantId, requestIds, purchaseOutboundId));
+        // 취소는 삭제가 아니라 사용여부 변경이므로 변경 이력은 수정(전/후 스냅샷)으로 기록한다.
+        PurchaseOutboundVO before = getOutbound(tenantId, purchaseOutboundId);
         Map<String, Object> params = outboundParams(tenantId, purchaseOutboundId);
         params.put("updatedBy", userId);
         if (outboundDAO.cancelOutboundHeader(params) != 1) {
             throw notFound();
         }
+        PurchaseOutboundVO canceled = getOutbound(tenantId, purchaseOutboundId);
+        changeHistory.recordUpdate(ChangeDoc.PURCHASE_OUTBOUND, tenantId, userId, purchaseOutboundId,
+                canceled.getOutboundNo(), before, canceled);
     }
 
     /**

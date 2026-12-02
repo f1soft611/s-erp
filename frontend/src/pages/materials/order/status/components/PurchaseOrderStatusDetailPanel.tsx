@@ -17,6 +17,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useState, type ReactNode } from 'react';
+import { ChangeHistoryDialog } from '../../../../../shared/components/change-history/ChangeHistoryDialog';
 import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetailPanel';
 import { PageAreaOverlay } from '../../../../../shared/components/view-mode/PageAreaOverlay';
 import type { PurchaseOrderItem } from '../../create/types/purchaseOrder.types';
@@ -55,13 +56,14 @@ function InfoItem({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function ActionsMenu({ canEdit, onView, onEdit, onReceiptClose, canPrint, onPrint }: {
+function ActionsMenu({ canEdit, onView, onEdit, onReceiptClose, canPrint, onPrint, onHistory }: {
   canEdit: boolean;
   onView: () => void;
   onEdit: () => void;
   onReceiptClose: () => void;
   canPrint: boolean;
   onPrint: () => void;
+  onHistory: () => void;
 }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   return (
@@ -74,6 +76,7 @@ function ActionsMenu({ canEdit, onView, onEdit, onReceiptClose, canPrint, onPrin
         {canEdit ? <MenuItem onClick={() => { setAnchor(null); onEdit(); }}>수정</MenuItem> : null}
         {canEdit ? <MenuItem onClick={() => { setAnchor(null); onReceiptClose(); }}>입고대기마감</MenuItem> : null}
         {canPrint ? <MenuItem onClick={() => { setAnchor(null); onPrint(); }}>출력</MenuItem> : null}
+        <MenuItem onClick={() => { setAnchor(null); onHistory(); }}>이력보기</MenuItem>
       </Menu>
     </>
   );
@@ -82,6 +85,7 @@ function ActionsMenu({ canEdit, onView, onEdit, onReceiptClose, canPrint, onPrin
 export function PurchaseOrderStatusDetailPanel({
   item, loading, error, canEdit, onClose, onView, onEdit, onReceiptClose, canPrint, onPrint,
 }: Props) {
+  const [historyOpen, setHistoryOpen] = useState(false);
   const status = item?.useAt === 'N' ? 'CANCELED' : 'ACTIVE';
   const details = item?.details ?? [];
   return (
@@ -114,6 +118,7 @@ export function PurchaseOrderStatusDetailPanel({
                   onReceiptClose={onReceiptClose}
                   canPrint={canPrint}
                   onPrint={onPrint}
+                  onHistory={() => setHistoryOpen(true)}
                 />
               </Stack>
             </Stack>
@@ -173,6 +178,15 @@ export function PurchaseOrderStatusDetailPanel({
           </Stack>
         ) : null}
       </PostDetailPanel>
+      {item ? (
+        <ChangeHistoryDialog
+          open={historyOpen}
+          onClose={() => setHistoryOpen(false)}
+          docType="PURCHASE_ORDER"
+          docId={item.purchaseOrderId}
+          description={`발주번호: ${item.orderNo}`}
+        />
+      ) : null}
     </PageAreaOverlay>
   );
 }

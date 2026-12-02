@@ -39,6 +39,8 @@ import egovframework.let.materials.request.create.domain.model.PurchaseRequestRe
 import egovframework.let.materials.request.create.domain.repository.PurchaseRequestDAO;
 import egovframework.com.cmm.DecimalColumnContract;
 import egovframework.com.cmm.DecimalPolicy;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 
 /**
@@ -67,10 +69,12 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
     private final PurchaseRequestDAO requestDAO;
     private final IdSequenceService idSequenceService;
     private final SystemPolicyService systemPolicyService;
+    private final SystemChangeHistoryService changeHistory;
 
     public PurchaseReceiptServiceImpl(PurchaseReceiptDAO receiptDAO, PurchaseArrivalDAO arrivalDAO,
             PurchaseOrderDAO orderDAO, PurchaseRequestConfirmDAO confirmDAO, PurchaseRequestDAO requestDAO,
-            IdSequenceService idSequenceService, SystemPolicyService systemPolicyService) {
+            IdSequenceService idSequenceService, SystemPolicyService systemPolicyService,
+            SystemChangeHistoryService changeHistory) {
         this.receiptDAO = receiptDAO;
         this.arrivalDAO = arrivalDAO;
         this.orderDAO = orderDAO;
@@ -78,6 +82,7 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
         this.requestDAO = requestDAO;
         this.idSequenceService = idSequenceService;
         this.systemPolicyService = systemPolicyService;
+        this.changeHistory = changeHistory;
     }
 
     @Override
@@ -206,7 +211,10 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
                 throw new IllegalStateException("입고 상세 저장에 실패했습니다.");
             }
         }
-        return getReceipt(tenantId, purchaseReceiptId);
+        PurchaseReceiptVO created = getReceipt(tenantId, purchaseReceiptId);
+        changeHistory.recordCreate(ChangeDoc.PURCHASE_RECEIPT, tenantId, userId, purchaseReceiptId,
+                created.getReceiptNo(), created);
+        return created;
     }
 
     @Override
@@ -278,7 +286,10 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
                 throw new IllegalStateException("입고 상세 저장에 실패했습니다.");
             }
         }
-        return getReceipt(tenantId, purchaseReceiptId);
+        PurchaseReceiptVO created = getReceipt(tenantId, purchaseReceiptId);
+        changeHistory.recordCreate(ChangeDoc.PURCHASE_RECEIPT, tenantId, userId, purchaseReceiptId,
+                created.getReceiptNo(), created);
+        return created;
     }
 
     @Override
@@ -359,6 +370,7 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
         }
         Totals totals = sum(decimalPolicy, prepared);
 
+        PurchaseReceiptVO before = getReceipt(tenantId, purchaseReceiptId);
         for (Map.Entry<Long, ArrivalSync> entry : syncs.entrySet()) {
             applyArrival(tenantId, userId, entry.getKey(), entry.getValue(), taxType, vatIncluded);
         }
@@ -409,7 +421,10 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
         if (receiptDAO.updateReceiptHeader(hd) != 1) {
             throw concurrentChange();
         }
-        return getReceipt(tenantId, purchaseReceiptId);
+        PurchaseReceiptVO updated = getReceipt(tenantId, purchaseReceiptId);
+        changeHistory.recordUpdate(ChangeDoc.PURCHASE_RECEIPT, tenantId, userId, purchaseReceiptId,
+                updated.getReceiptNo(), before, updated);
+        return updated;
     }
 
     @Override
@@ -421,6 +436,7 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
         requireNoClosedRow(locked, rows.values());
         lockOrderRows(tenantId, rows.values());
 
+        PurchaseReceiptVO before = getReceipt(tenantId, purchaseReceiptId);
         // 무검사 행은 연결된 가입고 행을 함께 정리한다. 검사 대상 행은 가입고를 그대로 둔다.
         Map<Long, ArrivalSync> syncs = new LinkedHashMap<Long, ArrivalSync>();
         for (PurchaseReceiptDetailVO row : rows.values()) {
@@ -438,7 +454,10 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
         if (receiptDAO.cancelReceiptHeader(cancelParams) != 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 취소된 입고입니다.");
         }
-        return getReceipt(tenantId, purchaseReceiptId);
+        PurchaseReceiptVO canceled = getReceipt(tenantId, purchaseReceiptId);
+        changeHistory.recordUpdate(ChangeDoc.PURCHASE_RECEIPT, tenantId, userId, purchaseReceiptId,
+                canceled.getReceiptNo(), before, canceled);
+        return canceled;
     }
 
     /** 수정·취소 대상 입고를 잠그고 취소 여부를 확인한다. */

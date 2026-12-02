@@ -1,19 +1,26 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
+import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
+import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRight';
+import ViewListOutlinedIcon from '@mui/icons-material/ViewListOutlined';
 import ClearIcon from '@mui/icons-material/Clear';
+import HistoryIcon from '@mui/icons-material/History';
 import SaveIcon from '@mui/icons-material/Save';
 import SearchIcon from '@mui/icons-material/Search';
 import SettingsIcon from '@mui/icons-material/Settings';
-import { Box, IconButton, TextField } from '@mui/material';
+import { Box, IconButton, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
+import { ChangeHistoryDialog } from '../../../../shared/components/change-history/ChangeHistoryDialog';
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import { usePageSessionState } from '../../../../shared/hooks/usePageSessionState';
+import { GridDecimalModuleProvider } from '../../../../shared/components/f1-grid/core/GridDecimalPolicy';
+import { getDecimalColumnContract } from '../../../../shared/services/decimalColumnContract';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
-import type { F1GridRef } from '../../../../shared/components/f1-grid';
+import type { F1GridRef, F1GridRowId, F1TreeRef } from '../../../../shared/components/f1-grid';
 import {
   isPageSearchValues,
   toPageSearchFields,
@@ -22,10 +29,17 @@ import {
 import type { MenuPermission, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
 import { ClassificationSettingsDialog } from '../classification/components/ClassificationSettingsDialog';
 import { ClassificationPickerDialog } from '../classification/components/ClassificationPickerDialog';
+import { CustomerPickerDialog } from '../../../../shared/components/customer-picker';
 import { MaterialGrid } from './components/MaterialGrid';
 import { createMaterialColumns } from './data/materialGridData';
+import { ADD_CHILD_ITEM_LABEL, buildChildMaterialDraft, canAddChildMaterial } from './data/materialHierarchy';
+import { resolvePackagingRules } from './data/materialPackaging';
+import { useMaterialDecimalRule, MATERIAL_DECIMAL_MODULE } from './hooks/useMaterialDecimalRule';
 import { useMaterialManagement } from './hooks/useMaterialManagement';
-import { materialSearchFields, type MaterialFilters, type MaterialRow } from './types/materialManagement.types';
+import {
+  materialSearchFields, materialViewModes,
+  type MaterialFilters, type MaterialRow, type MaterialViewMode,
+} from './types/materialManagement.types';
 
 const MATERIAL_SEARCH_SESSION_KEY = 's-erp:page:material-management';
 const MATERIAL_SEARCH_SESSION_VERSION = 1;
@@ -33,7 +47,11 @@ const MATERIAL_SEARCH_SESSION_VERSION = 1;
 type MaterialSearchSession = {
   keyword: string;
   detailValues: Record<string, PageSearchFieldValue>;
+  /** 보기 방식. 없으면 트리. */
+  viewMode?: MaterialViewMode;
 };
+
+const DEFAULT_MATERIAL_SEARCH_SESSION: MaterialSearchSession = { keyword: '', detailValues: {} };
 
 type PendingMaterialSearch = {
   filters: MaterialFilters;
@@ -43,7 +61,8 @@ type PendingMaterialSearch = {
 function isMaterialSearchSession(value: unknown): value is MaterialSearchSession {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<MaterialSearchSession>;
-  return typeof candidate.keyword === 'string' && isPageSearchValues(candidate.detailValues);
+  return typeof candidate.keyword === 'string' && isPageSearchValues(candidate.detailValues)
+    && (candidate.viewMode === undefined || materialViewModes.includes(candidate.viewMode));
 }
 
 function toMaterialSearchFilters(
@@ -58,6 +77,8 @@ function toMaterialSearchFilters(
       filters[field] = value.trim();
     }
   });
+  // 트리 보기는 조건에 맞는 품목의 상위 품목도 함께 받는다. 목록 보기는 조건에 맞는 품목만 받는다.
+  if ((session.viewMode ?? 'TREE') === 'TREE') filters.includeAncestors = 'true';
   return filters;
 }
 
@@ -83,10 +104,14 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
       },
     );
   const management = useMaterialManagement(
-    searchSession ? toMaterialSearchFilters(searchSession) : {},
+    toMaterialSearchFilters(searchSession ?? DEFAULT_MATERIAL_SEARCH_SESSION),
   );
+  const viewMode: MaterialViewMode = management.appliedFilters.includeAncestors ? 'TREE' : 'LIST';
   useUnsavedChangesBeforeUnload(management.hasChanges);
-  const gridRef = useRef<F1GridRef<MaterialRow>>(null);
+  const treeRef = useRef<F1TreeRef<MaterialRow>>(null);
+  const listRef = useRef<F1GridRef<MaterialRow>>(null);
+  const gridApi = useCallback(() => (viewMode === 'TREE' ? treeRef.current : listRef.current), [viewMode]);
+  const [selectedRowIds, setSelectedRowIds] = useState<F1GridRowId[]>([]);
   const [keyword, setKeyword] = useState(searchSession?.keyword ?? '');
   const [detailValues, setDetailValues] = useState<Record<string, PageSearchFieldValue>>(
     searchSession?.detailValues ?? {},
@@ -96,17 +121,58 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
   const [classificationPicker, setClassificationPicker] = useState<{
     apply: (patch: Partial<MaterialRow>) => void;
   } | null>(null);
+  const [customerPicker, setCustomerPicker] = useState<{
+    apply: (patch: Partial<MaterialRow>) => void;
+  } | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const canCreateClassification = Boolean(selectedMenuPermissions?.create);
   const canUpdateClassification = Boolean(selectedMenuPermissions?.update);
   const canCreate = Boolean(isTenantAdmin && selectedMenuPermissions?.create);
   const canUpdate = Boolean(isTenantAdmin && selectedMenuPermissions?.update);
   const canWrite = canCreate || canUpdate;
+  const decimalRule = useMaterialDecimalRule();
+  const packagingRules = useMemo(
+    () => resolvePackagingRules(getDecimalColumnContract('co.material'), decimalRule),
+    [decimalRule],
+  );
   const columns = useMemo(() => createMaterialColumns(
-    (row) => !management.saving && (String(row.materialId).startsWith('new-material-') ? canCreate : canUpdate),
+    (row) => !management.saving && !row.contextOnly
+      && (String(row.materialId).startsWith('new-material-') ? canCreate : canUpdate),
     management.options, management.rows,
     (_row, apply) => { setClassificationPicker({ apply }); return undefined; },
-  ), [canCreate, canUpdate, management.saving, management.options, management.rows]);
+    viewMode === 'LIST',
+    (_row, apply) => { setCustomerPicker({ apply }); return undefined; },
+    packagingRules,
+  ), [canCreate, canUpdate, management.saving, management.options, management.rows, viewMode, packagingRules]);
   const detailFields = useMemo(() => toPageSearchFields(columns), [columns]);
+  const findMaterial = useCallback(
+    (rowId?: F1GridRowId) => management.rows.find((row) => row.materialId === rowId),
+    [management.rows],
+  );
+  const isAddChildDisabled = useCallback(
+    (rowId?: F1GridRowId) => !canAddChildMaterial(findMaterial(rowId)),
+    [findMaterial],
+  );
+  const addChild = useCallback((rowId?: F1GridRowId) => {
+    const parent = findMaterial(rowId);
+    if (!parent || !canAddChildMaterial(parent)) return;
+    const draft = buildChildMaterialDraft(parent);
+    // 트리는 상위 행 아래로 펼쳐 새 행을 만들고, 목록은 맨 아래에 새 행을 붙인다(상위 품목 ID는 초안에 있다).
+    if (viewMode === 'TREE') treeRef.current?.addChildRow(parent.materialId, draft);
+    else listRef.current?.addRow(draft);
+  }, [findMaterial, viewMode]);
+  const addRoot = useCallback(() => gridApi()?.addRow(), [gridApi]);
+  // 변경 이력은 저장된 품목 하나를 골랐고 저장하지 않은 변경이 없을 때만 볼 수 있다.
+  const historyTarget = selectedRowIds.length === 1 ? findMaterial(selectedRowIds[0]) : undefined;
+  const historyDocId = historyTarget && !String(historyTarget.materialId).startsWith('new-material-')
+    ? Number(historyTarget.materialId) : NaN;
+  const canViewHistory = Number.isFinite(historyDocId);
+  // 그리드는 선택이 같아도 새 배열을 넘기므로, 값이 같으면 상태를 바꾸지 않아 다시 그리기 반복을 막는다.
+  const handleSelectionChange = useCallback((rowIds: F1GridRowId[]) => {
+    setSelectedRowIds((current) => (
+      current.length === rowIds.length && current.every((id, index) => id === rowIds[index]) ? current : rowIds
+    ));
+  }, []);
   const search = (filters: MaterialFilters, session: MaterialSearchSession) => {
     if (management.saving) return;
     if (management.hasChanges) { setPendingSearch({ filters, session }); return; }
@@ -118,11 +184,17 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
     const session = {
       keyword: keyword.trim(),
       detailValues: searchSession?.detailValues ?? {},
+      viewMode,
     };
     search(toMaterialSearchFilters(session), session);
   };
   const searchDetails = (values: Record<string, PageSearchFieldValue>) => {
-    const session = { keyword: keyword.trim(), detailValues: values };
+    const session = { keyword: keyword.trim(), detailValues: values, viewMode };
+    search(toMaterialSearchFilters(session), session);
+  };
+  const changeViewMode = (next: MaterialViewMode) => {
+    if (next === viewMode) return;
+    const session = { keyword: keyword.trim(), detailValues: searchSession?.detailValues ?? {}, viewMode: next };
     search(toMaterialSearchFilters(session), session);
   };
   const actions: PermissionActionGroupDefinition[] = [
@@ -130,14 +202,21 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
       visible: canCreateClassification || canUpdateClassification,
       disabled: management.saving, onClick: () => setClassificationOpen(true) }] },
     { key: 'write', actions: [{ label: '품목 추가', icon: AddIcon, visible: canCreate,
-      disabled: management.loading || management.saving, onClick: () => gridRef.current?.addRow() }] },
+      disabled: management.loading || management.saving, onClick: addRoot }] },
+    { key: 'write', actions: [{ label: ADD_CHILD_ITEM_LABEL, icon: SubdirectoryArrowRightIcon, visible: canCreate,
+      disabled: management.loading || management.saving
+        || selectedRowIds.length !== 1 || isAddChildDisabled(selectedRowIds[0]),
+      onClick: () => addChild(selectedRowIds[0]) }] },
     { key: 'read', actions: [{ label: '조회', icon: SearchIcon, visible: Boolean(selectedMenuPermissions?.read),
-      disabled: management.saving, onClick: searchDefault }] },
+      disabled: management.saving, onClick: searchDefault },
+      { label: '변경 이력', icon: HistoryIcon, visible: Boolean(selectedMenuPermissions?.read),
+        disabled: !canViewHistory || management.hasChanges || management.saving || management.loading,
+        onClick: () => setHistoryOpen(true) }] },
     { key: 'write', actions: [{ label: '저장', icon: SaveIcon,
       saving: management.saving, savingAriaLabel: '품목 저장 중',
       visible: canWrite, disabled: !management.hasChanges || management.saving || management.loading,
       onClick: () => {
-        const grid = gridRef.current;
+        const grid = gridApi();
         if (!grid) return;
         if (!grid.validate()) { management.setError('필수 입력 항목을 확인해 주세요.'); return; }
         void management.saveChanges(grid.getChanges(), (savedRows) => grid.acceptSavedRows(savedRows));
@@ -150,7 +229,7 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
       onRetry={() => management.applyFilters(management.appliedFilters)}>
     <PageSearchArea
       searchField={<TextField size="small" margin="none"
-        placeholder="품목코드/품목명/영문명/모델명/검색명칭 검색" value={keyword}
+        placeholder="품목코드/품목명 검색" value={keyword}
         onChange={(event) => setKeyword(event.target.value)}
         slotProps={{ htmlInput: { 'aria-label': '품목 검색' }, input: {
           endAdornment: keyword ? <IconButton size="small" aria-label="품목 검색어 초기화"
@@ -163,17 +242,40 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
       onDefaultSearch={searchDefault} detailFields={detailFields} detailValues={detailValues}
       appliedDetailValues={searchSession?.detailValues ?? {}}
       onDetailValuesChange={setDetailValues} onDetailSearch={searchDetails} detailLoading={management.loading}
-    />
+    >
+      {/* 검색창 폭을 줄이지 않도록 검색창 옆 자리(children)에 둔다. Enter가 조회로 가로채이지 않게 키 입력을 막는다. */}
+      <Box sx={{ display: 'flex', alignItems: 'center' }} onKeyDown={(event) => event.stopPropagation()}>
+        <ToggleButtonGroup exclusive size="small" value={viewMode} aria-label="품목 보기 방식"
+          disabled={management.saving || management.loading}
+          onChange={(_event, next: MaterialViewMode | null) => { if (next) changeViewMode(next); }}
+          sx={{ height: 40 }}>
+          <ToggleButton value="TREE" aria-label="트리 보기" sx={{ gap: 0.5, px: 1.5 }}>
+            <AccountTreeOutlinedIcon fontSize="small" />트리
+          </ToggleButton>
+          <ToggleButton value="LIST" aria-label="목록 보기" sx={{ gap: 0.5, px: 1.5 }}>
+            <ViewListOutlinedIcon fontSize="small" />목록
+          </ToggleButton>
+        </ToggleButtonGroup>
+      </Box>
+    </PageSearchArea>
     <PageMessageArea message={management.error} onClose={() => management.setError('')} pageSpacing="outer" />
     <Box sx={{ flex: 1, minHeight: 280, minWidth: 0, p: 2 }}>
-      <MaterialGrid rows={management.rows} columns={columns}
+      {/* 서버가 품목을 검증하는 소수점 정책(COMMON)을 그리드 표시·입력에도 같이 쓴다. */}
+      <GridDecimalModuleProvider moduleCode={MATERIAL_DECIMAL_MODULE}>
+      <MaterialGrid rows={management.rows} columns={columns} viewMode={viewMode}
         highlightKeyword={management.appliedFilters.keyword}
         canCreate={canCreate && !management.loading && !management.saving}
         canUpdate={canUpdate && !management.loading && !management.saving}
         canExportExcel={Boolean(selectedMenuPermissions?.excel)}
         loading={management.loading} gridKey={management.gridKey}
-        gridRef={gridRef} onChangesChange={management.handleChangesChange} />
+        treeRef={treeRef} listRef={listRef} onChangesChange={management.handleChangesChange}
+        onSelectionChange={handleSelectionChange} onAddRoot={addRoot} onAddChild={addChild}
+        isAddChildDisabled={isAddChildDisabled} />
+      </GridDecimalModuleProvider>
     </Box>
+    {historyTarget && canViewHistory ? <ChangeHistoryDialog open={historyOpen}
+      onClose={() => setHistoryOpen(false)} docType="MATERIAL" docId={historyDocId}
+      description={`품목: ${historyTarget.materialCode} ${historyTarget.materialName}`} /> : null}
     <ClassificationSettingsDialog open={classificationOpen} kind="item"
       canCreate={canCreateClassification} canUpdate={canUpdateClassification}
       onClose={() => setClassificationOpen(false)} />
@@ -184,6 +286,16 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
           itemClsId: selection?.row.id ?? null, itemClsPath: selection?.path ?? '',
         });
         setClassificationPicker(null);
+      }} />
+    <CustomerPickerDialog open={customerPicker !== null} title="제조사 선택"
+      onClose={() => setCustomerPicker(null)}
+      onChange={(customer) => {
+        customerPicker?.apply({ customerCode: customer.customerCode, customerName: customer.customerName });
+        setCustomerPicker(null);
+      }}
+      onClear={() => {
+        customerPicker?.apply({ customerCode: '', customerName: '' });
+        setCustomerPicker(null);
       }} />
     <UnsavedChangesConfirmDialog open={pendingSearch !== null} title="저장하지 않은 변경사항"
       description="변경사항을 버리고 품목 목록을 다시 불러오시겠습니까?" cancelLabel="취소" continueLabel="계속"

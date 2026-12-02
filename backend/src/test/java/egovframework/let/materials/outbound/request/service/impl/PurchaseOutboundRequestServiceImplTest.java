@@ -30,6 +30,7 @@ import egovframework.let.materials.outbound.request.domain.model.PurchaseOutboun
 import egovframework.let.materials.outbound.request.domain.repository.PurchaseOutboundRequestDAO;
 import egovframework.let.materials.request.create.domain.model.PurchaseRequestRequesterVO;
 import egovframework.let.materials.common.DecimalPolicyTestSupport;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 class PurchaseOutboundRequestServiceImplTest {
 
@@ -42,12 +43,15 @@ class PurchaseOutboundRequestServiceImplTest {
     @Mock
     private IdSequenceService idSequenceService;
 
+    @Mock
+    private SystemChangeHistoryService history;
+
     private PurchaseOutboundRequestServiceImpl service;
 
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new PurchaseOutboundRequestServiceImpl(dao, idSequenceService, DecimalPolicyTestSupport.policyService());
+        service = new PurchaseOutboundRequestServiceImpl(dao, idSequenceService, DecimalPolicyTestSupport.policyService(), history);
         PurchaseRequestRequesterVO requester = new PurchaseRequestRequesterVO();
         requester.setUserId(7L);
         requester.setDepartmentId(3L);

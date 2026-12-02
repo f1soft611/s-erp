@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNotification } from '../../../../shared/context/notification';
 import { useInitialLoadState } from '../../../../shared/hooks/useInitialLoadState';
 import {
   changeDepartmentUse,
@@ -23,6 +24,7 @@ function messageOf(cause: unknown, fallback: string): string {
 
 /** 부서 트리 조회·선택, 소속 사원 조회, 등록·수정·사용안함 처리를 관리한다. */
 export function useDepartmentManage() {
+  const { showSuccess } = useNotification();
   const [includeInactive, setIncludeInactive] = useState(false);
   const [rows, setRows] = useState<DepartmentRow[]>([]);
   const [companyName, setCompanyName] = useState('');
@@ -46,6 +48,7 @@ export function useDepartmentManage() {
     setPreviousListRequest({ includeInactive, reloadToken });
     start();
     setLoading(true);
+    setError('');
   }
 
   useEffect(() => {
@@ -143,11 +146,12 @@ export function useDepartmentManage() {
       const created = await createDepartment(payload);
       setSelectedId(created.departmentId);
       setReloadToken((token) => token + 1);
+      showSuccess('부서를 등록했습니다.');
       return created;
     } finally {
       setSaving(false);
     }
-  }, []);
+  }, [showSuccess]);
 
   const update = useCallback(async (departmentId: number, payload: DepartmentPayload) => {
     setSaving(true);
@@ -155,11 +159,12 @@ export function useDepartmentManage() {
       const updated = await updateDepartment(departmentId, payload);
       setSelectedId(updated.departmentId);
       setReloadToken((token) => token + 1);
+      showSuccess('부서를 수정했습니다.');
       return updated;
     } finally {
       setSaving(false);
     }
-  }, []);
+  }, [showSuccess]);
 
   /** 사용안함·복원. 실패하면 화면 상단 메시지에 서버 안내를 보여 준다. */
   const changeUse = useCallback(async (departmentId: number, useAt: DepartmentUseAt) => {
@@ -168,6 +173,7 @@ export function useDepartmentManage() {
     try {
       await changeDepartmentUse(departmentId, useAt);
       setReloadToken((token) => token + 1);
+      showSuccess(useAt === 'N' ? '부서를 사용안함 처리했습니다.' : '부서를 복원했습니다.');
       return true;
     } catch (cause) {
       setError(messageOf(cause, '부서 사용 여부를 변경하지 못했습니다.'));
@@ -175,7 +181,7 @@ export function useDepartmentManage() {
     } finally {
       setSaving(false);
     }
-  }, []);
+  }, [showSuccess]);
 
   return {
     includeInactive,
@@ -195,6 +201,7 @@ export function useDepartmentManage() {
     setMemberStatus,
     usersLoading,
     usersError,
+    setUsersError,
     initialLoad,
     reload,
     loadMembers,

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DepartmentManagePage } from '../src/pages/hr/department/DepartmentManagePage';
+import { NotificationContext } from '../src/shared/context/notification';
 import {
   buildDepartmentPath,
   buildTreeRows,
@@ -229,6 +230,84 @@ describe('부서관리 페이지', () => {
 
     await waitFor(() => expect(mocks.changeDepartmentUse).toHaveBeenCalledWith(1, 'N'));
     expect(await screen.findByText('하위 부서 또는 소속 사원이 있어 사용안함 처리할 수 없습니다.')).toBeInTheDocument();
+  });
+
+  describe('공통 처리사항', () => {
+    const notify = { showSuccess: vi.fn(), showWarning: vi.fn(), showError: vi.fn() };
+
+    function renderWithToast() {
+      render(
+        <NotificationContext.Provider value={notify}>
+          <DepartmentManagePage {...baseProps} />
+        </NotificationContext.Provider>,
+      );
+      return screen.findByRole('gridcell', { name: '본사' });
+    }
+
+    it('수정·사용안함 성공은 토스트로 알리고 화면 안 메시지는 만들지 않는다', async () => {
+      notify.showSuccess.mockClear();
+      mocks.updateDepartment.mockResolvedValue(dept(2, 1, '영업1팀'));
+      mocks.changeDepartmentUse.mockResolvedValue(undefined);
+      await renderWithToast();
+
+      fireEvent.contextMenu(screen.getByRole('gridcell', { name: '영업팀' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: '편집' }));
+      const dialog = await screen.findByRole('dialog', { name: '부서 편집' });
+      fireEvent.change(within(dialog).getByRole('textbox', { name: /부서명/ }), { target: { value: '영업1팀' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('부서를 수정했습니다.'));
+
+      fireEvent.contextMenu(await screen.findByRole('gridcell', { name: '본사' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: '사용안함' }));
+      fireEvent.click(within(await screen.findByRole('dialog', { name: '부서 사용안함' })).getByRole('button', { name: '사용안함' }));
+      await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('부서를 사용안함 처리했습니다.'));
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('등록 성공도 토스트로 알린다', async () => {
+      notify.showSuccess.mockClear();
+      mocks.createDepartment.mockResolvedValue(dept(10, 2, '영업2파트'));
+      await renderWithToast();
+      fireEvent.contextMenu(screen.getByRole('gridcell', { name: '영업팀' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: '하위 부서 추가' }));
+      const dialog = await screen.findByRole('dialog', { name: '부서 등록' });
+      fireEvent.change(within(dialog).getByRole('textbox', { name: /부서명/ }), { target: { value: '영업2파트' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('부서를 등록했습니다.'));
+    });
+
+    it('조회를 다시 시작하면 이전 오류 메시지를 지운다', async () => {
+      mocks.changeDepartmentUse.mockRejectedValue(new Error('사용안함 처리할 수 없습니다.'));
+      await renderWithToast();
+      fireEvent.contextMenu(screen.getByRole('gridcell', { name: '본사' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: '사용안함' }));
+      fireEvent.click(within(await screen.findByRole('dialog', { name: '부서 사용안함' })).getByRole('button', { name: '사용안함' }));
+      expect(await screen.findByText('사용안함 처리할 수 없습니다.')).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+      fireEvent.click(screen.getByRole('button', { name: '조회' }));
+      await waitFor(() => expect(screen.queryByText('사용안함 처리할 수 없습니다.')).toBeNull());
+    });
+
+    it('상단 메시지는 하나만 보이고 높은 우선순위 메시지를 닫으면 다음 메시지가 보인다', async () => {
+      mocks.fetchDepartmentUsers.mockRejectedValue(new Error('소속 사원 조회 실패'));
+      mocks.changeDepartmentUse.mockRejectedValue(new Error('사용안함 처리 실패'));
+      await renderWithToast();
+
+      fireEvent.click(screen.getByRole('gridcell', { name: '영업팀' }));
+      expect(await screen.findByText('소속 사원 조회 실패')).toBeInTheDocument();
+
+      fireEvent.contextMenu(screen.getByRole('gridcell', { name: '본사' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: '사용안함' }));
+      fireEvent.click(within(await screen.findByRole('dialog', { name: '부서 사용안함' })).getByRole('button', { name: '사용안함' }));
+      expect(await screen.findByText('사용안함 처리 실패')).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(screen.queryByText('소속 사원 조회 실패')).toBeNull();
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+
+      fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: /close/i }));
+      expect(await screen.findByText('소속 사원 조회 실패')).toBeInTheDocument();
+    });
   });
 
   it('쓰기 권한이 없으면 우클릭의 추가·편집·사용안함이 비활성이다', async () => {

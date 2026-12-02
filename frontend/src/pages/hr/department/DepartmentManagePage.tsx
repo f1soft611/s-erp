@@ -5,6 +5,7 @@ import { Box, Checkbox, FormControlLabel, MenuItem, TextField, Typography } from
 import { PageHeader } from '../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../shared/components/PageLoadBoundary';
 import { PageMessageArea } from '../../../shared/components/PageMessageArea';
+import { PageMessageSlot } from '../../../shared/components/PageMessageSlot';
 import type { PermissionActionGroupDefinition } from '../../../shared/components/PermissionGroup';
 import { useCommonConfirmDialog } from '../../../shared/hooks/useCommonConfirmDialog';
 import type { MenuPermission, ModuleItem, PageContent } from '../../dashboard/types/dashboard';
@@ -104,9 +105,16 @@ export function DepartmentManagePage({
         actionGroups={actions}
       />
       <PageLoadBoundary {...management.initialLoad} label="부서 목록" onRetry={management.reload}>
-        <PageMessageArea message={management.error} onClose={() => management.setError('')} />
+        <PageMessageSlot>
+          {management.error ? (
+            <PageMessageArea message={management.error} onClose={() => management.setError('')} pageSpacing="outer" />
+          ) : null}
+          {management.usersError ? (
+            <PageMessageArea message={management.usersError} onClose={() => management.setUsersError('')} pageSpacing="outer" />
+          ) : null}
+        </PageMessageSlot>
         <Box sx={{
-          display: 'flex', flex: 1, minHeight: 280, minWidth: 0, gap: 1, p: 1,
+          display: 'flex', flex: 1, minHeight: 280, minWidth: 0, gap: 1, p: 2,
           flexDirection: { xs: 'column', md: 'row' },
         }}>
           <Box sx={{
@@ -169,11 +177,6 @@ export function DepartmentManagePage({
               <MenuItem value="ALL">전체</MenuItem>
             </TextField>
             </Box>
-            {management.usersError ? (
-              <Typography role="alert" variant="body2" color="error" sx={{ px: 0.5, pb: 0.5 }}>
-                {management.usersError}
-              </Typography>
-            ) : null}
             <Box sx={{ flex: 1, minHeight: 0 }}>
               {selected || management.companySelected
                 ? <DepartmentUserGrid rows={management.users} loading={management.usersLoading} />

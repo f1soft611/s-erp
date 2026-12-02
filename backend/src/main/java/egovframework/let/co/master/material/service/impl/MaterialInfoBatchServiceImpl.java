@@ -1,5 +1,8 @@
 package egovframework.let.co.master.material.service.impl;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
@@ -44,12 +47,33 @@ public class MaterialInfoBatchServiceImpl extends EgovAbstractServiceImpl implem
             result.getMaterials().add(saved);
             if (StringUtils.hasText(row.getMaterialId())) result.getRowIdMappings().put(row.getMaterialId(), saved.getMaterialId());
         }
-        for (MaterialInfoChangeVO row : changes.getUpdatedRows()) {
+        for (MaterialInfoChangeVO row : inProcessingOrder(changes.getUpdatedRows())) {
             MaterialInfoVO saved = service.updateMaterial(tenantId, actor, requireId(row.getMaterialId()), row);
             result.getMaterials().add(saved);
             result.getRowIdMappings().put(row.getMaterialId(), saved.getMaterialId());
         }
         return result;
+    }
+
+    /**
+     * 상위·하위를 한 번에 저장해도 검증이 통과하도록 순서를 정한다: 미사용으로 바꾸는 행은 하위 품목을 먼저,
+     * 사용으로 두거나 바꾸는 행은 상위 품목을 먼저 처리한다. 같은 분류 안에서는 요청 순서를 유지한다.
+     */
+    private List<MaterialInfoChangeVO> inProcessingOrder(List<MaterialInfoChangeVO> rows) {
+        List<MaterialInfoChangeVO> ordered = new ArrayList<>(rows);
+        Collections.sort(ordered, new Comparator<MaterialInfoChangeVO>() {
+            @Override
+            public int compare(MaterialInfoChangeVO left, MaterialInfoChangeVO right) {
+                return priority(left) - priority(right);
+            }
+        });
+        return ordered;
+    }
+
+    private static int priority(MaterialInfoChangeVO row) {
+        boolean child = row.getParentMaterialId() != null;
+        if ("N".equals(row.getUseAt())) return child ? 0 : 1;
+        return child ? 3 : 2;
     }
 
     private void validateRows(List<MaterialInfoChangeVO> rows, boolean update) {

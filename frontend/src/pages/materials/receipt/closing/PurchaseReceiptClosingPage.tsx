@@ -11,6 +11,7 @@ import { resolvePurchaseAmountRules } from '../../order/create/data/purchaseOrde
 import type { F1GridChanges, F1GridRef, F1GridRowId } from '../../../../shared/components/f1-grid';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
+import { resetGridDecimalPolicyCache } from '../../../../shared/services/gridDecimalPolicy.service';
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
 import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import { useNotification } from '../../../../shared/context/notification';
@@ -246,7 +247,12 @@ export function PurchaseReceiptClosingPage({
         description={content.description}
         actionGroups={pageActionGroups}
       />
-      <PageLoadBoundary {...search.defaultsInitialLoad} label="검색 기본값" onRetry={search.retryDefaults}>
+      <PageLoadBoundary
+        error={search.defaultsInitialLoad.error ?? (policyState.network ? 'network' : null)}
+        loading={search.defaultsInitialLoad.loading}
+        label={!search.defaultsInitialLoad.error && policyState.network ? '소수점 정책' : '검색 기본값'}
+        onRetry={() => { if (policyState.network) resetGridDecimalPolicyCache(); search.retryDefaults(); }}
+      >
         <PageLoadBoundary {...list.initialLoad} label="매입마감" onRetry={list.retry}>
           <PageSearchArea
             searchField={

@@ -2,6 +2,7 @@ package egovframework.com.common.service.impl;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
@@ -29,7 +30,7 @@ public class CommonShareServiceImpl implements CommonShareService {
     private static final long DAY_MS = 24L * 60 * 60 * 1000;
     private static final long MINUTE_MS = 60L * 1000;
     private static final Set<String> ALLOWED_DOC_TYPES =
-            Collections.unmodifiableSet(new HashSet<String>(Collections.singletonList(DOC_TYPE_SALES_STATEMENT)));
+            Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(DOC_TYPE_SALES_STATEMENT, DOC_TYPE_PURCHASE_ORDER)));
 
     private final CommonShareDAO dao;
     private final ShareCredentialGenerator generator;

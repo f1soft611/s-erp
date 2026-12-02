@@ -281,6 +281,7 @@ export function F1GridFormModal<T extends object>({
                     data-testid={`f1-grid-form-field-${fieldName}`}
                     data-form-field="true"
                     data-field={fieldName}
+                    data-new-row={field.newRow ? 'true' : undefined}
                     key={fieldName}
                     ref={(element: HTMLDivElement | null) => {
                       if (element) fieldRefs.current.set(fieldName, element);
@@ -292,7 +293,9 @@ export function F1GridFormModal<T extends object>({
                       gridColumn: {
                         xs: 'span var(--f1-form-span-xs)',
                         sm: 'span var(--f1-form-span-sm)',
-                        lg: 'span var(--f1-form-span-lg)',
+                        lg: field.newRow
+                          ? '1 / span var(--f1-form-span-lg)'
+                          : 'span var(--f1-form-span-lg)',
                       },
                       minWidth: 0,
                     }}
