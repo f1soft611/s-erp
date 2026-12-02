@@ -94,6 +94,22 @@ function normalizeRepoPath(path) {
   return slashed.startsWith('src/') ? `frontend/${slashed}` : slashed;
 }
 
+// ChangeDoc.java 의 enum 상수 이름과, 그 밖의 Java 파일에서 `ChangeDoc.<이름>` 으로 참조된 이름을 모은다(UI-008).
+export function buildChangeDocContext(files) {
+  const changeDocNames = new Set();
+  const changeDocReferenced = new Set();
+  for (const f of files.filter((x) => x.code !== null && x.path.endsWith('.java'))) {
+    if (f.path.endsWith('/ChangeDoc.java')) {
+      const body = f.code.slice(Math.max(0, f.code.search(/\benum\s+ChangeDoc\b/))).replace(/^[^{]*\{/, '');
+      const constants = body.includes(';') ? body.slice(0, body.indexOf(';')) : body;
+      for (const m of constants.matchAll(/\b([A-Z][A-Z0-9_]*)\s*\(/g)) changeDocNames.add(m[1]);
+    } else {
+      for (const m of f.code.matchAll(/\bChangeDoc\.([A-Z][A-Z0-9_]*)\b/g)) changeDocReferenced.add(m[1]);
+    }
+  }
+  return { changeDocNames, changeDocReferenced };
+}
+
 // 규칙을 모든 파일에 적용하고 설정(수준 변경)·중앙 예외를 반영한 위반 목록을 돌려준다.
 // Violation = { rule, level('blocking'|'warning'), file, line, message, fix, tool }
 // - 규칙의 appliesTo 가 'paths' 이면 git 추적 경로 항목(pathOnly)만, 아니면 소스 파일만 받는다. 경로 규칙은 3번째 인자 ctx.allPaths 로 전체 경로를 볼 수 있다.
@@ -109,6 +125,7 @@ export function runRules({ files, rules, config, catalog, exceptions, baseline =
     controllerTypes: new Set(
       files.filter((f) => f.code !== null && f.path.includes('/controller/') && f.path.endsWith('.java')).flatMap((f) => f.code.match(/\b[A-Z][A-Za-z0-9_]*\b/g) ?? []),
     ),
+    ...buildChangeDocContext(files),
   };
   for (const rule of rules) {
     const entry = byId.get(rule.id) ?? {};
@@ -172,14 +189,23 @@ export function runRules({ files, rules, config, catalog, exceptions, baseline =
     if (!stillViolating.has(v.rule)) stillViolating.set(v.rule, new Set());
     stillViolating.get(v.rule).add(normalizeRepoPath(v.file));
   }
-  const afterBaseline = found.filter((v) => {
-    if (!frozen(v.rule).has(normalizeRepoPath(v.file))) return true;
-    if (v.rule !== 'QUAL-001') return false;
+  const afterBaseline = [];
+  for (const v of found) {
+    if (!frozen(v.rule).has(normalizeRepoPath(v.file))) {
+      afterBaseline.push(v);
+      continue;
+    }
+    if (config[v.rule]?.baselineLevel === 'warning') {
+      // baselineLevel === 'warning' 이면 동결 파일의 위반을 버리지 않고 경고로 보고한다(규칙별 옵트인).
+      afterBaseline.push({ ...v, level: 'warning', message: `${v.message} — 기존 화면: 기준선 동결 (개선 후 baseline.json 에서 제거)` });
+      continue;
+    }
+    if (v.rule !== 'QUAL-001') continue;
     const originalLines = baselineLineCount(v.rule, v.file);
-    if (typeof originalLines !== 'number' || typeof v.lineCount !== 'number' || v.lineCount <= originalLines) return false;
+    if (typeof originalLines !== 'number' || typeof v.lineCount !== 'number' || v.lineCount <= originalLines) continue;
     v.message = `기준선 ${originalLines}줄에서 ${v.lineCount}줄로 ${v.lineCount - originalLines}줄 증가했습니다(한도 ${config[v.rule]?.maxLines ?? 1000}줄). 파일을 분리하세요`;
-    return true;
-  });
+    afterBaseline.push(v);
+  }
   for (const ruleId of Object.keys(baseline)) {
     if (config[ruleId]?.baseline !== true || offRules.has(ruleId)) continue;
     for (const path of baseline[ruleId]) {

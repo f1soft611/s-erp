@@ -53,6 +53,8 @@
 | UI-001 | 공통 Dialog 사용(`CommonDialog`) | ci-rules |
 | UI-002 | 공통 Grid 사용(Grid 라이브러리 직접 import 금지) | ci-rules |
 | UI-003 | 브라우저 기본 대화상자(`window.alert/confirm/prompt`) 금지 | ci-rules |
+| UI-007 | 우측 상세 패널(`PostDetailPanel`)을 쓰는 파일은 공통 댓글 섹션(`OwnerCommentsSection`)을 사용(`src/pages/groupware/` 제외). 신규 화면은 Blocking, 기존 구매자재·품질 6개 파일은 기준선에 동결하고 Warning으로 보고 | ci-rules |
+| UI-008 | 우측 상세 패널(`PostDetailPanel`)을 쓰는 파일은 `ChangeHistoryPanel`을 `docType` 문자열 리터럴로 연결하고, 그 값이 백엔드 `ChangeDoc` 상수이며 다른 Java 파일에서 `ChangeDoc.<이름>`으로 참조(이력 기록)되어야 함(`src/pages/groupware/` 제외). 신규 화면은 Blocking, 기존 영업(견적·출하계획·출하·거래명세서)·구매자재·품질 10개 파일은 기준선에 동결하고 Warning으로 보고 | ci-rules |
 | UX-001 | 서버 연결 실패라고 메시지 저장을 건너뛰지 않음 | ci-rules |
 | ARCH-001 | 출하관리 소스 구조(`sales/shipment/...`) 준수(프론트, 백엔드 main source, Mapper, 테스트 경로) | ci-rules |
 | LIB-001 | 금지 라이브러리(**목록 현재 비어 있음, 팀 확정 필요**) | ci-rules |
@@ -140,7 +142,7 @@ AI 코드 리뷰는 코드를 외부 서비스로 보내는 결정이므로 팀 
 1. 규칙 선정 → 2. 검사 구현 + 테스트 → 3. 기존 코드 전체 검사 → 4. 위반·오탐 분석 → 5. Warning 운영 → 6. 안정성 확인 → 7. Blocking 전환.
 - 전환은 `rules.config.json`의 `"<규칙ID>": { "level": "blocking" }` 한 줄로 합니다. 반대로 `"warning"` 또는 `"off"`로 낮출 수도 있습니다.
 - 문서에 이미 명시되고 현재 코드에 위반이 없는 규칙(API-001, UI-001, UI-003, UX-001, ARCH-001, JAVA8-001, ARCH-002, SEC-005)은 처음부터 Blocking입니다. 휴리스틱 규칙(SEC-001~003, SEC-006, CODE-004)과 구조 규칙(ARCH-003, ARCH-004, API-002, UI-005, UI-006, BE-001, DB-001)은 Warning으로 시작했습니다.
-- **기준선(baseline, 기존 위반 동결)**: 기존 위반이 많은 규칙은 `rules.config.json`에 `"<규칙ID>": { "baseline": true }`를 두고 `cd frontend && node scripts/ci-rules/run.mjs --write-baseline`으로 `baseline.json`에 현재 위반 파일을 기록합니다. 기록된 파일의 위반은 무시하고 **신규 파일의 위반만** 보고합니다. 정리되어 더 이상 위반이 아닌 항목은 `EXC-003`(warning)으로 삭제를 안내합니다. 현재 기준선: ARCH-004 85개 파일, DB-001 134개 파일, DOC-001 13개 파일, BE-002 59개 파일, UI-004 33개 파일, QUAL-001 17개 파일, DOC-002 264개 파일. QUAL-001은 기존 17개 파일의 줄 수를 `_lineCounts`에 보관해 기준보다 늘면 Warning을 냅니다. 줄 수 기준만 갱신하려면 `cd frontend && node scripts/ci-rules/run.mjs --write-quality-line-baseline`을 사용합니다. 이 명령은 기준선 파일 목록을 바꾸지 않으며, 일반 `--write-baseline`도 `_lineCounts`를 보존합니다. QUAL-001 기준선 파일의 줄 수 누락·비정수 값은 CI 오류입니다.
+- **기준선(baseline, 기존 위반 동결)**: 기존 위반이 많은 규칙은 `rules.config.json`에 `"<규칙ID>": { "baseline": true }`를 두고 `cd frontend && node scripts/ci-rules/run.mjs --write-baseline`으로 `baseline.json`에 현재 위반 파일을 기록합니다. 기록된 파일의 위반은 무시하고 **신규 파일의 위반만** 보고합니다. 정리되어 더 이상 위반이 아닌 항목은 `EXC-003`(warning)으로 삭제를 안내합니다. 현재 기준선: ARCH-004 85개 파일, DB-001 134개 파일, DOC-001 13개 파일, BE-002 59개 파일, UI-004 33개 파일, QUAL-001 17개 파일, DOC-002 264개 파일, UI-007 7개 파일, UI-008 11개 파일(둘 다 `baselineLevel: "warning"`이라 동결 파일은 무시하지 않고 Warning으로 보고, 신규 파일은 Blocking). QUAL-001은 기존 17개 파일의 줄 수를 `_lineCounts`에 보관해 기준보다 늘면 Warning을 냅니다. 줄 수 기준만 갱신하려면 `cd frontend && node scripts/ci-rules/run.mjs --write-quality-line-baseline`을 사용합니다. 이 명령은 기준선 파일 목록을 바꾸지 않으며, 일반 `--write-baseline`도 `_lineCounts`를 보존합니다. QUAL-001 기준선 파일의 줄 수 누락·비정수 값은 CI 오류입니다.
 - **팀 확정 기준(2026-11-30)**: BE-002는 컨트롤러가 쓰는 VO만, UI-004는 `src/theme` 밖의 `#hex` 신규 금지(pages·shared 모두), QUAL-001은 1,000줄, DOC-002는 한글 3종만 허용(영문 접미사 불허). 모두 Warning으로 시작하며, 기준 변경은 `rules.config.json`(예: `QUAL-001.maxLines`)과 이 문서·`catalog.json`을 함께 갱신합니다.
 - 기준선은 "문제없음"이 아니라 "기존 부채 동결"입니다. 항목을 줄이는 방향으로만 갱신하고, 새 위반을 숨기려고 다시 생성하지 않습니다(리뷰 대상).
 

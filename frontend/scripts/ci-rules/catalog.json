@@ -294,6 +294,34 @@
     "fix": "스크롤 영역에 COMMON_DIALOG_BODY_PADDING(shared/components/commonDialogLayout.ts)을 적용하세요."
   },
   {
+    "id": "UI-007",
+    "name": "상세 패널 공통 댓글",
+    "description": "우측 상세 패널(PostDetailPanel)을 렌더링하는 화면은 같은 파일에서 공통 댓글 섹션(OwnerCommentsSection)을 사용한다. 상세 패널이 없는 화면과 src/pages/groupware/는 검사하지 않는다.",
+    "scope": "frontend/src",
+    "level": "blocking",
+    "implemented": "runner",
+    "tool": "ci-rules(TypeScript AST)",
+    "source": "frontend/AGENTS.md 우측 상세 패널 공통 댓글 규칙, 영업상세 공통댓글 상세사양서 5.6",
+    "violation": "<PostDetailPanel> 을 렌더링하지만 <OwnerCommentsSection> 없음",
+    "allowed": "상세 패널 안에 <OwnerCommentsSection ownerType ownerId /> 배치",
+    "exception": "전용 댓글 계층을 쓰는 그룹웨어(src/pages/groupware/)는 rules.config.json exemptDirs 로 제외. 기존 화면은 baseline.json 에 동결(Warning), 신규 화면은 Blocking",
+    "fix": "상세 패널에 공통 댓글 섹션(shared/components/feed/OwnerCommentsSection)을 추가하세요."
+  },
+  {
+    "id": "UI-008",
+    "name": "상세 패널 변경 이력",
+    "description": "우측 상세 패널(PostDetailPanel)을 렌더링하는 화면은 같은 파일에서 ChangeHistoryPanel을 docType 문자열 리터럴로 연결하고, 그 값은 백엔드 ChangeDoc 상수이며 다른 Java 파일에서 ChangeDoc.<이름>으로 참조되어야 한다. 상세 패널이 없는 화면과 src/pages/groupware/는 검사하지 않는다.",
+    "scope": "frontend/src",
+    "level": "blocking",
+    "implemented": "runner",
+    "tool": "ci-rules(TypeScript AST)",
+    "source": "frontend/AGENTS.md 우측 상세 패널 변경 이력 규칙, 영업상세 공통댓글 상세사양서 5.7",
+    "violation": "<PostDetailPanel> 을 렌더링하지만 docType 리터럴이 ChangeDoc 에 등록·참조된 <ChangeHistoryPanel> 없음",
+    "allowed": "상세 패널 안에 <ChangeHistoryPanel docType=\"SALES_ORDER\" docId={...} /> 배치(docType 은 ChangeDoc 상수, 백엔드가 recordCreate/Update/Delete 로 기록)",
+    "exception": "전용 이력 계층을 쓰는 그룹웨어(src/pages/groupware/)는 rules.config.json exemptDirs 로 제외. 기존 화면은 baseline.json 에 동결(Warning), 신규 화면은 Blocking",
+    "fix": "ChangeDoc 에 문서 종류를 등록하고 서비스에서 이력을 기록한 뒤, 상세 패널에 ChangeHistoryPanel 을 docType 리터럴로 추가하세요."
+  },
+  {
     "id": "BE-001",
     "name": "System.out·printStackTrace 금지",
     "description": "백엔드 운영 코드는 System.out/err 출력과 printStackTrace 대신 로거를 사용한다.",

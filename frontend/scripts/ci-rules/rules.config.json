@@ -128,5 +128,19 @@
   },
   "DOC-002": {
     "baseline": true
+  },
+  "UI-007": {
+    "baseline": true,
+    "baselineLevel": "warning",
+    "exemptDirs": [
+      "src/pages/groupware/"
+    ]
+  },
+  "UI-008": {
+    "baseline": true,
+    "baselineLevel": "warning",
+    "exemptDirs": [
+      "src/pages/groupware/"
+    ]
   }
 }

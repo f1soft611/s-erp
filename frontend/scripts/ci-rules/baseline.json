@@ -617,6 +617,28 @@
     "frontend/src/shared/components/view-mode/ListView.tsx",
     "frontend/src/shared/context/AppSettingsContext.tsx"
   ],
+  "UI-007": [
+    "frontend/src/pages/co/work-standard/status/components/WorkStandardStatusDetailPanel.tsx",
+    "frontend/src/pages/materials/arrival/status/components/PurchaseArrivalStatusDetailPanel.tsx",
+    "frontend/src/pages/materials/order/status/components/PurchaseOrderStatusDetailPanel.tsx",
+    "frontend/src/pages/materials/outbound/status/components/PurchaseOutboundStatusDetailPanel.tsx",
+    "frontend/src/pages/materials/receipt/status/components/PurchaseReceiptStatusDetailPanel.tsx",
+    "frontend/src/pages/materials/request/status/components/PurchaseRequestStatusDetailPanel.tsx",
+    "frontend/src/pages/quality/inspect/status/components/QualityInspectionStatusDetailPanel.tsx"
+  ],
+  "UI-008": [
+    "frontend/src/pages/co/work-standard/status/components/WorkStandardStatusDetailPanel.tsx",
+    "frontend/src/pages/materials/arrival/status/components/PurchaseArrivalStatusDetailPanel.tsx",
+    "frontend/src/pages/materials/order/status/components/PurchaseOrderStatusDetailPanel.tsx",
+    "frontend/src/pages/materials/outbound/status/components/PurchaseOutboundStatusDetailPanel.tsx",
+    "frontend/src/pages/materials/receipt/status/components/PurchaseReceiptStatusDetailPanel.tsx",
+    "frontend/src/pages/materials/request/status/components/PurchaseRequestStatusDetailPanel.tsx",
+    "frontend/src/pages/quality/inspect/status/components/QualityInspectionStatusDetailPanel.tsx",
+    "frontend/src/pages/sales/quotation/status/components/QuotationStatusDetailPanel.tsx",
+    "frontend/src/pages/sales/shipment/delivery/status/components/DeliveryStatusDetailPanel.tsx",
+    "frontend/src/pages/sales/shipment/deliveryplan/status/SalesDeliveryPlanStatusPage.tsx",
+    "frontend/src/pages/sales/shipment/statement/status/components/StatementDetailPanel.tsx"
+  ],
   "_lineCounts": {
     "QUAL-001": {
       "backend/src/main/java/egovframework/com/config/EgovConfigAppIdGen.java": 1888,
