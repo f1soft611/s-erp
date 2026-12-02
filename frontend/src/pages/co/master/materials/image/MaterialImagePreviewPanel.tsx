@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import CloseIcon from '@mui/icons-material/Close';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import { Box, Button, ButtonBase, IconButton, Paper, Typography } from '@mui/material';
@@ -21,13 +22,15 @@ type Props = {
   canEdit: boolean;
   /** 페이지가 들고 있는 이미지 상태(배지 장수와 같은 상태를 쓴다). */
   state: MaterialImagesState;
+  /** 있으면 머리글에 닫기 버튼을 보여 준다. */
+  onClose?: () => void;
 };
 
 function Notice({ children }: { children: string }) {
   return <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', px: 2 }}>{children}</Typography>;
 }
 
-function PanelBody({ target, unsavedNew, canEdit, state }: Props) {
+function PanelBody({ target, unsavedNew, canEdit, state, onClose }: Props) {
   const { images, loading, error, uploading, add, remove, reload } = state;
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
@@ -106,16 +109,25 @@ function PanelBody({ target, unsavedNew, canEdit, state }: Props) {
   }
 
   const showActions = Boolean(target) && !unsavedNew && canEdit;
+  // 보여 줄 이미지가 없으면 패널을 내용 높이로 줄여 빈 공간을 만들지 않는다.
+  const compact = !current && !(loading && target && !unsavedNew && !error);
   return (
     <Paper variant="outlined" role="region" aria-label="품목 이미지 미리보기"
-      sx={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, height: '100%', overflow: 'hidden' }}>
-      <Box sx={{ p: 1.5, pb: 1 }}>
-        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-          이미지{target ? ` (${images.length}/${MATERIAL_IMAGE_MAX_COUNT})` : ''}
-        </Typography>
-        {target ? <Typography variant="caption" color="text.secondary" noWrap component="div">{target.label}</Typography> : null}
+      sx={{ display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0, minHeight: 0, height: compact ? 'auto' : '100%', overflow: 'hidden' }}>
+      <Box sx={{ p: 1.5, pb: 1, display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+            이미지{target ? ` (${images.length}/${MATERIAL_IMAGE_MAX_COUNT})` : ''}
+          </Typography>
+          {target ? <Typography variant="caption" color="text.secondary" noWrap component="div">{target.label}</Typography> : null}
+        </Box>
+        {onClose ? (
+          <IconButton size="small" aria-label="미리보기 닫기" onClick={onClose} sx={{ mt: -0.25 }}>
+            <CloseIcon fontSize="small" />
+          </IconButton>
+        ) : null}
       </Box>
-      <Box sx={{ position: 'relative', flex: 1, minHeight: 200, mx: 1.5, borderRadius: 1, bgcolor: 'background.default',
+      <Box sx={{ position: 'relative', flex: compact ? 'none' : 1, minHeight: compact ? 120 : 200, py: compact ? 2 : 0, mx: 1.5, borderRadius: 1, bgcolor: 'background.default',
         display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
         {body}
       </Box>

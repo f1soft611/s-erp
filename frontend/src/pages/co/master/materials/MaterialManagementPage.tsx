@@ -9,7 +9,7 @@ import HistoryIcon from '@mui/icons-material/History';
 import SaveIcon from '@mui/icons-material/Save';
 import SearchIcon from '@mui/icons-material/Search';
 import SettingsIcon from '@mui/icons-material/Settings';
-import { Badge, Box, IconButton, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { alpha, Badge, Box, IconButton, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
@@ -293,10 +293,19 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
             <ViewListOutlinedIcon fontSize="small" />목록
           </ToggleButton>
         </ToggleButtonGroup>
-        <Badge badgeContent={imageCount} color="primary" invisible={imageCount === 0} overlap="rectangular" sx={{ ml: 1 }}>
+        <Badge badgeContent={imageCount} color="primary" invisible={imageCount === 0} overlap="rectangular"
+          sx={{ ml: 1, '& .MuiBadge-badge': { minWidth: 16, height: 16, fontSize: 10, px: 0.5 } }}>
           <ToggleButton value="preview" size="small" selected={previewOpen} onChange={togglePreview}
             aria-label={imageCount > 0 ? `이미지 미리보기, ${imageCount}장` : '이미지 미리보기'}
-            sx={{ height: 40, gap: 0.5, px: 1.5 }}>
+            sx={(theme) => ({
+              height: 40, gap: 0.5, px: 1.5,
+              ...(imageCount > 0 ? {
+                color: theme.palette.primary.main, borderColor: theme.palette.primary.main,
+                backgroundColor: alpha(theme.palette.primary.main, previewOpen ? 0.16 : 0.08),
+                '&:hover, &.Mui-selected:hover': { backgroundColor: alpha(theme.palette.primary.main, 0.2) },
+                '&.Mui-selected': { color: theme.palette.primary.main, backgroundColor: alpha(theme.palette.primary.main, 0.16) },
+              } : {}),
+            })}>
             <CameraAltOutlinedIcon fontSize="small" />미리보기
           </ToggleButton>
         </Badge>
@@ -320,8 +329,8 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
         onSelectionChange={handleSelectionChange} onAddRoot={addRoot} onAddChild={addChild}
         isAddChildDisabled={isAddChildDisabled} />
       </Box>
-      {previewOpen ? <Box ref={previewPanelRef} sx={{ minWidth: 0, minHeight: 0, display: 'flex' }}>
-        <MaterialImagePreviewPanel state={imageState} canEdit={canUpdate}
+      {previewOpen ? <Box ref={previewPanelRef} sx={{ minWidth: 0, minHeight: 0, display: 'flex', alignItems: 'flex-start' }}>
+        <MaterialImagePreviewPanel state={imageState} canEdit={canUpdate} onClose={togglePreview}
           unsavedNew={unsavedNewSelected}
           target={imageMaterialId !== null && historyTarget
             ? { materialId: imageMaterialId, label: `${historyTarget.materialCode} ${historyTarget.materialName}` } : null} />

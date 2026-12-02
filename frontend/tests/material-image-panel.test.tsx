@@ -24,6 +24,18 @@ function renderPanel(state: MaterialImagesState, props: Partial<Parameters<typeo
   </ThemeProvider>);
 }
 
+describe('MaterialImagePreviewPanel close button', () => {
+  it('shows a close button only when a close handler is given', () => {
+    const onClose = vi.fn();
+    const { unmount } = renderPanel(makeState([item(1)]), { onClose });
+    fireEvent.click(screen.getByRole('button', { name: '미리보기 닫기' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    unmount();
+    renderPanel(makeState([item(1)]));
+    expect(screen.queryByRole('button', { name: '미리보기 닫기' })).not.toBeInTheDocument();
+  });
+});
+
 describe('MaterialImagePreviewPanel states', () => {
   it('asks for a selection when nothing is selected', () => {
     renderPanel(makeState([]), { target: null });

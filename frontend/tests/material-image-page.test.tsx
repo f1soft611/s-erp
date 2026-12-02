@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardContent } from '../src/pages/dashboard/components/DashboardContent';
@@ -95,6 +95,26 @@ describe('material image preview toggle', () => {
     expect(toggle()).toBeEnabled();
     fireEvent.click(toggle());
     expect(await screen.findByText('등록된 이미지가 없습니다.')).toBeInTheDocument();
+  });
+
+  it('colors the preview button blue only while the selected item has images', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByText('사진 있는 품목'));
+    await screen.findByRole('button', { name: '이미지 미리보기, 3장' });
+    const blue = getComputedStyle(toggle()).color;
+    fireEvent.click(screen.getByText('사진 없는 품목'));
+    await waitFor(() => expect(toggle()).toHaveAttribute('aria-label', '이미지 미리보기'));
+    expect(getComputedStyle(toggle()).color).not.toBe(blue);
+  });
+
+  it('closes the open panel with its close button', async () => {
+    renderPage();
+    await screen.findByText('사진 있는 품목');
+    fireEvent.click(toggle());
+    const region = await screen.findByRole('region', { name: '품목 이미지 미리보기' });
+    fireEvent.click(within(region).getByRole('button', { name: '미리보기 닫기' }));
+    expect(screen.queryByRole('region', { name: '품목 이미지 미리보기' })).not.toBeInTheDocument();
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('fetches the image content only after the panel is opened', async () => {
