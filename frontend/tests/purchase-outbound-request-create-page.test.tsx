@@ -170,12 +170,12 @@ describe('purchase outbound request create page', () => {
     expect(createMock).not.toHaveBeenCalled();
   });
 
-  it('still adds a blank row with the detail row button and keeps single selection for an existing row', async () => {
+  it('has no separate detail row button any more and keeps the single selection button for an existing row', async () => {
     renderPage();
     await waitFor(() => expect(screen.getByLabelText('의뢰번호')).toBeInTheDocument());
-    const before = within(screen.getByRole('grid', { name: '자재출고의뢰 상세 목록' })).getAllByRole('row').length;
-    fireEvent.click(screen.getByRole('button', { name: '상세 행 추가' }));
-    await waitFor(() => expect(within(screen.getByRole('grid', { name: '자재출고의뢰 상세 목록' })).getAllByRole('row').length).toBe(before + 1));
+    expect(screen.queryByRole('button', { name: '상세 행 추가' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '품목 추가' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '품목 선택' })).toBeDisabled();
     expect(screen.queryByRole('dialog', { name: '품목 도움창 스텁' })).not.toBeInTheDocument();
   });
 });

@@ -550,7 +550,7 @@ export function PurchaseRequestCreatePage({
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
                   {isEditable
-                    ? '품목 추가로 여러 품목을 한 번에 담을 수 있습니다. 빈 행을 추가해 직접 입력하거나 마우스 오른쪽 버튼으로 행 복사·삭제를 할 수 있습니다.'
+                    ? '품목 추가로 여러 품목을 한 번에 담을 수 있습니다. 빈 행은 마우스 오른쪽 버튼으로 추가해 직접 입력하거나 행 복사·삭제를 할 수 있습니다.'
                     : '구매요청 품목 내역입니다.'}
                 </Typography>
               </Box>
@@ -566,14 +566,6 @@ export function PurchaseRequestCreatePage({
                     onClick={() => setAddPickerOpen(true)}
                   >
                     품목 추가
-                  </Button>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={<AddIcon fontSize="small" />}
-                    onClick={() => gridRef.current?.addRow()}
-                  >
-                    상세 행 추가
                   </Button>
                   <Button
                     size="small"

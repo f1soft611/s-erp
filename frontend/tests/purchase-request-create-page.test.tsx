@@ -95,7 +95,7 @@ describe('purchase request create page', () => {
     expect(screen.getByLabelText('요청자')).toHaveAttribute('readonly');
     const toolbar = screen.getByTestId('purchase-request-detail-toolbar');
     expect(within(toolbar).getAllByRole('button').map((button) => button.textContent))
-      .toEqual(['품목 추가', '상세 행 추가', '품목 선택']);
+      .toEqual(['품목 추가', '품목 선택']);
   });
 
   it('blocks saving without detail rows', async () => {
@@ -199,12 +199,12 @@ describe('purchase request create page', () => {
     expect(createMock).not.toHaveBeenCalled();
   });
 
-  it('still adds a blank row with the detail row button and keeps single selection for an existing row', async () => {
+  it('has no separate detail row button any more and keeps the single selection button for an existing row', async () => {
     renderPage();
     await waitFor(() => expect(screen.getByLabelText('요청자')).toHaveValue('홍길동'));
-    const before = within(screen.getByRole('grid', { name: '구매요청 상세 목록' })).getAllByRole('row').length;
-    fireEvent.click(screen.getByRole('button', { name: '상세 행 추가' }));
-    await waitFor(() => expect(within(screen.getByRole('grid', { name: '구매요청 상세 목록' })).getAllByRole('row').length).toBe(before + 1));
+    expect(screen.queryByRole('button', { name: '상세 행 추가' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '품목 추가' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '품목 선택' })).toBeDisabled();
     expect(screen.queryByRole('dialog', { name: '품목 도움창 스텁' })).not.toBeInTheDocument();
   });
 
