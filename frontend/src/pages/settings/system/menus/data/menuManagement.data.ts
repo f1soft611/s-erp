@@ -18,6 +18,7 @@ export const menuRows: MenuManagementRow[] = [
     description: '업무 현황과 알림 확인',
     permissionGroup: '기본',
     permissionCodes: ['READ'],
+    platformOnly: false,
   },
   {
     id: 'settings',
@@ -36,6 +37,7 @@ export const menuRows: MenuManagementRow[] = [
     description: '시스템 관리와 권한 설정',
     permissionGroup: '관리',
     permissionCodes: [],
+    platformOnly: false,
   },
   {
     id: 'system',
@@ -54,6 +56,7 @@ export const menuRows: MenuManagementRow[] = [
     description: '권한 및 메뉴 관리 메뉴 그룹',
     permissionGroup: '관리',
     permissionCodes: [],
+    platformOnly: false,
   },
   {
     id: 'roles',
@@ -72,6 +75,7 @@ export const menuRows: MenuManagementRow[] = [
     description: '역할별 접근 권한 설정',
     permissionGroup: '관리',
     permissionCodes: ['READ', 'CREATE', 'UPDATE'],
+    platformOnly: false,
   },
   {
     id: 'menus',
@@ -90,5 +94,6 @@ export const menuRows: MenuManagementRow[] = [
     description: '메뉴 구성 및 권한 매핑 관리',
     permissionGroup: '관리',
     permissionCodes: ['READ', 'UPDATE'],
+    platformOnly: false,
   },
 ];

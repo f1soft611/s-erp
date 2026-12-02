@@ -1,6 +1,7 @@
 package egovframework.let.system.menus.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -50,7 +51,8 @@ class SystemMenuProtectionApiControllerTest {
 
     @BeforeEach
     void setUp() {
-        SystemMenuApiController controller = new SystemMenuApiController(new ResultVoHelper(), systemMenuService);
+        SystemMenuApiController controller = new SystemMenuApiController(new ResultVoHelper(), systemMenuService,
+                new egovframework.let.system.protection.MenuPermissionGuard(systemMenuService));
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(new PrincipalResolver()).build();
     }
@@ -73,7 +75,7 @@ class SystemMenuProtectionApiControllerTest {
         mockMvc.perform(put(BASE + "/11/permissions").principal(auth("TENANT_ADMIN"))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"permissionCodes\":[\"READ\"]}"))
                 .andExpect(status().isForbidden());
-        verify(systemMenuService, never()).replaceMenuPermissions(any(), any(), any());
+        verify(systemMenuService, never()).replaceMenuPermissions(any(), any(), any(), anyBoolean());
     }
 
     @Test
@@ -95,7 +97,7 @@ class SystemMenuProtectionApiControllerTest {
         menu.setMenuId(11L);
         when(systemMenuService.createMenu(eq(1L), any(SystemMenuSaveRequestVO.class))).thenReturn(menu);
         when(systemMenuService.updateMenu(eq(1L), eq(11L), any(SystemMenuSaveRequestVO.class))).thenReturn(menu);
-        when(systemMenuService.replaceMenuPermissions(eq(1L), eq(11L), any(SystemMenuPermissionSaveRequestVO.class)))
+        when(systemMenuService.replaceMenuPermissions(eq(1L), eq(11L), any(SystemMenuPermissionSaveRequestVO.class), eq(true)))
                 .thenReturn(menu);
 
         mockMvc.perform(post(BASE).principal(admin).contentType(MediaType.APPLICATION_JSON).content(BODY))
@@ -113,6 +115,7 @@ class SystemMenuProtectionApiControllerTest {
         when(systemMenuService.listMenus(eq(1L), eq(2L), eq(true))).thenReturn(Collections.<SystemMenuVO>emptyList());
         when(systemMenuService.listMenus(eq(1L), eq(2L), eq(false))).thenReturn(Collections.<SystemMenuVO>emptyList());
 
+        grantMenuPermission(true, false);
         mockMvc.perform(get(BASE).param("moduleId", "2").param("excludePlatformOnly", "false")
                 .principal(auth("TENANT_ADMIN"))).andExpect(status().isOk());
         verify(systemMenuService).listMenus(1L, 2L, true);
@@ -126,14 +129,56 @@ class SystemMenuProtectionApiControllerTest {
     void listWithRoleDecidesExcludePlatformOnlyFromAuthenticatedUser() throws Exception {
         when(systemMenuService.listMenus(eq(1L), eq(2L), eq(7L), eq(true)))
                 .thenReturn(Collections.<SystemMenuVO>emptyList());
+        grantMenuPermission(true, false);
         mockMvc.perform(get(BASE).param("moduleId", "2").param("roleId", "7").principal(auth("TENANT_ADMIN")))
                 .andExpect(status().isOk());
         verify(systemMenuService).listMenus(1L, 2L, 7L, true);
     }
 
+    @Test
+    void listWithoutMenuReadPermissionIsForbiddenForNonPlatform() throws Exception {
+        grantMenuPermission(false, true);
+        mockMvc.perform(get(BASE).param("moduleId", "2").principal(auth("TENANT_USER")))
+                .andExpect(status().isForbidden());
+        verify(systemMenuService, never()).listMenus(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void nonPlatformWithMenuUpdateStillCannotSaveMenuButtonCodeDefinitions() throws Exception {
+        mockMvc.perform(put(BASE + "/11/permissions").principal(auth("TENANT_USER"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"permissionCodes\":[\"READ\"]}"))
+                .andExpect(status().isForbidden());
+        verify(systemMenuService, never()).replaceMenuPermissions(any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void nonPlatformWithoutMenuUpdateCannotSaveMenuPermissions() throws Exception {
+        mockMvc.perform(put(BASE + "/11/permissions").principal(auth("TENANT_USER"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"permissionCodes\":[\"READ\"]}"))
+                .andExpect(status().isForbidden());
+        verify(systemMenuService, never()).replaceMenuPermissions(any(), any(), any(), anyBoolean());
+    }
+
+    private void grantMenuPermission(boolean read, boolean update) throws Exception {
+        egovframework.let.system.menus.domain.model.MenuPermissionVO permission =
+                new egovframework.let.system.menus.domain.model.MenuPermissionVO();
+        permission.setRead(read);
+        permission.setUpdate(update);
+        egovframework.let.system.menus.domain.model.MenuTreeNodeVO node =
+                new egovframework.let.system.menus.domain.model.MenuTreeNodeVO();
+        node.setPath("/settings/system/menus");
+        node.setPermissions(permission);
+        node.setChildren(Collections.<egovframework.let.system.menus.domain.model.MenuTreeNodeVO>emptyList());
+        egovframework.let.system.menus.domain.model.MyMenuResponseVO response =
+                new egovframework.let.system.menus.domain.model.MyMenuResponseVO();
+        response.setMenus(Collections.singletonList(node));
+        when(systemMenuService.getMyMenuTree(any(), any(), any(), any())).thenReturn(response);
+    }
+
     private UsernamePasswordAuthenticationToken auth(String roleCode) {
         LoginVO user = new LoginVO();
         user.setTenantId(1L);
+        user.setId("u1");
         user.setRoleCode(roleCode);
         return new UsernamePasswordAuthenticationToken(user, null, Collections.emptyList());
     }

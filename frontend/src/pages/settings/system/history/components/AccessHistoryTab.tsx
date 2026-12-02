@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ClearIcon from '@mui/icons-material/Clear';
-import { Alert, Box, IconButton, Pagination, TextField } from '@mui/material';
+import { Alert, Box, FormControlLabel, IconButton, Switch, TextField, Tooltip } from '@mui/material';
 import { F1Grid, type F1GridColumn } from '../../../../../shared/components/f1-grid';
 import { normalizeDateInput } from '../../../../../shared/components/f1-grid/editing/dateInput';
 import { PageLoadBoundary } from '../../../../../shared/components/PageLoadBoundary';
@@ -10,13 +10,11 @@ import { PageSearchArea } from '../../../../../shared/components/PageSearchArea'
 import type { PageSearchField, PageSearchFieldValue } from '../../../../../shared/components/page-search/searchFields';
 import { SearchResultMessage } from '../../../../../shared/components/SearchResultMessage';
 import { useInitialLoadState } from '../../../../../shared/hooks/useInitialLoadState';
-import { usePagination } from '../../../../../shared/hooks/usePagination';
-import { defaultAccessPeriod, formatOccurredAt, localDate } from '../data/accessHistoryFormat';
+import { defaultAccessPeriod, formatBrowserInfo, formatOccurredAt, localDate } from '../data/accessHistoryFormat';
 import { getAccessHistory } from '../services/accessHistory.service';
 import {
   ACCESS_EVENT_LABELS,
   ACCESS_FAIL_REASON_LABELS,
-  ACCESS_HISTORY_PAGE_SIZE,
   type AccessEventCd,
   type AccessFailReason,
   type AccessHistoryQuery,
@@ -30,7 +28,7 @@ type Props = {
   onSearchAction?: (action: AccessSearchAction) => void;
 };
 type SearchValues = Record<string, PageSearchFieldValue>;
-type AppliedFilter = Omit<AccessHistoryQuery, 'page' | 'size'>;
+type AppliedFilter = AccessHistoryQuery;
 
 const MAX_RANGE_DAYS = 31;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -70,12 +68,13 @@ function validate(values: SearchValues): string[] {
   return errors;
 }
 
-function toFilter(values: SearchValues, keyword: string): AppliedFilter {
+function toFilter(values: SearchValues, keyword: string, recentOnly: boolean): AppliedFilter {
   const { from, to } = periodOf(values.period);
   const eventCd = EVENT_CODES.find((code) => code === values.eventCd);
   return {
     from,
     to,
+    recentOnly,
     ...(eventCd ? { eventCd } : {}),
     ...(keyword.trim() ? { keyword: keyword.trim() } : {}),
   };
@@ -98,7 +97,15 @@ function createColumns(): F1GridColumn<AccessLogRow>[] {
         ? ACCESS_FAIL_REASON_LABELS[row.failReason as AccessFailReason] ?? row.failReason : ''),
     }),
     text('ip', 'IP', 130),
-    text('userAgent', '브라우저', 320),
+    text('userAgent', '브라우저', 200, {
+      renderCell: ({ row }) => (
+        <Tooltip title={row.userAgent ?? ''}>
+          <Box component="span" sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {formatBrowserInfo(row.userAgent)}
+          </Box>
+        </Tooltip>
+      ),
+    }),
   ];
 }
 
@@ -112,11 +119,12 @@ const fieldsFor = (): PageSearchField[] => [
 
 const errorMessage = (cause: unknown) => (cause instanceof Error && cause.message ? cause.message : '접속 이력을 조회하지 못했습니다.');
 
-/** 접속 이력 탭: 기간 필수 검색 + 20건 단위 서버 페이징 목록. 기준 화면은 계정관리(검색 영역 + 목록)다. */
+/** 접속 이력 탭: 기간 필수 검색과 사용자별 최신 이력 필터. 기준 화면은 계정관리(검색 영역 + 목록)다. */
 export function AccessHistoryTab({ canExportExcel, onSearchAction }: Props) {
   const defaults = useMemo<SearchValues>(() => ({ period: defaultAccessPeriod(), eventCd: '' }), []);
   const [draft, setDraft] = useState<SearchValues>(defaults);
   const [applied, setApplied] = useState<SearchValues>(defaults);
+  const [recentOnly, setRecentOnly] = useState(true);
   const [keyword, setKeyword] = useState('');
   const [rows, setRows] = useState<AccessLogRow[]>([]);
   const [total, setTotal] = useState(0);
@@ -125,27 +133,23 @@ export function AccessHistoryTab({ canExportExcel, onSearchAction }: Props) {
   const [error, setError] = useState('');
   const [validation, setValidation] = useState<string[]>([]);
   const [searchSeq, setSearchSeq] = useState(0);
-  const { page, setPage } = usePagination({ initialPageSize: ACCESS_HISTORY_PAGE_SIZE });
   const { start, succeed, fail, ...initialLoad } = useInitialLoadState({ networkOnly: true });
   const loadId = useRef(0);
-  const lastFilter = useRef<AppliedFilter>(toFilter(defaults, ''));
-  const lastPage = useRef(1);
+  const lastFilter = useRef<AppliedFilter>(toFilter(defaults, '', true));
   const fieldsDef = useMemo(() => fieldsFor(), []);
   const columns = useMemo(() => createColumns(), []);
 
-  const load = useCallback(async (filter: AppliedFilter, nextPage: number) => {
+  const load = useCallback(async (filter: AppliedFilter) => {
     const id = ++loadId.current;
     lastFilter.current = filter;
-    lastPage.current = nextPage;
     setLoading(true);
     setError('');
     start();
     try {
-      const result = await getAccessHistory({ ...filter, page: nextPage, size: ACCESS_HISTORY_PAGE_SIZE });
+      const result = await getAccessHistory(filter);
       if (id !== loadId.current) return;
       setRows(result.items);
       setTotal(result.total);
-      setPage(nextPage);
       setLoaded(true);
       setSearchSeq((value) => value + 1);
       succeed();
@@ -156,67 +160,77 @@ export function AccessHistoryTab({ canExportExcel, onSearchAction }: Props) {
     } finally {
       if (id === loadId.current) setLoading(false);
     }
-  }, [start, succeed, fail, setPage]);
+  }, [start, succeed, fail]);
 
   useEffect(() => {
     let active = true;
-    queueMicrotask(() => { if (active) void load(lastFilter.current, 1); });
+    queueMicrotask(() => { if (active) void load(lastFilter.current); });
     return () => { active = false; };
   }, [load]);
 
-  const runSearch = (values: SearchValues, text: string) => {
+  const runSearch = (values: SearchValues, text: string, showRecentOnly: boolean) => {
     const errors = validate(values);
     setValidation(errors);
     if (errors.length) return;
     setApplied(values);
-    void load(toFilter(values, text), 1);
+    void load(toFilter(values, text, showRecentOnly));
   };
 
   const runRef = useRef<() => void>(() => undefined);
-  useEffect(() => { runRef.current = () => runSearch(draft, keyword); });
+  useEffect(() => { runRef.current = () => runSearch(draft, keyword, recentOnly); });
   const runStable = useCallback(() => runRef.current(), []);
   useEffect(() => { onSearchAction?.({ run: runStable, disabled: loading }); }, [onSearchAction, runStable, loading]);
 
-  const pageCount = Math.max(1, Math.ceil(total / ACCESS_HISTORY_PAGE_SIZE));
   return (
-    <PageLoadBoundary {...initialLoad} label="접속 이력" onRetry={() => void load(lastFilter.current, lastPage.current)}>
+    <PageLoadBoundary {...initialLoad} label="접속 이력" onRetry={() => void load(lastFilter.current)}>
       <PageSearchArea
         searchField={(
-          <TextField
-            size="small"
-            margin="none"
-            placeholder="로그인 코드·이름 검색"
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            slotProps={{
-              htmlInput: { 'aria-label': '접속 이력 검색', maxLength: 50 },
-              input: {
-                endAdornment: keyword ? (
-                  <IconButton size="small" edge="end" aria-label="접속 이력 검색어 초기화" onClick={() => setKeyword('')} sx={{ p: 0.25 }}>
-                    <ClearIcon fontSize="small" />
-                  </IconButton>
-                ) : null,
-              },
-            }}
-            sx={(theme) => ({
-              width: '100%', height: 40,
-              '& .MuiOutlinedInput-root': { height: '100%', borderRadius: '0 4px 4px 0', backgroundColor: theme.palette.background.paper },
-            })}
-          />
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%', minWidth: 0, flexWrap: 'wrap' }}>
+            <TextField
+              size="small"
+              margin="none"
+              placeholder="로그인 코드·이름 검색"
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              slotProps={{
+                htmlInput: { 'aria-label': '접속 이력 검색', maxLength: 50 },
+                input: {
+                  endAdornment: keyword ? (
+                    <IconButton size="small" edge="end" aria-label="접속 이력 검색어 초기화" onClick={() => setKeyword('')} sx={{ p: 0.25 }}>
+                      <ClearIcon fontSize="small" />
+                    </IconButton>
+                  ) : null,
+                },
+              }}
+              sx={(theme) => ({
+                flex: '1 1 220px', minWidth: 0, height: 40,
+                '& .MuiOutlinedInput-root': { height: '100%', borderRadius: '0 4px 4px 0', backgroundColor: theme.palette.background.paper },
+              })}
+            />
+          </Box>
         )}
-        onDefaultSearch={() => runSearch(draft, keyword)}
+        onDefaultSearch={() => runSearch(draft, keyword, recentOnly)}
         detailFields={fieldsDef}
         detailValues={draft}
         appliedDetailValues={applied}
         defaultValues={defaults}
+        detailExtraContent={(
+          <FormControlLabel
+            control={<Switch checked={recentOnly} onChange={(event) => setRecentOnly(event.target.checked)} size="small" />}
+            label="최근 이력만 보기"
+            sx={{ m: 0, whiteSpace: 'nowrap' }}
+          />
+        )}
+        detailExtraActiveFilterCount={recentOnly ? 0 : 1}
         onDetailValuesChange={setDraft}
-        onDetailSearch={(values) => runSearch(values, keyword)}
+        onDetailSearch={(values) => runSearch(values, keyword, recentOnly)}
         onDetailReset={(values) => {
           setValidation([]);
           setDraft(values);
           setApplied(values);
+          setRecentOnly(true);
           setKeyword('');
-          void load(toFilter(values, ''), 1);
+          void load(toFilter(values, '', true));
         }}
         detailLoading={loading}
       />
@@ -251,18 +265,6 @@ export function AccessHistoryTab({ canExportExcel, onSearchAction }: Props) {
             allowDeleteRowInContextMenu={false}
           />
         </Box>
-        {total > ACCESS_HISTORY_PAGE_SIZE ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', pt: 2 }}>
-            <Pagination
-              count={pageCount}
-              page={page}
-              disabled={loading}
-              onChange={(_event, next) => void load(lastFilter.current, next)}
-              siblingCount={0}
-              aria-label="접속 이력 페이지"
-            />
-          </Box>
-        ) : null}
       </Box>
     </PageLoadBoundary>
   );

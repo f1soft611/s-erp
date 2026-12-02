@@ -21,12 +21,12 @@ import org.springframework.web.server.ResponseStatusException;
 import egovframework.com.cmm.LoginVO;
 import egovframework.com.cmm.ResponseCode;
 import egovframework.com.cmm.service.ResultVO;
-import egovframework.com.cmm.util.EgovAccessControlHelper;
 import egovframework.com.cmm.util.ResultVoHelper;
 import egovframework.let.system.accounts.domain.model.AccountRolesRequestVO;
 import egovframework.let.system.accounts.domain.model.AccountStatusRequestVO;
 import egovframework.let.system.accounts.domain.model.AccountVO;
 import egovframework.let.system.accounts.service.AccountService;
+import egovframework.let.system.protection.MenuPermissionGuard;
 import egovframework.let.system.protection.PlatformAdminGuard;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -39,15 +39,18 @@ import lombok.RequiredArgsConstructor;
 @Tag(name = "AccountApiController", description = "계정 관리")
 public class AccountApiController {
 
+    private static final String ACCOUNT_MENU_PATH = "/settings/system/accounts";
+
     private final ResultVoHelper resultVoHelper;
     private final AccountService accountService;
+    private final MenuPermissionGuard menuPermissionGuard;
 
     @GetMapping
     public ResultVO listAccounts(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String status,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        requireAccountPermission(user, MenuPermissionGuard.Action.READ);
         Map<String, Object> resultMap = new HashMap<String, Object>();
         resultMap.put("resultList", accountService.listAccounts(user.getTenantId(), keyword, status,
                 PlatformAdminGuard.isPlatformAdmin(user)));
@@ -59,7 +62,7 @@ public class AccountApiController {
             @PathVariable Long loginId,
             @RequestBody AccountStatusRequestVO payload,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        requireAccountPermission(user, MenuPermissionGuard.Action.UPDATE);
         String useAt = payload == null ? null : payload.getUseAt();
         return itemResult(accountService.updateStatus(
                 user.getTenantId(), resolveUserId(user), user.getId(), loginId, useAt,
@@ -70,7 +73,7 @@ public class AccountApiController {
     public ResultVO resetPassword(
             @PathVariable Long loginId,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        requireAccountPermission(user, MenuPermissionGuard.Action.UPDATE);
         Map<String, Object> resultMap = new HashMap<String, Object>();
         resultMap.put("item", accountService.resetPassword(user.getTenantId(), resolveUserId(user), loginId,
                 PlatformAdminGuard.isPlatformAdmin(user)));
@@ -81,7 +84,7 @@ public class AccountApiController {
     public ResultVO unlock(
             @PathVariable Long loginId,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        requireAccountPermission(user, MenuPermissionGuard.Action.UPDATE);
         return itemResult(accountService.unlock(user.getTenantId(), resolveUserId(user), loginId,
                 PlatformAdminGuard.isPlatformAdmin(user)));
     }
@@ -91,7 +94,7 @@ public class AccountApiController {
             @PathVariable Long loginId,
             @RequestBody AccountRolesRequestVO payload,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        requireAccountPermission(user, MenuPermissionGuard.Action.UPDATE);
         return itemResult(accountService.updateRoles(
                 user.getTenantId(), resolveUserId(user), loginId, payload == null ? null : payload.getRoleIds(),
                 PlatformAdminGuard.isPlatformAdmin(user)));
@@ -103,10 +106,8 @@ public class AccountApiController {
         return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
     }
 
-    private void requireAdmin(LoginVO user) {
-        if (!EgovAccessControlHelper.isTenantAdmin(user)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ResponseCode.AUTH_ERROR.getMessage());
-        }
+    private void requireAccountPermission(LoginVO user, MenuPermissionGuard.Action action) throws Exception {
+        menuPermissionGuard.authorize(user, ACCOUNT_MENU_PATH, action);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

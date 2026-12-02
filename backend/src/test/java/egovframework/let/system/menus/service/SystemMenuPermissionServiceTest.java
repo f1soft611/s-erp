@@ -47,7 +47,7 @@ class SystemMenuPermissionServiceTest {
         when(systemMenuDAO.selectMenuPermissionCodes(menuId)).thenReturn(Arrays.asList("READ", "CREATE"));
 
         SystemMenuVO result = service.replaceMenuPermissions(
-                tenantId, menuId, request(" READ ", "CREATE", "READ", " "));
+                tenantId, menuId, request(" READ ", "CREATE", "READ", " "), true);
 
         assertEquals(Arrays.asList("READ", "CREATE"), result.getPermissionCodes());
         verify(systemMenuDAO).deleteMenuPermissions(menuId);
@@ -62,7 +62,7 @@ class SystemMenuPermissionServiceTest {
         when(systemMenuDAO.countChildMenus(anyMap())).thenReturn(1);
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                () -> service.replaceMenuPermissions(tenantId, menuId, request("READ")));
+                () -> service.replaceMenuPermissions(tenantId, menuId, request("READ"), true));
 
         assertEquals("하위 메뉴가 있는 메뉴에는 버튼 권한을 설정할 수 없습니다.", exception.getMessage());
     }
@@ -76,7 +76,7 @@ class SystemMenuPermissionServiceTest {
         when(systemMenuDAO.countActivePermissionCodes(Arrays.asList("READ", "UNKNOWN"))).thenReturn(1);
 
         assertThrows(IllegalArgumentException.class,
-                () -> service.replaceMenuPermissions(tenantId, menuId, request("READ", "UNKNOWN")));
+                () -> service.replaceMenuPermissions(tenantId, menuId, request("READ", "UNKNOWN"), true));
     }
 
         @Test
@@ -88,7 +88,7 @@ class SystemMenuPermissionServiceTest {
         when(systemMenuDAO.countActivePermissionCodes(Arrays.asList("READ", "INACTIVE"))).thenReturn(1);
 
         assertThrows(IllegalArgumentException.class,
-            () -> service.replaceMenuPermissions(tenantId, menuId, request("READ", "INACTIVE", "READ")));
+            () -> service.replaceMenuPermissions(tenantId, menuId, request("READ", "INACTIVE", "READ"), true));
 
         verify(systemMenuDAO, never()).deleteMenuPermissions(menuId);
         verify(systemMenuDAO, never()).insertMenuPermissions(
@@ -350,9 +350,9 @@ class SystemMenuPermissionServiceTest {
     }
 
     @Test
-    void nonPlatformTreeExcludesModulesMenu() throws Exception {
+    void nonPlatformTreeExcludesPlatformOnlyFlaggedMenu() throws Exception {
         for (String roleCode : new String[] { "TENANT_ADMIN", "ADMIN", "TENANT_USER", "platform_admin", null }) {
-            List<MenuTreeNodeVO> children = settingsChildren(roleCode, "/settings/system/modules",
+            List<MenuTreeNodeVO> children = settingsChildren(roleCode, "/settings/system/modules", "Y",
                     Arrays.asList(4L, 5L));
             assertEquals(false, hasMenu(children, 5L), "role " + roleCode);
             assertEquals(true, hasMenu(children, 4L));
@@ -360,24 +360,19 @@ class SystemMenuPermissionServiceTest {
     }
 
     @Test
-    void platformTreeIncludesModulesMenu() throws Exception {
+    void platformTreeIncludesPlatformOnlyFlaggedMenu() throws Exception {
         for (String roleCode : new String[] { "PLATFORM_ADMIN", " PLATFORM_ADMIN " }) {
-            List<MenuTreeNodeVO> children = settingsChildren(roleCode, "/settings/system/modules",
+            List<MenuTreeNodeVO> children = settingsChildren(roleCode, "/settings/system/modules", "Y",
                     Arrays.asList(4L, 5L));
             assertEquals(true, hasMenu(children, 5L), "role " + roleCode);
         }
     }
 
     @Test
-    void modulesMenuSubpathAlsoExcluded() throws Exception {
-        for (String url : new String[] { "/settings/system/modules/", "/settings/system/modules/detail" }) {
-            List<MenuTreeNodeVO> children = settingsChildren("TENANT_ADMIN", url, Arrays.asList(4L, 5L));
-            assertEquals(false, hasMenu(children, 5L), "url " + url);
-        }
-        // 접두 문자열만 같은 별개 경로는 제외 대상이 아니다.
-        List<MenuTreeNodeVO> similar = settingsChildren("TENANT_ADMIN", "/settings/system/modules-extra",
+    void nonFlaggedMenuWithModulesLikeUrlIsNotExcluded() throws Exception {
+        List<MenuTreeNodeVO> children = settingsChildren("TENANT_ADMIN", "/settings/system/modules", "N",
                 Arrays.asList(4L, 5L));
-        assertEquals(true, hasMenu(similar, 5L));
+        assertEquals(true, hasMenu(children, 5L));
     }
 
     @Test
@@ -435,6 +430,12 @@ class SystemMenuPermissionServiceTest {
     /** 시스템관리(3) 아래에 roles(4)와 대상 메뉴(5, targetUrl)를 두고 grantedMenuIds에 READ를 부여한 트리의 시스템관리 자식 노드. */
     private List<MenuTreeNodeVO> settingsChildren(String roleCode, String targetUrl, List<Long> grantedMenuIds)
             throws Exception {
+        return settingsChildren(roleCode, targetUrl, "N", grantedMenuIds);
+    }
+
+    private List<MenuTreeNodeVO> settingsChildren(String roleCode, String targetUrl, String platformOnlyAt,
+            List<Long> grantedMenuIds)
+            throws Exception {
         SystemMenuDAO dao = mock(SystemMenuDAO.class);
         SystemModuleService modules = mock(SystemModuleService.class);
         SystemMenuServiceImpl service = new SystemMenuServiceImpl(dao, modules);
@@ -454,6 +455,7 @@ class SystemMenuPermissionServiceTest {
         target.setModuleId(2L);
         target.setParentMenuId(3L);
         target.setMenuUrl(targetUrl);
+        target.setPlatformOnlyAt(platformOnlyAt);
         List<Map<String, Object>> rows = new java.util.ArrayList<>();
         for (Long id : grantedMenuIds) {
             rows.add(permissionCodeRow(id, "READ"));

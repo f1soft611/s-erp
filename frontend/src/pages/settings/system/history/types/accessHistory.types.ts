@@ -21,10 +21,9 @@ export type AccessLogRow = {
 export type AccessHistoryQuery = {
   from: string;
   to: string;
+  recentOnly: boolean;
   eventCd?: AccessEventCd;
   keyword?: string;
-  page: number;
-  size: number;
 };
 
 export type AccessHistoryResult = { items: AccessLogRow[]; total: number };
@@ -40,5 +39,3 @@ export const ACCESS_FAIL_REASON_LABELS: Record<AccessFailReason, string> = {
   ACCOUNT_LOCKED: '잠긴 계정',
   INVALID_CREDENTIALS: '인증 실패',
 };
-
-export const ACCESS_HISTORY_PAGE_SIZE = 20;

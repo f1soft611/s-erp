@@ -26,9 +26,9 @@ import egovframework.com.cmm.ResponseCode;
 import egovframework.com.cmm.service.ResultVO;
 import egovframework.com.cmm.util.ResultVoHelper;
 import egovframework.let.system.history.access.domain.model.SystemAccessLogSearchVO;
+import egovframework.let.system.history.access.domain.model.SystemAccessLogRowVO;
 import egovframework.let.system.history.access.domain.model.SystemAccessMenuOpenRequestVO;
 import egovframework.let.system.history.access.service.SystemAccessLogService;
-import egovframework.let.system.history.access.service.SystemAccessLogService.AccessLogPage;
 import egovframework.let.system.history.service.SystemHistoryAccessGuard;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -48,9 +48,6 @@ public class SystemAccessHistoryApiController {
     private static final List<String> EVENT_CODES = Arrays.asList("LOGIN_OK", "LOGIN_FAIL", "LOGOUT", "MENU_OPEN");
     private static final int MAX_RANGE_DAYS = 30; // 양끝 포함 최대 31일
     private static final int MAX_KEYWORD_LENGTH = 50;
-    private static final int DEFAULT_SIZE = 20;
-    private static final int MAX_SIZE = 100;
-    private static final int MAX_PAGE = 100000;
 
     private final ResultVoHelper resultVoHelper;
     private final SystemHistoryAccessGuard accessGuard;
@@ -69,8 +66,7 @@ public class SystemAccessHistoryApiController {
             @RequestParam(required = false) String to,
             @RequestParam(required = false) String eventCd,
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) Integer page,
-            @RequestParam(required = false) Integer size,
+            @RequestParam(defaultValue = "true") boolean recentOnly,
             @AuthenticationPrincipal LoginVO user) throws Exception {
         accessGuard.requireRead(user);
 
@@ -99,13 +95,12 @@ public class SystemAccessHistoryApiController {
             throw badRequest("검색어는 50자 이하로 입력해 주세요.");
         }
         search.setKeyword(trimmedKeyword == null || trimmedKeyword.isEmpty() ? null : trimmedKeyword);
-        search.setPage(page == null || page < 1 ? 1 : Math.min(page, MAX_PAGE));
-        search.setSize(size == null || size < 1 ? DEFAULT_SIZE : Math.min(size, MAX_SIZE));
+        search.setRecentOnly(recentOnly);
 
-        AccessLogPage result = accessLogService.search(search);
+        List<SystemAccessLogRowVO> result = accessLogService.search(search);
         Map<String, Object> body = new HashMap<String, Object>();
-        body.put("resultList", result.getItems());
-        body.put("resultCnt", result.getTotal());
+        body.put("resultList", result);
+        body.put("resultCnt", result.size());
         return resultVoHelper.buildFromMap(body, ResponseCode.SUCCESS);
     }
 

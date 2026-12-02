@@ -291,8 +291,10 @@ export function MenuManagementPage({
 
         setModules(modulesResult);
         setPermissions(permissionsResult);
-        // 보호 역할(PLATFORM_ADMIN)은 메뉴-역할 매핑 대상으로 누구에게도 제공하지 않는다.
-        const selectableRoles = nextRoles.filter((role) => role.protectedRole !== true);
+        // 보호 역할(PLATFORM_ADMIN)은 플랫폼 관리자에게만 메뉴-역할 매핑 대상으로 제공한다.
+        const selectableRoles = nextRoles.filter(
+          (role) => isPlatformAdmin || role.protectedRole !== true,
+        );
         setRoles(selectableRoles);
 
         const savedSession = initialPageSessionRef.current;

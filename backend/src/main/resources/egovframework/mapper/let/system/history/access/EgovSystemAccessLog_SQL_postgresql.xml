@@ -31,6 +31,25 @@
     <select id="selectAccessLogList"
             parameterType="egovframework.let.system.history.access.domain.model.SystemAccessLogSearchVO"
             resultType="egovframework.let.system.history.access.domain.model.SystemAccessLogRowVO">
+        WITH filtered AS (
+            SELECT access_log_id, tenant_id, event_cd, login_code, user_nm,
+                   menu_code, menu_nm, menu_url, fail_reason, ip, user_agent, occurred_at,
+                   login_account_id
+            FROM tb_system_access_log
+            <include refid="accessLogWhere"/>
+        ),
+        ranked AS (
+            SELECT filtered.*,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY COALESCE(
+                           NULLIF(login_code, ''),
+                           'ACCOUNT:' || login_account_id::text,
+                           'UNKNOWN:' || access_log_id::text
+                       )
+                       ORDER BY occurred_at DESC, access_log_id DESC
+                   ) AS user_rank
+            FROM filtered
+        )
         SELECT access_log_id AS accessLogId,
                tenant_id AS tenantId,
                event_cd AS eventCd,
@@ -43,18 +62,9 @@
                ip AS ip,
                user_agent AS userAgent,
                occurred_at AS occurredAt
-        FROM tb_system_access_log
-        <include refid="accessLogWhere"/>
+        FROM ranked
+        WHERE #{recentOnly} = FALSE OR user_rank = 1
         ORDER BY occurred_at DESC, access_log_id DESC
-        LIMIT #{size} OFFSET #{offset}
-    </select>
-
-    <select id="selectAccessLogCount"
-            parameterType="egovframework.let.system.history.access.domain.model.SystemAccessLogSearchVO"
-            resultType="long">
-        SELECT COUNT(*)
-        FROM tb_system_access_log
-        <include refid="accessLogWhere"/>
     </select>
 
     <!-- 메뉴 진입 기록용: 서버가 메뉴 이름을 직접 확인한다. 뒤 슬래시는 무시하고 비교 -->

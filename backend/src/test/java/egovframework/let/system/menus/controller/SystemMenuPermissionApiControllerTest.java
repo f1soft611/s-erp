@@ -46,7 +46,8 @@ class SystemMenuPermissionApiControllerTest {
 
     @BeforeEach
     void setUp() {
-        SystemMenuApiController controller = new SystemMenuApiController(new ResultVoHelper(), systemMenuService);
+        SystemMenuApiController controller = new SystemMenuApiController(new ResultVoHelper(), systemMenuService,
+                new egovframework.let.system.protection.MenuPermissionGuard(systemMenuService));
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(new AuthenticationPrincipalResolver())
                 .build();
@@ -71,7 +72,8 @@ class SystemMenuPermissionApiControllerTest {
         when(systemMenuService.replaceMenuPermissions(
                 org.mockito.ArgumentMatchers.eq(1L),
                 org.mockito.ArgumentMatchers.eq(11L),
-                org.mockito.ArgumentMatchers.any(SystemMenuPermissionSaveRequestVO.class))).thenReturn(menu);
+                org.mockito.ArgumentMatchers.any(SystemMenuPermissionSaveRequestVO.class),
+                org.mockito.ArgumentMatchers.eq(true))).thenReturn(menu);
 
         mockMvc.perform(put("/api/v1/system/menus/11/permissions")
                 .principal(adminAuthentication)
@@ -88,7 +90,8 @@ class SystemMenuPermissionApiControllerTest {
             when(systemMenuService.replaceMenuPermissions(
                 org.mockito.ArgumentMatchers.eq(1L),
                 org.mockito.ArgumentMatchers.eq(11L),
-                org.mockito.ArgumentMatchers.any(SystemMenuPermissionSaveRequestVO.class)))
+                org.mockito.ArgumentMatchers.any(SystemMenuPermissionSaveRequestVO.class),
+                org.mockito.ArgumentMatchers.eq(true)))
                 .thenThrow(new IllegalArgumentException("하위 메뉴가 있는 메뉴에는 버튼 권한을 설정할 수 없습니다."));
 
             mockMvc.perform(put("/api/v1/system/menus/11/permissions")
@@ -107,7 +110,8 @@ class SystemMenuPermissionApiControllerTest {
             when(systemMenuService.replaceMenuPermissions(
                 org.mockito.ArgumentMatchers.eq(1L),
                 org.mockito.ArgumentMatchers.eq(11L),
-                org.mockito.ArgumentMatchers.any(SystemMenuPermissionSaveRequestVO.class)))
+                org.mockito.ArgumentMatchers.any(SystemMenuPermissionSaveRequestVO.class),
+                org.mockito.ArgumentMatchers.eq(true)))
                 .thenThrow(new IllegalArgumentException("유효하지 않은 권한 코드입니다."));
 
             mockMvc.perform(put("/api/v1/system/menus/11/permissions")
@@ -141,6 +145,7 @@ class SystemMenuPermissionApiControllerTest {
     private UsernamePasswordAuthenticationToken authenticationFor(String roleCode) {
         LoginVO user = new LoginVO();
         user.setTenantId(1L);
+        user.setId("u1");
         user.setRoleCode(roleCode);
         return new UsernamePasswordAuthenticationToken(user, null, Collections.emptyList());
     }

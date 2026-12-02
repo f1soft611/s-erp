@@ -160,10 +160,18 @@ describe('MenuManagementPage platform protection', () => {
     expect(screen.getByRole('checkbox', { name: '읽기 1' })).not.toBeDisabled();
   });
 
-  it.each([true, false])('protectedRoleNotOfferedInMenuRoleMapping (platform=%s)', async (isPlatformAdmin) => {
-    const selector = await renderAndLoad(isPlatformAdmin);
+  it('platformAdminRoleOfferedOnlyToPlatformAdmin', async () => {
+    const platformSelector = await renderAndLoad(true);
+    fireEvent.mouseDown(platformSelector);
+    expect(screen.getByRole('option', { name: '운영자' })).toBeVisible();
+    expect(screen.getByRole('option', { name: '플랫폼 관리자' })).toBeVisible();
+  });
+
+  it('platformAdminRoleHiddenFromNonPlatform', async () => {
+    const selector = await renderAndLoad(false);
     fireEvent.mouseDown(selector);
     expect(screen.getByRole('option', { name: '운영자' })).toBeVisible();
     expect(screen.queryByRole('option', { name: '플랫폼 관리자' })).not.toBeInTheDocument();
   });
+
 });

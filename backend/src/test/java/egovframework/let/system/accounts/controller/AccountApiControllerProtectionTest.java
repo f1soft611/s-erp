@@ -43,8 +43,9 @@ class AccountApiControllerProtectionTest {
     private MockMvc mockMvc;
 
     @BeforeEach
-    void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new AccountApiController(new ResultVoHelper(), accountService))
+    void setUp() throws Exception {
+        mockMvc = MockMvcBuilders.standaloneSetup(new AccountApiController(new ResultVoHelper(), accountService,
+                egovframework.let.system.protection.MenuGrantTestSupport.guardGrantingAllExceptRole("TENANT_USER", "/settings/system/roles", "/settings/system/menus", "/settings/system/accounts")))
                 .setCustomArgumentResolvers(new PrincipalResolver()).build();
     }
 
@@ -56,6 +57,7 @@ class AccountApiControllerProtectionTest {
         for (String role : new String[] { "PLATFORM_ADMIN", "ADMIN" }) {
             LoginVO user = new LoginVO();
             user.setTenantId(1L);
+            user.setId("u1");
             user.setRoleCode(role);
             user.setUniqId("9");
             mockMvc.perform(put("/api/v1/system/accounts/55/roles")
@@ -82,9 +84,27 @@ class AccountApiControllerProtectionTest {
         verify(accountService).listAccounts(eq(1L), any(), any(), eq(false));
     }
 
+    @Test
+    void nonPlatformNeedsAccountsMenuPermissionPerAction() throws Exception {
+        MockMvc readOnly = MockMvcBuilders.standaloneSetup(new AccountApiController(new ResultVoHelper(), accountService,
+                egovframework.let.system.protection.MenuGrantTestSupport.guard(true, false, false, false,
+                        "/settings/system/accounts")))
+                .setCustomArgumentResolvers(new PrincipalResolver()).build();
+        when(accountService.listAccounts(eq(1L), any(), any(), anyBoolean())).thenReturn(Collections.emptyList());
+
+        readOnly.perform(get("/api/v1/system/accounts").principal(token("TENANT_USER"))).andExpect(status().isOk());
+        readOnly.perform(put("/api/v1/system/accounts/55/status").principal(token("TENANT_USER"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"useAt\":\"N\"}"))
+                .andExpect(status().isForbidden());
+        readOnly.perform(post("/api/v1/system/accounts/55/password-reset").principal(token("TENANT_USER")))
+                .andExpect(status().isForbidden());
+        verify(accountService, org.mockito.Mockito.never()).resetPassword(any(), any(), any(), anyBoolean());
+    }
+
     private static UsernamePasswordAuthenticationToken token(String role) {
         LoginVO user = new LoginVO();
         user.setTenantId(1L);
+        user.setId("u1");
         user.setRoleCode(role);
         user.setUniqId("9");
         return new UsernamePasswordAuthenticationToken(user, null, Collections.emptyList());

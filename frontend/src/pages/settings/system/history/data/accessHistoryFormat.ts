@@ -22,3 +22,28 @@ export function formatOccurredAt(value: string | number | null | undefined): str
   }
   return text.replace('T', ' ').slice(0, 19);
 }
+
+export function formatBrowserInfo(userAgent: string | null | undefined): string {
+  const value = userAgent?.trim() ?? '';
+  const browser = /Edg(?:A|iOS)?\//i.test(value)
+    ? 'Edge'
+    : /(?:Chrome|CriOS|Chromium)\//i.test(value)
+      ? 'Chrome'
+      : /(?:Firefox|FxiOS)\//i.test(value)
+        ? 'Firefox'
+        : /Safari\//i.test(value) && /Version\//i.test(value)
+          ? 'Safari'
+          : '기타 브라우저';
+  const os = /Android/i.test(value)
+    ? 'Android'
+    : /iPhone|iPad|iPod/i.test(value)
+      ? 'iOS'
+      : /Windows NT/i.test(value)
+        ? 'Windows'
+        : /Mac OS X|Macintosh/i.test(value)
+          ? 'macOS'
+          : /Linux/i.test(value)
+            ? 'Linux'
+            : '운영체제 확인 불가';
+  return `${browser} · ${os}`;
+}

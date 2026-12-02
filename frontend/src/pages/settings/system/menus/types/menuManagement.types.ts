@@ -15,6 +15,8 @@ export type MenuManagementRow = {
   description: string;
   permissionGroup: string;
   permissionCodes: string[];
+  /** 플랫폼 전용 화면 여부. 플랫폼 관리자만 노출·편집한다. */
+  platformOnly: boolean;
 };
 
 export type MenuPermissionDefinition = {

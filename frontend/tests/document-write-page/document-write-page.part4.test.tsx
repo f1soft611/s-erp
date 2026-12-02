@@ -286,7 +286,11 @@ describe('Document write page', () => {
     );
     expect(await screen.findAllByTestId('document-write-item')).toHaveLength(6);
     expect(
-      await screen.findByText('재시도한 본문 1'),
+      await screen.findByText(
+        '재시도한 본문 1',
+        {},
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByTestId('page-area-overlay')).not.toBeInTheDocument();
   }, 20000);

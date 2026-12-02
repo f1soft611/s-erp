@@ -24,6 +24,7 @@ import egovframework.let.system.menus.domain.model.SystemMenuPermissionSaveReque
 import egovframework.let.system.menus.domain.model.SystemMenuSaveRequestVO;
 import egovframework.let.system.menus.domain.model.SystemMenuVO;
 import egovframework.let.system.menus.service.SystemMenuService;
+import egovframework.let.system.protection.MenuPermissionGuard;
 import egovframework.let.system.protection.PlatformAdminGuard;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -45,8 +46,11 @@ import lombok.RequiredArgsConstructor;
 @Tag(name = "SystemMenuApiController", description = "메뉴 관리")
 public class SystemMenuApiController {
 
+    private static final String MENU_PATH = "/settings/system/menus";
+
     private final ResultVoHelper resultVoHelper;
     private final SystemMenuService systemMenuService;
+    private final MenuPermissionGuard menuPermissionGuard;
 
     @Operation(summary = "메뉴 목록 조회", security = { @SecurityRequirement(name = "Authorization") },
             tags = { "SystemMenuApiController" })
@@ -61,7 +65,7 @@ public class SystemMenuApiController {
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         Map<String, Object> resultMap = new HashMap<>();
         // 플랫폼 전용 항목 제외 여부는 요청 파라미터가 아닌 인증 사용자로만 결정한다.
-        boolean excludePlatformOnly = !PlatformAdminGuard.isPlatformAdmin(user);
+        boolean excludePlatformOnly = !menuPermissionGuard.authorize(user, MENU_PATH, MenuPermissionGuard.Action.READ);
         if (roleId == null) {
             resultMap.put("resultList", systemMenuService.listMenus(user.getTenantId(), moduleId, excludePlatformOnly));
         } else {
@@ -137,9 +141,11 @@ public class SystemMenuApiController {
             @PathVariable Long id,
             @RequestBody SystemMenuPermissionSaveRequestVO payload,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        // 메뉴가 제공하는 버튼 권한 코드 정의는 메뉴 구조의 일부이므로 플랫폼 관리자만 변경한다.
         PlatformAdminGuard.requirePlatformAdmin(user);
         try {
-            SystemMenuVO menu = systemMenuService.replaceMenuPermissions(user.getTenantId(), id, payload);
+            SystemMenuVO menu = systemMenuService.replaceMenuPermissions(user.getTenantId(), id, payload,
+                    true);
             Map<String, Object> resultMap = new HashMap<>();
             resultMap.put("item", menu);
             return ResponseEntity.ok(resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS));

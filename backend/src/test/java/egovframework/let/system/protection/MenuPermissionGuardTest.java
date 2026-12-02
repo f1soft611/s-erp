@@ -161,4 +161,25 @@ class MenuPermissionGuardTest {
         assertStatus(HttpStatus.FORBIDDEN, () -> guard.require(user("PLATFORM_ADMIN"), PATH, Action.READ));
         verify(menus).getMyMenuTree(eq(1L), eq("hong"), eq(3L), eq("PLATFORM_ADMIN"));
     }
+
+    @Test
+    void authorizeLetsPlatformAdminThroughWithoutLoadingTheTree() throws Exception {
+        assertEquals(true, guard.authorize(user("PLATFORM_ADMIN"), PATH, Action.UPDATE));
+        verify(menus, never()).getMyMenuTree(anyLong(), anyString(), any(), any());
+    }
+
+    @Test
+    void authorizeChecksMenuPermissionForOthersAndReturnsFalse() throws Exception {
+        tree(node(PATH, permission(true, false, true, false)));
+        assertEquals(false, guard.authorize(user("TENANT_USER"), PATH, Action.UPDATE));
+        assertStatus(HttpStatus.FORBIDDEN, () -> guard.authorize(user("TENANT_USER"), PATH, Action.DELETE));
+    }
+
+    @Test
+    void authorizeRejectsMissingAuthenticationWith401() throws Exception {
+        assertStatus(HttpStatus.UNAUTHORIZED, () -> guard.authorize(null, PATH, Action.READ));
+        LoginVO noTenantPlatform = user("PLATFORM_ADMIN");
+        noTenantPlatform.setTenantId(null);
+        assertStatus(HttpStatus.UNAUTHORIZED, () -> guard.authorize(noTenantPlatform, PATH, Action.READ));
+    }
 }
