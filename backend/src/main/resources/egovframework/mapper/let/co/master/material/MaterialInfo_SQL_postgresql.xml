@@ -49,6 +49,7 @@
         <result property="parentMaterialCode" column="parent_material_code"/>
         <result property="parentMaterialName" column="parent_material_name"/>
         <result property="childCount" column="child_count"/>
+        <result property="imageCount" column="image_count"/>
         <result property="customerName" column="customer_name"/>
     </resultMap>
     <sql id="columns">
@@ -74,6 +75,9 @@
          WHERE child.tenant_id = tb_material_info.tenant_id
              AND child.parent_material_id = tb_material_info.material_id
              AND child.delete_status = 'N' AND child.deleted_at IS NULL) AS child_count,
+        (SELECT COUNT(*) FROM tb_material_images material_image
+         WHERE material_image.tenant_id = tb_material_info.tenant_id
+             AND material_image.material_id = tb_material_info.material_id) AS image_count,
         (SELECT concat_ws(' > ', grandparent.item_cls_nm, parent.item_cls_nm, selected.item_cls_nm)
          FROM tb_cls_item selected
          LEFT JOIN tb_cls_item parent ON parent.tenant_id = selected.tenant_id
@@ -133,6 +137,13 @@
         WHERE <include refid="activeTenant"/>
           AND material_id IN
           <foreach collection="materialIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY material_code ASC, material_id ASC
+    </select>
+    <select id="selectChildrenByParentIds" parameterType="map" resultMap="materialMap">
+        SELECT <include refid="columns"/> FROM tb_material_info
+        WHERE <include refid="activeTenant"/>
+          AND parent_material_id IN
+          <foreach collection="parentIds" item="id" open="(" separator="," close=")">#{id}</foreach>
         ORDER BY material_code ASC, material_id ASC
     </select>
     <select id="selectActiveChildCount" parameterType="map" resultType="long">

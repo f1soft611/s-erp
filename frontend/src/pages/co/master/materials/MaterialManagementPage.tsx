@@ -140,6 +140,11 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
     () => resolvePackagingRules(getDecimalColumnContract('co.material'), decimalRule),
     [decimalRule],
   );
+  // 이미지를 방금 추가·삭제한 품목의 장수. 목록 응답의 imageCount보다 우선해 그리드 아이콘을 바로 맞춘다.
+  const [imageCounts, setImageCounts] = useState<Record<number, number>>({});
+  const handleImageCount = useCallback((id: number, count: number) => {
+    setImageCounts((current) => (current[id] === count ? current : { ...current, [id]: count }));
+  }, []);
   const columns = useMemo(() => createMaterialColumns(
     (row) => !management.saving && !row.contextOnly
       && (String(row.materialId).startsWith('new-material-') ? canCreate : canUpdate),
@@ -147,8 +152,8 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
     (_row, apply) => { setClassificationPicker({ apply }); return undefined; },
     viewMode === 'LIST',
     (_row, apply) => { setCustomerPicker({ apply }); return undefined; },
-    packagingRules,
-  ), [canCreate, canUpdate, management.saving, management.options, management.rows, viewMode, packagingRules]);
+    packagingRules, imageCounts,
+  ), [canCreate, canUpdate, management.saving, management.options, management.rows, viewMode, packagingRules, imageCounts]);
   // 품목계정은 입력 필수라 조회조건에서 '선택 안 함'(빈 값)은 의미가 없어 뺀다. 컬럼·폼의 선택지는 그대로 둔다.
   const detailFields = useMemo(() => toPageSearchFields(columns).map((field) => (
     field.field === 'materialTypeCode' && 'options' in field && field.options
@@ -180,7 +185,7 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
   // 이미지 미리보기: 저장된 품목 하나를 골랐을 때만 이미지가 있다. 장수 배지는 패널이 닫혀 있어도 보이고, 내용은 패널이 열릴 때만 받는다.
   const previewOpen = searchSession?.previewOpen === true;
   const imageMaterialId = canViewHistory ? historyDocId : null;
-  const imageState = useMaterialImages(imageMaterialId, previewOpen);
+  const imageState = useMaterialImages(imageMaterialId, previewOpen, handleImageCount);
   const imageCount = imageMaterialId === null ? 0 : imageState.count;
   const unsavedNewSelected = Boolean(historyTarget) && !canViewHistory;
   // 그리드는 선택이 같아도 새 배열을 넘기므로, 값이 같으면 상태를 바꾸지 않아 다시 그리기 반복을 막는다.

@@ -39,9 +39,9 @@ class MaterialImageMapperXmlTest {
     }
 
     @Test
-    void materialListMapperNeverReadsImages() throws Exception {
+    void materialListMapperOnlyCountsImagesAndNeverReadsImageData() throws Exception {
         String materialMapper = read("MaterialInfo_SQL_postgresql.xml");
-        assertThat(materialMapper).doesNotContain("image_data").doesNotContain("tb_material_images");
+        assertThat(materialMapper).doesNotContain("image_data").contains("AS image_count");
     }
 
     @Test

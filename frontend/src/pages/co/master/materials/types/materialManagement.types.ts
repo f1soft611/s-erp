@@ -142,6 +142,8 @@ export type MaterialRow = MaterialPayload & {
   parentAt?: 'Y' | 'N';
   /** 조회 조건에는 맞지 않지만 하위 품목의 상위라서 함께 내려온 품목. 수정할 수 없다. */
   contextOnly?: boolean;
+  /** 등록된 이미지 장수(목록 응답). 이미지를 추가·삭제하면 화면이 따로 갱신한다. */
+  imageCount?: number;
   materialId: string | number;
   tenantId?: number;
   createdBy?: string;

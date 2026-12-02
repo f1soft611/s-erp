@@ -140,6 +140,47 @@ class MaterialInfoHierarchyTest {
     }
 
     @Test
+    void listWithAncestorsAddsChildrenOfMatchedParentsAsContextOnly() throws Exception {
+        MaterialInfoVO parent = material(1L, "000001", "SEMI", null, "Y", 2);
+        parent.setParentAt("Y");
+        MaterialInfoVO matchedChild = material(3L, "000003", "PRODUCT", 1L, "Y", 0);
+        MaterialInfoVO unmatchedChild = material(4L, "000004", "GOODS", 1L, "N", 0);
+        MaterialInfoVO plain = material(9L, "000009", "RAW", null, "Y", 0);
+        when(dao.selectMaterialList(anyMap())).thenReturn(Arrays.asList(parent, matchedChild, plain));
+        when(dao.selectChildrenByParentIds(anyMap())).thenReturn(Arrays.asList(matchedChild, unmatchedChild));
+        MaterialInfoSearchCondition condition = new MaterialInfoSearchCondition();
+        condition.setIncludeAncestors(true);
+
+        List<MaterialInfoVO> rows = service.listMaterials(9L, condition);
+
+        assertThat(rows).extracting(MaterialInfoVO::getMaterialCode).containsExactly("000001", "000003", "000004", "000009");
+        assertThat(unmatchedChild.isContextOnly()).isTrue();
+        assertThat(matchedChild.isContextOnly()).isFalse();
+        assertThat(parent.isContextOnly()).isFalse();
+        ArgumentCaptor<Map<String, Object>> captured = ArgumentCaptor.forClass(Map.class);
+        verify(dao).selectChildrenByParentIds(captured.capture());
+        assertThat(captured.getValue()).containsEntry("tenantId", 9L).containsEntry("parentIds", Arrays.asList(1L));
+        verify(dao, never()).selectMaterialsByIds(anyMap());
+    }
+
+    @Test
+    void listWithAncestorsDoesNotAddSiblingsOfAMatchedChildOrQueryChildrenWithoutParents() throws Exception {
+        MaterialInfoVO child = material(3L, "000003", "PRODUCT", 1L, "Y", 0);
+        MaterialInfoVO parent = material(1L, "000001", "SEMI", null, "Y", 2);
+        parent.setParentAt("Y");
+        when(dao.selectMaterialList(anyMap())).thenReturn(Collections.singletonList(child));
+        when(dao.selectMaterialsByIds(anyMap())).thenReturn(Collections.singletonList(parent));
+        MaterialInfoSearchCondition condition = new MaterialInfoSearchCondition();
+        condition.setIncludeAncestors(true);
+
+        List<MaterialInfoVO> rows = service.listMaterials(9L, condition);
+
+        assertThat(rows).extracting(MaterialInfoVO::getMaterialCode).containsExactly("000001", "000003");
+        assertThat(parent.isContextOnly()).isTrue();
+        verify(dao, never()).selectChildrenByParentIds(anyMap());
+    }
+
+    @Test
     void listFiltersByUseAtAndRejectsOtherValues() throws Exception {
         when(dao.selectMaterialList(anyMap())).thenReturn(Collections.<MaterialInfoVO>emptyList());
         MaterialInfoSearchCondition condition = new MaterialInfoSearchCondition();

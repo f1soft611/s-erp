@@ -48,6 +48,20 @@ describe('useMaterialImages', () => {
     expect(result.current.loading).toBe(false);
   });
 
+  it('reports the count whenever the list is loaded, including after an upload and a delete', async () => {
+    const onCount = vi.fn();
+    const { result } = renderHook(() => useMaterialImages(1, false, onCount), { wrapper });
+    await waitFor(() => expect(onCount).toHaveBeenCalledWith(1, 2));
+    service.uploadMaterialImage.mockResolvedValue(meta(3));
+    service.fetchMaterialImages.mockResolvedValue([meta(1), meta(2), meta(3)]);
+    await act(async () => { await result.current.add(png()); });
+    expect(onCount).toHaveBeenLastCalledWith(1, 3);
+    service.deleteMaterialImage.mockResolvedValue(undefined);
+    service.fetchMaterialImages.mockResolvedValue([meta(1)]);
+    await act(async () => { await result.current.remove(2); });
+    expect(onCount).toHaveBeenLastCalledWith(1, 1);
+  });
+
   it('fetches the content once it is wanted, without asking for the list again', async () => {
     const { result, rerender } = renderHook(({ open }) => useMaterialImages(1, open), {
       wrapper, initialProps: { open: false },

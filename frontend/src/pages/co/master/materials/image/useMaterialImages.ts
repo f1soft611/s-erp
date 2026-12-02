@@ -18,7 +18,12 @@ export type MaterialImagesState = ReturnType<typeof useMaterialImages>;
  * 선택한 품목의 이미지 목록(메타데이터)은 항상 불러오고, 이미지 내용(blob)은 loadContent 가 true 일 때만 받는다.
  * materialId 가 null 이면 아무것도 하지 않는다. 객체 URL 은 내용을 그만 쓰거나 품목이 바뀌거나 언마운트될 때 해제한다.
  */
-export function useMaterialImages(materialId: number | null, loadContent: boolean) {
+export function useMaterialImages(
+  materialId: number | null,
+  loadContent: boolean,
+  /** 이미지 목록을 새로 받을 때마다 그 품목의 장수를 알려 준다(그리드의 이미지 아이콘 갱신용). */
+  onCount?: (materialId: number, count: number) => void,
+) {
   const { showSuccess, showError } = useNotification();
   const [metas, setMetas] = useState<MaterialImageMeta[]>([]);
   const [metaLoading, setMetaLoading] = useState(false);
@@ -31,6 +36,8 @@ export function useMaterialImages(materialId: number | null, loadContent: boolea
   const version = useRef(0);
   const target = useRef<number | null>(materialId);
   const busy = useRef(false);
+  const onCountRef = useRef(onCount);
+  useEffect(() => { onCountRef.current = onCount; });
 
   const releaseUrls = useCallback((keep?: ReadonlySet<number>) => {
     let changed = false;
@@ -52,6 +59,7 @@ export function useMaterialImages(materialId: number | null, loadContent: boolea
       const next = [...await fetchMaterialImages(id)].sort(bySeq);
       if (current !== version.current) return false;
       setMetas(next);
+      onCountRef.current?.(id, next.length);
       return true;
     } catch (cause) {
       if (current === version.current) {

@@ -24,6 +24,9 @@ public class MaterialInfoVO extends MaterialInfoSaveRequestVO {
     @Schema(description = "삭제되지 않은 하위 품목 수")
     @HistoryIgnore
     private Integer childCount;
+    @Schema(description = "등록된 이미지 장수(목록 표시용, 이미지 내용은 포함하지 않는다). 저장되지 않는 값")
+    @HistoryIgnore
+    private Integer imageCount;
     @Schema(description = "조회 조건에는 맞지 않지만 하위 품목의 상위라서 함께 내려준 품목이면 true. 저장되지 않는 값")
     @HistoryIgnore
     private boolean contextOnly;

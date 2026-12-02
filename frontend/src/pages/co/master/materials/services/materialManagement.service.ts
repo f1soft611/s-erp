@@ -120,6 +120,8 @@ export function normalizeMaterialRow(source: Record<string, unknown>): MaterialR
   row.childCount = numeric(source.childCount, '품규 수', true) ?? 0;
   row.parentAt = source.parentAt === 'Y' ? 'Y' : 'N';
   row.contextOnly = source.contextOnly === true;
+  const imageCount = Number(source.imageCount);
+  row.imageCount = Number.isSafeInteger(imageCount) && imageCount > 0 ? imageCount : 0;
   row.safeInvoice = numeric(source.safeInvoice, '안전재고');
   row.expiryedCount = numeric(source.expiryedCount, '소비기한계산숫자', true);
   row.expiryedStatus = requireExpiryStatus(source.expiryedStatus);

@@ -1,4 +1,5 @@
-import { Chip } from '@mui/material';
+import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
+import { Box, Chip } from '@mui/material';
 import { F1GridHighlightText, type F1GridColumn } from '../../../../../shared/components/f1-grid';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 import {
@@ -9,7 +10,7 @@ import {
   type MaterialOption,
   type MaterialRow,
 } from '../types/materialManagement.types';
-import { CONTEXT_ONLY_HINT, PARENT_ITEM_LABEL } from './materialHierarchy';
+import { contextOnlyHint, PARENT_ITEM_LABEL } from './materialHierarchy';
 import {
   PACKAGING_QTY_LABEL,
   PACKAGING_UNIT_WEIGHT_LABEL,
@@ -69,6 +70,8 @@ export function createMaterialColumns(
   onOpenCustomer?: F1GridColumn<MaterialRow>['onOpenCodePicker'],
   /** 시스템 소수점 정책에서 얻은 단위중량·PKG 규칙. 모르면(불러오기 전) PKG 값을 계산하지 않는다. */
   packagingRules?: PackagingRules,
+  /** 이미지를 방금 추가·삭제한 품목의 장수(목록 응답의 `imageCount`보다 우선한다). */
+  imageCounts: Readonly<Record<number, number>> = {},
 ): F1GridColumn<MaterialRow>[] {
   const columns: F1GridColumn<MaterialRow>[] = [
     {
@@ -145,6 +148,16 @@ export function createMaterialColumns(
                 {context.row.parentAt === 'Y' ? (
                   <Chip label={PARENT_BADGE_LABEL} size="small" color="primary" variant="outlined"
                     sx={{ ml: 0.5, height: 16, fontSize: 10, flexShrink: 0, '& .MuiChip-label': { px: 0.5 } }} />
+                ) : null}
+                {(imageCounts[Number(context.row.materialId)] ?? context.row.imageCount ?? 0) > 0 ? (
+                  <Box component="span" role="img" title="등록된 이미지가 있습니다."
+                    aria-label={`이미지 ${imageCounts[Number(context.row.materialId)] ?? context.row.imageCount}장`}
+                    sx={{
+                      ml: 0.5, height: 16, px: 0.25, flexShrink: 0, display: 'inline-flex', alignItems: 'center',
+                      border: 1, borderColor: 'text.secondary', borderRadius: 0.5, color: 'text.secondary',
+                    }}>
+                    <ImageOutlinedIcon sx={{ fontSize: 12 }} />
+                  </Box>
                 ) : null}
               </>
             ),
@@ -320,14 +333,14 @@ export function createMaterialColumns(
       .filter((column): column is F1GridColumn<MaterialRow> => column !== undefined),
     ...columns.filter((column) => column.type !== 'rownumber' && !leadRank.has(String(column.field))),
   ];
-  // 조회 조건에는 맞지 않지만 하위 품목의 상위라서 함께 보이는 행은 흐리게 표시한다.
+  // 조회 조건에는 맞지 않지만 품규의 품군(또는 품군의 품규)이라서 함께 보이는 행은 흐리게 표시한다.
   return ordered.map((column) => ({
     ...column,
     getCellStyle: (context) => (context.row.contextOnly
       ? { opacity: 0.55, fontStyle: 'italic' }
       : column.getCellStyle?.(context)),
     getCellProps: (context) => (context.row.contextOnly
-      ? { ...column.getCellProps?.(context), title: CONTEXT_ONLY_HINT }
+      ? { ...column.getCellProps?.(context), title: contextOnlyHint(context.row) }
       : column.getCellProps?.(context)),
   }));
 }

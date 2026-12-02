@@ -5,7 +5,9 @@ import { createMaterialColumns } from '../src/pages/co/master/materials/data/mat
 import {
   ADD_CHILD_ITEM_LABEL,
   CHILD_DRAFT_BLANK_FIELDS,
+  CONTEXT_ONLY_CHILD_HINT,
   CONTEXT_ONLY_HINT,
+  contextOnlyHint,
   buildChildMaterialDraft,
   canAddChildMaterial,
   CHILD_DEFAULT_MATERIAL_TYPE,
@@ -117,6 +119,17 @@ describe('material hierarchy columns', () => {
     expect(visible(rows[0])).toBe(false);
     expect(parent?.getValue?.(rows[1])).toBe('000001 생초콜릿 반제품');
     expect(parent?.getValue?.(rows[0])).toBe('');
+  });
+
+  it('explains context-only rows differently for a parent row and a child row', () => {
+    expect(contextOnlyHint({ parentMaterialId: null })).toBe(CONTEXT_ONLY_HINT);
+    expect(contextOnlyHint({ parentMaterialId: undefined })).toBe(CONTEXT_ONLY_HINT);
+    expect(contextOnlyHint({ parentMaterialId: 7 })).toBe(CONTEXT_ONLY_CHILD_HINT);
+    expect(CONTEXT_ONLY_CHILD_HINT).toContain('품군의 품규');
+    const column = createMaterialColumns(true, [], rows).find((candidate) => candidate.field === 'materialName');
+    const child = { ...rows[2], parentMaterialId: 7, contextOnly: true };
+    const context = { row: child, column: column!, field: 'materialName' as const, value: '', rowId: child.materialId, rowIndex: 0 };
+    expect(column?.getCellProps?.(context)?.title).toBe(CONTEXT_ONLY_CHILD_HINT);
   });
 
   it('shows the parent column only in the flat list view', () => {

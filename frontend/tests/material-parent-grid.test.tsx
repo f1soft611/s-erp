@@ -80,6 +80,40 @@ describe('parent item badge', () => {
   });
 });
 
+describe('image icon badge', () => {
+  const renderName = (row: MaterialRow, counts?: Record<number, number>) => {
+    const column = createMaterialColumns(true, options, [], undefined, false, undefined, undefined, counts)
+      .find((candidate) => candidate.field === 'materialName')!;
+    return render(<>{column.renderCell?.({ row, value: row.materialName, highlightKeyword: '' } as never)}</>);
+  };
+
+  it('shows an image icon to the right of the name for items that have images', () => {
+    renderName(saved({ imageCount: 2 }));
+    expect(screen.getByRole('img', { name: '이미지 2장' })).toBeInTheDocument();
+  });
+
+  it('shows it after the parent badge', () => {
+    renderName(saved({ parentAt: 'Y', imageCount: 1 }));
+    const parent = screen.getByText(PARENT_BADGE_LABEL);
+    const icon = screen.getByRole('img', { name: '이미지 1장' });
+    expect(parent.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('hides it for items without images', () => {
+    renderName(saved({ imageCount: 0 }));
+    renderName(saved({}));
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+
+  it('prefers the live count over the loaded one', () => {
+    const { unmount } = renderName(saved({ materialId: 7, imageCount: 0 }), { 7: 3 });
+    expect(screen.getByRole('img', { name: '이미지 3장' })).toBeInTheDocument();
+    unmount();
+    renderName(saved({ materialId: 7, imageCount: 2 }), { 7: 0 });
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+});
+
 describe('material form and search order', () => {
   it('orders the basic information as account, name, use flag', () => {
     const sections = buildGridFormSections(createMaterialColumns(true, options), createMaterialRow());

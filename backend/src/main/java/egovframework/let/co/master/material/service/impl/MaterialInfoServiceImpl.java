@@ -92,25 +92,43 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
         return c != null && c.isIncludeAncestors() ? withAncestors(tenantId, rows) : rows;
     }
 
-    /** 조건에 맞는 품목의 상위 품목 중 결과에 없는 것을 contextOnly로 표시해 함께 돌려준다(코드 순). */
+    /**
+     * 조건에 맞는 품목에 덧붙여 돌려준다: 결과에 없는 상위 품목(품군)과, 조건에 맞는 품군의 품규 중 결과에 없는 것.
+     * 덧붙인 행은 contextOnly로 표시하고 전체를 코드 순으로 정렬한다.
+     */
     private List<MaterialInfoVO> withAncestors(Long tenantId, List<MaterialInfoVO> rows) throws Exception {
         if (rows == null || rows.isEmpty()) return rows;
         Set<Long> present = new HashSet<>();
         for (MaterialInfoVO row : rows) present.add(row.getMaterialId());
         Set<Long> missingParents = new LinkedHashSet<>();
+        Set<Long> parentIds = new LinkedHashSet<>();
         for (MaterialInfoVO row : rows) {
             Long parentId = row.getParentMaterialId();
             if (parentId != null && !present.contains(parentId)) missingParents.add(parentId);
+            if ("Y".equals(row.getParentAt())) parentIds.add(row.getMaterialId());
         }
-        if (missingParents.isEmpty()) return rows;
-        Map<String, Object> params = tenantParams(tenantId);
-        params.put("materialIds", new ArrayList<>(missingParents));
-        List<MaterialInfoVO> parents = dao.selectMaterialsByIds(params);
-        if (parents == null || parents.isEmpty()) return rows;
+        List<MaterialInfoVO> added = new ArrayList<>();
+        if (!missingParents.isEmpty()) {
+            Map<String, Object> params = tenantParams(tenantId);
+            params.put("materialIds", new ArrayList<>(missingParents));
+            List<MaterialInfoVO> parents = dao.selectMaterialsByIds(params);
+            if (parents != null) added.addAll(parents);
+        }
+        if (!parentIds.isEmpty()) {
+            Map<String, Object> params = tenantParams(tenantId);
+            params.put("parentIds", new ArrayList<>(parentIds));
+            List<MaterialInfoVO> children = dao.selectChildrenByParentIds(params);
+            if (children != null) {
+                for (MaterialInfoVO child : children) {
+                    if (!present.contains(child.getMaterialId())) added.add(child);
+                }
+            }
+        }
+        if (added.isEmpty()) return rows;
         List<MaterialInfoVO> merged = new ArrayList<>(rows);
-        for (MaterialInfoVO parent : parents) {
-            parent.setContextOnly(true);
-            merged.add(parent);
+        for (MaterialInfoVO extra : added) {
+            extra.setContextOnly(true);
+            merged.add(extra);
         }
         Collections.sort(merged, new Comparator<MaterialInfoVO>() {
             @Override

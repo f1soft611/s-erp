@@ -8,6 +8,12 @@ export const PARENT_ITEM_LABEL = '품군';
 export const CHILD_ITEM_LABEL = '품규';
 export const ADD_CHILD_ITEM_LABEL = '품규 추가';
 export const CONTEXT_ONLY_HINT = '조회 조건에 맞지 않지만 품규의 품군이라서 함께 표시한 품목입니다.';
+export const CONTEXT_ONLY_CHILD_HINT = '조회 조건에 맞지 않지만 품군의 품규라서 함께 표시한 품목입니다.';
+
+/** 조건에 맞지 않아 함께 표시한 행의 안내 문구: 품규 행(품군이 있음)과 품군 행이 다르다. */
+export function contextOnlyHint(row: { parentMaterialId?: unknown }): string {
+  return row.parentMaterialId == null || row.parentMaterialId === '' ? CONTEXT_ONLY_HINT : CONTEXT_ONLY_CHILD_HINT;
+}
 
 /** 상위 품목이 될 수 있는 품목계정: 반제품만. 독립 품목은 모든 계정이 가능하다. */
 export const PARENT_MATERIAL_TYPES: readonly string[] = ['SEMI'];
