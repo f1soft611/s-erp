@@ -59,7 +59,21 @@
   "co.workStandard": {
     "inputQty": { "type": "decimal" },
     "ratio": { "type": "decimal" },
-    "perPlateG": { "type": "decimal" }
+    "tempFrom": { "type": "decimal" },
+    "tempTo": { "type": "decimal" },
+    "tempTol": { "type": "decimal" },
+    "durationFrom": { "type": "decimal" },
+    "durationTo": { "type": "decimal" },
+    "durationTol": { "type": "decimal" },
+    "rpmFrom": { "type": "decimal" },
+    "rpmTo": { "type": "decimal" },
+    "rpmTol": { "type": "decimal" },
+    "filterValue": { "type": "decimal" },
+    "qty": { "type": "decimal" },
+    "area": { "type": "decimal" },
+    "workMinutes": { "type": "decimal" },
+    "requiredQty": { "type": "decimal" },
+    "setQty": { "type": "decimal" }
   },
   "groupware.archivePost": {
     "attachmentCount": { "type": "number" }

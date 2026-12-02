@@ -129,8 +129,14 @@ export const pageContentMap: Record<string, PageContent> = {
     items: [],
   },
   'work-standard-recipe': {
-    title: '작업표준서 등록(레시피)',
-    description: '제품·반제품의 배합비와 공정절차, 포장 기준을 버전별로 관리합니다.',
+    title: '작업표준서 등록',
+    description: '제품·반제품의 공정절차, 배합비, 부재료/셋트제품을 Revision별로 등록합니다. 품군은 직접 등록하고 품규는 품군의 공정절차·배합비를 이어서 사용합니다.',
+    cards: [],
+    items: [],
+  },
+  'work-standard-status': {
+    title: '작업표준서 현황',
+    description: '등록된 작업표준서를 조회하고 상세보기, 수정, 개정, 삭제를 처리합니다.',
     cards: [],
     items: [],
   },

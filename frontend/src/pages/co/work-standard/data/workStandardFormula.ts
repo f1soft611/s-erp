@@ -1,19 +1,16 @@
 import type {
   F1GridChanges,
   F1GridColumn,
-} from '../../../../../shared/components/f1-grid';
-import type { MasterPickerOption } from '../../../../../shared/components/master-picker/masterPicker.types';
-import { roundGridNumber } from '../../../../../shared/components/f1-grid/utils/grid.utils';
-import type { GridDecimalModuleRule, GridDecimalRule } from '../../../../../shared/services/gridDecimalPolicy.service';
+} from '../../../../shared/components/f1-grid';
+import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
+import { roundGridNumber } from '../../../../shared/components/f1-grid/utils/grid.utils';
+import type { GridDecimalModuleRule, GridDecimalRule } from '../../../../shared/services/gridDecimalPolicy.service';
 import {
   decimalColumnOptions,
   getDecimalColumnContract,
   resolveDecimalColumn,
-} from '../../../../../shared/services/decimalColumnContract';
-import type {
-  FormulaQuantityBasis,
-  WorkStandardFormulaRow,
-} from '../types/workStandard.types';
+} from '../../../../shared/services/decimalColumnContract';
+import type { WorkStandardFormulaRow } from '../types/workStandard.types';
 import { PROCESS_OPTIONS } from './workStandard.data';
 
 export type OpenFormulaMaterialPicker = (
@@ -23,7 +20,6 @@ export type OpenFormulaMaterialPicker = (
 export type FormulaTotals = {
   inputQty: number;
   ratio: number;
-  perPlateG: number;
 };
 
 export function createFormulaRow(): WorkStandardFormulaRow {
@@ -37,7 +33,6 @@ export function createFormulaRow(): WorkStandardFormulaRow {
     unit: '',
     inputQty: 0,
     ratio: 0,
-    perPlateG: 0,
     lotInput: true,
     substitute: '',
     remark: '',
@@ -57,7 +52,6 @@ function numericValue(value: unknown): number {
 export type FormulaDecimalRules = {
   inputQty: GridDecimalRule;
   ratio: GridDecimalRule;
-  perPlateG: GridDecimalRule;
 };
 
 export function resolveFormulaDecimalRules(policy: GridDecimalModuleRule): FormulaDecimalRules {
@@ -65,7 +59,6 @@ export function resolveFormulaDecimalRules(policy: GridDecimalModuleRule): Formu
   return {
     inputQty: resolveDecimalColumn(contract.inputQty, policy),
     ratio: resolveDecimalColumn(contract.ratio, policy),
-    perPlateG: resolveDecimalColumn(contract.perPlateG, policy),
   };
 }
 
@@ -78,14 +71,8 @@ export function calculateRatio(inputQty: number, totalQty: number, rule?: GridDe
   return totalQty > 0 ? roundByRule((numericValue(inputQty) / totalQty) * 100, rule) : 0;
 }
 
-/** 투입량(kg)을 기준 생산량으로 나눈 1판당 투입량(g) */
-export function calculatePerPlateGram(inputQty: number, baseQty: number, rule?: GridDecimalRule): number {
-  return baseQty > 0 ? roundByRule((numericValue(inputQty) * 1000) / baseQty, rule) : 0;
-}
-
 export function calculateFormulaTotals(
   rows: WorkStandardFormulaRow[],
-  baseQty: number,
   rules?: FormulaDecimalRules,
 ): FormulaTotals {
   const inputQty = roundByRule(
@@ -95,7 +82,6 @@ export function calculateFormulaTotals(
   return {
     inputQty,
     ratio: inputQty > 0 ? 100 : 0,
-    perPlateG: calculatePerPlateGram(inputQty, baseQty, rules?.perPlateG),
   };
 }
 
@@ -114,9 +100,7 @@ export function resolveActiveFormulaRows(
 }
 
 type FormulaColumnOptions = {
-  baseQty: number;
   totalQty: number;
-  basis: FormulaQuantityBasis;
   disabled: boolean;
   onOpenMaterialPicker: OpenFormulaMaterialPicker;
   /** 정책에서 푼 규칙. 정책이 없으면 계산값을 반올림하지 않는다. */
@@ -124,16 +108,12 @@ type FormulaColumnOptions = {
 };
 
 export function createFormulaColumns({
-  baseQty,
   totalQty,
-  basis,
   disabled,
   onOpenMaterialPicker,
   rules,
 }: FormulaColumnOptions): F1GridColumn<WorkStandardFormulaRow>[] {
   const contract = getDecimalColumnContract('co.workStandard');
-  const isBatchBasis = basis === 'batch';
-  const baseLabel = baseQty > 0 ? `${baseQty}` : '-';
 
   return [
     {
@@ -179,16 +159,13 @@ export function createFormulaColumns({
     { field: 'unit', headerName: '단위', type: 'text', width: 64, align: 'center', editable: false },
     {
       field: 'inputQty',
-      headerName: isBatchBasis ? `투입량 (${baseLabel}판)` : '투입량 (1판)',
+      headerName: '투입량',
       ...decimalColumnOptions(contract, 'inputQty'),
-      width: 130,
+      width: 110,
       align: 'right',
-      editable: !disabled && isBatchBasis,
+      editable: !disabled,
       required: true,
       min: 0,
-      getValue: isBatchBasis
-        ? undefined
-        : (row) => (baseQty > 0 ? roundByRule(numericValue(row.inputQty) / baseQty, rules?.inputQty) : 0),
       validate: (value) => (Number(value) > 0 ? true : '투입량은 0보다 커야 합니다.'),
     },
     {
@@ -199,15 +176,6 @@ export function createFormulaColumns({
       align: 'right',
       editable: false,
       getValue: (row) => calculateRatio(row.inputQty, totalQty, rules?.ratio),
-    },
-    {
-      field: 'perPlateG',
-      headerName: '1판당(g)',
-      ...decimalColumnOptions(contract, 'perPlateG'),
-      width: 100,
-      align: 'right',
-      editable: false,
-      getValue: (row) => calculatePerPlateGram(row.inputQty, baseQty, rules?.perPlateG),
     },
     {
       field: 'lotInput',

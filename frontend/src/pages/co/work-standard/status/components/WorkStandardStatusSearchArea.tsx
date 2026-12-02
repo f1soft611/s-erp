@@ -2,7 +2,7 @@ import ClearIcon from '@mui/icons-material/Clear';
 import { IconButton, TextField } from '@mui/material';
 import { PageSearchArea } from '../../../../../shared/components/PageSearchArea';
 import type { PageSearchField } from '../../../../../shared/components/page-search/searchFields';
-import type { WorkStandardSearchValues } from '../types/workStandard.types';
+import type { WorkStandardSearchValues } from '../../types/workStandard.types';
 
 type Props = {
   keyword: string;
@@ -14,10 +14,11 @@ type Props = {
   onDetailValuesChange: (values: WorkStandardSearchValues) => void;
   onSearch: (values?: WorkStandardSearchValues) => void;
   onReset: () => void;
+  initialized: boolean;
   loading: boolean;
 };
 
-export function WorkStandardSearchArea({
+export function WorkStandardStatusSearchArea({
   keyword,
   onKeywordChange,
   detailFields,
@@ -27,6 +28,7 @@ export function WorkStandardSearchArea({
   onDetailValuesChange,
   onSearch,
   onReset,
+  initialized,
   loading,
 }: Props) {
   return (
@@ -35,21 +37,22 @@ export function WorkStandardSearchArea({
         <TextField
           size="small"
           margin="none"
-          placeholder="품목코드/품목명/원료명 검색"
+          placeholder="관리번호/품목코드/품목명 검색"
           value={keyword}
+          disabled={!initialized}
           onChange={(event) => onKeywordChange(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') onSearch(appliedDetailValues);
+            if (event.key === 'Enter' && initialized) onSearch(appliedDetailValues);
           }}
           slotProps={{
-            htmlInput: { 'aria-label': '작업표준서 빠른 검색' },
+            htmlInput: { 'aria-label': '작업표준서 현황 빠른 검색' },
             input: {
               endAdornment: keyword ? (
                 <IconButton
                   type="button"
                   size="small"
                   edge="end"
-                  aria-label="작업표준서 검색어 초기화"
+                  aria-label="작업표준서 현황 검색어 초기화"
                   onClick={() => onKeywordChange('')}
                   sx={{ p: 0.25 }}
                 >
@@ -69,7 +72,9 @@ export function WorkStandardSearchArea({
           })}
         />
       }
-      onDefaultSearch={() => onSearch(appliedDetailValues)}
+      onDefaultSearch={() => {
+        if (initialized) onSearch(appliedDetailValues);
+      }}
       detailFields={detailFields}
       detailValues={detailValues}
       appliedDetailValues={appliedDetailValues}
@@ -80,7 +85,7 @@ export function WorkStandardSearchArea({
         onDetailValuesChange(values);
         onReset();
       }}
-      detailLoading={loading}
+      detailLoading={loading || !initialized}
     />
   );
 }

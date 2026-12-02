@@ -1,45 +1,54 @@
 import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
 import HistoryEduOutlinedIcon from '@mui/icons-material/HistoryEduOutlined';
-import MoveUpOutlinedIcon from '@mui/icons-material/MoveUpOutlined';
 import { Box, Button, MenuItem, Paper, TextField, Typography } from '@mui/material';
-import type { F1GridOption } from '../../../../../shared/components/f1-grid';
-import { MaterialPicker } from '../../../../../shared/components/master-picker/MasterPickers';
-import type { MasterPickerOption } from '../../../../../shared/components/master-picker/masterPicker.types';
-import {
-  PRODUCT_CATEGORY_OPTIONS,
-  PRODUCTION_UNIT_OPTIONS,
-  SHELF_LIFE_BASE_OPTIONS,
-} from '../data/workStandard.data';
-import { searchWorkStandardMaterials } from '../services/workStandard.service';
-import type { WorkStandardHeader } from '../types/workStandard.types';
+import type { F1GridOption } from '../../../../shared/components/f1-grid';
+import { MaterialPicker } from '../../../../shared/components/master-picker/MasterPickers';
+import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
+import { CHANGE_TYPE_OPTIONS, PRODUCT_CATEGORY_OPTIONS } from '../data/workStandard.data';
+import { searchWorkStandardTargetItems } from '../services/workStandard.service';
+import { ITEM_KIND_LABELS } from '../services/workStandardRules';
+import type { WorkStandardHeader, WorkStandardItemKind } from '../types/workStandard.types';
 
 type Props = {
   header: WorkStandardHeader;
   onChange: (patch: Partial<WorkStandardHeader>) => void;
+  /** 품목 선택 시 호출한다. 구분·품군 참조·개정 여부는 상위(페이지)가 판단한다. */
+  onSelectMaterial: (option: MasterPickerOption) => void;
+  /** 전체 입력 잠금(상세보기, 권한 없음, 저장 중) */
   disabled?: boolean;
-  /** 백엔드 연결 전까지 복사·버전 개정·이관 업무 버튼은 비활성화한다. */
-  actionsDisabled?: boolean;
+  /** 품목 변경만 잠금(수정 모드) */
+  materialLocked?: boolean;
+  /** 개정 모드이면 제정일자를 고정한다. */
+  revising?: boolean;
+  itemKind: WorkStandardItemKind | null;
+  groupLabel?: string;
   /** 등록·변경 이력 요약 문구 */
   auditText?: string;
+  /** 현재 작업표준서 내용을 가져와 새로 등록한다. */
+  onCopy?: () => void;
+  copyDisabled?: boolean;
+  /** 저장된 작업표준서를 새 Revision으로 개정한다. */
+  onRevise?: () => void;
+  reviseDisabled?: boolean;
 };
-
-function toItemAccount(value: string | undefined): WorkStandardHeader['itemAccount'] {
-  return value === '제품' || value === '반제품' || value === '원료' ? value : '';
-}
 
 export function WorkStandardBasicInfo({
   header,
   onChange,
+  onSelectMaterial,
   disabled = false,
-  actionsDisabled = true,
+  materialLocked = false,
+  revising = false,
+  itemKind,
+  groupLabel,
   auditText,
+  onCopy,
+  copyDisabled = true,
+  onRevise,
+  reviseDisabled = true,
 }: Props) {
   const materialValue: MasterPickerOption | null = header.materialCode
-    ? {
-        id: header.materialId ?? 0,
-        code: header.materialCode,
-        name: header.materialName,
-      }
+    ? { id: header.materialId ?? 0, code: header.materialCode, name: header.materialName }
     : null;
   const textProps = (field: keyof WorkStandardHeader) => ({
     size: 'small' as const,
@@ -48,29 +57,19 @@ export function WorkStandardBasicInfo({
     onChange: (event: { target: { value: string } }) =>
       onChange({ [field]: event.target.value } as Partial<WorkStandardHeader>),
   });
-  const numberProps = (field: keyof WorkStandardHeader) => ({
-    size: 'small' as const,
-    type: 'number',
-    value: header[field] ?? 0,
-    disabled,
-    onChange: (event: { target: { value: string } }) =>
-      onChange({
-        [field]: Math.max(0, Number(event.target.value) || 0),
-      } as Partial<WorkStandardHeader>),
-    slotProps: { htmlInput: { min: 0 } },
-  });
   const dateProps = (field: keyof WorkStandardHeader) => ({
     ...textProps(field),
     type: 'date',
     slotProps: { inputLabel: { shrink: true } },
   });
+  const readOnlyProps = { size: 'small' as const, slotProps: { input: { readOnly: true } } };
 
   return (
     <Paper
       variant="outlined"
       aria-label="작업표준서 기본정보"
       component="section"
-      sx={{ p: { xs: 1.5, sm: 2 }, minWidth: 0, borderRadius: 1 }}
+      sx={{ p: 2, minWidth: 0, borderRadius: 1 }}
     >
       <Box
         sx={{
@@ -100,12 +99,13 @@ export function WorkStandardBasicInfo({
             </Typography>
           ) : null}
         </Box>
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, ml: 'auto' }}>
           <Button
             size="small"
             variant="outlined"
             startIcon={<ContentCopyOutlinedIcon fontSize="small" />}
-            disabled={actionsDisabled}
+            disabled={copyDisabled}
+            onClick={onCopy}
           >
             복사
           </Button>
@@ -113,17 +113,10 @@ export function WorkStandardBasicInfo({
             size="small"
             variant="outlined"
             startIcon={<HistoryEduOutlinedIcon fontSize="small" />}
-            disabled={actionsDisabled}
+            disabled={reviseDisabled}
+            onClick={onRevise}
           >
             버전 개정
-          </Button>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<MoveUpOutlinedIcon fontSize="small" />}
-            disabled={actionsDisabled}
-          >
-            샘플→양산 이관
           </Button>
         </Box>
       </Box>
@@ -143,74 +136,34 @@ export function WorkStandardBasicInfo({
       >
         <TextField
           label="품목코드"
-          size="small"
           value={header.materialCode || '품목 선택 시 자동 입력'}
-          slotProps={{ input: { readOnly: true } }}
+          {...readOnlyProps}
         />
         <MaterialPicker
           value={materialValue}
-          search={searchWorkStandardMaterials}
+          search={searchWorkStandardTargetItems}
           triggerMode="icon"
-          disabled={disabled}
+          disabled={disabled || materialLocked}
           required
-          onChange={(option) => {
-            const detail = (label: string) =>
-              option.details?.find((item) => item.label === label)?.value;
-            onChange({
-              materialId: option.id,
-              materialCode: option.code,
-              materialName: option.name,
-              itemAccount: toItemAccount(detail('품목계정')),
-            });
-          }}
+          onChange={onSelectMaterial}
         />
-        <TextField
-          label="품목계정"
-          size="small"
-          value={header.itemAccount}
-          slotProps={{ input: { readOnly: true } }}
-        />
-        <SelectField
-          label="제품분류"
-          required
-          options={PRODUCT_CATEGORY_OPTIONS}
-          {...textProps('productCategory')}
-        />
-        <TextField
-          label="버전"
-          size="small"
-          value={`Rev. ${header.version}${header.revisionCount ? ` (개정 ${header.revisionCount}회)` : ''}`}
-          slotProps={{ input: { readOnly: true } }}
-        />
-        <TextField
-          label="버전 상태"
-          size="small"
-          value={
-            header.versionStatus
-              ? `${header.versionStatus}${header.versionStatusSince ? ` (${header.versionStatusSince}~)` : ''}`
-              : ''
-          }
-          slotProps={{ input: { readOnly: true } }}
-        />
+        <TextField label="구분" value={itemKind ? ITEM_KIND_LABELS[itemKind] : ''} {...readOnlyProps} />
+        {itemKind === 'child' ? (
+          <TextField label="상위 품군" value={groupLabel ?? ''} {...readOnlyProps} />
+        ) : null}
+        <TextField label="품목계정" value={header.itemAccount} {...readOnlyProps} />
+        <TextField label="규격" value={header.spec} {...readOnlyProps} />
+        <SelectField label="제품구분" options={PRODUCT_CATEGORY_OPTIONS} {...textProps('productCategory')} />
+        <TextField label="Revision No" value={`Rev. ${header.revision}`} {...readOnlyProps} />
+        <SelectField label="변경구분" required options={CHANGE_TYPE_OPTIONS} {...textProps('changeType')} />
+        <TextField label="관리번호" required {...textProps('managementNo')} />
         <TextField label="적용시작일" required {...dateProps('applyStartDt')} />
         <TextField label="적용종료일" {...dateProps('applyEndDt')} />
-        <SelectField
-          label="생산단위"
-          required
-          options={PRODUCTION_UNIT_OPTIONS}
-          {...textProps('productionUnit')}
-        />
-        <TextField label="기준 생산량" required {...numberProps('baseQty')} />
-        <TextField label="판당 개수" {...numberProps('piecesPerPlate')} />
-        <SelectField
-          label="소비기한 기준"
-          options={SHELF_LIFE_BASE_OPTIONS}
-          {...textProps('shelfLifeBase')}
-        />
-        <TextField label="제정일자" {...dateProps('establishedDt')} />
+        <TextField label="제정일자" {...dateProps('establishedDt')} disabled={disabled || revising} />
         <TextField label="개정일자" {...dateProps('revisedDt')} />
         <TextField label="생산책임자" {...textProps('productionManager')} />
         <TextField label="담당연구원" {...textProps('researcher')} />
+        <TextField label="영업담당자" {...textProps('salesManager')} />
       </Box>
     </Paper>
   );

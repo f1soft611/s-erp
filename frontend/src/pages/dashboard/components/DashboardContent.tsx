@@ -37,7 +37,8 @@ import {
   WarehouseManagementPage,
   MaterialManagementPage,
   ItemPartnerPriceManagementPage,
-  WorkStandardRecipePage,
+  WorkStandardCreatePage,
+  WorkStandardStatusPage,
   ProcessManagementPage,
   SalesOrderCreatePage,
   SalesDestinationPage,
@@ -249,9 +250,10 @@ function DashboardContentView({
     );
   }
 
-  if (selectedModule.id === 'co' && currentPageKey === 'work-standard-recipe') {
+  if (selectedModule.id === 'co' && (currentPageKey === 'work-standard-recipe' || currentPageKey === 'work-standard-status')) {
+    const WorkStandardPage = currentPageKey === 'work-standard-recipe' ? WorkStandardCreatePage : WorkStandardStatusPage;
     return (
-      <WorkStandardRecipePage
+      <WorkStandardPage
         selectedModule={selectedModule}
         currentMenuName={currentMenuName}
         content={content}

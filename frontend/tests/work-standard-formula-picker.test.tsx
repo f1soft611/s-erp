@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { WorkStandardFormulaTab } from '../src/pages/co/work-standard/recipe/components/WorkStandardFormulaTab';
-import { SAMPLE_WORK_STANDARDS } from '../src/pages/co/work-standard/recipe/data/workStandard.data';
+import { WorkStandardFormulaTab } from '../src/pages/co/work-standard/components/WorkStandardFormulaTab';
+import { SAMPLE_WORK_STANDARDS } from '../src/pages/co/work-standard/data/workStandard.data';
 import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 
-vi.mock('../src/pages/co/work-standard/recipe/services/workStandard.service', () => ({
+vi.mock('../src/pages/co/work-standard/services/workStandard.service', () => ({
   searchWorkStandardMaterials: vi.fn(async () => [{
     id: 9001,
     code: 'OWNED-9001',
@@ -17,7 +17,7 @@ vi.mock('../src/pages/co/work-standard/recipe/services/workStandard.service', ()
   }]),
 }));
 
-const rows = SAMPLE_WORK_STANDARDS[0].formula.slice(0, 2);
+const rows = SAMPLE_WORK_STANDARDS[0].formulaRows.slice(0, 2);
 
 function renderFormulaTab() {
   const rule = { trailingZeros: 'FIXED' as const, rounding: 'HALF_UP' as const };
@@ -33,7 +33,7 @@ function renderFormulaTab() {
   vi.spyOn(decimalPolicyService, 'fetchGridDecimalPolicy').mockResolvedValue(rules);
   return render(
     <GridDecimalModuleProvider moduleCode="COMMON">
-      <WorkStandardFormulaTab rows={rows} baseQty={40} />
+      <WorkStandardFormulaTab rows={rows} />
     </GridDecimalModuleProvider>,
   );
 }
@@ -63,7 +63,7 @@ describe('work standard formula picker targets', () => {
   }, 15000);
 
   it('clears a cancelled cell target before selecting another row from the toolbar', async () => {
-    render(<WorkStandardFormulaTab rows={rows} baseQty={40} />);
+    render(<WorkStandardFormulaTab rows={rows} />);
     fireEvent.doubleClick(screen.getByRole('gridcell', { name: '000112' }));
     fireEvent.click(screen.getByRole('button', { name: '코드 선택' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '닫기' }));
@@ -80,7 +80,7 @@ describe('work standard formula picker targets', () => {
 
   it('preserves the open target while disabled and restores it when enabled', async () => {
     const view = (disabled = false) => (
-      <WorkStandardFormulaTab rows={rows} baseQty={40} disabled={disabled} />
+      <WorkStandardFormulaTab rows={rows} disabled={disabled} />
     );
     const { rerender } = render(view());
     fireEvent.click(screen.getByRole('gridcell', { name: '000131' }));
