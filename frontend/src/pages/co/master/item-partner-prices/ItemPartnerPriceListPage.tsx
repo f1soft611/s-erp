@@ -3,6 +3,8 @@ import SearchIcon from '@mui/icons-material/Search';
 import { Box, IconButton, TextField } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
+import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { resetGridDecimalPolicyCache } from '../../../../shared/services/gridDecimalPolicy.service';
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
@@ -93,6 +95,7 @@ export function ItemPartnerPriceListPage({
   const management = useItemPartnerPriceManagement(
     toFilters(searchSession ?? { keyword: '', detailValues: defaultDetailValues }, tradeType),
   );
+  const policyState = usePolicyDecimalStatus();
   const [keyword, setKeyword] = useState(searchSession?.keyword ?? '');
   const [detailValues, setDetailValues] = useState<Record<string, PageSearchFieldValue>>(
     searchSession?.detailValues ?? defaultDetailValues,
@@ -138,8 +141,12 @@ export function ItemPartnerPriceListPage({
       {tabs}
       <PageLoadBoundary
         {...management.initialLoad}
+        error={management.initialLoad.error ?? (policyState.network ? 'network' : null)}
         label="단가 목록"
-        onRetry={() => management.applyFilters(management.appliedFilters)}
+        onRetry={() => {
+          if (policyState.network) resetGridDecimalPolicyCache();
+          management.applyFilters(management.appliedFilters);
+        }}
       >
         <PageSearchArea
           searchField={

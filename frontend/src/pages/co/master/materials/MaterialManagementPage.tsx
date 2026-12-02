@@ -17,7 +17,7 @@ import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import { usePageSessionState } from '../../../../shared/hooks/usePageSessionState';
-import { GridDecimalModuleProvider } from '../../../../shared/components/f1-grid/core/GridDecimalPolicy';
+import { usePolicyDecimalRule } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
 import { getDecimalColumnContract } from '../../../../shared/services/decimalColumnContract';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import type { F1GridRef, F1GridRowId, F1TreeRef } from '../../../../shared/components/f1-grid';
@@ -34,7 +34,6 @@ import { MaterialGrid } from './components/MaterialGrid';
 import { createMaterialColumns } from './data/materialGridData';
 import { ADD_CHILD_ITEM_LABEL, buildChildMaterialDraft, canAddChildMaterial } from './data/materialHierarchy';
 import { resolvePackagingRules } from './data/materialPackaging';
-import { useMaterialDecimalRule, MATERIAL_DECIMAL_MODULE } from './hooks/useMaterialDecimalRule';
 import { useMaterialManagement } from './hooks/useMaterialManagement';
 import {
   materialSearchFields, materialViewModes,
@@ -130,7 +129,7 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
   const canCreate = Boolean(isTenantAdmin && selectedMenuPermissions?.create);
   const canUpdate = Boolean(isTenantAdmin && selectedMenuPermissions?.update);
   const canWrite = canCreate || canUpdate;
-  const decimalRule = useMaterialDecimalRule();
+  const decimalRule = usePolicyDecimalRule();
   const packagingRules = useMemo(
     () => resolvePackagingRules(getDecimalColumnContract('co.material'), decimalRule),
     [decimalRule],
@@ -260,8 +259,6 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
     </PageSearchArea>
     <PageMessageArea message={management.error} onClose={() => management.setError('')} pageSpacing="outer" />
     <Box sx={{ flex: 1, minHeight: 280, minWidth: 0, p: 2 }}>
-      {/* 서버가 품목을 검증하는 소수점 정책(COMMON)을 그리드 표시·입력에도 같이 쓴다. */}
-      <GridDecimalModuleProvider moduleCode={MATERIAL_DECIMAL_MODULE}>
       <MaterialGrid rows={management.rows} columns={columns} viewMode={viewMode}
         highlightKeyword={management.appliedFilters.keyword}
         canCreate={canCreate && !management.loading && !management.saving}
@@ -271,7 +268,6 @@ export function MaterialManagementPage({ selectedModule, currentMenuName, conten
         treeRef={treeRef} listRef={listRef} onChangesChange={management.handleChangesChange}
         onSelectionChange={handleSelectionChange} onAddRoot={addRoot} onAddChild={addChild}
         isAddChildDisabled={isAddChildDisabled} />
-      </GridDecimalModuleProvider>
     </Box>
     {historyTarget && canViewHistory ? <ChangeHistoryDialog open={historyOpen}
       onClose={() => setHistoryOpen(false)} docType="MATERIAL" docId={historyDocId}

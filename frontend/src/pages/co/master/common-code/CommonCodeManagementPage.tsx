@@ -5,6 +5,8 @@ import SearchIcon from '@mui/icons-material/Search';
 import SaveIcon from '@mui/icons-material/Save';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
+import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { resetGridDecimalPolicyCache } from '../../../../shared/services/gridDecimalPolicy.service';
 import { useInitialLoadState } from '../../../../shared/hooks/useInitialLoadState';
 import { type PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
@@ -109,6 +111,7 @@ export function CommonCodeManagementPage({
   } | null>(null);
   const groupRequestIdRef = useRef(0);
   const { start, succeed, fail, ...initialLoad } = useInitialLoadState();
+  const policyState = usePolicyDecimalStatus();
   const handleSelectedGroupChange = useCallback(
     (selectedGroupId: string) => {
       setPageSession((current) => {
@@ -382,8 +385,11 @@ export function CommonCodeManagementPage({
         description={content.description}
         actionGroups={pageActionGroups}
       />
-      <PageLoadBoundary {...initialLoad} label="공통코드 목록"
-        onRetry={() => { void loadGroups({ filters: pageSession.appliedFilters, showSkeleton: true }).catch(() => undefined); }}>
+      <PageLoadBoundary {...initialLoad} error={initialLoad.error ?? (policyState.network ? 'network' : null)} label="공통코드 목록"
+        onRetry={() => {
+          if (policyState.network) resetGridDecimalPolicyCache();
+          void loadGroups({ filters: pageSession.appliedFilters, showSkeleton: true }).catch(() => undefined);
+        }}>
       <PageSearchArea
         searchField={
           <TextField
