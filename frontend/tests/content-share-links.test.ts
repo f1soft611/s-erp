@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   extractContentShareLinks,
   parseContentShareLink,
@@ -11,6 +11,22 @@ const noticeUrl = (token = `v1.${'B'.repeat(59)}`) =>
   `${window.location.origin}/groupware/community/notice?share=${token}`;
 
 describe('content share link classification', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('recognizes only the explicitly configured public share origin', () => {
+    vi.stubEnv('VITE_SHARE_PUBLIC_ORIGIN', 'https://share.example.com');
+    const url = `https://share.example.com/s/${'A'.repeat(22)}`;
+    expect(extractContentShareLinks(`<p>${url}</p>`)).toMatchObject([{ kind: 'short' }]);
+    expect(parseExternalLinkUrl(url)).toBeNull();
+    expect(parseContentShareLink(`https://evil.example.com/s/${'A'.repeat(22)}`)).toBeNull();
+  });
+  it('recognizes canonical short links without treating them as external URLs', () => {
+    const url = `${window.location.origin}/s/${'A'.repeat(22)}`;
+    expect(parseContentShareLink(url)).toMatchObject({ kind: 'short', code: 'A'.repeat(22) });
+    expect(extractContentShareLinks(`<p>${url}</p>`)).toMatchObject([{ kind: 'short' }]);
+    expect(parseContentShareLink(`${window.location.origin}/s/${'A'.repeat(21)}B`)).toBeNull();
+  });
+
   it('classifies document and notice share URLs by their canonical route', () => {
     expect(parseContentShareLink(documentUrl())).toMatchObject({
       kind: 'document',

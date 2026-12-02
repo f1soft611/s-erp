@@ -6,19 +6,22 @@ import { CommentThread } from '../src/shared/components/feed/CommentThread';
 import { DocumentLinkPreviews } from '../src/pages/groupware/documents/write/components/DocumentLinkPreviews';
 import { DocumentApprovalDetailFeed } from '../src/pages/groupware/documents/write/components/DocumentApprovalDetailFeed';
 import type { DocumentApprovalFeedRecord } from '../src/pages/groupware/documents/write/types/documentWrite.types';
-import { createDocumentShareToken, getExternalLinkPreview, listDocumentApprovals } from '../src/pages/groupware/documents/write/services/documentApproval.service';
+import { getExternalLinkPreview, listDocumentApprovals } from '../src/pages/groupware/documents/write/services/documentApproval.service';
+import { createShortLink } from '../src/shared/services/shortLink.service';
+import { loadShortLinkPreview } from '../src/shared/components/feed/shortLinkPreview';
 
 const notices = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn() }));
 vi.mock('../src/shared/context/notification', () => ({ useNotification: () => notices }));
 vi.mock('../src/pages/groupware/documents/write/services/documentApproval.service', async (importOriginal) => ({
-  ...await importOriginal<object>(), listDocumentApprovals: vi.fn(), createDocumentShareToken: vi.fn(), getExternalLinkPreview: vi.fn(),
+  ...await importOriginal<object>(), listDocumentApprovals: vi.fn(), getExternalLinkPreview: vi.fn(),
 }));
+vi.mock('../src/shared/services/shortLink.service', () => ({ createShortLink: vi.fn() }));
+vi.mock('../src/shared/components/feed/shortLinkPreview', () => ({ loadShortLinkPreview: vi.fn() }));
 vi.mock('../src/pages/co/workflow/form/services/draftFormManagement.service', () => ({
   fetchDraftFormUsers: vi.fn().mockResolvedValue([]),
 }));
 
-const url = () => `${window.location.origin}/groupware/doc/write?documentId=42`;
-const encryptedUrl = () => `${window.location.origin}/groupware/doc/write?share=v1.${'A'.repeat(59)}`;
+const url = () => `${window.location.origin}/s/${'A'.repeat(22)}`;
 const record: DocumentApprovalFeedRecord = {
   electronicApprovalId: 42, eabusNo: '001', documentType: 'DRAFTING',
   documentNo: 'EA-20261028-0042',
@@ -31,7 +34,10 @@ const record: DocumentApprovalFeedRecord = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(listDocumentApprovals).mockResolvedValue([record]);
-  vi.mocked(createDocumentShareToken).mockResolvedValue(`v1.${'A'.repeat(59)}`);
+  vi.mocked(createShortLink).mockResolvedValue(url());
+  vi.mocked(loadShortLinkPreview).mockResolvedValue({
+    label: '시스템 문서', title: '링크된 문서', subtitle: '테스트 기안자', description: '문서 요약',
+  });
   vi.mocked(getExternalLinkPreview).mockResolvedValue({
     siteName: 'Example', title: '외부 링크', description: '합성 미리보기', imageUrl: null,
   });
@@ -50,13 +56,11 @@ function paste(textbox: HTMLElement) {
 describe('document link content integration', () => {
   it('previews a pasted body URL and removes its card when the editor is cleared', async () => {
     let editor: Editor | null = null;
-    const onOpen = vi.fn();
     render(<RichTextEditor onEditorReady={(value) => { editor = value; }}
-      renderContentPreview={(html) => <DocumentLinkPreviews html={html} onOpenDocument={onOpen} />} />);
+      renderContentPreview={(html) => <DocumentLinkPreviews html={html} />} />);
     const textbox = await screen.findByRole('textbox', { name: '본문' });
     paste(textbox);
-    fireEvent.click(await screen.findByRole('button', { name: '문서 상세 열기: 링크된 문서' }));
-    expect(onOpen).toHaveBeenCalledWith(42);
+    expect(await screen.findByRole('link', { name: /링크된 문서/ })).toHaveAttribute('href', url());
     act(() => { editor?.commands.clearContent(); });
     await waitFor(() => expect(screen.queryByTestId('document-link-previews')).not.toBeInTheDocument());
   });
@@ -95,7 +99,7 @@ describe('document link content integration', () => {
     act(() => { editor?.chain().setTextSelection(5).extendMarkRange('link').setLink({ href: 'https://example.com' }).run(); });
     expect((await screen.findByText('외부 링크')).closest('a'))
       .toHaveAttribute('href', 'https://example.com/');
-    expect(screen.queryByRole('button', { name: '문서 상세 열기: 링크된 문서' }))
+    expect(screen.queryByRole('link', { name: /링크된 문서/ }))
       .not.toBeInTheDocument();
     expect(editor?.getText()).toBe(url());
   });
@@ -111,7 +115,7 @@ describe('document link content integration', () => {
       }} />);
     fireEvent.click(screen.getByRole('button', { name: '문서 더보기' }));
     fireEvent.click(screen.getByRole('menuitem', { name: '문서 공유하기' }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(encryptedUrl()));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(url()));
     await waitFor(() => expect(fails ? notices.showError : notices.showSuccess).toHaveBeenCalledOnce());
     expect(fails ? notices.showSuccess : notices.showError).not.toHaveBeenCalled();
   });

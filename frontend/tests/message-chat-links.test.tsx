@@ -8,6 +8,10 @@ const mocks = vi.hoisted(() => ({
   listDocumentApprovals: vi.fn(),
   getExternalLinkPreview: vi.fn(),
   resolveNoticeLinkPreview: vi.fn(),
+  loadShortLinkPreview: vi.fn(),
+}));
+vi.mock('../src/shared/components/feed/shortLinkPreview', () => ({
+  loadShortLinkPreview: mocks.loadShortLinkPreview,
 }));
 
 vi.mock('../src/pages/groupware/documents/write/services/documentApproval.service', () => ({
@@ -21,7 +25,7 @@ vi.mock('../src/pages/groupware/community/notice/services/noticeLinkPreview.serv
 
 import { MessageChatView } from '../src/pages/groupware/messages/components/MessageChatView';
 
-const token = (letter: string) => `v1.${letter.repeat(59)}`;
+const token = (letter: string) => `${letter.repeat(21)}A`;
 
 describe('message chat link previews', () => {
   it('preserves scroll away from the bottom for read updates and incoming messages', () => {
@@ -54,8 +58,11 @@ describe('message chat link previews', () => {
   });
 
   it('linkifies urls and shows document, notice, and OG previews under the bubble', async () => {
-    const documentUrl = `${window.location.origin}/groupware/doc/write?share=${token('A')}`;
-    const noticeUrl = `${window.location.origin}/groupware/community/notice?share=${token('B')}`;
+    const documentUrl = `${window.location.origin}/s/${token('A')}`;
+    const noticeUrl = `${window.location.origin}/s/${token('B')}`;
+    mocks.loadShortLinkPreview.mockImplementation(async (code: string) => code.startsWith('A')
+      ? { label: '시스템 문서', title: '공유 결재 문서', subtitle: '업무연락', description: '문서 요약' }
+      : { label: '공지사항', title: '공유 공지', subtitle: '운영', description: '공지 요약' });
     mocks.getSharedDocumentPreview.mockResolvedValue({
       electronicApprovalId: 21,
       title: '공유 결재 문서',
@@ -93,13 +100,13 @@ describe('message chat link previews', () => {
     expect(screen.getByRole('link', { name: 'https://example.com/post' }))
       .toHaveAttribute('target', '_blank');
     expect(screen.getByRole('link', { name: documentUrl }))
-      .toHaveAttribute('href', `/groupware/doc/write?share=${token('A')}`);
+      .toHaveAttribute('href', `/s/${token('A')}`);
     expect(screen.getByText(/<b>외부<\/b>/)).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: '문서 상세 열기: 공유 결재 문서' })).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: '공지 상세 열기: 공유 공지' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /공유 결재 문서/ })).toHaveAttribute('href', documentUrl);
+    expect(await screen.findByRole('link', { name: /공유 공지/ })).toHaveAttribute('href', noticeUrl);
     expect(await screen.findByRole('link', { name: '외부 링크 열기: 외부 OG 제목' })).toBeInTheDocument();
-    expect(mocks.getSharedDocumentPreview).toHaveBeenCalledWith(token('A'));
-    expect(mocks.resolveNoticeLinkPreview).toHaveBeenCalledWith(token('B'));
+    expect(mocks.loadShortLinkPreview).toHaveBeenCalledWith(token('A'));
+    expect(mocks.loadShortLinkPreview).toHaveBeenCalledWith(token('B'));
     expect(mocks.getExternalLinkPreview).toHaveBeenCalledWith('https://example.com/post');
   });
 

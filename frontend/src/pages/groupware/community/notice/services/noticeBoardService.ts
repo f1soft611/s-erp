@@ -6,6 +6,7 @@ import {
   apiPostFormData,
   apiPut,
 } from '../../../../../shared/services/apiClient';
+import { createShortLink } from '../../../../../shared/services/shortLink.service';
 import type {
   NoticeBoardAttachmentApi,
   NoticeBoardPostApi,
@@ -123,18 +124,7 @@ export async function fetchNoticePostDetail(
 }
 
 export async function buildNoticeShareLink(postId: number): Promise<string> {
-  if (!Number.isSafeInteger(postId) || postId <= 0) {
-    throw new Error('공지 ID가 올바르지 않습니다.');
-  }
-  const response = await apiPost<{ item?: { token?: string } }>(
-    `/api/v1/groupware/boards/notice/posts/${postId}/share-link`,
-    {},
-  );
-  const token = response.item?.token;
-  if (typeof token !== 'string' || !/^v1\.[A-Za-z0-9_-]{59}$/.test(token)) {
-    throw new Error('공지 공유 링크를 확인할 수 없습니다.');
-  }
-  return `${window.location.origin}/groupware/community/notice?${new URLSearchParams({ share: token })}`;
+  return createShortLink('NOTICE', postId);
 }
 
 export async function getSharedNoticePreview(token: string): Promise<NoticeBoardPostApi> {

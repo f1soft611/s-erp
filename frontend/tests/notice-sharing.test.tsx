@@ -7,6 +7,11 @@ import { noticeFeed } from '../src/pages/groupware/community/notice/data/noticeD
 import { NoticeLinkedDetailPanel } from '../src/pages/groupware/community/notice/components/NoticeLinkedDetailPanel';
 import { DocumentLinkPreviews } from '../src/pages/groupware/documents/write/components/DocumentLinkPreviews';
 import { ApiResponseError } from '../src/shared/services/apiErrors';
+import { getShortLinkScope } from '../src/shared/services/documentShareApi';
+import { resolveShortLink } from '../src/shared/services/shortLink.service';
+
+vi.mock('../src/shared/services/documentShareApi', () => ({ getShortLinkScope: vi.fn() }));
+vi.mock('../src/shared/services/shortLink.service', () => ({ resolveShortLink: vi.fn() }));
 
 const noticeShareMocks = vi.hoisted(() => ({
   getSharedNoticePreview: vi.fn(),
@@ -40,22 +45,26 @@ describe('notice sharing UI', () => {
   it.each(['known', 'unknown', 'lookup-error'] as const)(
     'uses the category name or a Korean fallback in document previews: %s',
     async (scenario) => {
-      const token = `v1.${'A'.repeat(59)}`;
-      noticeShareMocks.getSharedNoticePreview.mockResolvedValue({
+      const token = 'A'.repeat(22);
+      vi.mocked(getShortLinkScope).mockResolvedValue({ scope: 'INTERNAL' });
+      vi.mocked(resolveShortLink).mockResolvedValue({
+        contentType: 'NOTICE', contentId: 99, destination: '/groupware/community/notice?dashboardPostId=99',
+        preview: {
         postId: 99,
         title: '공유된 공지',
         noticeGubunCode: scenario === 'unknown' ? 'UNKNOWN' : 'OPS',
         contentsHtml: '<p>공유 공지 내용</p>',
+        },
       });
       if (scenario === 'lookup-error') {
         noticeShareMocks.fetchCommonCodeGroups.mockRejectedValueOnce(new Error('offline'));
       }
       render(
         <DocumentLinkPreviews
-          html={`${window.location.origin}/groupware/community/notice?share=${token}`}
+          html={`${window.location.origin}/s/${token}`}
         />,
       );
-      const card = await screen.findByRole('button', { name: '공지 상세 열기: 공유된 공지' });
+      const card = await screen.findByRole('link', { name: /공유된 공지/ });
       expect(within(card).getByText(scenario === 'known' ? '운영공지' : '공지', { exact: true })).toBeInTheDocument();
       expect(within(card).queryByText(/^(OPS|UNKNOWN)$/)).not.toBeInTheDocument();
     },
@@ -109,15 +118,19 @@ describe('notice sharing UI', () => {
   });
 
   it('previews notice links in the body and comments and opens the linked notice', async () => {
-    const token = `v1.${'A'.repeat(59)}`;
-    const shareUrl = `${window.location.origin}/groupware/community/notice?share=${token}`;
+    const token = 'A'.repeat(22);
+    const shareUrl = `${window.location.origin}/s/${token}`;
     const onOpenNotice = vi.fn();
-    noticeShareMocks.getSharedNoticePreview.mockResolvedValue({
+    vi.mocked(getShortLinkScope).mockResolvedValue({ scope: 'INTERNAL' });
+    vi.mocked(resolveShortLink).mockResolvedValue({
+      contentType: 'NOTICE', contentId: 99, destination: '/groupware/community/notice?dashboardPostId=99',
+      preview: {
       postId: 99,
       title: '공유된 공지',
       noticeGubunCode: 'OPS',
       writerName: ' 테스트 작성자 ',
       contentsHtml: '<p>공유 공지 내용</p>',
+      },
     });
     const item = {
       ...noticeFeed[0],
@@ -140,13 +153,13 @@ describe('notice sharing UI', () => {
       />,
     );
 
-    const cards = await screen.findAllByRole('button', {
-      name: '공지 상세 열기: 공유된 공지',
+    const cards = await screen.findAllByRole('link', {
+      name: /공유된 공지/,
     });
     expect(cards).toHaveLength(2);
-    expect(noticeShareMocks.getSharedNoticePreview).toHaveBeenCalledTimes(2);
-    fireEvent.click(cards[0]!);
-    expect(onOpenNotice).toHaveBeenCalledWith(99);
+    expect(resolveShortLink).toHaveBeenCalledTimes(2);
+    expect(cards[0]).toHaveAttribute('href', shareUrl);
+    expect(onOpenNotice).not.toHaveBeenCalled();
     expect(within(cards[0]!).getByText('공지사항')).toBeInTheDocument();
     expect(within(cards[0]!).getByText('운영공지 · 테스트 작성자')).toBeInTheDocument();
     expect(within(cards[0]!).queryByText('OPS')).not.toBeInTheDocument();

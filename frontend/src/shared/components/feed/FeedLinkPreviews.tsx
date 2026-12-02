@@ -6,6 +6,7 @@ import { ContentDetailContext, type ContentDetailTarget } from './ContentDetailC
 import { ApiResponseError } from '../../services/apiClient';
 import { getExternalLinkPreview } from '../../services/contentLinkPreview.service';
 import type { ExternalLinkPreview } from '../../services/contentLinkPreview.service';
+import { loadShortLinkPreview, type ShortLinkPreview } from './shortLinkPreview';
 import {
   extractContentShareLinks,
   getContentLinkKindLabel,
@@ -158,6 +159,70 @@ function RegisteredLinkCard({ kind, href }: { kind: string; href: string }) {
   );
 }
 
+function ShortLinkCard({ code, href }: { code: string; href: string }) {
+  const [record, setRecord] = useState<ShortLinkPreview | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable' | 'error'>('loading');
+  const [retryToken, setRetryToken] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setStatus('loading');
+    setRecord(null);
+    void loadShortLinkPreview(code).then((next) => {
+      if (active) {
+        setRecord(next);
+        setStatus('ready');
+      }
+    }).catch((error: unknown) => {
+      if (active) setStatus(error instanceof ApiResponseError && [401, 403, 404].includes(error.status)
+        ? 'unavailable' : 'error');
+    });
+    return () => { active = false; };
+  }, [code, retryToken]);
+
+  const sx = {
+    display: 'flex', alignItems: 'center', gap: 1.5, width: '100%', minWidth: 0,
+    border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5,
+    color: 'inherit', textDecoration: 'none', bgcolor: 'background.paper',
+    overflowWrap: 'anywhere',
+    '&:hover': { bgcolor: 'action.hover' },
+    '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
+  } as const;
+  if (status !== 'ready' || !record) {
+    return (
+      <Box sx={sx} role={status === 'loading' ? 'status' : undefined}>
+        <Typography variant="body2" color="text.secondary">
+          {status === 'loading' ? '공유 미리보기 불러오는 중…'
+            : status === 'error' ? '공유 미리보기를 불러오지 못했습니다.'
+              : '접근할 수 없거나 삭제된 공유입니다.'}
+        </Typography>
+        {status === 'error' && (
+          <Button size="small" aria-label="미리보기 다시 시도" onClick={() => setRetryToken((value) => value + 1)}>
+            다시 시도
+          </Button>
+        )}
+      </Box>
+    );
+  }
+  return (
+    <Box component="a" href={href} sx={sx}>
+      <DescriptionOutlinedIcon color="primary" sx={{ flexShrink: 0 }} />
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="caption" color="text.secondary">{record.label}</Typography>
+        {record.subtitle && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{record.subtitle}</Typography>}
+        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{record.title}</Typography>
+        {record.description && (
+          <Typography variant="body2" color="text.secondary" sx={{
+            display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+          }}>
+            {record.description}
+          </Typography>
+        )}
+      </Box>
+    </Box>
+  );
+}
+
 function ExternalLinkPreview({
   url,
   resolver,
@@ -255,12 +320,16 @@ export function FeedLinkPreviews({
 }: FeedLinkPreviewsProps) {
   const openContentDetail = useContext(ContentDetailContext);
   const [detailTarget, setDetailTarget] = useState<ContentDetailTarget | null>(null);
-  const links = useMemo(() => extractContentShareLinks(html), [html]);
+  const links = useMemo(() => extractContentShareLinks(html)
+    .filter((link): boolean => link.kind === 'short' || link.kind === 'external'), [html]);
   if (links.length === 0) return null;
   return (
     <>
       <Stack spacing={1} sx={{ my: 1, minWidth: 0 }} data-testid={testId}>
         {links.map((link) => {
+          if (link.kind === 'short') {
+            return <ShortLinkCard key={`short:${link.href}`} code={link.code} href={link.href} />;
+          }
           if (link.kind === 'document') {
             return (
               <InternalLinkPreview

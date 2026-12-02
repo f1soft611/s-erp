@@ -1,0 +1,67 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadShortLinkPreview } from '../src/shared/components/feed/shortLinkPreview';
+import { getShortLinkScope } from '../src/shared/services/documentShareApi';
+import { resolveShortLink } from '../src/shared/services/shortLink.service';
+import { fetchNoticePostDetail } from '../src/pages/groupware/community/notice/services/noticeBoardService';
+
+vi.mock('../src/shared/services/documentShareApi', () => ({ getShortLinkScope: vi.fn() }));
+vi.mock('../src/shared/services/shortLink.service', () => ({ resolveShortLink: vi.fn() }));
+vi.mock('../src/pages/groupware/community/notice/services/noticeBoardService', () => ({
+  fetchNoticePostDetail: vi.fn(),
+  getSharedNoticePreview: vi.fn(),
+}));
+vi.mock('../src/pages/co/master/common-code/services/commonCodeManagement.service', () => ({
+  fetchCommonCodeGroups: vi.fn().mockResolvedValue([]),
+  fetchCommonCodeItems: vi.fn().mockResolvedValue([]),
+}));
+vi.mock('../src/pages/groupware/documents/write/services/documentApproval.service', () => ({
+  listDocumentApprovals: vi.fn().mockResolvedValue([{ electronicApprovalId: 42, title: '결재 제목', drafterName: '작성자', summary: '요약' }]),
+}));
+vi.mock('../src/pages/sales/quotation/create/services/quotation.service', () => ({
+  getQuotation: vi.fn().mockResolvedValue({ quotationNo: 'QT-42', customerName: '거래처', remark: '' }),
+}));
+vi.mock('../src/pages/sales/order/create/services/salesOrder.service', () => ({
+  getSalesOrder: vi.fn().mockResolvedValue({ orderNo: 'SO-42', customerName: '거래처', remark: '' }),
+}));
+vi.mock('../src/pages/sales/shipment/deliveryplan/services/salesDeliveryPlan.service', () => ({
+  getDeliveryPlan: vi.fn().mockResolvedValue({ planNo: 'DP-42', createdByName: '작성자' }),
+}));
+vi.mock('../src/pages/sales/shipment/delivery/create/services/salesDelivery.service', () => ({
+  getDelivery: vi.fn().mockResolvedValue({ deliveryNo: 'DL-42', customerName: '거래처', remark: '' }),
+}));
+vi.mock('../src/pages/sales/shipment/statement/services/salesStatement.service', () => ({
+  getStatement: vi.fn().mockResolvedValue({ statementNo: 'ST-42', customerName: '거래처' }),
+}));
+
+describe('short-link preview data', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('does not request document data for an external link', async () => {
+    vi.mocked(getShortLinkScope).mockResolvedValue({ scope: 'EXTERNAL' });
+    expect(await loadShortLinkPreview('code')).toMatchObject({ label: '외부 공유 문서', title: '공유 문서 열기' });
+    expect(resolveShortLink).not.toHaveBeenCalled();
+  });
+
+  it('uses the authorized notice preview without recording a notice view', async () => {
+    vi.mocked(getShortLinkScope).mockResolvedValue({ scope: 'INTERNAL' });
+    vi.mocked(resolveShortLink).mockResolvedValue({
+      contentType: 'NOTICE', contentId: 42, destination: '/groupware/community/notice?dashboardPostId=42',
+      preview: { postId: 42, title: '공지 제목', writerName: '작성자', contentsText: '공지 내용' },
+    });
+    expect(await loadShortLinkPreview('code')).toMatchObject({ title: '공지 제목', description: '공지 내용' });
+    expect(fetchNoticePostDetail).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['DOCUMENT', '결재 제목', '시스템 문서'],
+    ['SALES_QUOTATION', 'QT-42', '견적 문서'],
+    ['SALES_ORDER', 'SO-42', '수주 문서'],
+    ['SALES_DELIVERY_PLAN', 'DP-42', '출하계획 문서'],
+    ['SALES_DELIVERY', 'DL-42', '출하 문서'],
+    ['SALES_STATEMENT', 'ST-42', '거래명세서 문서'],
+  ] as const)('loads actual %s metadata after authorized resolution', async (contentType, title, label) => {
+    vi.mocked(getShortLinkScope).mockResolvedValue({ scope: 'INTERNAL' });
+    vi.mocked(resolveShortLink).mockResolvedValue({ contentType, contentId: 42, destination: '/test' });
+    expect(await loadShortLinkPreview('code')).toMatchObject({ title, label });
+  });
+});

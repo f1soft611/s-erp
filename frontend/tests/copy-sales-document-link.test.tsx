@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildSalesDocumentLink, parseContentShareLink, type SalesLinkKind } from '../src/shared/components/feed/contentShareLinks';
 import { NotificationContext } from '../src/shared/context/notification';
 import { useCopySalesDocumentLink } from '../src/shared/hooks/useCopySalesDocumentLink';
+import { createShortLink } from '../src/shared/services/shortLink.service';
+
+vi.mock('../src/shared/services/shortLink.service', () => ({ createShortLink: vi.fn() }));
 
 const kinds: SalesLinkKind[] = ['sales-quotation', 'sales-order', 'sales-delivery-plan', 'sales-delivery', 'sales-statement'];
 const notify = { showSuccess: vi.fn(), showWarning: vi.fn(), showError: vi.fn() };
@@ -31,16 +34,19 @@ describe('buildSalesDocumentLink', () => {
 
 describe('useCopySalesDocumentLink', () => {
   it.each(kinds)('copies the %s link and shows success', async (kind) => {
+    const url = `${window.location.origin}/s/${'A'.repeat(22)}`;
+    vi.mocked(createShortLink).mockResolvedValue(url);
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
     const { result } = renderHook(() => useCopySalesDocumentLink(), { wrapper });
     await act(() => result.current(kind, 5));
-    expect(writeText).toHaveBeenCalledWith(buildSalesDocumentLink(kind, 5));
+    expect(writeText).toHaveBeenCalledWith(url);
     expect(notify.showSuccess).toHaveBeenCalledWith('문서 링크가 복사되었습니다.');
     expect(notify.showError).not.toHaveBeenCalled();
   });
 
   it('shows an error when the clipboard rejects', async () => {
+    vi.mocked(createShortLink).mockResolvedValue(`${window.location.origin}/s/${'A'.repeat(22)}`);
     Object.assign(navigator, { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
     const { result } = renderHook(() => useCopySalesDocumentLink(), { wrapper });
     await act(() => result.current('sales-order', 5));

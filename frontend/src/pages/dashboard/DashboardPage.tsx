@@ -338,6 +338,9 @@ function DashboardPage() {
     }
   }, [menusLoading]);
   const location = useLocation();
+  const shortLinkDetail = location.state?.shortLinkDetail;
+  const sharedId = Number.isSafeInteger(shortLinkDetail?.contentId) && shortLinkDetail.contentId > 0
+    ? shortLinkDetail.contentId as number : null;
   const dashboardScope = parseDocumentApprovalScope(
     new URLSearchParams(location.search).get('dashboardScope'),
   );
@@ -352,7 +355,8 @@ function DashboardPage() {
     : null;
   const postIdParam = new URLSearchParams(location.search).get('dashboardPostId');
   const parsedPostId = postIdParam && /^[1-9]\d*$/.test(postIdParam) ? Number(postIdParam) : null;
-  const requestedPostId = parsedPostId !== null && Number.isSafeInteger(parsedPostId) ? parsedPostId : null;
+  const requestedPostId = shortLinkDetail?.contentType === 'NOTICE' ? sharedId
+    : parsedPostId !== null && Number.isSafeInteger(parsedPostId) ? parsedPostId : null;
   const updateDashboardScope = (scope: DocumentApprovalScope | null) => {
     const searchParams = new URLSearchParams(location.search);
     if (scope) searchParams.set('dashboardScope', scope);
@@ -1134,12 +1138,13 @@ function DashboardPage() {
                   <MessageInboxPage />
                 ) : (
                   <DashboardContent
-                    sharedDocumentId={parseDocumentShareLink(`${window.location.origin}${location.pathname}${location.search}`)}
+                    sharedDocumentId={shortLinkDetail?.contentType === 'DOCUMENT' ? sharedId
+                      : parseDocumentShareLink(`${window.location.origin}${location.pathname}${location.search}`)}
                     onSharedDocumentClose={() => {
                       const params = new URLSearchParams(location.search);
                       params.delete('documentId');
                       params.delete('share');
-                      navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true });
+                      navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true, state: null });
                     }}
                     selectedModule={selectedModule}
                     currentMenuName={currentMenu.name}
@@ -1161,7 +1166,7 @@ function DashboardPage() {
                     onRequestedPostClose={() => {
                       const params = new URLSearchParams(location.search);
                       params.delete('dashboardPostId');
-                      navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true });
+                      navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true, state: null });
                     }}
                     onRequestedApprovalClose={() => {
                       const params = new URLSearchParams(location.search);
