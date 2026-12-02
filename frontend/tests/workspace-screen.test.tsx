@@ -564,6 +564,7 @@ describe('Workspace page', () => {
       expect(screen.getAllByText(/^피드대량 /)).toHaveLength(20 - existing);
 // 상단 글 수는 불러온 20건이 아니라 서버 전체 건수다.      expect(screen.getByText(new RegExp('글 ' + (existing + fake.store.posts.filter((post: any) => String(post.id).startsWith('피드대량')).length) + '건'))).toBeTruthy();
       const { act } = await import('@testing-library/react');
+      await waitFor(() => expect(observers.length).toBeGreaterThan(0));
       await act(async () => {
         observers[observers.length - 1].callback([{ isIntersecting: true }]);
       });
