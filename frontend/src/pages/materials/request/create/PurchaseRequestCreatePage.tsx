@@ -3,7 +3,6 @@ import { useBlocker } from 'react-router-dom';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteForeverOutlinedIcon from '@mui/icons-material/DeleteForeverOutlined';
 import NoteAddOutlinedIcon from '@mui/icons-material/NoteAddOutlined';
-import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import SaveIcon from '@mui/icons-material/Save';
 import { Alert, Box, Button, Paper, TextField, Typography } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
@@ -96,7 +95,6 @@ export function PurchaseRequestCreatePage({
   const isReadOnly = mode === 'view';
   const gridRef = useRef<F1GridRef<PurchaseRequestDetailRow>>(null);
   const savingRef = useRef(false);
-  const selectedMaterialRowIdRef = useRef<string | null>(null);
   const materialApplyPatchRef = useRef<((changes: Partial<PurchaseRequestDetailRow>) => void) | null>(null);
   const gridValidationActiveRef = useRef(false);
 
@@ -108,7 +106,6 @@ export function PurchaseRequestCreatePage({
   const [loaded, setLoaded] = useState<PurchaseRequestItem | null>(null);
   const [gridRows, setGridRows] = useState<PurchaseRequestDetailRow[]>([]);
   const [gridKey, setGridKey] = useState(0);
-  const [selectedRowIds, setSelectedRowIds] = useState<(string | number)[]>([]);
   const [totalQty, setTotalQty] = useState(0);
   const [hasDetailChanges, setHasDetailChanges] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -171,10 +168,8 @@ export function PurchaseRequestCreatePage({
     setGridKey((key) => key + 1);
     setTotalQty(rows.reduce((sum, row) => sum + Number(row.requestQty || 0), 0));
     setHasDetailChanges(false);
-    setSelectedRowIds([]);
     setValidationMessages([]);
     gridValidationActiveRef.current = false;
-    selectedMaterialRowIdRef.current = null;
     materialApplyPatchRef.current = null;
     setPickerOpen(false);
     setAddPickerOpen(false);
@@ -251,31 +246,17 @@ export function PurchaseRequestCreatePage({
   }, [clearMessages, gridRows, setValidationMessages]);
 
   const openMaterialPicker = useCallback((applyPatch: (changes: Partial<PurchaseRequestDetailRow>) => void) => {
-    selectedMaterialRowIdRef.current = null;
     materialApplyPatchRef.current = applyPatch;
     setPickerOpen(true);
   }, []);
 
   const closeMaterialPicker = useCallback(() => {
-    selectedMaterialRowIdRef.current = null;
     materialApplyPatchRef.current = null;
     setPickerOpen(false);
   }, []);
 
-  const openSelectedMaterialPicker = useCallback(() => {
-    const [selectedRow] = gridRef.current?.getSelectedRows() ?? [];
-    if (!selectedRow) return;
-    selectedMaterialRowIdRef.current = selectedRow.rowId;
-    setPickerOpen(true);
-  }, []);
-
   const selectMaterial = useCallback((option: MasterPickerOption) => {
-    const selectedRowId = selectedMaterialRowIdRef.current;
-    if (selectedRowId !== null) {
-      gridRef.current?.setCellValue(selectedRowId, 'materialCode', option);
-    } else {
-      materialApplyPatchRef.current?.(materialPatch(option as PurchaseMaterialOption));
-    }
+    materialApplyPatchRef.current?.(materialPatch(option as PurchaseMaterialOption));
     closeMaterialPicker();
     clearMessages();
   }, [clearMessages, closeMaterialPicker]);
@@ -567,15 +548,6 @@ export function PurchaseRequestCreatePage({
                   >
                     품목 추가
                   </Button>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={<SearchOutlinedIcon fontSize="small" />}
-                    disabled={selectedRowIds.length !== 1}
-                    onClick={openSelectedMaterialPicker}
-                  >
-                    품목 선택
-                  </Button>
                 </Box>
               ) : null}
             </Box>
@@ -586,7 +558,6 @@ export function PurchaseRequestCreatePage({
                 rows={gridRows}
                 useTypeOptions={useTypeOptions}
                 onChangesChange={handleChangesChange}
-                onSelectionChange={setSelectedRowIds}
                 onOpenMaterialPicker={openMaterialPicker}
                 disabled={!isEditable}
               />

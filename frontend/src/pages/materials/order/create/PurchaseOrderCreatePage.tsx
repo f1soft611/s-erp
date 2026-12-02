@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
-import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutlineOutlined';
+import AddIcon from '@mui/icons-material/Add';
 import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined';
 import NoteAddOutlinedIcon from '@mui/icons-material/NoteAddOutlined';
 import PlaylistRemoveIcon from '@mui/icons-material/PlaylistRemove';
@@ -603,10 +603,6 @@ export function PurchaseOrderCreatePage({
           label: '확정 불러오기', icon: FactCheckOutlinedIcon, visible: canUpdate && !isEditing,
           disabled: busy || sourceType === 'DIRECT', onClick: () => setConfirmPickerOpen(true),
         },
-        {
-          label: '품목 추가', icon: AddCircleOutlineIcon, visible: canUpdate && !isEditing,
-          disabled: busy || sourceType === 'CONFIRM', onClick: openMaterialPicker,
-        },
       ],
     },
     {
@@ -622,7 +618,7 @@ export function PurchaseOrderCreatePage({
         },
       ],
     },
-  ], [busy, canUpdate, handleNew, handleSave, isEditing, isReadOnly, openMaterialPicker, saveDisabled, sourceType]);
+  ], [busy, canUpdate, handleNew, handleSave, isEditing, isReadOnly, saveDisabled, sourceType]);
 
   useEffect(() => {
     if (!embedded || !onEmbeddedActionsChange) return;
@@ -909,17 +905,17 @@ export function PurchaseOrderCreatePage({
                       : '발주할 품목이 없습니다.'}
                 </Typography>
               </Box>
-              {editable && hasRows ? (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  color="inherit"
-                  startIcon={<PlaylistRemoveIcon fontSize="small" />}
-                  disabled={selectedRowIds.length === 0}
-                  onClick={removeSelectedRows}
-                >
-                  선택 행 빼기
-                </Button>
+              {(canUpdate && !isEditing) || (editable && hasRows) ? (
+                <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+                  {canUpdate && !isEditing ? (
+                    <Button size="small" variant="outlined" startIcon={<AddIcon fontSize="small" />}
+                      disabled={busy || sourceType === 'CONFIRM'} onClick={openMaterialPicker}>품목 추가</Button>
+                  ) : null}
+                  {editable && hasRows ? (
+                    <Button size="small" variant="outlined" color="inherit" startIcon={<PlaylistRemoveIcon fontSize="small" />}
+                      disabled={selectedRowIds.length === 0} onClick={removeSelectedRows}>선택 행 빼기</Button>
+                  ) : null}
+                </Box>
               ) : null}
             </Box>
             <Box sx={{ flex: '1 0 260px', minHeight: 260, minWidth: 0, overflow: 'hidden', px: 2, pb: 1 }}>

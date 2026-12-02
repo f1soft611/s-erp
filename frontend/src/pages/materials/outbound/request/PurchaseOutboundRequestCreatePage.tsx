@@ -3,7 +3,6 @@ import { useBlocker } from 'react-router-dom';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteForeverOutlinedIcon from '@mui/icons-material/DeleteForeverOutlined';
 import NoteAddOutlinedIcon from '@mui/icons-material/NoteAddOutlined';
-import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import SaveIcon from '@mui/icons-material/Save';
 import { Alert, Box, Button, Paper, TextField, Typography } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
@@ -98,7 +97,6 @@ export function PurchaseOutboundRequestCreatePage({
   const isReadOnly = mode === 'view';
   const gridRef = useRef<F1GridRef<PurchaseOutboundRequestDetailRow>>(null);
   const savingRef = useRef(false);
-  const selectedMaterialRowIdRef = useRef<string | null>(null);
   const materialApplyPatchRef = useRef<((changes: Partial<PurchaseOutboundRequestDetailRow>) => void) | null>(null);
   const gridValidationActiveRef = useRef(false);
 
@@ -111,7 +109,6 @@ export function PurchaseOutboundRequestCreatePage({
   const [loaded, setLoaded] = useState<PurchaseOutboundRequestItem | null>(null);
   const [gridRows, setGridRows] = useState<PurchaseOutboundRequestDetailRow[]>([]);
   const [gridKey, setGridKey] = useState(0);
-  const [selectedRowIds, setSelectedRowIds] = useState<(string | number)[]>([]);
   const [lockedSelected, setLockedSelected] = useState(false);
   const [totalQty, setTotalQty] = useState(0);
   const [hasDetailChanges, setHasDetailChanges] = useState(false);
@@ -186,11 +183,9 @@ export function PurchaseOutboundRequestCreatePage({
     setGridKey((key) => key + 1);
     setTotalQty(rows.reduce((sum, row) => sum + Number(row.requestQty || 0), 0));
     setHasDetailChanges(false);
-    setSelectedRowIds([]);
     setLockedSelected(false);
     setValidationMessages([]);
     gridValidationActiveRef.current = false;
-    selectedMaterialRowIdRef.current = null;
     materialApplyPatchRef.current = null;
     setPickerOpen(false);
     setAddPickerOpen(false);
@@ -266,37 +261,22 @@ export function PurchaseOutboundRequestCreatePage({
     }
   }, [clearMessages, gridRows, setValidationMessages]);
 
-  const handleSelectionChange = useCallback((rowIds: (string | number)[]) => {
-    setSelectedRowIds(rowIds);
+  const handleSelectionChange = useCallback(() => {
     setLockedSelected((gridRef.current?.getSelectedRows() ?? []).some(isOutboundRequestRowLocked));
   }, []);
 
   const openMaterialPicker = useCallback((applyPatch: (changes: Partial<PurchaseOutboundRequestDetailRow>) => void) => {
-    selectedMaterialRowIdRef.current = null;
     materialApplyPatchRef.current = applyPatch;
     setPickerOpen(true);
   }, []);
 
   const closeMaterialPicker = useCallback(() => {
-    selectedMaterialRowIdRef.current = null;
     materialApplyPatchRef.current = null;
     setPickerOpen(false);
   }, []);
 
-  const openSelectedMaterialPicker = useCallback(() => {
-    const [selectedRow] = gridRef.current?.getSelectedRows() ?? [];
-    if (!selectedRow || isOutboundRequestRowLocked(selectedRow)) return;
-    selectedMaterialRowIdRef.current = selectedRow.rowId;
-    setPickerOpen(true);
-  }, []);
-
   const selectMaterial = useCallback((option: MasterPickerOption) => {
-    const selectedRowId = selectedMaterialRowIdRef.current;
-    if (selectedRowId !== null) {
-      gridRef.current?.setCellValue(selectedRowId, 'materialCode', option);
-    } else {
-      materialApplyPatchRef.current?.(materialPatch(option as PurchaseOutboundMaterialOption));
-    }
+    materialApplyPatchRef.current?.(materialPatch(option as PurchaseOutboundMaterialOption));
     closeMaterialPicker();
     clearMessages();
   }, [clearMessages, closeMaterialPicker]);
@@ -582,15 +562,6 @@ export function PurchaseOutboundRequestCreatePage({
                     onClick={() => setAddPickerOpen(true)}
                   >
                     품목 추가
-                  </Button>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={<SearchOutlinedIcon fontSize="small" />}
-                    disabled={selectedRowIds.length !== 1 || lockedSelected}
-                    onClick={openSelectedMaterialPicker}
-                  >
-                    품목 선택
                   </Button>
                 </Box>
               ) : null}

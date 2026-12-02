@@ -115,25 +115,6 @@ describe('purchase outbound request create page', () => {
     expect(screen.getByRole('button', { name: '삭제' })).toBeEnabled();
   });
 
-  it('opens the common material dialog for the selected row with purchase conditions and fills the row from the choice', async () => {
-    getMock.mockResolvedValue(loaded(0));
-    renderPage({ purchaseOutboundRequestId: 300, mode: 'edit' });
-    await waitFor(() => expect(screen.getByLabelText('의뢰번호')).toHaveValue('MQ-20261124-0001'));
-    const grid = screen.getByRole('grid', { name: '자재출고의뢰 상세 목록' });
-    fireEvent.click(await within(grid).findByRole('gridcell', { name: '품목 101' }));
-    fireEvent.click(screen.getByRole('button', { name: '품목 선택' }));
-
-    const dialog = await screen.findByRole('dialog', { name: '품목 도움창 스텁' });
-    expect(pickerSpy.props).toMatchObject({ open: true, tradeType: '매입', materialTypeCodes: ['RAW', 'SUB', 'SUPPLY'] });
-    expect(pickerSpy.props?.selectionMode).toBeUndefined();
-    expect(pickerSpy.props?.customer).toBeUndefined();
-
-    fireEvent.click(within(dialog).getByRole('button', { name: '스텁 단건 선택' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: '품목 도움창 스텁' })).not.toBeInTheDocument());
-    expect(grid).toHaveTextContent('M-202');
-    expect(grid).toHaveTextContent('품목 202');
-    expect(grid).not.toHaveTextContent('M-101');
-  });
   it('adds one row per chosen material from the multi-select dialog opened by the add button', async () => {
     renderPage();
     await waitFor(() => expect(screen.getByLabelText('의뢰번호')).toBeInTheDocument());
@@ -170,12 +151,12 @@ describe('purchase outbound request create page', () => {
     expect(createMock).not.toHaveBeenCalled();
   });
 
-  it('has no separate detail row button any more and keeps the single selection button for an existing row', async () => {
+  it('has only the add-items button in the detail toolbar', async () => {
     renderPage();
     await waitFor(() => expect(screen.getByLabelText('의뢰번호')).toBeInTheDocument());
     expect(screen.queryByRole('button', { name: '상세 행 추가' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '품목 추가' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '품목 선택' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: '품목 선택' })).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: '품목 도움창 스텁' })).not.toBeInTheDocument();
   });
 });
