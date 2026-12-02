@@ -65,7 +65,7 @@
         FROM tb_common_mail_log m
         <include refid="historyWhere"/>
         ORDER BY m.created_at DESC, m.mail_id DESC
-        LIMIT #{pageUnit} OFFSET #{offset}
+        <if test="!unpaged">LIMIT #{pageUnit} OFFSET #{offset}</if>
     </select>
 
     <select id="countMailHistory" parameterType="egovframework.com.common.domain.model.CommonMailHistorySearchVO"

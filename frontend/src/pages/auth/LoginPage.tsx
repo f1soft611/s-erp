@@ -1,6 +1,7 @@
 import { Alert } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { resolvePushNotificationPath } from '../../shared/utils/notificationPath';
+import { readShortLinkReturnAfterPasswordChange, resolveShortLinkReturnPath } from '../../shared/utils/shortLinkPath';
 import AuthLayout from '../../shared/components/layout/AuthLayout';
 import {
   readSessionNotice,
@@ -32,16 +33,11 @@ function LoginPage() {
 
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     const result = await handleSubmit(event);
-    console.log(
-      'submit result',
-      result,
-      'path-before',
-      window.location.pathname,
-    );
-
     if (result?.ok) {
       setSessionNotice(null);
-      navigate(resolvePushNotificationPath(location.state?.pushNotificationId) ?? '/', { replace: true });
+      navigate(resolveShortLinkReturnPath(location.state?.shortLinkPath)
+        ?? readShortLinkReturnAfterPasswordChange()
+        ?? resolvePushNotificationPath(location.state?.pushNotificationId) ?? '/', { replace: true });
     }
   };
 

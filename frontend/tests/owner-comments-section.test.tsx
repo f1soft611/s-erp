@@ -52,6 +52,9 @@ vi.mock('../src/shared/components/feed/CommentThread', async (importOriginal) =>
 
 import { FeedLinkPreviews } from '../src/shared/components/feed/FeedLinkPreviews';
 import { OwnerCommentsSection } from '../src/shared/components/feed/OwnerCommentsSection';
+import { loadShortLinkPreview } from '../src/shared/components/feed/shortLinkPreview';
+
+vi.mock('../src/shared/components/feed/shortLinkPreview', () => ({ loadShortLinkPreview: vi.fn() }));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const page = (comments: any[] = []) => ({
@@ -266,7 +269,7 @@ describe('OwnerCommentsSection', () => {
     expect(screen.queryByRole('button', { name: /이전 댓글 보기/ })).toBeNull();
   });
 
-  const docUrl = window.location.origin + '/groupware/doc/write?documentId=21';
+  const docUrl = window.location.origin + '/s/' + 'A'.repeat(22);
 
   it('section_forwardsRenderContentPreview_toThread_forCommentAndReply', async () => {
     apiMocks.fetchCommonComments.mockResolvedValue(
@@ -301,9 +304,10 @@ describe('OwnerCommentsSection', () => {
     apiMocks.fetchCommonComments.mockResolvedValue(
       page([{ commentId: 1, content: '<p>' + docUrl + '</p>', writerName: '김' }]),
     );
-    const resolveDocument = vi
-      .fn()
-      .mockResolvedValue({ id: 21, title: '공유 문서', subtitle: '업무연락', description: '' });
+    const resolveDocument = vi.fn();
+    vi.mocked(loadShortLinkPreview).mockResolvedValue({
+      label: '결재 문서', title: '공유 문서', subtitle: '업무연락', description: '',
+    });
     render(
       <OwnerCommentsSection
         ownerType="SALES_ORDER"
@@ -314,9 +318,9 @@ describe('OwnerCommentsSection', () => {
       />,
     );
     expect(
-      await screen.findByRole('button', { name: '문서 상세 열기: 공유 문서' }),
+      await screen.findByRole('link', { name: /공유 문서/ }),
     ).toBeTruthy();
-    expect(resolveDocument).toHaveBeenCalledWith(21);
+    expect(resolveDocument).not.toHaveBeenCalled();
   });
 
   it('section_salesLinkInComment_rendersRegisteredLabelCard', async () => {
@@ -324,11 +328,14 @@ describe('OwnerCommentsSection', () => {
       page([
         {
           commentId: 1,
-          content: '<p>' + window.location.origin + '/sales/order/status?salesOrderId=12</p>',
+          content: '<p>' + docUrl + '</p>',
           writerName: '김',
         },
       ]),
     );
+    vi.mocked(loadShortLinkPreview).mockResolvedValue({
+      label: '수주 문서', title: '수주번호', subtitle: '', description: '',
+    });
     render(
       <OwnerCommentsSection
         ownerType="SALES_ORDER"
@@ -338,7 +345,7 @@ describe('OwnerCommentsSection', () => {
         )}
       />,
     );
-    expect(await screen.findByLabelText('수주 문서 열기')).toBeTruthy();
+    expect(await screen.findByRole('link', { name: /수주번호/ })).toBeTruthy();
   });
 
   it('section_loadsLatest3_showsRemainingCount_andHidesButtonWhenExhausted', async () => {

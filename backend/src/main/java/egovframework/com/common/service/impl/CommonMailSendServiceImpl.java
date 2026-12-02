@@ -103,7 +103,7 @@ public class CommonMailSendServiceImpl implements CommonMailSendService {
     /** 문서 공유 메일에만 해당하는 내용. 레이아웃은 공통 MailTemplate이 맡는다. */
     private MailTemplate shareMailContent(CommonShareLinkVO share, String recipientName, String code,
             String trackToken) {
-        String link = publicBaseUrl + "/share/" + share.getShareToken();
+        String link = publicBaseUrl + "/s/" + share.getShareToken();
         String expires = new SimpleDateFormat("yyyy-MM-dd HH:mm").format(share.getExpiresAt());
         return MailTemplate.create("DOCUMENT SHARE", share.getDocTitle())
                 .paragraph(recipientName.isEmpty() ? "안녕하세요." : recipientName + " 님, 안녕하세요.")

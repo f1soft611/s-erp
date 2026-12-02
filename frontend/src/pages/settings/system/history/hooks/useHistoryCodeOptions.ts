@@ -5,12 +5,13 @@ import {
   fetchCommonCodeModuleOptions,
 } from '../../../../co/master/common-code/services/commonCodeManagement.service';
 
-export type HistoryCodeOption = { value: string; label: string };
+export type HistoryCodeOption = { value: string; label: string; id?: string; parentId?: string | null };
 export type HistoryCodeOptions = Record<string, HistoryCodeOption[]>;
 
 /** 이력관리 탭이 쓰는 공통코드 그룹 코드. 시드: docs/database/20261202/20261202_001_seed_history_common_codes.sql */
 export const HISTORY_CODE_GROUPS = {
   changeAction: 'CHANGE_ACTION',
+  changeModule: 'CHANGE_MODULE',
   changeDocType: 'CHANGE_DOC_TYPE',
   mailStatus: 'MAIL_STATUS',
   mailType: 'MAIL_TYPE',
@@ -42,7 +43,7 @@ export function useHistoryCodeOptions(groupCodes: readonly string[], withModules
         return [code, items
           .filter((item) => item.useAt === 'Y')
           .sort((left, right) => left.sortOrder - right.sortOrder)
-          .map((item) => ({ value: item.itemCode, label: item.itemNm }))] as const;
+          .map((item) => ({ value: item.itemCode, label: item.itemNm, id: item.id, parentId: item.parentItemId }))] as const;
       }));
       return Object.fromEntries(entries);
     };

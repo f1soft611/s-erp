@@ -4,6 +4,8 @@ import { useState, type FormEvent } from 'react';
 import AuthLayout from '../../shared/components/layout/AuthLayout';
 import { logout } from '../../shared/services/authService';
 import { changeMyPassword } from '../dashboard/services/profileSettings.service';
+import { useLocation } from 'react-router-dom';
+import { saveShortLinkReturnAfterPasswordChange } from '../../shared/utils/shortLinkPath';
 
 const MIN_PASSWORD_LENGTH = 8;
 export const PASSWORD_CHANGED_NOTICE = '비밀번호를 변경했습니다. 새 비밀번호로 다시 로그인해 주세요.';
@@ -13,6 +15,7 @@ export const PASSWORD_CHANGED_NOTICE = '비밀번호를 변경했습니다. 새 
  * 변경하기 전에는 서버가 비밀번호 변경 외의 API를 거부한다. 변경이 끝나면 로그아웃하고 새 비밀번호로 다시 로그인하게 한다.
  */
 export function ForcePasswordChangePage() {
+  const location = useLocation();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newPasswordConfirm, setNewPasswordConfirm] = useState('');
@@ -42,6 +45,7 @@ export function ForcePasswordChangePage() {
     setError('');
     try {
       await changeMyPassword({ currentPassword, newPassword, newPasswordConfirm });
+      saveShortLinkReturnAfterPasswordChange(location.pathname);
       logout({ message: PASSWORD_CHANGED_NOTICE, severity: 'info' });
     } catch (cause) {
       setError(cause instanceof Error && cause.message ? cause.message : '비밀번호를 변경하지 못했습니다.');

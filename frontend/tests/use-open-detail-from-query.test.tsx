@@ -31,6 +31,16 @@ const run = (search: string, strict = false) => {
 };
 
 describe('useOpenDetailFromQuery', () => {
+  it('opens a short-link target from navigation state without an ID in the address', () => {
+    const onOpen = vi.fn();
+    const result = render(<MemoryRouter initialEntries={[{
+      pathname: '/sales/order/status',
+      state: { shortLinkDetail: { contentType: 'SALES_ORDER', contentId: 7, paramName: 'salesOrderId' } },
+    }]}><Probe onOpen={onOpen} /></MemoryRouter>);
+    expect(onOpen).toHaveBeenCalledWith(7);
+    expect(result.getByTestId('search')).toHaveTextContent('');
+  });
+
   it('hook_opensOnlyForSinglePositiveInteger', () => {
     const ok = run('?salesOrderId=7&x=1');
     expect(ok.onOpen).toHaveBeenCalledWith(7);

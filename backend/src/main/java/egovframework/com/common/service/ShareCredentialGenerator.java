@@ -21,6 +21,10 @@ public class ShareCredentialGenerator {
         return randomBase64(32);
     }
 
+    public String newShortToken() {
+        return randomBase64(16);
+    }
+
     public String newSalt() {
         return randomBase64(16);
     }

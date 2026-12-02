@@ -34,6 +34,17 @@ class ShareCredentialGeneratorTest {
     }
 
     @Test
+    void newShortTokenIsCanonical22CharsAndUnique() {
+        Set<String> seen = new HashSet<String>();
+        for (int i = 0; i < 1000; i++) {
+            String token = generator.newShortToken();
+            assertThat(token).matches("[A-Za-z0-9_-]{21}[AQgw]");
+            seen.add(token);
+        }
+        assertThat(seen).hasSize(1000);
+    }
+
+    @Test
     void matchesIgnoresCaseAndSurroundingSpacesButRejectsWrongCode() {
         String salt = generator.newSalt();
         String hash = generator.hash("ABCD2345", salt);

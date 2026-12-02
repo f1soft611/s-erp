@@ -3,7 +3,8 @@ import { Alert, Box, Button, Paper, TextField, Typography } from '@mui/material'
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
-import { AppLoadingSpinner } from '../../shared/components/AppLoadingSpinner';
+import { ShareLinkLoading } from '../../shared/components/ShareLinkLoading';
+import { CenteredErrorState } from '../../shared/components/CenteredErrorState';
 import { getDocumentShare } from '../../shared/components/document-share/documentShareRegistry';
 import type { SharedMeta } from '../../shared/components/document-share/types';
 import { ApiResponseError } from '../../shared/services/apiErrors';
@@ -96,12 +97,15 @@ export default function SharedDocumentPage() {
   };
 
   const Renderer = entry?.Renderer;
+  if (loadError) return <CenteredErrorState message={loadError} />;
+  if (meta && !meta.available) {
+    return <CenteredErrorState message={meta.status === 'EXPIRED' || meta.status === 'CANCELED'
+      ? SHARE_ERRORS[meta.status] : UNAVAILABLE} />;
+  }
   return (
     <Box sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', bgcolor: 'background.default', px: 2, py: 3 }}>
       <Box sx={{ maxWidth: opened ? 'none' : 420, mx: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {loadError ? <Alert severity="error">{loadError}</Alert> : null}
-        {!meta && !loadError ? <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><AppLoadingSpinner /></Box> : null}
-        {meta && !meta.available ? <Alert severity="warning">{meta.status === 'EXPIRED' || meta.status === 'CANCELED' ? SHARE_ERRORS[meta.status] : UNAVAILABLE}</Alert> : null}
+        {!meta ? <ShareLinkLoading /> : null}
         {meta?.available && !opened ? (
           <Paper component="form" onSubmit={submit} variant="outlined" sx={{ p: 3, display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Typography variant="h6" component="h1">{meta.docTitle || '공유 문서'}</Typography>

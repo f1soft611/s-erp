@@ -31,6 +31,7 @@ function storeSession(extra: Record<string, unknown> = {}) {
 describe('비밀번호 변경 필요 세션', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     vi.restoreAllMocks();
   });
 
@@ -156,6 +157,7 @@ describe('비밀번호 강제 변경 화면', () => {
 
   afterEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
   });
 
   function renderPage() {
@@ -201,6 +203,14 @@ describe('비밀번호 강제 변경 화면', () => {
     await waitFor(() => expect(getStoredAuth()).toBeNull());
     expect(readSessionNotice()).toBe(PASSWORD_CHANGED_NOTICE);
     expect(readSessionNoticeSeverity()).toBe('info');
+  });
+
+  it('공유 링크에서 비밀번호를 변경하면 재로그인 후 돌아갈 경로를 보존한다', async () => {
+    mocks.changeMyPassword.mockResolvedValue(undefined);
+    const path = `/s/${'A'.repeat(22)}`;
+    render(<MemoryRouter initialEntries={[path]}><ForcePasswordChangePage /></MemoryRouter>);
+    fill('Temp-pass-1', 'New-pass-22', 'New-pass-22');
+    await waitFor(() => expect(window.sessionStorage.getItem('s-erp-short-link-return')).toBe(path));
   });
 
   it('서버가 거부하면 메시지를 보여 주고 로그인 상태를 유지한다', async () => {

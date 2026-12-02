@@ -44,10 +44,21 @@ afterEach(() => {
 });
 
 describe('SharedDocumentPage', () => {
+  it('shows the racing loading screen while the share metadata is pending', async () => {
+    let resolve!: (value: { available: false }) => void;
+    getSharedMeta.mockReturnValue(new Promise((done) => { resolve = done; }));
+    renderPage();
+    expect(screen.getByTestId('share-link-loading').querySelector('.bs-car svg')).toBeInTheDocument();
+    resolve({ available: false });
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByTestId('share-link-loading')).not.toBeInTheDocument();
+  });
+
   it('shows one generic message for an unavailable link without asking for a code', async () => {
     getSharedMeta.mockResolvedValue({ available: false });
     renderPage();
     expect(await screen.findByRole('alert')).toHaveTextContent('열 수 없는 링크입니다');
+    expect(screen.getByRole('alert')).toHaveStyle({ flex: '1', justifyContent: 'center', alignItems: 'center' });
     expect(screen.queryByLabelText('접근 코드')).not.toBeInTheDocument();
   });
 

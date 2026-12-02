@@ -9,8 +9,8 @@ export async function getChangeHistory(query: ChangeHistoryQuery): Promise<Chang
   const params = new URLSearchParams({
     from: query.from,
     to: query.to,
-    page: String(query.page),
-    size: String(query.size),
+    unpaged: String(query.unpaged),
+    recentOnly: String(query.recentOnly),
   });
   if (query.moduleCd) params.set('moduleCd', query.moduleCd);
   if (query.docType) params.set('docType', query.docType);

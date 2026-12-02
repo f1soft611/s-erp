@@ -3,11 +3,12 @@ import {
   fetchCommonCodeItems,
 } from '../../../../co/master/common-code/services/commonCodeManagement.service';
 import type { InternalContentPreview } from '../../../../../shared/components/feed/FeedLinkPreviews';
+import type { NoticeBoardPostApi } from '../types/community.types';
 import { mapNoticePost } from '../data/noticePostAdapter';
 import { getSharedNoticePreview } from './noticeBoardService';
 
-export async function resolveNoticeLinkPreview(token: string): Promise<InternalContentPreview> {
-  const post = await getSharedNoticePreview(token);
+export async function resolveNoticeLinkPreview(reference: string | NoticeBoardPostApi): Promise<InternalContentPreview> {
+  const post = typeof reference === 'string' ? await getSharedNoticePreview(reference) : reference;
   let categoryName = '공지';
   if (post.noticeGubunCode) {
     try {

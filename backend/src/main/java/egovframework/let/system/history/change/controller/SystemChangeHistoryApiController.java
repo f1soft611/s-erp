@@ -65,7 +65,7 @@ public class SystemChangeHistoryApiController {
     }
 
     @Operation(summary = "업무 변경 이력 통합 조회", security = @SecurityRequirement(name = "Authorization"))
-    @GetMapping
+    @GetMapping(params = "unpaged!=true")
     public ResultVO list(@RequestParam(required = false) String from,
             @RequestParam(required = false) String to,
             @RequestParam(required = false) String moduleCd,
@@ -75,6 +75,24 @@ public class SystemChangeHistoryApiController {
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size,
             @AuthenticationPrincipal LoginVO user) throws Exception {
+        return listInternal(from, to, moduleCd, docType, actionCd, keyword, page, size, false, false, user);
+    }
+
+    @Operation(summary = "업무 변경 이력 비페이징 조회", security = @SecurityRequirement(name = "Authorization"))
+    @GetMapping(params = "unpaged=true")
+    public ResultVO listUnpaged(@RequestParam(required = false) String from,
+            @RequestParam(required = false) String to,
+            @RequestParam(required = false) String moduleCd,
+            @RequestParam(required = false) String docType,
+            @RequestParam(required = false) String actionCd,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "false") boolean recentOnly,
+            @AuthenticationPrincipal LoginVO user) throws Exception {
+        return listInternal(from, to, moduleCd, docType, actionCd, keyword, null, null, true, recentOnly, user);
+    }
+
+    private ResultVO listInternal(String from, String to, String moduleCd, String docType, String actionCd,
+            String keyword, Integer page, Integer size, boolean unpaged, boolean recentOnly, LoginVO user) throws Exception {
         accessGuard.requireRead(user);
 
         SystemChangeHistorySearchVO search = new SystemChangeHistorySearchVO();
@@ -114,6 +132,8 @@ public class SystemChangeHistoryApiController {
             throw badRequest("검색어는 50자 이하로 입력해 주세요.");
         }
         search.setKeyword(trimmedKeyword == null || trimmedKeyword.isEmpty() ? null : trimmedKeyword);
+        search.setUnpaged(unpaged);
+        search.setRecentOnly(recentOnly);
         applyPaging(search, page, size);
 
         return toResult(changeHistoryService.search(search));

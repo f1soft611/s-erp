@@ -16,6 +16,9 @@ import {
   listDocumentApprovals,
 } from '../src/pages/groupware/documents/write/services/documentApproval.service';
 import { apiPost, ApiResponseError } from '../src/shared/services/apiClient';
+import { loadShortLinkPreview } from '../src/shared/components/feed/shortLinkPreview';
+
+vi.mock('../src/shared/components/feed/shortLinkPreview', () => ({ loadShortLinkPreview: vi.fn() }));
 
 vi.mock('../src/shared/services/apiClient', async (importOriginal) => ({
   ...await importOriginal<object>(), apiPost: vi.fn(),
@@ -29,6 +32,7 @@ vi.mock('../src/pages/groupware/documents/write/services/documentApproval.servic
 }));
 
 const link = (id: number) => `${window.location.origin}/groupware/doc/write?documentId=${id}`;
+const shortLink = `${window.location.origin}/s/${'A'.repeat(22)}`;
 const record = {
   electronicApprovalId: 42, eabusNo: '001', documentType: 'DRAFTING' as const,
   documentNo: 'EA-20261028-0042',
@@ -39,6 +43,9 @@ const record = {
 beforeEach(() => {
   vi.mocked(listDocumentApprovals).mockResolvedValue([record]);
   vi.mocked(getSharedDocumentPreview).mockResolvedValue(record);
+  vi.mocked(loadShortLinkPreview).mockResolvedValue({
+    label: '결재 문서', title: record.title, subtitle: record.drafterName, description: record.summary,
+  });
   vi.mocked(getExternalLinkPreview).mockResolvedValue({
     siteName: 'Example', title: 'External page', description: 'External summary',
     imageUrl: 'https://example.com/preview.png',
@@ -47,13 +54,14 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('document share links', () => {
-  it('copies a server-encrypted link without exposing the document ID or current filters', async () => {
-    const token = `v1.${'A'.repeat(59)}`;
-    vi.mocked(apiPost).mockResolvedValue({ item: { token } });
-    expect(await buildDocumentShareLink(42)).toBe(`${window.location.origin}/groupware/doc/write?share=${token}`);
-    expect(apiPost).toHaveBeenCalledWith('/api/v1/groupware/approvals/documents/42/share-link', {});
-    expect(parseDocumentShareLink(`${window.location.origin}/groupware/doc/write?share=${token}`)).toBe(token);
-    expect(parseDocumentShareLink(`${link(42)}&share=${token}`)).toBeNull();
+  it('copies a short link without exposing the document ID or current filters', async () => {
+    const token = 'A'.repeat(22);
+    vi.mocked(apiPost).mockResolvedValue({ item: { code: token } });
+    expect(await buildDocumentShareLink(42)).toBe(`${window.location.origin}/s/${token}`);
+    expect(apiPost).toHaveBeenCalledWith('/api/v1/common/short-links', { contentType: 'DOCUMENT', contentId: 42 });
+    const oldToken = `v1.${'A'.repeat(59)}`;
+    expect(parseDocumentShareLink(`${window.location.origin}/groupware/doc/write?share=${oldToken}`)).toBeNull();
+    expect(parseDocumentShareLink(`${link(42)}&share=${oldToken}`)).toBeNull();
   });
 
   it('recognizes only same-origin document links with one positive safe integer ID', () => {
@@ -91,22 +99,20 @@ describe('document share links', () => {
 
 describe('document sharing UI', () => {
   it('hides metadata when the encrypted link is denied by the server', async () => {
-    vi.mocked(getSharedDocumentPreview).mockRejectedValueOnce(new ApiResponseError('denied', 404));
-    render(<DocumentLinkPreviews html={`${window.location.origin}/groupware/doc/write?share=v1.${'A'.repeat(59)}`}
+    vi.mocked(loadShortLinkPreview).mockRejectedValueOnce(new ApiResponseError('denied', 404));
+    render(<DocumentLinkPreviews html={shortLink}
       onOpenDocument={vi.fn()} />);
-    expect(await screen.findByText('접근할 수 없거나 삭제된 문서입니다.')).toBeInTheDocument();
+    expect(await screen.findByText('접근할 수 없거나 삭제된 공유입니다.')).toBeInTheDocument();
     expect(screen.queryByText(record.title)).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('resolves encrypted previews on the server and opens the returned readable document', async () => {
-    const token = `v1.${'A'.repeat(59)}`;
+  it('navigates through the short link instead of opening a cross-page detail panel', async () => {
     const onOpenDocument = vi.fn();
-    render(<DocumentLinkPreviews html={`${window.location.origin}/groupware/doc/write?share=${token}`}
+    render(<DocumentLinkPreviews html={shortLink}
       onOpenDocument={onOpenDocument} />);
-    fireEvent.click(await screen.findByRole('button', { name: /공유 대상 문서/ }));
-    expect(getSharedDocumentPreview).toHaveBeenCalledWith(token);
-    expect(onOpenDocument).toHaveBeenCalledWith(42);
+    expect(await screen.findByRole('link', { name: /공유 대상 문서/ })).toHaveAttribute('href', shortLink);
+    expect(onOpenDocument).not.toHaveBeenCalled();
     expect(listDocumentApprovals).not.toHaveBeenCalled();
   });
 
@@ -118,7 +124,7 @@ describe('document sharing UI', () => {
     );
     expect(getExternalLinkPreview).toHaveBeenCalledOnce();
     expect(getExternalLinkPreview).toHaveBeenCalledWith('https://example.com/article');
-    expect(listDocumentApprovals).toHaveBeenCalledWith('ALL', undefined, 42);
+    expect(listDocumentApprovals).not.toHaveBeenCalled();
   });
 
   it('renders external OG cards distinctly and keeps the original link available on lookup failure', async () => {
@@ -237,28 +243,27 @@ describe('document sharing UI', () => {
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
   });
 
-  it('loads permission-filtered metadata and opens the right panel through its callback', async () => {
+  it('renders permission-filtered metadata with the short-link destination', async () => {
     const onOpenDocument = vi.fn();
-    render(<DocumentLinkPreviews html={`<p>${link(42)}</p>`} onOpenDocument={onOpenDocument} />);
-    fireEvent.click(await screen.findByRole('button', { name: /공유 대상 문서/ }));
-    expect(listDocumentApprovals).toHaveBeenCalledWith('ALL', undefined, 42);
-    expect(onOpenDocument).toHaveBeenCalledWith(42);
+    render(<DocumentLinkPreviews html={`<p>${shortLink}</p>`} onOpenDocument={onOpenDocument} />);
+    expect(await screen.findByRole('link', { name: /공유 대상 문서/ })).toHaveAttribute('href', shortLink);
+    expect(onOpenDocument).not.toHaveBeenCalled();
     expect(screen.getByText('미리보기 요약')).toBeInTheDocument();
   });
 
   it('does not disclose metadata or offer an open action for inaccessible documents', async () => {
-    vi.mocked(listDocumentApprovals).mockResolvedValue([]);
-    render(<DocumentLinkPreviews html={link(42)} onOpenDocument={vi.fn()} />);
-    expect(await screen.findByText('접근할 수 없거나 삭제된 문서입니다.')).toBeInTheDocument();
+    vi.mocked(loadShortLinkPreview).mockRejectedValueOnce(new ApiResponseError('denied', 404));
+    render(<DocumentLinkPreviews html={shortLink} onOpenDocument={vi.fn()} />);
+    expect(await screen.findByText('접근할 수 없거나 삭제된 공유입니다.')).toBeInTheDocument();
     expect(screen.queryByText(record.title)).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('can retry failed metadata lookups without retaining old content', async () => {
-    vi.mocked(listDocumentApprovals).mockRejectedValueOnce(new Error('offline'));
-    render(<DocumentLinkPreviews html={link(42)} onOpenDocument={vi.fn()} />);
+    vi.mocked(loadShortLinkPreview).mockRejectedValueOnce(new Error('offline'));
+    render(<DocumentLinkPreviews html={shortLink} onOpenDocument={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: '미리보기 다시 시도' }));
     expect(await screen.findByText(record.title)).toBeInTheDocument();
-    await waitFor(() => expect(listDocumentApprovals).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(loadShortLinkPreview).toHaveBeenCalledTimes(2));
   });
 });

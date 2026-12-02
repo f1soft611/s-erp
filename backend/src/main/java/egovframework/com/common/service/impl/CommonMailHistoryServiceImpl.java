@@ -2,6 +2,7 @@ package egovframework.com.common.service.impl;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -34,8 +35,14 @@ public class CommonMailHistoryServiceImpl implements CommonMailHistoryService {
     private static void validatePeriod(CommonMailHistorySearchVO search) {
         LocalDate from = parseDate(search.getFrom());
         LocalDate to = parseDate(search.getTo());
+        if (search.isUnpaged() && (from == null || to == null)) {
+            throw new IllegalArgumentException("조회 기간의 시작일과 종료일을 모두 입력해 주세요.");
+        }
         if (from != null && to != null && from.isAfter(to)) {
             throw new IllegalArgumentException("조회 기간의 시작일이 종료일보다 늦을 수 없습니다.");
+        }
+        if (search.isUnpaged() && ChronoUnit.DAYS.between(from, to) > 30) {
+            throw new IllegalArgumentException("조회 기간은 최대 31일까지 선택할 수 있습니다.");
         }
     }
 

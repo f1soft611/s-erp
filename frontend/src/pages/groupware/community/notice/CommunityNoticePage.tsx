@@ -39,7 +39,6 @@ import {
   buildNoticeShareLink,
   downloadNoticeAttachment,
   fetchNoticePostDetail,
-  getSharedNoticePreview,
 } from './services/noticeBoardService';
 import type {
   NoticeEditorDraft,
@@ -74,14 +73,7 @@ export function CommunityNoticePage({
     return Number.isSafeInteger(value) && value > 0 ? value : null;
   });
   const dashboardPostId = requestedPostId === undefined ? initialDashboardPostId : requestedPostId;
-  const [noticeShareToken] = useState(() => {
-    const searchParams = new URLSearchParams(window.location.search);
-    return searchParams.getAll('share').length === 1 && searchParams.size === 1
-      ? searchParams.get('share')
-      : null;
-  });
   const dashboardNoticeOpened = useRef<number | null>(null);
-  const sharedNoticeOpened = useRef(false);
   const hasCreatePermission = true;
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const [pendingPinnedNotice, setPendingPinnedNotice] =
@@ -236,26 +228,7 @@ export function CommunityNoticePage({
     dashboardNoticeOpened.current = dashboardPostId;
     const exists = [...noticeItems, ...pinnedNoticeItems].some((item) => item.id === dashboardPostId);
     void handleSelectNotice({ id: dashboardPostId, appendMissing: !exists });
-  }, [noticeShareToken, dashboardPostId, isInitialLoading, errorMessage, noticeItems, pinnedNoticeItems, handleSelectNotice]);
-
-  useEffect(() => {
-    if (dashboardPostId !== null || !noticeShareToken || sharedNoticeOpened.current || isInitialLoading || errorMessage) return;
-    sharedNoticeOpened.current = true;
-    let active = true;
-    void getSharedNoticePreview(noticeShareToken)
-      .then((post) => {
-        if (active) {
-          return handleSelectNotice({
-            id: Number(post.postId),
-            appendMissing: true,
-          });
-        }
-      })
-      .catch(() => {
-        if (active) showError('공유 공지를 불러오지 못했습니다.');
-      });
-    return () => { active = false; };
-  }, [dashboardPostId, noticeShareToken, isInitialLoading, errorMessage, handleSelectNotice, showError]);
+  }, [dashboardPostId, isInitialLoading, errorMessage, noticeItems, pinnedNoticeItems, handleSelectNotice]);
 
   const pageActionGroups: PermissionActionGroupDefinition[] = useMemo(
     () => [

@@ -56,6 +56,9 @@ async function publicRequest<T>(path: string, init?: RequestInit): Promise<T> {
 
 const sharePath = (token: string) => `/api/public/shares/${encodeURIComponent(token)}`;
 
+export const getShortLinkScope = (token: string): Promise<{ scope: 'INTERNAL' | 'EXTERNAL' | null }> =>
+  publicRequest(`/api/public/short-links/${encodeURIComponent(token)}`);
+
 export const getSharedMeta = (token: string): Promise<SharedMeta> =>
   publicRequest<SharedMeta>(sharePath(token));
 

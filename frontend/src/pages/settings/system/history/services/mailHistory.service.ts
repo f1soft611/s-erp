@@ -4,10 +4,10 @@ import type { MailHistoryQuery, MailHistoryResult, MailHistoryRow } from '../typ
 const endpoint = '/api/v1/system/mail-history';
 
 export async function getMailHistory(query: MailHistoryQuery): Promise<MailHistoryResult> {
-  const params = new URLSearchParams({
-    pageIndex: String(query.pageIndex),
-    pageUnit: String(query.pageUnit),
-  });
+  const params = new URLSearchParams();
+  if (query.pageIndex !== undefined) params.set('pageIndex', String(query.pageIndex));
+  if (query.pageUnit !== undefined) params.set('pageUnit', String(query.pageUnit));
+  if (query.unpaged) params.set('unpaged', 'true');
   if (query.from) params.set('from', query.from);
   if (query.to) params.set('to', query.to);
   if (query.statusCd) params.set('statusCd', query.statusCd);

@@ -281,4 +281,38 @@ class SystemChangeHistoryPostgresIntegrationTest {
         assertThat(service.search(range).getTotal()).isZero();
         assertThat(Collections.singletonList(range.getTenantId())).containsExactly(71L);
     }
+
+    @Test
+    void recentUnpagedGroupsByModuleTypeNumberAndChangerButNotAction() throws Exception {
+        for (int i = 1; i <= 25; i++) {
+            service.recordCreate(ChangeDoc.SALES_ORDER, 71L, "a", (long) i, "SO-" + i, snapshot("created"));
+        }
+        service.recordUpdate(ChangeDoc.SALES_ORDER, 71L, "a", 1L, "SO-1", snapshot("created"), snapshot("updated"));
+        service.recordCreate(ChangeDoc.SALES_ORDER, 71L, "b", 1L, "SO-1", snapshot("other"));
+        service.recordCreate(ChangeDoc.PURCHASE_ORDER, 71L, "a", 1L, "SO-1", snapshot("purchase"));
+        service.recordCreate(ChangeDoc.SALES_ORDER, 72L, "a", 1L, "SO-1", snapshot("other tenant"));
+
+        SystemChangeHistorySearchVO range = new SystemChangeHistorySearchVO();
+        range.setTenantId(71L);
+        range.setFrom(LocalDate.now().minusDays(1));
+        range.setTo(LocalDate.now());
+        range.setUnpaged(true);
+        range.setRecentOnly(true);
+        ChangeHistoryPage recent = service.search(range);
+        assertThat(recent.getTotal()).isEqualTo(27);
+        assertThat(recent.getItems()).hasSize(27);
+        assertThat(recent.getItems().stream()
+                .filter(row -> "SO-1".equals(row.getDocNo()) && "a".equals(row.getChangedBy())
+                        && "SALES_ORDER".equals(row.getDocType()))
+                .findFirst().get().getActionCd()).isEqualTo("UPDATE");
+        range.setRecentOnly(false);
+        assertThat(service.search(range).getTotal()).isEqualTo(28);
+        assertThat(service.search(range).getItems()).hasSize(28);
+        range.setRecentOnly(true);
+        range.setActionCd("CREATE");
+        assertThat(service.search(range).getItems().stream()
+                .filter(row -> "SO-1".equals(row.getDocNo()) && "a".equals(row.getChangedBy())
+                        && "SALES_ORDER".equals(row.getDocType()))
+                .findFirst().get().getActionCd()).isEqualTo("CREATE");
+    }
 }

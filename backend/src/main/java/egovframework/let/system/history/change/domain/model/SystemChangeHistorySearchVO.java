@@ -29,6 +29,8 @@ public class SystemChangeHistorySearchVO implements Serializable {
     private Long docId;
     private String actionCd;
     private String keyword;
+    private boolean unpaged;
+    private boolean recentOnly;
     private int page = 1;
     private int size = 20;
 

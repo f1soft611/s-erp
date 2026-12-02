@@ -1,7 +1,6 @@
-import ReplayOutlined from '@mui/icons-material/ReplayOutlined';
-import { Box, IconButton, Typography } from '@mui/material';
 import type { PanelLoadError } from '../../hooks/useInitialLoadState';
 import { PANEL_LOAD_ERROR_MESSAGES } from '../loadErrorMessages';
+import { CenteredErrorState } from '../CenteredErrorState';
 
 type PanelLoadStateProps = {
   error: PanelLoadError;
@@ -13,22 +12,7 @@ type PanelLoadStateProps = {
 export function PanelLoadState({ error, label, onRetry }: PanelLoadStateProps) {
   const retryable = (error === 'network' || error === 'server') && Boolean(onRetry);
   return (
-    <Box
-      role="alert"
-      sx={{
-        flex: 1, minHeight: 240, minWidth: 0, width: '100%', boxSizing: 'border-box', p: 2,
-        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-        gap: 2, color: 'text.primary',
-      }}
-    >
-      <Typography variant="body2" align="center" sx={{ overflowWrap: 'anywhere' }}>
-        {PANEL_LOAD_ERROR_MESSAGES[error]}
-      </Typography>
-      {retryable ? (
-        <IconButton aria-label={`${label} 다시 불러오기`} onClick={onRetry}>
-          <ReplayOutlined />
-        </IconButton>
-      ) : null}
-    </Box>
+    <CenteredErrorState message={PANEL_LOAD_ERROR_MESSAGES[error]}
+      onRetry={retryable ? onRetry : undefined} retryLabel={`${label} 다시 불러오기`} />
   );
 }

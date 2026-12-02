@@ -17,8 +17,9 @@ export type MailHistoryQuery = {
   statusCd?: string;
   recipient?: string;
   mailTypeCd?: string;
-  pageIndex: number;
-  pageUnit: number;
+  pageIndex?: number;
+  pageUnit?: number;
+  unpaged?: boolean;
 };
 
 export type MailHistoryResult = {

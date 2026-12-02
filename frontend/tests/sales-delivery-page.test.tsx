@@ -12,6 +12,9 @@ import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 import * as decimalColumns from '../src/shared/services/decimalColumnContract';
 import { ApiResponseError } from '../src/shared/services/apiErrors';
+import { createShortLink } from '../src/shared/services/shortLink.service';
+
+vi.mock('../src/shared/services/shortLink.service', () => ({ createShortLink: vi.fn() }));
 
 vi.mock('../src/shared/components/feed/OwnerCommentsSection', async () => {
   const { useEffect } = await import('react');
@@ -262,6 +265,7 @@ it('shows the delivery creator name, profile image, and registration time in sta
 });
 it('copies the delivery document link from the 더보기 menu 문서 공유하기 item', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.mocked(createShortLink).mockResolvedValue(`${window.location.origin}/s/${'A'.repeat(22)}`);
   Object.assign(navigator, { clipboard: { writeText } });
   vi.mocked(getDeliveryStatus).mockResolvedValue([{ ...item, ...item.details[0] }] as Awaited<ReturnType<typeof getDeliveryStatus>>);
   vi.mocked(getDelivery).mockResolvedValue(item as Awaited<ReturnType<typeof getDelivery>>);
@@ -271,7 +275,8 @@ it('copies the delivery document link from the 더보기 menu 문서 공유하�
   await waitFor(() => expect(screen.queryByRole('status', { name: /불러오는 중/ })).toBeNull());
   fireEvent.click(within(panel).getByRole('button', { name: '출하 더보기' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: '문서 공유하기' }));
-  await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/sales/delivery/delivery-status?deliveryId=1`));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/s/${'A'.repeat(22)}`));
+  expect(createShortLink).toHaveBeenCalledWith('SALES_DELIVERY', 1);
 });
 
 it('uses shipment field overrides in status and detail displays', async () => {

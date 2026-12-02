@@ -7,6 +7,7 @@ const auth = vi.hoisted(() => ({
   listeners: new Set<() => void>(),
 }));
 vi.mock('../src/shared/services/authService', () => ({
+  resolveApiBaseUrl: () => '',
   isAuthenticated: () => auth.authenticated,
   subscribeAuthChange: (listener: () => void) => {
     auth.listeners.add(listener);

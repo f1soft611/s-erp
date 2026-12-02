@@ -97,12 +97,13 @@ export function PostDetailPanel({
           flex: 1,
           overflowY: 'auto',
           overflowX: 'hidden',
-          p: 1.5,
-          ...(showSpinner && {
+          p: loadError ? 0 : 1.5,
+          ...((showSpinner || loadError) && {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
           }),
+          ...(loadError && { flexDirection: 'column' }),
         }}
       >
         {loadError ? (

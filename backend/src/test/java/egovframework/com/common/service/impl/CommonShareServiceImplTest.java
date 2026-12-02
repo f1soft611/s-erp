@@ -25,6 +25,7 @@ import egovframework.com.common.service.CommonShareService.ShareMeta;
 import egovframework.com.common.service.ShareAccessException;
 import egovframework.com.common.service.ShareConflictException;
 import egovframework.com.common.service.ShareCredentialGenerator;
+import egovframework.com.common.service.ShareUnavailableException;
 
 class CommonShareServiceImplTest {
 
@@ -53,9 +54,14 @@ class CommonShareServiceImplTest {
         final Map<Long, CommonShareLinkVO> rows = new LinkedHashMap<Long, CommonShareLinkVO>();
         final List<String> events = new ArrayList<String>();
         long seq = 0;
+        int tokenCollisions;
 
         @Override
         public Long insertShare(CommonShareLinkVO vo) {
+            if (tokenCollisions > 0) {
+                tokenCollisions--;
+                return null;
+            }
             vo.setShareId(++seq);
             rows.put(vo.getShareId(), vo);
             return vo.getShareId();
@@ -188,11 +194,34 @@ class CommonShareServiceImplTest {
         CreatedShare created = create();
         CommonShareLinkVO row = dao.rows.get(created.getShareId());
 
+        assertThat(created.getToken()).matches("[A-Za-z0-9_-]{21}[AQgw]");
         assertThat(created.getCode()).hasSize(8);
         assertThat(row.getCodeHash()).doesNotContain(created.getCode());
         assertThat(row.getCodeSalt()).isNotBlank();
         assertThat(created.getExpiresAt().getTime()).isEqualTo(clock.instant().toEpochMilli() + 7 * DAY_MS);
         assertThat(row.getCreatedBy()).isEqualTo("user1");
+    }
+
+    @Test
+    void createRetriesAfterTokenCollision() throws Exception {
+        dao.tokenCollisions = 1;
+        CreatedShare created = create();
+        assertThat(dao.rows).hasSize(1);
+        assertThat(dao.tokenCollisions).isZero();
+        assertThat(created.getToken()).matches("[A-Za-z0-9_-]{21}[AQgw]");
+    }
+
+    @Test
+    void legacyExternalTokensAreUnavailableEvenWhenTheyExist() throws Exception {
+        CreatedShare created = create();
+        CommonShareLinkVO row = dao.rows.get(created.getShareId());
+        row.setShareToken(new String(new char[43]).replace('\0', 'A'));
+
+        assertThat(service.findMeta(row.getShareToken(), "ip", "ua").isAvailable()).isFalse();
+        assertThatThrownBy(() -> service.requireOwnedShareWithCode(1L, "user1", created.getShareId(), created.getCode()))
+                .isInstanceOf(ShareUnavailableException.class);
+        assertThatThrownBy(() -> service.verify(row.getShareToken(), created.getCode(), "ip", "ua"))
+                .isInstanceOf(ShareAccessException.class);
     }
 
     @Test

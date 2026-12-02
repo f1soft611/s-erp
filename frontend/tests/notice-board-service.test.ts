@@ -69,15 +69,15 @@ describe('notice board pagination', () => {
 
   describe('notice share links', () => {
     it('creates a canonical share URL from a valid server token', async () => {
-      const token = `v1.${'A'.repeat(59)}`;
-      apiMocks.apiPost.mockResolvedValue({ item: { token } });
+      const token = 'A'.repeat(22);
+      apiMocks.apiPost.mockResolvedValue({ item: { code: token } });
 
       await expect(buildNoticeShareLink(42)).resolves.toBe(
-        `${window.location.origin}/groupware/community/notice?share=${token}`,
+        `${window.location.origin}/s/${token}`,
       );
       expect(apiMocks.apiPost).toHaveBeenCalledWith(
-        '/api/v1/groupware/boards/notice/posts/42/share-link',
-        {},
+        '/api/v1/common/short-links',
+        { contentType: 'NOTICE', contentId: 42 },
       );
     });
 
@@ -86,7 +86,7 @@ describe('notice board pagination', () => {
       await expect(buildNoticeShareLink(0)).rejects.toThrow();
       expect(apiMocks.apiPost).not.toHaveBeenCalled();
 
-      apiMocks.apiPost.mockResolvedValue({ item: { token: 'bad-token' } });
+      apiMocks.apiPost.mockResolvedValue({ item: { code: 'bad-token' } });
       await expect(buildNoticeShareLink(42)).rejects.toThrow();
     });
 

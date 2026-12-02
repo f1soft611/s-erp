@@ -40,7 +40,7 @@ describe('getChangeHistory 서비스', () => {
 
     await getChangeHistory({
       from: '2026-11-20', to: '2026-11-25', moduleCd: 'SALES', docType: 'SALES_ORDER', actionCd: 'UPDATE',
-      keyword: 'SO 1', page: 2, size: 20,
+      keyword: 'SO 1', unpaged: true, recentOnly: false,
       // 예전 호출부가 tenantId 를 실어도 요청에는 절대 실리지 않는다.
       ...({ tenantId: 7 } as object),
     });
@@ -49,15 +49,15 @@ describe('getChangeHistory 서비스', () => {
     expect(String(call[0]).split('?')[0]).toBe('/api/v1/system/history/change');
     expect(Object.fromEntries(queryOf(call))).toEqual({
       from: '2026-11-20', to: '2026-11-25', moduleCd: 'SALES', docType: 'SALES_ORDER', actionCd: 'UPDATE',
-      keyword: 'SO 1', page: '2', size: '20',
+      keyword: 'SO 1', unpaged: 'true', recentOnly: 'false',
     });
   });
 
   it('지정하지 않은 선택 조건은 URL에서 뺀다', async () => {
     vi.mocked(apiGet).mockResolvedValue({ resultList: [], resultCnt: 0 } as never);
 
-    await getChangeHistory({ from: '2026-11-20', to: '2026-11-25', page: 1, size: 20 });
+    await getChangeHistory({ from: '2026-11-20', to: '2026-11-25', unpaged: true, recentOnly: true });
 
-    expect([...queryOf(vi.mocked(apiGet).mock.calls[0]).keys()].sort()).toEqual(['from', 'page', 'size', 'to']);
+    expect([...queryOf(vi.mocked(apiGet).mock.calls[0]).keys()].sort()).toEqual(['from', 'recentOnly', 'to', 'unpaged']);
   });
 });

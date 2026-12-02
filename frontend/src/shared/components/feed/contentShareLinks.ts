@@ -8,6 +8,7 @@ export type SalesLinkKind =
   | 'sales-statement';
 
 export type ContentShareLink =
+  | { kind: 'short'; code: string; href: string }
   | { kind: 'document'; reference: DocumentShareReference; href: string }
   | { kind: 'notice'; token: string; href: string }
   | { kind: SalesLinkKind; id: number; href: string };
@@ -80,7 +81,7 @@ function salesLinkParser(
   };
 }
 
-registerContentLinkKind({ kind: 'document', label: '시스템 문서', parse: parseDocumentLink });
+registerContentLinkKind({ kind: 'document', label: '결재 문서', parse: parseDocumentLink });
 registerContentLinkKind({ kind: 'notice', label: '공지사항', parse: parseNoticeLink });
 // 영업 문서 링크의 단일 원천: 등록(parse)과 생성(build)이 같은 표를 써서 어긋나지 않게 한다.
 const SALES_LINK_KINDS = [
@@ -102,10 +103,26 @@ export function buildSalesDocumentLink(kind: SalesLinkKind, id: number): string 
   return `${window.location.origin}${entry[2]}?${entry[3]}=${id}`;
 }
 
+function isTrustedShareOrigin(url: URL): boolean {
+  if (url.origin === window.location.origin) return true;
+  try {
+    const configured = new URL(import.meta.env.VITE_SHARE_PUBLIC_ORIGIN ?? '');
+    return (configured.protocol === 'https:' || configured.protocol === 'http:')
+      && !configured.username && !configured.password
+      && configured.pathname === '/' && !configured.search && !configured.hash
+      && url.origin === configured.origin;
+  } catch {
+    return false;
+  }
+}
+
 export function parseContentShareLink(value: string): ContentShareLink | null {
   try {
     const url = new URL(value, window.location.origin);
-    if (url.origin !== window.location.origin || url.username || url.password) return null;
+    if (!isTrustedShareOrigin(url) || url.username || url.password) return null;
+    const short = /^\/s\/([A-Za-z0-9_-]{21}[AQgw])$/.exec(url.pathname);
+    if (short && !url.search && !url.hash) return { kind: 'short', code: short[1], href: url.href };
+    if (url.origin !== window.location.origin) return null;
     for (const registration of contentLinkKinds.values()) {
       const link = registration.parse(url);
       if (link) return link;
@@ -121,7 +138,7 @@ export function parseExternalLinkUrl(value: string): string | null {
   try {
     const url = new URL(value);
     if ((url.protocol !== 'http:' && url.protocol !== 'https:')
-      || url.origin === window.location.origin || url.username || url.password) return null;
+      || isTrustedShareOrigin(url) || url.username || url.password) return null;
     const hostname = url.hostname.toLowerCase().replace(/\.$/, '');
     if (hostname === 'localhost' || hostname.endsWith('.localhost')
       || hostname.endsWith('.local') || hostname.endsWith('.internal')

@@ -52,4 +52,13 @@ class CommonShareMapperXmlTest {
         assertThat(sql).containsPattern("WHERE\\s+share_id\\s*=\\s*\\?\\s+AND\\s*\\(locked_until IS NULL OR locked_until &lt;= \\?\\)"
                 .replace("&lt;", "<"));
     }
+
+    @Test
+    void externalShareLookupsExcludeInternalLinks() throws Exception {
+        Configuration c = parse();
+        for (String id : new String[] {"selectShareByToken", "selectShareById",
+                "selectShareListByDocument", "closeExpiredShares", "countActiveShares", "cancelShare"}) {
+            assertThat(sql(c, id)).as(id).contains("link_scope = 'EXTERNAL'");
+        }
+    }
 }

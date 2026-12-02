@@ -88,7 +88,7 @@ class CommonShareApiControllerTest {
 
         ResultVO result = controller.createShare(createRequest(), user);
 
-        assertThat(result.getResult().get("url")).isEqualTo("https://erp.example.com/share/tok123");
+        assertThat(result.getResult().get("url")).isEqualTo("https://erp.example.com/s/tok123");
         assertThat(result.getResult().get("code")).isEqualTo("ABCD2345");
         assertThat(result.getResult().get("shareId")).isEqualTo(5L);
         verify(shareService).create(eq(1L), eq("user1"), eq("SALES_STATEMENT"), eq(10L), eq("거래명세서 TS-1"),

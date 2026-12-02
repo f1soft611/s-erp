@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ClearIcon from '@mui/icons-material/Clear';
-import { Alert, Box, IconButton, Link, Pagination, TextField } from '@mui/material';
+import { Alert, Box, FormControlLabel, IconButton, Link, Switch, TextField } from '@mui/material';
 import { ChangeDiffView } from '../../../../../shared/components/change-history/ChangeDiffView';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { F1Grid, type F1GridColumn } from '../../../../../shared/components/f1-grid';
@@ -11,7 +11,6 @@ import { PageSearchArea } from '../../../../../shared/components/PageSearchArea'
 import type { PageSearchField, PageSearchFieldValue } from '../../../../../shared/components/page-search/searchFields';
 import { SearchResultMessage } from '../../../../../shared/components/SearchResultMessage';
 import { useInitialLoadState } from '../../../../../shared/hooks/useInitialLoadState';
-import { usePagination } from '../../../../../shared/hooks/usePagination';
 import { defaultAccessPeriod, formatOccurredAt } from '../data/accessHistoryFormat';
 import { periodOf, validatePeriod } from '../data/historyPeriod';
 import { getChangeHistory } from '../services/changeHistory.service';
@@ -23,7 +22,6 @@ import {
 } from '../hooks/useHistoryCodeOptions';
 import {
   CHANGE_ACTION_LABELS,
-  CHANGE_HISTORY_PAGE_SIZE,
   type ChangeActionCd,
   type ChangeHistoryQuery,
   type ChangeHistoryRow,
@@ -36,7 +34,7 @@ type Props = {
   onSearchAction?: (action: ChangeSearchAction) => void;
 };
 type SearchValues = Record<string, PageSearchFieldValue>;
-type AppliedFilter = Omit<ChangeHistoryQuery, 'page' | 'size'>;
+type AppliedFilter = ChangeHistoryQuery;
 
 const ACTION_CODES = Object.keys(CHANGE_ACTION_LABELS) as ChangeActionCd[];
 
@@ -49,7 +47,7 @@ type ChangeCodeOptions = {
 
 const textOf = (value: PageSearchFieldValue | undefined) => (typeof value === 'string' ? value : '');
 
-function toFilter(values: SearchValues, keyword: string): AppliedFilter {
+function toFilter(values: SearchValues, keyword: string, recentOnly: boolean): AppliedFilter {
   const { from, to } = periodOf(values.period);
   const actionCd = ACTION_CODES.find((code) => code === values.actionCd);
   const moduleCd = textOf(values.moduleCd);
@@ -57,6 +55,8 @@ function toFilter(values: SearchValues, keyword: string): AppliedFilter {
   return {
     from,
     to,
+    unpaged: true,
+    recentOnly,
     ...(moduleCd ? { moduleCd } : {}),
     ...(docType ? { docType } : {}),
     ...(actionCd ? { actionCd } : {}),
@@ -124,12 +124,13 @@ const fieldsFor = (codes: ChangeCodeOptions): PageSearchField[] => [
 
 const errorMessage = (cause: unknown) => (cause instanceof Error && cause.message ? cause.message : '업무 변경 이력을 조회하지 못했습니다.');
 
-/** 업무 변경 이력 탭: 기간 필수 검색 + 20건 단위 서버 페이징 목록. 기준 화면은 접속 이력 탭이다. */
+/** 업무 변경 이력 탭: 기간 필수 검색과 업무·문서·변경자별 최신 이력 필터. */
 export function ChangeHistoryTab({ canExportExcel, onSearchAction }: Props) {
   const defaults = useMemo<SearchValues>(() => ({ period: defaultAccessPeriod(), moduleCd: '', docType: '', actionCd: '' }), []);
   const [draft, setDraft] = useState<SearchValues>(defaults);
   const [applied, setApplied] = useState<SearchValues>(defaults);
   const [keyword, setKeyword] = useState('');
+  const [recentOnly, setRecentOnly] = useState(true);
   const [rows, setRows] = useState<ChangeHistoryRow[]>([]);
   const [total, setTotal] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -138,13 +139,11 @@ export function ChangeHistoryTab({ canExportExcel, onSearchAction }: Props) {
   const [validation, setValidation] = useState<string[]>([]);
   const [searchSeq, setSearchSeq] = useState(0);
   const [selected, setSelected] = useState<ChangeHistoryRow | null>(null);
-  const { page, setPage } = usePagination({ initialPageSize: CHANGE_HISTORY_PAGE_SIZE });
   const { start, succeed, fail, ...initialLoad } = useInitialLoadState({ networkOnly: true });
   const loadId = useRef(0);
-  const lastFilter = useRef<AppliedFilter>(toFilter(defaults, ''));
-  const lastPage = useRef(1);
+  const lastFilter = useRef<AppliedFilter>(toFilter(defaults, '', true));
   const { options: codeGroups, modules } = useHistoryCodeOptions(
-    [HISTORY_CODE_GROUPS.changeAction, HISTORY_CODE_GROUPS.changeDocType], true,
+    [HISTORY_CODE_GROUPS.changeAction, HISTORY_CODE_GROUPS.changeModule, HISTORY_CODE_GROUPS.changeDocType], true,
   );
   const codes = useMemo<ChangeCodeOptions>(() => ({
     modules,
@@ -154,22 +153,27 @@ export function ChangeHistoryTab({ canExportExcel, onSearchAction }: Props) {
       ? codeGroups[HISTORY_CODE_GROUPS.changeAction]
       : ACTION_CODES.map((code) => ({ value: code, label: CHANGE_ACTION_LABELS[code] })),
   }), [modules, codeGroups]);
-  const fieldsDef = useMemo(() => fieldsFor(codes), [codes]);
+  const fieldsDef = useMemo(() => {
+    const moduleCd = textOf(draft.moduleCd);
+    const moduleItem = codeGroups[HISTORY_CODE_GROUPS.changeModule]?.find((item) => item.value === moduleCd);
+    const docTypes = moduleCd
+      ? codes.docTypes.filter((item) => moduleItem?.id && item.parentId === moduleItem.id)
+      : codes.docTypes;
+    return fieldsFor({ ...codes, docTypes });
+  }, [codes, codeGroups, draft.moduleCd]);
   const columns = useMemo(() => createColumns(setSelected, codes), [codes]);
 
-  const load = useCallback(async (filter: AppliedFilter, nextPage: number) => {
+  const load = useCallback(async (filter: AppliedFilter) => {
     const id = ++loadId.current;
     lastFilter.current = filter;
-    lastPage.current = nextPage;
     setLoading(true);
     setError('');
     start();
     try {
-      const result = await getChangeHistory({ ...filter, page: nextPage, size: CHANGE_HISTORY_PAGE_SIZE });
+      const result = await getChangeHistory(filter);
       if (id !== loadId.current) return;
       setRows(result.items);
       setTotal(result.total);
-      setPage(nextPage);
       setLoaded(true);
       setSearchSeq((value) => value + 1);
       succeed();
@@ -180,11 +184,11 @@ export function ChangeHistoryTab({ canExportExcel, onSearchAction }: Props) {
     } finally {
       if (id === loadId.current) setLoading(false);
     }
-  }, [start, succeed, fail, setPage]);
+  }, [start, succeed, fail]);
 
   useEffect(() => {
     let active = true;
-    queueMicrotask(() => { if (active) void load(lastFilter.current, 1); });
+    queueMicrotask(() => { if (active) void load(lastFilter.current); });
     return () => { active = false; };
   }, [load]);
 
@@ -193,7 +197,7 @@ export function ChangeHistoryTab({ canExportExcel, onSearchAction }: Props) {
     setValidation(errors);
     if (errors.length) return;
     setApplied(values);
-    void load(toFilter(values, text), 1);
+    void load(toFilter(values, text, recentOnly));
   };
 
   const runRef = useRef<() => void>(() => undefined);
@@ -201,9 +205,8 @@ export function ChangeHistoryTab({ canExportExcel, onSearchAction }: Props) {
   const runStable = useCallback(() => runRef.current(), []);
   useEffect(() => { onSearchAction?.({ run: runStable, disabled: loading }); }, [onSearchAction, runStable, loading]);
 
-  const pageCount = Math.max(1, Math.ceil(total / CHANGE_HISTORY_PAGE_SIZE));
   return (
-    <PageLoadBoundary {...initialLoad} label="업무 변경 이력" onRetry={() => void load(lastFilter.current, lastPage.current)}>
+    <PageLoadBoundary {...initialLoad} label="업무 변경 이력" onRetry={() => void load(lastFilter.current)}>
       <PageSearchArea
         searchField={(
           <TextField
@@ -233,14 +236,25 @@ export function ChangeHistoryTab({ canExportExcel, onSearchAction }: Props) {
         detailValues={draft}
         appliedDetailValues={applied}
         defaultValues={defaults}
-        onDetailValuesChange={setDraft}
+        detailExtraContent={(
+          <FormControlLabel
+            control={<Switch checked={recentOnly} onChange={(event) => setRecentOnly(event.target.checked)} size="small" />}
+            label="최근 이력만 보기"
+            sx={{ m: 0, whiteSpace: 'nowrap' }}
+          />
+        )}
+        detailExtraActiveFilterCount={recentOnly ? 0 : 1}
+        onDetailValuesChange={(values) => setDraft((current) => (
+          textOf(current.moduleCd) !== textOf(values.moduleCd) ? { ...values, docType: '' } : values
+        ))}
         onDetailSearch={(values) => runSearch(values, keyword)}
         onDetailReset={(values) => {
           setValidation([]);
           setDraft(values);
           setApplied(values);
           setKeyword('');
-          void load(toFilter(values, ''), 1);
+          setRecentOnly(true);
+          void load(toFilter(values, '', true));
         }}
         detailLoading={loading}
       />
@@ -275,18 +289,6 @@ export function ChangeHistoryTab({ canExportExcel, onSearchAction }: Props) {
             allowDeleteRowInContextMenu={false}
           />
         </Box>
-        {total > CHANGE_HISTORY_PAGE_SIZE ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', pt: 2 }}>
-            <Pagination
-              count={pageCount}
-              page={page}
-              disabled={loading}
-              onChange={(_event, next) => void load(lastFilter.current, next)}
-              siblingCount={0}
-              aria-label="업무 변경 이력 페이지"
-            />
-          </Box>
-        ) : null}
       </Box>
       <CommonDialog
         open={selected !== null}
