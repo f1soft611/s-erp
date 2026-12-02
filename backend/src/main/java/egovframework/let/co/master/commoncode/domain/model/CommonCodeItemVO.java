@@ -41,6 +41,9 @@ public class CommonCodeItemVO implements Serializable {
     @Schema(description = "정렬 순서")
     private Integer sortOrder;
 
+    @Schema(description = "상세 코드명 약어")
+    private String itemNmAbbr;
+
     @Schema(description = "사용 여부")
     private String useAt;
 

@@ -82,6 +82,7 @@ public class CommonCodeItemServiceImpl extends EgovAbstractServiceImpl implement
         params.put("itemDc", payload.getItemDc());
         params.put("parentItemId", payload.getParentItemId());
         params.put("sortOrder", payload.getSortOrder() == null ? 0 : payload.getSortOrder());
+        params.put("itemNmAbbr", payload.getItemNmAbbr());
         params.put("useAt", "N".equalsIgnoreCase(payload.getUseAt()) ? "N" : "Y");
 
         Long newId = commonCodeItemDAO.insertItem(params);
@@ -147,6 +148,7 @@ public class CommonCodeItemServiceImpl extends EgovAbstractServiceImpl implement
         params.put("itemDc", payload.getItemDc());
         params.put("parentItemId", payload.getParentItemId());
         params.put("sortOrder", payload.getSortOrder() == null ? 0 : payload.getSortOrder());
+        params.put("itemNmAbbr", payload.getItemNmAbbr());
         params.put("useAt", "N".equalsIgnoreCase(payload.getUseAt()) ? "N" : "Y");
         commonCodeItemDAO.updateItem(params);
 
