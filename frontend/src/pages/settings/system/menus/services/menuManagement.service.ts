@@ -25,6 +25,7 @@ interface SystemMenuVO {
   sortOrder: number;
   useAt: string;
   hasChildren: boolean;
+  platformOnlyAt?: string;
   permissionCodes?: unknown;
 }
 
@@ -91,6 +92,7 @@ const toRow = (menu: SystemMenuVO): MenuManagementRow => ({
   description: menu.menuDc ?? '',
   permissionGroup: String(menu.moduleNm ?? ''),
   permissionCodes: toPermissionCodes(menu.permissionCodes),
+  platformOnly: menu.platformOnlyAt === 'Y',
 });
 
 export async function fetchModules(): Promise<MenuModuleOption[]> {
@@ -192,6 +194,7 @@ function toSaveRequest(
     iconNm: row.iconName,
     sortOrder: row.order,
     useAt: row.enabled ? 'Y' : 'N',
+    platformOnlyAt: row.platformOnly ? 'Y' : 'N',
   };
 }
 

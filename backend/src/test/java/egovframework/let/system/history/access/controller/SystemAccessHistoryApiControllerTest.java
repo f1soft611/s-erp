@@ -9,12 +9,15 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.lang.reflect.Method;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.Collections;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 
 import egovframework.com.cmm.LoginVO;
@@ -23,7 +26,6 @@ import egovframework.com.cmm.util.ResultVoHelper;
 import egovframework.let.system.history.access.domain.model.SystemAccessLogRowVO;
 import egovframework.let.system.history.access.domain.model.SystemAccessLogSearchVO;
 import egovframework.let.system.history.access.service.SystemAccessLogService;
-import egovframework.let.system.history.access.service.SystemAccessLogService.AccessLogPage;
 import egovframework.let.system.history.service.SystemHistoryAccessGuard;
 
 class SystemAccessHistoryApiControllerTest {
@@ -49,7 +51,7 @@ class SystemAccessHistoryApiControllerTest {
 
     private void stubPage() throws Exception {
         when(service.search(any(SystemAccessLogSearchVO.class)))
-                .thenReturn(new AccessLogPage(Collections.<SystemAccessLogRowVO>emptyList(), 0L));
+                .thenReturn(Collections.<SystemAccessLogRowVO>emptyList());
     }
 
     private void assertBadRequest(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
@@ -62,7 +64,7 @@ class SystemAccessHistoryApiControllerTest {
         for (String role : new String[] { "TENANT_ADMIN", "PLATFORM_ADMIN", null }) {
             org.mockito.Mockito.reset(service);
             stubPage();
-            ResultVO result = controller.list("2026-11-01", "2026-11-07", null, null, null, null, user(role));
+            ResultVO result = controller.list("2026-11-01", "2026-11-07", null, null, true, user(role));
             assertThat(searched().getTenantId()).as(String.valueOf(role)).isEqualTo(1L);
             assertThat(result.getResult()).containsKeys("resultList", "resultCnt");
         }
@@ -102,69 +104,79 @@ class SystemAccessHistoryApiControllerTest {
     @Test
     void passesParsedParametersAndDefaults() throws Exception {
         stubPage();
-        controller.list("2026-11-01", "2026-11-07", "MENU_OPEN", "  kim ", null, null, user("TENANT_ADMIN"));
+        controller.list("2026-11-01", "2026-11-07", "MENU_OPEN", "  kim ", true, user("TENANT_ADMIN"));
         SystemAccessLogSearchVO vo = searched();
         assertThat(vo.getFrom()).isEqualTo(LocalDate.of(2026, 11, 1));
         assertThat(vo.getTo()).isEqualTo(LocalDate.of(2026, 11, 7));
         assertThat(vo.getEventCd()).isEqualTo("MENU_OPEN");
         assertThat(vo.getKeyword()).isEqualTo("kim");
-        assertThat(vo.getPage()).isEqualTo(1);
-        assertThat(vo.getSize()).isEqualTo(20);
+        assertThat(vo.isRecentOnly()).isTrue();
     }
 
     @Test
     void rejectsRangeOver31Days() throws Exception {
-        assertBadRequest(() -> controller.list("2026-11-01", "2026-12-02", null, null, null, null, user("X")));
+        assertBadRequest(() -> controller.list("2026-11-01", "2026-12-02", null, null, true, user("X")));
         verify(service, never()).search(any(SystemAccessLogSearchVO.class));
         // 31일(양끝 포함)은 허용
         stubPage();
-        controller.list("2026-11-01", "2026-12-01", null, null, null, null, user("X"));
+        controller.list("2026-11-01", "2026-12-01", null, null, true, user("X"));
     }
 
     @Test
     void rejectsReversedRange() {
-        assertBadRequest(() -> controller.list("2026-11-10", "2026-11-09", null, null, null, null, user("X")));
+        assertBadRequest(() -> controller.list("2026-11-10", "2026-11-09", null, null, true, user("X")));
     }
 
     @Test
     void rejectsMissingOrMalformedDates() {
-        assertBadRequest(() -> controller.list(null, "2026-11-09", null, null, null, null, user("X")));
-        assertBadRequest(() -> controller.list("2026-11-01", "", null, null, null, null, user("X")));
-        assertBadRequest(() -> controller.list("2026/11/01", "2026-11-09", null, null, null, null, user("X")));
+        assertBadRequest(() -> controller.list(null, "2026-11-09", null, null, true, user("X")));
+        assertBadRequest(() -> controller.list("2026-11-01", "", null, null, true, user("X")));
+        assertBadRequest(() -> controller.list("2026/11/01", "2026-11-09", null, null, true, user("X")));
     }
 
     @Test
     void rejectsUnknownEventCd() {
-        assertBadRequest(() -> controller.list("2026-11-01", "2026-11-07", "LOGIN", null, null, null, user("X")));
+        assertBadRequest(() -> controller.list("2026-11-01", "2026-11-07", "LOGIN", null, true, user("X")));
     }
 
     @Test
     void rejectsKeywordOver50Chars() throws Exception {
         char[] chars = new char[51];
         java.util.Arrays.fill(chars, 'a');
-        assertBadRequest(() -> controller.list("2026-11-01", "2026-11-07", null, new String(chars), null, null, user("X")));
+        assertBadRequest(() -> controller.list("2026-11-01", "2026-11-07", null, new String(chars), true, user("X")));
     }
 
     @Test
-    void capsSizeAt100AndClampsPage() throws Exception {
-        stubPage();
-        controller.list("2026-11-01", "2026-11-07", null, null, 0, 500, user("X"));
-        SystemAccessLogSearchVO vo = searched();
-        assertThat(vo.getSize()).isEqualTo(100);
-        assertThat(vo.getPage()).isEqualTo(1);
+    void accessListUsesRecentOnlyDefaultAndHasNoPaginationParameters() throws Exception {
+        Method list = Arrays.stream(SystemAccessHistoryApiController.class.getDeclaredMethods())
+                .filter(method -> "list".equals(method.getName()))
+                .findFirst().get();
+
+        assertThat(list.getParameterCount()).isEqualTo(6);
+        RequestParam recentOnly = list.getParameters()[4].getAnnotation(RequestParam.class);
+        assertThat(recentOnly).isNotNull();
+        assertThat(recentOnly.defaultValue()).isEqualTo("true");
     }
 
     @Test
-    void hugePageIsCappedAt100000() throws Exception {
+    void explicitFalseRequestsAllHistory() throws Exception {
         stubPage();
-        controller.list("2026-11-01", "2026-11-07", null, null, Integer.MAX_VALUE, 100, user("X"));
-        assertThat(searched().getPage()).isEqualTo(100000);
+        controller.list("2026-11-01", "2026-11-07", null, null, false, user("X"));
+        assertThat(searched().isRecentOnly()).isFalse();
+    }
+
+    @Test
+    void resultCountEqualsReturnedRows() throws Exception {
+        SystemAccessLogRowVO row = new SystemAccessLogRowVO();
+        when(service.search(any(SystemAccessLogSearchVO.class))).thenReturn(Collections.singletonList(row));
+        ResultVO response = controller.list("2026-11-01", "2026-11-07", null, null, true, user("X"));
+        assertThat(response.getResult()).containsEntry("resultCnt", 1);
     }
 
     @Test
     void propagatesGuardRejectionWithoutQuerying() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN)).when(guard).requireRead(any(LoginVO.class));
-        assertThatThrownBy(() -> controller.list("2026-11-01", "2026-11-07", null, null, null, null, user("X")))
+        assertThatThrownBy(() -> controller.list("2026-11-01", "2026-11-07", null, null, true, user("X")))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
         verify(service, never()).search(any(SystemAccessLogSearchVO.class));

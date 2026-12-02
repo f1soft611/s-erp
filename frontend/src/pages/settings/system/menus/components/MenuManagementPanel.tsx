@@ -231,6 +231,16 @@ export const MenuManagementPanel = forwardRef<
       align: 'center',
     },
     ...permissionColumns,
+    {
+      // 그리드 열 수를 늘리지 않고 행 편집 폼(등록·수정)에서만 노출한다. 플랫폼 관리자만 행 폼을 쓴다.
+      field: 'platformOnly',
+      headerName: '플랫폼 전용',
+      width: 120,
+      hidden: true,
+      editable: true,
+      type: 'checkbox',
+      form: { hidden: false, label: '플랫폼 전용 화면' },
+    },
   ];
 
   const permissionFields = new Set<string>(
@@ -264,6 +274,7 @@ export const MenuManagementPanel = forwardRef<
       description: '',
       permissionGroup: '관리',
       permissionCodes: [],
+      platformOnly: false,
     };
   }
 

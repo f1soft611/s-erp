@@ -20,11 +20,11 @@ import org.springframework.web.server.ResponseStatusException;
 import egovframework.com.cmm.LoginVO;
 import egovframework.com.cmm.ResponseCode;
 import egovframework.com.cmm.service.ResultVO;
-import egovframework.com.cmm.util.EgovAccessControlHelper;
 import egovframework.com.cmm.util.ResultVoHelper;
 import egovframework.let.system.menus.domain.model.SystemMenuPermissionEntry;
 import egovframework.let.system.menus.domain.model.SystemMenuRolePermissionSaveRequestVO;
 import egovframework.let.system.menus.service.SystemMenuService;
+import egovframework.let.system.protection.MenuPermissionGuard;
 import egovframework.let.system.protection.PlatformAdminGuard;
 import egovframework.let.system.roles.domain.model.SystemRoleSaveRequestVO;
 import egovframework.let.system.roles.domain.model.SystemRoleUserAssignRequestVO;
@@ -50,20 +50,26 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @Tag(name = "SystemRoleApiController", description = "역할 관리")
 public class SystemRoleApiController {
 
+    private static final String ROLE_MENU_PATH = "/settings/system/roles";
+    private static final String MENU_MANAGEMENT_PATH = "/settings/system/menus";
+
     private final ResultVoHelper resultVoHelper;
     private final SystemMenuService systemMenuService;
     private final SystemRoleService systemRoleService;
+    private final MenuPermissionGuard menuPermissionGuard;
 
-    public SystemRoleApiController(ResultVoHelper resultVoHelper, SystemRoleService systemRoleService) {
-        this(resultVoHelper, null, systemRoleService);
+    public SystemRoleApiController(ResultVoHelper resultVoHelper, SystemRoleService systemRoleService,
+            MenuPermissionGuard menuPermissionGuard) {
+        this(resultVoHelper, null, systemRoleService, menuPermissionGuard);
     }
 
     @Autowired
     public SystemRoleApiController(ResultVoHelper resultVoHelper, SystemMenuService systemMenuService,
-            SystemRoleService systemRoleService) {
+            SystemRoleService systemRoleService, MenuPermissionGuard menuPermissionGuard) {
         this.resultVoHelper = resultVoHelper;
         this.systemMenuService = systemMenuService;
         this.systemRoleService = systemRoleService;
+        this.menuPermissionGuard = menuPermissionGuard;
     }
 
     @Operation(summary = "역할 목록 조회", security = { @SecurityRequirement(name = "Authorization") },
@@ -90,7 +96,7 @@ public class SystemRoleApiController {
     public ResultVO createRole(
             @RequestBody SystemRoleSaveRequestVO payload,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        requireRolePermission(user, MenuPermissionGuard.Action.CREATE);
         try {
             SystemRoleVO role = systemRoleService.createRole(user.getTenantId(), payload);
             Map<String, Object> resultMap = new HashMap<>();
@@ -114,7 +120,7 @@ public class SystemRoleApiController {
             @PathVariable Long id,
             @RequestBody SystemRoleSaveRequestVO payload,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        requireRolePermission(user, MenuPermissionGuard.Action.UPDATE);
         try {
             SystemRoleVO role = systemRoleService.updateRole(user.getTenantId(), id, payload);
             Map<String, Object> resultMap = new HashMap<>();
@@ -133,7 +139,7 @@ public class SystemRoleApiController {
     public ResultVO listRoleUsers(
             @PathVariable Long roleId,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        requireRolePermission(user, MenuPermissionGuard.Action.READ);
         SystemRoleUserMapListVO result = systemRoleService.listRoleUsers(user.getTenantId(), roleId,
                 PlatformAdminGuard.isPlatformAdmin(user));
         Map<String, Object> resultMap = new HashMap<>();
@@ -149,9 +155,10 @@ public class SystemRoleApiController {
             @PathVariable Long roleId,
             @RequestBody SystemMenuRolePermissionSaveRequestVO payload,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        requireMenuPermissionSave(user);
         try {
-            systemRoleService.requireMenuPermissionsEditable(user.getTenantId(), roleId);
+            systemRoleService.requireMenuPermissionsEditable(user.getTenantId(), roleId,
+                    PlatformAdminGuard.isPlatformAdmin(user));
             if (payload == null || payload.getMenuPermissions() == null) {
                 throw new IllegalArgumentException("저장할 메뉴 권한 정보가 없습니다.");
             }
@@ -173,7 +180,7 @@ public class SystemRoleApiController {
             @PathVariable Long roleId,
             @RequestBody SystemRoleUserAssignRequestVO payload,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        requireRolePermission(user, MenuPermissionGuard.Action.UPDATE);
         try {
             SystemRoleUserVO userMapping = systemRoleService.assignUserToRole(user.getTenantId(), roleId, payload,
                     PlatformAdminGuard.isPlatformAdmin(user));
@@ -194,7 +201,7 @@ public class SystemRoleApiController {
             @PathVariable Long roleId,
             @PathVariable Long loginId,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        requireRolePermission(user, MenuPermissionGuard.Action.DELETE);
         try {
             boolean deleted = systemRoleService.removeUserFromRole(user.getTenantId(), roleId, loginId,
                     PlatformAdminGuard.isPlatformAdmin(user));
@@ -235,9 +242,12 @@ public class SystemRoleApiController {
         return resultVoHelper.buildFromMap(errorMap, ResponseCode.INPUT_CHECK_ERROR, message);
     }
 
-    private void requireAdmin(LoginVO user) {
-        if (!EgovAccessControlHelper.isTenantAdmin(user)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ResponseCode.AUTH_ERROR.getMessage());
-        }
+    private void requireRolePermission(LoginVO user, MenuPermissionGuard.Action action) throws Exception {
+        menuPermissionGuard.authorize(user, ROLE_MENU_PATH, action);
+    }
+
+    /** 역할별 메뉴 권한 저장은 메뉴관리 화면에서 수행하므로 메뉴관리 메뉴의 수정 권한으로 확인한다. */
+    private void requireMenuPermissionSave(LoginVO user) throws Exception {
+        menuPermissionGuard.authorize(user, MENU_MANAGEMENT_PATH, MenuPermissionGuard.Action.UPDATE);
     }
 }

@@ -15,8 +15,8 @@ import egovframework.let.system.menus.domain.model.MyMenuResponseVO;
 import egovframework.let.system.menus.service.SystemMenuService;
 
 /**
- * 메뉴 경로(URL) 기준 메뉴 권한(READ/CREATE/UPDATE/DELETE) 확인 공통 헬퍼. 플랫폼 관리자 판정은 하지 않으므로
- * 호출하는 컨트롤러가 {@link PlatformAdminGuard} 와 함께 사용한다.
+ * 메뉴 경로(URL) 기준 메뉴 권한(READ/CREATE/UPDATE/DELETE) 확인 공통 헬퍼. {@link #require} 는 플랫폼 관리자 판정을 하지 않고,
+ * {@link #authorize} 는 플랫폼 관리자를 먼저 통과시킨 뒤 그 외 사용자에게 {@link #require} 를 적용한다.
  * @author S-ERP
  * @since 2026.12.01
  * @version 1.0
@@ -41,6 +41,19 @@ public class MenuPermissionGuard {
         if (tree == null || !permitted(tree.getMenus(), trimTrailingSlash(menuPath), action)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, ResponseCode.AUTH_ERROR.getMessage());
         }
+    }
+
+    /**
+     * 플랫폼 관리자는 메뉴 권한 확인 없이 통과(true), 그 외 사용자는 {@link #require} 로 확인하고 통과하면 false 를 반환한다.
+     * 반환값은 서비스가 플랫폼 전용 노출 제한에 쓰며 요청 파라미터로는 정할 수 없다.
+     */
+    public boolean authorize(LoginVO user, String menuPath, Action action) throws Exception {
+        if (PlatformAdminGuard.isPlatformAdmin(user)) {
+            PlatformAdminGuard.requirePlatformAdmin(user);
+            return true;
+        }
+        require(user, menuPath, action);
+        return false;
     }
 
     private boolean permitted(List<MenuTreeNodeVO> nodes, String menuPath, Action action) {

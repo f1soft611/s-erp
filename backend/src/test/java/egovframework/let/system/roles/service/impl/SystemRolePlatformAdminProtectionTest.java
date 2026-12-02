@@ -122,9 +122,10 @@ class SystemRolePlatformAdminProtectionTest {
     }
 
     @Test
-    void changePlatformAdminMenuPermissionsRejected() throws Exception {
+    void nonPlatformCannotChangePlatformAdminMenuPermissionsButPlatformAdminCan() throws Exception {
         stubById(PLATFORM_ROLE_ID, "PLATFORM_ADMIN");
-        forbidden(() -> service.requireMenuPermissionsEditable(TENANT, PLATFORM_ROLE_ID));
+        forbidden(() -> service.requireMenuPermissionsEditable(TENANT, PLATFORM_ROLE_ID, false));
+        service.requireMenuPermissionsEditable(TENANT, PLATFORM_ROLE_ID, true);
     }
 
     @Test
@@ -135,7 +136,7 @@ class SystemRolePlatformAdminProtectionTest {
         assertThat(service.createRole(TENANT, payload("SALES", "영업", null, "Y")).getProtectedRole()).isFalse();
         assertThat(service.updateRole(TENANT, NORMAL_ROLE_ID, payload("SALES", "영업2", "d", "N"))).isNotNull();
         verify(dao).updateRole(anyMap());
-        service.requireMenuPermissionsEditable(TENANT, NORMAL_ROLE_ID);
+        service.requireMenuPermissionsEditable(TENANT, NORMAL_ROLE_ID, false);
         when(dao.deleteRoleUserMapping(anyMap())).thenReturn(1);
         assertThat(service.removeUserFromRole(TENANT, NORMAL_ROLE_ID, 5L, false)).isTrue();
         SystemRoleUserAssignRequestVO req = new SystemRoleUserAssignRequestVO();
@@ -148,7 +149,7 @@ class SystemRolePlatformAdminProtectionTest {
     void tenantAdminLikeRoleAdminIsNotProtected() throws Exception {
         stubById(ADMIN_ROLE_ID, "ADMIN");
         assertThat(service.updateRole(TENANT, ADMIN_ROLE_ID, payload("ADMIN", "관리자", "d", "Y"))).isNotNull();
-        service.requireMenuPermissionsEditable(TENANT, ADMIN_ROLE_ID);
+        service.requireMenuPermissionsEditable(TENANT, ADMIN_ROLE_ID, false);
     }
 
     @Test

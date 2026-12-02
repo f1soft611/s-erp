@@ -62,10 +62,11 @@ public interface SystemMenuService {
          * @param tenantId
          * @param menuId
          * @param payload
+         * @param platformAdmin 플랫폼 관리자이면 true. false이면 기본 기능 코드(READ, CREATE, UPDATE, DELETE, EXCEL)만 허용하고 플랫폼 전용 메뉴는 403으로 거부한다.
          * @exception Exception
          */
         SystemMenuVO replaceMenuPermissions(Long tenantId, Long menuId,
-            SystemMenuPermissionSaveRequestVO payload) throws Exception;
+            SystemMenuPermissionSaveRequestVO payload, boolean platformAdmin) throws Exception;
 
     /**
      * 메뉴를 삭제한다. 하위 메뉴가 있으면 거부한다.

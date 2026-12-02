@@ -12,8 +12,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.Collections;
 import java.util.Date;
+import java.util.Collections;
 import java.util.Objects;
 
 import org.junit.jupiter.api.Test;
@@ -24,7 +24,6 @@ import org.springframework.util.StreamUtils;
 import egovframework.let.system.history.access.domain.model.SystemAccessLogRowVO;
 import egovframework.let.system.history.access.domain.model.SystemAccessLogSearchVO;
 import egovframework.let.system.history.access.domain.repository.SystemAccessLogDAO;
-import egovframework.let.system.history.access.service.SystemAccessLogService.AccessLogPage;
 import egovframework.let.system.history.access.service.impl.SystemAccessLogServiceImpl;
 
 /** 접속 이력 조회(서비스 검색어 처리, 기간 계산, SQL 정렬) 테스트. */
@@ -54,8 +53,7 @@ class SystemAccessLogQueryTest {
         return captor.getValue();
     }
 
-    private void stubRows(long total) throws Exception {
-        when(dao.selectCount(any(SystemAccessLogSearchVO.class))).thenReturn(total);
+    private void stubRows() throws Exception {
         when(dao.selectList(any(SystemAccessLogSearchVO.class)))
                 .thenReturn(Collections.singletonList(new SystemAccessLogRowVO()));
     }
@@ -66,27 +64,26 @@ class SystemAccessLogQueryTest {
         vo.setTenantId(null);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.search(vo))
                 .isInstanceOf(IllegalArgumentException.class);
-        verify(dao, never()).selectCount(any(SystemAccessLogSearchVO.class));
         verify(dao, never()).selectList(any(SystemAccessLogSearchVO.class));
     }
 
     @Test
     void keywordEscapesLikeWildcards() throws Exception {
-        stubRows(1L);
+        stubRows();
         service.search(search("50%_\\x"));
         assertThat(daoSearch().getKeywordLike()).isEqualTo("50\\%\\_\\\\x");
     }
 
     @Test
     void blankKeywordIsNotApplied() throws Exception {
-        stubRows(1L);
+        stubRows();
         service.search(search("   "));
         assertThat(daoSearch().getKeywordLike()).isNull();
     }
 
     @Test
     void toDateIncludesWholeDay() throws Exception {
-        stubRows(1L);
+        stubRows();
         service.search(search(null));
         SystemAccessLogSearchVO vo = daoSearch();
         Date expectedFrom = Date.from(LocalDateTime.of(2026, 11, 1, 0, 0).atZone(ZoneId.systemDefault()).toInstant());
@@ -96,45 +93,25 @@ class SystemAccessLogQueryTest {
     }
 
     @Test
-    void computesOffsetFromPageAndSize() throws Exception {
-        stubRows(100L);
+    void forwardsRecentOnlyAndReturnsAllRowsFromTheDao() throws Exception {
+        SystemAccessLogRowVO row = new SystemAccessLogRowVO();
+        when(dao.selectList(any(SystemAccessLogSearchVO.class))).thenReturn(Collections.singletonList(row));
         SystemAccessLogSearchVO in = search(null);
-        in.setPage(3);
-        in.setSize(20);
-        AccessLogPage page = service.search(in);
-        assertThat(daoSearch().getOffset()).isEqualTo(40);
-        assertThat(page.getTotal()).isEqualTo(100L);
-        assertThat(page.getItems()).hasSize(1);
+        in.setRecentOnly(false);
+        assertThat(service.search(in)).containsExactly(row);
+        assertThat(daoSearch().isRecentOnly()).isFalse();
     }
 
     @Test
-    void hugePageDoesNotOverflowOffset() throws Exception {
-        stubRows(100L);
-        SystemAccessLogSearchVO in = search(null);
-        in.setPage(Integer.MAX_VALUE);
-        in.setSize(100);
-        service.search(in);
-        assertThat(daoSearch().getOffset()).isGreaterThanOrEqualTo(0);
-    }
-
-    @Test
-    void skipsListQueryWhenNothingMatches() throws Exception {
-        when(dao.selectCount(any(SystemAccessLogSearchVO.class))).thenReturn(0L);
-        AccessLogPage page = service.search(search(null));
-        assertThat(page.getTotal()).isZero();
-        assertThat(page.getItems()).isEmpty();
-        verify(dao, never()).selectList(any(SystemAccessLogSearchVO.class));
-    }
-
-    @Test
-    void ordersByOccurredAtDescThenIdDesc() throws Exception {
+    void accessHistoryIsUnpagedAndSupportsLatestPerUser() throws Exception {
         String xml = mapperXml();
         assertThat(xml).doesNotContain("${");
         String list = statement(xml, "selectAccessLogList");
-        assertThat(list.replaceAll("\\s+", " ")).contains("ORDER BY occurred_at DESC, access_log_id DESC")
-                .contains("LIMIT #{size} OFFSET #{offset}").contains("refid=\"accessLogWhere\"");
-        String count = statement(xml, "selectAccessLogCount");
-        assertThat(count).contains("COUNT(*)").contains("refid=\"accessLogWhere\"");
+        String normalizedList = list.replaceAll("\\s+", " ").toLowerCase();
+        assertThat(normalizedList).contains("row_number()", "partition by", "#{recentonly}")
+                .contains("order by occurred_at desc, access_log_id desc")
+                .doesNotContain("limit", "offset");
+        assertThat(xml).doesNotContain("<select id=\"selectAccessLogCount\"");
         // 공통 조건: 기간은 [from, to다음날) 반개구간, 테넌트는 항상 필수(<if> 없이 무조건 적용),
         // LIKE 는 ESCAPE, 모두 바인딩 파라미터
         String where = xml.substring(xml.indexOf("<sql id=\"accessLogWhere\">"), xml.indexOf("</sql>"));

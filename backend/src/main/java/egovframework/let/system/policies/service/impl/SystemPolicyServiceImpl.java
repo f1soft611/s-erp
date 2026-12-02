@@ -352,7 +352,10 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
 
         Definition definition;
         String beforeValueJson = writeJson(current.getValue());
-        if (current.isSystemPolicy()) {
+        if (current.isSystemPolicy() && !BUILT_IN_CODES.contains(current.getPolicyCode())) {
+            // 시스템 필수지만 테넌트 컬럼과 연동되지 않는 정책(소수점 관리, 영업관리 일부 등): 정의는 잠그고 값만 일반 검증으로 변경한다.
+            definition = normalizeLockedSystemDefinition(tenantId, current, request);
+        } else if (current.isSystemPolicy()) {
             definition = normalizeSystemDefinition(current, request);
             String newValue = definition.value.textValue();
             SystemPolicyTenantValueVO tenantValues = systemPolicyDAO.selectTenantPolicyValuesForUpdate(tenantId);
@@ -615,6 +618,39 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
         definition.optionsJson = writeJson(options);
         definition.unit = currentUnit;
         return definition;
+    }
+
+    /**
+     * 테넌트 컬럼과 연동되지 않는 시스템 필수 정책의 정의(정책명·분류·설명·단위·선택지·범위)는 변경할 수 없고,
+     * 값은 정책 값 유형의 일반 검증을 그대로 거친다.
+     */
+    private Definition normalizeLockedSystemDefinition(Long tenantId, SystemPolicyVO current,
+            SystemPolicySaveRequestVO request) throws Exception {
+        requireUnchanged(request.getPolicyName(), current.getPolicyName(), "정책명");
+        requireUnchanged(request.getCategory(), current.getCategory(), "분류");
+        requireUnchanged(request.getDescription(), current.getDescription(), "설명");
+        requireUnchanged(request.getUnit(), current.getUnit(), "단위");
+        // 선택지는 SELECT 정책에만 의미가 있다. 다른 값 유형은 화면이 보내는 빈 선택지([])를 무시한다.
+        if ("SELECT".equals(current.getValueType()) && request.getOptions() != null
+                && !sameOptions(normalizeOptions(request.getOptions()), current.getOptions())) {
+            throw badRequest("시스템 기본 정책의 선택지는 변경할 수 없습니다.");
+        }
+        requireSameNumber(request.getMinValue(), current.getMinValue());
+        requireSameNumber(request.getMaxValue(), current.getMaxValue());
+        request.setPolicyName(current.getPolicyName());
+        request.setCategory(current.getCategory());
+        request.setDescription(current.getDescription() == null ? "" : current.getDescription());
+        request.setUnit(current.getUnit() == null ? "" : current.getUnit());
+        request.setOptions(current.getOptions());
+        request.setMinValue(current.getMinValue());
+        request.setMaxValue(current.getMaxValue());
+        return normalizeDefinition(tenantId, current.getValueType(), current.getPolicyCode(), request);
+    }
+
+    private static void requireSameNumber(BigDecimal requested, BigDecimal stored) {
+        if (requested != null && (stored == null || requested.compareTo(stored) != 0)) {
+            throw badRequest("시스템 기본 정책의 범위는 변경할 수 없습니다.");
+        }
     }
 
     private static void requireUnchanged(String requested, String stored, String label) {

@@ -7,8 +7,7 @@ export async function getAccessHistory(query: AccessHistoryQuery): Promise<Acces
   const params = new URLSearchParams({
     from: query.from,
     to: query.to,
-    page: String(query.page),
-    size: String(query.size),
+    recentOnly: String(query.recentOnly),
   });
   if (query.eventCd) params.set('eventCd', query.eventCd);
   if (query.keyword) params.set('keyword', query.keyword);

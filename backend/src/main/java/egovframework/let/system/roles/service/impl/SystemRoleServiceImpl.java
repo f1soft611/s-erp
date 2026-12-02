@@ -188,11 +188,14 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
     }
 
     @Override
-    public void requireMenuPermissionsEditable(Long tenantId, Long roleId) throws Exception {
+    public void requireMenuPermissionsEditable(Long tenantId, Long roleId, boolean platformAdmin) throws Exception {
         if (roleId == null) {
             return;
         }
-        requireNotProtected(findByIdOrThrow(tenantId, roleId));
+        SystemRoleVO role = findByIdOrThrow(tenantId, roleId);
+        if (!platformAdmin) {
+            requireNotProtected(role);
+        }
     }
 
     /** 비플랫폼 호출자는 PLATFORM_ADMIN 역할 보유 계정의 역할 연결을 바꿀 수 없다(403). */

@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -44,8 +45,9 @@ class SystemRoleUserMappingApiControllerTest {
     private UsernamePasswordAuthenticationToken userAuthentication;
 
     @BeforeEach
-    void setUp() {
-        SystemRoleApiController controller = new SystemRoleApiController(new egovframework.com.cmm.util.ResultVoHelper(), systemRoleService);
+    void setUp() throws Exception {
+        SystemRoleApiController controller = new SystemRoleApiController(new egovframework.com.cmm.util.ResultVoHelper(), systemRoleService,
+                egovframework.let.system.protection.MenuGrantTestSupport.guardGrantingAllExceptRole("TENANT_USER", "/settings/system/roles", "/settings/system/menus", "/settings/system/accounts"));
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(new AuthenticationPrincipalResolver())
                 .build();
@@ -162,7 +164,7 @@ class SystemRoleUserMappingApiControllerTest {
 
     @Test
     void menuPermissionsOfProtectedRoleAreMappedToHttp403() throws Exception {
-        org.mockito.Mockito.doThrow(forbidden()).when(systemRoleService).requireMenuPermissionsEditable(1L, 2L);
+        org.mockito.Mockito.doThrow(forbidden()).when(systemRoleService).requireMenuPermissionsEditable(1L, 2L, true);
 
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .put("/api/v1/system/roles/2/menu-permissions")
@@ -173,7 +175,7 @@ class SystemRoleUserMappingApiControllerTest {
 
     @Test
     void menuPermissionsWithEmptyPayloadForProtectedRoleIs403NotInputError() throws Exception {
-        org.mockito.Mockito.doThrow(forbidden()).when(systemRoleService).requireMenuPermissionsEditable(1L, 2L);
+        org.mockito.Mockito.doThrow(forbidden()).when(systemRoleService).requireMenuPermissionsEditable(1L, 2L, true);
 
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .put("/api/v1/system/roles/2/menu-permissions")
@@ -242,9 +244,27 @@ class SystemRoleUserMappingApiControllerTest {
         org.mockito.Mockito.verify(systemRoleService).listRoleUsers(1L, 2L, false);
     }
 
+    @Test
+    void roleActionsFollowRolesMenuPermissionAndMenuPermissionSaveFollowsMenusMenu() throws Exception {
+        MockMvc limited = MockMvcBuilders.standaloneSetup(new SystemRoleApiController(
+                new egovframework.com.cmm.util.ResultVoHelper(), systemRoleService,
+                egovframework.let.system.protection.MenuGrantTestSupport.guard(true, false, true, false,
+                        "/settings/system/roles")))
+                .setCustomArgumentResolvers(new AuthenticationPrincipalResolver()).build();
+
+        limited.perform(delete("/api/v1/system/roles/2/users/101").principal(authenticationFor("TENANT_USER")))
+                .andExpect(status().isForbidden());
+        limited.perform(put("/api/v1/system/roles/2/menu-permissions").principal(authenticationFor("TENANT_USER"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"menuPermissions\":[]}"))
+                .andExpect(status().isForbidden());
+        org.mockito.Mockito.verify(systemRoleService, org.mockito.Mockito.never())
+                .removeUserFromRole(any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+
     private UsernamePasswordAuthenticationToken authenticationFor(String roleCode) {
         LoginVO user = new LoginVO();
         user.setTenantId(1L);
+        user.setId("u1");
         user.setRoleCode(roleCode);
         return new UsernamePasswordAuthenticationToken(user, null, Collections.emptyList());
     }

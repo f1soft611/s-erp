@@ -466,6 +466,49 @@ class SystemPolicyServiceImplTest {
                 + "\"value\":\"b\",\"version\":" + version + "}";
     }
 
+    private static final String STATEMENT_OPTIONS =
+            "[{\"value\":\"AUTO\",\"label\":\"자동\"},{\"value\":\"MANUAL\",\"label\":\"수동\"}]";
+
+    @Test
+    void systemRequiredPolicyOutsideTenantMirrorEditsValueOnlyWithoutTouchingTenantColumns() throws Exception {
+        when(dao.selectPolicyByIdForUpdate(anyMap())).thenReturn(
+                stored(5L, "STATEMENT_ISSUE_MODE", "SELECT", "\"AUTO\"", STATEMENT_OPTIONS, true, 1));
+        when(dao.updatePolicy(anyMap())).thenReturn(1);
+        String base = "{\"policyCode\":\"STATEMENT_ISSUE_MODE\",\"policyName\":\"STATEMENT_ISSUE_MODE\",\"category\":\"c\","
+                + "\"valueType\":\"SELECT\",\"version\":1,";
+
+        service.updatePolicy(TENANT, ACTOR, 5L, request(base + "\"value\":\"MANUAL\"}"));
+
+        verify(dao).updatePolicy(argThat(p -> "\"MANUAL\"".equals(p.get("valueJson"))));
+        verify(dao, never()).selectTenantPolicyValuesForUpdate(anyLong());
+        verify(dao, never()).updateTenantDeliveryPlanMode(anyMap());
+        verify(dao, never()).updateTenantOverDeliveryPolicy(anyMap());
+        assertBadRequest(() -> service.updatePolicy(TENANT, ACTOR, 5L, request(base + "\"value\":\"OTHER\"}")));
+        assertBadRequest(() -> service.updatePolicy(TENANT, ACTOR, 5L, request(
+                base.replace("\"category\":\"c\"", "\"category\":\"moved\"") + "\"value\":\"MANUAL\"}")));
+    }
+
+    @Test
+    void systemRequiredGridDecimalPolicyAcceptsObjectValueButKeepsRangeLocked() throws Exception {
+        SystemPolicyVO decimal = stored(6L, "GRID_DECIMAL_SALES", "NUMBER",
+                "{\"number\":{\"places\":0,\"trailingZeros\":\"FIXED\",\"rounding\":\"HALF_UP\"}}", "[]", true, 1);
+        decimal.setMinValue(new java.math.BigDecimal("0"));
+        decimal.setMaxValue(new java.math.BigDecimal("6"));
+        when(dao.selectPolicyByIdForUpdate(anyMap())).thenReturn(decimal);
+        when(dao.updatePolicy(anyMap())).thenReturn(1);
+        String prefix = "{\"policyCode\":\"GRID_DECIMAL_SALES\",\"policyName\":\"GRID_DECIMAL_SALES\",\"category\":\"c\","
+                + "\"valueType\":\"NUMBER\",\"options\":[],\"version\":1,";
+        String value = "\"value\":{\"number\":{\"places\":2,\"trailingZeros\":\"AUTO\",\"rounding\":\"UP\"},"
+                + "\"decimal\":{\"places\":3,\"trailingZeros\":\"AUTO\",\"rounding\":\"UP\"},"
+                + "\"currency\":{\"places\":2,\"trailingZeros\":\"FIXED\",\"rounding\":\"UP\"}}";
+
+        service.updatePolicy(TENANT, ACTOR, 6L, request(prefix + value + "}"));
+
+        verify(dao).updatePolicy(argThat(p -> String.valueOf(p.get("valueJson")).contains("\"places\":2")));
+        assertBadRequest(() -> service.updatePolicy(TENANT, ACTOR, 6L, request(prefix + value + ",\"maxValue\":9}")));
+        verify(dao, never()).updateTenantOverDeliveryPolicy(anyMap());
+    }
+
     private String overUpdate(String value, String options) {
         return "{\"policyCode\":\"OVER_DELIVERY_POLICY\",\"policyName\":\"OVER_DELIVERY_POLICY\",\"category\":\"c\","
                 + "\"valueType\":\"SELECT\",\"value\":\"" + value + "\","

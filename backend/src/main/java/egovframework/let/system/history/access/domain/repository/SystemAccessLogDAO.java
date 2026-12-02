@@ -39,8 +39,4 @@ public class SystemAccessLogDAO extends EgovAbstractMapper {
         return selectList(NS + "selectAccessLogList", search);
     }
 
-    public long selectCount(SystemAccessLogSearchVO search) throws Exception {
-        Number count = selectOne(NS + "selectAccessLogCount", search);
-        return count == null ? 0L : count.longValue();
-    }
 }

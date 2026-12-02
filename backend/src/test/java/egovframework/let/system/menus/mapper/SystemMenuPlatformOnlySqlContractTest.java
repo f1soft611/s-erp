@@ -21,6 +21,19 @@ class SystemMenuPlatformOnlySqlContractTest {
             "egovframework/mapper/let/system/permissions/EgovSystemPermission_SQL_postgresql.xml";
 
     @Test
+    void menuRowsCarryAndPersistPlatformOnlyFlag() throws Exception {
+        Map<String, String> s = statements(MENU_XML);
+        assertThat(xml(MENU_XML)).contains("property=\"platformOnlyAt\" column=\"platform_only_at\"");
+        for (String id : new String[] { "selectMenuList", "selectActiveMenusForTenant", "selectMenuById" }) {
+            assertThat(s.get(id)).as(id).contains("mn.platform_only_at");
+        }
+        assertThat(s.get("selectMenuList")).containsPattern("mn\\.platform_only_at\\s*!=\\s*'Y'");
+        assertThat(s.get("insertMenu")).contains("platform_only_at", "#{platformOnlyAt}");
+        assertThat(s.get("updateMenu")).contains("platform_only_at = #{platformOnlyAt}");
+        assertThat(s.get("countPlatformOnlyMenu")).contains("mn.platform_only_at = 'Y'");
+    }
+
+    @Test
     void menuReadsFilterPlatformOnlyModulesOnlyWhenExcludeFlagIsBound() throws Exception {
         Map<String, String> s = statements(MENU_XML);
         assertThat(s.get("selectMenuList"))
