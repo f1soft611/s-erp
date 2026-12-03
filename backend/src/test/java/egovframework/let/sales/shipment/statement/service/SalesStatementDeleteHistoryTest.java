@@ -65,7 +65,7 @@ class SalesStatementDeleteHistoryTest {
         inOrder.verify(dao).selectDetails(anyMap());
         inOrder.verify(dao).deleteHeader(anyMap());
         inOrder.verify(dao).clearSourceDetailLinks(anyMap());
-        inOrder.verify(history).recordDeleteWithoutSystemComment(eq(ChangeDoc.SALES_STATEMENT), eq(1L),
+        inOrder.verify(history).recordDelete(eq(ChangeDoc.SALES_STATEMENT), eq(1L),
                 eq("tester"), eq(10L), eq("ST-001"), snapshot.capture());
         assertThat(snapshot.getValue()).isInstanceOf(Map.class);
         Map<?, ?> aggregate = (Map<?, ?>) snapshot.getValue();
@@ -87,6 +87,6 @@ class SalesStatementDeleteHistoryTest {
                 .isInstanceOf(ResponseStatusException.class);
 
         verify(history, never()).recordDelete(any(), any(), any(), any(), any(), any());
-        verify(history, never()).recordDeleteWithoutSystemComment(any(), any(), any(), any(), any(), any());
+        verify(history, never()).recordDelete(any(), any(), any(), any(), any(), any());
     }
 }

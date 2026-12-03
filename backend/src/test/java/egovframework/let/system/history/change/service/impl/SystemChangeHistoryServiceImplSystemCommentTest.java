@@ -70,17 +70,12 @@ class SystemChangeHistoryServiceImplSystemCommentTest {
     }
 
     @Test
-    void recordDeleteWithoutSystemComment_persistsHistoryOnly() throws Exception {
-        service.recordDeleteWithoutSystemComment(ChangeDoc.SALES_STATEMENT, 71L, "hong", 10L, "ST-1",
-                snap("deleted"));
+    void recordDeleteForSalesDestination_writesHistoryAndSystemComment() throws Exception {
+        service.recordDelete(ChangeDoc.SALES_DESTINATION, 71L, "hong", 10L, "DST-1", snap("deleted"));
 
-        org.mockito.ArgumentCaptor<SystemChangeHistoryVO> historyRow =
-                org.mockito.ArgumentCaptor.forClass(SystemChangeHistoryVO.class);
-        verify(dao).insert(historyRow.capture());
-        org.assertj.core.api.Assertions.assertThat(historyRow.getValue().getActionCd()).isEqualTo("DELETE");
-        org.assertj.core.api.Assertions.assertThat(historyRow.getValue().getAfterSnapshot()).isNull();
-        verify(writer, never()).record(any(ChangeDoc.class), anyLong(), anyString(), anyLong(), anyString(),
-                anyString());
+        InOrder order = inOrder(dao, writer);
+        order.verify(dao).insert(any(SystemChangeHistoryVO.class));
+        order.verify(writer).record(ChangeDoc.SALES_DESTINATION, 71L, "hong", 10L, "DST-1", "DELETE");
     }
 
     @Test

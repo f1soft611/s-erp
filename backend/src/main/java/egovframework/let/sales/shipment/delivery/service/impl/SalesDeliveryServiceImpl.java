@@ -217,7 +217,12 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
                 || !same(observed.getSalesOrderId(), stored.getSalesOrderId())) {
             throw conflict("출하 연결이 조회 중 변경되었습니다. 다시 시도해 주세요.");
         }
+        SalesDeliveryVO before = salesDeliveryDAO.selectDelivery(params);
+        if (before == null) {
+            throw deliveryNotFound();
+        }
         List<SalesDeliveryDetailVO> details = salesDeliveryDAO.selectDeliveryDetails(params);
+        before.setDetails(details == null ? Collections.<SalesDeliveryDetailVO>emptyList() : details);
         if (details != null && ORDER.equals(stored.getDeliveryType())) {
             adjustDeliveryShippedQty(tenantId, userId, Collections.<PreparedDetail>emptyList(), details);
             adjustPlanDeliveredQty(tenantId, userId, Collections.<PreparedDetail>emptyList(), details);
@@ -227,6 +232,8 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         if (salesDeliveryDAO.softDeleteDeliveryHeader(deleteParams) != 1) {
             throw deliveryNotFound();
         }
+        history.recordDelete(ChangeDoc.SALES_DELIVERY, tenantId, userId, salesDeliveryId,
+                before.getDeliveryNo(), before);
     }
 
     @Override

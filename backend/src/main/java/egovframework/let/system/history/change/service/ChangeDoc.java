@@ -16,6 +16,7 @@ public enum ChangeDoc {
     SALES_DELIVERY_PLAN("SALES", "출하계획", "/sales/delivery-plan/delivery-plan-status"),
     SALES_DELIVERY("SALES", "출하등록", "/sales/delivery/delivery-status"),
     SALES_STATEMENT("SALES", "거래명세서", "/sales/delivery/statement-status"),
+    SALES_DESTINATION("SALES", "납품처", "/sales/master/destinations"),
     PURCHASE_REQUEST("MATERIALS", "구매요청", "/materials/request/request-status"),
     PURCHASE_CONFIRM("MATERIALS", "구매요청확정", "/materials/request/request-confirm"),
     PURCHASE_ORDER("MATERIALS", "발주", "/materials/order/order-status"),

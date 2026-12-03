@@ -98,9 +98,12 @@ public class SalesQuotationServiceImpl implements SalesQuotationService {
     public void deleteQuotation(Long tenantId, String userId, Long quotationId) throws Exception {
         principal(tenantId, userId);
         lockWriter(tenantId, userId, quotationId);
+        SalesQuotationVO before = getQuotation(tenantId, userId, quotationId);
         Map<String, Object> params = key(tenantId, quotationId);
         params.put("updatedBy", userId);
         if (dao.softDelete(params) != 1) throw error(HttpStatus.CONFLICT, "견적을 삭제할 수 없습니다.");
+        history.recordDelete(ChangeDoc.SALES_QUOTATION, tenantId, userId, quotationId,
+                before.getQuotationNo(), before);
     }
 
     @Override

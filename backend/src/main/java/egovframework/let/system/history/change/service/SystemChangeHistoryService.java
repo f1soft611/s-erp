@@ -46,10 +46,6 @@ public interface SystemChangeHistoryService {
     /** 삭제 이력. before(삭제 전에 조회해 둔 객체)만 저장한다. */
     void recordDelete(ChangeDoc doc, Long tenantId, String userId, Long docId, String docNo, Object before);
 
-    /** 시스템 댓글 없이 삭제 이력만 저장한다. */
-    void recordDeleteWithoutSystemComment(ChangeDoc doc, Long tenantId, String userId, Long docId, String docNo,
-            Object before);
-
     /** 통합 조회(기간·모듈·문서 종류·액션·검색어). 권한·입력 검증은 호출자가 끝낸 상태여야 한다. */
     ChangeHistoryPage search(SystemChangeHistorySearchVO search) throws Exception;
 

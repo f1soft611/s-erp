@@ -95,7 +95,7 @@ public class SalesDestinationApiController {
     @DeleteMapping("/{id}")
     public ResultVO delete(@PathVariable Long id, @AuthenticationPrincipal LoginVO user) throws Exception {
         requirePermission(user, "delete");
-        service.delete(user.getTenantId(), id);
+        service.delete(user.getTenantId(), user.getId(), id);
         Map<String, Object> values = new HashMap<String, Object>();
         values.put("message", "납품처가 삭제되었습니다.");
         return results.buildFromMap(values, ResponseCode.SUCCESS);

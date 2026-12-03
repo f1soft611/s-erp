@@ -10,7 +10,7 @@ public interface SalesDestinationService {
     List<SalesDestinationVO> list(Long tenantId, Long customerId) throws Exception;
     SalesDestinationVO create(Long tenantId, String userId, SalesDestinationVO input) throws Exception;
     SalesDestinationVO update(Long tenantId, String userId, Long id, SalesDestinationVO input) throws Exception;
-    void delete(Long tenantId, Long id) throws Exception;
+    void delete(Long tenantId, String userId, Long id) throws Exception;
     void saveBatch(Long tenantId, String userId, Long customerId,
             List<SalesDestinationVO> inserted, List<SalesDestinationVO> updated) throws Exception;
 }

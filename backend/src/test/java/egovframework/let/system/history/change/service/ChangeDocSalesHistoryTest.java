@@ -13,6 +13,7 @@ class ChangeDocSalesHistoryTest {
                 .isEqualTo("/sales/delivery-plan/delivery-plan-status");
         assertThat(ChangeDoc.SALES_DELIVERY.getReadMenuPath()).isEqualTo("/sales/delivery/delivery-status");
         assertThat(ChangeDoc.SALES_STATEMENT.getReadMenuPath()).isEqualTo("/sales/delivery/statement-status");
+        assertThat(ChangeDoc.SALES_DESTINATION.getReadMenuPath()).isEqualTo("/sales/master/destinations");
     }
 
     @Test
@@ -25,5 +26,7 @@ class ChangeDocSalesHistoryTest {
         assertThat(ChangeDoc.SALES_DELIVERY.getLabel()).isEqualTo("출하등록");
         assertThat(ChangeDoc.SALES_STATEMENT.getModuleCd()).isEqualTo("SALES");
         assertThat(ChangeDoc.SALES_STATEMENT.getLabel()).isEqualTo("거래명세서");
+        assertThat(ChangeDoc.SALES_DESTINATION.getModuleCd()).isEqualTo("SALES");
+        assertThat(ChangeDoc.SALES_DESTINATION.getLabel()).isEqualTo("납품처");
     }
 }

@@ -546,6 +546,20 @@
     "fix": "관련 테스트를 추가하세요."
   },
   {
+    "id": "SALES-DEL-001",
+    "name": "영업관리 삭제 이력과 시스템 댓글 연결",
+    "description": "영업관리 최상위 삭제가 삭제 전 aggregate를 기록하고, 업무 쓰기 성공 뒤 표준 recordDelete를 호출하는지 검토한다.",
+    "scope": "backend/src/main/java/egovframework/let/sales",
+    "level": "manual",
+    "implemented": "none",
+    "tool": "담당자 검토 + 단위 테스트",
+    "source": "docs/spec/20261203/20261203_010_영업관리_삭제이력_상세사양서.md",
+    "violation": "삭제 전 스냅샷 누락, 실패 전 기록, 또는 표준 시스템 댓글 경로 누락",
+    "allowed": "기존 삭제·검증 흐름을 보존하고 성공 후 recordDelete 호출",
+    "exception": "해당 없음",
+    "fix": "영업관리 삭제 이력 개발 가이드와 업무별 성공·실패 테스트를 따르세요."
+  },
+  {
     "id": "MANUAL-001",
     "name": "DB 구조 변경",
     "description": "테이블·컬럼 변경은 날짜별 SQL·변경 이력·롤백 스크립트와 담당자 검토가 필요하다.",

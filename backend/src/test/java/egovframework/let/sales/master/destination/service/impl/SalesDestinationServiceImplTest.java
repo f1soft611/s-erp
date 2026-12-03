@@ -19,16 +19,19 @@ import java.util.Collections;
 import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.sales.master.destination.domain.model.SalesDestinationVO;
 import egovframework.let.sales.master.destination.domain.repository.SalesDestinationDAO;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 class SalesDestinationServiceImplTest {
     @Mock private SalesDestinationDAO dao;
     @Mock private IdSequenceService sequences;
+    @Mock private SystemChangeHistoryService history;
     private SalesDestinationServiceImpl service;
 
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
-        service = new SalesDestinationServiceImpl(dao, sequences);
+        service = new SalesDestinationServiceImpl(dao, sequences, history);
     }
 
     @Test
@@ -61,9 +64,44 @@ class SalesDestinationServiceImplTest {
     @Test
     void refusesToDeleteDestinationReferencedByAnOrder() throws Exception {
         when(dao.countOrders(anyMap())).thenReturn(1);
-        assertThatThrownBy(() -> service.delete(71L, 99L))
+        assertThatThrownBy(() -> service.delete(71L, "user", 99L))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("수주");
+        org.mockito.Mockito.verifyNoInteractions(history);
+    }
+
+    @Test
+    void deleteRecordsTheDestinationSnapshotAfterPhysicalDelete() throws Exception {
+        SalesDestinationVO before = new SalesDestinationVO();
+        before.setDestinationCode("DST-001");
+        before.setDestinationName("본사");
+        when(dao.countOrders(anyMap())).thenReturn(0);
+        when(dao.find(anyMap())).thenReturn(before);
+        when(dao.deleteDestination(anyMap())).thenReturn(1);
+
+        service.delete(71L, "user", 99L);
+
+        org.mockito.InOrder inOrder = org.mockito.Mockito.inOrder(dao, history);
+        inOrder.verify(dao).countOrders(anyMap());
+        inOrder.verify(dao).find(anyMap());
+        inOrder.verify(dao).deleteDestination(anyMap());
+        inOrder.verify(history).recordDelete(ChangeDoc.SALES_DESTINATION, 71L, "user", 99L,
+                "DST-001", before);
+    }
+
+    @Test
+    void deleteDoesNotRecordHistoryWhenPhysicalDeleteFails() throws Exception {
+        when(dao.countOrders(anyMap())).thenReturn(0);
+        when(dao.find(anyMap())).thenReturn(new SalesDestinationVO());
+        when(dao.deleteDestination(anyMap())).thenReturn(0);
+
+        assertThatThrownBy(() -> service.delete(71L, "user", 99L))
+                .isInstanceOf(ResponseStatusException.class);
+
+        org.mockito.Mockito.verify(history, org.mockito.Mockito.never())
+                .recordDelete(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test
