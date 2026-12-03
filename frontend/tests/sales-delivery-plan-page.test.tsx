@@ -9,6 +9,7 @@ import { SalesDeliveryPlanCreatePage } from '../src/pages/sales/shipment/deliver
 import { SalesDeliveryPlanStatusPage } from '../src/pages/sales/shipment/deliveryplan/status/SalesDeliveryPlanStatusPage';
 import { createDeliveryPlan, getDeliveryPlan, getDeliveryPlanByOrder, getDeliveryPlanStatus, searchPlanSourceOrders, updateDeliveryPlan } from '../src/pages/sales/shipment/deliveryplan/services/salesDeliveryPlan.service';
 import type { DeliveryPlanItem, DeliveryPlanStatusRow, PlanSourceOrderRow } from '../src/pages/sales/shipment/deliveryplan/types/salesDeliveryPlan.types';
+import { getSalesOrder } from '../src/pages/sales/order/create/services/salesOrder.service';
 import type { ModuleItem } from '../src/pages/dashboard/types/dashboard';
 import type { F1GridRef } from '../src/shared/components/f1-grid';
 import { AppSettingsContext } from '../src/shared/context/appSettings';
@@ -52,6 +53,16 @@ vi.mock('../src/pages/sales/shipment/deliveryplan/services/salesDeliveryPlan.ser
     planDtFrom: '2026-11-01', planDtTo: '2026-11-30', keyword: '',
   }), validDeliveryPlanPeriod: () => true,
 }));
+vi.mock('../src/pages/sales/order/services/salesOrderCommonCode.service', async (original) => ({
+  ...await original<object>(),
+  fetchSalesOrderCommonCodes: vi.fn(async () => ({
+    orderStatusOptions: [], progressStatusOptions: [], deliveryMethodOptions: [],
+  })),
+}));
+vi.mock('../src/pages/sales/order/create/services/salesOrder.service', async (original) => ({
+  ...await original<object>(),
+  getSalesOrder: vi.fn(),
+}));
 
 const source: PlanSourceOrderRow = {
   salesOrderId: 7, salesOrderDetailId: 70, orderNo: 'SO-7', orderDt: '2026-11-04',
@@ -82,6 +93,14 @@ const props = {
   currentMenuName: '출하계획', content: { title: '출하계획', description: '', cards: [], items: [] },
   breadcrumbItems: ['영업관리', '출하계획'],
   selectedMenuPermissions: { read: true, create: true, update: true, delete: false, excel: false },
+};
+const salesOrder = {
+  salesOrderId: 7, orderNo: 'SO-7', orderDt: '2026-11-04', customerId: 10,
+  customerCode: 'C10', customerName: '거래처', salesDestinationId: null,
+  destinationCode: null, destinationName: null, billingCustomerId: null,
+  billingCustomerCode: null, billingCustomerName: null, quotNo: null,
+  deliveryDt: null, deliveryPlace: null, deliveryMethod: null,
+  status: '수주등록', totalAmt: 1000, remark: null, details: [],
 };
 
 function planCell(grid: HTMLElement, rowIndex: number, columnIndex: number) {
@@ -250,6 +269,27 @@ it('opens plan details by clicking the plan number like shipment status', async 
   const panel = await screen.findByRole('region', { name: '출하계획 상세' });
   await waitFor(() => expect(screen.queryByRole('status', { name: /불러오는 중/ })).toBeNull());
   expect(within(panel).getByRole('button', { name: '출하계획 더보기' })).toBeInTheDocument();
+});
+
+it('opens the linked sales order in the right detail panel from the order number', async () => {
+  vi.mocked(getSalesOrder).mockResolvedValue(salesOrder);
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
+
+  fireEvent.click(await screen.findByRole('button', { name: 'SO-7 수주 상세 보기' }));
+
+  const panel = await screen.findByRole('region', { name: '수주 상세' });
+  expect(await within(panel).findByText('수주번호: SO-7')).toBeInTheDocument();
+  expect(getSalesOrder).toHaveBeenCalledWith(7);
+  expect(screen.queryByRole('region', { name: '출하계획 상세' })).not.toBeInTheDocument();
+});
+
+it('uses the statement detail body text size for the shipment plan summary customer', async () => {
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
+
+  const panel = await screen.findByRole('region', { name: '출하계획 상세' });
+  const summary = within(panel).getByLabelText('출하계획 요약');
+  expect(within(summary).getByText('거래처', { selector: '.MuiTypography-body2' })).toBeInTheDocument();
 });
 
 it('opens delivery plan change history for the selected plan', async () => {

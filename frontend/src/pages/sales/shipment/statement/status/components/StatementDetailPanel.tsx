@@ -83,14 +83,23 @@ export function StatementDetailPanel({ item, loading, loadError, onRetry, canEdi
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>거래명세서 품목 ({item.details.length}건)</Typography>
           <TableContainer sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, overflowX: 'auto' }}>
-            <Table size="small" aria-label="거래명세서 품목 목록" sx={{ minWidth: 560, '& th, & td': { whiteSpace: 'nowrap' } }}>
-              <TableHead><TableRow><TableCell>행</TableCell><TableCell>품목코드</TableCell><TableCell>품목명</TableCell>
+            <Table size="small" aria-label="거래명세서 품목 목록" sx={{ minWidth: 560,
+              '& .MuiTableCell-head': { bgcolor: 'action.hover', color: 'text.secondary', fontWeight: 700, whiteSpace: 'nowrap' },
+              '& .MuiTableBody-root .MuiTableRow-root:last-child .MuiTableCell-root': { borderBottom: 0 } }}>
+              <TableHead><TableRow><TableCell align="center">행</TableCell><TableCell>품목코드</TableCell><TableCell>품목명</TableCell>
                 <TableCell align="right">수량</TableCell><TableCell align="right">단가</TableCell><TableCell align="right">합계</TableCell></TableRow></TableHead>
-              <TableBody>{item.details.map((row) => <TableRow key={row.salesStatementDetailId}>
-                <TableCell>{row.lineNo}</TableCell><TableCell>{row.materialCode || '-'}</TableCell>
-                <TableCell>{row.materialName || '-'}</TableCell><TableCell align="right">{amount(row.deliveryQty, quantityRule)}</TableCell>
-                <TableCell align="right">{amount(row.unitPrice, priceRule)}</TableCell><TableCell align="right">{amount(row.totalAmt, lineRule)}</TableCell>
-              </TableRow>)}</TableBody>
+              <TableBody>{item.details.length ? item.details.map((row) => <TableRow key={row.salesStatementDetailId}
+                sx={{ '&:nth-of-type(even)': { bgcolor: 'action.hover' } }}>
+                <TableCell align="center">{row.lineNo}</TableCell>
+                <TableCell><Typography variant="caption" color="text.secondary">{row.materialCode || '-'}</Typography></TableCell>
+                <TableCell sx={{ minWidth: 120 }}><Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
+                  {row.materialName || '-'}</Typography></TableCell>
+                <TableCell align="right">{amount(row.deliveryQty, quantityRule)}</TableCell>
+                <TableCell align="right">{amount(row.unitPrice, priceRule)}</TableCell>
+                <TableCell align="right" sx={{ fontWeight: 700 }}>{amount(row.totalAmt, lineRule)}</TableCell>
+              </TableRow>) : <TableRow><TableCell colSpan={6} align="center" sx={{ py: 3, color: 'text.secondary' }}>
+                등록된 거래명세서 품목이 없습니다.
+              </TableCell></TableRow>}</TableBody>
             </Table>
           </TableContainer>
         </Box>

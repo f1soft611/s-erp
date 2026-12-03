@@ -85,6 +85,14 @@ it('detailPanel_opensStatementChangeHistory', async () => {
   expect(history).toHaveAttribute('data-doc-id', '3');
 });
 
+it('detailPanel_showsAnEmptyRowWhenThereAreNoStatementItems', () => {
+  render(<StatementDetailPanel item={{ ...item, details: [] }} loading={false} loadError={null}
+    onRetry={vi.fn()} canEdit={false} onClose={vi.fn()} onView={vi.fn()} onEdit={vi.fn()} onPrint={vi.fn()} />);
+
+  const table = screen.getByRole('table', { name: '거래명세서 품목 목록' });
+  expect(within(table).getByText('등록된 거래명세서 품목이 없습니다.')).toBeInTheDocument();
+  expect(within(table).getAllByRole('cell')).toHaveLength(1);
+});
 it('detailPanel_singleSpinner_untilCommentsSettled_thenShowsBodyAndComments', () => {
   const handlers = { loading: false, error: '', canEdit: false, onClose: vi.fn(), onView: vi.fn(), onEdit: vi.fn(), onPrint: vi.fn() };
   (globalThis as { __holdSettle?: boolean }).__holdSettle = true;

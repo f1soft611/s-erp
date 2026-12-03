@@ -20,6 +20,10 @@ import { useOpenDetailFromQuery } from '../../../../../shared/hooks/useOpenDetai
 import { useCopySalesDocumentLink } from '../../../../../shared/hooks/useCopySalesDocumentLink';
 import { PageAreaOverlay } from '../../../../../shared/components/view-mode/PageAreaOverlay';
 import { F1Grid, F1GridHighlightText, type F1GridColumn, type F1GridRef } from '../../../../../shared/components/f1-grid';
+import { SalesOrderStatusDetailPanel } from '../../../order/status/components/SalesOrderStatusDetailPanel';
+import { SalesOrderEditorDialog } from '../../../order/status/components/SalesOrderEditorDialog';
+import { useSalesOrderStatusDetail } from '../../../order/status/hooks/useSalesOrderStatusDetail';
+import { useSalesOrderCommonCodes } from '../../../order/hooks/useSalesOrderCommonCodes';
 import { usePolicyDecimalStatus } from '../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
 import { decimalColumnOptions, getDecimalColumnContract, resolveDecimalColumn } from '../../../../../shared/services/decimalColumnContract';
 import { SalesDecimalPolicyError } from '../../../shared/SalesDecimalPolicyError';
@@ -83,6 +87,8 @@ export function SalesDeliveryPlanStatusPage({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const copyLink = useCopySalesDocumentLink();
+  const orderDetail = useSalesOrderStatusDetail();
+  const { codes: orderCodes } = useSalesOrderCommonCodes();
   const [loading, setLoading] = useState(true);
   // 수정 창 저장 중(목록 로딩과 분리: 저장 중에도 현황 목록은 그대로 둔다)
   const [saving, setSaving] = useState(false);
@@ -135,6 +141,7 @@ export function SalesDeliveryPlanStatusPage({
 
   // row가 없으면(딥링크) 상세 조회가 끝날 때까지 selected 없이 패널만 연다.
   const openById = useCallback(async (id: number, row?: DeliveryPlanStatusRow) => {
+    orderDetail.closeDetail();
     detailIdRef.current = id; detailRowRef.current = row;
     setSelected(row ?? null);
     setDetails([]);
@@ -151,10 +158,15 @@ export function SalesDeliveryPlanStatusPage({
       setDetailLoaded(true);
     } catch (cause) { setDetailError(toPanelLoadError(cause)); }
     finally { setDetailLoading(false); }
-  }, []);
+  }, [orderDetail.closeDetail]);
   const open = useCallback((row: DeliveryPlanStatusRow) => openById(row.salesDeliveryPlanId, row), [openById]);
   useOpenDetailFromQuery('deliveryPlanId', openById);
   const closePanel = useCallback(() => { setSelected(null); setDetailLoading(false); setDetailError(null); }, []);
+  const openOrder = useCallback((row: DeliveryPlanStatusRow) => {
+    closePanel();
+    orderDetail.closeEditor();
+    orderDetail.openDetail(row.salesOrderId);
+  }, [closePanel, orderDetail.closeEditor, orderDetail.openDetail]);
 
   const save = async () => {
     if (!selected || !policyReady) return;
@@ -199,7 +211,19 @@ export function SalesDeliveryPlanStatusPage({
         sx={{ position: 'relative', zIndex: 1, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis',
           whiteSpace: 'nowrap', fontWeight: 600, fontSize: 'inherit', verticalAlign: 'baseline' }}>
         {highlightKeyword ? <F1GridHighlightText text={row.planNo} keyword={highlightKeyword} /> : row.planNo}</Link> },
-    { field: 'orderNo', headerName: '수주번호', width: 150, align: 'center', highlightSearch: true },
+    { field: 'orderNo', headerName: '수주번호', width: 150, align: 'center', highlightSearch: true,
+      renderCell: ({ row, highlightKeyword }) => row.salesOrderId && row.orderNo ? (
+        <Link component="button" type="button" underline="hover" disabled={!permissions?.read}
+          aria-label={`${row.orderNo} 수주 상세 보기`}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (permissions?.read) openOrder(row);
+          }}
+          sx={{ position: 'relative', zIndex: 1, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap', fontWeight: 600, fontSize: 'inherit', verticalAlign: 'baseline' }}>
+          {highlightKeyword ? <F1GridHighlightText text={row.orderNo} keyword={highlightKeyword} /> : row.orderNo}
+        </Link>
+      ) : row.orderNo },
     { field: 'orderDt', headerName: '수주일자', type: 'date', width: 100, align: 'center' },
     { field: 'customerName', headerName: '거래처', width: 180, align: 'left', highlightSearch: true },
     { field: 'planDt', headerName: '계획일', type: 'date', width: 100, align: 'center' },
@@ -210,7 +234,7 @@ export function SalesDeliveryPlanStatusPage({
       exactDecimal: true, width: 110, align: 'right' },
     { field: 'deliveredQty', headerName: '출하수량', ...decimalColumnOptions(getDecimalColumnContract('sales.delivery'), 'deliveryQty'), exactDecimal: true, width: 110, align: 'right' },
     { field: 'remainingQty', headerName: '출하잔량', ...decimalColumnOptions(getDecimalColumnContract('sales.delivery'), 'deliveryQty'), exactDecimal: true, width: 110, align: 'right' },
-  ], [open, plannedColumn]);
+  ], [open, openOrder, permissions?.read, plannedColumn]);
   if (!permissions?.read) return <Alert severity="warning">출하계획 현황 조회 권한이 없습니다.</Alert>;
 
   const canEdit = Boolean(permissions.update || registrationCanUpdate(selectedModule.tree));
@@ -342,7 +366,7 @@ export function SalesDeliveryPlanStatusPage({
               <Typography variant="caption" color="text.secondary" component="div">수주번호</Typography>
               <Typography variant="h6" component="div" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{selectedOrderNumbers || '-'}</Typography>
               <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>거래처</Typography>
-              <Typography variant="body1" component="div" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{selectedCustomerNames || '-'}</Typography>
+              <Typography variant="body2" component="div" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{selectedCustomerNames || '-'}</Typography>
               <Stack direction="row" spacing={2} useFlexGap sx={{ mt: 1, flexWrap: 'wrap' }}>
                 <InfoItem label="계획번호">{selected.planNo}</InfoItem>
                 <InfoItem label="수주일자">{selectedOrderDates}</InfoItem>
@@ -379,6 +403,29 @@ export function SalesDeliveryPlanStatusPage({
       title="변경 이력" description={`계획번호: ${selected.planNo}`} size="lg" fullScreenOnMobile>
       <ChangeHistoryPanel docType="SALES_DELIVERY_PLAN" docId={selected.salesDeliveryPlanId} />
     </CommonDialog> : null}
+    {orderDetail.selectedOrderId !== null ? <>
+      <SalesOrderStatusDetailPanel
+        order={orderDetail.order}
+        loading={orderDetail.loading}
+        loadError={orderDetail.loadError}
+        onRetry={orderDetail.refreshDetail}
+        canEdit={false}
+        orderStatusOptions={orderCodes.orderStatusOptions}
+        progressStatusOptions={orderCodes.progressStatusOptions}
+        deliveryMethodOptions={orderCodes.deliveryMethodOptions}
+        onClose={orderDetail.closeDetail}
+        onView={() => orderDetail.openEditor('view')}
+        onEdit={() => undefined}
+      />
+      <SalesOrderEditorDialog
+        mode={orderDetail.editorMode}
+        salesOrderId={orderDetail.selectedOrderId}
+        selectedModule={selectedModule}
+        onClose={orderDetail.closeEditor}
+        onSaved={() => { orderDetail.closeEditor(); orderDetail.refreshDetail(); }}
+        onDeleted={orderDetail.closeDetail}
+      />
+    </> : null}
     {dialog}
   </Box>;
 }
