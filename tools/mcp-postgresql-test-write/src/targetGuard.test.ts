@@ -70,6 +70,23 @@ describe('assertSafeTarget', () => {
     ).resolves.toBeUndefined();
   });
 
+  it('accepts the loopback host returned by PostgreSQL address formatting', async () => {
+    const connection = {
+      async query(text: string): Promise<{ rows: TargetIdentity[] }> {
+        return {
+          rows: [{
+            ...safeIdentity,
+            server_address: text.includes('host(inet_server_addr())')
+              ? '127.0.0.1'
+              : '127.0.0.1/32',
+          }],
+        };
+      },
+    };
+
+    await expect(assertSafeTarget(connection)).resolves.toBeUndefined();
+  });
+
   it.each(unsafeIdentities)('rejects unsafe %s', async (_label, change) => {
     await expect(
       assertSafeTarget(new FakeConnection([{ ...safeIdentity, ...change }])),

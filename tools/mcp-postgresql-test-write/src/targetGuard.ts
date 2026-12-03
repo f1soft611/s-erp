@@ -30,7 +30,7 @@ const TARGET_IDENTITY_QUERY = `
   SELECT current_database() AS database_name,
          current_user AS role_name,
          session_user AS session_role,
-         inet_server_addr()::text AS server_address,
+         host(inet_server_addr()) AS server_address,
          r.rolsuper AS is_superuser,
          r.rolcreatedb AS can_create_database,
          r.rolcreaterole AS can_create_role,
