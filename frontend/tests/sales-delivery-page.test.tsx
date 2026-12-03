@@ -16,6 +16,12 @@ import { createShortLink } from '../src/shared/services/shortLink.service';
 
 vi.mock('../src/shared/services/shortLink.service', () => ({ createShortLink: vi.fn() }));
 
+vi.mock('../src/shared/components/change-history/ChangeHistoryPanel', () => ({
+  ChangeHistoryPanel: ({ docType, docId }: { docType: string; docId: number }) => (
+    <div data-testid="change-history" data-doc-type={docType} data-doc-id={docId} />
+  ),
+}));
+
 vi.mock('../src/shared/components/feed/OwnerCommentsSection', async () => {
   const { useEffect } = await import('react');
   return {
@@ -76,6 +82,17 @@ it('detailPanel_rendersOwnerCommentsSection_withOwnerTypeAndId', () => {
   expect(screen.getByTestId('owner-comments')).toHaveAttribute('data-owner-type', 'SALES_DELIVERY');
   expect(screen.getByTestId('owner-comments')).toHaveAttribute('data-preview-type', 'function');
   expect(screen.getByTestId('owner-comments')).toHaveAttribute('data-owner-id', '1');
+});
+it('detailPanel_opensDeliveryChangeHistory', async () => {
+  const handlers = { loading: false, error: '', canEdit: false, onClose: vi.fn(), onView: vi.fn(), onEdit: vi.fn() };
+  render(<DeliveryStatusDetailPanel item={item as unknown as Parameters<typeof DeliveryStatusDetailPanel>[0]['item']} {...handlers} />);
+
+  fireEvent.click(screen.getByRole('button', { name: '출하 더보기' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: '이력보기' }));
+
+  const history = await screen.findByTestId('change-history');
+  expect(history).toHaveAttribute('data-doc-type', 'SALES_DELIVERY');
+  expect(history).toHaveAttribute('data-doc-id', '1');
 });
 it('statusPage_opensDetailFromQueryParam', async () => {
   mount(<SalesDeliveryStatusPage {...props} />, '/?deliveryId=1');

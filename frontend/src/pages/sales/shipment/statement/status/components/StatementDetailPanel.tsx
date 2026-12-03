@@ -5,6 +5,8 @@ import { Box, Chip, Divider, IconButton, Menu, MenuItem, Stack, Table, TableBody
 import { OwnerCommentsSection } from '../../../../../../shared/components/feed/OwnerCommentsSection';
 import { useReloadKey } from '../../../../../../shared/comments/useReloadKey';
 import type { PanelLoadError } from '../../../../../../shared/hooks/useInitialLoadState';
+import { ChangeHistoryPanel } from '../../../../../../shared/components/change-history/ChangeHistoryPanel';
+import { CommonDialog } from '../../../../../../shared/components/CommonDialog';
 import { PostDetailPanel } from '../../../../../../shared/components/feed/PostDetailPanel';
 import { ProfileAvatar } from '../../../../../../shared/components/ProfileAvatar';
 import { useCopySalesDocumentLink } from '../../../../../../shared/hooks/useCopySalesDocumentLink';
@@ -27,6 +29,7 @@ export function StatementDetailPanel({ item, loading, loadError, onRetry, canEdi
   const lineRule = policy && resolveDecimalColumn(contract.totalAmt, policy);
   const amountRule = policy && resolveDecimalColumn(contract.deliveryTotal, policy);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const copyLink = useCopySalesDocumentLink();
   // 본문+댓글을 단일 스피너로 표시하기 위해 댓글 조회 완료 owner를 추적한다.
   const [settledOwnerId, setSettledOwnerId] = useState<number | null>(null);
@@ -53,6 +56,7 @@ export function StatementDetailPanel({ item, loading, loadError, onRetry, canEdi
               <MenuItem onClick={() => { setAnchor(null); onView(); }}>자세히보기</MenuItem>
               <MenuItem onClick={() => { setAnchor(null); void copyLink('sales-statement', item.salesStatementId); }}>문서 공유하기</MenuItem>
               <Divider />
+              <MenuItem onClick={() => { setAnchor(null); setHistoryOpen(true); }}>이력보기</MenuItem>
               {canEdit ? <MenuItem onClick={() => { setAnchor(null); onEdit(); }}>수정</MenuItem> : null}
               <MenuItem onClick={() => { setAnchor(null); onPrint(); }}>출력</MenuItem>
             </Menu>
@@ -90,6 +94,10 @@ export function StatementDetailPanel({ item, loading, loadError, onRetry, canEdi
             </Table>
           </TableContainer>
         </Box>
+    {item ? <CommonDialog open={historyOpen} onClose={() => setHistoryOpen(false)}
+      title="변경 이력" description={`명세번호: ${item.statementNo}`} size="lg" fullScreenOnMobile>
+      <ChangeHistoryPanel docType="SALES_STATEMENT" docId={item.salesStatementId} />
+    </CommonDialog> : null}
         <OwnerCommentsSection ownerType="SALES_STATEMENT" ownerId={item.salesStatementId} renderContentPreview={renderGroupwareLinkPreview} onSettled={setSettledOwnerId} reloadKey={commentsReloadKey} />
       </Stack> : null}
     </PostDetailPanel>

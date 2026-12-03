@@ -12,6 +12,8 @@ import {
 } from '@mui/material';
 import type { PanelLoadError } from '../../../../../shared/hooks/useInitialLoadState';
 import { useState, type ReactNode } from 'react';
+import { ChangeHistoryPanel } from '../../../../../shared/components/change-history/ChangeHistoryPanel';
+import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { OwnerCommentsSection } from '../../../../../shared/components/feed/OwnerCommentsSection';
 import { useReloadKey } from '../../../../../shared/comments/useReloadKey';
 import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetailPanel';
@@ -76,6 +78,7 @@ export function QuotationStatusDetailPanel({
   onView,
   onEdit,
 }: Props) {
+  const [historyOpen, setHistoryOpen] = useState(false);
   // 본문+댓글을 단일 스피너로 표시하기 위해 댓글 조회 완료 owner를 추적한다.
   const [settledOwnerId, setSettledOwnerId] = useState<number | null>(null);
   const copyLink = useCopySalesDocumentLink();
@@ -121,7 +124,8 @@ export function QuotationStatusDetailPanel({
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                 <Divider orientation="vertical" flexItem />
                 <QuotationActionsMenu canEdit={canEdit} onView={onView} onEdit={onEdit}
-                  onShare={() => { void copyLink('sales-quotation', quotation.quotationId); }} />
+                  onShare={() => { void copyLink('sales-quotation', quotation.quotationId); }}
+                  onHistory={() => setHistoryOpen(true)} />
               </Stack>
             </Stack>
 
@@ -210,6 +214,18 @@ export function QuotationStatusDetailPanel({
           </Stack>
         ) : null}
       </PostDetailPanel>
+      {quotation ? (
+        <CommonDialog
+          open={historyOpen}
+          onClose={() => setHistoryOpen(false)}
+          title="변경 이력"
+          description={`견적번호: ${quotation.quotationNo}`}
+          size="lg"
+          fullScreenOnMobile
+        >
+          <ChangeHistoryPanel docType="SALES_QUOTATION" docId={quotation.quotationId} />
+        </CommonDialog>
+      ) : null}
     </PageAreaOverlay>
   );
 }

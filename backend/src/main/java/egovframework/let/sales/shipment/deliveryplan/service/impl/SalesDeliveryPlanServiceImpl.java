@@ -32,6 +32,8 @@ import egovframework.let.sales.shipment.deliveryplan.domain.model.SalesDeliveryP
 import egovframework.let.sales.shipment.deliveryplan.domain.model.SalesDeliveryPlanVO;
 import egovframework.let.sales.shipment.deliveryplan.domain.repository.SalesDeliveryPlanDAO;
 import egovframework.let.sales.shipment.deliveryplan.service.SalesDeliveryPlanService;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 import egovframework.com.cmm.DecimalPolicy;
 import egovframework.com.cmm.DecimalColumnContract;
@@ -48,11 +50,14 @@ public class SalesDeliveryPlanServiceImpl extends EgovAbstractServiceImpl implem
     private final SalesDeliveryPlanDAO dao;
     private final IdSequenceService sequenceService;
     private final SystemPolicyService policy;
+    private final SystemChangeHistoryService history;
 
-    public SalesDeliveryPlanServiceImpl(SalesDeliveryPlanDAO dao, IdSequenceService sequenceService, SystemPolicyService policy) {
+    public SalesDeliveryPlanServiceImpl(SalesDeliveryPlanDAO dao, IdSequenceService sequenceService,
+            SystemPolicyService policy, SystemChangeHistoryService history) {
         this.dao = dao;
         this.sequenceService = sequenceService;
         this.policy = policy;
+        this.history = history;
     }
 
     @Override
@@ -148,9 +153,11 @@ public class SalesDeliveryPlanServiceImpl extends EgovAbstractServiceImpl implem
             throw conflict("수주에 연결된 자동 출하계획을 찾을 수 없습니다.");
         }
         Map<String, Object> planParams = planParams(tenantId, plan.getSalesDeliveryPlanId());
-        if (dao.lockPlanHeader(planParams) == null) {
+        SalesDeliveryPlanVO before = dao.lockPlanHeader(planParams);
+        if (before == null) {
             throw notFound("출하계획을 찾을 수 없습니다.");
         }
+        before.setDetails(dao.selectPlanDetails(planParams));
 
         if (retainedOrderDetailIds == null) {
             throw badRequest("수주 상세 항목을 확인할 수 없습니다.");
@@ -159,7 +166,7 @@ public class SalesDeliveryPlanServiceImpl extends EgovAbstractServiceImpl implem
         List<SalesDeliveryPlanDetailVO> orderLines = dao.selectOrderLines(orderParams);
         Map<Long, SalesDeliveryPlanDetailVO> currentByOrderDetail =
                 new HashMap<Long, SalesDeliveryPlanDetailVO>();
-        for (SalesDeliveryPlanDetailVO detail : dao.selectPlanDetails(planParams)) {
+        for (SalesDeliveryPlanDetailVO detail : before.getDetails()) {
             if (!same(detail.getSalesOrderId(), salesOrderId)) {
                 throw conflict("자동 출하계획의 모든 상세는 해당 수주에 속해야 합니다.");
             }
@@ -208,6 +215,13 @@ public class SalesDeliveryPlanServiceImpl extends EgovAbstractServiceImpl implem
         if (!synchronizedIds.equals(retained)) {
             throw conflict("자동 출하계획과 수주 상세가 일치하지 않습니다.");
         }
+        SalesDeliveryPlanVO updated = get(tenantId, userId, plan.getSalesDeliveryPlanId());
+        String planNo = before.getPlanNo();
+        if (!StringUtils.hasText(planNo)) {
+            planNo = plan.getPlanNo();
+        }
+        history.recordUpdate(ChangeDoc.SALES_DELIVERY_PLAN, tenantId, userId,
+                plan.getSalesDeliveryPlanId(), planNo, before, updated);
     }
 
     private SalesDeliveryPlanVO createPlan(Long tenantId, String userId, SalesDeliveryPlanRequestVO request)
@@ -259,6 +273,8 @@ public class SalesDeliveryPlanServiceImpl extends EgovAbstractServiceImpl implem
             }
         }
 
+        history.recordCreateWithSnapshot(ChangeDoc.SALES_DELIVERY_PLAN, tenantId, userId, planId, planNo,
+                () -> get(tenantId, userId, planId));
         return planId;
     }
 
@@ -316,8 +332,13 @@ public class SalesDeliveryPlanServiceImpl extends EgovAbstractServiceImpl implem
         if (lockedPlan == null) {
             throw notFound("출하계획을 찾을 수 없습니다.");
         }
+        String planNo = lockedPlan.getPlanNo();
+        if (!StringUtils.hasText(planNo)) {
+            planNo = plan.getPlanNo();
+        }
 
         List<SalesDeliveryPlanDetailVO> current = dao.selectPlanDetails(planParams);
+        lockedPlan.setDetails(current);
         Map<Long, SalesDeliveryPlanDetailVO> currentById = indexPlanDetails(current);
         for (SalesDeliveryPlanDetailVO detail : current) {
             if (!sourceOrderIds.contains(detail.getSalesOrderId())) {
@@ -337,7 +358,10 @@ public class SalesDeliveryPlanServiceImpl extends EgovAbstractServiceImpl implem
             }
         }
         persistChanges(tenantId, userId, planId, request, linesBySource, currentById);
-        return get(tenantId, userId, planId);
+        SalesDeliveryPlanVO updated = get(tenantId, userId, planId);
+        history.recordUpdate(ChangeDoc.SALES_DELIVERY_PLAN, tenantId, userId,
+                planId, planNo, lockedPlan, updated);
+        return updated;
     }
 
     @Override

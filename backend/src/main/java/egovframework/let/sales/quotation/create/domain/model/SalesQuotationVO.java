@@ -3,6 +3,7 @@ package egovframework.let.sales.quotation.create.domain.model;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import egovframework.let.system.history.change.service.HistoryIgnore;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -27,6 +28,7 @@ public class SalesQuotationVO {
     private BigDecimal totalAmt;
     private String createdBy;
     private String createdByName;
+    @HistoryIgnore
     private String createdByProfileImage;
     private String createdAt;
     private Boolean writer;

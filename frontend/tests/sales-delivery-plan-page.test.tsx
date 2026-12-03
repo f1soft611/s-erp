@@ -20,6 +20,12 @@ import { createShortLink } from '../src/shared/services/shortLink.service';
 
 vi.mock('../src/shared/services/shortLink.service', () => ({ createShortLink: vi.fn() }));
 
+vi.mock('../src/shared/components/change-history/ChangeHistoryPanel', () => ({
+  ChangeHistoryPanel: ({ docType, docId }: { docType: string; docId: number }) => (
+    <div data-testid="change-history" data-doc-type={docType} data-doc-id={docId} />
+  ),
+}));
+
 vi.setConfig({ testTimeout: 15000 });
 
 const notification = vi.hoisted(() => ({ showSuccess: vi.fn(), showWarning: vi.fn(), showError: vi.fn() }));
@@ -244,6 +250,20 @@ it('opens plan details by clicking the plan number like shipment status', async 
   const panel = await screen.findByRole('region', { name: '출하계획 상세' });
   await waitFor(() => expect(screen.queryByRole('status', { name: /불러오는 중/ })).toBeNull());
   expect(within(panel).getByRole('button', { name: '출하계획 더보기' })).toBeInTheDocument();
+});
+
+it('opens delivery plan change history for the selected plan', async () => {
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
+  const panel = await screen.findByRole('region', { name: '출하계획 상세' });
+  await waitFor(() => expect(screen.queryByRole('status', { name: /불러오는 중/ })).toBeNull());
+
+  fireEvent.click(within(panel).getByRole('button', { name: '출하계획 더보기' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: '이력보기' }));
+
+  const history = await screen.findByTestId('change-history');
+  expect(history).toHaveAttribute('data-doc-type', 'SALES_DELIVERY_PLAN');
+  expect(history).toHaveAttribute('data-doc-id', '9');
 });
 
 it('copies the delivery plan document link from the 더보기 menu 문서 공유하기 item', async () => {

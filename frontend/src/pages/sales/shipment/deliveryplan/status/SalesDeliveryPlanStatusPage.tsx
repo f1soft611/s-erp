@@ -4,6 +4,7 @@ import { Alert, Box, Button, Chip, Divider, IconButton, Link, Menu, MenuItem, St
 import SearchIcon from '@mui/icons-material/Search';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
+import { ChangeHistoryPanel } from '../../../../../shared/components/change-history/ChangeHistoryPanel';
 import { COMMON_DIALOG_BODY_PADDING } from '../../../../../shared/components/commonDialogLayout';
 import { ProfileAvatar } from '../../../../../shared/components/ProfileAvatar';
 import { resetGridDecimalPolicyCache } from '../../../../../shared/services/gridDecimalPolicy.service';
@@ -79,6 +80,7 @@ export function SalesDeliveryPlanStatusPage({
   const [editRows, setEditRows] = useState<PlanRow[]>([]);
   const editGridRef = useRef<F1GridRef<PlanRow>>(null);
   const [dialogMode, setDialogMode] = useState<'view' | 'edit' | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const copyLink = useCopySalesDocumentLink();
   const [loading, setLoading] = useState(true);
@@ -329,6 +331,7 @@ export function SalesDeliveryPlanStatusPage({
                 <MenuItem onClick={() => { setAnchor(null); setEditRows(planRowsFromDetails(details)); setDialogError(''); setDialogMode('view'); }}>자세히보기</MenuItem>
                 <MenuItem onClick={() => { setAnchor(null); void copyLink('sales-delivery-plan', selected.salesDeliveryPlanId); }}>문서 공유하기</MenuItem>
                 <Divider />
+                <MenuItem onClick={() => { setAnchor(null); setHistoryOpen(true); }}>이력보기</MenuItem>
                 {canEdit ? <MenuItem onClick={() => { setAnchor(null); setEditRows(planRowsFromDetails(details)); setDialogError(''); setDialogMode('edit'); }}>수정</MenuItem> : null}
               </Menu>
             </Stack>
@@ -371,6 +374,10 @@ export function SalesDeliveryPlanStatusPage({
           canSelectOrder={false} onSelectOrder={() => undefined} />
       </Box>
       </Box>
+    </CommonDialog> : null}
+    {selected ? <CommonDialog open={historyOpen} onClose={() => setHistoryOpen(false)}
+      title="변경 이력" description={`계획번호: ${selected.planNo}`} size="lg" fullScreenOnMobile>
+      <ChangeHistoryPanel docType="SALES_DELIVERY_PLAN" docId={selected.salesDeliveryPlanId} />
     </CommonDialog> : null}
     {dialog}
   </Box>;

@@ -7,9 +7,10 @@ type Props = {
   onView: () => void;
   onEdit: () => void;
   onShare: () => void;
+  onHistory: () => void;
 };
 
-export function QuotationActionsMenu({ canEdit, onView, onEdit, onShare }: Props) {
+export function QuotationActionsMenu({ canEdit, onView, onEdit, onShare, onHistory }: Props) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = () => setAnchor(null);
   return (
@@ -22,6 +23,7 @@ export function QuotationActionsMenu({ canEdit, onView, onEdit, onShare }: Props
         <MenuItem onClick={() => { close(); onView(); }}>자세히보기</MenuItem>
         <MenuItem onClick={() => { close(); onShare(); }}>문서 공유하기</MenuItem>
         <Divider />
+        <MenuItem onClick={() => { close(); onHistory(); }}>이력보기</MenuItem>
         {canEdit ? <MenuItem onClick={() => { close(); onEdit(); }}>수정</MenuItem> : null}
       </Menu>
     </>
