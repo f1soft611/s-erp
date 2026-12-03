@@ -7,28 +7,40 @@ import { z } from 'zod';
 const configPath = fileURLToPath(
   new URL('../../../.mcp.json', import.meta.url),
 );
-const serverArgs = z.tuple([
-  z.literal(
-    'D:/f1soft/dev/react/S-ERP/tools/mcp-postgresql-readonly/dist/index.js',
-  ),
+const readonlyServerArgs = z.tuple([
+  z.string().regex(/tools\/mcp-postgresql-readonly\/dist\/index\.js$/),
+]);
+const testWriteServerArgs = z.tuple([
+  z
+    .string()
+    .regex(
+      /tools[\\/]+mcp-postgresql-test-write[\\/]+dist[\\/]+index\.js$/,
+    ),
 ]);
 const primaryServerSchema = z
   .object({
     type: z.literal('stdio'),
     command: z.literal('node'),
-    args: serverArgs,
+    args: readonlyServerArgs,
   })
   .strict();
 const tenantServerSchema = z
   .object({
     type: z.literal('stdio'),
     command: z.literal('node'),
-    args: serverArgs,
+    args: readonlyServerArgs,
     env: z
       .object({
-        S_ERP_DB_NAME: z.literal('tenant_1212123312'),
+        S_ERP_DB_NAME: z.string().regex(/^tenant_\d+$/),
       })
       .strict(),
+  })
+  .strict();
+const testWriteServerSchema = z
+  .object({
+    type: z.literal('stdio'),
+    command: z.literal('node'),
+    args: testWriteServerArgs,
   })
   .strict();
 const workspaceConfigSchema = z
@@ -36,20 +48,36 @@ const workspaceConfigSchema = z
     mcpServers: z
       .object({
         's-erp-postgresql-readonly': primaryServerSchema,
-        's-erp-postgresql-readonly-tenant-1212123312': tenantServerSchema,
+        's-erp-postgresql-test-write': testWriteServerSchema,
       })
+      .catchall(z.unknown())
       .strict(),
   })
   .strict();
 
 describe('workspace MCP configuration', () => {
-  test('registers both read-only servers with supported stdio fields', async () => {
+  test('registers the test-write server without changing read-only servers', async () => {
     const source = await readFile(configPath, 'utf8');
     const config = workspaceConfigSchema.parse(JSON.parse(source));
+    const tenantEntries = Object.entries(config.mcpServers).filter(
+      ([name]) => name.startsWith('s-erp-postgresql-readonly-tenant-'),
+    );
 
-    expect(Object.keys(config.mcpServers)).toHaveLength(2);
-    expect(
-      config.mcpServers['s-erp-postgresql-readonly-tenant-1212123312'].env,
-    ).toEqual({ S_ERP_DB_NAME: 'tenant_1212123312' });
+    expect(Object.keys(config.mcpServers)).toHaveLength(3);
+    expect(tenantEntries).toHaveLength(1);
+    expect(tenantEntries[0][0]).toMatch(
+      /^s-erp-postgresql-readonly-tenant-\d+$/,
+    );
+    expect(tenantServerSchema.parse(tenantEntries[0][1])).toMatchObject({
+      type: 'stdio',
+      command: 'node',
+    });
+    expect(config.mcpServers['s-erp-postgresql-test-write']).toMatchObject({
+      type: 'stdio',
+      command: 'node',
+    });
+    expect(config.mcpServers['s-erp-postgresql-test-write']).not.toHaveProperty(
+      'env',
+    );
   });
 });

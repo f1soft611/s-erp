@@ -16,6 +16,13 @@
       "env": {
         "S_ERP_DB_NAME": "tenant_1110011111"
       }
+    },
+    "s-erp-postgresql-test-write": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "D:\\f1soft\\dev\\react\\S-ERP\\tools\\mcp-postgresql-test-write\\dist\\index.js"
+      ]
     }
   }
 }
