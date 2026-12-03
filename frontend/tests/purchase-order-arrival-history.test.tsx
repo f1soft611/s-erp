@@ -45,7 +45,7 @@ function historyResponse(docType: string, docNo: string) {
   return {
     resultList: [{
       changeHistoryId: 7, moduleCd: 'MATERIALS', docType, docTypeNm: null, docId: 1, docNo, actionCd: 'UPDATE',
-      changedBy: 'user02', changedByNm: '김변경', changedAt: '2026-11-13T09:00:00',
+      changedBy: 'user02', changedByNm: '김변경', changedByLoginId: 'user02', changedAt: '2026-11-13T09:00:00',
       beforeSnapshot: { remark: '긴급' }, afterSnapshot: { remark: '일반' },
     }],
     resultCnt: 1,
@@ -88,7 +88,7 @@ describe('purchase order change history', () => {
 
     const dialog = await screen.findByRole('dialog', { name: '변경 이력' });
     expect(within(dialog).getByText('발주번호: PO-20261113-0007')).toBeInTheDocument();
-    expect(await within(dialog).findByText('김변경 (user02)')).toBeInTheDocument();
+    expect(await within(dialog).findByText('김변경(user02)')).toBeInTheDocument();
     expect(apiGetMock).toHaveBeenCalledWith(historyPath);
 
     fireEvent.keyDown(dialog, { key: 'Escape' });
@@ -137,7 +137,7 @@ describe('purchase arrival change history', () => {
 
     const dialog = await screen.findByRole('dialog', { name: '변경 이력' });
     expect(within(dialog).getByText('가입고번호: MP-20261116-0001')).toBeInTheDocument();
-    expect(await within(dialog).findByText('김변경 (user02)')).toBeInTheDocument();
+    expect(await within(dialog).findByText('김변경(user02)')).toBeInTheDocument();
     expect(apiGetMock).toHaveBeenCalledWith(historyPath);
   });
 

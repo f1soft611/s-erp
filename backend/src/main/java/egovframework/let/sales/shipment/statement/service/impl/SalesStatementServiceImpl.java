@@ -185,10 +185,13 @@ public class SalesStatementServiceImpl {
     public void delete(Long tenantId, String userId, Long id) throws Exception {
         validatePrincipal(tenantId, userId);
         validateId(id);
+        Map<String, Object> before = get(tenantId, userId, id);
         Map<String, Object> params = params(tenantId, userId);
         params.put("salesStatementId", id);
         if (dao.deleteHeader(params) != 1) throw notFound("거래명세서를 찾을 수 없습니다.");
         dao.clearSourceDetailLinks(params);
+        history.recordDeleteWithoutSystemComment(ChangeDoc.SALES_STATEMENT, tenantId, userId, id,
+                String.valueOf(before.get("statementNo")), historySnapshot(before));
     }
 
     private Map<String, Object> params(Long tenantId, String userId) {

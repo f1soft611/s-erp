@@ -21,6 +21,7 @@ export interface F1GridDecimalOptions {
 
 export type F1GridEditorType =
   | 'text'
+  | 'textarea'
   | 'number'
   | 'decimal'
   | 'currency'
@@ -250,6 +251,8 @@ export type F1GridColumn<T extends object> = {
   align?: 'left' | 'center' | 'right';
   headerAlign?: 'left' | 'center' | 'right';
   wrapText?: boolean;
+  /** Multiline cell values increase this row's height unless the user resized the row manually. */
+  multiLineRows?: boolean;
   mergeRows?: boolean;
   headerCheckbox?: boolean;
   hidden?: boolean;

@@ -166,6 +166,25 @@ export function GridBody<T extends object>({
   formActionPinnedShadow = true,
   onOpenRowForm,
 }: GridBodyProps<T>) {
+  function getEffectiveRowHeight(row: T, rowId: F1GridRowId): number {
+    const manualHeight = rowHeights[String(rowId)];
+    if (manualHeight !== undefined) return manualHeight;
+
+    const lineCount = columns.reduce((count, column) => {
+      if (!column.multiLineRows) return count;
+      const value = row[column.field];
+      return Math.max(
+        count,
+        String(value ?? '').split(/\r\n|\r|\n/).length,
+      );
+    }, 1);
+    const lineHeight = Math.max(14, defaultRowHeight - 12);
+    return Math.max(
+      minRowHeight,
+      Math.min(maxRowHeight, defaultRowHeight + lineHeight * (lineCount - 1)),
+    );
+  }
+
   function getMergeEditing(rowIndex: number, columnIndex: number): boolean {
     const column = columns[columnIndex];
     if (
@@ -240,7 +259,7 @@ export function GridBody<T extends object>({
           `${virtualTopPadding}px`,
           ...visibleRows.map(
             (row) =>
-              `${rowHeights[String(getRowId(row))] ?? defaultRowHeight}px`,
+              `${getEffectiveRowHeight(row, getRowId(row))}px`,
           ),
           `${virtualBottomPadding}px`,
         ].join(' '),
@@ -299,7 +318,7 @@ export function GridBody<T extends object>({
             onStopEdit={onStopEdit}
             onCellRef={onCellRef}
             onEditingCellRef={onEditingCellRef}
-            rowHeight={rowHeights[String(rowId)] ?? defaultRowHeight}
+            rowHeight={getEffectiveRowHeight(row, rowId)}
             defaultRowHeight={defaultRowHeight}
             minRowHeight={minRowHeight}
             maxRowHeight={maxRowHeight}

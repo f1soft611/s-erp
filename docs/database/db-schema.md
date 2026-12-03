@@ -1,5 +1,23 @@
 # DB 스키마 상세 정리
 
+### 작업표준서 (2026-12-03, 미적용)
+
+[DDL](20261203/20261203_004_create_work_standard_schema.sql), [공통코드 seed](20261203/20261203_004_seed_work_standard_common_codes.sql), [변경 이력과 롤백 주의사항](20261203/20261203_004_change_work_standard_schema.md), [롤백](20261203/20261203_004_rollback.sql). [배합비 레거시 필드·번호·정수 제약 추가 변경](20261203/20261203_006_change_work_standard_formula_and_number.md), [추가 DDL](20261203/20261203_006_extend_work_standard_formula_and_number.sql), [추가 롤백](20261203/20261203_006_rollback.sql).
+
+다섯 테이블 공통: `tenant_id bigint NOT NULL`은 `tb_tenant(tenant_id)` FK, `created_at`/`updated_at timestamp without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP`, `created_by`/`updated_by bigint NOT NULL` 감사 컬럼. 각 기본키는 `bigserial`; FK 삭제는 제한한다. 헤더의 `UNIQUE (work_standard_id, tenant_id)`를 대상으로 상세 `work_standard_id bigint NOT NULL`이 tenant 복합 FK를 참조하고, `sort_seq integer NOT NULL`; `(tenant_id, work_standard_id, sort_seq)` 유일 및 `(tenant_id, work_standard_id)` 인덱스.
+
+| 테이블 | 컬럼 및 제약 |
+| --- | --- |
+| `tb_co_work_standard_hd` | PK `work_standard_id`; `UNIQUE (work_standard_id, tenant_id)`; `material_id bigint NOT NULL`은 `tb_material_info(material_id, tenant_id)` FK, `(tenant_id, material_id)` 유일; `revision smallint NOT NULL DEFAULT 1 CHECK (revision = 1)`; `item_kind varchar(10) NOT NULL` (`group`, `child`, `single`); `group_material_id bigint NULL`은 `tb_material_info(material_id, tenant_id)` FK, `group_revision smallint NULL`, `material_type_code varchar(100) NULL`, `change_type_code varchar(100) NOT NULL`, `management_no text NOT NULL`, `UNIQUE (tenant_id, management_no)`; `apply_start_dt date NOT NULL`, `apply_end_dt`, `established_dt`, `revised_dt date NULL`; `production_manager_id`, `researcher_id`, `sales_manager_id bigint NULL`은 `tb_user(user_id, tenant_id)` FK |
+| `tb_co_work_standard_process_dt` | PK `process_detail_id`; `process_map_id bigint NOT NULL`은 `tb_process_group_process(map_id, tenant_id)` FK; `description text NOT NULL`; `important boolean NOT NULL DEFAULT false`; `input_materials`, `place`, `equipment`, `container`, `method`, `filter_tool`, `filter_unit`, `item_name`, `box`, `remark text NOT NULL DEFAULT ''`; `temp_from`, `temp_to`, `temp_tol`, `duration_from`, `duration_to`, `duration_tol`, `rpm_from`, `rpm_to`, `rpm_tol`, `filter_value`, `area`, `qty`, `work_minutes numeric NOT NULL DEFAULT 0`; `qty` 및 `work_minutes` 정수 CHECK |
+| `tb_co_work_standard_formula_dt` | PK `formula_detail_id`; `input_order varchar(100) NOT NULL` (작업표준서 내 중복 허용); `material_id bigint NOT NULL`은 `tb_material_info(material_id, tenant_id)` FK; `unit text NOT NULL` (선택 품목에서 채운 스냅샷, 조회는 품목 마스터 우선); `content_percent numeric NOT NULL DEFAULT 0 CHECK (0 <= content_percent AND content_percent <= 100)`; `consume_process`, `bom_type text NOT NULL DEFAULT ''`; `material_dissolving boolean NOT NULL DEFAULT false`; `valid_from`, `valid_to date NULL`; 종료일은 시작일보다 빠를 수 없음 |
+| `tb_co_work_standard_sub_material_dt` | PK `sub_material_detail_id`; `material_id bigint NOT NULL`은 `tb_material_info(material_id, tenant_id)` FK; `required_qty numeric NOT NULL CHECK (required_qty > 0)`; `consume_process`, `bom_type text NOT NULL DEFAULT ''`; `valid_from`, `valid_to date NULL` |
+| `tb_co_work_standard_set_product_dt` | PK `set_product_detail_id`; `material_id bigint NOT NULL`은 `tb_material_info(material_id, tenant_id)` FK; `qty numeric NOT NULL CHECK (qty > 0)`; `remark text NOT NULL DEFAULT ''` |
+
+참조 무결성을 위해 `tb_user(user_id, tenant_id)` 및 `tb_process_group_process(map_id, tenant_id)` 유일 인덱스를 추가한다. 이는 각 테이블의 전역 PK를 보조하는 tenant 복합 FK 대상이다. 인덱스 선행 존재 여부에 따라 롤백 시 이번 작업에서 생성한 인덱스만 제거한다.
+
+참조 ID의 tenant 일치와 활성 상태는 서비스에서 검증한다. `WORK_STANDARD_CHANGE_TYPE`은 대상 tenant별 `NEW`(신규등록), `QUALITY_ANALYSIS_SPEC_CHANGE`(품질분석규격변경), `FORMULA_CHANGE`(배합변경), `PROCESS_CHANGE`(공정변경)를 추가한다.
+
 ### 공정관리: tb_process_group / tb_process
 
 | 테이블 | 주요 컬럼 | 설명 |
@@ -1514,6 +1532,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 - 2026-12-02: 공통코드 상세에 약어 `tb_common_code_item.item_nm_abbr VARCHAR(100) NULL`을 추가하는 `20261202_013`을 적용했다(화면은 정렬순서-비고 사이에 노출, 물리 컬럼은 테이블 끝). 읽기 전용 MCP로 컬럼 존재를 확인했다. [docs/database/20261202](20261202), [backend 사본](../../backend/DATABASE/20261202) 참고.
 - 2026-12-02: 변경 이력 문서 종류 공통코드(`tb_common_code_item`, 그룹 `CHANGE_DOC_TYPE`)에 구매요청·구매요청확정·발주·가입고·입고·출고의뢰·출고·수입검사·품목·매입단가·매출단가 11개 항목을 추가하는 데이터 시드 `20261202_002`를 정의했다(스키마 변경 없음, `20261202_001`의 그룹 시드 선행 필요). 읽기 전용 MCP로 테넌트 1개·그룹 1개(항목 SALES_ORDER 1건)와 유니크 키 `(group_id, item_code)`, 11개 모두 신규 추가임을 확인했고 실제 DB에는 적용하지 않았다. [docs/database/20261202](20261202) 및 [backend 사본](../../backend/DATABASE/20261202) 참고.
 - 2026-12-02: 변경 이력 문서 종류 공통코드(`tb_common_code_item`, 그룹 `CHANGE_DOC_TYPE`)에 사원(`EMPLOYEE`) 항목 1개를 추가하는 데이터 시드 `20261202_005`를 정의했다(스키마 변경 없음, `20261202_001`의 그룹 시드 선행 필요, `20261202_002`와 독립). 읽기 전용 MCP로 그룹 id 52와 `EMPLOYEE` 미등록, 최대 정렬 120을 확인했고 실제 DB에는 적용하지 않았다. [docs/database/20261202](20261202) 및 [backend 사본](../../backend/DATABASE/20261202) 참고.
+- 2026-12-03: `20261203_004` 시드는 모든 tenant의 `CHANGE_DOC_TYPE` 그룹에 `WORK_STANDARD` 항목을 `CHANGE_MODULE.COMMON`(기준정보, 40)의 자식으로 추가한다. `20261202_010` 계층 시드 선행이 필요하며 그룹·모듈 누락이나 상위 항목 등의 충돌은 변경하지 않고 실패한다. 롤백은 이 시드 표식이 있는 항목만 제거한다. DB에는 적용하지 않았다.
 - 2026-12-01: 시스템 보호 규칙으로 `tb_module`/`tb_permission`/`tb_system_policy`에 `platform_only_at CHAR(1) NOT NULL DEFAULT 'N'`(CHECK Y/N) 추가 `20261201_002`, `tb_role` PLATFORM_ADMIN 유일 부분 인덱스 `uq_role_platform_admin` `20261201_003`, 소수점 관리 정책 8개 `platform_only_at='Y'` 표시 `20261201_004`를 정의했다. 읽기 전용 MCP로 컬럼 부재, PLATFORM_ADMIN 1건, 정책 8개 존재를 확인했고 실제 DB에는 적용하지 않았다. [docs/database/20261201](20261201) 및 [backend 사본](../../backend/DATABASE/20261201) 참고.
 
 ### tb_purchase_outbound_request_hd / _dt, tb_purchase_outbound_hd / _dt (2026-11-24, 적용·MCP 확인 완료)

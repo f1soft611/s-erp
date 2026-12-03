@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest';
 import { WorkStandardFormulaTab } from '../src/pages/co/work-standard/components/WorkStandardFormulaTab';
 import { SAMPLE_WORK_STANDARDS } from '../src/pages/co/work-standard/data/workStandard.data';
+import { createFormulaColumns } from '../src/pages/co/work-standard/data/workStandardFormula';
 import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 
@@ -48,34 +49,57 @@ async function chooseMaterial() {
 }
 
 describe('work standard formula picker targets', () => {
-  it('applies the cell code picker patch without changing quantity or totals', async () => {
+  it('uses the shared decimal contract for the formula percentage column', () => {
+    const column = createFormulaColumns({
+      disabled: false,
+      onOpenMaterialPicker: () => {},
+    }).find((item) => item.field === 'contentPercent');
+
+    expect(column).toMatchObject({ type: 'decimal', decimal: {} });
+  });
+
+  it('shows legacy formula fields and keeps row values when a material is selected', async () => {
     renderFormulaTab();
+    expect(screen.queryByRole('columnheader', { name: '순번' })).not.toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: '투입순서' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: '함량(%)' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: '소모공정' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'BOM구분' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: '원료풀기' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /유효기간 FROM/ })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    fireEvent.doubleClick(screen.getByRole('gridcell', { name: '000112' }));
-    fireEvent.click(screen.getByRole('button', { name: '코드 선택' }));
+    const firstRow = screen.getByRole('gridcell', { name: '가' }).closest('[role="row"]')!;
+    fireEvent.click(within(firstRow).getAllByRole('checkbox')[0]!);
+    fireEvent.click(screen.getByRole('button', { name: '원료 선택' }));
     await chooseMaterial();
     const updated = screen.getByRole('gridcell', { name: 'OWNED-9001' }).closest('[role="row"]')!;
     expect(within(updated).getByText('Owned test material')).toBeInTheDocument();
     expect(within(updated).getByText('Owned spec')).toBeInTheDocument();
-    expect(within(updated).getByText('18.000')).toBeInTheDocument();
-    expect(screen.getByRole('gridcell', { name: '000131' })).toBeInTheDocument();
-    expect(screen.getByLabelText('배합비 합계')).toHaveTextContent('30.000');
+    expect(updated).toHaveTextContent('가');
+    expect(updated).toHaveTextContent('48');
+    expect(updated).toHaveTextContent('용해');
+    expect(screen.getByRole('gridcell', { name: '나' })).toBeInTheDocument();
   }, 15000);
 
-  it('clears a cancelled cell target before selecting another row from the toolbar', async () => {
+  it('updates the newly selected row after cancelling the material picker', async () => {
     render(<WorkStandardFormulaTab rows={rows} />);
-    fireEvent.doubleClick(screen.getByRole('gridcell', { name: '000112' }));
-    fireEvent.click(screen.getByRole('button', { name: '코드 선택' }));
+    const firstRow = screen.getByRole('gridcell', { name: '가' }).closest('[role="row"]')!;
+    fireEvent.click(within(firstRow).getAllByRole('checkbox')[0]!);
+    fireEvent.click(screen.getByRole('button', { name: '원료 선택' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '닫기' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    fireEvent.click(screen.getByRole('gridcell', { name: '000131' }));
+    const selectedFirstRow = screen.getByRole('gridcell', { name: '가' }).closest('[role="row"]')!;
+    const secondRow = screen.getByRole('gridcell', { name: '나' }).closest('[role="row"]')!;
+    fireEvent.click(within(selectedFirstRow).getAllByRole('checkbox')[0]!);
+    fireEvent.click(within(secondRow).getAllByRole('checkbox')[0]!);
     const select = screen.getByRole('button', { name: '원료 선택' });
     await waitFor(() => expect(select).toBeEnabled());
     fireEvent.click(select);
     await chooseMaterial();
-    expect(screen.getByRole('gridcell', { name: '000112' })).toBeInTheDocument();
-    expect(screen.queryByRole('gridcell', { name: '000131' })).not.toBeInTheDocument();
-    expect(screen.getByRole('gridcell', { name: 'OWNED-9001' })).toBeInTheDocument();
+    const updatedSecondRow = screen.getByRole('gridcell', { name: '나' }).closest('[role="row"]')!;
+    const unchangedFirstRow = screen.getByRole('gridcell', { name: '가' }).closest('[role="row"]')!;
+    expect(within(updatedSecondRow).getByRole('gridcell', { name: 'OWNED-9001' })).toBeInTheDocument();
+    expect(within(unchangedFirstRow).getByRole('gridcell', { name: '000112' })).toBeInTheDocument();
   }, 15000);
 
   it('preserves the open target while disabled and restores it when enabled', async () => {
@@ -83,7 +107,7 @@ describe('work standard formula picker targets', () => {
       <WorkStandardFormulaTab rows={rows} disabled={disabled} />
     );
     const { rerender } = render(view());
-    fireEvent.click(screen.getByRole('gridcell', { name: '000131' }));
+    fireEvent.click(screen.getByRole('gridcell', { name: '나' }));
     fireEvent.click(screen.getByRole('button', { name: '원료 선택' }));
     await screen.findByRole('dialog');
     rerender(view(true));

@@ -939,6 +939,26 @@ const columns: F1GridColumn<PurchaseLine>[] = [
 
 `wrapText: true`인 컬럼은 행 높이가 기본 높이보다 커지면 셀 안에서 줄바꿈한다. `wrapText`가 없는 컬럼은 행 높이가 커져도 한 줄 말줄임을 유지한다. 높이 설정은 현재 Grid 인스턴스에만 적용하며 서버나 사용자 레이아웃으로 저장하지 않는다.
 
+`type: 'textarea'` 컬럼은 셀에서 여러 줄을 입력하며 `Enter`로 줄을 바꾸고 `Ctrl+Enter`로 편집을 확정한다. 자동 행 높이가 필요한 컬럼에만 `multiLineRows: true`를 지정한다. 해당 컬럼만 행 높이 계산 기준이 되며, 표시 시 입력한 줄바꿈을 유지한다. 첫 줄은 기본 행 높이를 사용하고 추가 줄마다 텍스트 한 줄 높이만 더해 기본 셀 여백이 줄 수만큼 반복되지 않게 한다. 멀티라인 셀의 내용은 위쪽에 정렬한다. 행 높이가 커지면 같은 행의 다른 셀도 함께 높아진다. 옵션을 지정하지 않은 컬럼은 계산 기준이 되지 않고 다른 행에는 영향이 없다. 이 옵션은 기본값이 꺼져 있다.
+
+사용자가 행 높이를 직접 조절하면 그 행은 수동 높이를 우선한다. 기존 드래그와 `ArrowUp`/`ArrowDown` 조절은 그대로 사용할 수 있으며, 자동 행 높이 옵션이 없는 그리드의 동작도 바뀌지 않는다.
+
+```tsx
+<F1Grid
+  rows={rows}
+  columns={[
+    {
+      field: 'description',
+      headerName: '작업설명',
+      type: 'textarea',
+      wrapText: true,
+      multiLineRows: true,
+    },
+  ]}
+  rowKey="id"
+/>
+```
+
 가변 높이 행의 가상화 창과 상·하단 padding도 현재 행 높이를 반영한다. 고정 높이 임계값과 기본 overscan 동작은 동일하다.
 
 ## Selection

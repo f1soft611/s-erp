@@ -232,6 +232,7 @@ export function WorkStandardCreatePage({
         {/* 상단 메시지는 우선순위대로 하나만: 조회 오류 → 처리 오류 → 입력 검증 → 안내 */}
         <PageMessageSlot>
           {editor.loadError ? <Alert severity="error">{editor.loadError}</Alert> : null}
+          {editor.lookupError ? <Alert severity="error">{editor.lookupError}</Alert> : null}
           {editor.error ? (
             <Alert severity="error" onClose={editor.clearError}>
               {editor.error}
@@ -255,6 +256,10 @@ export function WorkStandardCreatePage({
           header={editor.header}
           onChange={editor.changeHeader}
           onSelectMaterial={(option) => void editor.selectMaterial(option)}
+          materialTypeOptions={editor.materialTypeOptions}
+          changeTypeOptions={editor.changeTypeOptions}
+          commonCodeLoading={editor.commonCodeLoading}
+          validationMessages={editor.validationMessages}
           disabled={disabled}
           materialLocked={mode !== 'create'}
           revising={revising || mode === 'edit' || editor.loaded !== null}
@@ -315,7 +320,9 @@ export function WorkStandardCreatePage({
                 <WorkStandardProcessTab
                   key={`process-${editor.loadKey}`}
                   rows={editor.baseRows.process}
+                  formulaRows={editor.formulaRows}
                   disabled={disabled}
+                  validationAttempt={editor.validationAttempt}
                   groupNotice={processGroupNotice}
                   onRowsChange={editor.trackProcess}
                 />

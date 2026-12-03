@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
+import type { F1GridOption } from '../../../../shared/components/f1-grid';
+import type { MaterialPickerOption } from '../../../../shared/components/material-picker';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
 import { useNotification } from '../../../../shared/context/notification';
-import { buildMaterialsById, createEmptyWorkStandardHeader, OPEN_END_DATE } from '../data/workStandard.data';
+import {
+  fetchCommonCodeGroups,
+  fetchCommonCodeItems,
+} from '../../master/common-code/services/commonCodeManagement.service';
+import { createEmptyWorkStandardHeader, OPEN_END_DATE } from '../data/workStandard.data';
 import {
   deleteWorkStandard,
   findLatestWorkStandardByMaterial,
@@ -57,6 +62,10 @@ function today(): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+function createNewWorkStandardHeader(): WorkStandardHeader {
+  return { ...createEmptyWorkStandardHeader(), applyStartDt: today() };
+}
+
 function toHeader(item: WorkStandardItem): WorkStandardHeader {
   const header = createEmptyWorkStandardHeader();
   (Object.keys(header) as (keyof WorkStandardHeader)[]).forEach((key) => {
@@ -69,12 +78,17 @@ function toHeader(item: WorkStandardItem): WorkStandardHeader {
 function copyableHeader(source: WorkStandardHeader): Partial<WorkStandardHeader> {
   return {
     productCategory: source.productCategory,
+    materialTypeCode: source.materialTypeCode,
     changeType: source.changeType,
+    changeTypeCode: source.changeTypeCode,
     applyStartDt: source.applyStartDt,
     applyEndDt: source.applyEndDt,
     productionManager: source.productionManager,
+    productionManagerId: source.productionManagerId,
     researcher: source.researcher,
+    researcherId: source.researcherId,
     salesManager: source.salesManager,
+    salesManagerId: source.salesManagerId,
   };
 }
 
@@ -89,18 +103,25 @@ export function useWorkStandardEditor({
   const { showSuccess } = useNotification();
   const { confirm, dialog } = useCommonConfirmDialog();
 
-  const [header, setHeader] = useState<WorkStandardHeader>(createEmptyWorkStandardHeader);
+  const initialHeaderValue = createNewWorkStandardHeader();
+  const [header, setHeader] = useState<WorkStandardHeader>(initialHeaderValue);
   const [itemKind, setItemKind] = useState<WorkStandardItemKind | null>(null);
   const [groupSource, setGroupSource] = useState<WorkStandardGroupSource | null>(null);
   const [baseRows, setBaseRows] = useState<RowGroup>(EMPTY_ROWS);
+  const [formulaRows, setFormulaRows] = useState<WorkStandardFormulaRow[]>([]);
   const [counts, setCounts] = useState({ process: 0, formula: 0, sub: 0, set: 0 });
   const [loadKey, setLoadKey] = useState('new-0');
   const [loaded, setLoaded] = useState<WorkStandardItem | null>(null);
   const [previous, setPrevious] = useState<{ revision: number; applyStartDt: string } | null>(null);
   const [loading, setLoading] = useState(mode !== 'create');
   const [loadError, setLoadError] = useState('');
+  const [lookupError, setLookupError] = useState('');
+  const [commonCodeLoading, setCommonCodeLoading] = useState(true);
+  const [materialTypeOptions, setMaterialTypeOptions] = useState<F1GridOption[]>([]);
+  const [changeTypeOptions, setChangeTypeOptions] = useState<F1GridOption[]>([]);
   const [error, setError] = useState('');
   const [validationMessages, setValidationMessages] = useState<string[]>([]);
+  const [validationAttempt, setValidationAttempt] = useState(0);
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const [loadedIsLatest, setLoadedIsLatest] = useState(true);
@@ -109,13 +130,51 @@ export function useWorkStandardEditor({
   const [tabsDirty, setTabsDirty] = useState({ process: false, formula: false, sub: false, set: false });
 
   const currentRows = useRef<RowGroup>(EMPTY_ROWS);
-  const initialHeader = useRef<string>(JSON.stringify(createEmptyWorkStandardHeader()));
+  const initialHeader = useRef<string>(JSON.stringify(initialHeaderValue));
   const savingRef = useRef(false);
   /** 복사한 내용. 품목을 고르면 이 내용을 새 품목에 채운다. */
   const copyRef = useRef<{ header: WorkStandardHeader; rows: RowGroup } | null>(null);
 
   const headerDirty = useMemo(() => JSON.stringify(header) !== initialHeader.current, [header]);
   const dirty = headerDirty || Object.values(tabsDirty).some(Boolean);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const groups = await fetchCommonCodeGroups();
+        const materialTypeGroup = groups.find((group) => group.groupCode === 'MATERIAL_TYPE');
+        const changeTypeGroup = groups.find((group) => group.groupCode === 'WORK_STANDARD_CHANGE_TYPE');
+        if (!materialTypeGroup || !changeTypeGroup) {
+          throw new Error('품목유형 또는 변경구분 공통코드를 찾을 수 없습니다.');
+        }
+        const [materialTypes, changeTypes] = await Promise.all([
+          fetchCommonCodeItems(materialTypeGroup.id),
+          fetchCommonCodeItems(changeTypeGroup.id),
+        ]);
+        if (!active) return;
+        setMaterialTypeOptions(
+          materialTypes
+            .filter((item) => item.useAt === 'Y')
+            .map((item) => ({ value: item.itemCode, label: item.itemNm })),
+        );
+        setChangeTypeOptions(
+          changeTypes
+            .filter((item) => item.useAt === 'Y')
+            .map((item) => ({ value: item.itemCode, label: item.itemNm })),
+        );
+      } catch (cause) {
+        if (active) {
+          setLookupError(cause instanceof Error ? cause.message : '공통코드를 불러오지 못했습니다.');
+        }
+      } finally {
+        if (active) setCommonCodeLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const applyContent = useCallback(
     (nextHeader: WorkStandardHeader, kind: WorkStandardItemKind | null, rows: RowGroup, key: string) => {
@@ -124,6 +183,7 @@ export function useWorkStandardEditor({
       setHeader(nextHeader);
       setItemKind(kind);
       setBaseRows(rows);
+      setFormulaRows(rows.formula);
       setCounts({ process: rows.process.length, formula: rows.formula.length, sub: rows.sub.length, set: rows.set.length });
       setTabsDirty({ process: false, formula: false, sub: false, set: false });
       setLoadKey(key);
@@ -146,7 +206,7 @@ export function useWorkStandardEditor({
     setNotice('');
     setError('');
     setValidationMessages([]);
-    applyContent(createEmptyWorkStandardHeader(), null, EMPTY_ROWS, `new-${Date.now()}`);
+    applyContent(createNewWorkStandardHeader(), null, EMPTY_ROWS, `new-${Date.now()}`);
   }, [applyContent]);
 
   // 상세보기·수정: 저장된 작업표준서를 불러온다.
@@ -190,11 +250,11 @@ export function useWorkStandardEditor({
   }, [applyContent, buildProcessRows, mode, workStandardId]);
 
   const selectMaterial = useCallback(
-    async (option: MasterPickerOption) => {
+    async (option: MaterialPickerOption) => {
       if (
         dirty &&
         header.materialId !== null &&
-        header.materialId !== option.id &&
+        header.materialId !== option.materialId &&
         !(await confirm({
           description: '품목을 바꾸면 입력한 작업표준서 내용이 초기화됩니다. 계속하시겠습니까?',
         }))
@@ -204,15 +264,18 @@ export function useWorkStandardEditor({
       setError('');
       setValidationMessages([]);
       try {
-        const info = await getWorkStandardMaterialInfo(option.id);
+        const info = await getWorkStandardMaterialInfo(option.materialId);
         if (!info) throw new Error('품목 정보를 찾을 수 없습니다.');
-        const kind = classifyItem(info, buildMaterialsById());
+        const parent = info.parentMaterialId === null
+          ? null
+          : await getWorkStandardMaterialInfo(info.parentMaterialId);
+        const kind = classifyItem(info, new Map(parent ? [[parent.materialId, parent]] : []));
         const source =
           kind === 'child' && info.parentMaterialId !== null
             ? await getWorkStandardGroupSource(info.parentMaterialId, null)
             : null;
         const latest = await findLatestWorkStandardByMaterial(info.materialId);
-        const base = createEmptyWorkStandardHeader();
+        const base = createNewWorkStandardHeader();
         const common = {
           materialId: info.materialId,
           materialCode: info.materialCode,
@@ -240,7 +303,7 @@ export function useWorkStandardEditor({
           setLoadedIsLatest(true);
           setGroupSource(pinned);
           applyContent(
-            toHeader(latest),
+            { ...toHeader(latest), itemAccount: info.itemAccount },
             kind,
             {
               process: buildProcessRows(pinned, latest.processRows),
@@ -294,7 +357,7 @@ export function useWorkStandardEditor({
       setLoaded(null);
       setGroupSource(source);
       applyContent(
-        { ...toHeader(latest), revision, changeType: '', applyStartDt: '', applyEndDt: OPEN_END_DATE, revisedDt: today() },
+        { ...toHeader(latest), revision, changeType: '', changeTypeCode: '', applyStartDt: '', applyEndDt: OPEN_END_DATE, revisedDt: today() },
         latest.itemKind,
         {
           process: buildProcessRows(source, latest.processRows),
@@ -419,7 +482,14 @@ export function useWorkStandardEditor({
   );
 
   const trackProcess = useMemo(() => trackRows("process"), [trackRows]);
-  const trackFormula = useMemo(() => trackRows("formula"), [trackRows]);
+  const trackFormulaBase = useMemo(() => trackRows("formula"), [trackRows]);
+  const trackFormula = useCallback(
+    (rows: WorkStandardFormulaRow[], isDirty: boolean) => {
+      trackFormulaBase(rows, isDirty);
+      setFormulaRows(rows);
+    },
+    [trackFormulaBase],
+  );
   const trackSub = useMemo(() => trackRows("sub"), [trackRows]);
   const trackSet = useMemo(() => trackRows("set"), [trackRows]);
 
@@ -434,8 +504,14 @@ export function useWorkStandardEditor({
     });
     // 이미 등록된 작업표준서는 저장 시 그 건을 수정하고, 개정(previous 있음)일 때만 새 Revision을 만든다.
     const updateId = mode === 'edit' ? workStandardId : mode === 'create' && previous === null ? editingId : null;
+    const expectedUpdatedAt = updateId !== null ? loaded?.updatedAt : undefined;
     setValidationMessages(messages);
+    setValidationAttempt((attempt) => attempt + 1);
     if (messages.length > 0) return;
+    if (updateId !== null && !expectedUpdatedAt) {
+      setError('수정 기준 시각을 확인할 수 없습니다. 작업표준서를 다시 불러와 주세요.');
+      return;
+    }
 
     savingRef.current = true;
     setSaving(true);
@@ -444,6 +520,7 @@ export function useWorkStandardEditor({
       const saved = await saveWorkStandard({
         mode: updateId !== null ? 'edit' : 'create',
         workStandardId: updateId,
+        ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
         header,
         processRows: currentRows.current.process,
         formulaRows: currentRows.current.formula,
@@ -451,7 +528,20 @@ export function useWorkStandardEditor({
         setProductRows: currentRows.current.set,
       });
       showSuccess(`작업표준서가 저장되었습니다. 관리번호: ${saved.managementNo} (Rev ${saved.revision})`);
-      if (mode === 'create') reset();
+      const savedRows: RowGroup = {
+        process: buildProcessRows(groupSource, saved.processRows),
+        formula: saved.itemKind === 'child' ? groupSource?.formulaRows ?? [] : saved.formulaRows,
+        sub: saved.subMaterialRows,
+        set: saved.setProductRows,
+      };
+      copyRef.current = null;
+      setEditingId(saved.workStandardId);
+      setLoaded(saved);
+      setLoadedIsLatest(true);
+      setPrevious(null);
+      setNotice('');
+      setValidationMessages([]);
+      applyContent(toHeader(saved), saved.itemKind, savedRows, `item-${saved.workStandardId}`);
       onSaved?.(saved);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '작업표준서를 저장하지 못했습니다.');
@@ -459,7 +549,20 @@ export function useWorkStandardEditor({
       savingRef.current = false;
       setSaving(false);
     }
-  }, [editingId, header, itemKind, mode, onSaved, previous, reset, showSuccess, workStandardId]);
+  }, [
+    applyContent,
+    buildProcessRows,
+    editingId,
+    groupSource,
+    header,
+    itemKind,
+    loaded,
+    mode,
+    onSaved,
+    previous,
+    showSuccess,
+    workStandardId,
+  ]);
 
   const remove = useCallback(async () => {
     if (workStandardId === null || loaded === null) return;
@@ -509,15 +612,21 @@ export function useWorkStandardEditor({
     groupSource,
     groupNewer,
     baseRows,
+    formulaRows,
     counts,
     loadKey,
     loaded,
     previous,
     loading,
     loadError,
+    lookupError,
+    commonCodeLoading,
+    materialTypeOptions,
+    changeTypeOptions,
     error,
     clearError: () => setError(''),
     validationMessages,
+    validationAttempt,
     notice,
     saving,
     dirty,

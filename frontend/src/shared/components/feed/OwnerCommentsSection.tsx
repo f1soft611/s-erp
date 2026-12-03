@@ -18,13 +18,13 @@ import {
 } from '../../services/commonContentApi';
 import type {
   CommonOwnerType,
-  SalesCommentOwnerType,
+  CommonDocumentCommentOwnerType,
 } from '../../services/commonContentApi';
 
-export type { SalesCommentOwnerType };
+export type { CommonDocumentCommentOwnerType };
 
 type OwnerCommentsSectionProps = {
-  ownerType: SalesCommentOwnerType;
+  ownerType: CommonDocumentCommentOwnerType;
   ownerId: number;
   renderContentPreview?: (html: string) => ReactNode;
   /** 해당 ownerId의 댓글 조회가 성공/실패로 끝나면 호출한다. 주어지면 섹션 자체 스피너는 표시하지 않는다. */

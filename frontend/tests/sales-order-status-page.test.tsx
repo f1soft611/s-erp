@@ -667,6 +667,7 @@ describe('sales order status page', () => {
         resultList: [{
           changeHistoryId: 7, moduleCd: 'SALES', docType: 'SALES_ORDER', docTypeNm: '수주', docId: 300,
           docNo: 'SO-20261027-0001', actionCd: 'UPDATE', changedBy: 'user02', changedByNm: '김변경',
+          changedByLoginId: 'user02',
           changedAt: '2026-10-28T09:00:00', beforeSnapshot: { remark: '긴급' }, afterSnapshot: { remark: '일반' },
         }],
         resultCnt: 1,
@@ -681,7 +682,7 @@ describe('sales order status page', () => {
 
     const dialog = await screen.findByRole('dialog', { name: '변경 이력' });
     expect(within(dialog).getByText('수주번호: SO-20261027-0001')).toBeInTheDocument();
-    expect(await within(dialog).findByText('김변경 (user02)')).toBeInTheDocument();
+    expect(await within(dialog).findByText('김변경(user02)')).toBeInTheDocument();
     expect(apiGetMock).toHaveBeenCalledWith(historyPath);
 
     fireEvent.keyDown(dialog, { key: 'Escape' });

@@ -278,11 +278,11 @@ const GridCellInner = <T extends object>({
         minWidth: 0,
         width: '100%',
         maxWidth: '100%',
-        overflow: activeHighlight ? 'visible' : 'hidden',
+        overflow: activeHighlight && !column.multiLineRows ? 'visible' : 'hidden',
         boxSizing: 'border-box',
         p: column.type === 'checkbox' ? 0.25 : 0.5,
         display: 'flex',
-        alignItems: 'center',
+        alignItems: column.multiLineRows ? 'flex-start' : 'center',
         alignSelf: 'stretch',
         height: '100%',
         justifyContent: toJustifyContent(
@@ -455,15 +455,19 @@ const GridCellInner = <T extends object>({
               userSelect: 'none',
               WebkitUserSelect: 'none',
               whiteSpace:
-                column.wrapText && rowHeight > defaultRowHeight
-                  ? 'normal'
-                  : 'nowrap',
+                column.wrapText && column.multiLineRows
+                  ? 'pre-wrap'
+                  : column.wrapText && rowHeight > defaultRowHeight
+                    ? 'normal'
+                    : 'nowrap',
               overflowWrap:
-                column.wrapText && rowHeight > defaultRowHeight
+                column.wrapText &&
+                (column.multiLineRows || rowHeight > defaultRowHeight)
                   ? 'anywhere'
                   : 'normal',
               wordBreak:
-                column.wrapText && rowHeight > defaultRowHeight
+                column.wrapText &&
+                (column.multiLineRows || rowHeight > defaultRowHeight)
                   ? 'break-word'
                   : 'normal',
             }}

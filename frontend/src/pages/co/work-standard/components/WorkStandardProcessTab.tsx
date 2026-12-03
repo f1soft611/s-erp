@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
 import { Alert, Box, Button } from '@mui/material';
-import { WorkStandardProcessPickerDialog, type PickedProcess } from './WorkStandardProcessPickerDialog';
+import { WorkStandardInputMaterialPickerDialog } from './WorkStandardInputMaterialPickerDialog';
+import { WorkStandardProcessPickerDialog } from './WorkStandardProcessPickerDialog';
 import {
   F1Grid,
   type F1GridChanges,
@@ -16,12 +17,17 @@ import {
 } from '../data/workStandardProcess';
 import { hasGridChanges, resolveActiveRows } from '../data/workStandardRows';
 import { isProcessRowEditable } from '../services/workStandardRules';
-import type { WorkStandardProcessRow } from '../types/workStandard.types';
+import type {
+  WorkStandardProcessOption,
+  WorkStandardProcessRow,
+} from '../types/workStandard.types';
 
 type Props = {
   /** 품군 행(source = 'group')이 앞에, 자체 행이 뒤에 오는 병합된 행 */
   rows: WorkStandardProcessRow[];
+  formulaRows?: Array<{ inputOrder?: string; materialName: string }>;
   disabled?: boolean;
+  validationAttempt?: number;
   /** 품규일 때 품군 공정이 잠겨 있다는 안내 */
   groupNotice?: string;
   onRowsChange?: (rows: WorkStandardProcessRow[], dirty: boolean) => void;
@@ -29,31 +35,138 @@ type Props = {
 
 const createSelfRow = () => createEmptyProcessRow('self');
 
-export function WorkStandardProcessTab({ rows, disabled = false, groupNotice, onRowsChange }: Props) {
+export function WorkStandardProcessTab({
+  rows,
+  formulaRows = [],
+  disabled = false,
+  validationAttempt = 0,
+  groupNotice,
+  onRowsChange,
+}: Props) {
   const gridRef = useRef<F1GridRef<WorkStandardProcessRow> | null>(null);
   const [selectedRowIds, setSelectedRowIds] = useState<F1GridRowId[]>([]);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [picked, setPicked] = useState<PickedProcess[]>([]);
+  const [processPickerTarget, setProcessPickerTarget] = useState<{
+    mode: 'multiple' | 'single';
+    rowId?: string;
+    applyPatch?: (changes: Partial<WorkStandardProcessRow>) => void;
+  } | null>(null);
+  const [inputPickerTarget, setInputPickerTarget] = useState<{
+    rowId: string;
+    applyPatch?: (changes: Partial<WorkStandardProcessRow>) => void;
+  } | null>(null);
+
+  useEffect(() => {
+    if (validationAttempt > 0) gridRef.current?.validate();
+  }, [validationAttempt]);
+
+  const inputOrderOptions = useMemo(
+    () => {
+      const materialsByOrder = new Map<string, string[]>();
+      formulaRows.forEach((row) => {
+        const inputOrder = row.inputOrder?.trim() ?? '';
+        if (!inputOrder) return;
+        const materials = materialsByOrder.get(inputOrder) ?? [];
+        materials.push(row.materialName);
+        materialsByOrder.set(inputOrder, materials);
+      });
+      return [...materialsByOrder].map(([inputOrder, materials]) => ({
+        inputOrder,
+        materialName: materials.join(', '),
+      }));
+    },
+    [formulaRows],
+  );
+
+  const chooseProcess = useCallback((row: WorkStandardProcessRow) => {
+    setProcessPickerTarget({ mode: 'single', rowId: row.rowId });
+  }, []);
+
+  const openProcessPicker = useCallback(
+    (
+      row: WorkStandardProcessRow,
+      applyPatch: (changes: Partial<WorkStandardProcessRow>) => void,
+    ) => {
+      setProcessPickerTarget({
+        mode: 'single',
+        rowId: row.rowId,
+        applyPatch,
+      });
+    },
+    [],
+  );
+
+  const chooseInputMaterials = useCallback((row: WorkStandardProcessRow) => {
+    setInputPickerTarget({ rowId: row.rowId });
+  }, []);
+
+  const openInputPicker = useCallback(
+    (
+      row: WorkStandardProcessRow,
+      applyPatch: (changes: Partial<WorkStandardProcessRow>) => void,
+    ) => {
+      setInputPickerTarget({ rowId: row.rowId, applyPatch });
+    },
+    [],
+  );
+
   const columns = useMemo(
     () =>
       createProcessColumns({
         disabled,
-        extraGroups: [...picked.map((item) => item.processGroup), ...rows.map((row) => row.processGroup)],
-        extraNames: [...picked.map((item) => item.processName), ...rows.map((row) => row.processName)],
+        onChooseProcess: chooseProcess,
+        onOpenProcessPicker: openProcessPicker,
+        onChooseInputMaterials: chooseInputMaterials,
+        onOpenInputPicker: openInputPicker,
       }),
-    [disabled, picked, rows],
+    [disabled, chooseInputMaterials, chooseProcess, openInputPicker, openProcessPicker],
   );
 
-  const addPicked = (items: PickedProcess[]) => {
-    setPicked((current) => [...current, ...items]);
-    items.forEach((item) =>
-      gridRef.current?.addRow({
-        processGroup: item.processGroup,
-        processName: item.processName,
-        description: item.description,
-      }),
-    );
-    setPickerOpen(false);
+  const handleProcessConfirm = (options: WorkStandardProcessOption[]) => {
+    const target = processPickerTarget;
+    if (!target) return;
+
+    if (target.mode === 'single') {
+      const option = options[0];
+      if (option) {
+        const changes: Partial<WorkStandardProcessRow> = {
+          processMapId: option.processMapId,
+          processId: option.processId,
+          groupId: option.groupId,
+          groupName: option.groupName,
+          processGroup: option.groupName,
+          processName: option.processName,
+        };
+        if (target.applyPatch) target.applyPatch(changes);
+        else if (target.rowId) {
+          gridRef.current?.setCellValue(target.rowId, 'processName', option);
+        }
+      }
+    } else {
+      options.forEach((option) =>
+        gridRef.current?.addRow({
+          ...createEmptyProcessRow('self'),
+          processMapId: option.processMapId,
+          processId: option.processId,
+          groupId: option.groupId,
+          groupName: option.groupName,
+          processGroup: option.groupName,
+          processName: option.processName,
+        }),
+      );
+    }
+
+    setProcessPickerTarget(null);
+  };
+
+  const handleInputConfirm = (value: string) => {
+    if (inputPickerTarget) {
+      if (inputPickerTarget.applyPatch) {
+        inputPickerTarget.applyPatch({ inputMaterials: value });
+      } else {
+        gridRef.current?.setCellValue(inputPickerTarget.rowId, 'inputMaterials', value);
+      }
+    }
+    setInputPickerTarget(null);
   };
 
   const handleChangesChange = useCallback(
@@ -72,14 +185,22 @@ export function WorkStandardProcessTab({ rows, disabled = false, groupNotice, on
       ) : null}
       <Box
         data-testid="work-standard-process-toolbar"
-        sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 1, px: { xs: 1.5, sm: 2 }, py: 1 }}
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          flexWrap: 'wrap',
+          gap: 1,
+          px: { xs: 1.5, sm: 2 },
+          py: 1,
+        }}
       >
         <Button
           size="small"
           variant="outlined"
           startIcon={<AddIcon fontSize="small" />}
           disabled={disabled}
-          onClick={() => setPickerOpen(true)}
+          onClick={() => setProcessPickerTarget({ mode: 'multiple' })}
         >
           공정 추가
         </Button>
@@ -101,6 +222,7 @@ export function WorkStandardProcessTab({ rows, disabled = false, groupNotice, on
           storageKey="work-standard-process-grid-v1"
           rows={rows}
           columns={columns}
+          virtualizeColumns={false}
           rowKey="rowId"
           createRow={createSelfRow}
           createDuplicate={duplicateProcessRow}
@@ -117,8 +239,25 @@ export function WorkStandardProcessTab({ rows, disabled = false, groupNotice, on
           canExportExcel={false}
         />
       </Box>
-      {pickerOpen ? (
-        <WorkStandardProcessPickerDialog onClose={() => setPickerOpen(false)} onConfirm={addPicked} />
+      {processPickerTarget ? (
+        <WorkStandardProcessPickerDialog
+          selectionMode={processPickerTarget.mode}
+          selectedProcessMapId={
+            processPickerTarget.rowId
+              ? rows.find((row) => row.rowId === processPickerTarget.rowId)?.processMapId
+              : null
+          }
+          onClose={() => setProcessPickerTarget(null)}
+          onConfirm={handleProcessConfirm}
+        />
+      ) : null}
+      {inputPickerTarget !== null ? (
+        <WorkStandardInputMaterialPickerDialog
+          options={inputOrderOptions}
+          value={rows.find((row) => row.rowId === inputPickerTarget.rowId)?.inputMaterials ?? ''}
+          onClose={() => setInputPickerTarget(null)}
+          onConfirm={handleInputConfirm}
+        />
       ) : null}
     </Box>
   );

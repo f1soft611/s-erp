@@ -11,9 +11,12 @@ vi.mock('../src/shared/services/changeHistory.service', () => ({
 
 const mockedGet = vi.mocked(getDocumentChangeHistory);
 
-const row = (patch: Partial<ChangeHistoryRow>): ChangeHistoryRow => ({
+type RowWithLoginId = ChangeHistoryRow & { changedByLoginId: string | null };
+
+const row = (patch: Partial<RowWithLoginId>): RowWithLoginId => ({
   changeHistoryId: 1, moduleCd: 'SALES', docType: 'SALES_ORDER', docTypeNm: '수주', docId: 10, docNo: 'SO-1',
-  actionCd: 'UPDATE', changedBy: 'hong.gd', changedByNm: '홍길동', changedAt: '2026-12-01T10:20:30',
+  actionCd: 'UPDATE', changedBy: '1', changedByNm: '홍길동', changedByLoginId: 'hong.gd',
+  changedAt: '2026-12-01T10:20:30',
   beforeSnapshot: { remark: '이전 비고', status: '수주등록', details: [{ lineNo: 1, orderQty: '2.00' }] },
   afterSnapshot: { remark: '새 비고', status: '수주등록', details: [{ lineNo: 1, orderQty: '3.00' }] },
   ...patch,
@@ -36,7 +39,18 @@ describe('ChangeHistoryPanel', () => {
     expect(screen.getByText('등록')).toBeInTheDocument();
     expect(mockedGet).toHaveBeenCalledWith('SALES_ORDER', 10, 1, 20);
     expect(screen.getAllByText('2026-12-01 10:20:30')).toHaveLength(2);
-    expect(screen.getAllByText('홍길동 (hong.gd)')).toHaveLength(2);
+    expect(screen.getAllByText('홍길동(hong.gd)')).toHaveLength(2);
+  });
+
+  it('변경자 이름과 로그인 ID를 함께 표시한다', async () => {
+    mockedGet.mockResolvedValue({
+      items: [row({ changedBy: '1', changedByNm: '관리자', changedByLoginId: 'admin' })],
+      total: 1,
+    });
+
+    render(<ChangeHistoryPanel docType="WORK_STANDARD" docId={10} />);
+
+    expect(await screen.findByText('관리자(admin)')).toBeInTheDocument();
   });
 
   it('이력을 펼치면 변경 전/후 비교가 보이고 변경 없는 항목은 기본으로 숨겨진다', async () => {

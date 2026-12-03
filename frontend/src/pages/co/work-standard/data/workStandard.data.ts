@@ -14,9 +14,8 @@ import type {
 const toOptions = (values: string[]): F1GridOption[] =>
   values.map((value) => ({ value, label: value }));
 
-/** 변경구분·제품구분은 공통코드 확정 전까지 화면 확인용 옵션을 쓴다. */
+/** 현황 검색 필터용 변경구분 옵션. 기본정보 편집 옵션은 공통코드에서 조회한다. */
 export const CHANGE_TYPE_OPTIONS = toOptions(['신규등록', '품질분석규격변경', '배합변경', '공정변경']);
-export const PRODUCT_CATEGORY_OPTIONS = toOptions(['현장용', '생초콜릿', '초콜릿', '쿠키']);
 export const PROCESS_OPTIONS = toOptions(['용해', '혼합가열', '혼합믹서', '성형']);
 export const BOM_TYPE_OPTIONS = toOptions(['부재료', '포장재', '셋트구성']);
 
@@ -30,16 +29,21 @@ export function createEmptyWorkStandardHeader(): WorkStandardHeader {
     spec: '',
     itemAccount: '',
     productCategory: '',
+    materialTypeCode: '',
     revision: 1,
     changeType: '',
+    changeTypeCode: '',
     managementNo: '',
     applyStartDt: '',
     applyEndDt: OPEN_END_DATE,
     establishedDt: '',
     revisedDt: '',
     productionManager: '',
+    productionManagerId: null,
     researcher: '',
+    researcherId: null,
     salesManager: '',
+    salesManagerId: null,
   };
 }
 
@@ -66,47 +70,48 @@ export function buildMaterialsById(
 }
 
 type FormulaSeed = [
-  processName: string,
+  inputOrder: string,
   materialCode: string,
   materialName: string,
   spec: string,
-  inputQty: number,
-  lotInput: boolean,
-  substitute?: string,
-  remark?: string,
+  contentPercent: number,
+  consumeProcess: string,
+  bomType?: string,
+  materialDissolving?: boolean,
 ];
 
 const DARK_FORMULA: FormulaSeed[] = [
-  ['용해', '000112', '다크 커버처 초콜릿 70%', '5kg', 18, true, '000113 다크 커버처 72%'],
-  ['혼합가열', '000131', '생크림', '1L', 12, true],
-  ['혼합가열', '000135', '물엿', '25kg', 2.4, true],
-  ['혼합가열', '000140', '무염버터', '450g', 1.8, true, '000141 가염버터'],
-  ['혼합믹서', '000152', '바닐라 엑스트랙', '500ml', 0.06, false],
-  ['성형', '000118', '코코아파우더 (코팅용)', '1kg', 1.2, true, '', '컷팅 후 코팅'],
+  ['가', '000112', '다크 커버처 초콜릿 70%', '5kg', 48, '용해', '주원료', true],
+  ['나', '000131', '생크림', '1L', 32, '혼합가열', '주원료', true],
+  ['다', '000135', '물엿', '25kg', 5, '혼합가열', '주원료', true],
+  ['라', '000140', '무염버터', '450g', 5, '혼합가열', '주원료', true],
+  ['마', '000152', '바닐라 엑스트랙', '500ml', 1, '혼합믹서', '부재료', false],
+  ['바', '000118', '코코아파우더 (코팅용)', '1kg', 9, '성형', '부재료', true],
 ];
 
 const MILK_FORMULA: FormulaSeed[] = [
-  ['용해', '000114', '밀크 커버처 초콜릿 38%', '5kg', 16, true],
-  ['혼합가열', '000131', '생크림', '1L', 13, true],
-  ['혼합가열', '000135', '물엿', '25kg', 2, true],
-  ['성형', '000118', '코코아파우더 (코팅용)', '1kg', 1, true],
+  ['가', '000114', '밀크 커버처 초콜릿 38%', '5kg', 45, '용해', '주원료', true],
+  ['나', '000131', '생크림', '1L', 35, '혼합가열', '주원료', true],
+  ['다', '000135', '물엿', '25kg', 5, '혼합가열', '주원료', true],
+  ['라', '000118', '코코아파우더 (코팅용)', '1kg', 15, '성형', '부재료', true],
 ];
 
 function toFormulaRows(workStandardId: number, seeds: FormulaSeed[]): WorkStandardFormulaRow[] {
   return seeds.map(
-    ([processName, materialCode, materialName, spec, inputQty, lotInput, substitute = '', remark = ''], index) => ({
+    ([inputOrder, materialCode, materialName, spec, contentPercent, consumeProcess, bomType = '', materialDissolving = false], index) => ({
       rowId: `formula-${workStandardId}-${index + 1}`,
-      processName,
+      inputOrder,
       materialId: null,
       materialCode,
       materialName,
       spec,
       unit: 'kg',
-      inputQty,
-      ratio: 0,
-      lotInput,
-      substitute,
-      remark,
+      contentPercent,
+      consumeProcess,
+      bomType,
+      materialDissolving,
+      validFrom: '1900-01-01',
+      validTo: OPEN_END_DATE,
     }),
   );
 }

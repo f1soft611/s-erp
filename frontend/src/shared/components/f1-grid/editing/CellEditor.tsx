@@ -11,6 +11,7 @@ import { DateTimeEditor } from './DateTimeEditor';
 import { DecimalEditor } from './DecimalEditor';
 import { TimeEditor } from './TimeEditor';
 import { UserSelectEditor } from './UserSelectEditor';
+import { TextareaEditor } from './TextareaEditor';
 
 type CellEditorProps<T extends object> = {
   column: F1GridColumn<T>;
@@ -140,6 +141,15 @@ export function CellEditor<T extends object>({
         selectOptionIcon={column.selectOptionIcon}
         onChange={onSelectChange}
         onClose={onStopEdit}
+      />
+    );
+  if (column.type === 'textarea')
+    return (
+      <TextareaEditor
+        value={value}
+        label={column.headerName}
+        onChange={onChange}
+        onKeyDown={onKeyDown}
       />
     );
   return (

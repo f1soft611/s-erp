@@ -1,31 +1,16 @@
-import type { F1GridColumn, F1GridOption } from '../../../../shared/components/f1-grid';
+import { createElement } from 'react';
+import { Button } from '@mui/material';
+import type { F1GridColumn } from '../../../../shared/components/f1-grid';
 import {
   decimalColumnOptions,
   getDecimalColumnContract,
 } from '../../../../shared/services/decimalColumnContract';
 import { isProcessRowEditable } from '../services/workStandardRules';
 import type {
+  WorkStandardProcessOption,
   WorkStandardProcessRow,
   WorkStandardProcessSource,
 } from '../types/workStandard.types';
-
-const toOptions = (values: string[]): F1GridOption[] =>
-  values.map((value) => ({ value, label: value }));
-
-/** 공정 마스터 연결 전까지 사용하는 화면 확인용 옵션 */
-export const PROCESS_GROUP_OPTIONS = toOptions(['해동', '배합', '가열', '검수', '성형', '포장']);
-export const PROCESS_NAME_OPTIONS = toOptions([
-  '해동',
-  '투입',
-  '가열',
-  '냉각',
-  '교반',
-  '검수(배합)',
-  '성형',
-  '포장',
-]);
-
-const SOURCE_LABELS: Record<WorkStandardProcessSource, string> = { group: '품군', self: '자체' };
 
 export function createEmptyProcessRow(source: WorkStandardProcessSource = 'self'): WorkStandardProcessRow {
   return {
@@ -67,21 +52,40 @@ export function duplicateProcessRow(row: WorkStandardProcessRow): WorkStandardPr
 
 type ProcessColumnOptions = {
   disabled: boolean;
-  /** 공정관리에서 선택해 추가한 값처럼 기본 옵션에 없는 공정그룹·공정명 */
-  extraGroups?: string[];
-  extraNames?: string[];
+  onChooseProcess: (row: WorkStandardProcessRow) => void;
+  onOpenProcessPicker: (
+    row: WorkStandardProcessRow,
+    applyPatch: (changes: Partial<WorkStandardProcessRow>) => void,
+  ) => void;
+  onChooseInputMaterials: (row: WorkStandardProcessRow) => void;
+  onOpenInputPicker: (
+    row: WorkStandardProcessRow,
+    applyPatch: (changes: Partial<WorkStandardProcessRow>) => void,
+  ) => void;
 };
 
-const mergeOptions = (base: F1GridOption[], extra: string[] = []): F1GridOption[] => {
-  const known = new Set(base.map((option) => String(option.value)));
-  const added = [...new Set(extra)].filter((value) => value && !known.has(value));
-  return added.length === 0 ? base : [...base, ...toOptions(added)];
-};
+function isProcessOption(value: unknown): value is WorkStandardProcessOption {
+  if (typeof value !== 'object' || value === null) return false;
+  return (
+    'processMapId' in value &&
+    typeof value.processMapId === 'number' &&
+    'groupId' in value &&
+    typeof value.groupId === 'number' &&
+    'groupName' in value &&
+    typeof value.groupName === 'string' &&
+    'processId' in value &&
+    typeof value.processId === 'number' &&
+    'processName' in value &&
+    typeof value.processName === 'string'
+  );
+}
 
 export function createProcessColumns({
   disabled,
-  extraGroups,
-  extraNames,
+  onChooseProcess,
+  onOpenProcessPicker,
+  onChooseInputMaterials,
+  onOpenInputPicker,
 }: ProcessColumnOptions): F1GridColumn<WorkStandardProcessRow>[] {
   const contract = getDecimalColumnContract('co.workStandard');
   const editable = (row: WorkStandardProcessRow) => !disabled && isProcessRowEditable(row);
@@ -129,51 +133,100 @@ export function createProcessColumns({
       search: { hidden: true },
     },
     {
-      field: 'source',
-      headerName: '출처',
-      type: 'text',
-      width: 64,
-      align: 'center',
-      pinned: 'left',
-      editable: false,
-      getValue: (row) => SOURCE_LABELS[row.source],
-      getCellStyle: lockedStyle,
-    },
-    {
       field: 'processGroup',
-      headerName: '공정그룹',
-      type: 'select',
-      options: mergeOptions(PROCESS_GROUP_OPTIONS, extraGroups),
+      headerName: '작업장',
+      type: 'text',
       width: 96,
       align: 'center',
       pinned: 'left',
-      editable,
+      editable: false,
       getCellStyle: lockedStyle,
     },
     {
       field: 'processName',
       headerName: '공정명',
-      type: 'select',
-      options: mergeOptions(PROCESS_NAME_OPTIONS, extraNames),
+      type: 'code',
       width: 110,
       align: 'center',
       pinned: 'left',
       editable,
       required: true,
       getCellStyle: lockedStyle,
+      onValueChange: (_row, value) => {
+        if (!isProcessOption(value)) return {};
+        return {
+          processMapId: value.processMapId,
+          processId: value.processId,
+          groupId: value.groupId,
+          groupName: value.groupName,
+          processGroup: value.groupName,
+          processName: value.processName,
+        };
+      },
+      onOpenCodePicker: (row, applyPatch) => {
+        onOpenProcessPicker(row, applyPatch);
+        return undefined;
+      },
+      renderCell: ({ row }) =>
+        editable(row)
+          ? createElement(
+              Button,
+              {
+                size: 'small',
+                onClick: (event) => {
+                  event.stopPropagation();
+                  onChooseProcess(row);
+                },
+                'aria-label': `공정 선택: ${row.processName}`,
+              },
+              row.processName || '선택',
+            )
+          : row.processName,
     },
     {
       field: 'description',
       headerName: '작업설명',
-      type: 'text',
+      type: 'textarea',
       width: 320,
       pinned: 'left',
       editable,
       wrapText: true,
+      multiLineRows: true,
       required: true,
-      getCellStyle: lockedStyle,
+      getCellStyle: (context) => ({
+        ...lockedStyle(context),
+        whiteSpace: 'pre-wrap',
+        overflowWrap: 'anywhere',
+      }),
     },
-    textColumn('inputMaterials', '투입원료', 140),
+    {
+      field: 'inputMaterials',
+      headerName: '투입원료',
+      type: 'code',
+      width: 140,
+      editable,
+      getCellStyle: lockedStyle,
+      onValueChange: (_row, value) => ({ inputMaterials: String(value ?? '') }),
+      onOpenCodePicker: (row, applyPatch) => {
+        onOpenInputPicker(row, applyPatch);
+        return undefined;
+      },
+      renderCell: ({ row }) =>
+        editable(row)
+          ? createElement(
+              Button,
+              {
+                size: 'small',
+                onClick: (event) => {
+                  event.stopPropagation();
+                  onChooseInputMaterials(row);
+                },
+                'aria-label': `투입원료 선택: ${row.inputMaterials}`,
+              },
+              row.inputMaterials || '선택',
+            )
+          : row.inputMaterials,
+    },
     { field: 'important', headerName: '중요', type: 'checkbox', width: 56, align: 'center', editable, getCellStyle: lockedStyle },
     textColumn('place', '장소', 96),
     textColumn('equipment', '설비', 110),

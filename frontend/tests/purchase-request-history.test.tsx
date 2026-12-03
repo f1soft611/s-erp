@@ -56,6 +56,7 @@ describe('purchase request change history', () => {
         resultList: [{
           changeHistoryId: 7, moduleCd: 'MATERIALS', docType: 'PURCHASE_REQUEST', docTypeNm: '구매요청', docId: 300,
           docNo: 'MR-20261112-0001', actionCd: 'UPDATE', changedBy: 'user02', changedByNm: '김변경',
+          changedByLoginId: 'user02',
           changedAt: '2026-11-12T09:00:00', beforeSnapshot: { remark: '긴급' }, afterSnapshot: { remark: '일반' },
         }],
         resultCnt: 1,
@@ -68,7 +69,7 @@ describe('purchase request change history', () => {
 
     const dialog = await screen.findByRole('dialog', { name: '변경 이력' });
     expect(within(dialog).getByText('구매요청번호: MR-20261112-0001')).toBeInTheDocument();
-    expect(await within(dialog).findByText('김변경 (user02)')).toBeInTheDocument();
+    expect(await within(dialog).findByText('김변경(user02)')).toBeInTheDocument();
     expect(apiGetMock).toHaveBeenCalledWith(historyPath);
 
     fireEvent.keyDown(dialog, { key: 'Escape' });

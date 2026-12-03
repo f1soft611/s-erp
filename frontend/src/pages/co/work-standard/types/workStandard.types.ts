@@ -5,6 +5,10 @@ export type WorkStandardItemAccount = '제품' | '반제품' | '원료';
 export type WorkStandardItemKind = 'group' | 'child' | 'single';
 export type WorkStandardProcessSource = 'group' | 'self';
 export type WorkStandardEditorMode = 'create' | 'view' | 'edit';
+/** Backend LocalDate fields are serialized as YYYY-MM-DD. */
+export type WorkStandardLocalDate = string;
+/** Backend LocalDateTime fields are serialized as ISO local timestamps. */
+export type WorkStandardTimestamp = string;
 
 /** 작업표준서 대상 품목 정보. parent_at 컬럼 반영 전까지 mock 어댑터가 제공한다. */
 export type WorkStandardMaterialInfo = {
@@ -21,7 +25,13 @@ export type WorkStandardMaterialInfo = {
 
 export type WorkStandardProcessRow = {
   rowId: string;
+  processDetailId?: number;
   source: WorkStandardProcessSource;
+  /** Persisted workstation-process mapping identifier; display labels are not keys. */
+  processMapId?: number | null;
+  processId?: number | null;
+  groupId?: number | null;
+  groupName?: string;
   processGroup: string;
   processName: string;
   inputMaterials: string;
@@ -53,21 +63,24 @@ export type WorkStandardProcessRow = {
 
 export type WorkStandardFormulaRow = {
   rowId: string;
-  processName: string;
+  formulaDetailId?: number;
+  inputOrder: string;
   materialId: number | null;
   materialCode: string;
   materialName: string;
   spec: string;
   unit: string;
-  inputQty: number;
-  ratio: number;
-  lotInput: boolean;
-  substitute: string;
-  remark: string;
+  contentPercent: number;
+  consumeProcess: string;
+  bomType: string;
+  materialDissolving: boolean;
+  validFrom: string;
+  validTo: string;
 };
 
 export type WorkStandardSubMaterialRow = {
   rowId: string;
+  subMaterialDetailId?: number;
   materialId: number | null;
   materialCode: string;
   materialName: string;
@@ -81,6 +94,7 @@ export type WorkStandardSubMaterialRow = {
 
 export type WorkStandardSetProductRow = {
   rowId: string;
+  setProductDetailId?: number;
   materialId: number | null;
   materialCode: string;
   materialName: string;
@@ -95,10 +109,12 @@ export type WorkStandardHeader = {
   materialName: string;
   spec: string;
   itemAccount: WorkStandardItemAccount | '';
-  /** 제품구분 */
+  /** 품목유형 표시명 */
   productCategory: string;
+  materialTypeCode?: string;
   revision: number;
   changeType: string;
+  changeTypeCode?: string;
   managementNo: string;
   applyStartDt: string;
   applyEndDt: string;
@@ -107,6 +123,9 @@ export type WorkStandardHeader = {
   productionManager: string;
   researcher: string;
   salesManager: string;
+  productionManagerId?: number | null;
+  researcherId?: number | null;
+  salesManagerId?: number | null;
 };
 
 export type WorkStandardItem = WorkStandardHeader & {
@@ -141,12 +160,214 @@ export type WorkStandardGroupSource = {
 export type WorkStandardSavePayload = {
   mode: 'create' | 'edit';
   workStandardId: number | null;
+  /** Required for update; copied from the server aggregate loaded by the editor. */
+  expectedUpdatedAt?: WorkStandardTimestamp;
   header: WorkStandardHeader;
   /** 자체 공정만 담는다. */
   processRows: WorkStandardProcessRow[];
   formulaRows: WorkStandardFormulaRow[];
   subMaterialRows: WorkStandardSubMaterialRow[];
   setProductRows: WorkStandardSetProductRow[];
+};
+
+export type WorkStandardProcessSaveRow = Pick<
+  WorkStandardProcessRow,
+  | 'processDetailId'
+  | 'inputMaterials'
+  | 'description'
+  | 'important'
+  | 'place'
+  | 'equipment'
+  | 'container'
+  | 'method'
+  | 'tempFrom'
+  | 'tempTo'
+  | 'tempTol'
+  | 'durationFrom'
+  | 'durationTo'
+  | 'durationTol'
+  | 'rpmFrom'
+  | 'rpmTo'
+  | 'rpmTol'
+  | 'filterTool'
+  | 'filterValue'
+  | 'filterUnit'
+  | 'itemName'
+  | 'box'
+  | 'qty'
+  | 'area'
+  | 'workMinutes'
+  | 'remark'
+> & { processMapId: number };
+
+export type WorkStandardFormulaSaveRow = Pick<
+  WorkStandardFormulaRow,
+  | 'formulaDetailId'
+  | 'inputOrder'
+  | 'contentPercent'
+  | 'consumeProcess'
+  | 'bomType'
+  | 'materialDissolving'
+> & {
+  materialId: number;
+  validFrom: WorkStandardLocalDate | null;
+  validTo: WorkStandardLocalDate | null;
+};
+
+export type WorkStandardSubMaterialSaveRow = Pick<
+  WorkStandardSubMaterialRow,
+  'subMaterialDetailId' | 'requiredQty' | 'consumeProcess' | 'bomType'
+> & {
+  materialId: number;
+  validFrom: WorkStandardLocalDate | null;
+  validTo: WorkStandardLocalDate | null;
+};
+
+export type WorkStandardSetProductSaveRow = Pick<WorkStandardSetProductRow, 'setProductDetailId' | 'qty' | 'remark'> & {
+  materialId: number;
+};
+
+type WorkStandardSaveRequestBase = {
+  materialId: number;
+  materialTypeCode?: string;
+  changeType: string;
+  applyStartDt: WorkStandardLocalDate;
+  applyEndDt: WorkStandardLocalDate | null;
+  establishedDt: WorkStandardLocalDate | null;
+  revisedDt: WorkStandardLocalDate | null;
+  productionManagerId: number | null;
+  researcherId: number | null;
+  salesManagerId: number | null;
+  processRows: WorkStandardProcessSaveRow[];
+  formulaRows: WorkStandardFormulaSaveRow[];
+  subMaterialRows: WorkStandardSubMaterialSaveRow[];
+  setProductRows: WorkStandardSetProductSaveRow[];
+};
+
+export type WorkStandardCreateRequest = Omit<
+  WorkStandardSaveRequestBase,
+  'processRows' | 'formulaRows' | 'subMaterialRows' | 'setProductRows'
+> & {
+  processRows: Omit<WorkStandardProcessSaveRow, 'processDetailId'>[];
+  formulaRows: Omit<WorkStandardFormulaSaveRow, 'formulaDetailId'>[];
+  subMaterialRows: Omit<WorkStandardSubMaterialSaveRow, 'subMaterialDetailId'>[];
+  setProductRows: Omit<WorkStandardSetProductSaveRow, 'setProductDetailId'>[];
+  expectedUpdatedAt?: never;
+};
+
+export type WorkStandardUpdateRequest = WorkStandardSaveRequestBase & {
+  expectedUpdatedAt: WorkStandardTimestamp;
+};
+
+/** One aggregate POST or PUT body. No UI row keys or display-only master labels are sent. */
+export type WorkStandardSaveRequest = WorkStandardCreateRequest | WorkStandardUpdateRequest;
+
+export type WorkStandardHeaderRecord = {
+  workStandardId: number;
+  materialId: number;
+  revision: number;
+  itemKind: WorkStandardItemKind;
+  groupMaterialId: number | null;
+  groupRevision: number | null;
+  materialTypeCode: string | null;
+  changeTypeCode: string;
+  managementNo: string;
+  applyStartDt: WorkStandardLocalDate;
+  applyEndDt: WorkStandardLocalDate | null;
+  establishedDt: WorkStandardLocalDate | null;
+  revisedDt: WorkStandardLocalDate | null;
+  productionManagerId: number | null;
+  researcherId: number | null;
+  salesManagerId: number | null;
+  expectedUpdatedAt?: WorkStandardTimestamp | null;
+  createdAt: WorkStandardTimestamp | null;
+  createdBy: number | null;
+  updatedAt: WorkStandardTimestamp | null;
+  updatedBy: number | null;
+  materialCode: string;
+  materialName: string;
+  materialSpec: string | null;
+  unit: string | null;
+  materialTypeName: string | null;
+  changeTypeName: string | null;
+  groupMaterialCode: string | null;
+  groupMaterialName: string | null;
+  productionManagerName: string | null;
+  researcherName: string | null;
+  salesManagerName: string | null;
+};
+
+export type WorkStandardProcessRecord = Omit<WorkStandardProcessSaveRow, 'processMapId'> & {
+  processDetailId: number;
+  processMapId: number;
+  processId: number;
+  processName: string;
+  groupId: number;
+  groupName: string;
+};
+
+export type WorkStandardFormulaRecord = Omit<WorkStandardFormulaSaveRow, 'materialId'> & {
+  formulaDetailId: number;
+  materialId: number;
+  materialCode: string;
+  materialName: string;
+  materialSpec: string | null;
+  unit: string | null;
+};
+
+export type WorkStandardSubMaterialRecord = Omit<WorkStandardSubMaterialSaveRow, 'materialId'> & {
+  subMaterialDetailId: number;
+  materialId: number;
+  materialCode: string;
+  materialName: string;
+  unit: string | null;
+};
+
+export type WorkStandardSetProductRecord = Omit<WorkStandardSetProductSaveRow, 'materialId'> & {
+  setProductDetailId: number;
+  materialId: number;
+  materialCode: string;
+  materialName: string;
+  unit: string | null;
+};
+
+export type WorkStandardProcessOption = {
+  processMapId: number;
+  groupId: number;
+  groupName: string;
+  processId: number;
+  processName: string;
+  description: string | null;
+  productionOutsource: boolean;
+  purchaseOutsource: boolean;
+  inspection: boolean;
+  packing: boolean;
+  stockManagement: boolean;
+  previousStockOut: boolean;
+  finalProcess: boolean;
+  plannedEquipment: boolean;
+  actualEquipmentRequired: boolean;
+  inactive: boolean;
+};
+
+export type WorkStandardGroupSourceRecord = {
+  workStandardId: number;
+  materialId: number;
+  materialName: string;
+  revision: number;
+  latestRevision: number;
+  processRows: WorkStandardProcessRecord[];
+  formulaRows: WorkStandardFormulaRecord[];
+};
+
+/** Backend aggregate response. Header is nested; detail arrays and optional group source are siblings. */
+export type WorkStandardRecord = {
+  header: WorkStandardHeaderRecord;
+  processRows: WorkStandardProcessRecord[];
+  formulaRows: WorkStandardFormulaRecord[];
+  subMaterialRows: WorkStandardSubMaterialRecord[];
+  setProductRows: WorkStandardSetProductRecord[];
+  groupSource: WorkStandardGroupSourceRecord | null;
 };
 
 export type WorkStandardStatusRow = {

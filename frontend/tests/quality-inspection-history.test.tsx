@@ -51,6 +51,7 @@ describe('quality inspection change history', () => {
         resultList: [{
           changeHistoryId: 8, moduleCd: 'QUALITY', docType: 'QUALITY_INSPECTION', docTypeNm: '수입검사', docId: 950,
           docNo: 'QI-20261117-0001', actionCd: 'CREATE', changedBy: 'user03', changedByNm: '이등록',
+          changedByLoginId: 'user03',
           changedAt: '2026-11-17T09:30:00', beforeSnapshot: null, afterSnapshot: { inspectionNo: 'QI-20261117-0001' },
         }],
         resultCnt: 1,
@@ -63,7 +64,7 @@ describe('quality inspection change history', () => {
 
     const dialog = await screen.findByRole('dialog', { name: '변경 이력' });
     expect(within(dialog).getByText('검사번호: QI-20261117-0001')).toBeInTheDocument();
-    expect(await within(dialog).findByText('이등록 (user03)')).toBeInTheDocument();
+    expect(await within(dialog).findByText('이등록(user03)')).toBeInTheDocument();
     expect(apiGetMock).toHaveBeenCalledWith(historyPath);
 
     fireEvent.keyDown(dialog, { key: 'Escape' });

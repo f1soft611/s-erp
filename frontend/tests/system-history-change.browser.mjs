@@ -4,7 +4,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 
 // 4173 개발 서버를 재사용하고(종료하지 않음) /api/v1 요청만 모킹해 업무 변경 이력 화면을 확인한다.
-const output = path.resolve(import.meta.dirname, '../../docs/result/20261201/system-history-change/screenshots');
+const output = path.resolve(import.meta.dirname, '../../docs/result/20261203/history-actor-login-id/screenshots');
 const base = 'http://127.0.0.1:4173';
 const full = { read: true, create: true, update: true, delete: true, excel: true };
 
@@ -28,13 +28,13 @@ const snapshot = (remark, qty) => ({
 });
 const history = [
   { changeHistoryId: 3, moduleCd: 'SALES', docType: 'SALES_ORDER', docTypeNm: '수주', docId: 300, docNo: 'SO-20261201-0001',
-    actionCd: 'UPDATE', changedBy: 'kim.cs', changedByNm: '김변경', changedAt: '2026-12-01T10:20:30',
+    actionCd: 'UPDATE', changedBy: '51', changedByNm: '김변경', changedByLoginId: 'kim.cs', changedAt: '2026-12-01T10:20:30',
     beforeSnapshot: snapshot('긴급', '2.00'), afterSnapshot: snapshot('일반', '3.00') },
   { changeHistoryId: 2, moduleCd: 'SALES', docType: 'SALES_ORDER', docId: 301, docNo: 'SO-20261201-0002', docTypeNm: '수주',
-    actionCd: 'DELETE', changedBy: 'hong.gd', changedByNm: '홍길동', changedAt: '2026-12-01T09:40:00',
+    actionCd: 'DELETE', changedBy: '41', changedByNm: '홍길동', changedByLoginId: 'hong.gd', changedAt: '2026-12-01T09:40:00',
     beforeSnapshot: snapshot('삭제됨', '1.00'), afterSnapshot: null },
   { changeHistoryId: 1, moduleCd: 'SALES', docType: 'SALES_ORDER', docId: 300, docNo: 'SO-20261201-0001', docTypeNm: '수주',
-    actionCd: 'CREATE', changedBy: 'hong.gd', changedByNm: '홍길동', changedAt: '2026-12-01T09:00:00',
+    actionCd: 'CREATE', changedBy: '41', changedByNm: '홍길동', changedByLoginId: 'hong.gd', changedAt: '2026-12-01T09:00:00',
     beforeSnapshot: null, afterSnapshot: snapshot('긴급', '2.00') },
 ];
 const order = {
@@ -108,6 +108,7 @@ try {
   await dismissNotice(page);
   await page.getByRole('tab', { name: '업무 변경 이력' }).click();
   await page.getByRole('button', { name: 'SO-20261201-0001 변경 내용 비교' }).first().waitFor({ timeout: 15000 });
+  await page.getByText('김변경(kim.cs)').waitFor();
   for (const width of [375, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.waitForTimeout(200);
@@ -137,7 +138,7 @@ try {
   await panel.getByRole('button', { name: '수주 더보기' }).click();
   await page.getByRole('menuitem', { name: '이력보기' }).click();
   const dialog = page.getByRole('dialog', { name: '변경 이력' });
-  await dialog.getByText('김변경 (kim.cs)').waitFor();
+  await dialog.getByText('김변경(kim.cs)').waitFor();
   await dialog.getByRole('button', { name: /변경 이력/ }).first().click();
   await dialog.getByRole('table', { name: '변경 내용 비교' }).waitFor();
   for (const width of [375, 768, 1280]) {

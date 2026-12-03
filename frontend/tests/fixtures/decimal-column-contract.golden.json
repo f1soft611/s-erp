@@ -59,8 +59,7 @@
     "sortOrder": { "type": "number" }
   },
   "co.workStandard": {
-    "inputQty": { "type": "decimal" },
-    "ratio": { "type": "decimal" },
+    "contentPercent": { "type": "decimal" },
     "tempFrom": { "type": "decimal" },
     "tempTo": { "type": "decimal" },
     "tempTol": { "type": "decimal" },
