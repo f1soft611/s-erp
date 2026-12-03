@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 
 // 서버 대신 메모리 저장소로 서비스를 대체한다. 방 권한(myLevel)은 서버처럼 구성원 그룹에서 계산한다.
 const fake = vi.hoisted(() => ({ me: 'u1', store: null as any, listError: null as unknown }));
@@ -193,9 +194,16 @@ const fullPermissions: MenuPermission = { read: true, create: true, update: true
 
 let currentPermissions: MenuPermission = fullPermissions;
 
-const renderWorkspace = (permissions: MenuPermission = fullPermissions, user = fake.me) => {
+const renderWorkspace = (
+  permissions: MenuPermission = fullPermissions,
+  user = fake.me,
+  entry: string | { pathname: string; state: unknown } = '/',
+) => {
   fake.me = user;
   currentPermissions = permissions;
+  const wrapper = ({ children }: { children: React.ReactNode }) => (
+    <MemoryRouter initialEntries={[entry]}>{children}</MemoryRouter>
+  );
   return render(
     <DashboardContent
       selectedModule={moduleItem}
@@ -206,6 +214,7 @@ const renderWorkspace = (permissions: MenuPermission = fullPermissions, user = f
       selectedMenuPermissions={permissions}
       isTenantAdmin
     />,
+    { wrapper },
   );
 };
 
@@ -606,6 +615,16 @@ describe('Workspace page', () => {
     } finally {
       window.history.replaceState({}, '', '/');
     }
+  });
+
+  it('opens the commented post from router state without an id in the address', async () => {
+    renderWorkspace(fullPermissions, 'u2', {
+      pathname: '/groupware/community/workspace',
+      state: { workspaceTarget: { roomId: '1', commentId: '9001' } },
+    });
+    const panel = await screen.findByRole('region', { name: '글 상세' });
+    expect(within(panel).getByText('견적 문의 - A사')).toBeTruthy();
+    expect(window.location.search).toBe('');
   });
 
   it('tells the user and keeps the room open when the notified comment cannot be opened', async () => {

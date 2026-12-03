@@ -27,7 +27,7 @@ import type {
   NotificationEventType,
   NotificationItem,
 } from '../../../shared/types/notification.types';
-import { resolveNotificationPath as notificationPath } from '../../../shared/utils/notificationPath';
+import { resolveNotificationTarget } from '../../../shared/utils/notificationPath';
 import {
   InboxEmptyState,
   InboxFilterToggle,
@@ -118,8 +118,8 @@ export function NotificationInboxPage() {
     markNotificationRead(notificationId)
       .then((item) => {
         if (!active) return;
-        const path = notificationPath(item);
-        if (path) navigate(path, { replace: true });
+        const target = resolveNotificationTarget(item);
+        if (target) navigate(target.pathname, { replace: true, state: target.state });
         else consumePushQuery();
       })
       .catch(() => {
@@ -220,12 +220,12 @@ export function NotificationInboxPage() {
         showError('알림을 읽음 처리하지 못했습니다.');
       }
     }
-    const path = notificationPath(item);
-    if (path === null) {
+    const target = resolveNotificationTarget(item);
+    if (target === null) {
       showError('알림 원본 정보를 확인할 수 없습니다.');
       return;
     }
-    navigate(path);
+    navigate(target.pathname, { state: target.state });
   };
 
   const hideItem = async (item: NotificationItem) => {

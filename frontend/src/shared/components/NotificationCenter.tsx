@@ -26,7 +26,7 @@ import {
   markNotificationRead,
 } from '../services/notificationService';
 import type { NotificationItem } from '../types/notification.types';
-import { resolveNotificationPath as notificationPath } from '../utils/notificationPath';
+import { resolveNotificationTarget } from '../utils/notificationPath';
 
 export function NotificationCenter() {
   const theme = useTheme();
@@ -112,12 +112,12 @@ export function NotificationCenter() {
         showError('알림을 읽음 처리하지 못했습니다.');
       }
     }
-    const path = notificationPath(item);
-    if (path === null) {
+    const target = resolveNotificationTarget(item);
+    if (target === null) {
       showError('알림 원본 정보를 확인할 수 없습니다.');
       return;
     }
-    navigate(path);
+    navigate(target.pathname, { state: target.state });
   };
 
   const handleMore = () => {

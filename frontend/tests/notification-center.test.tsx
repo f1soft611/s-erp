@@ -14,7 +14,7 @@ import { NotificationCenter } from '../src/shared/components/NotificationCenter'
 
 function CurrentPath() {
   const location = useLocation();
-  return <output data-testid="current-path">{location.pathname}{location.search}</output>;
+  return <output data-testid="current-path">{location.pathname}{location.search}|{JSON.stringify(location.state)}</output>;
 }
 
 describe('NotificationCenter', () => {
@@ -57,7 +57,7 @@ describe('NotificationCenter', () => {
     await waitFor(() => {
       expect(mocks.markNotificationRead).toHaveBeenCalledWith(7);
       expect(screen.getByTestId('current-path')).toHaveTextContent(
-        '/groupware/doc/write?approvalId=29',
+        '/groupware/doc/write|{"shortLinkDetail":{"paramName":"approvalId","contentId":29}}',
       );
     });
   });
@@ -76,7 +76,7 @@ describe('NotificationCenter', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('current-path')).toHaveTextContent(
-        '/groupware/doc/write?approvalId=29',
+        '/groupware/doc/write|{"shortLinkDetail":{"paramName":"approvalId","contentId":29}}',
       );
     });
 

@@ -14,7 +14,7 @@ import {
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { CommonDialog } from '../../../shared/components/CommonDialog';
 import { fetchDraftFormUsers } from '../../co/workflow/form/services/draftFormManagement.service';
 import { useNotification } from '../../../shared/context/notification';
@@ -58,7 +58,15 @@ function mergeLatestDay(current: DirectMessage[], page: MessageDayPage): DirectM
 export function MessageInboxPage() {
   const { showError } = useNotification();
   const [searchParams] = useSearchParams();
-  const messageSourceId = searchParams.get('messageId');
+  const location = useLocation();
+  const navigate = useNavigate();
+  // 알림 클릭은 주소에 ID를 두지 않고 라우터 state로 넘긴다. 기존 `?messageId=` 주소도 계속 지원한다.
+  const stateMessageId = location.state?.messageTarget?.messageId;
+  const messageSourceId = stateMessageId !== undefined && stateMessageId !== null
+    ? String(stateMessageId)
+    : searchParams.get('messageId');
+  const locationRef = useRef(location);
+  locationRef.current = location;
   const [threads, setThreads] = useState<MessageThread[]>([]);
   const [selectedThreadId, setSelectedThreadId] = useState<number | null>(null);
   const [messages, setMessages] = useState<DirectMessage[]>([]);
@@ -284,13 +292,18 @@ export function MessageInboxPage() {
     let active = true;
     void resolveMessageThread(messageId)
       .then((threadId) => {
-        if (active) void openThread(threadId);
+        if (!active) return;
+        void openThread(threadId);
+        if (locationRef.current.state?.messageTarget) {
+          const { pathname, search, hash } = locationRef.current;
+          navigate({ pathname, search, hash }, { replace: true, state: null });
+        }
       })
       .catch(() => {
         if (active) showError('쪽지를 찾을 수 없거나 접근 권한이 없습니다.');
       });
     return () => { active = false; };
-  }, [loadingThreads, messageSourceId, openThread, showError]);
+  }, [loadingThreads, messageSourceId, navigate, openThread, showError]);
 
   const openCompose = async () => {
     setComposeError('');

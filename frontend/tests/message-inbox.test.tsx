@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   replyToThread: vi.fn(),
   deleteThread: vi.fn(),
   fetchDraftFormUsers: vi.fn(),
+  resolveMessageThread: vi.fn(),
 }));
 
 vi.mock('../src/pages/groupware/messages/services/messageService', () => mocks);
@@ -97,6 +98,24 @@ describe('MessageInboxPage', () => {
     }]));
     mocks.markThreadRead.mockResolvedValue(undefined);
     mocks.fetchDraftFormUsers.mockResolvedValue([]);
+  });
+
+  it('opens the notified conversation from router state and clears the state', async () => {
+    mocks.resolveMessageThread.mockResolvedValue(31);
+    function Probe() {
+      const location = useLocation();
+      return <output data-testid="probe">{location.pathname}{location.search}|{JSON.stringify(location.state)}</output>;
+    }
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/groupware/messages', state: { messageTarget: { messageId: 81 } } }]}>
+        <MessageInboxPage />
+        <Probe />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(mocks.resolveMessageThread).toHaveBeenCalledWith(81));
+    await waitFor(() => expect(mocks.markThreadRead).toHaveBeenCalledWith(31));
+    await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('/groupware/messages|null'));
   });
 
   it('marks a selected conversation read and renders message content as text', async () => {
