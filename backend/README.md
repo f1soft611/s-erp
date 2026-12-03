@@ -49,3 +49,10 @@ cp src/main/resources/application-dev.properties src/main/resources/application-
 ```
 
 실제 운영 값은 `JWT_SECRET`, `POSTGRES_PASSWORD`, `MAIL_*`, `MINIO_*` 등 환경변수로 주입하는 것을 권장합니다.
+
+외부 문서 공유 주소는 백엔드 실행 환경에서 `COMMON_SHARE_PUBLIC_BASE_URL`로 지정합니다.
+예시: `COMMON_SHARE_PUBLIC_BASE_URL=https://s-erp.vercel.app`
+
+실제 배포 주소로 변경하고 백엔드를 재시작하세요. `application-prod.properties`의
+`common.share.public-base-url=${COMMON_SHARE_PUBLIC_BASE_URL:}`는 환경변수가 없으면 빈 값이며,
+외부 공유 생성과 메일 발송에 사용할 주소가 자동으로 설정되지는 않습니다.
