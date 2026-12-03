@@ -64,22 +64,22 @@ describe('NotificationInboxPage', () => {
   });
 
   it.each([
-    ['DIRECT_MESSAGE_RECEIVED', 'DIRECT_MESSAGE', null, '/groupware/messages?messageId=82'],
-    ['APPROVAL_COMMENT_MENTION', 'APPROVAL_COMMENT', 29, '/groupware/doc/write?approvalId=29'],
-    ['APPROVAL_WORKFLOW', 'APPROVAL_STATUS_EVENT', 42, '/groupware/doc/write?approvalId=42'],
-    ['WORKSPACE_COMMENT_MENTION', 'WORKSPACE_COMMENT', 3, '/groupware/community/workspace?roomId=3&commentId=82'],
-  ])('opens the authorized %s detail after a push click', async (eventType, sourceType, targetId, path) => {
+    ['DIRECT_MESSAGE_RECEIVED', 'DIRECT_MESSAGE', null, '/groupware/messages', '{"messageTarget":{"messageId":82}}'],
+    ['APPROVAL_COMMENT_MENTION', 'APPROVAL_COMMENT', 29, '/groupware/doc/write', '{"shortLinkDetail":{"paramName":"approvalId","contentId":29}}'],
+    ['APPROVAL_WORKFLOW', 'APPROVAL_STATUS_EVENT', 42, '/groupware/doc/write', '{"shortLinkDetail":{"paramName":"approvalId","contentId":42}}'],
+    ['WORKSPACE_COMMENT_MENTION', 'WORKSPACE_COMMENT', 3, '/groupware/community/workspace', '{"workspaceTarget":{"roomId":"3","commentId":"82"}}'],
+  ])('opens the authorized %s detail after a push click without an id in the address', async (eventType, sourceType, targetId, path, state) => {
     mocks.markNotificationRead.mockResolvedValue({
       notificationId: 14, eventType, sourceType, sourceId: 82, targetId,
     });
     function Destination() {
       const location = useLocation();
-      return <div>destination:{location.pathname}{location.search}</div>;
+      return <div>destination:{location.pathname}{location.search}|{JSON.stringify(location.state)}</div>;
     }
     render(<MemoryRouter initialEntries={['/groupware/notifications?pushNotificationId=14']}>
       <NotificationInboxPage /><Destination />
     </MemoryRouter>);
-    expect(await screen.findByText(`destination:${path}`)).toBeVisible();
+    expect(await screen.findByText(`destination:${path}|${state}`)).toBeVisible();
     expect(mocks.markNotificationRead).toHaveBeenCalledWith(14);
   });
 

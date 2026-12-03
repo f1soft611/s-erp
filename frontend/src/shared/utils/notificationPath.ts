@@ -41,3 +41,34 @@ export function resolveNotificationPath(item: NotificationItem): string | null {
   }
   return `${MESSAGE_INBOX_PATH}?messageId=${item.sourceId}`;
 }
+
+export type NotificationTarget = { pathname: string; state: Record<string, unknown> };
+
+const isPositiveId = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+
+/**
+ * 알림 클릭 이동 목적지. 주소창에는 경로만 두고 대상 ID는 라우터 state로 전달한다(주소 노출 축소용이며 보안 기능이 아니다).
+ * 값 판정은 resolveNotificationPath와 같다.
+ */
+export function resolveNotificationTarget(item: NotificationItem): NotificationTarget | null {
+  if (item.sourceType === 'APPROVAL_COMMENT' || item.sourceType === 'APPROVAL_STATUS_EVENT') {
+    return isPositiveId(item.targetId)
+      ? { pathname: DOCUMENT_WRITE_PATH, state: { shortLinkDetail: { paramName: 'approvalId', contentId: item.targetId } } }
+      : null;
+  }
+  if (item.sourceType === 'WORKSPACE_COMMENT') {
+    if (!isPositiveId(item.targetId)) return null;
+    const workspaceTarget: { roomId: string; commentId?: string } = { roomId: String(item.targetId) };
+    if (isPositiveId(item.sourceId)) workspaceTarget.commentId = String(item.sourceId);
+    return { pathname: WORKSPACE_PATH, state: { workspaceTarget } };
+  }
+  if (item.sourceType === 'SALES_COMMENT') {
+    const target = typeof item.targetType === 'string'
+      && Object.prototype.hasOwnProperty.call(SALES_COMMENT_TARGETS, item.targetType)
+      ? SALES_COMMENT_TARGETS[item.targetType] : null;
+    if (!target || !isPositiveId(item.targetId)) return null;
+    return { pathname: target.path, state: { shortLinkDetail: { paramName: target.param, contentId: item.targetId } } };
+  }
+  return { pathname: MESSAGE_INBOX_PATH, state: { messageTarget: { messageId: item.sourceId } } };
+}

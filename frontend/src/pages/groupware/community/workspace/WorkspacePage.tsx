@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import { Alert, Box, Button, Card, CardContent, Container, Stack, Typography, useMediaQuery } from '@mui/material';
@@ -44,7 +45,11 @@ type WorkspacePageProps = {
   selectedMenuPermissions?: MenuPermission;
 };
 
-const readRequestedRoomId = (): string | null => {
+// 알림 클릭은 주소에 ID를 두지 않고 라우터 state(`workspaceTarget`)로 넘긴다. 기존 `?roomId=`·`?commentId=` 주소도 계속 지원한다.
+type WorkspaceTargetState = { roomId?: unknown; commentId?: unknown } | undefined;
+
+const readRequestedRoomId = (target: WorkspaceTargetState): string | null => {
+  if (typeof target?.roomId === 'string' && target.roomId) return target.roomId;
   try {
     return new URLSearchParams(window.location.search).get('roomId');
   } catch {
@@ -52,10 +57,11 @@ const readRequestedRoomId = (): string | null => {
   }
 };
 
-// 알림에서 넘어오면 `?commentId=`로 그 댓글이 달린 글 상세까지 연다.
-const readRequestedCommentId = (): string | null => {
+// 알림에서 넘어오면 댓글 ID로 그 댓글이 달린 글 상세까지 연다.
+const readRequestedCommentId = (target: WorkspaceTargetState): string | null => {
   try {
-    const value = new URLSearchParams(window.location.search).get('commentId');
+    const value = typeof target?.commentId === 'string' ? target.commentId
+      : new URLSearchParams(window.location.search).get('commentId');
     return value && /^[1-9][0-9]*$/.test(value) ? value : null;
   } catch {
     return null;
@@ -75,8 +81,9 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
   const userId = useMemo(() => getWorkspaceUserId(), []);
   const [defaultMember, setDefaultMember] = useState<WorkspaceMember | null>(null);
   // 알림에서 넘어오면 `?roomId=`로 해당 방을 먼저 선택한다(없으면 첫 방).
-  const requestedRoomId = readRequestedRoomId();
-  const requestedCommentId = readRequestedCommentId();
+  const workspaceTarget = useLocation().state?.workspaceTarget as WorkspaceTargetState;
+  const requestedRoomId = readRequestedRoomId(workspaceTarget);
+  const requestedCommentId = readRequestedCommentId(workspaceTarget);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(requestedRoomId);
   // 협업공간이 이미 열려 있을 때 같은 화면으로 다시 알림 이동하면 `?roomId=`만 바뀐다. 값이 바뀐 시점에 그 방을 선택한다.
   const lastRequestedRoomIdRef = useRef(requestedRoomId);

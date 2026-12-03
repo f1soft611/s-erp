@@ -31,7 +31,7 @@ import { NotificationInboxPage } from '../src/pages/groupware/notifications/Noti
 
 function CurrentLocation() {
   const location = useLocation();
-  return <output aria-label="Current location">{`${location.pathname}${location.search}`}</output>;
+  return <output aria-label="Current location">{`${location.pathname}${location.search}|${JSON.stringify(location.state)}`}</output>;
 }
 
 describe('ProfileSettingsPage web push settings', () => {
@@ -165,7 +165,7 @@ describe('ProfileSettingsPage web push settings', () => {
     );
     await waitFor(() => {
       expect(screen.getByLabelText('Current location')).toHaveTextContent(
-        '/groupware/messages?messageId=82',
+        '/groupware/messages|{"messageTarget":{"messageId":82}}',
       );
     });
     expect(notificationMocks.markNotificationRead).toHaveBeenCalledTimes(1);

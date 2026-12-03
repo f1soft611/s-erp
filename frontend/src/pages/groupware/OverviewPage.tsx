@@ -156,7 +156,7 @@ export function OverviewPage({ selectedModule, currentMenuName }: OverviewPagePr
                         <Stack spacing={1}>
                           {overview.notices.map((item) => (
                             <OverviewListRow key={item.postId} notice pinned={item.isPinned === 'Y'}
-                              onClick={() => navigate(`/groupware/community/notice?dashboardPostId=${item.postId}`)}>
+                              onClick={() => navigate('/groupware/community/notice', { state: { shortLinkDetail: { contentType: 'NOTICE', contentId: item.postId, paramName: 'dashboardPostId' } } })}>
                               <Box sx={{ flex: 1, minWidth: 0 }}>
                                 {item.isPinned === 'Y' && <Chip size="small" icon={<PushPinOutlined />} label="고정 공지" sx={(theme) => ({
                                   height: 22, mb: 0.9, borderRadius: 1, fontSize: '0.65rem', fontWeight: 700,

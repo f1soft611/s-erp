@@ -348,7 +348,9 @@ function DashboardPage() {
   const parsedApprovalId = approvalIdParam && /^\d+$/.test(approvalIdParam)
     ? Number(approvalIdParam)
     : null;
-  const requestedApprovalId = parsedApprovalId !== null
+  const requestedApprovalId = shortLinkDetail?.paramName === 'approvalId' && sharedId !== null
+    ? sharedId
+    : parsedApprovalId !== null
     && Number.isSafeInteger(parsedApprovalId)
     && parsedApprovalId > 0
     ? parsedApprovalId
@@ -1175,7 +1177,7 @@ function DashboardPage() {
                         pathname: location.pathname,
                         search: params.toString(),
                         hash: location.hash,
-                      }, { replace: true });
+                      }, { replace: true, state: null });
                     }}
                   />
                 )}

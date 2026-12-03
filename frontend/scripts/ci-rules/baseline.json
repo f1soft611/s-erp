@@ -659,5 +659,8 @@
       "frontend/src/shared/components/PageSearchArea.tsx": 1139,
       "frontend/src/shared/components/rich-text-editor/RichTextEditor.tsx": 1150
     }
-  }
+  },
+  "UI-009": [
+    "frontend/src/pages/share/InternalShortLinkPage.tsx"
+  ]
 }
