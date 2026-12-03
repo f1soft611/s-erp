@@ -11,6 +11,7 @@ export type ChangeHistoryRow = {
   actionCd: ChangeActionCd | string;
   changedBy: string | null;
   changedByNm: string | null;
+  changedByLoginId?: string | null;
   changedAt: string | number | null;
   beforeSnapshot: unknown;
   afterSnapshot: unknown;

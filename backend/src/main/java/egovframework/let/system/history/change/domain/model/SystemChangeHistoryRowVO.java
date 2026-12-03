@@ -31,6 +31,8 @@ public class SystemChangeHistoryRowVO implements Serializable {
     private String changedBy;
     /** 변경자 이름. 계정을 찾지 못하면 null */
     private String changedByNm;
+    /** 변경자 로그인 ID. 계정을 찾지 못하면 null */
+    private String changedByLoginId;
     private Date changedAt;
     @JsonRawValue
     private String beforeSnapshot;

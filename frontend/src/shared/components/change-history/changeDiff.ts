@@ -72,11 +72,14 @@ function formatNumber(value: number): string {
   return fraction === undefined ? grouped : `${grouped}.${fraction}`;
 }
 
-/** 비교 표에 보여 줄 값 문자열. 문자열은 그대로, 숫자는 천단위 콤마, null은 (없음), 값 자체가 없으면 빈 문자열. */
+/** 비교 표에 보여 줄 값 문자열. ISO 날짜시간은 초 단위로, 숫자는 천단위 콤마로 표시한다. */
 export function formatDiffValue(value: unknown): string {
   if (value === undefined) return '';
   if (value === null) return '(없음)';
-  if (typeof value === 'string') return value;
+  if (typeof value === 'string') {
+    const dateTime = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(?:\.\d+)?$/.exec(value);
+    return dateTime ? `${dateTime[1]} ${dateTime[2]}` : value;
+  }
   if (typeof value === 'number') return formatNumber(value);
   return JSON.stringify(value);
 }

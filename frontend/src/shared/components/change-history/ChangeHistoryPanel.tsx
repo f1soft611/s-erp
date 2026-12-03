@@ -29,6 +29,12 @@ type Props = {
 };
 
 const pad = (value: number) => String(value).padStart(2, '0');
+const changedByLabel = (row: ChangeHistoryRow) => {
+  const name = row.changedByNm?.trim();
+  const loginId = row.changedByLoginId?.trim();
+  if (name) return loginId ? `${name}(${loginId})` : name;
+  return row.changedBy ? `(${row.changedBy})` : '';
+};
 
 /** changedAt은 ISO 문자열이나 epoch 숫자로 올 수 있어 yyyy-MM-dd HH:mm:ss로 보여 준다. */
 function formatChangedAt(value: string | number | null): string {
@@ -94,7 +100,7 @@ export function ChangeHistoryPanel({ docType, docId }: Props) {
       ) : null}
       {rows.map((row) => {
         const action = row.actionCd as ChangeActionCd;
-        const who = [row.changedByNm, row.changedBy ? `(${row.changedBy})` : ''].filter(Boolean).join(' ');
+        const who = changedByLabel(row);
         return (
           <Accordion key={row.changeHistoryId} disableGutters variant="outlined" slotProps={{ transition: { unmountOnExit: true } }}>
             <AccordionSummary expandIcon={<ExpandMoreIcon />} aria-label={`${formatChangedAt(row.changedAt)} ${CHANGE_ACTION_LABELS[action] ?? row.actionCd} 이력`}>

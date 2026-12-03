@@ -13,9 +13,10 @@ vi.mock('../src/pages/settings/system/history/services/changeHistory.service', (
   getChangeHistory: vi.fn(),
 }));
 
-const base: ChangeHistoryRow = {
+const base: ChangeHistoryRow & { changedByLoginId: string | null } = {
   changeHistoryId: 1, moduleCd: 'SALES', docType: 'SALES_ORDER', docTypeNm: '수주', docId: 10, docNo: 'SO-20261201-0001',
-  actionCd: 'UPDATE', changedBy: 'hong.gd', changedByNm: '홍길동', changedAt: '2026-12-01T10:20:30',
+  actionCd: 'UPDATE', changedBy: '1', changedByNm: '홍길동', changedByLoginId: 'hong.gd',
+  changedAt: '2026-12-01T10:20:30',
   beforeSnapshot: { remark: '이전 비고' }, afterSnapshot: { remark: '새 비고' },
 };
 const rows: ChangeHistoryRow[] = [
@@ -84,7 +85,18 @@ describe('이력관리 업무 변경 이력', () => {
     expect(screen.getByText('등록')).toBeInTheDocument();
     expect(screen.getByText('변경')).toBeInTheDocument();
     expect(screen.getByText('삭제')).toBeInTheDocument();
-    expect(screen.getAllByText('홍길동 (hong.gd)')).toHaveLength(3);
+    expect(screen.getAllByText('홍길동(hong.gd)')).toHaveLength(3);
+  });
+
+  it('변경자 ID로 기록된 이력도 서버가 이름과 로그인 ID를 반환하면 함께 표시한다', async () => {
+    mockedChange.mockResolvedValue({
+      items: [{ ...base, changedBy: '1', changedByNm: '관리자', changedByLoginId: 'admin' }],
+      total: 1,
+    });
+
+    await openChangeTab();
+
+    expect(screen.getByText('관리자(admin)')).toBeInTheDocument();
   });
 
   it('최근 이력만 보기 해제 후 전체를 조회하고 초기화하면 다시 켜진다', async () => {

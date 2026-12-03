@@ -64,7 +64,12 @@ function toFilter(values: SearchValues, keyword: string, recentOnly: boolean): A
   };
 }
 
-const whoOf = (row: ChangeHistoryRow) => [row.changedByNm, row.changedBy ? `(${row.changedBy})` : ''].filter(Boolean).join(' ');
+const whoOf = (row: ChangeHistoryRow) => {
+  const name = row.changedByNm?.trim();
+  const loginId = row.changedByLoginId?.trim();
+  if (name) return loginId ? `${name}(${loginId})` : name;
+  return row.changedBy ? `(${row.changedBy})` : '';
+};
 const moduleLabel = (row: ChangeHistoryRow, codes: ChangeCodeOptions) => labelOf(codes.modules, row.moduleCd);
 const actionLabelOf = (row: ChangeHistoryRow, codes: ChangeCodeOptions) =>
   labelOf(codes.actions, row.actionCd) !== row.actionCd
