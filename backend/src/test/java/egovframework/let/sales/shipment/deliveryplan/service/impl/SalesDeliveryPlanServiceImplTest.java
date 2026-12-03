@@ -30,6 +30,8 @@ import egovframework.let.sales.shipment.deliveryplan.domain.model.SalesDeliveryP
 import egovframework.let.sales.shipment.deliveryplan.domain.model.SalesDeliveryPlanStatusSearchVO;
 import egovframework.let.sales.shipment.deliveryplan.domain.model.SalesDeliveryPlanVO;
 import egovframework.let.sales.shipment.deliveryplan.domain.repository.SalesDeliveryPlanDAO;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 
 class SalesDeliveryPlanServiceImplTest {
@@ -39,12 +41,14 @@ class SalesDeliveryPlanServiceImplTest {
     private IdSequenceService sequenceService;
     @Mock
     private SystemPolicyService policy;
+    @Mock
+    private SystemChangeHistoryService history;
     private SalesDeliveryPlanServiceImpl service;
 
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new SalesDeliveryPlanServiceImpl(dao, sequenceService, policy);
+        service = new SalesDeliveryPlanServiceImpl(dao, sequenceService, policy, history);
         java.util.Map<String, Object> legacy = new java.util.HashMap<>();
         legacy.put("places", 2);
         when(policy.getGridDecimals(71L)).thenReturn(Collections.singletonMap("SALES", legacy));
@@ -127,7 +131,9 @@ class SalesDeliveryPlanServiceImplTest {
         when(dao.lockSourceOrder(anyMap())).thenReturn(order());
         SalesDeliveryPlanVO saved = new SalesDeliveryPlanVO();
         saved.setSalesDeliveryPlanId(701L);
+        saved.setPlanNo("DP-20261116-0001");
         when(dao.selectPlanHeader(anyMap())).thenReturn(saved);
+        when(dao.selectPlanDetails(anyMap())).thenReturn(Collections.singletonList(orderLine()));
         when(dao.selectOrderLines(anyMap())).thenReturn(Collections.singletonList(orderLine()));
         when(dao.insertPlanHeader(anyMap())).thenReturn(701L);
         when(dao.insertPlanDetail(anyMap())).thenReturn(801L);
@@ -279,6 +285,16 @@ class SalesDeliveryPlanServiceImplTest {
         SalesDeliveryPlanVO created = service.create(71L, "user01", request);
 
         assertThat(created.getSalesDeliveryPlanId()).isEqualTo(701L);
+        org.mockito.ArgumentCaptor<java.util.concurrent.Callable<Object>> after =
+                org.mockito.ArgumentCaptor.forClass(java.util.concurrent.Callable.class);
+        org.mockito.Mockito.verify(history).recordCreateWithSnapshot(
+                org.mockito.ArgumentMatchers.eq(ChangeDoc.SALES_DELIVERY_PLAN),
+                org.mockito.ArgumentMatchers.eq(71L),
+                org.mockito.ArgumentMatchers.eq("user01"),
+                org.mockito.ArgumentMatchers.eq(701L),
+                org.mockito.ArgumentMatchers.argThat(planNo -> planNo.matches("DP-\\d{8}-0001")),
+                after.capture());
+        assertThat(after.getValue().call()).isSameAs(saved);
         verify(dao).insertPlanHeader(anyMap());
         verify(dao, org.mockito.Mockito.times(2)).insertPlanDetail(anyMap());
         org.mockito.InOrder order = org.mockito.Mockito.inOrder(dao);
@@ -344,6 +360,8 @@ class SalesDeliveryPlanServiceImplTest {
     void rejectsRepeatedExistingPlanDetailIdsDuringUpdate() throws Exception {
         SalesDeliveryPlanVO plan = new SalesDeliveryPlanVO();
         plan.setSalesDeliveryPlanId(701L);
+        plan.setPlanNo("DP-20261116-0001");
+        plan.setPlanNo("DP-20261116-0001");
         SalesDeliveryPlanDetailVO stored = orderLine();
         stored.setSalesDeliveryPlanDetailId(901L);
         stored.setSalesDeliveryPlanId(701L);
@@ -398,6 +416,7 @@ class SalesDeliveryPlanServiceImplTest {
         when(dao.selectTenantMode(71L)).thenReturn("AUTO");
         SalesDeliveryPlanVO plan = new SalesDeliveryPlanVO();
         plan.setSalesDeliveryPlanId(701L);
+        plan.setPlanNo("DP-20261116-0001");
         when(dao.selectPlanHeader(anyMap())).thenReturn(plan);
         when(dao.lockPlanHeader(anyMap())).thenReturn(plan);
         when(dao.lockSourceOrder(anyMap())).thenReturn(order());
@@ -414,6 +433,8 @@ class SalesDeliveryPlanServiceImplTest {
         SalesDeliveryPlanVO updated = service.update(71L, "user01", 701L, request(detail(901L, 801L, "8")));
 
         assertThat(updated.getSalesDeliveryPlanId()).isEqualTo(701L);
+        org.mockito.Mockito.verify(history).recordUpdate(ChangeDoc.SALES_DELIVERY_PLAN,
+                71L, "user01", 701L, "DP-20261116-0001", plan, updated);
         verify(dao).updatePlanDetail(anyMap());
     }
 
@@ -467,6 +488,7 @@ class SalesDeliveryPlanServiceImplTest {
         when(dao.selectTenantMode(71L)).thenReturn("AUTO");
         SalesDeliveryPlanVO plan = new SalesDeliveryPlanVO();
         plan.setSalesDeliveryPlanId(701L);
+        when(dao.selectPlanHeader(anyMap())).thenReturn(plan);
         when(dao.lockSourceOrder(anyMap())).thenReturn(order());
         when(dao.selectPlanByOrder(anyMap())).thenReturn(plan);
         when(dao.lockPlanHeader(anyMap())).thenReturn(plan);
@@ -489,6 +511,27 @@ class SalesDeliveryPlanServiceImplTest {
 
         verify(dao, never()).updatePlanDetail(anyMap());
         verify(dao, never()).insertPlanDetail(anyMap());
+    }
+
+    @Test
+    void doesNotRecordAutomaticPlanHistoryWhenOrderSynchronizationIsRejected() throws Exception {
+        when(dao.selectTenantMode(71L)).thenReturn("AUTO");
+        SalesDeliveryPlanVO plan = new SalesDeliveryPlanVO();
+        plan.setSalesDeliveryPlanId(701L);
+        when(dao.lockSourceOrder(anyMap())).thenReturn(order());
+        when(dao.selectPlanByOrder(anyMap())).thenReturn(plan);
+        when(dao.lockPlanHeader(anyMap())).thenReturn(plan);
+        when(dao.selectPlanHeader(anyMap())).thenReturn(plan);
+        when(dao.selectPlanDetails(anyMap())).thenReturn(Collections.<SalesDeliveryPlanDetailVO>emptyList());
+        when(dao.selectOrderLines(anyMap())).thenReturn(Collections.<SalesDeliveryPlanDetailVO>emptyList());
+
+        assertThatThrownBy(() -> service.synchronizeAutomaticPlan(
+                71L, "user01", 301L, Collections.singletonList(801L)))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(error -> ((ResponseStatusException) error).getStatus())
+                .isEqualTo(HttpStatus.CONFLICT);
+
+        org.mockito.Mockito.verifyNoInteractions(history);
     }
 
     @Test
@@ -520,6 +563,7 @@ class SalesDeliveryPlanServiceImplTest {
         when(dao.selectTenantOverDeliveryPolicy(71L)).thenReturn("WARN");
         SalesDeliveryPlanVO plan = new SalesDeliveryPlanVO();
         plan.setSalesDeliveryPlanId(701L);
+        when(dao.selectPlanHeader(anyMap())).thenReturn(plan);
         when(dao.lockSourceOrder(anyMap())).thenReturn(order());
         when(dao.selectPlanByOrder(anyMap())).thenReturn(plan);
         when(dao.lockPlanHeader(anyMap())).thenReturn(plan);
@@ -541,6 +585,7 @@ class SalesDeliveryPlanServiceImplTest {
         when(dao.selectTenantMode(71L)).thenReturn("AUTO");
         SalesDeliveryPlanVO plan = new SalesDeliveryPlanVO();
         plan.setSalesDeliveryPlanId(701L);
+        when(dao.selectPlanHeader(anyMap())).thenReturn(plan);
         when(dao.lockSourceOrder(anyMap())).thenReturn(order());
         when(dao.selectPlanByOrder(anyMap())).thenReturn(plan);
         when(dao.lockPlanHeader(anyMap())).thenReturn(plan);

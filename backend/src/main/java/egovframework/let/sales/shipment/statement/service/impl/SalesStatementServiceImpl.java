@@ -24,6 +24,8 @@ import egovframework.com.cmm.DecimalColumnContract;
 import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.com.cmm.DecimalPolicy;
 import egovframework.let.sales.shipment.statement.domain.repository.SalesStatementDAO;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 
 @Service
@@ -31,12 +33,14 @@ public class SalesStatementServiceImpl {
     private final SalesStatementDAO dao;
     private final IdSequenceService sequence;
     private final SystemPolicyService systemPolicyService;
+    private final SystemChangeHistoryService history;
 
     public SalesStatementServiceImpl(SalesStatementDAO dao, IdSequenceService sequence,
-            SystemPolicyService systemPolicyService) {
+            SystemPolicyService systemPolicyService, SystemChangeHistoryService history) {
         this.dao = dao;
         this.sequence = sequence;
         this.systemPolicyService = systemPolicyService;
+        this.history = history;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -165,12 +169,16 @@ public class SalesStatementServiceImpl {
             throws Exception {
         validatePrincipal(tenantId, userId);
         validateId(id);
+        Map<String, Object> before = get(tenantId, userId, id);
         Map<String, Object> params = params(tenantId, userId);
         params.put("salesStatementId", id);
         params.put("statementDt", parseDate(statementDt));
         params.put("remark", validateRemark(remark));
         if (dao.updateHeader(params) != 1) throw notFound("거래명세서를 찾을 수 없습니다.");
-        return get(tenantId, userId, id);
+        Map<String, Object> updated = get(tenantId, userId, id);
+        history.recordUpdate(ChangeDoc.SALES_STATEMENT, tenantId, userId, id,
+                String.valueOf(before.get("statementNo")), historySnapshot(before), historySnapshot(updated));
+        return updated;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -267,9 +275,19 @@ public class SalesStatementServiceImpl {
             if (dao.insertDetails(params) != groupIds.size()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "선택한 출하 상세를 저장하지 못했습니다.");
             }
-            created.add(get(tenantId, userId, id));
+            Map<String, Object> statement = get(tenantId, userId, id);
+            created.add(statement);
+            history.recordCreateWithSnapshot(ChangeDoc.SALES_STATEMENT, tenantId, userId, id,
+                    String.valueOf(params.get("statementNo")),
+                    () -> historySnapshot(get(tenantId, userId, id)));
         }
         return created;
+    }
+
+    private Map<String, Object> historySnapshot(Map<String, Object> statement) {
+        Map<String, Object> snapshot = new HashMap<String, Object>(statement);
+        snapshot.remove("createdByProfileImage");
+        return snapshot;
     }
 
     private BigDecimal amountValue(Object value) {

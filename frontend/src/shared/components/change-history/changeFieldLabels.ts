@@ -22,6 +22,10 @@ import { EMPLOYEE_LABELS } from './labels/employee';
 import { CUSTOMER_LABELS } from './labels/customer';
 import { WAREHOUSE_LABELS } from './labels/warehouse';
 import { DEPARTMENT_LABELS } from './labels/department';
+import { SALES_QUOTATION_LABELS } from './labels/salesQuotation';
+import { SALES_DELIVERY_PLAN_LABELS } from './labels/salesDeliveryPlan';
+import { SALES_DELIVERY_LABELS } from './labels/salesDelivery';
+import { SALES_STATEMENT_LABELS } from './labels/salesStatement';
 
 const SALES_ORDER: Record<string, FieldEntry> = {
   salesOrderId: HIDDEN('수주 ID'),
@@ -68,6 +72,10 @@ const SALES_ORDER: Record<string, FieldEntry> = {
 /** 서버 `ChangeDoc` 이름(doc_type)별 컬럼명 */
 const FIELD_LABELS: Record<string, Record<string, FieldEntry>> = {
   SALES_ORDER,
+  SALES_QUOTATION: SALES_QUOTATION_LABELS,
+  SALES_DELIVERY_PLAN: SALES_DELIVERY_PLAN_LABELS,
+  SALES_DELIVERY: SALES_DELIVERY_LABELS,
+  SALES_STATEMENT: SALES_STATEMENT_LABELS,
   PURCHASE_REQUEST: PURCHASE_REQUEST_LABELS,
   PURCHASE_CONFIRM: PURCHASE_CONFIRM_LABELS,
   PURCHASE_ORDER: PURCHASE_ORDER_LABELS,

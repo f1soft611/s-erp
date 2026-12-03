@@ -50,6 +50,8 @@ import egovframework.let.sales.shipment.deliveryplan.service.SalesDeliveryPlanSe
 import egovframework.let.sales.shipment.statement.service.impl.SalesStatementServiceImpl;
 import egovframework.let.sales.shipment.statement.domain.repository.SalesStatementDAO;
 import egovframework.let.sales.shipment.delivery.service.SalesDeliveryService;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 import egovframework.com.cmm.DecimalColumnContract;
 
@@ -64,13 +66,15 @@ class SalesDeliveryServiceImplTest {
     private SystemPolicyService systemPolicyService;
     @Mock
     private SalesStatementServiceImpl statementService;
+    @Mock
+    private SystemChangeHistoryService history;
     private SalesDeliveryServiceImpl service;
 
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
         service = new SalesDeliveryServiceImpl(dao, sequenceService, planService, systemPolicyService,
-                statementService);
+                statementService, history);
         Map<String, Object> legacy = new java.util.HashMap<>();
         legacy.put("places", 2);
         when(systemPolicyService.getGridDecimals(71L)).thenReturn(Collections.singletonMap("SALES", legacy));
@@ -83,6 +87,30 @@ class SalesDeliveryServiceImplTest {
         when(dao.adjustPlanDeliveredQty(anyMap())).thenReturn(1);
         when(sequenceService.nextValue("SALES_DELIVERY_NO", "71", "20261104"))
                 .thenReturn(1L);
+    }
+
+    @Test
+    void createRecordsTheSavedDeliverySnapshot() throws Exception {
+        SalesDeliveryVO reloaded = new SalesDeliveryVO();
+        reloaded.setSalesDeliveryId(501L);
+        reloaded.setDeliveryNo("SD-20261104-0001");
+        reloaded.setCreatedBy("user01");
+        when(dao.selectDelivery(anyMap())).thenReturn(reloaded);
+        when(dao.selectDeliveryDetails(anyMap())).thenReturn(Collections.<SalesDeliveryDetailVO>emptyList());
+
+        SalesDeliveryVO saved = service.createDelivery(71L, "user01", directPayload());
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<java.util.concurrent.Callable<Object>> after =
+                ArgumentCaptor.forClass(java.util.concurrent.Callable.class);
+        verify(history).recordCreateWithSnapshot(
+                org.mockito.ArgumentMatchers.eq(ChangeDoc.SALES_DELIVERY),
+                org.mockito.ArgumentMatchers.eq(71L),
+                org.mockito.ArgumentMatchers.eq("user01"),
+                org.mockito.ArgumentMatchers.eq(501L),
+                org.mockito.ArgumentMatchers.eq(saved.getDeliveryNo()),
+                after.capture());
+        assertThat(after.getValue().call()).isSameAs(reloaded);
     }
 
     @Test
@@ -204,9 +232,10 @@ class SalesDeliveryServiceImplTest {
         when(statementDao.lockDelivery(anyMap())).thenReturn(501L);
         when(statementDao.selectAvailableDetailIdsByDelivery(anyMap())).thenReturn(ids);
         when(systemPolicyService.getStatementIssueMode(71L)).thenReturn("AUTO");
-        SalesStatementServiceImpl realStatements = new SalesStatementServiceImpl(statementDao, sequenceService, systemPolicyService);
+        SalesStatementServiceImpl realStatements = new SalesStatementServiceImpl(
+                statementDao, sequenceService, systemPolicyService, history);
         SalesDeliveryServiceImpl target = new SalesDeliveryServiceImpl(dao, sequenceService, planService,
-                systemPolicyService, realStatements);
+                systemPolicyService, realStatements, history);
         PlatformTransactionManager transactions = org.mockito.Mockito.mock(PlatformTransactionManager.class);
         SimpleTransactionStatus status = new SimpleTransactionStatus();
         when(transactions.getTransaction(org.mockito.ArgumentMatchers.any())).thenReturn(status);
@@ -511,22 +540,42 @@ class SalesDeliveryServiceImplTest {
 
     @Test
     void updateRestoresOwnShippedQtyBeforeCheckingNewRemainder() throws Exception {
-        SalesDeliveryVO stored = storedOrderDelivery("3");
-        when(dao.selectDelivery(anyMap())).thenReturn(stored);
-        when(dao.lockDeliveryHeader(anyMap())).thenReturn(stored);
+        SalesDeliveryVO observed = storedOrderDelivery("3");
+        SalesDeliveryVO before = storedOrderDelivery("3");
+        SalesDeliveryVO lockRow = new SalesDeliveryVO();
+        lockRow.setSalesDeliveryId(observed.getSalesDeliveryId());
+        lockRow.setDeliveryType(observed.getDeliveryType());
+        lockRow.setCustomerId(observed.getCustomerId());
+        lockRow.setSalesOrderId(observed.getSalesOrderId());
+        SalesDeliveryVO after = storedOrderDelivery("4");
+        when(dao.selectDelivery(anyMap())).thenReturn(observed, before, after);
+        when(dao.lockDeliveryHeader(anyMap())).thenReturn(lockRow);
         when(dao.selectDeliveryDetails(anyMap()))
-                .thenReturn(Collections.singletonList(stored.getDetails().get(0)));
+                .thenReturn(Collections.singletonList(observed.getDetails().get(0)),
+                        Collections.singletonList(before.getDetails().get(0)),
+                        Collections.singletonList(after.getDetails().get(0)));
         when(dao.lockSourceOrder(anyMap())).thenReturn(orderSnapshot());
         when(dao.selectSourcePlanDetail(anyMap())).thenReturn(sourceLine("4", "4", "3"));
         when(dao.updateDeliveryHeader(anyMap())).thenReturn(1);
-        when(dao.selectDelivery(anyMap())).thenReturn(stored);
-        when(dao.selectDeliveryDetails(anyMap()))
-                .thenReturn(Collections.singletonList(stored.getDetails().get(0)));
-
         SalesDeliveryRequestVO payload = orderPayload("4");
         SalesDeliveryVO updated = service.updateDelivery(71L, "user01", 501L, payload);
 
         assertThat(updated.getSalesDeliveryId()).isEqualTo(501L);
+        ArgumentCaptor<Object> beforeSnapshot = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<Object> afterSnapshot = ArgumentCaptor.forClass(Object.class);
+        verify(history).recordUpdate(
+                org.mockito.ArgumentMatchers.eq(ChangeDoc.SALES_DELIVERY),
+                org.mockito.ArgumentMatchers.eq(71L),
+                org.mockito.ArgumentMatchers.eq("user01"),
+                org.mockito.ArgumentMatchers.eq(501L),
+                org.mockito.ArgumentMatchers.eq(before.getDeliveryNo()),
+                beforeSnapshot.capture(),
+                afterSnapshot.capture());
+        assertThat(((SalesDeliveryVO) beforeSnapshot.getValue()).getDetails())
+                .containsExactlyElementsOf(before.getDetails());
+        assertThat(((SalesDeliveryVO) beforeSnapshot.getValue()).getDeliveryNo())
+                .isEqualTo("SD-20261104-0016");
+        assertThat(afterSnapshot.getValue()).isSameAs(updated);
         verify(dao).adjustShippedQty(argThat(params ->
                 new BigDecimal("1.00").equals(params.get("deltaQty"))));
         org.mockito.InOrder lockOrder = inOrder(dao);
@@ -694,6 +743,7 @@ class SalesDeliveryServiceImplTest {
     private SalesDeliveryVO storedOrderDelivery(String quantity) {
         SalesDeliveryVO delivery = new SalesDeliveryVO();
         delivery.setSalesDeliveryId(501L);
+        delivery.setDeliveryNo("SD-20261104-0016");
         delivery.setDeliveryType("ORDER");
         delivery.setCustomerId(10L);
         delivery.setSalesOrderId(300L);

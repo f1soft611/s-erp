@@ -112,6 +112,23 @@ describe('ChangeDiffView', () => {
     expect(within(screen.getByRole('table', { name: '변경 내용 비교' })).getByText('newField')).toBeInTheDocument();
   });
 
+  it('출하계획 상세 필드를 한국어로 표시하고 프로필 이미지 경로는 숨긴다', () => {
+    render(<ChangeDiffView docType="SALES_DELIVERY_PLAN"
+      before={{ createdByProfileImage: 'before-image', details: [{ lineNo: 1 }, { lineNo: 2, remainingQty: 4 }] }}
+      after={{ createdByProfileImage: 'after-image', details: [{ lineNo: 1 }, { lineNo: 2, remainingQty: 3 }] }} />);
+    const table = screen.getByRole('table', { name: '변경 내용 비교' });
+    expect(within(table).getByText('출하계획 품목 2행 · 출하잔량')).toBeInTheDocument();
+    expect(within(table).queryByText('remainingQty')).not.toBeInTheDocument();
+    expect(within(table).queryByText('createdByProfileImage')).not.toBeInTheDocument();
+    expect(within(table).queryByText('before-image')).not.toBeInTheDocument();
+  });
+
+  it('변경 비교 표는 이름과 값 열을 읽을 수 있는 최소 너비로 유지한다', () => {
+    render(<ChangeDiffView before={{ remark: 'before' }} after={{ remark: 'after' }} />);
+    const table = screen.getByRole('table', { name: '변경 내용 비교' });
+    expect(table).toHaveStyle({ minWidth: '680px', tableLayout: 'fixed' });
+  });
+
   it('등록처럼 before가 없으면 모든 항목이 추가로 표시된다', () => {
     render(<ChangeDiffView before={null} after={{ remark: '신규' }} />);
     const table = screen.getByRole('table', { name: '변경 내용 비교' });

@@ -7,6 +7,8 @@ import {
 import { OwnerCommentsSection } from '../../../../../../shared/components/feed/OwnerCommentsSection';
 import { useReloadKey } from '../../../../../../shared/comments/useReloadKey';
 import type { PanelLoadError } from '../../../../../../shared/hooks/useInitialLoadState';
+import { ChangeHistoryPanel } from '../../../../../../shared/components/change-history/ChangeHistoryPanel';
+import { CommonDialog } from '../../../../../../shared/components/CommonDialog';
 import { PostDetailPanel } from '../../../../../../shared/components/feed/PostDetailPanel';
 import { ProfileAvatar } from '../../../../../../shared/components/ProfileAvatar';
 import { useCopySalesDocumentLink } from '../../../../../../shared/hooks/useCopySalesDocumentLink';
@@ -43,6 +45,7 @@ export function DeliveryStatusDetailPanel({ item, loading, loadError, onRetry, c
   const amountRule = policy && resolveDecimalColumn(contract.totalAmt, policy);
   const totalRule = policy && resolveDecimalColumn(contract.deliveryTotal, policy);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const copyLink = useCopySalesDocumentLink();
   // 본문+댓글을 단일 스피너로 표시하기 위해 댓글 조회 완료 owner를 추적한다.
   const [settledOwnerId, setSettledOwnerId] = useState<number | null>(null);
@@ -71,6 +74,7 @@ export function DeliveryStatusDetailPanel({ item, loading, loadError, onRetry, c
               <MenuItem onClick={() => { setAnchor(null); onView(); }}>자세히보기</MenuItem>
               <MenuItem onClick={() => { setAnchor(null); void copyLink('sales-delivery', item.salesDeliveryId); }}>문서 공유하기</MenuItem>
               <Divider />
+              <MenuItem onClick={() => { setAnchor(null); setHistoryOpen(true); }}>이력보기</MenuItem>
               {canEdit ? <MenuItem onClick={() => { setAnchor(null); onEdit(); }}>수정</MenuItem> : null}
             </Menu>
           </Stack>
@@ -122,5 +126,9 @@ export function DeliveryStatusDetailPanel({ item, loading, loadError, onRetry, c
         <OwnerCommentsSection ownerType="SALES_DELIVERY" ownerId={item.salesDeliveryId} renderContentPreview={renderGroupwareLinkPreview} onSettled={setSettledOwnerId} reloadKey={commentsReloadKey} />
       </Stack> : null}
     </PostDetailPanel>
+    {item ? <CommonDialog open={historyOpen} onClose={() => setHistoryOpen(false)}
+      title="변경 이력" description={`출하번호: ${item.deliveryNo}`} size="lg" fullScreenOnMobile>
+      <ChangeHistoryPanel docType="SALES_DELIVERY" docId={item.salesDeliveryId} />
+    </CommonDialog> : null}
   </PageAreaOverlay>;
 }

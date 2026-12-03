@@ -52,13 +52,13 @@ export function ChangeDiffView({ before, after, docType }: Props) {
         />
       </Box>
       <TableContainer sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, overflowX: 'auto' }}>
-        <Table size="small" aria-label="변경 내용 비교" sx={{ minWidth: 480 }}>
+        <Table size="small" aria-label="변경 내용 비교" sx={{ minWidth: 680, tableLayout: 'fixed' }}>
           <TableHead>
             <TableRow>
               <TableCell sx={{ whiteSpace: 'nowrap', width: 64 }}>구분</TableCell>
-              <TableCell>항목</TableCell>
-              <TableCell>변경 전</TableCell>
-              <TableCell>변경 후</TableCell>
+              <TableCell sx={{ width: '32%' }}>항목</TableCell>
+              <TableCell sx={{ width: '26%' }}>변경 전</TableCell>
+              <TableCell sx={{ width: '26%' }}>변경 후</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>

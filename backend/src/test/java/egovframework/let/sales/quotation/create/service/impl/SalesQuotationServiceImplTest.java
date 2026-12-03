@@ -23,13 +23,17 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.sales.quotation.create.domain.model.*;
 import egovframework.let.sales.quotation.create.domain.repository.SalesQuotationDAO;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 import egovframework.com.cmm.DecimalColumnContract;
+import java.util.concurrent.Callable;
 
 class SalesQuotationServiceImplTest {
     private SalesQuotationDAO dao;
     private IdSequenceService sequence;
     private SystemPolicyService policy;
+    private SystemChangeHistoryService history;
     private SalesQuotationServiceImpl service;
 
     @BeforeEach
@@ -37,7 +41,8 @@ class SalesQuotationServiceImplTest {
         dao = mock(SalesQuotationDAO.class);
         sequence = mock(IdSequenceService.class);
         policy = mock(SystemPolicyService.class);
-        service = new SalesQuotationServiceImpl(dao, sequence, policy);
+        history = mock(SystemChangeHistoryService.class);
+        service = new SalesQuotationServiceImpl(dao, sequence, policy, history);
         Map<String, Object> legacy = new java.util.HashMap<>();
         legacy.put("places", 2);
         legacy.put("rounding", "HALF_UP");
@@ -47,6 +52,44 @@ class SalesQuotationServiceImplTest {
         when(dao.insertHeader(anyMap())).thenReturn(300L);
         when(dao.insertDetail(anyMap())).thenReturn(400L);
         when(sequence.nextValue("SALES_QUOTATION_NO", "71", "20261116")).thenReturn(1L);
+    }
+
+    @Test
+    void createRecordsTheSavedQuotationSnapshot() throws Exception {
+        SalesQuotationVO persisted = new SalesQuotationVO();
+        persisted.setQuotationId(300L);
+        persisted.setQuotationNo("QT-20261116-0001");
+        when(dao.selectHeader(anyMap())).thenReturn(persisted);
+        when(dao.selectDetails(anyMap())).thenReturn(Collections.emptyList());
+
+        SalesQuotationVO saved = service.createQuotation(71L, "writer", request());
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Callable<Object>> after = ArgumentCaptor.forClass(Callable.class);
+        verify(history).recordCreateWithSnapshot(eq(ChangeDoc.SALES_QUOTATION), eq(71L), eq("writer"),
+                eq(300L), eq(saved.getQuotationNo()), after.capture());
+        assertThat(after.getValue().call()).isSameAs(persisted);
+    }
+
+    @Test
+    void updateRecordsTheLockedQuotationBeforeAndReloadedSnapshotAfter() throws Exception {
+        SalesQuotationVO locked = new SalesQuotationVO();
+        locked.setCreatedBy("writer");
+        SalesQuotationVO before = new SalesQuotationVO();
+        before.setQuotationId(300L);
+        before.setQuotationNo("QT-20261116-0001");
+        SalesQuotationVO after = new SalesQuotationVO();
+        after.setQuotationId(300L);
+        after.setQuotationNo("QT-20261116-0001");
+        when(dao.selectForUpdate(anyMap())).thenReturn(locked);
+        when(dao.selectHeader(anyMap())).thenReturn(before, after);
+        when(dao.selectDetails(anyMap())).thenReturn(Collections.emptyList());
+        when(dao.updateHeader(anyMap())).thenReturn(1);
+
+        SalesQuotationVO updated = service.updateQuotation(71L, "writer", 300L, request());
+
+        verify(history).recordUpdate(ChangeDoc.SALES_QUOTATION, 71L, "writer", 300L,
+                "QT-20261116-0001", before, updated);
     }
 
     @Test

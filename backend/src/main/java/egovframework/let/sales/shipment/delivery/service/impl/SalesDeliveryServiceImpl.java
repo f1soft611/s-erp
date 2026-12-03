@@ -34,6 +34,8 @@ import egovframework.let.sales.shipment.delivery.domain.repository.SalesDelivery
 import egovframework.let.sales.shipment.delivery.service.SalesDeliveryService;
 import egovframework.let.sales.shipment.deliveryplan.service.SalesDeliveryPlanService;
 import egovframework.let.sales.shipment.statement.service.impl.SalesStatementServiceImpl;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 import egovframework.com.cmm.DecimalPolicy;
 import egovframework.com.cmm.DecimalColumnContract;
@@ -51,15 +53,17 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
     private final SalesDeliveryPlanService planService;
     private final SystemPolicyService systemPolicyService;
     private final SalesStatementServiceImpl statementService;
+    private final SystemChangeHistoryService history;
 
     public SalesDeliveryServiceImpl(SalesDeliveryDAO salesDeliveryDAO, IdSequenceService idSequenceService,
             SalesDeliveryPlanService planService, SystemPolicyService systemPolicyService,
-            SalesStatementServiceImpl statementService) {
+            SalesStatementServiceImpl statementService, SystemChangeHistoryService history) {
         this.salesDeliveryDAO = salesDeliveryDAO;
         this.idSequenceService = idSequenceService;
         this.planService = planService;
         this.systemPolicyService = systemPolicyService;
         this.statementService = statementService;
+        this.history = history;
     }
 
     @Override
@@ -104,7 +108,10 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
             // 같은 트랜잭션에서 발행하므로 명세서 실패 시 출하 저장도 함께 롤백된다.
             statementService.create(tenantId, userId, deliveryId, payload.getDeliveryDt().toString(), "출하등록 자동 발행");
         }
-        return getDelivery(tenantId, userId, deliveryId);
+        SalesDeliveryVO created = getDelivery(tenantId, userId, deliveryId);
+        history.recordCreateWithSnapshot(ChangeDoc.SALES_DELIVERY, tenantId, userId, deliveryId, deliveryNo,
+                () -> getDelivery(tenantId, userId, deliveryId));
+        return created;
     }
 
     @Override
@@ -151,6 +158,11 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         if (oldDetails == null) {
             oldDetails = new ArrayList<SalesDeliveryDetailVO>();
         }
+        SalesDeliveryVO before = salesDeliveryDAO.selectDelivery(params);
+        if (before == null) {
+            throw deliveryNotFound();
+        }
+        before.setDetails(oldDetails);
         DecimalPolicy decimalPolicy = DecimalPolicy.forModule("SALES", systemPolicyService.getGridDecimals(tenantId),
                 DecimalColumnContract.forDocument("sales.delivery"));
         decimalPolicy.verifySnapshot(payload.getDecimalPolicy());
@@ -173,7 +185,10 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         persistDetails(salesDeliveryId, tenantId, payload.getDeliveryType(), details);
         adjustDeliveryShippedQty(tenantId, userId, details, oldDetails);
         adjustPlanDeliveredQty(tenantId, userId, details, oldDetails);
-        return getDelivery(tenantId, userId, salesDeliveryId);
+        SalesDeliveryVO updated = getDelivery(tenantId, userId, salesDeliveryId);
+        history.recordUpdate(ChangeDoc.SALES_DELIVERY, tenantId, userId, salesDeliveryId,
+                before.getDeliveryNo(), before, updated);
+        return updated;
     }
 
     @Override

@@ -15,6 +15,8 @@ import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.sales.quotation.create.domain.model.*;
 import egovframework.let.sales.quotation.create.domain.repository.SalesQuotationDAO;
 import egovframework.let.sales.quotation.create.service.SalesQuotationService;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 import egovframework.com.cmm.DecimalPolicy;
 import egovframework.com.cmm.DecimalColumnContract;
@@ -24,11 +26,14 @@ public class SalesQuotationServiceImpl implements SalesQuotationService {
     private final SalesQuotationDAO dao;
     private final IdSequenceService sequence;
     private final SystemPolicyService policy;
+    private final SystemChangeHistoryService history;
 
-    public SalesQuotationServiceImpl(SalesQuotationDAO dao, IdSequenceService sequence, SystemPolicyService policy) {
+    public SalesQuotationServiceImpl(SalesQuotationDAO dao, IdSequenceService sequence, SystemPolicyService policy,
+            SystemChangeHistoryService history) {
         this.dao = dao;
         this.sequence = sequence;
         this.policy = policy;
+        this.history = history;
     }
 
     @Override
@@ -54,6 +59,8 @@ public class SalesQuotationServiceImpl implements SalesQuotationService {
         result.setRemark(text(request.getRemark())); result.setSupplyAmt(prepared.supply);
         result.setVatAmt(prepared.vat); result.setTotalAmt(prepared.total);
         result.setCreatedBy(userId); result.setWriter(true); result.setDetails(prepared.lines);
+        history.recordCreateWithSnapshot(ChangeDoc.SALES_QUOTATION, tenantId, userId, id, number,
+                () -> getQuotation(tenantId, userId, id));
         return result;
     }
 
@@ -73,13 +80,17 @@ public class SalesQuotationServiceImpl implements SalesQuotationService {
     public SalesQuotationVO updateQuotation(Long tenantId, String userId, Long quotationId, SalesQuotationCreateRequestVO request) throws Exception {
         principal(tenantId, userId);
         lockWriter(tenantId, userId, quotationId);
+        SalesQuotationVO before = getQuotation(tenantId, userId, quotationId);
         Prepared prepared = prepare(tenantId, request);
         Map<String, Object> params = header(tenantId, userId, request, prepared);
         params.put("quotationId", quotationId);
         if (dao.updateHeader(params) != 1) throw error(HttpStatus.CONFLICT, "견적을 수정할 수 없습니다.");
         dao.deleteDetails(key(tenantId, quotationId));
         persistDetails(tenantId, quotationId, prepared.lines);
-        return getQuotation(tenantId, userId, quotationId);
+        SalesQuotationVO updated = getQuotation(tenantId, userId, quotationId);
+        history.recordUpdate(ChangeDoc.SALES_QUOTATION, tenantId, userId, quotationId,
+                before.getQuotationNo(), before, updated);
+        return updated;
     }
 
     @Override

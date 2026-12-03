@@ -31,6 +31,8 @@ import org.springframework.web.server.ResponseStatusException;
 import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.sales.shipment.statement.domain.repository.SalesStatementDAO;
 import egovframework.let.sales.shipment.statement.service.impl.SalesStatementServiceImpl;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 
 class SalesStatementServiceTest {
@@ -40,12 +42,70 @@ class SalesStatementServiceTest {
     private IdSequenceService sequence;
     @Mock
     private SystemPolicyService policies;
+    @Mock
+    private SystemChangeHistoryService history;
     private SalesStatementServiceImpl service;
 
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
-        service = new SalesStatementServiceImpl(dao, sequence, policies);
+        service = new SalesStatementServiceImpl(dao, sequence, policies, history);
+    }
+
+    @Test
+    void createsStatementWithSystemHistorySnapshot() throws Exception {
+        when(dao.lockDeliveryDetails(anyMap())).thenReturn(Collections.singletonList(
+                line(21L, 15L, 31L, false, false)));
+        when(sequence.nextValue("SALES_STATEMENT_NO", "71", "20261109")).thenReturn(1L);
+        when(dao.insertHeader(anyMap())).thenReturn(100L);
+        when(dao.insertDetails(anyMap())).thenReturn(1);
+        Map<String, Object> persisted = statement();
+        persisted.put("salesStatementId", 100L);
+        persisted.put("createdByProfileImage", "statement-image");
+        when(dao.selectHeader(anyMap())).thenReturn(persisted);
+        when(dao.selectDetails(anyMap())).thenReturn(Collections.<Map<String, Object>>emptyList());
+
+        service.create(71L, "user01", 15L, Arrays.asList(21L), "2026-11-09", "");
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<java.util.concurrent.Callable<Object>> after =
+                ArgumentCaptor.forClass(java.util.concurrent.Callable.class);
+        verify(history).recordCreateWithSnapshot(
+                org.mockito.ArgumentMatchers.eq(ChangeDoc.SALES_STATEMENT),
+                org.mockito.ArgumentMatchers.eq(71L),
+                org.mockito.ArgumentMatchers.eq("user01"),
+                org.mockito.ArgumentMatchers.eq(100L),
+                org.mockito.ArgumentMatchers.eq("TS-20261109-0001"),
+                after.capture());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> snapshot = (Map<String, Object>) after.getValue().call();
+        assertThat(snapshot).doesNotContainKey("createdByProfileImage");
+        assertThat(persisted).containsEntry("createdByProfileImage", "statement-image");
+    }
+
+    @Test
+    void updateRecordsStatementBeforeAndAfterSnapshots() throws Exception {
+        Map<String, Object> before = statement();
+        before.put("salesStatementId", 100L);
+        before.put("createdByProfileImage", "before-image");
+        Map<String, Object> after = statement();
+        after.put("salesStatementId", 100L);
+        after.put("createdByProfileImage", "after-image");
+        when(dao.selectHeader(anyMap())).thenReturn(before, after);
+        when(dao.selectDetails(anyMap())).thenReturn(Collections.<Map<String, Object>>emptyList());
+        when(dao.updateHeader(anyMap())).thenReturn(1);
+
+        Map<String, Object> updated = service.update(71L, "user02", 100L, "2026-11-10", "변경");
+
+        ArgumentCaptor<Object> beforeSnapshot = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<Object> afterSnapshot = ArgumentCaptor.forClass(Object.class);
+        verify(history).recordUpdate(org.mockito.ArgumentMatchers.eq(ChangeDoc.SALES_STATEMENT),
+                org.mockito.ArgumentMatchers.eq(71L), org.mockito.ArgumentMatchers.eq("user02"),
+                org.mockito.ArgumentMatchers.eq(100L), org.mockito.ArgumentMatchers.eq("TS-20261109-0001"),
+                beforeSnapshot.capture(), afterSnapshot.capture());
+        assertThat(((Map<?, ?>) beforeSnapshot.getValue()).containsKey("createdByProfileImage")).isFalse();
+        assertThat(((Map<?, ?>) afterSnapshot.getValue()).containsKey("createdByProfileImage")).isFalse();
+        assertThat(updated).containsEntry("createdByProfileImage", "after-image");
     }
 
     @Test
