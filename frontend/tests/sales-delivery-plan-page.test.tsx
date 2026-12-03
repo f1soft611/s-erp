@@ -453,6 +453,32 @@ it('edits plan quantity as a native grid cell and saves it', async () => {
   })));
 });
 
+it('disables the delivery plan edit save until a cell changes and disables it again after restoring', async () => {
+  await renderReady(<MemoryRouter><SalesDeliveryPlanStatusPage {...props} /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: 'DP-9 상세 보기' }));
+  await screen.findByRole('group', { name: '출하계획 정보' });
+  fireEvent.click(screen.getByRole('button', { name: '출하계획 더보기' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: '수정' }));
+  const dialog = screen.getByRole('dialog', { name: '출하계획 수정' });
+  const save = within(dialog).getByRole('button', { name: '저장', exact: true });
+  expect(save).toBeDisabled();
+
+  const grid = within(dialog).getByRole('grid', { name: '출하계획 상세 목록' });
+  const quantityCell = planCell(grid, 0, 5);
+  const editQuantity = (value: string) => {
+    fireEvent.doubleClick(quantityCell);
+    const editor = quantityCell.querySelector('input')!;
+    if (value === '7') expect(save).toBeDisabled();
+    fireEvent.change(editor, { target: { value } });
+    fireEvent.keyDown(editor, { key: 'Enter' });
+  };
+  editQuantity('7');
+  await waitFor(() => expect(save).toBeEnabled());
+  editQuantity('10');
+  await waitFor(() => expect(save).toBeDisabled());
+  expect(updateDeliveryPlan).not.toHaveBeenCalled();
+});
+
 it.each([[null, 28.8], [1.2, 38.4]])(
   'matches shipment form row height and spacing at display scale %s',
   async (scale, expectedHeight) => {
@@ -519,7 +545,9 @@ it('shows a save failure only inside the edit dialog and keeps it off the status
   const cell = planCell(within(dialog).getByRole('grid'), 0, 5);
   fireEvent.doubleClick(cell);
   fireEvent.change(cell.querySelector('input')!, { target: { value: '7' } });
-  fireEvent.click(within(dialog).getByRole('button', { name: '저장', exact: true }));
+  const save = within(dialog).getByRole('button', { name: '저장', exact: true });
+  fireEvent.mouseDown(save);
+  fireEvent.click(save);
 
   expect(await within(dialog).findByText('계획 저장 서버 오류')).toBeInTheDocument();
   expect(screen.getAllByText('계획 저장 서버 오류')).toHaveLength(1);
@@ -529,10 +557,10 @@ it('shows a save failure only inside the edit dialog and keeps it off the status
   expect(notification.showSuccess).not.toHaveBeenCalled();
 
   fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
-  const discard = await screen.findByRole('dialog', { name: /확인|닫기/ }).catch(() => null);
-  if (discard) fireEvent.click(within(discard).getAllByRole('button').at(-1)!);
+  const discard = await screen.findByRole('dialog', { name: '확인' });
+  fireEvent.click(within(discard).getByRole('button', { name: '확인', exact: true }));
   await waitFor(() => expect(screen.queryByRole('dialog', { name: '출하계획 수정' })).not.toBeInTheDocument());
-  expect(screen.queryByText('계획 저장 서버 오류')).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText('계획 저장 서버 오류')).not.toBeInTheDocument());
 });
 
 it('keeps the status list quiet while saving in the edit dialog and while reloading after the save', async () => {
@@ -550,6 +578,7 @@ it('keeps the status list quiet while saving in the edit dialog and while reload
   fireEvent.doubleClick(cell);
   fireEvent.change(cell.querySelector('input')!, { target: { value: '7' } });
   const save = within(dialog).getByRole('button', { name: '저장', exact: true });
+  fireEvent.mouseDown(save);
   fireEvent.click(save);
 
   await waitFor(() => expect(updateDeliveryPlan).toHaveBeenCalledTimes(1));
@@ -849,7 +878,7 @@ it('does not expose status editing when registration menu read is denied', async
   expect(screen.queryByRole('menuitem', { name: '수정' })).not.toBeInTheDocument();
 });
 
-it('shows excess separately and permits preserving the planned baseline when delivered quantity exceeds it', async () => {
+it('keeps the edit save disabled when delivered quantity locks every plan value', async () => {
   vi.mocked(getDeliveryPlan).mockResolvedValue({
     ...plan, details: [{ ...plan.details[0], deliveredQty: 15, remainingQty: -5 }],
   });
@@ -863,11 +892,11 @@ it('shows excess separately and permits preserving the planned baseline when del
   expect(within(table).getByText('5')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: '출하계획 더보기' }));
   fireEvent.click(screen.getByRole('menuitem', { name: '수정' }));
-  expect(planCell(within(screen.getByRole('dialog')).getByRole('grid'), 0, 5)).toHaveTextContent('10');
-  fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
-  await waitFor(() => expect(updateDeliveryPlan).toHaveBeenCalledWith(9, expect.objectContaining({
-    details: [expect.objectContaining({ plannedQty: 10 })],
-  })));
+  const dialog = screen.getByRole('dialog', { name: '출하계획 수정' });
+  const grid = within(dialog).getByRole('grid', { name: '출하계획 상세 목록' });
+  expect(planCell(grid, 0, 5)).toHaveTextContent('10');
+  expect(within(dialog).getByRole('button', { name: '저장', exact: true })).toBeDisabled();
+  expect(updateDeliveryPlan).not.toHaveBeenCalled();
 });
 
 it('uses the registration form in status editing and saves split rows', async () => {

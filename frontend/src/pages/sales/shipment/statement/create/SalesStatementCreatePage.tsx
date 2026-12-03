@@ -51,7 +51,8 @@ export function SalesStatementCreatePage(props: SalesStatementCreateProps) {
         { key: 'write', actions: [
           { label: '신규', icon: NoteAddOutlinedIcon, visible: Boolean(permissions?.create), disabled: pending,
             onClick: () => void handleNew() },
-          { label: '저장', icon: SaveIcon, visible: canSave, disabled: !editable, saving: pending, onClick: () => void save() },
+          { label: '저장', icon: SaveIcon, visible: canSave,
+            disabled: !editable || (id !== undefined && !dirty), saving: pending, onClick: () => void save() },
         ] },
         { key: 'delete', actions: [{ label: '삭제', icon: DeleteForeverOutlinedIcon, visible: canDelete,
           disabled: pending, onClick: () => void remove() }] },

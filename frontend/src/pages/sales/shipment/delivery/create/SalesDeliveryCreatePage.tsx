@@ -188,7 +188,7 @@ export function SalesDeliveryCreatePage({
     finally { busy.current = false; setPending(false); }
   }, [showSuccess, canSave, policyReady, savedId, applyItem, onSaved]);
   const save = useCallback(async () => {
-    if (!editable || busy.current) return;
+    if (!editable || (savedId !== undefined && !dirty) || busy.current) return;
     const deliveryDt = normalizeDateInput(form.deliveryDt);
     setDateError(deliveryDt ? '' : form.deliveryDt.trim()
       ? '올바른 출하일자를 입력해 주세요.' : '출하일자를 입력해 주세요.');
@@ -198,15 +198,15 @@ export function SalesDeliveryCreatePage({
     const gridValid = grid.current?.validate() ?? true;
     if (message || !gridValid) { if (message) setError(message); return; }
     await savePayload(buildDeliveryPayload(current, policy));
-  }, [editable, form, savePayload, policy]);
+  }, [editable, form, savePayload, policy, savedId, dirty]);
   const requestDelete = useCallback(() => setConfirm('delete'), []);
   const deleteDisabled = pending || loading || locked || Boolean(overDelivery);
   useEffect(() => {
     if (embedded) onEmbeddedActionsChange?.({
-      canSave, canDelete, saving: pending, saveDisabled: !editable, deleteDisabled,
+      canSave, canDelete, saving: pending, saveDisabled: !editable || (savedId !== undefined && !dirty), deleteDisabled,
       save: () => void save(), remove: requestDelete,
     });
-  }, [embedded, onEmbeddedActionsChange, canSave, canDelete, pending, editable, deleteDisabled, save, requestDelete]);
+  }, [embedded, onEmbeddedActionsChange, canSave, canDelete, pending, editable, savedId, dirty, deleteDisabled, save, requestDelete]);
   useEffect(() => () => onEmbeddedActionsChange?.(null), [onEmbeddedActionsChange]);
   const remove = async () => {
     setConfirm(null);
@@ -230,7 +230,8 @@ export function SalesDeliveryCreatePage({
     { key: 'write', actions: [
       { label: '신규', icon: NoteAddOutlinedIcon, visible: Boolean(permissions?.create) && mode !== 'view',
         disabled: pending || loading || Boolean(overDelivery), onClick: () => dirty ? setConfirm('new') : reset() },
-      { label: '저장', icon: SaveIcon, visible: canSave, saving: pending, disabled: !editable, onClick: () => void save() },
+      { label: '저장', icon: SaveIcon, visible: canSave, saving: pending,
+        disabled: !editable || (savedId !== undefined && !dirty), onClick: () => void save() },
     ] },
     { key: 'delete', actions: [
       { label: '삭제', icon: DeleteForeverOutlinedIcon, visible: Boolean(permissions?.delete) && mode !== 'view', disabled: !canDelete || deleteDisabled, onClick: requestDelete },

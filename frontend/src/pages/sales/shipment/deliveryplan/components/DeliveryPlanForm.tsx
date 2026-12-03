@@ -10,11 +10,13 @@ import { addExactSalesDecimals, formatSalesOrderAmount } from '../../../order/cr
 import { compareGridExactDecimals } from '../../../../../shared/components/f1-grid/utils/gridExactDecimal';
 import type { PlanRow } from '../types/salesDeliveryPlan.types';
 
-export function DeliveryPlanForm({ storageKey, planNo, orderNo, orderDt, customerName, rows, setRows, gridRef, editable, canSelectOrder, onSelectOrder }: {
+export function DeliveryPlanForm({ storageKey, planNo, orderNo, orderDt, customerName, rows, setRows, gridRef,
+  onGridDraftChange, editable, canSelectOrder, onSelectOrder }: {
   storageKey: string;
   planNo: string; orderNo: string; orderDt: string; customerName: string;
   rows: PlanRow[]; setRows: Dispatch<SetStateAction<PlanRow[]>>;
   gridRef: RefObject<F1GridRef<PlanRow> | null>;
+  onGridDraftChange?: (dirty: boolean) => void;
   editable: boolean; canSelectOrder: boolean; onSelectOrder: () => void;
 }) {
   const policy = usePolicyDecimalRule();
@@ -27,6 +29,7 @@ export function DeliveryPlanForm({ storageKey, planNo, orderNo, orderDt, custome
   const quantityRule = useMemo(() => policy && resolveDecimalColumn(plannedColumn, policy), [plannedColumn, policy]);
   const [gridVersion, setGridVersion] = useState(0);
   const pendingEdit = useRef<string | null>(null);
+  const editStartValue = useRef<string | null>(null);
   useEffect(() => {
     if (pendingEdit.current && editable) {
       gridRef.current?.startEdit(pendingEdit.current, 'plannedQty');
@@ -111,8 +114,16 @@ export function DeliveryPlanForm({ storageKey, planNo, orderNo, orderDt, custome
         <Box><Typography variant="subtitle1" sx={{ fontWeight: 700 }}>출하계획 상세</Typography>
           <Typography variant="caption" color="text.secondary">같은 수주 품목을 예정일별로 분할할 수 있습니다.</Typography></Box>
       </Box>
-      <Box sx={{ flex: '1 0 260px', minHeight: 260, minWidth: 0, overflow: 'hidden', px: 2 }}>
+      <Box sx={{ flex: '1 0 260px', minHeight: 260, minWidth: 0, overflow: 'hidden', px: 2 }}
+        onChangeCapture={(event) => {
+          const target = event.target;
+          if (editStartValue.current === null
+            || !(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
+          onGridDraftChange?.(target.value !== editStartValue.current);
+        }}>
         <F1Grid key={gridVersion} ref={gridRef} storageKey={storageKey} ariaLabel="출하계획 상세 목록" rows={rows} columns={columns} rowKey="rowId"
+          onBeforeEdit={(context) => { editStartValue.current = String(context.value ?? ''); }}
+          onAfterEdit={() => { editStartValue.current = null; onGridDraftChange?.(false); }}
           onChangesChange={() => {
             const active = gridRef.current?.getActiveRows();
             if (active) setRows((current) => JSON.stringify(active) === JSON.stringify(current) ? current : active);
