@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest';
 import { WorkStandardFormulaTab } from '../src/pages/co/work-standard/components/WorkStandardFormulaTab';
 import { SAMPLE_WORK_STANDARDS } from '../src/pages/co/work-standard/data/workStandard.data';
+import { createFormulaColumns } from '../src/pages/co/work-standard/data/workStandardFormula';
 import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 
@@ -48,6 +49,15 @@ async function chooseMaterial() {
 }
 
 describe('work standard formula picker targets', () => {
+  it('uses the shared decimal contract for the formula percentage column', () => {
+    const column = createFormulaColumns({
+      disabled: false,
+      onOpenMaterialPicker: () => {},
+    }).find((item) => item.field === 'contentPercent');
+
+    expect(column).toMatchObject({ type: 'decimal', decimal: {} });
+  });
+
   it('shows legacy formula fields and keeps row values when a material is selected', async () => {
     renderFormulaTab();
     expect(screen.queryByRole('columnheader', { name: '순번' })).not.toBeInTheDocument();

@@ -24,19 +24,17 @@
 - 프론트엔드: 관련 10개 테스트 파일, 308개 테스트 통과.
 - 프론트엔드: `npm run build` 통과.
 - 프론트엔드: `npm run ci:rules` 통과(31개 규칙, 1,701개 파일; 경고 120건). 작업표준서 상세 패널의 이력·댓글 누락 경고는 해소됐고, 일부 기존 baseline 및 UI/구조 경고는 남아 있다.
+- PR CI 후속: 최신 aggregate의 배합비 필드 `contentPercent`에 공통 소수점 계약을 연결하고, 변경 이력 화면 테스트 fixture에 API가 반환하는 `changedByLoginId`를 반영했다. 관련 회귀 테스트 7개 파일 60개 테스트가 통과했다.
 - 스키마 계약: `node --test tools/tests/test_work_standard_schema.cjs` 통과(11개).
-- 백엔드: 작업표준서·댓글 권한/Mapper 및 변경 이력 actor 조회 대상 테스트 46개 중 45개 통과, PostgreSQL 통합 테스트 1개는 격리 DB 환경이 없어 skip.
-- 백엔드 전체 테스트 컴파일은 작업 트리에 이미 수정되어 있던 무관한 `SystemChangeHistoryServiceImplSystemCommentTest`의 컴파일 오류로 중단됐다. 관련 대상 테스트는 해당 테스트 클래스만 제외해 실행했으며, 그 파일은 수정하거나 되돌리지 않았다.
+- 백엔드: 작업표준서·댓글 권한/Mapper·변경 이력·거래명세서 삭제 이력 대상 테스트 83개 중 82개 통과, PostgreSQL 통합 테스트 1개는 격리 DB 환경이 없어 skip.
 
 ## 미완료 검증 및 제한
 
 - `WORK_STANDARD_TEST_URL`, `WORK_STANDARD_TEST_USER`, `WORK_STANDARD_TEST_PASSWORD`가 구성되지 않아 실제 PostgreSQL 저장·롤백 통합 검증은 수행하지 않았다. 전용 격리 DB가 아닌 공유 DB에서는 통합 테스트를 실행하지 않는다.
 - 브라우저는 로그인 화면까지만 확인되어 인증된 저장 흐름과 375px·768px·1280px 반응형 화면을 검증하지 못했다. 따라서 스크린샷은 생성하지 않았다.
 
-## 제안 커밋 메시지
+## GitHub 작업
 
-제목: `feat(work-standard): persist full work standard aggregate`
-
-본문: `작업표준서 품목·공정 선택과 전체 저장, 감사 이력 표시를 연결합니다.`
-
-커밋은 생성하지 않았다.
+- 작업표준서 구현 커밋: `b5c7a7fb` (`feat: 작업표준서 aggregate 저장 및 상세 편집`).
+- 작업 브랜치: `feature/20261203-task-batch`.
+- PR: [#115](https://github.com/f1soft611/s-erp/pull/115).

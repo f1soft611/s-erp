@@ -3,6 +3,10 @@ import type {
   F1GridColumn,
 } from '../../../../shared/components/f1-grid';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
+import {
+  decimalColumnOptions,
+  getDecimalColumnContract,
+} from '../../../../shared/services/decimalColumnContract';
 import type { WorkStandardFormulaRow } from '../types/workStandard.types';
 import { BOM_TYPE_OPTIONS } from './workStandard.data';
 
@@ -55,6 +59,7 @@ export function createFormulaColumns({
   disabled,
   onOpenMaterialPicker,
 }: FormulaColumnOptions): F1GridColumn<WorkStandardFormulaRow>[] {
+  const contract = getDecimalColumnContract('co.workStandard');
   return [
     {
       field: 'inputOrder',
@@ -90,7 +95,7 @@ export function createFormulaColumns({
     {
       field: 'contentPercent',
       headerName: '함량(%)',
-      type: 'number',
+      ...decimalColumnOptions(contract, 'contentPercent'),
       width: 100,
       align: 'right',
       editable: !disabled,
