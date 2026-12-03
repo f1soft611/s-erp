@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { Box, Chip, Divider, IconButton, Menu, MenuItem, Stack, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
@@ -18,6 +18,23 @@ import type { StatementItem } from '../../types/salesStatement.types';
 import { renderGroupwareLinkPreview } from '../../../../../groupware/shared/components/renderGroupwareLinkPreview';
 
 const amount = (value: number | string, rule?: SalesAmountRule) => formatSalesOrderAmount(value, rule);
+function InfoItem({ label, children, wide = false }: { label: string; children: ReactNode; wide?: boolean }) {
+  return <Box sx={{ minWidth: 0, gridColumn: wide ? '1 / -1' : undefined }}>
+    <Typography variant="caption" color="text.secondary" component="div">{label}</Typography>
+    <Typography variant="body2" component="div" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{children}</Typography>
+  </Box>;
+}
+function InfoGroup({ title, children }: { title: string; children: ReactNode }) {
+  return <Box role="group" aria-label={title} sx={{
+    minWidth: 0, border: '1px solid', borderColor: 'divider',
+    borderRadius: 1, p: { xs: 1.5, sm: 2 }, bgcolor: 'background.paper',
+  }}>
+    <Typography component="h3" variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>{title}</Typography>
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.5 }}>
+      {children}
+    </Box>
+  </Box>;
+}
 export function StatementDetailPanel({ item, loading, loadError, onRetry, canEdit, onClose, onView, onEdit, onPrint }: {
   item: StatementItem | null; loading: boolean; loadError: PanelLoadError | null; onRetry: () => void; canEdit: boolean;
   onClose: () => void; onView: () => void; onEdit: () => void; onPrint: () => void;
@@ -45,7 +62,7 @@ export function StatementDetailPanel({ item, loading, loadError, onRetry, canEdi
             <ProfileAvatar name={writer} imageUrl={item.createdByProfileImage} fallback={writer.slice(0, 1)}
               sx={{ width: 40, height: 40, flexShrink: 0 }} />
             <Box><Typography variant="body2" sx={{ fontWeight: 700 }}>{writer}</Typography>
-              <Typography variant="caption" color="text.secondary">{item.createdAt || '작성자'}</Typography></Box>
+              <Typography variant="caption" color="text.secondary">작성자 · 등록 {item.createdAt ?? '-'}</Typography></Box>
           </Stack>
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <Chip size="small" color="primary" label={item.deliveryType === 'ORDER' ? '수주출하' : '직출하'} />
@@ -66,22 +83,30 @@ export function StatementDetailPanel({ item, loading, loadError, onRetry, canEdi
           gap: 2, border: '1px solid', borderColor: 'divider', borderRadius: 1, p: { xs: 2, sm: 2.5 }, bgcolor: 'action.hover' }}>
           <Box><Typography variant="caption" color="text.secondary">거래처</Typography>
             <Typography variant="h6" sx={{ fontWeight: 700 }}>{item.customerName || '-'}</Typography>
-            <Typography variant="body2">명세일: {item.statementDt}　출하번호: {item.deliveryNo}</Typography></Box>
+            <Stack direction="row" spacing={2} useFlexGap sx={{ mt: 1, flexWrap: 'wrap' }}>
+              <InfoItem label="명세일">{item.statementDt || '-'}</InfoItem>
+              <InfoItem label="출하번호">{item.deliveryNo || '-'}</InfoItem>
+            </Stack></Box>
           <Box sx={{ minWidth: 0, textAlign: { sm: 'right' } }}><Typography variant="caption" color="text.secondary">총 합계</Typography>
             <Typography variant="h5" sx={{ fontWeight: 800, overflowWrap: 'anywhere' }}>{amount(item.totalAmt, amountRule)}</Typography></Box>
         </Box>
-        <Box role="group" aria-label="거래명세서 기본정보"
-          sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: { xs: 1.5, sm: 2 } }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>기본정보</Typography>
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.5 }}>
-            <Typography variant="body2">공급자: {item.supplierName || '-'}</Typography>
-            <Typography variant="body2">거래처코드: {item.customerCode || '-'}</Typography>
-            <Typography variant="body2">출하일자: {item.deliveryDt}</Typography>
-            <Typography variant="body2">비고: {item.remark || '-'}</Typography>
-          </Box>
+        <Box role="group" aria-label="거래명세서 기본정보" sx={{
+          display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 1.5,
+        }}>
+          <InfoGroup title="거래명세서 정보">
+            <InfoItem label="공급자">{item.supplierName || '-'}</InfoItem>
+            <InfoItem label="거래처코드">{item.customerCode || '-'}</InfoItem>
+          </InfoGroup>
+          <InfoGroup title="출하 정보">
+            <InfoItem label="출하일자">{item.deliveryDt || '-'}</InfoItem>
+            <InfoItem label="비고" wide>{item.remark || '-'}</InfoItem>
+          </InfoGroup>
         </Box>
         <Box sx={{ minWidth: 0 }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>거래명세서 품목 ({item.details.length}건)</Typography>
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
+            <Typography component="h3" variant="subtitle2" sx={{ fontWeight: 700 }}>거래명세서 품목</Typography>
+            <Chip size="small" variant="outlined" label={`${item.details.length}건`} />
+          </Stack>
           <TableContainer sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, overflowX: 'auto' }}>
             <Table size="small" aria-label="거래명세서 품목 목록" sx={{ minWidth: 560,
               '& .MuiTableCell-head': { bgcolor: 'action.hover', color: 'text.secondary', fontWeight: 700, whiteSpace: 'nowrap' },
@@ -103,12 +128,12 @@ export function StatementDetailPanel({ item, loading, loadError, onRetry, canEdi
             </Table>
           </TableContainer>
         </Box>
+        <OwnerCommentsSection ownerType="SALES_STATEMENT" ownerId={item.salesStatementId} renderContentPreview={renderGroupwareLinkPreview} onSettled={setSettledOwnerId} reloadKey={commentsReloadKey} />
+      </Stack> : null}
+    </PostDetailPanel>
     {item ? <CommonDialog open={historyOpen} onClose={() => setHistoryOpen(false)}
       title="변경 이력" description={`명세번호: ${item.statementNo}`} size="lg" fullScreenOnMobile>
       <ChangeHistoryPanel docType="SALES_STATEMENT" docId={item.salesStatementId} />
     </CommonDialog> : null}
-        <OwnerCommentsSection ownerType="SALES_STATEMENT" ownerId={item.salesStatementId} renderContentPreview={renderGroupwareLinkPreview} onSettled={setSettledOwnerId} reloadKey={commentsReloadKey} />
-      </Stack> : null}
-    </PostDetailPanel>
   </PageAreaOverlay>;
 }

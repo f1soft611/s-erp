@@ -633,11 +633,7 @@
     "frontend/src/pages/materials/outbound/status/components/PurchaseOutboundStatusDetailPanel.tsx",
     "frontend/src/pages/materials/receipt/status/components/PurchaseReceiptStatusDetailPanel.tsx",
     "frontend/src/pages/materials/request/status/components/PurchaseRequestStatusDetailPanel.tsx",
-    "frontend/src/pages/quality/inspect/status/components/QualityInspectionStatusDetailPanel.tsx",
-    "frontend/src/pages/sales/quotation/status/components/QuotationStatusDetailPanel.tsx",
-    "frontend/src/pages/sales/shipment/delivery/status/components/DeliveryStatusDetailPanel.tsx",
-    "frontend/src/pages/sales/shipment/deliveryplan/status/SalesDeliveryPlanStatusPage.tsx",
-    "frontend/src/pages/sales/shipment/statement/status/components/StatementDetailPanel.tsx"
+    "frontend/src/pages/quality/inspect/status/components/QualityInspectionStatusDetailPanel.tsx"
   ],
   "_lineCounts": {
     "QUAL-001": {
