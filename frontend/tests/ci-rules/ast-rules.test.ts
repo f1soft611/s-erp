@@ -11,6 +11,8 @@ import * as ui003 from '../../scripts/ci-rules/rules/UI-003.mjs';
 // @ts-expect-error .mjs 모듈
 import * as ux001 from '../../scripts/ci-rules/rules/UX-001.mjs';
 // @ts-expect-error .mjs 모듈
+import * as ui009 from '../../scripts/ci-rules/rules/UI-009.mjs';
+// @ts-expect-error .mjs 모듈
 import * as lib001 from '../../scripts/ci-rules/rules/LIB-001.mjs';
 
 const PAGE = 'src/pages/a/Page.tsx';
@@ -134,5 +136,28 @@ describe('review fixes: local names that shadow globals', () => {
   });
   it('UX-001 does not flag when the else branch also saves the message', () => {
     expect(run(ux001, 'src/pages/a/useX.ts', 'if (!isApiNetworkError(e)) { setError(a); } else { setError(b); }')).toEqual([]);
+  });
+});
+
+describe('UI-009 이동 주소 대상 ID 노출 금지', () => {
+  const opts = { allowedParams: ['pushNotificationId'] };
+  it('flags string and template route paths carrying an id query', () => {
+    expect(run(ui009, PAGE, "navigate('/groupware/doc/write?approvalId=1');", opts)).toHaveLength(1);
+    expect(run(ui009, PAGE, 'navigate(`/sales/order/status?salesOrderId=${id}`);', opts)).toHaveLength(1);
+    expect(run(ui009, PAGE, "const p = '/a/b?x=1&roomId=2';", opts)).toHaveLength(1);
+  });
+  it('reports the line of the literal', () => {
+    const v = run(ui009, PAGE, "const a = 1;\nnavigate('/m?messageId=3');", opts);
+    expect(v[0].line).toBe(2);
+  });
+  it('allows state navigation, short links, server api paths and allowedParams', () => {
+    expect(run(ui009, PAGE, "navigate('/sales/order/status', { state: { shortLinkDetail: { contentId: 1 } } });", opts)).toEqual([]);
+    expect(run(ui009, PAGE, "navigate('/s/abc');", opts)).toEqual([]);
+    expect(run(ui009, PAGE, "apiGet('/api/v1/approvals?approvalId=1');", opts)).toEqual([]);
+    expect(run(ui009, PAGE, "navigate('/groupware/notifications?pushNotificationId=5');", opts)).toEqual([]);
+  });
+  it('ignores non-id queries, comments and test files outside src', () => {
+    expect(run(ui009, PAGE, "navigate('/a?scope=x');\n// '/a?approvalId=1'", opts)).toEqual([]);
+    expect(run(ui009, 'tests/x.test.ts', "navigate('/a?approvalId=1');", opts)).toEqual([]);
   });
 });

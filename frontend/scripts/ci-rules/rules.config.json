@@ -142,5 +142,12 @@
     "exemptDirs": [
       "src/pages/groupware/"
     ]
+  },
+  "UI-009": {
+    "baseline": true,
+    "baselineLevel": "warning",
+    "allowedParams": [
+      "pushNotificationId"
+    ]
   }
 }

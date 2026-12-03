@@ -600,5 +600,19 @@
     "allowed": "기준 미확정",
     "exception": "해당 없음",
     "fix": "팀이 주석 필수 범위를 확정하면 규칙을 추가합니다."
+  },
+  {
+    "id": "UI-009",
+    "name": "이동 주소 대상 ID 노출 금지",
+    "description": "화면 이동 주소(navigate·Link·href 등에 쓰는 / 로 시작하는 경로)에 ?<이름>Id= 형태로 문서·대상 ID를 싣지 않는다. 주소창에는 경로만 두고 ID는 라우터 state(location.state)로 전달한다. 서버 API 호출 주소(/api/)와 allowedParams(pushNotificationId)는 제외한다.",
+    "scope": "frontend/src",
+    "level": "blocking",
+    "implemented": "runner",
+    "tool": "ci-rules(TypeScript AST)",
+    "source": "알림함 이동주소 ID숨김 상세사양서(docs/spec/20261203), 공통 문서공유 짧은링크 상세사양서",
+    "violation": "navigate(`/sales/order/status?salesOrderId=${id}`), '/groupware/doc/write?approvalId=1'",
+    "allowed": "navigate('/sales/order/status', { state: { shortLinkDetail: { paramName: 'salesOrderId', contentId: id } } }), 짧은 링크 /s/{code}",
+    "exception": "기존 화면은 baseline.json 에 동결(Warning), 신규 코드는 Blocking. 알림 ID 자체(pushNotificationId)는 rules.config.json allowedParams",
+    "fix": "주소에는 경로만 두고 대상 ID는 navigate(path, { state })로 전달하세요(notificationPath.ts resolveNotificationTarget 참고). 이 규칙은 주소창 노출을 줄이는 것이며 권한 검증은 서버가 계속 합니다."
   }
 ]
