@@ -468,6 +468,29 @@ it('refreshes the status list quietly after saving in the edit dialog', async ()
   expect(grid).toHaveTextContent('TS-1');
   await act(async () => finishReload([row]));
 }, 20000);
+it('disables the statement edit save until a value changes and disables it again after restoring', async () => {
+  vi.mocked(getStatementStatus).mockResolvedValue([{ ...detail, salesStatementId: 3, statementNo: 'TS-1',
+    statementDt: '2026-11-09', deliveryNo: 'SD-1', customerCode: 'C1', customerName: '거래처', lineTotalAmt: 220 }]);
+  render(<NotificationProvider><RouterProvider router={createMemoryRouter([
+    { path: '/', element: <SalesStatementStatusPage {...props} /> }])} /></NotificationProvider>);
+  fireEvent.click(await screen.findByRole('button', { name: 'TS-1 상세 보기' }));
+  const panel = await screen.findByRole('region', { name: '거래명세서 상세' });
+  await within(panel).findByRole('table', { name: '거래명세서 품목 목록' });
+  fireEvent.click(within(panel).getByRole('button', { name: '거래명세서 더보기' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: '수정' }));
+  const dialog = await screen.findByRole('dialog', { name: '거래명세서 수정' });
+  await within(dialog).findByDisplayValue('TS-1');
+
+  const save = within(dialog).getByRole('button', { name: '저장', exact: true });
+  expect(save).toBeDisabled();
+  const remark = within(dialog).getByRole('textbox', { name: '비고' });
+  fireEvent.change(remark, { target: { value: '변경 비고' } });
+  await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.change(remark, { target: { value: '' } });
+  await waitFor(() => expect(save).toBeDisabled());
+  expect(updateStatement).not.toHaveBeenCalled();
+});
+
 async function openStatementEditor() {
   vi.mocked(getStatementStatus).mockResolvedValue([{ ...detail, salesStatementId: 3, statementNo: 'TS-1',
     statementDt: '2026-11-09', deliveryNo: 'SD-1', customerCode: 'C1', customerName: '거래처', lineTotalAmt: 220 }]);

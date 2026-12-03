@@ -82,6 +82,7 @@ export function SalesDeliveryPlanStatusPage({
   const [selected, setSelected] = useState<DeliveryPlanItem | DeliveryPlanStatusRow | null>(null);
   const [details, setDetails] = useState<DeliveryPlanDetail[]>([]);
   const [editRows, setEditRows] = useState<PlanRow[]>([]);
+  const [gridDraftDirty, setGridDraftDirty] = useState(false);
   const editGridRef = useRef<F1GridRef<PlanRow>>(null);
   const [dialogMode, setDialogMode] = useState<'view' | 'edit' | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -146,6 +147,7 @@ export function SalesDeliveryPlanStatusPage({
     setSelected(row ?? null);
     setDetails([]);
     setEditRows([]);
+    setGridDraftDirty(false);
     setDetailLoading(true);
     setDetailLoaded(false);
     setDetailError(null);
@@ -168,11 +170,14 @@ export function SalesDeliveryPlanStatusPage({
     orderDetail.openDetail(row.salesOrderId);
   }, [closePanel, orderDetail.closeEditor, orderDetail.openDetail]);
 
+  const hasPlanChanges = JSON.stringify(editGridRef.current?.getActiveRows() ?? editRows) !== JSON.stringify(planRowsFromDetails(details));
   const save = async () => {
     if (!selected || !policyReady) return;
+    const activeRows = editGridRef.current?.getActiveRows() ?? editRows;
+    if (JSON.stringify(activeRows) === JSON.stringify(planRowsFromDetails(details))) return;
     const request = {
       ...(policy ? { decimalPolicy: policy, decimalColumns: getDecimalColumnContract('sales.deliveryPlan') } : {}),
-      details: (editGridRef.current?.getActiveRows() ?? editRows).map((row) => ({
+      details: activeRows.map((row) => ({
         salesDeliveryPlanDetailId: row.salesDeliveryPlanDetailId,
         salesOrderId: row.salesOrderId,
         salesOrderDetailId: row.salesOrderDetailId,
@@ -251,6 +256,7 @@ export function SalesDeliveryPlanStatusPage({
     }
     setDialogMode(null);
     setEditRows(planRowsFromDetails(details));
+    setGridDraftDirty(false);
     setDialogError('');
   };
   const orderNumbers = Array.from(new Set(details.map((detail) => detail.orderNo))).join(', ');
@@ -386,7 +392,7 @@ export function SalesDeliveryPlanStatusPage({
       </PostDetailPanel></PageAreaOverlay> : null}
     {selected && dialogMode ? <CommonDialog open title={dialogMode === 'edit' ? '출하계획 수정' : '출하계획 상세보기'}
       onClose={closeDialog} size="lg" bodyMode="fill" disableBodyGutters paperHeight="min(900px, 92vh)" fullScreenOnMobile
-      actions={dialogMode === 'edit' ? <><Button variant="contained" disabled={saving || !policyReady} onClick={() => void save()}>저장</Button>
+      actions={dialogMode === 'edit' ? <><Button variant="contained" disabled={saving || !policyReady || (!hasPlanChanges && !gridDraftDirty)} onClick={() => void save()}>저장</Button>
         <Button disabled={saving} onClick={closeDialog}>취소</Button></> : <Button onClick={closeDialog}>닫기</Button>}>
       <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <Box sx={{ ...COMMON_DIALOG_BODY_PADDING, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, flex: 1, overflowX: 'hidden', overflowY: 'auto', gap: 2 }}>
@@ -395,6 +401,7 @@ export function SalesDeliveryPlanStatusPage({
         <SalesDecimalPolicyError status={policyState.status} network={policyState.network} />
         <DeliveryPlanForm gridRef={editGridRef} storageKey="sales-delivery-plan-status-details-v1" planNo={selected.planNo} orderNo={selectedOrderNumbers} orderDt={selectedOrderDates}
           customerName={selectedCustomerNames} rows={editRows} setRows={setEditRows} editable={dialogMode === 'edit' && !saving && policyReady}
+          onGridDraftChange={setGridDraftDirty}
           canSelectOrder={false} onSelectOrder={() => undefined} />
       </Box>
       </Box>

@@ -180,7 +180,7 @@ export function useSalesStatementCreate({
     return normalized;
   }, [date]);
   const save = useCallback(async () => {
-    if (!editable || busy.current) return;
+    if (!editable || (id !== undefined && !dirty) || busy.current) return;
     const statementDt = commitDate();
     if (!statementDt) return;
     if (!source) { setError('출하와 명세일을 입력해 주세요.'); return; }
@@ -201,7 +201,7 @@ export function useSalesStatementCreate({
       apply(value); showSuccess(`거래명세서가 저장되었습니다. 명세번호: ${value.statementNo}`); onSaved?.();
     } catch (cause) { setError(cause instanceof Error ? cause.message : '거래명세서 저장에 실패했습니다.'); }
     finally { busy.current = false; setPending(false); }
-  }, [showSuccess, editable, source, commitDate, remark, id, apply, onSaved, selectedIds]);
+  }, [showSuccess, editable, source, commitDate, remark, id, apply, onSaved, selectedIds, dirty]);
   const remove = useCallback(async () => {
     if (!canDelete || !id || busy.current) return;
     if (!(await confirm({ title: '거래명세서 삭제', description: '거래명세서를 삭제하시겠습니까?' }))) return;
@@ -223,10 +223,10 @@ export function useSalesStatementCreate({
   const print = useCallback(() => setPrinting(true), []);
   useEffect(() => {
     if (embedded) onEmbeddedActionsChange?.({
-      canSave, canDelete, saving: pending, saveDisabled: !editable,
+      canSave, canDelete, saving: pending, saveDisabled: !editable || (id !== undefined && !dirty),
       save: () => void save(), remove: () => void remove(), print, canPrint: Boolean(item),
     });
-  }, [embedded, onEmbeddedActionsChange, canSave, canDelete, pending, editable, save, remove, print, item]);
+  }, [embedded, onEmbeddedActionsChange, canSave, canDelete, pending, editable, save, remove, print, item, id, dirty]);
   useEffect(() => () => onEmbeddedActionsChange?.(null), [onEmbeddedActionsChange]);
 
   return {

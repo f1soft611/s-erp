@@ -134,6 +134,26 @@ beforeEach(() => {
   vi.mocked(getDelivery).mockResolvedValue(item as Awaited<ReturnType<typeof getDelivery>>);
   vi.mocked(getDeliveryStatus).mockResolvedValue([]);
 });
+it('disables the delivery edit save until a value changes and disables it again after restoring', async () => {
+  vi.mocked(getDeliveryStatus).mockResolvedValue([{ ...item, ...item.details[0] }] as Awaited<ReturnType<typeof getDeliveryStatus>>);
+  mount(<SalesDeliveryStatusPage {...props}
+    selectedModule={{ ...props.selectedModule, tree: [{
+      id: 'delivery-create', name: '출하등록', pageKey: 'delivery-create',
+      permissions: { read: false, create: false, update: true, delete: false },
+    }] }}
+    selectedMenuPermissions={{ read: true, create: false, update: false, delete: false }} />);
+  const dialog = await openStatusDocument('edit');
+  await within(dialog).findByDisplayValue('SD-1');
+
+  const save = within(dialog).getByRole('button', { name: '저장', exact: true });
+  expect(save).toBeDisabled();
+  const place = within(dialog).getByLabelText('출하장소');
+  fireEvent.change(place, { target: { value: '수정 장소' } });
+  await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.change(place, { target: { value: '원래 장소' } });
+  await waitFor(() => expect(save).toBeDisabled());
+  expect(updateDelivery).not.toHaveBeenCalled();
+});
 it('uses the server date as the initial delivery date for a new delivery', async () => {
   mount(<SalesDeliveryCreatePage {...props} />);
 
@@ -161,6 +181,9 @@ it('allows shipment editing after retrying a failed policy lookup', async () => 
     expect(screen.getByRole('button', { name: '저장', exact: true })).toBeDisabled();
     policy.mockResolvedValue({});
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    await waitFor(() => expect(screen.getByLabelText('출하장소')).toBeEnabled());
+    expect(screen.getByRole('button', { name: '저장', exact: true })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('출하장소'), { target: { value: '수정 장소' } });
     await waitFor(() => expect(screen.getByRole('button', { name: '저장', exact: true })).toBeEnabled());
     expect(screen.queryByText('소수점 정책을 불러오지 못했습니다. 다시 조회해 주세요.')).not.toBeInTheDocument();
   } finally { policy.mockRestore(); }
@@ -349,6 +372,7 @@ it('prevents duplicate save and reloads authoritative server amounts', async () 
     vi.mocked(updateDelivery).mockImplementation(() => new Promise((done) => { resolve = done; }));
     mount(<GridDecimalModuleProvider moduleCode="SALES"><SalesDeliveryCreatePage {...props} salesDeliveryId={1} /></GridDecimalModuleProvider>);
     await screen.findByDisplayValue('SD-1');
+    fireEvent.change(screen.getByLabelText('출하장소'), { target: { value: '중복 저장 테스트' } });
     const save = await waitFor(() => {
       const button = screen.getByRole('button', { name: '저장', exact: true });
       expect(button).toBeEnabled();
@@ -454,7 +478,7 @@ it('retains only registration-menu update and delete capabilities in status deta
   const dialog = await openStatusDocument('edit');
   await within(dialog).findByDisplayValue('SD-1');
   expect(within(dialog).getByLabelText('출하장소')).toBeEnabled();
-  expect(within(dialog).getByRole('button', { name: '저장', exact: true })).toBeEnabled();
+  expect(within(dialog).getByRole('button', { name: '저장', exact: true })).toBeDisabled();
   expect(within(dialog).getByRole('button', { name: '삭제', exact: true })).toBeEnabled();
   const footer = within(dialog).getByTestId('common-dialog-actions');
   expect(within(footer).getByRole('button', { name: '저장', exact: true })).toBeInTheDocument();
