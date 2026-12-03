@@ -122,6 +122,7 @@ class CommentOwnerAccessServiceImplTest {
     @Test
     void fromName_isCaseInsensitiveAndTrims() {
         assertThat(CommentOwner.fromName("  sales_delivery_plan ")).isEqualTo(CommentOwner.SALES_DELIVERY_PLAN);
+        assertThat(CommentOwner.fromName("SALES_DESTINATION")).isEqualTo(CommentOwner.SALES_DESTINATION);
         assertThat(CommentOwner.fromName("nope")).isNull();
         assertThat(CommentOwner.fromName(null)).isNull();
         assertThat(CommentOwner.SALES_DELIVERY.getMenuPath()).isEqualTo("/sales/delivery/delivery-status");

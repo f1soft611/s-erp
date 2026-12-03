@@ -190,7 +190,7 @@ public class SalesStatementServiceImpl {
         params.put("salesStatementId", id);
         if (dao.deleteHeader(params) != 1) throw notFound("거래명세서를 찾을 수 없습니다.");
         dao.clearSourceDetailLinks(params);
-        history.recordDeleteWithoutSystemComment(ChangeDoc.SALES_STATEMENT, tenantId, userId, id,
+        history.recordDelete(ChangeDoc.SALES_STATEMENT, tenantId, userId, id,
                 String.valueOf(before.get("statementNo")), historySnapshot(before));
     }
 

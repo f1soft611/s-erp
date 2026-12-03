@@ -20,15 +20,20 @@ import egovframework.let.sales.master.destination.domain.model.SalesDestinationV
 import egovframework.let.sales.master.destination.domain.model.SalesDestinationCustomerVO;
 import egovframework.let.sales.master.destination.domain.repository.SalesDestinationDAO;
 import egovframework.let.sales.master.destination.service.SalesDestinationService;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 
 @Service("salesDestinationService")
 public class SalesDestinationServiceImpl extends EgovAbstractServiceImpl implements SalesDestinationService {
     private final SalesDestinationDAO dao;
     private final IdSequenceService sequences;
+    private final SystemChangeHistoryService history;
 
-    public SalesDestinationServiceImpl(SalesDestinationDAO dao, IdSequenceService sequences) {
+    public SalesDestinationServiceImpl(SalesDestinationDAO dao, IdSequenceService sequences,
+            SystemChangeHistoryService history) {
         this.dao = dao;
         this.sequences = sequences;
+        this.history = history;
     }
 
     @Override
@@ -97,12 +102,19 @@ public class SalesDestinationServiceImpl extends EgovAbstractServiceImpl impleme
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void delete(Long tenantId, Long id) throws Exception {
+    public void delete(Long tenantId, String userId, Long id) throws Exception {
         requirePositive(tenantId, "테넌트");
+        if (!StringUtils.hasText(userId)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "인증 사용자 정보를 확인할 수 없습니다.");
+        }
         requirePositive(id, "납품처");
         Map<String, Object> values = params(tenantId, null, id);
         if (dao.countOrders(values) > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "수주에 사용된 납품처는 삭제할 수 없습니다.");
+        }
+        SalesDestinationVO before = dao.find(values);
+        if (before == null) {
+            throw notFound();
         }
         try {
             if (dao.deleteDestination(values) != 1) {
@@ -111,6 +123,8 @@ public class SalesDestinationServiceImpl extends EgovAbstractServiceImpl impleme
         } catch (DataIntegrityViolationException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "수주에 사용된 납품처는 삭제할 수 없습니다.", ex);
         }
+        history.recordDelete(ChangeDoc.SALES_DESTINATION, tenantId, userId, id,
+                before.getDestinationCode(), before);
     }
 
     private Map<String, Object> validateInput(Long tenantId, String userId, SalesDestinationVO input) throws Exception {

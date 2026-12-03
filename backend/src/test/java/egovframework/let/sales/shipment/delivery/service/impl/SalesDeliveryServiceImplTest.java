@@ -625,8 +625,32 @@ class SalesDeliveryServiceImplTest {
         lockOrder.verify(dao).selectDelivery(anyMap());
         lockOrder.verify(dao).lockSourceOrder(anyMap());
         lockOrder.verify(dao).lockDeliveryHeader(anyMap());
+        org.mockito.InOrder deleteOrder = inOrder(dao, history);
+        deleteOrder.verify(dao).softDeleteDeliveryHeader(anyMap());
+        deleteOrder.verify(history).recordDelete(ChangeDoc.SALES_DELIVERY, 71L, "user01", 501L,
+                stored.getDeliveryNo(), stored);
+        assertThat(stored.getDetails()).hasSize(1);
         assertStatus(HttpStatus.NOT_FOUND, () ->
                 service.deleteDelivery(71L, "user01", 501L));
+    }
+
+    @Test
+    void deleteUsesFreshHeaderSnapshotAfterLockingTheDelivery() throws Exception {
+        SalesDeliveryVO observed = storedOrderDelivery("2");
+        SalesDeliveryVO fresh = storedOrderDelivery("2");
+        fresh.setDeliveryNo("SD-FRESH");
+        fresh.setRemark("latest");
+        when(dao.selectDelivery(anyMap())).thenReturn(observed, fresh);
+        when(dao.lockDeliveryHeader(anyMap())).thenReturn(storedOrderDelivery("2"));
+        when(dao.selectDeliveryDetails(anyMap()))
+                .thenReturn(observed.getDetails(), fresh.getDetails());
+        when(dao.lockSourceOrder(anyMap())).thenReturn(orderSnapshot());
+        when(dao.softDeleteDeliveryHeader(anyMap())).thenReturn(1);
+
+        service.deleteDelivery(71L, "user01", 501L);
+
+        verify(history).recordDelete(ChangeDoc.SALES_DELIVERY, 71L, "user01", 501L,
+                "SD-FRESH", fresh);
     }
 
     @Test

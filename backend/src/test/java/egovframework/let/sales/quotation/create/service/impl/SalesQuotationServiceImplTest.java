@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -259,6 +260,42 @@ class SalesQuotationServiceImplTest {
         service.deleteQuotation(71L, "writer", 300L);
         verify(dao).softDelete(argThat(m -> Long.valueOf(71).equals(m.get("tenantId"))
                 && "writer".equals(m.get("updatedBy"))));
+    }
+
+    @Test
+    void deleteRecordsTheQuotationSnapshotAfterSoftDelete() throws Exception {
+        SalesQuotationVO before = new SalesQuotationVO();
+        before.setQuotationNo("QT-001");
+        before.setCreatedBy("writer");
+        when(dao.selectForUpdate(anyMap())).thenReturn(before);
+        when(dao.selectHeader(anyMap())).thenReturn(before);
+        when(dao.selectDetails(anyMap())).thenReturn(Collections.emptyList());
+        when(dao.softDelete(anyMap())).thenReturn(1);
+
+        service.deleteQuotation(71L, "writer", 300L);
+
+        InOrder inOrder = inOrder(dao, history);
+        inOrder.verify(dao).selectForUpdate(anyMap());
+        inOrder.verify(dao).selectHeader(anyMap());
+        inOrder.verify(dao).selectDetails(anyMap());
+        inOrder.verify(dao).softDelete(anyMap());
+        inOrder.verify(history).recordDelete(ChangeDoc.SALES_QUOTATION, 71L, "writer", 300L,
+                "QT-001", before);
+        assertThat(before.getDetails()).isEmpty();
+    }
+
+    @Test
+    void deleteDoesNotRecordHistoryWhenSoftDeleteFails() throws Exception {
+        SalesQuotationVO before = new SalesQuotationVO();
+        before.setCreatedBy("writer");
+        when(dao.selectForUpdate(anyMap())).thenReturn(before);
+        when(dao.selectHeader(anyMap())).thenReturn(before);
+        when(dao.selectDetails(anyMap())).thenReturn(Collections.emptyList());
+        when(dao.softDelete(anyMap())).thenReturn(0);
+
+        assertStatus(() -> service.deleteQuotation(71L, "writer", 300L), HttpStatus.CONFLICT);
+
+        verify(history, never()).recordDelete(any(), any(), any(), any(), any(), any());
     }
 
     @Test

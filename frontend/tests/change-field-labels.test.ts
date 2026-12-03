@@ -11,6 +11,13 @@ describe('describeChangePath', () => {
     expect(describeChangePath('SALES_ORDER', 'totalAmt').label).toBe('총 합계');
   });
 
+  it('납품처 삭제 이력은 납품처 컬럼명으로 표시하고 식별자를 숨긴다', () => {
+    expect(describeChangePath('SALES_DESTINATION', 'destinationCode').label).toBe('납품처코드');
+    expect(describeChangePath('SALES_DESTINATION', 'destinationName').label).toBe('납품처명');
+    expect(describeChangePath('SALES_DESTINATION', 'salesDestinationId').hidden).toBe(true);
+    expect(describeChangePath('SALES_DESTINATION', 'customerId').hidden).toBe(true);
+  });
+
   it('상세 행 필드는 "품목 n행 · 컬럼명"으로 바꾼다', () => {
     expect(describeChangePath('SALES_ORDER', 'details[2].orderQty')).toEqual({ label: '품목 2행 · 주문수량', hidden: false });
     expect(describeChangePath('SALES_ORDER', 'details[1].materialName').label).toBe('품목 1행 · 품목명');
