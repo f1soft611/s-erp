@@ -1,0 +1,830 @@
+package egovframework.let.co.master.workstandard.service.impl;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+
+import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+import org.springframework.web.server.ResponseStatusException;
+
+import egovframework.let.co.master.material.domain.model.MaterialInfoVO;
+import egovframework.let.co.master.material.domain.repository.MaterialInfoDAO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardAggregateVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardFormulaVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardGroupSourceVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardKey;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessOptionVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardReferenceCondition;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardRequestVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardSearchCondition;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardSetProductVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardSubMaterialVO;
+import egovframework.let.co.master.workstandard.domain.repository.WorkStandardDAO;
+import egovframework.let.co.master.workstandard.service.WorkStandardService;
+import egovframework.let.common.idsequence.service.IdSequenceService;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
+
+@Service("workStandardService")
+public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements WorkStandardService {
+    private static final String CHANGE_TYPE_GROUP = "WORK_STANDARD_CHANGE_TYPE";
+    private static final String MATERIAL_TYPE_GROUP = "MATERIAL_TYPE";
+    private static final String WORK_STANDARD_NO_GENERATOR = "WORK_STANDARD_NO";
+
+    private final WorkStandardDAO workStandardDAO;
+    private final MaterialInfoDAO materialInfoDAO;
+    private final SystemChangeHistoryService changeHistory;
+    private final IdSequenceService idSequenceService;
+
+    public WorkStandardServiceImpl(
+            WorkStandardDAO workStandardDAO,
+            MaterialInfoDAO materialInfoDAO,
+            SystemChangeHistoryService changeHistory,
+            IdSequenceService idSequenceService) {
+        this.workStandardDAO = workStandardDAO;
+        this.materialInfoDAO = materialInfoDAO;
+        this.changeHistory = changeHistory;
+        this.idSequenceService = idSequenceService;
+    }
+
+    @Override
+    public List<WorkStandardHeaderVO> listWorkStandards(
+            Long tenantId, WorkStandardSearchCondition condition) throws Exception {
+        requireTenant(tenantId);
+        WorkStandardSearchCondition scoped = new WorkStandardSearchCondition();
+        scoped.setTenantId(tenantId);
+        if (condition != null) {
+            scoped.setKeyword(condition.getKeyword());
+            scoped.setChangeType(condition.getChangeType());
+            scoped.setItemKind(condition.getItemKind());
+            scoped.setPeriodFrom(condition.getPeriodFrom());
+            scoped.setPeriodTo(condition.getPeriodTo());
+            scoped.setLatestOnly(condition.getLatestOnly());
+        }
+        List<WorkStandardHeaderVO> rows = workStandardDAO.selectWorkStandardList(scoped);
+        return rows == null ? Collections.<WorkStandardHeaderVO>emptyList() : rows;
+    }
+
+    @Override
+    public WorkStandardAggregateVO getWorkStandard(Long tenantId, Long workStandardId) throws Exception {
+        requireTenant(tenantId);
+        requireDocumentId(workStandardId);
+        return loadAggregate(tenantId, workStandardId);
+    }
+
+    @Override
+    public List<WorkStandardProcessOptionVO> listProcessOptions(Long tenantId) throws Exception {
+        requireTenant(tenantId);
+        List<WorkStandardProcessOptionVO> options = workStandardDAO.selectProcessOptions(tenantId);
+        return options == null ? Collections.<WorkStandardProcessOptionVO>emptyList() : options;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public WorkStandardAggregateVO createWorkStandard(
+            Long tenantId, Long actorId, WorkStandardRequestVO request) throws Exception {
+        requireIdentity(tenantId, actorId);
+        validateHeaderRequest(request, false);
+
+        WorkStandardReferenceCondition materialCondition = reference(tenantId, request.getMaterialId());
+        if (workStandardDAO.selectWorkStandardHeaderByMaterialId(materialCondition) != null) {
+            throw conflict("이미 해당 품목의 작업표준서가 등록되어 있습니다.");
+        }
+
+        MaterialInfoVO material = requireActiveMaterial(tenantId, request.getMaterialId());
+        ItemHierarchy hierarchy = resolveHierarchy(tenantId, material);
+        validateRequest(tenantId, request, hierarchy.itemKind);
+        validateDetailIds(request, null);
+
+        WorkStandardHeaderVO header = createHeader(
+                tenantId, actorId, request, hierarchy, generateWorkStandardNo(tenantId));
+        Long workStandardId;
+        try {
+            workStandardId = workStandardDAO.insertWorkStandardHeader(header);
+        } catch (DuplicateKeyException ex) {
+            throw conflict("이미 해당 품목의 작업표준서가 등록되어 있습니다.");
+        }
+        if (workStandardId == null) {
+            throw new IllegalStateException("작업표준서 등록 결과를 확인할 수 없습니다.");
+        }
+        writeDetails(tenantId, actorId, workStandardId, request, hierarchy.itemKind, null);
+        WorkStandardAggregateVO created = loadAggregate(tenantId, workStandardId);
+        changeHistory.recordCreate(ChangeDoc.WORK_STANDARD, tenantId, String.valueOf(actorId),
+                workStandardId, created.getHeader().getManagementNo(), created);
+        return created;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public WorkStandardAggregateVO updateWorkStandard(
+            Long tenantId, Long actorId, Long workStandardId, WorkStandardRequestVO request) throws Exception {
+        requireIdentity(tenantId, actorId);
+        requireDocumentId(workStandardId);
+        validateHeaderRequest(request, true);
+
+        WorkStandardKey key = new WorkStandardKey(tenantId, workStandardId);
+        WorkStandardHeaderVO existing = workStandardDAO.selectWorkStandardHeaderForUpdate(key);
+        if (existing == null) {
+            throw notFound();
+        }
+        if (existing.getUpdatedAt() == null
+                || !existing.getUpdatedAt().equals(request.getExpectedUpdatedAt())) {
+            throw conflict("작업표준서가 다른 사용자에 의해 변경되었습니다. 다시 조회해 주세요.");
+        }
+        if (!existing.getMaterialId().equals(request.getMaterialId())) {
+            throw new IllegalArgumentException("수정 시 품목은 변경할 수 없습니다.");
+        }
+
+        requireActiveMaterial(tenantId, existing.getMaterialId());
+        validateRequest(tenantId, request, existing.getItemKind());
+        WorkStandardAggregateVO before = loadAggregate(tenantId, workStandardId);
+        validateDetailIds(request, before);
+        WorkStandardHeaderVO header = updateHeader(tenantId, actorId, workStandardId, request, existing);
+        if (workStandardDAO.updateWorkStandardHeader(header) == 0) {
+            throw conflict("작업표준서가 다른 사용자에 의해 변경되었습니다. 다시 조회해 주세요.");
+        }
+        writeDetails(tenantId, actorId, workStandardId, request, existing.getItemKind(), before);
+        WorkStandardAggregateVO updated = loadAggregate(tenantId, workStandardId);
+        changeHistory.recordUpdate(ChangeDoc.WORK_STANDARD, tenantId, String.valueOf(actorId),
+                workStandardId, updated.getHeader().getManagementNo(), before, updated);
+        return updated;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteWorkStandard(Long tenantId, Long actorId, Long workStandardId) throws Exception {
+        requireIdentity(tenantId, actorId);
+        requireDocumentId(workStandardId);
+        WorkStandardKey key = new WorkStandardKey(tenantId, workStandardId);
+        WorkStandardHeaderVO existing = workStandardDAO.selectWorkStandardHeaderForUpdate(key);
+        if (existing == null) {
+            throw notFound();
+        }
+        if (isGroupSource(tenantId, workStandardId, existing.getMaterialId())) {
+            throw conflict("품규 작업표준서가 참조 중인 품군 작업표준서는 삭제할 수 없습니다.");
+        }
+
+        WorkStandardAggregateVO before = loadAggregate(tenantId, workStandardId);
+        workStandardDAO.deleteProcessRows(key);
+        workStandardDAO.deleteFormulaRows(key);
+        workStandardDAO.deleteSubMaterialRows(key);
+        workStandardDAO.deleteSetProductRows(key);
+        if (workStandardDAO.deleteWorkStandardHeader(key) == 0) {
+            throw notFound();
+        }
+        changeHistory.recordDelete(ChangeDoc.WORK_STANDARD, tenantId, String.valueOf(actorId),
+                workStandardId, existing.getManagementNo(), before);
+    }
+
+    private boolean isGroupSource(Long tenantId, Long workStandardId, Long materialId) throws Exception {
+        WorkStandardSearchCondition condition = new WorkStandardSearchCondition();
+        condition.setTenantId(tenantId);
+        List<WorkStandardHeaderVO> documents = workStandardDAO.selectWorkStandardList(condition);
+        if (documents == null) {
+            return false;
+        }
+        for (WorkStandardHeaderVO document : documents) {
+            if (!workStandardId.equals(document.getWorkStandardId())
+                    && materialId.equals(document.getGroupMaterialId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private WorkStandardAggregateVO loadAggregate(Long tenantId, Long workStandardId) throws Exception {
+        WorkStandardKey key = new WorkStandardKey(tenantId, workStandardId);
+        WorkStandardHeaderVO header = workStandardDAO.selectWorkStandardHeaderById(key);
+        if (header == null) {
+            throw notFound();
+        }
+        WorkStandardAggregateVO aggregate = new WorkStandardAggregateVO();
+        aggregate.setHeader(header);
+        aggregate.setProcessRows(emptyIfNull(workStandardDAO.selectProcessRows(key)));
+        aggregate.setFormulaRows(emptyIfNull(workStandardDAO.selectFormulaRows(key)));
+        aggregate.setSubMaterialRows(emptyIfNull(workStandardDAO.selectSubMaterialRows(key)));
+        aggregate.setSetProductRows(emptyIfNull(workStandardDAO.selectSetProductRows(key)));
+        if ("child".equals(header.getItemKind()) && header.getGroupMaterialId() != null) {
+            WorkStandardHeaderVO sourceHeader = workStandardDAO.selectWorkStandardHeaderByMaterialId(
+                    reference(tenantId, header.getGroupMaterialId()));
+            if (sourceHeader != null) {
+                WorkStandardGroupSourceVO source = new WorkStandardGroupSourceVO();
+                source.setWorkStandardId(sourceHeader.getWorkStandardId());
+                source.setMaterialId(sourceHeader.getMaterialId());
+                source.setMaterialName(sourceHeader.getMaterialName());
+                source.setRevision(sourceHeader.getRevision());
+                source.setLatestRevision(sourceHeader.getRevision());
+                WorkStandardKey sourceKey = new WorkStandardKey(tenantId, sourceHeader.getWorkStandardId());
+                source.setProcessRows(emptyIfNull(workStandardDAO.selectProcessRows(sourceKey)));
+                source.setFormulaRows(emptyIfNull(workStandardDAO.selectFormulaRows(sourceKey)));
+                aggregate.setGroupSource(source);
+            }
+        }
+        return aggregate;
+    }
+
+    private WorkStandardHeaderVO createHeader(
+            Long tenantId, Long actorId, WorkStandardRequestVO request,
+            ItemHierarchy hierarchy, String managementNo) {
+        WorkStandardHeaderVO header = new WorkStandardHeaderVO();
+        header.setTenantId(tenantId);
+        header.setActorId(actorId);
+        header.setMaterialId(request.getMaterialId());
+        header.setRevision((short) 1);
+        header.setItemKind(hierarchy.itemKind);
+        header.setGroupMaterialId(hierarchy.groupMaterialId);
+        header.setGroupRevision(hierarchy.groupRevision);
+        header.setMaterialTypeCode(normalizeOptional(request.getMaterialTypeCode()));
+        header.setChangeTypeCode(request.getChangeType().trim());
+        header.setManagementNo(managementNo);
+        header.setApplyStartDt(request.getApplyStartDt());
+        header.setApplyEndDt(request.getApplyEndDt());
+        header.setEstablishedDt(request.getEstablishedDt());
+        header.setRevisedDt(request.getRevisedDt());
+        header.setProductionManagerId(request.getProductionManagerId());
+        header.setResearcherId(request.getResearcherId());
+        header.setSalesManagerId(request.getSalesManagerId());
+        return header;
+    }
+
+    private WorkStandardHeaderVO updateHeader(
+            Long tenantId,
+            Long actorId,
+            Long workStandardId,
+            WorkStandardRequestVO request,
+            WorkStandardHeaderVO existing) {
+        WorkStandardHeaderVO header = createHeader(tenantId, actorId, request, new ItemHierarchy(
+                existing.getItemKind(), existing.getGroupMaterialId(), existing.getGroupRevision()),
+                existing.getManagementNo());
+        header.setWorkStandardId(workStandardId);
+        header.setRevision((short) 1);
+        header.setExpectedUpdatedAt(request.getExpectedUpdatedAt());
+        header.setMaterialId(existing.getMaterialId());
+        return header;
+    }
+
+    private ItemHierarchy resolveHierarchy(Long tenantId, MaterialInfoVO material) throws Exception {
+        if ("Y".equalsIgnoreCase(material.getParentAt())) {
+            return new ItemHierarchy("group", null, null);
+        }
+        Long parentMaterialId = material.getParentMaterialId();
+        if (parentMaterialId != null
+                && Boolean.TRUE.equals(workStandardDAO.selectActiveMaterial(reference(tenantId, parentMaterialId)))) {
+            MaterialInfoVO parent = materialInfoDAO.selectMaterialById(materialParams(tenantId, parentMaterialId));
+            if (parent != null && "Y".equalsIgnoreCase(parent.getParentAt())) {
+                WorkStandardHeaderVO source = workStandardDAO.selectWorkStandardHeaderByMaterialId(
+                        reference(tenantId, parentMaterialId));
+                Short sourceRevision = source == null ? null : source.getRevision();
+                return new ItemHierarchy("child", parentMaterialId, sourceRevision);
+            }
+        }
+        return new ItemHierarchy("single", null, null);
+    }
+
+    private void validateHeaderRequest(WorkStandardRequestVO request, boolean update) {
+        if (request == null) {
+            throw new IllegalArgumentException("저장 요청이 비어 있습니다.");
+        }
+        if (request.getMaterialId() == null || request.getMaterialId() <= 0) {
+            throw new IllegalArgumentException("품목은 필수입니다.");
+        }
+        if (!StringUtils.hasText(request.getChangeType())) {
+            throw new IllegalArgumentException("변경구분은 필수입니다.");
+        }
+        if (request.getApplyStartDt() == null) {
+            throw new IllegalArgumentException("적용시작일은 필수입니다.");
+        }
+        if (request.getApplyEndDt() != null && request.getApplyEndDt().isBefore(request.getApplyStartDt())) {
+            throw new IllegalArgumentException("적용종료일은 적용시작일보다 빠를 수 없습니다.");
+        }
+        if (update && request.getExpectedUpdatedAt() == null) {
+            throw new IllegalArgumentException("수정 기준일시가 필요합니다.");
+        }
+        if (request.getProcessRows() == null || request.getFormulaRows() == null
+                || request.getSubMaterialRows() == null || request.getSetProductRows() == null) {
+            throw new IllegalArgumentException("공정·배합비·부재료·셋트제품 배열을 모두 전달해야 합니다.");
+        }
+    }
+
+    private void validateRequest(Long tenantId, WorkStandardRequestVO request, String itemKind) throws Exception {
+        if (!activeCommonCode(tenantId, CHANGE_TYPE_GROUP, request.getChangeType().trim())) {
+            throw new IllegalArgumentException("사용할 수 없는 변경구분입니다.");
+        }
+        if (StringUtils.hasText(request.getMaterialTypeCode())
+                && !activeCommonCode(tenantId, MATERIAL_TYPE_GROUP, request.getMaterialTypeCode().trim())) {
+            throw new IllegalArgumentException("사용할 수 없는 품목유형입니다.");
+        }
+        validateUsers(tenantId, request);
+        Set<String> inputOrders = validateFormulas(tenantId, request.getFormulaRows(), itemKind);
+        validateProcesses(tenantId, request.getProcessRows(), inputOrders);
+        validateSubMaterials(tenantId, request.getSubMaterialRows());
+        validateSetProducts(tenantId, request.getSetProductRows());
+    }
+
+    private void validateUsers(Long tenantId, WorkStandardRequestVO request) throws Exception {
+        Long[] userIds = new Long[] {
+                request.getProductionManagerId(), request.getResearcherId(), request.getSalesManagerId()
+        };
+        for (Long userId : userIds) {
+            if (userId != null && !Boolean.TRUE.equals(workStandardDAO.selectActiveUser(reference(tenantId, userId)))) {
+                throw new IllegalArgumentException("담당자는 현재 테넌트의 사용 중인 사용자여야 합니다.");
+            }
+        }
+    }
+
+    private void validateProcesses(
+            Long tenantId, List<WorkStandardRequestVO.ProcessRow> rows, Set<String> inputOrders) throws Exception {
+        for (WorkStandardRequestVO.ProcessRow row : rows) {
+            if (row == null || row.getProcessMapId() == null || row.getProcessMapId() <= 0) {
+                throw new IllegalArgumentException("공정행의 공정·작업장 연결은 필수입니다.");
+            }
+            if (!StringUtils.hasText(row.getDescription())) {
+                throw new IllegalArgumentException("공정행의 작업설명은 필수입니다.");
+            }
+            if (!isInteger(row.getQty()) || !isInteger(row.getWorkMinutes())) {
+                throw new IllegalArgumentException("공정 수량과 작업시간은 정수만 입력할 수 있습니다.");
+            }
+            if (StringUtils.hasText(row.getInputMaterials())) {
+                for (String value : row.getInputMaterials().split("\\s*>\\s*", -1)) {
+                    if (!StringUtils.hasText(value) || !inputOrders.contains(value.trim())) {
+                        throw new IllegalArgumentException("공정 투입원료는 배합비의 투입순서에서 선택해 주세요.");
+                    }
+                }
+            }
+            if (!Boolean.TRUE.equals(workStandardDAO.selectActiveProcessMap(
+                    reference(tenantId, row.getProcessMapId())))) {
+                throw new IllegalArgumentException("공정행의 작업장·공정 연결을 확인할 수 없습니다.");
+            }
+        }
+    }
+
+    private Set<String> validateFormulas(
+            Long tenantId, List<WorkStandardRequestVO.FormulaRow> rows, String itemKind) throws Exception {
+        if ("child".equals(itemKind) && !rows.isEmpty()) {
+            throw new IllegalArgumentException("품규 자체 배합비는 저장할 수 없습니다.");
+        }
+        Set<String> inputOrders = new HashSet<String>();
+        BigDecimal contentTotal = BigDecimal.ZERO;
+        for (WorkStandardRequestVO.FormulaRow row : rows) {
+            if (row == null || row.getMaterialId() == null || row.getMaterialId() <= 0) {
+                throw new IllegalArgumentException("배합비 원료는 필수입니다.");
+            }
+            if (!StringUtils.hasText(row.getInputOrder())) {
+                throw new IllegalArgumentException("배합비 투입순서는 필수입니다.");
+            }
+            String inputOrder = row.getInputOrder().trim();
+            inputOrders.add(inputOrder);
+            if (row.getContentPercent() == null || row.getContentPercent().compareTo(BigDecimal.ZERO) < 0
+                    || row.getContentPercent().compareTo(new BigDecimal("100")) > 0) {
+                throw new IllegalArgumentException("배합비 함량은 0 이상 100 이하여야 합니다.");
+            }
+            if (row.getValidFrom() != null && row.getValidTo() != null
+                    && row.getValidTo().isBefore(row.getValidFrom())) {
+                throw new IllegalArgumentException("배합비 유효종료일은 유효시작일보다 빠를 수 없습니다.");
+            }
+            contentTotal = contentTotal.add(row.getContentPercent());
+            requireActiveMaterial(tenantId, row.getMaterialId());
+        }
+        if (contentTotal.compareTo(new BigDecimal("100")) > 0) {
+            throw new IllegalArgumentException("배합비 함량 합계는 100%를 초과할 수 없습니다.");
+        }
+        return inputOrders;
+    }
+
+    private void validateSubMaterials(Long tenantId, List<WorkStandardRequestVO.SubMaterialRow> rows)
+            throws Exception {
+        for (WorkStandardRequestVO.SubMaterialRow row : rows) {
+            if (row == null) {
+                throw new IllegalArgumentException("부재료 행을 확인해 주세요.");
+            }
+            if (isEmpty(row)) {
+                continue;
+            }
+            if (row.getMaterialId() == null || row.getMaterialId() <= 0) {
+                throw new IllegalArgumentException("입력한 부재료 행에 품목을 지정해 주세요.");
+            }
+            if (!isPositive(row.getRequiredQty())) {
+                throw new IllegalArgumentException("부재료 수량은 0보다 커야 합니다.");
+            }
+            if (row.getValidFrom() != null && row.getValidTo() != null
+                    && row.getValidTo().isBefore(row.getValidFrom())) {
+                throw new IllegalArgumentException("부재료 유효종료일은 유효시작일보다 빠를 수 없습니다.");
+            }
+            requireActiveMaterial(tenantId, row.getMaterialId());
+        }
+    }
+
+    private void validateSetProducts(Long tenantId, List<WorkStandardRequestVO.SetProductRow> rows)
+            throws Exception {
+        for (WorkStandardRequestVO.SetProductRow row : rows) {
+            if (row == null) {
+                throw new IllegalArgumentException("셋트제품 행을 확인해 주세요.");
+            }
+            if (isEmpty(row)) {
+                continue;
+            }
+            if (row.getMaterialId() == null || row.getMaterialId() <= 0) {
+                throw new IllegalArgumentException("입력한 셋트제품 행에 품목을 지정해 주세요.");
+            }
+            if (!isPositive(row.getQty())) {
+                throw new IllegalArgumentException("셋트제품 수량은 0보다 커야 합니다.");
+            }
+            requireActiveMaterial(tenantId, row.getMaterialId());
+        }
+    }
+
+    private void writeDetails(
+            Long tenantId, Long actorId, Long workStandardId, WorkStandardRequestVO request,
+            String itemKind, WorkStandardAggregateVO before) throws Exception {
+        List<WorkStandardProcessVO> processRows = processRows(tenantId, workStandardId, actorId, request);
+        List<WorkStandardFormulaVO> formulaRows = formulaRows(tenantId, workStandardId, actorId, request, itemKind);
+        List<WorkStandardSubMaterialVO> subMaterialRows =
+                subMaterialRows(tenantId, workStandardId, actorId, request);
+        List<WorkStandardSetProductVO> setProductRows =
+                setProductRows(tenantId, workStandardId, actorId, request);
+
+        if (before != null) {
+            WorkStandardKey key = new WorkStandardKey(tenantId, workStandardId);
+            workStandardDAO.shiftProcessSortSequences(key);
+            workStandardDAO.shiftFormulaSortSequences(key);
+            workStandardDAO.shiftSubMaterialSortSequences(key);
+            workStandardDAO.shiftSetProductSortSequences(key);
+            workStandardDAO.deleteProcessRowsExceptIds(
+                    batch(tenantId, actorId, workStandardId, rowsWithIds(processRows, WorkStandardProcessVO::getProcessDetailId)));
+            workStandardDAO.deleteFormulaRowsExceptIds(
+                    batch(tenantId, actorId, workStandardId, rowsWithIds(formulaRows, WorkStandardFormulaVO::getFormulaDetailId)));
+            workStandardDAO.deleteSubMaterialRowsExceptIds(
+                    batch(tenantId, actorId, workStandardId, rowsWithIds(subMaterialRows, WorkStandardSubMaterialVO::getSubMaterialDetailId)));
+            workStandardDAO.deleteSetProductRowsExceptIds(
+                    batch(tenantId, actorId, workStandardId, rowsWithIds(setProductRows, WorkStandardSetProductVO::getSetProductDetailId)));
+            preserveRegistrationAudit(processRows, before.getProcessRows(), WorkStandardProcessVO::getProcessDetailId);
+            preserveRegistrationAudit(formulaRows, before.getFormulaRows(), WorkStandardFormulaVO::getFormulaDetailId);
+            preserveRegistrationAudit(
+                    subMaterialRows, before.getSubMaterialRows(), WorkStandardSubMaterialVO::getSubMaterialDetailId);
+            preserveRegistrationAudit(
+                    setProductRows, before.getSetProductRows(), WorkStandardSetProductVO::getSetProductDetailId);
+        }
+
+        insertProcessRows(tenantId, actorId, workStandardId, processRows);
+        insertFormulaRows(tenantId, actorId, workStandardId, formulaRows);
+        insertSubMaterialRows(tenantId, actorId, workStandardId, subMaterialRows);
+        insertSetProductRows(tenantId, actorId, workStandardId, setProductRows);
+    }
+
+    private List<WorkStandardProcessVO> processRows(
+            Long tenantId, Long workStandardId, Long actorId, WorkStandardRequestVO request) {
+        List<WorkStandardProcessVO> rows = new ArrayList<>();
+        int sequence = 1;
+        for (WorkStandardRequestVO.ProcessRow source : request.getProcessRows()) {
+            WorkStandardProcessVO row = new WorkStandardProcessVO();
+            row.setProcessDetailId(source.getProcessDetailId());
+            row.setTenantId(tenantId);
+            row.setWorkStandardId(workStandardId);
+            row.setActorId(actorId);
+            row.setSortSeq(sequence++);
+            row.setProcessMapId(source.getProcessMapId());
+            row.setInputMaterials(source.getInputMaterials());
+            row.setDescription(source.getDescription());
+            row.setImportant(source.getImportant());
+            row.setPlace(source.getPlace());
+            row.setEquipment(source.getEquipment());
+            row.setContainer(source.getContainer());
+            row.setMethod(source.getMethod());
+            row.setTempFrom(source.getTempFrom());
+            row.setTempTo(source.getTempTo());
+            row.setTempTol(source.getTempTol());
+            row.setDurationFrom(source.getDurationFrom());
+            row.setDurationTo(source.getDurationTo());
+            row.setDurationTol(source.getDurationTol());
+            row.setRpmFrom(source.getRpmFrom());
+            row.setRpmTo(source.getRpmTo());
+            row.setRpmTol(source.getRpmTol());
+            row.setFilterTool(source.getFilterTool());
+            row.setFilterValue(source.getFilterValue());
+            row.setFilterUnit(source.getFilterUnit());
+            row.setItemName(source.getItemName());
+            row.setBox(source.getBox());
+            row.setQty(source.getQty());
+            row.setArea(source.getArea());
+            row.setWorkMinutes(source.getWorkMinutes());
+            row.setRemark(source.getRemark());
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private List<WorkStandardFormulaVO> formulaRows(
+            Long tenantId, Long workStandardId, Long actorId, WorkStandardRequestVO request, String itemKind)
+            throws Exception {
+        List<WorkStandardFormulaVO> rows = new ArrayList<>();
+        if ("child".equals(itemKind)) {
+            return rows;
+        }
+        int sequence = 1;
+        for (WorkStandardRequestVO.FormulaRow source : request.getFormulaRows()) {
+            MaterialInfoVO material = requireActiveMaterial(tenantId, source.getMaterialId());
+            WorkStandardFormulaVO row = new WorkStandardFormulaVO();
+            row.setFormulaDetailId(source.getFormulaDetailId());
+            row.setTenantId(tenantId);
+            row.setWorkStandardId(workStandardId);
+            row.setActorId(actorId);
+            row.setSortSeq(sequence++);
+            row.setInputOrder(source.getInputOrder().trim());
+            row.setMaterialId(source.getMaterialId());
+            row.setUnit(StringUtils.hasText(material.getUnit()) ? material.getUnit() : "");
+            row.setContentPercent(source.getContentPercent());
+            row.setConsumeProcess(source.getConsumeProcess());
+            row.setBomType(source.getBomType());
+            row.setMaterialDissolving(source.getMaterialDissolving());
+            row.setValidFrom(source.getValidFrom());
+            row.setValidTo(source.getValidTo());
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private List<WorkStandardSubMaterialVO> subMaterialRows(
+            Long tenantId, Long workStandardId, Long actorId, WorkStandardRequestVO request) {
+        List<WorkStandardSubMaterialVO> rows = new ArrayList<>();
+        int sequence = 1;
+        for (WorkStandardRequestVO.SubMaterialRow source : request.getSubMaterialRows()) {
+            if (isEmpty(source)) {
+                continue;
+            }
+            WorkStandardSubMaterialVO row = new WorkStandardSubMaterialVO();
+            row.setSubMaterialDetailId(source.getSubMaterialDetailId());
+            row.setTenantId(tenantId);
+            row.setWorkStandardId(workStandardId);
+            row.setActorId(actorId);
+            row.setSortSeq(sequence++);
+            row.setMaterialId(source.getMaterialId());
+            row.setRequiredQty(source.getRequiredQty());
+            row.setConsumeProcess(source.getConsumeProcess());
+            row.setBomType(source.getBomType());
+            row.setValidFrom(source.getValidFrom());
+            row.setValidTo(source.getValidTo());
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private List<WorkStandardSetProductVO> setProductRows(
+            Long tenantId, Long workStandardId, Long actorId, WorkStandardRequestVO request) {
+        List<WorkStandardSetProductVO> rows = new ArrayList<>();
+        int sequence = 1;
+        for (WorkStandardRequestVO.SetProductRow source : request.getSetProductRows()) {
+            if (isEmpty(source)) {
+                continue;
+            }
+            WorkStandardSetProductVO row = new WorkStandardSetProductVO();
+            row.setSetProductDetailId(source.getSetProductDetailId());
+            row.setTenantId(tenantId);
+            row.setWorkStandardId(workStandardId);
+            row.setActorId(actorId);
+            row.setSortSeq(sequence++);
+            row.setMaterialId(source.getMaterialId());
+            row.setQty(source.getQty());
+            row.setRemark(source.getRemark());
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private void validateDetailIds(WorkStandardRequestVO request, WorkStandardAggregateVO before) {
+        List<WorkStandardProcessVO> existingProcesses =
+                before == null ? Collections.<WorkStandardProcessVO>emptyList() : before.getProcessRows();
+        List<WorkStandardFormulaVO> existingFormulas =
+                before == null ? Collections.<WorkStandardFormulaVO>emptyList() : before.getFormulaRows();
+        List<WorkStandardSubMaterialVO> existingSubMaterials =
+                before == null ? Collections.<WorkStandardSubMaterialVO>emptyList() : before.getSubMaterialRows();
+        List<WorkStandardSetProductVO> existingSetProducts =
+                before == null ? Collections.<WorkStandardSetProductVO>emptyList() : before.getSetProductRows();
+
+        validateDetailIds(request.getProcessRows(), existingProcesses,
+                WorkStandardRequestVO.ProcessRow::getProcessDetailId, WorkStandardProcessVO::getProcessDetailId,
+                "공정");
+        validateDetailIds(request.getFormulaRows(), existingFormulas,
+                WorkStandardRequestVO.FormulaRow::getFormulaDetailId, WorkStandardFormulaVO::getFormulaDetailId,
+                "배합비");
+        validateDetailIds(request.getSubMaterialRows(), existingSubMaterials,
+                WorkStandardRequestVO.SubMaterialRow::getSubMaterialDetailId,
+                WorkStandardSubMaterialVO::getSubMaterialDetailId, "부재료");
+        validateDetailIds(request.getSetProductRows(), existingSetProducts,
+                WorkStandardRequestVO.SetProductRow::getSetProductDetailId,
+                WorkStandardSetProductVO::getSetProductDetailId, "셋트제품");
+    }
+
+    private <R, T> void validateDetailIds(
+            List<R> requestedRows, List<T> existingRows, Function<R, Long> requestedId,
+            Function<T, Long> existingId, String label) {
+        Set<Long> allowedIds = new HashSet<Long>();
+        for (T row : existingRows) {
+            Long id = existingId.apply(row);
+            if (id != null) {
+                allowedIds.add(id);
+            }
+        }
+        Set<Long> seenIds = new HashSet<Long>();
+        for (R row : requestedRows) {
+            Long id = requestedId.apply(row);
+            if (id != null && (!allowedIds.contains(id) || !seenIds.add(id))) {
+                throw new IllegalArgumentException(label + " 상세 ID가 현재 작업표준서에 없거나 중복되었습니다.");
+            }
+        }
+    }
+
+    private <T extends egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailVO>
+            List<T> rowsWithIds(List<T> rows, Function<T, Long> id) {
+        List<T> retained = new ArrayList<T>();
+        for (T row : rows) {
+            if (id.apply(row) != null) {
+                retained.add(row);
+            }
+        }
+        return retained;
+    }
+
+    private <T extends egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailVO>
+            void preserveRegistrationAudit(List<T> rows, List<T> existingRows, Function<T, Long> id) {
+        Map<Long, T> existingById = new HashMap<Long, T>();
+        for (T existing : existingRows) {
+            Long existingId = id.apply(existing);
+            if (existingId != null) {
+                existingById.put(existingId, existing);
+            }
+        }
+        for (T row : rows) {
+            T existing = existingById.get(id.apply(row));
+            if (existing != null) {
+                row.setCreatedAt(existing.getCreatedAt());
+                row.setCreatedBy(existing.getCreatedBy());
+            }
+        }
+    }
+
+    private void insertProcessRows(
+            Long tenantId, Long actorId, Long workStandardId, List<WorkStandardProcessVO> rows) throws Exception {
+        if (!rows.isEmpty()) {
+            workStandardDAO.insertProcessRows(batch(tenantId, actorId, workStandardId, rows));
+        }
+    }
+
+    private void insertFormulaRows(
+            Long tenantId, Long actorId, Long workStandardId, List<WorkStandardFormulaVO> rows) throws Exception {
+        if (!rows.isEmpty()) {
+            workStandardDAO.insertFormulaRows(batch(tenantId, actorId, workStandardId, rows));
+        }
+    }
+
+    private void insertSubMaterialRows(
+            Long tenantId, Long actorId, Long workStandardId, List<WorkStandardSubMaterialVO> rows)
+            throws Exception {
+        if (!rows.isEmpty()) {
+            workStandardDAO.insertSubMaterialRows(batch(tenantId, actorId, workStandardId, rows));
+        }
+    }
+
+    private void insertSetProductRows(
+            Long tenantId, Long actorId, Long workStandardId, List<WorkStandardSetProductVO> rows)
+            throws Exception {
+        if (!rows.isEmpty()) {
+            workStandardDAO.insertSetProductRows(batch(tenantId, actorId, workStandardId, rows));
+        }
+    }
+
+    private <T extends egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailVO>
+            WorkStandardDetailBatchVO<T> batch(Long tenantId, Long actorId, Long workStandardId, List<T> rows) {
+        WorkStandardDetailBatchVO<T> batch = new WorkStandardDetailBatchVO<>();
+        batch.setTenantId(tenantId);
+        batch.setWorkStandardId(workStandardId);
+        batch.setActorId(actorId);
+        batch.setRows(rows);
+        return batch;
+    }
+
+    private MaterialInfoVO requireActiveMaterial(Long tenantId, Long materialId) throws Exception {
+        if (materialId == null || materialId <= 0
+                || !Boolean.TRUE.equals(workStandardDAO.selectActiveMaterial(reference(tenantId, materialId)))) {
+            throw new IllegalArgumentException("현재 테넌트에서 사용 중인 품목을 찾을 수 없습니다.");
+        }
+        MaterialInfoVO material = materialInfoDAO.selectMaterialById(materialParams(tenantId, materialId));
+        if (material == null) {
+            throw new IllegalArgumentException("현재 테넌트에서 사용 중인 품목을 찾을 수 없습니다.");
+        }
+        return material;
+    }
+
+    private boolean activeCommonCode(Long tenantId, String groupCode, String itemCode) throws Exception {
+        WorkStandardReferenceCondition condition = new WorkStandardReferenceCondition();
+        condition.setTenantId(tenantId);
+        condition.setGroupCode(groupCode);
+        condition.setItemCode(itemCode);
+        return Boolean.TRUE.equals(workStandardDAO.selectActiveCommonCode(condition));
+    }
+
+    private WorkStandardReferenceCondition reference(Long tenantId, Long referenceId) {
+        WorkStandardReferenceCondition condition = new WorkStandardReferenceCondition();
+        condition.setTenantId(tenantId);
+        condition.setReferenceId(referenceId);
+        return condition;
+    }
+
+    private Map<String, Object> materialParams(Long tenantId, Long materialId) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("tenantId", tenantId);
+        params.put("materialId", materialId);
+        return params;
+    }
+
+    private boolean isEmpty(WorkStandardRequestVO.SubMaterialRow row) {
+        return row.getMaterialId() == null && row.getRequiredQty() == null
+                && !StringUtils.hasText(row.getConsumeProcess()) && !StringUtils.hasText(row.getBomType())
+                && row.getValidFrom() == null && row.getValidTo() == null;
+    }
+
+    private boolean isEmpty(WorkStandardRequestVO.SetProductRow row) {
+        return row.getMaterialId() == null && row.getQty() == null && !StringUtils.hasText(row.getRemark());
+    }
+
+    private boolean isPositive(BigDecimal value) {
+        return value != null && value.compareTo(BigDecimal.ZERO) > 0;
+    }
+
+    private boolean isInteger(BigDecimal value) {
+        return value == null || value.stripTrailingZeros().scale() <= 0;
+    }
+
+    private String generateWorkStandardNo(Long tenantId) throws Exception {
+        String dateKey = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
+        Long sequence = idSequenceService.nextValue(
+                WORK_STANDARD_NO_GENERATOR, tenantId.toString(), dateKey);
+        if (sequence == null || sequence.longValue() < 1L) {
+            throw new IllegalStateException("작업표준서 번호를 생성할 수 없습니다.");
+        }
+        return String.format(Locale.ROOT, "WS-%s-%04d", dateKey, sequence);
+    }
+
+    private String normalizeOptional(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
+    }
+
+    private <T> List<T> emptyIfNull(List<T> rows) {
+        return rows == null ? Collections.<T>emptyList() : rows;
+    }
+
+    private void requireIdentity(Long tenantId, Long actorId) {
+        requireTenant(tenantId);
+        if (actorId == null || actorId <= 0) {
+            throw new IllegalArgumentException("인증 사용자 정보가 필요합니다.");
+        }
+    }
+
+    private void requireTenant(Long tenantId) {
+        if (tenantId == null || tenantId <= 0) {
+            throw new IllegalArgumentException("인증 테넌트 정보가 필요합니다.");
+        }
+    }
+
+    private void requireDocumentId(Long workStandardId) {
+        if (workStandardId == null || workStandardId <= 0) {
+            throw new IllegalArgumentException("올바른 작업표준서 ID가 필요합니다.");
+        }
+    }
+
+    private ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "작업표준서를 찾을 수 없습니다.");
+    }
+
+    private ResponseStatusException conflict(String message) {
+        return new ResponseStatusException(HttpStatus.CONFLICT, message);
+    }
+
+    private static final class ItemHierarchy {
+        private final String itemKind;
+        private final Long groupMaterialId;
+        private final Short groupRevision;
+
+        private ItemHierarchy(String itemKind, Long groupMaterialId, Short groupRevision) {
+            this.itemKind = itemKind;
+            this.groupMaterialId = groupMaterialId;
+            this.groupRevision = groupRevision;
+        }
+    }
+}

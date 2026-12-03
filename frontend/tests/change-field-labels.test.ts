@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { describeChangePath } from '../src/shared/components/change-history/changeFieldLabels';
+import { formatDiffValue } from '../src/shared/components/change-history/changeDiff';
 
 describe('describeChangePath', () => {
   it('수주 헤더 필드는 수주등록·수주현황 화면의 컬럼명으로 바꾼다', () => {
@@ -14,6 +15,18 @@ describe('describeChangePath', () => {
     expect(describeChangePath('SALES_ORDER', 'details[2].orderQty')).toEqual({ label: '품목 2행 · 주문수량', hidden: false });
     expect(describeChangePath('SALES_ORDER', 'details[1].materialName').label).toBe('품목 1행 · 품목명');
     expect(describeChangePath('SALES_ORDER', 'details[#3].unitPrice').label).toBe('품목 3번째 · 단가');
+  });
+
+  it('작업표준서 이력 항목은 한글 컬럼명으로 표시하고 식별자는 숨긴다', () => {
+    expect(describeChangePath('WORK_STANDARD', 'header.managementNo').label).toBe('작업표준서 번호');
+    expect(describeChangePath('WORK_STANDARD', 'formulaRows[#1].inputOrder').label).toBe('배합비 1번째 · 투입순서');
+    expect(describeChangePath('WORK_STANDARD', 'processRows[#2].description').label).toBe('공정절차 2번째 · 작업설명');
+    expect(describeChangePath('WORK_STANDARD', 'formulaRows[#1].formulaDetailId').hidden).toBe(true);
+  });
+
+  it('이력 비교의 ISO 날짜시간은 초 단위 한국식 표시로 정규화한다', () => {
+    expect(formatDiffValue('2026-12-03T16:52:24.353107')).toBe('2026-12-03 16:52:24');
+    expect(formatDiffValue('2026-12-03')).toBe('2026-12-03');
   });
 
   it('ID·시스템 키는 숨김 처리한다', () => {

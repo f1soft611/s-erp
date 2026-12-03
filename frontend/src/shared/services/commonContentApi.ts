@@ -24,14 +24,19 @@ export type CommonOwnerType =
   | 'SALES_DELIVERY'
   | 'SALES_DELIVERY_COMMENT'
   | 'SALES_STATEMENT'
-  | 'SALES_STATEMENT_COMMENT';
+  | 'SALES_STATEMENT_COMMENT'
+  | 'WORK_STANDARD'
+  | 'WORK_STANDARD_COMMENT';
 
-export type SalesCommentOwnerType =
+export type CommonDocumentCommentOwnerType =
   | 'SALES_QUOTATION'
   | 'SALES_ORDER'
   | 'SALES_DELIVERY_PLAN'
   | 'SALES_DELIVERY'
-  | 'SALES_STATEMENT';
+  | 'SALES_STATEMENT'
+  | 'WORK_STANDARD';
+
+export type SalesCommentOwnerType = Exclude<CommonDocumentCommentOwnerType, 'WORK_STANDARD'>;
 
 export const COMMON_COMMENT_OWNER_TYPE = 'NOTICE_COMMENT' as const;
 

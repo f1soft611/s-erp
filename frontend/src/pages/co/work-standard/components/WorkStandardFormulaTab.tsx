@@ -8,18 +8,14 @@ import {
   type F1GridRef,
   type F1GridRowId,
 } from '../../../../shared/components/f1-grid';
-import { usePolicyDecimalRule } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
 import { MaterialPickerDialog } from '../../../../shared/components/master-picker/MasterPickers';
-import type { GridDecimalRule } from '../../../../shared/services/gridDecimalPolicy.service';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
 import {
-  calculateFormulaTotals,
   createFormulaColumns,
   createFormulaRow,
   duplicateFormulaRow,
-  resolveActiveFormulaRows,
-  resolveFormulaDecimalRules,
   toFormulaMaterialPatch,
+  resolveActiveFormulaRows,
 } from '../data/workStandardFormula';
 import { searchWorkStandardMaterials } from '../services/workStandard.service';
 import type { WorkStandardFormulaRow } from '../types/workStandard.types';
@@ -36,12 +32,6 @@ type FormulaPickerTarget =
   | { rowId: F1GridRowId }
   | { applyPatch: (changes: Partial<WorkStandardFormulaRow>) => void };
 
-const EMPTY_CHANGES: F1GridChanges<WorkStandardFormulaRow> = {
-  insertedRows: [],
-  updatedRows: [],
-  deletedRows: [],
-};
-
 export function WorkStandardFormulaTab({
   rows,
   disabled = false,
@@ -49,15 +39,9 @@ export function WorkStandardFormulaTab({
   onRowsChange,
 }: Props) {
   const gridRef = useRef<F1GridRef<WorkStandardFormulaRow> | null>(null);
-  const [changes, setChanges] = useState(EMPTY_CHANGES);
   const [selectedRowIds, setSelectedRowIds] = useState<F1GridRowId[]>([]);
   const [pickerTarget, setPickerTarget] = useState<FormulaPickerTarget | null>(null);
   const locked = disabled || Boolean(readOnlyNotice);
-
-  const activeRows = useMemo(() => resolveActiveFormulaRows(rows, changes), [changes, rows]);
-  const policy = usePolicyDecimalRule();
-  const rules = useMemo(() => (policy ? resolveFormulaDecimalRules(policy) : undefined), [policy]);
-  const totals = useMemo(() => calculateFormulaTotals(activeRows, rules), [activeRows, rules]);
 
   const openMaterialPicker = useCallback(
     (applyPatch: (changes: Partial<WorkStandardFormulaRow>) => void) => {
@@ -92,17 +76,14 @@ export function WorkStandardFormulaTab({
   const columns = useMemo(
     () =>
       createFormulaColumns({
-        totalQty: totals.inputQty,
         disabled: locked,
         onOpenMaterialPicker: openMaterialPicker,
-        rules,
       }),
-    [locked, openMaterialPicker, rules, totals.inputQty],
+    [locked, openMaterialPicker],
   );
 
   const handleChangesChange = useCallback(
     (next: F1GridChanges<WorkStandardFormulaRow>) => {
-      setChanges(next);
       onRowsChange?.(
         resolveActiveFormulaRows(rows, next),
         next.insertedRows.length + next.updatedRows.length + next.deletedRows.length > 0,
@@ -176,54 +157,12 @@ export function WorkStandardFormulaTab({
           canExportExcel={false}
         />
       </Box>
-      <Box
-        aria-label="배합비 합계"
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
-          gap: 1,
-          p: { xs: 1.5, sm: 2 },
-        }}
-      >
-        <FormulaSummary label="투입량 합계" value={totals.inputQty} rule={rules?.inputQty} />
-        <FormulaSummary label="배합비 합계(%)" value={totals.ratio} rule={rules?.ratio} />
-      </Box>
       <MaterialPickerDialog
         open={pickerTarget !== null && !locked}
         search={searchWorkStandardMaterials}
         onClose={closeMaterialPicker}
         onChange={selectMaterial}
       />
-    </Box>
-  );
-}
-
-function FormulaSummary({ label, value, rule }: { label: string; value: number; rule?: GridDecimalRule }) {
-  return (
-    <Box
-      sx={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: 1,
-        border: '1px solid',
-        borderColor: 'divider',
-        borderRadius: 1,
-        px: 1.5,
-        py: 1,
-      }}
-    >
-      <Typography variant="body2" color="text.secondary">
-        {label}
-      </Typography>
-      <Typography variant="body1" sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-        {rule
-          ? value.toLocaleString('ko-KR', {
-              minimumFractionDigits: rule.trailingZeros === 'AUTO' ? 0 : rule.places,
-              maximumFractionDigits: rule.places,
-            })
-          : '-'}
-      </Typography>
     </Box>
   );
 }

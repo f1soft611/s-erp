@@ -117,7 +117,7 @@ describe('validateWorkStandard', () => {
     applyStartDt: '2026-12-02',
   };
 
-  it('requires item, change type, management no and apply start date', () => {
+  it('requires item, change type and apply start date while the server generates the number', () => {
     const messages = validateWorkStandard({
       header: createEmptyWorkStandardHeader(),
       kind: 'single',
@@ -128,7 +128,6 @@ describe('validateWorkStandard', () => {
     expect(messages).toEqual([
       '품목을 선택해 주세요.',
       '변경구분을 선택해 주세요.',
-      '관리번호를 입력해 주세요.',
       '적용시작일을 입력해 주세요.',
     ]);
   });
@@ -171,9 +170,52 @@ describe('validateWorkStandard', () => {
   });
 
   it('skips formula validation for a child item', () => {
-    const badFormula = [{ rowId: 'f', processName: '', materialId: null, materialCode: '', materialName: '', spec: '', unit: '', inputQty: 0, ratio: 0, lotInput: true, substitute: '', remark: '' }];
+    const badFormula = [{
+      rowId: 'f',
+      inputOrder: '',
+      materialId: null,
+      materialCode: '',
+      materialName: '',
+      spec: '',
+      unit: '',
+      contentPercent: 0,
+      consumeProcess: '',
+      bomType: '',
+      materialDissolving: false,
+      validFrom: '',
+      validTo: '',
+    }];
     const input = { header: baseHeader, processRows: [], formulaRows: badFormula, previous: null };
     expect(validateWorkStandard({ ...input, kind: 'child' })).toEqual([]);
-    expect(validateWorkStandard({ ...input, kind: 'group' })).toEqual(['배합비 1행: 원료를 선택해 주세요.']);
+    expect(validateWorkStandard({ ...input, kind: 'group' })).toEqual([
+      '배합비 1행: 투입순서를 입력해 주세요.',
+      '배합비 1행: 원료를 선택해 주세요.',
+    ]);
+  });
+
+  it('allows different ingredients to share a user-entered input order', () => {
+    const formulaRows = ['원료 A', '원료 A-2'].map((materialName, index) => ({
+      rowId: `formula-${index}`,
+      inputOrder: '가',
+      materialId: index + 1,
+      materialCode: `MAT-${index + 1}`,
+      materialName,
+      spec: '',
+      unit: 'kg',
+      contentPercent: 50,
+      consumeProcess: '',
+      bomType: '',
+      materialDissolving: false,
+      validFrom: '',
+      validTo: '',
+    }));
+
+    expect(validateWorkStandard({
+      header: baseHeader,
+      kind: 'group',
+      processRows: [],
+      formulaRows,
+      previous: null,
+    })).toEqual([]);
   });
 });

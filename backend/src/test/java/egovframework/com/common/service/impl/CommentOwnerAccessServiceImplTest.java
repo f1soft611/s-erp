@@ -87,6 +87,19 @@ class CommentOwnerAccessServiceImplTest {
     }
 
     @Test
+    void requireAccess_checksWorkStandardMenuReadAndTenantScopedExistence() throws Exception {
+        when(ownerDao.selectOwnerExists(anyMap())).thenReturn(true);
+        service.requireAccess(user, "WORK_STANDARD", 12L);
+
+        verify(guard).requireRead(user, "/co/work-standard/work-standard-recipe");
+        ArgumentCaptor<Map> captor = ArgumentCaptor.forClass(Map.class);
+        verify(ownerDao).selectOwnerExists(captor.capture());
+        assertThat(captor.getValue().get("tenantId")).isEqualTo(7L);
+        assertThat(captor.getValue().get("ownerId")).isEqualTo(12L);
+        assertThat(captor.getValue().get("ownerType")).isEqualTo("WORK_STANDARD");
+    }
+
+    @Test
     void requireAccess_returns404WhenDocumentMissingOrOtherTenant() throws Exception {
         when(ownerDao.selectOwnerExists(anyMap())).thenReturn(false);
         assertStatus("SALES_QUOTATION", HttpStatus.NOT_FOUND);

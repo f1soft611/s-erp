@@ -26,6 +26,7 @@ import { SALES_QUOTATION_LABELS } from './labels/salesQuotation';
 import { SALES_DELIVERY_PLAN_LABELS } from './labels/salesDeliveryPlan';
 import { SALES_DELIVERY_LABELS } from './labels/salesDelivery';
 import { SALES_STATEMENT_LABELS } from './labels/salesStatement';
+import { WORK_STANDARD_LABELS } from './labels/workStandard';
 
 const SALES_ORDER: Record<string, FieldEntry> = {
   salesOrderId: HIDDEN('수주 ID'),
@@ -76,6 +77,7 @@ const FIELD_LABELS: Record<string, Record<string, FieldEntry>> = {
   SALES_DELIVERY_PLAN: SALES_DELIVERY_PLAN_LABELS,
   SALES_DELIVERY: SALES_DELIVERY_LABELS,
   SALES_STATEMENT: SALES_STATEMENT_LABELS,
+  WORK_STANDARD: WORK_STANDARD_LABELS,
   PURCHASE_REQUEST: PURCHASE_REQUEST_LABELS,
   PURCHASE_CONFIRM: PURCHASE_CONFIRM_LABELS,
   PURCHASE_ORDER: PURCHASE_ORDER_LABELS,

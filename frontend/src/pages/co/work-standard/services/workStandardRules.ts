@@ -88,7 +88,6 @@ export function validateWorkStandard({
   const messages: string[] = [];
   if (!header.materialId) messages.push('품목을 선택해 주세요.');
   if (!header.changeType) messages.push('변경구분을 선택해 주세요.');
-  if (!header.managementNo.trim()) messages.push('관리번호를 입력해 주세요.');
   if (!header.applyStartDt) messages.push('적용시작일을 입력해 주세요.');
   if (header.applyStartDt && header.applyEndDt && header.applyEndDt < header.applyStartDt) {
     messages.push('적용종료일은 적용시작일 이후여야 합니다.');
@@ -104,11 +103,22 @@ export function validateWorkStandard({
   });
 
   if (kind !== 'child') {
+    let contentTotal = 0;
     formulaRows.forEach((row, index) => {
       const label = `배합비 ${index + 1}행`;
+      const inputOrder = row.inputOrder.trim();
+      if (!inputOrder) messages.push(`${label}: 투입순서를 입력해 주세요.`);
       if (!row.materialCode.trim()) messages.push(`${label}: 원료를 선택해 주세요.`);
-      else if (!(Number(row.inputQty) > 0)) messages.push(`${label}: 투입량은 0보다 커야 합니다.`);
+      const contentPercent = Number(row.contentPercent);
+      if (!Number.isFinite(contentPercent) || contentPercent < 0 || contentPercent > 100) {
+        messages.push(`${label}: 함량은 0 이상 100 이하여야 합니다.`);
+      }
+      contentTotal += Number.isFinite(contentPercent) ? contentPercent : 0;
+      if (row.validFrom && row.validTo && row.validTo < row.validFrom) {
+        messages.push(`${label}: 유효종료일은 유효시작일보다 빠를 수 없습니다.`);
+      }
     });
+    if (contentTotal > 100) messages.push('배합비 함량 합계는 100%를 초과할 수 없습니다.');
   }
   return messages;
 }

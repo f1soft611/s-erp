@@ -30,6 +30,11 @@
                 WHERE tenant_id = #{tenantId} AND sales_statement_id = #{ownerId}
                 LIMIT 1
             </when>
+            <when test="ownerType == 'WORK_STANDARD'">
+                SELECT 1 FROM tb_co_work_standard_hd
+                WHERE tenant_id = #{tenantId} AND work_standard_id = #{ownerId}
+                LIMIT 1
+            </when>
             <otherwise>
                 SELECT 1 WHERE FALSE
             </otherwise>

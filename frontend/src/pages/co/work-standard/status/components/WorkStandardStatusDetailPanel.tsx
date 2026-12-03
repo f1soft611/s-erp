@@ -1,7 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Box, Button, Chip, Stack, Typography } from '@mui/material';
 import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetailPanel';
+import { OwnerCommentsSection } from '../../../../../shared/components/feed/OwnerCommentsSection';
 import { PageAreaOverlay } from '../../../../../shared/components/view-mode/PageAreaOverlay';
+import { ChangeHistoryPanel } from '../../../../../shared/components/change-history/ChangeHistoryPanel';
+import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import {
   findLatestWorkStandardByMaterial,
   getWorkStandard,
@@ -56,6 +59,7 @@ export function WorkStandardStatusDetailPanel({
   const [isLatest, setIsLatest] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -153,7 +157,7 @@ export function WorkStandardStatusDetailPanel({
               }}
             >
               <InfoItem label="변경구분">{item.changeType || '-'}</InfoItem>
-              <InfoItem label="제품구분">{item.productCategory || '-'}</InfoItem>
+              <InfoItem label="품목유형">{item.productCategory || '-'}</InfoItem>
               <InfoItem label="제정일자">{item.establishedDt || '-'}</InfoItem>
               <InfoItem label="개정일자">{item.revisedDt || '-'}</InfoItem>
               <InfoItem label="생산책임자">{item.productionManager || '-'}</InfoItem>
@@ -182,6 +186,9 @@ export function WorkStandardStatusDetailPanel({
             </Box>
 
             <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <Button variant="outlined" onClick={() => setHistoryOpen(true)}>
+                이력보기
+              </Button>
               <Button variant="outlined" onClick={onView}>
                 자세히보기
               </Button>
@@ -217,9 +224,22 @@ export function WorkStandardStatusDetailPanel({
                 </Button>
               ) : null}
             </Stack>
+            <OwnerCommentsSection ownerType="WORK_STANDARD" ownerId={item.workStandardId} reloadKey={refreshToken} />
           </Stack>
         ) : null}
       </PostDetailPanel>
+      {item ? (
+        <CommonDialog
+          open={historyOpen}
+          onClose={() => setHistoryOpen(false)}
+          title="변경 이력"
+          description={`작업표준서 번호: ${item.managementNo}`}
+          size="lg"
+          fullScreenOnMobile
+        >
+          <ChangeHistoryPanel docType="WORK_STANDARD" docId={item.workStandardId} />
+        </CommonDialog>
+      ) : null}
     </PageAreaOverlay>
   );
 }

@@ -1,0 +1,196 @@
+package egovframework.let.co.master.workstandard.domain.repository;
+
+import java.util.List;
+
+import org.egovframe.rte.psl.dataaccess.EgovAbstractMapper;
+import org.springframework.stereotype.Repository;
+
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardFormulaVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardKey;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessOptionVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardReferenceCondition;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardSearchCondition;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardSetProductVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardSubMaterialVO;
+
+@Repository("workStandardDAO")
+public class WorkStandardDAOImpl extends EgovAbstractMapper implements WorkStandardDAO {
+    @Override
+    public List<WorkStandardHeaderVO> selectWorkStandardList(WorkStandardSearchCondition condition) {
+        return selectList("WorkStandardDAO.selectWorkStandardList", condition);
+    }
+
+    @Override
+    public WorkStandardHeaderVO selectWorkStandardHeaderById(WorkStandardKey key) {
+        return selectOne("WorkStandardDAO.selectWorkStandardHeaderById", key);
+    }
+
+    @Override
+    public WorkStandardHeaderVO selectWorkStandardHeaderByMaterialId(WorkStandardReferenceCondition condition) {
+        return selectOne("WorkStandardDAO.selectWorkStandardHeaderByMaterialId", condition);
+    }
+
+    @Override
+    public WorkStandardHeaderVO selectWorkStandardHeaderForUpdate(WorkStandardKey key) {
+        return selectOne("WorkStandardDAO.selectWorkStandardHeaderForUpdate", key);
+    }
+
+    @Override
+    public List<WorkStandardProcessOptionVO> selectProcessOptions(Long tenantId) {
+        return selectList("WorkStandardDAO.selectProcessOptions", tenantId);
+    }
+
+    @Override
+    public Boolean selectActiveMaterial(WorkStandardReferenceCondition condition) {
+        return selectOne("WorkStandardDAO.selectActiveMaterial", condition);
+    }
+
+    @Override
+    public Boolean selectActiveUser(WorkStandardReferenceCondition condition) {
+        return selectOne("WorkStandardDAO.selectActiveUser", condition);
+    }
+
+    @Override
+    public Boolean selectActiveProcessMap(WorkStandardReferenceCondition condition) {
+        return selectOne("WorkStandardDAO.selectActiveProcessMap", condition);
+    }
+
+    @Override
+    public Boolean selectActiveCommonCode(WorkStandardReferenceCondition condition) {
+        return selectOne("WorkStandardDAO.selectActiveCommonCode", condition);
+    }
+
+    @Override
+    public List<WorkStandardProcessVO> selectProcessRows(WorkStandardKey key) {
+        return selectList("WorkStandardDAO.selectProcessRows", key);
+    }
+
+    @Override
+    public List<WorkStandardFormulaVO> selectFormulaRows(WorkStandardKey key) {
+        return selectList("WorkStandardDAO.selectFormulaRows", key);
+    }
+
+    @Override
+    public List<WorkStandardSubMaterialVO> selectSubMaterialRows(WorkStandardKey key) {
+        return selectList("WorkStandardDAO.selectSubMaterialRows", key);
+    }
+
+    @Override
+    public List<WorkStandardSetProductVO> selectSetProductRows(WorkStandardKey key) {
+        return selectList("WorkStandardDAO.selectSetProductRows", key);
+    }
+
+    @Override
+    public Long insertWorkStandardHeader(WorkStandardHeaderVO header) {
+        return selectOne("WorkStandardDAO.insertWorkStandardHeader", header);
+    }
+
+    @Override
+    public int updateWorkStandardHeader(WorkStandardHeaderVO header) {
+        return update("WorkStandardDAO.updateWorkStandardHeader", header);
+    }
+
+    @Override
+    public int deleteWorkStandardHeader(WorkStandardKey key) {
+        return delete("WorkStandardDAO.deleteWorkStandardHeader", key);
+    }
+
+    @Override
+    public int deleteProcessRows(WorkStandardKey key) {
+        return delete("WorkStandardDAO.deleteProcessRows", key);
+    }
+
+    @Override
+    public int deleteFormulaRows(WorkStandardKey key) {
+        return delete("WorkStandardDAO.deleteFormulaRows", key);
+    }
+
+    @Override
+    public int deleteSubMaterialRows(WorkStandardKey key) {
+        return delete("WorkStandardDAO.deleteSubMaterialRows", key);
+    }
+
+    @Override
+    public int deleteSetProductRows(WorkStandardKey key) {
+        return delete("WorkStandardDAO.deleteSetProductRows", key);
+    }
+
+    @Override
+    public int shiftProcessSortSequences(WorkStandardKey key) {
+        return update("WorkStandardDAO.shiftProcessSortSequences", key);
+    }
+
+    @Override
+    public int shiftFormulaSortSequences(WorkStandardKey key) {
+        return update("WorkStandardDAO.shiftFormulaSortSequences", key);
+    }
+
+    @Override
+    public int shiftSubMaterialSortSequences(WorkStandardKey key) {
+        return update("WorkStandardDAO.shiftSubMaterialSortSequences", key);
+    }
+
+    @Override
+    public int shiftSetProductSortSequences(WorkStandardKey key) {
+        return update("WorkStandardDAO.shiftSetProductSortSequences", key);
+    }
+
+    @Override
+    public int deleteProcessRowsExceptIds(WorkStandardDetailBatchVO<WorkStandardProcessVO> batch) {
+        return delete("WorkStandardDAO.deleteProcessRowsExceptIds", batch);
+    }
+
+    @Override
+    public int deleteFormulaRowsExceptIds(WorkStandardDetailBatchVO<WorkStandardFormulaVO> batch) {
+        return delete("WorkStandardDAO.deleteFormulaRowsExceptIds", batch);
+    }
+
+    @Override
+    public int deleteSubMaterialRowsExceptIds(WorkStandardDetailBatchVO<WorkStandardSubMaterialVO> batch) {
+        return delete("WorkStandardDAO.deleteSubMaterialRowsExceptIds", batch);
+    }
+
+    @Override
+    public int deleteSetProductRowsExceptIds(WorkStandardDetailBatchVO<WorkStandardSetProductVO> batch) {
+        return delete("WorkStandardDAO.deleteSetProductRowsExceptIds", batch);
+    }
+
+    @Override
+    public int insertProcessRows(WorkStandardDetailBatchVO<WorkStandardProcessVO> batch) {
+        if (!hasRows(batch)) {
+            return 0;
+        }
+        return insert("WorkStandardDAO.insertProcessRows", batch);
+    }
+
+    @Override
+    public int insertFormulaRows(WorkStandardDetailBatchVO<WorkStandardFormulaVO> batch) {
+        if (!hasRows(batch)) {
+            return 0;
+        }
+        return insert("WorkStandardDAO.insertFormulaRows", batch);
+    }
+
+    @Override
+    public int insertSubMaterialRows(WorkStandardDetailBatchVO<WorkStandardSubMaterialVO> batch) {
+        if (!hasRows(batch)) {
+            return 0;
+        }
+        return insert("WorkStandardDAO.insertSubMaterialRows", batch);
+    }
+
+    @Override
+    public int insertSetProductRows(WorkStandardDetailBatchVO<WorkStandardSetProductVO> batch) {
+        if (!hasRows(batch)) {
+            return 0;
+        }
+        return insert("WorkStandardDAO.insertSetProductRows", batch);
+    }
+
+    private boolean hasRows(WorkStandardDetailBatchVO<?> batch) {
+        return batch != null && batch.getRows() != null && !batch.getRows().isEmpty();
+    }
+}
