@@ -103,11 +103,22 @@ public class SystemChangeHistoryServiceImpl implements SystemChangeHistoryServic
 
     @Override
     public void recordDelete(ChangeDoc doc, Long tenantId, String userId, Long docId, String docNo, Object before) {
-        write(doc, tenantId, userId, docId, docNo, DELETE, before, null);
+        write(doc, tenantId, userId, docId, docNo, DELETE, before, null, true);
+    }
+
+    @Override
+    public void recordDeleteWithoutSystemComment(ChangeDoc doc, Long tenantId, String userId, Long docId,
+            String docNo, Object before) {
+        write(doc, tenantId, userId, docId, docNo, DELETE, before, null, false);
     }
 
     private void write(ChangeDoc doc, Long tenantId, String userId, Long docId, String docNo, String action,
             Object before, Object after) {
+        write(doc, tenantId, userId, docId, docNo, action, before, after, true);
+    }
+
+    private void write(ChangeDoc doc, Long tenantId, String userId, Long docId, String docNo, String action,
+            Object before, Object after, boolean writeComment) {
         try {
             if (doc == null || tenantId == null || docId == null) {
                 LOGGER.error("업무 변경 이력 기록 건너뜀: 필수값 누락 doc={}, docId={}, action={}", doc, docId, action);
@@ -142,7 +153,9 @@ public class SystemChangeHistoryServiceImpl implements SystemChangeHistoryServic
             vo.setAfterSnapshot(afterJson);
             vo.setChangedBy(truncate(userId, CHANGED_BY_LENGTH));
             insertInSavepoint(vo);
-            writeSystemComment(doc, tenantId, userId, docId, docNo, action);
+            if (writeComment) {
+                writeSystemComment(doc, tenantId, userId, docId, docNo, action);
+            }
         } catch (Exception e) {
             // 스냅샷 내용과 DB 메시지(행 상세 포함)는 로그에 남기지 않고 예외 종류만 남긴다.
             LOGGER.error("업무 변경 이력 기록 실패: doc={}, docId={}, action={}, cause={}", doc, docId, action,
