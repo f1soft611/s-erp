@@ -146,6 +146,7 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
                     + "parent_item_id bigint, UNIQUE(group_id, item_code))");
             executeScript(source, "DATABASE/20261203/20261203_004_create_work_standard_schema.sql", null);
             executeScript(source, "DATABASE/20261203/20261203_006_extend_work_standard_formula_and_number.sql", null);
+            executeScript(source, "DATABASE/20261204/20261204_004_add_work_standard_revision_columns.sql", null);
             jdbc.execute("CREATE FUNCTION work_standard_test_fail_insert() RETURNS trigger AS $f$ BEGIN "
                     + "IF NEW.remark = 'FAIL_FINAL' THEN RAISE EXCEPTION 'forced final detail failure'; END IF; "
                     + "RETURN NEW; END; $f$ LANGUAGE plpgsql");
@@ -271,8 +272,9 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
         WorkStandardAggregateVO created = service.createWorkStandard(TENANT, ACTOR, request(10L, "original", 2));
         long id = created.getHeader().getWorkStandardId();
         WorkStandardAggregateVO read = service.getWorkStandard(TENANT, id);
-        String generatedNo = read.getHeader().getManagementNo();
+        String generatedNo = read.getHeader().getWorkStandardNo();
         assertThat(generatedNo).matches("WS-\\d{8}-\\d{4}");
+        assertThat(read.getHeader().getManagementNo()).isEqualTo("original");
         assertThat(read.getProcessRows()).extracting("description").containsExactly("p1", "p2");
         assertThat(read.getFormulaRows()).extracting("inputOrder").containsExactly("가1", "가2");
         assertThat(read.getSubMaterialRows()).extracting("consumeProcess").containsExactly("s1", "s2");
@@ -324,7 +326,8 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
         replacement.setManagementNo("stale");
         assertStatus(HttpStatus.CONFLICT, () -> service.updateWorkStandard(TENANT, ACTOR, id, replacement));
         WorkStandardAggregateVO afterStale = service.getWorkStandard(TENANT, id);
-        assertThat(afterStale.getHeader().getManagementNo()).isEqualTo(generatedNo);
+        assertThat(afterStale.getHeader().getWorkStandardNo()).isEqualTo(generatedNo);
+        assertThat(afterStale.getHeader().getManagementNo()).isEqualTo("replacement");
         assertThat(afterStale.getHeader().getUpdatedAt()).isEqualTo(updated.getHeader().getUpdatedAt());
         assertThat(afterStale.getProcessRows()).extracting("description").containsExactly("new");
         assertThat(afterStale.getFormulaRows()).extracting("inputOrder").containsExactly("새순서");
@@ -358,6 +361,57 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
     }
 
     @Test
+    void reviseWorkStandard_failureRollsBackNewRevision() throws Exception {
+        seed(TENANT);
+        WorkStandardAggregateVO base = service.createWorkStandard(TENANT, ACTOR, request(10L, "base", 1));
+        long baseId = base.getHeader().getWorkStandardId();
+        java.util.Map<String, Object> baseRowBefore = jdbc.queryForMap(
+                "SELECT apply_end_dt, updated_at FROM tb_co_work_standard_hd WHERE work_standard_id=?", baseId);
+
+        WorkStandardRequestVO failing = revision(base, "rev-fail");
+        failing.getSetProductRows().get(0).setRemark("FAIL_FINAL");
+        assertThatThrownBy(() -> service.reviseWorkStandard(TENANT, ACTOR, baseId, failing))
+                .hasStackTraceContaining("forced final detail failure");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tb_co_work_standard_hd", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForMap("SELECT apply_end_dt, updated_at FROM tb_co_work_standard_hd "
+                + "WHERE work_standard_id=?", baseId)).isEqualTo(baseRowBefore);
+        for (String table : DETAILS) {
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class)).isEqualTo(1);
+        }
+
+        WorkStandardAggregateVO revised = service.reviseWorkStandard(TENANT, ACTOR, baseId, revision(base, "rev-ok"));
+        long revisedId = revised.getHeader().getWorkStandardId();
+        assertThat(revised.getHeader().getRevision()).isEqualTo((short) 2);
+        assertThat(revised.getHeader().getChangeReason()).isEqualTo("배합비 조정");
+        assertThat(revised.getHeader().getManagementNo()).isEqualTo("rev-ok");
+        assertThat(revised.getHeader().getWorkStandardNo()).isNotEqualTo(base.getHeader().getWorkStandardNo());
+        for (String table : DETAILS) {
+            assertThat(count(table, revisedId)).isEqualTo(1);
+            assertThat(count(table, baseId)).isEqualTo(1);
+        }
+        assertThat(jdbc.queryForObject("SELECT apply_end_dt FROM tb_co_work_standard_hd WHERE work_standard_id=?",
+                LocalDate.class, baseId)).isEqualTo(LocalDate.of(2026, 12, 31));
+        egovframework.let.co.master.workstandard.domain.model.WorkStandardSearchCondition latestOnly =
+                new egovframework.let.co.master.workstandard.domain.model.WorkStandardSearchCondition();
+        latestOnly.setLatestOnly(Boolean.TRUE);
+        assertThat(service.listWorkStandards(TENANT, latestOnly)).extracting("workStandardId")
+                .containsExactly(revisedId);
+        WorkStandardAggregateVO staleBase = service.getWorkStandard(TENANT, baseId);
+        WorkStandardRequestVO fromOld = revision(staleBase, "rev-old");
+        assertStatus(HttpStatus.CONFLICT, () -> service.reviseWorkStandard(TENANT, ACTOR, baseId, fromOld));
+        assertStatus(HttpStatus.CONFLICT, () -> service.createWorkStandard(TENANT, ACTOR, request(10L, "dup", 1)));
+    }
+
+    private static WorkStandardRequestVO revision(WorkStandardAggregateVO base, String management) {
+        WorkStandardRequestVO revision = request(base.getHeader().getMaterialId(), management, 1);
+        revision.setChangeType("FORMULA_CHANGE");
+        revision.setChangeReason("배합비 조정");
+        revision.setApplyStartDt(LocalDate.of(2027, 1, 1));
+        revision.setExpectedUpdatedAt(base.getHeader().getUpdatedAt());
+        return revision;
+    }
+
+    @Test
     void tenantIsolationGroupConflictAndDeleteAreAtomic() throws Exception {
         seed(TENANT);
         WorkStandardAggregateVO group = service.createWorkStandard(TENANT, ACTOR, request(12L, "group", 1));
@@ -383,8 +437,8 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
                 .hasStackTraceContaining("forced header delete failure");
         assertThat(service.getWorkStandard(TENANT, groupId).getHeader().getChangeTypeCode())
                 .isEqualTo("PROCESS_CHANGE");
-        assertThat(service.getWorkStandard(TENANT, groupId).getHeader().getManagementNo())
-                .isEqualTo(group.getHeader().getManagementNo());
+        assertThat(service.getWorkStandard(TENANT, groupId).getHeader().getWorkStandardNo())
+                .isEqualTo(group.getHeader().getWorkStandardNo());
         for (String table : DETAILS) assertThat(count(table, groupId)).isEqualTo(1);
         WorkStandardAggregateVO beforeDelete = service.getWorkStandard(TENANT, groupId);
         WorkStandardRequestVO ok = request(12L, "delete", 1);

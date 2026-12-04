@@ -5,8 +5,8 @@ import {
   hasNewerGroupRevision,
   isProcessRowEditable,
   mergeProcessRows,
-  nextRevision,
   pickSelfProcessRows,
+  validateRevision,
   validateWorkStandard,
 } from '../src/pages/co/work-standard/services/workStandardRules';
 import { createEmptyProcessRow } from '../src/pages/co/work-standard/data/workStandardProcess';
@@ -88,11 +88,6 @@ describe('mergeProcessRows', () => {
 });
 
 describe('revision', () => {
-  it('starts at 1 and increments from the highest existing revision', () => {
-    expect(nextRevision([])).toBe(1);
-    expect(nextRevision([{ revision: 1 }, { revision: 3 }, { revision: 2 }])).toBe(4);
-  });
-
   it('closes the previous revision the day before the new start date', () => {
     expect(closePreviousEndDate('2026-12-02')).toBe('2026-12-01');
     expect(closePreviousEndDate('2026-03-01')).toBe('2026-02-28');
@@ -103,6 +98,19 @@ describe('revision', () => {
     expect(hasNewerGroupRevision(2, 3)).toBe(true);
     expect(hasNewerGroupRevision(3, 3)).toBe(false);
     expect(hasNewerGroupRevision(null, 3)).toBe(false);
+  });
+});
+
+describe('validateRevision', () => {
+  const base = { managementNo: 'MGT-1', applyStartDt: '2026-11-01', revision: 2 };
+  const sameNo = '새 버전의 관리번호를 입력해 주세요. 관리번호는 버전마다 달라야 합니다.';
+  const lateStart = '적용시작일은 이전 버전(Rev 2)의 적용시작일보다 늦어야 합니다.';
+
+  it('requires a different 관리번호 and a later 적용시작일 than the base revision', () => {
+    expect(validateRevision({ managementNo: ' MGT-1 ', applyStartDt: '2026-11-01' }, base)).toEqual([sameNo, lateStart]);
+    expect(validateRevision({ managementNo: '', applyStartDt: '' }, base)).toEqual([sameNo, lateStart]);
+    expect(validateRevision({ managementNo: 'MGT-2', applyStartDt: '2026-10-31' }, base)).toEqual([lateStart]);
+    expect(validateRevision({ managementNo: 'MGT-2', applyStartDt: '2026-11-02' }, base)).toEqual([]);
   });
 });
 
@@ -117,19 +125,40 @@ describe('validateWorkStandard', () => {
     applyStartDt: '2026-12-02',
   };
 
-  it('requires item, change type and apply start date while the server generates the number', () => {
+  it('defaults a new header to 신규등록 with an empty server-issued number and 관리번호', () => {
+    expect(createEmptyWorkStandardHeader()).toEqual(expect.objectContaining({
+      workStandardNo: '',
+      managementNo: '',
+      changeTypeCode: 'NEW',
+      changeType: '신규등록',
+      changeReason: '',
+    }));
+    expect(createEmptyWorkStandardHeader()).not.toHaveProperty('materialTypeCode');
+    expect(createEmptyWorkStandardHeader()).not.toHaveProperty('productCategory');
+  });
+
+  it('requires item, 관리번호 and apply start date while the server generates the 작업표준서 번호', () => {
     const messages = validateWorkStandard({
       header: createEmptyWorkStandardHeader(),
       kind: 'single',
       processRows: [],
       formulaRows: [],
-      previous: null,
     });
     expect(messages).toEqual([
       '품목을 선택해 주세요.',
-      '변경구분을 선택해 주세요.',
+      '관리번호를 입력해 주세요.',
       '적용시작일을 입력해 주세요.',
     ]);
+  });
+
+  it('treats a whitespace-only 관리번호 as missing and still requires a change type', () => {
+    const messages = validateWorkStandard({
+      header: { ...baseHeader, managementNo: '   ', changeType: '' },
+      kind: 'single',
+      processRows: [],
+      formulaRows: [],
+    });
+    expect(messages).toEqual(['관리번호를 입력해 주세요.', '변경구분을 선택해 주세요.']);
   });
 
   it('rejects an end date before the start date', () => {
@@ -138,20 +167,8 @@ describe('validateWorkStandard', () => {
       kind: 'single',
       processRows: [],
       formulaRows: [],
-      previous: null,
     });
     expect(messages).toContain('적용종료일은 적용시작일 이후여야 합니다.');
-  });
-
-  it('requires a start date after the previous revision when revising', () => {
-    const messages = validateWorkStandard({
-      header: baseHeader,
-      kind: 'single',
-      processRows: [],
-      formulaRows: [],
-      previous: { revision: 1, applyStartDt: '2026-12-02' },
-    });
-    expect(messages).toContain('개정 적용시작일은 이전 Revision 적용시작일(2026-12-02) 이후여야 합니다.');
   });
 
   it('requires process name and description for own process rows only', () => {
@@ -164,7 +181,6 @@ describe('validateWorkStandard', () => {
         { ...processRow('g', 'group', ''), description: '' },
       ],
       formulaRows: [],
-      previous: null,
     });
     expect(messages).toEqual(['공정절차 1행: 공정명을 입력해 주세요.', '공정절차 2행: 작업설명을 입력해 주세요.']);
   });
@@ -185,7 +201,7 @@ describe('validateWorkStandard', () => {
       validFrom: '',
       validTo: '',
     }];
-    const input = { header: baseHeader, processRows: [], formulaRows: badFormula, previous: null };
+    const input = { header: baseHeader, processRows: [], formulaRows: badFormula };
     expect(validateWorkStandard({ ...input, kind: 'child' })).toEqual([]);
     expect(validateWorkStandard({ ...input, kind: 'group' })).toEqual([
       '배합비 1행: 투입순서를 입력해 주세요.',
@@ -215,7 +231,6 @@ describe('validateWorkStandard', () => {
       kind: 'group',
       processRows: [],
       formulaRows,
-      previous: null,
     })).toEqual([]);
   });
 });

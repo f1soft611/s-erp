@@ -5,7 +5,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -15,11 +14,11 @@ import lombok.Setter;
 @Schema(description = "작업표준서 aggregate 저장 요청")
 public class WorkStandardRequestVO {
     private Long materialId;
-    private String materialTypeCode;
     private String changeType;
-    @Schema(accessMode = Schema.AccessMode.READ_ONLY, description = "서버가 생성한 작업표준서 번호")
-    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @Schema(description = "사용자가 입력하는 관리번호(필수, 테넌트 내 유일)")
     private String managementNo;
+    @Schema(description = "버전 갱신 변경사유(선택, 최대 500자). 신규 등록·수정에서는 사용하지 않음")
+    private String changeReason;
     private LocalDate applyStartDt;
     private LocalDate applyEndDt;
     private LocalDate establishedDt;

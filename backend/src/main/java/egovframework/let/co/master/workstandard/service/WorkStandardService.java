@@ -22,5 +22,8 @@ public interface WorkStandardService {
     WorkStandardAggregateVO updateWorkStandard(
             Long tenantId, Long actorId, Long workStandardId, WorkStandardRequestVO request) throws Exception;
 
+    WorkStandardAggregateVO reviseWorkStandard(
+            Long tenantId, Long actorId, Long baseWorkStandardId, WorkStandardRequestVO request) throws Exception;
+
     void deleteWorkStandard(Long tenantId, Long actorId, Long workStandardId) throws Exception;
 }

@@ -14,6 +14,7 @@ import type { MenuPermission, ModuleItem, PageContent } from '../../../dashboard
 import { WorkStandardBasicInfo } from '../components/WorkStandardBasicInfo';
 import { WorkStandardFormulaTab } from '../components/WorkStandardFormulaTab';
 import { WorkStandardProcessTab } from '../components/WorkStandardProcessTab';
+import { WorkStandardReviseDialog } from '../components/WorkStandardReviseDialog';
 import { WorkStandardSubMaterialTab } from '../components/WorkStandardSubMaterialTab';
 import { useWorkStandardEditor } from '../hooks/useWorkStandardEditor';
 import type { WorkStandardEditorMode, WorkStandardItem } from '../types/workStandard.types';
@@ -34,17 +35,19 @@ type Props = {
   content: PageContent;
   breadcrumbItems: string[];
   selectedMenuPermissions?: MenuPermission;
-  /** 'view'는 읽기 전용, 'edit'는 저장된 작업표준서 수정, 'create'는 신규 등록·개정 */
+  /** 'view'는 읽기 전용, 'edit'는 저장된 작업표준서 수정·버전 갱신, 'create'는 신규 등록 */
   mode?: WorkStandardEditorMode;
   workStandardId?: number | null;
-  initialMaterialId?: number | null;
   copyFromId?: number | null;
-  /** 저장된 작업표준서(상세·수정)에서 복사·개정을 요청한다. 상위가 모드를 전환한다. */
+  /** 저장된 작업표준서(상세·수정)에서 복사를 요청한다. 상위가 모드를 전환한다. */
   onRequestCopy?: (workStandardId: number) => void;
-  onRequestRevise?: (materialId: number) => void;
+  /** 상세보기(읽기 전용)에서 버전 갱신을 요청한다. 상위가 편집 가능한 창으로 전환한다. */
+  onRequestRevise?: (workStandardId: number) => void;
   /** 현황의 상세·수정 창 안에서 재사용할 때 페이지 헤더와 이탈 가드를 숨긴다. */
   embedded?: boolean;
   onSaved?: (item: WorkStandardItem) => void;
+  /** 버전 갱신으로 새 Revision이 만들어진 뒤 호출한다. */
+  onRevised?: (item: WorkStandardItem) => void;
   onDeleted?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
   onEmbeddedActionsChange?: (state: WorkStandardEmbeddedActionState | null) => void;
@@ -60,12 +63,12 @@ export function WorkStandardCreatePage({
   selectedMenuPermissions,
   mode = 'create',
   workStandardId = null,
-  initialMaterialId = null,
   copyFromId = null,
   onRequestCopy,
   onRequestRevise,
   embedded = false,
   onSaved,
+  onRevised,
   onDeleted,
   onDirtyChange,
   onEmbeddedActionsChange,
@@ -76,16 +79,15 @@ export function WorkStandardCreatePage({
   const editor = useWorkStandardEditor({
     mode,
     workStandardId,
-    initialMaterialId,
     copyFromId,
     onSaved,
+    onRevised,
     onDeleted,
   });
   const [tabIndex, setTabIndex] = useState(0);
 
   const disabled = isReadOnly || !canWrite || editor.saving || editor.loading;
   const isChild = editor.itemKind === 'child';
-  const revising = mode === 'create' && editor.previous !== null;
 
   useUnsavedChangesBeforeUnload(editor.dirty && !isReadOnly);
   useEffect(() => {
@@ -107,14 +109,14 @@ export function WorkStandardCreatePage({
     editor.loading ||
     editor.loaded === null ||
     !editor.loadedIsLatest ||
-    (mode !== 'create' && !onRequestRevise);
+    (isReadOnly && !onRequestRevise);
   const handleCopy = () => {
     if (mode === 'create') copyCurrent();
     else if (editor.loaded) onRequestCopy?.(editor.loaded.workStandardId);
   };
   const handleRevise = () => {
-    if (mode === 'create') void reviseCurrent();
-    else if (editor.loaded?.materialId != null) onRequestRevise?.(editor.loaded.materialId);
+    if (!isReadOnly) reviseCurrent();
+    else if (editor.loaded) onRequestRevise?.(editor.loaded.workStandardId);
   };
 
   const actions = useMemo<PermissionActionGroupDefinition[]>(
@@ -256,13 +258,12 @@ export function WorkStandardCreatePage({
           header={editor.header}
           onChange={editor.changeHeader}
           onSelectMaterial={(option) => void editor.selectMaterial(option)}
-          materialTypeOptions={editor.materialTypeOptions}
           changeTypeOptions={editor.changeTypeOptions}
           commonCodeLoading={editor.commonCodeLoading}
           validationMessages={editor.validationMessages}
           disabled={disabled}
           materialLocked={mode !== 'create'}
-          revising={revising || mode === 'edit' || editor.loaded !== null}
+          revising={mode === 'edit' || editor.loaded !== null}
           itemKind={editor.itemKind}
           groupLabel={groupLabel}
           auditText={auditText}
@@ -351,6 +352,14 @@ export function WorkStandardCreatePage({
         </Paper>
       </Box>
       {embedded ? null : <WorkStandardRouteLeaveGuard when={editor.dirty && !isReadOnly} />}
+      <WorkStandardReviseDialog
+        open={editor.reviseOpen}
+        options={editor.reviseChangeTypeOptions}
+        pending={editor.revisePending}
+        error={editor.reviseError}
+        onConfirm={(values) => void editor.confirmRevise(values)}
+        onClose={editor.closeRevise}
+      />
       {editor.dialog}
     </Box>
   );

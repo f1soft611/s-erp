@@ -24,7 +24,8 @@ type Props = {
   onView: () => void;
   onEdit: () => void;
   onCopy: () => void;
-  onRevise: (materialId: number) => void;
+  /** 최신 Revision의 버전 갱신 창을 연다. */
+  onRevise: () => void;
   onDelete: (item: WorkStandardItem) => void;
 };
 
@@ -99,7 +100,7 @@ export function WorkStandardStatusDetailPanel({
     <PageAreaOverlay onClose={onClose}>
       <PostDetailPanel
         title="작업표준서 상세"
-        subtitle={item ? `관리번호: ${item.managementNo} (Rev ${item.revision})` : undefined}
+        subtitle={item ? `작업표준서 번호: ${item.workStandardNo} (Rev ${item.revision})` : undefined}
         onClose={onClose}
         isLoading={loading && item === null}
         loadingLabel="작업표준서 상세를 불러오는 중입니다."
@@ -156,8 +157,9 @@ export function WorkStandardStatusDetailPanel({
                 p: { xs: 1.5, sm: 2 },
               }}
             >
+              <InfoItem label="관리번호">{item.managementNo || '-'}</InfoItem>
               <InfoItem label="변경구분">{item.changeType || '-'}</InfoItem>
-              <InfoItem label="품목유형">{item.productCategory || '-'}</InfoItem>
+              <InfoItem label="변경사유">{item.changeReason || '-'}</InfoItem>
               <InfoItem label="제정일자">{item.establishedDt || '-'}</InfoItem>
               <InfoItem label="개정일자">{item.revisedDt || '-'}</InfoItem>
               <InfoItem label="생산책임자">{item.productionManager || '-'}</InfoItem>
@@ -202,14 +204,9 @@ export function WorkStandardStatusDetailPanel({
                   수정
                 </Button>
               ) : null}
-              {canEdit && item.materialId !== null ? (
-                <Button
-                  variant="outlined"
-                  onClick={() => onRevise(item.materialId as number)}
-                  disabled={!isLatest}
-                  title={editDisabledReason}
-                >
-                  개정
+              {canEdit ? (
+                <Button variant="outlined" onClick={onRevise} disabled={!isLatest} title={editDisabledReason}>
+                  버전 갱신
                 </Button>
               ) : null}
               {canDelete ? (
@@ -233,7 +230,7 @@ export function WorkStandardStatusDetailPanel({
           open={historyOpen}
           onClose={() => setHistoryOpen(false)}
           title="변경 이력"
-          description={`작업표준서 번호: ${item.managementNo}`}
+          description={`작업표준서 번호: ${item.workStandardNo}`}
           size="lg"
           fullScreenOnMobile
         >

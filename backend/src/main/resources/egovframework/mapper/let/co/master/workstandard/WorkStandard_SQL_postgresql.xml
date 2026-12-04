@@ -10,9 +10,10 @@
         <result property="itemKind" column="item_kind"/>
         <result property="groupMaterialId" column="group_material_id"/>
         <result property="groupRevision" column="group_revision"/>
-        <result property="materialTypeCode" column="material_type_code"/>
         <result property="changeTypeCode" column="change_type_code"/>
+        <result property="workStandardNo" column="work_standard_no"/>
         <result property="managementNo" column="management_no"/>
+        <result property="changeReason" column="change_reason"/>
         <result property="applyStartDt" column="apply_start_dt"/>
         <result property="applyEndDt" column="apply_end_dt"/>
         <result property="establishedDt" column="established_dt"/>
@@ -28,7 +29,6 @@
         <result property="materialName" column="material_name"/>
         <result property="materialSpec" column="material_spec"/>
         <result property="unit" column="unit"/>
-        <result property="materialTypeName" column="material_type_name"/>
         <result property="changeTypeName" column="change_type_name"/>
         <result property="groupMaterialCode" column="group_material_code"/>
         <result property="groupMaterialName" column="group_material_name"/>
@@ -166,9 +166,10 @@
         h.item_kind,
         h.group_material_id,
         h.group_revision,
-        h.material_type_code,
         h.change_type_code,
+        h.work_standard_no,
         h.management_no,
+        h.change_reason,
         h.apply_start_dt,
         h.apply_end_dt,
         h.established_dt,
@@ -184,7 +185,6 @@
         m.material_name,
         m.material_spec,
         m.unit,
-        mt.item_nm AS material_type_name,
         ct.item_nm AS change_type_name,
         gm.material_code AS group_material_code,
         gm.material_name AS group_material_name,
@@ -200,15 +200,6 @@
         LEFT JOIN tb_material_info gm
           ON gm.material_id = h.group_material_id
          AND gm.tenant_id = h.tenant_id
-        LEFT JOIN tb_common_code_group mtg
-          ON mtg.tenant_id = h.tenant_id
-         AND mtg.group_code = 'MATERIAL_TYPE'
-         AND mtg.use_at = 'Y'
-        LEFT JOIN tb_common_code_item mt
-          ON mt.group_id = mtg.common_code_group_id
-         AND mt.tenant_id = mtg.tenant_id
-         AND mt.item_code = h.material_type_code
-         AND mt.use_at = 'Y'
         LEFT JOIN tb_common_code_group ctg
           ON ctg.tenant_id = h.tenant_id
          AND ctg.group_code = 'WORK_STANDARD_CHANGE_TYPE'
@@ -237,7 +228,8 @@
         WHERE h.tenant_id = #{tenantId}
         <if test="keyword != null and keyword != ''">
             AND (
-                h.management_no ILIKE '%' || #{keyword} || '%'
+                h.work_standard_no ILIKE '%' || #{keyword} || '%'
+                OR h.management_no ILIKE '%' || #{keyword} || '%'
                 OR m.material_code ILIKE '%' || #{keyword} || '%'
                 OR m.material_name ILIKE '%' || #{keyword} || '%'
             )
@@ -255,7 +247,13 @@
             AND h.apply_start_dt &lt;= #{periodTo,jdbcType=DATE}
         </if>
         <if test="latestOnly != null and latestOnly">
-            AND h.revision = 1
+            AND NOT EXISTS (
+                SELECT 1
+                FROM tb_co_work_standard_hd newer
+                WHERE newer.tenant_id = h.tenant_id
+                  AND newer.material_id = h.material_id
+                  AND newer.revision &gt; h.revision
+            )
         </if>
         ORDER BY h.updated_at DESC, h.work_standard_id DESC
     </select>
@@ -278,6 +276,19 @@
         <include refid="workStandardHeaderJoins"/>
         WHERE h.material_id = #{referenceId,jdbcType=BIGINT}
           AND h.tenant_id = #{tenantId,jdbcType=BIGINT}
+        ORDER BY h.revision DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectWorkStandardHeaderByMaterialRevision"
+            parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardReferenceCondition"
+            resultMap="workStandardHeaderMap">
+        SELECT <include refid="workStandardHeaderColumns"/>
+        FROM tb_co_work_standard_hd h
+        <include refid="workStandardHeaderJoins"/>
+        WHERE h.material_id = #{referenceId,jdbcType=BIGINT}
+          AND h.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND h.revision = #{revision,jdbcType=SMALLINT}
     </select>
 
     <select id="selectWorkStandardHeaderForUpdate"
@@ -429,13 +440,14 @@
             parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderVO">
         INSERT INTO tb_co_work_standard_hd (
             tenant_id, material_id, revision, item_kind, group_material_id, group_revision,
-            material_type_code, change_type_code, management_no, apply_start_dt, apply_end_dt,
+            change_type_code, work_standard_no, management_no, change_reason, apply_start_dt, apply_end_dt,
             established_dt, revised_dt, production_manager_id, researcher_id, sales_manager_id,
             created_by, created_at, updated_by, updated_at
         ) VALUES (
-            #{tenantId,jdbcType=BIGINT}, #{materialId,jdbcType=BIGINT}, 1, #{itemKind},
+            #{tenantId,jdbcType=BIGINT}, #{materialId,jdbcType=BIGINT}, #{revision,jdbcType=SMALLINT}, #{itemKind},
             #{groupMaterialId,jdbcType=BIGINT}, #{groupRevision,jdbcType=SMALLINT},
-            #{materialTypeCode,jdbcType=VARCHAR}, #{changeTypeCode}, #{managementNo},
+            #{changeTypeCode}, #{workStandardNo}, #{managementNo},
+            COALESCE(#{changeReason,jdbcType=VARCHAR}, ''),
             #{applyStartDt,jdbcType=DATE}, #{applyEndDt,jdbcType=DATE},
             #{establishedDt,jdbcType=DATE}, #{revisedDt,jdbcType=DATE},
             #{productionManagerId,jdbcType=BIGINT}, #{researcherId,jdbcType=BIGINT},
@@ -448,8 +460,8 @@
     <update id="updateWorkStandardHeader"
             parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderVO">
         UPDATE tb_co_work_standard_hd
-        SET material_type_code = #{materialTypeCode,jdbcType=VARCHAR},
-            change_type_code = #{changeTypeCode},
+        SET change_type_code = #{changeTypeCode},
+            management_no = #{managementNo},
             apply_start_dt = #{applyStartDt,jdbcType=DATE},
             apply_end_dt = #{applyEndDt,jdbcType=DATE},
             established_dt = #{establishedDt,jdbcType=DATE},
@@ -462,6 +474,16 @@
         WHERE work_standard_id = #{workStandardId,jdbcType=BIGINT}
           AND tenant_id = #{tenantId,jdbcType=BIGINT}
           AND updated_at = #{expectedUpdatedAt,jdbcType=TIMESTAMP}
+    </update>
+
+    <update id="updatePreviousRevisionEndDate"
+            parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderVO">
+        UPDATE tb_co_work_standard_hd
+        SET apply_end_dt = #{applyEndDt,jdbcType=DATE},
+            updated_by = #{actorId,jdbcType=BIGINT},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE work_standard_id = #{workStandardId,jdbcType=BIGINT}
+          AND tenant_id = #{tenantId,jdbcType=BIGINT}
     </update>
 
     <delete id="deleteWorkStandardHeader"

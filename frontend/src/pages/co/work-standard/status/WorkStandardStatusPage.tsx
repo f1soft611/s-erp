@@ -53,7 +53,6 @@ export function WorkStandardStatusPage({
   const { showSuccess } = useNotification();
   const { confirm, dialog } = useCommonConfirmDialog();
   const [detailRefresh, setDetailRefresh] = useState(0);
-  const [reviseMaterialId, setReviseMaterialId] = useState<number | null>(null);
   const [resultMessageDismissed, setResultMessageDismissed] = useState(false);
   const [actionError, setActionError] = useState('');
   const createPermissions = findMenuPermissions(selectedModule.tree, WORK_STANDARD_CREATE_PAGE_KEY);
@@ -75,6 +74,16 @@ export function WorkStandardStatusPage({
     setDetailRefresh((current) => current + 1);
     refreshQuietly();
   }, [closeEditor, refreshQuietly]);
+  /** 버전 갱신 뒤에는 새 Revision의 상세를 연다. */
+  const handleRevised = useCallback(
+    (item: WorkStandardItem) => {
+      closeEditor();
+      openDetail(item.workStandardId);
+      setDetailRefresh((current) => current + 1);
+      refreshQuietly();
+    },
+    [closeEditor, openDetail, refreshQuietly],
+  );
   const handleDeleted = useCallback(() => {
     closeEditor();
     closeDetail();
@@ -212,26 +221,20 @@ export function WorkStandardStatusPage({
           onView={() => openEditor('view')}
           onEdit={() => openEditor('edit')}
           onCopy={() => openEditor('copy')}
-          onRevise={(materialId) => {
-            setReviseMaterialId(materialId);
-            openEditor('revise');
-          }}
+          onRevise={() => openEditor('revise')}
           onDelete={(item) => void handleDeleteFromPanel(item)}
         />
       ) : null}
       <WorkStandardEditorDialog
         mode={status.editorMode}
         workStandardId={status.selectedId}
-        reviseMaterialId={reviseMaterialId}
         selectedModule={selectedModule}
         permissions={createPermissions}
         onClose={closeEditor}
         onRequestCopy={() => openEditor('copy')}
-        onRequestRevise={(materialId) => {
-          setReviseMaterialId(materialId);
-          openEditor('revise');
-        }}
+        onRequestRevise={() => openEditor('revise')}
         onSaved={handleSaved}
+        onRevised={handleRevised}
         onDeleted={handleDeleted}
       />
       {dialog}
