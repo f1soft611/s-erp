@@ -311,6 +311,16 @@ export function createCustomerColumns(
       search: { hidden: true },
     },
     {
+      field: 'taxInvoiceEmail',
+      headerName: '세금계산서이메일',
+      width: 200,
+      hidden: true,
+      editable: canEdit,
+      validate: (value) => !String(value ?? '').trim() || EMAIL.test(String(value).trim()) || '이메일 형식이 올바르지 않습니다.',
+      form: { hidden: false, group: '연락처', order: 9 },
+      search: { hidden: true },
+    },
+    {
       field: 'custMemo',
       headerName: '메모',
       hidden: true,

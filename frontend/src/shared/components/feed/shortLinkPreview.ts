@@ -17,6 +17,12 @@ const LABELS: Record<ShortLinkContentType, string> = {
   SALES_DELIVERY_PLAN: '출하계획 문서',
   SALES_DELIVERY: '출하 문서',
   SALES_STATEMENT: '거래명세서 문서',
+  PURCHASE_REQUEST: '구매요청 문서',
+  PURCHASE_ORDER: '발주 문서',
+  PURCHASE_ARRIVAL: '가입고 문서',
+  PURCHASE_RECEIPT: '입고 문서',
+  PURCHASE_OUTBOUND_REQUEST: '출고의뢰 문서',
+  QUALITY_INSPECTION: '수입검사 문서',
 };
 
 export async function loadShortLinkPreview(code: string): Promise<ShortLinkPreview> {
@@ -68,7 +74,37 @@ export async function loadShortLinkPreview(code: string): Promise<ShortLinkPrevi
     const item = await getDelivery(contentId);
     return { label, title: item.deliveryNo, subtitle: item.customerName ?? '', description: item.remark ?? '' };
   }
-  const { getStatement } = await import('../../../pages/sales/shipment/statement/services/salesStatement.service');
-  const item = await getStatement(contentId);
-  return { label, title: item.statementNo, subtitle: item.customerName ?? '', description: '' };
+  if (contentType === 'SALES_STATEMENT') {
+    const { getStatement } = await import('../../../pages/sales/shipment/statement/services/salesStatement.service');
+    const item = await getStatement(contentId);
+    return { label, title: item.statementNo, subtitle: item.customerName ?? '', description: '' };
+  }
+  if (contentType === 'PURCHASE_REQUEST') {
+    const { getPurchaseRequest } = await import('../../../pages/materials/request/create/services/purchaseRequest.service');
+    const item = await getPurchaseRequest(contentId);
+    return { label, title: item.requestNo, subtitle: item.requesterName ?? '', description: item.remark ?? '' };
+  }
+  if (contentType === 'PURCHASE_ORDER') {
+    const { getPurchaseOrder } = await import('../../../pages/materials/order/create/services/purchaseOrder.service');
+    const item = await getPurchaseOrder(contentId);
+    return { label, title: item.orderNo, subtitle: item.supplierName ?? '', description: item.remark ?? '' };
+  }
+  if (contentType === 'PURCHASE_ARRIVAL') {
+    const { getPurchaseArrival } = await import('../../../pages/materials/arrival/create/services/purchaseArrival.service');
+    const item = await getPurchaseArrival(contentId);
+    return { label, title: item.arrivalNo, subtitle: item.supplierName ?? '', description: item.remark ?? '' };
+  }
+  if (contentType === 'PURCHASE_RECEIPT') {
+    const { getPurchaseReceipt } = await import('../../../pages/materials/receipt/create/services/purchaseReceipt.service');
+    const item = await getPurchaseReceipt(contentId);
+    return { label, title: item.receiptNo, subtitle: item.supplierName ?? '', description: item.remark ?? '' };
+  }
+  if (contentType === 'PURCHASE_OUTBOUND_REQUEST') {
+    const { getPurchaseOutboundRequest } = await import('../../../pages/materials/outbound/request/services/purchaseOutboundRequest.service');
+    const item = await getPurchaseOutboundRequest(contentId);
+    return { label, title: item.requestNo, subtitle: item.requesterName ?? '', description: item.remark ?? '' };
+  }
+  const { getQualityInspection } = await import('../../../pages/quality/inspect/create/services/qualityInspection.service');
+  const item = await getQualityInspection(contentId);
+  return { label, title: item.inspectionNo, subtitle: item.inspectorName ?? '', description: item.remark ?? '' };
 }

@@ -231,7 +231,8 @@ public class CustomerInfoServiceImpl extends EgovAbstractServiceImpl implements 
         params.put("telephoneNo", normalizeText(payload.getTelephoneNo()));
         params.put("telephoneNo2", requireMaxLength("전화번호2", normalizeText(payload.getTelephoneNo2()), 50));
         params.put("facsimileNo", normalizeText(payload.getFacsimileNo()));
-        params.put("emailAddress", normalizeEmail(payload.getEmailAddress()));
+        params.put("emailAddress", normalizeEmail("이메일", payload.getEmailAddress()));
+        params.put("taxInvoiceEmail", normalizeEmail("세금계산서이메일", payload.getTaxInvoiceEmail()));
         params.put("salesManagerUserId", requireSalesManager(tenantId, payload.getSalesManagerUserId()));
         params.put("custMemo", normalizeText(payload.getCustMemo()));
         params.put("useAt", useAt);
@@ -359,10 +360,10 @@ public class CustomerInfoServiceImpl extends EgovAbstractServiceImpl implements 
         return value;
     }
 
-    private String normalizeEmail(String value) {
-        String email = requireMaxLength("이메일", normalizeText(value), 100);
+    private String normalizeEmail(String label, String value) {
+        String email = requireMaxLength(label, normalizeText(value), 100);
         if (email != null && !EMAIL_PATTERN.matcher(email).matches()) {
-            throw new IllegalArgumentException("이메일 형식이 올바르지 않습니다.");
+            throw new IllegalArgumentException(label + " 형식이 올바르지 않습니다.");
         }
         return email;
     }

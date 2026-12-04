@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="WorkplaceWorkerDAO">
+    <resultMap id="workplace" type="egovframework.let.pr.workplaceworker.domain.model.WorkplaceRowVO">
+        <id property="groupId" column="group_id"/>
+        <result property="name" column="name"/>
+        <result property="inactive" column="inactive"/>
+        <result property="workerCount" column="worker_count"/>
+    </resultMap>
+    <resultMap id="worker" type="egovframework.let.pr.workplaceworker.domain.model.WorkplaceWorkerRowVO">
+        <id property="mapId" column="map_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="userNm" column="user_nm"/>
+        <result property="departmentNm" column="department_nm"/>
+        <result property="teamLeader" column="team_leader"/>
+        <result property="sortSeq" column="sort_seq"/>
+    </resultMap>
+
+    <select id="listWorkplaces" resultMap="workplace">
+        SELECT g.group_id, g.name, g.inactive,
+               (SELECT COUNT(*) FROM tb_process_group_worker w
+                 WHERE w.tenant_id = g.tenant_id AND w.group_id = g.group_id) AS worker_count
+        FROM tb_process_group g
+        WHERE g.tenant_id = #{value}
+        ORDER BY g.name
+    </select>
+
+    <select id="listWorkers" resultMap="worker">
+        SELECT w.map_id, w.user_id, u.user_nm, d.department_nm, w.team_leader, w.sort_seq
+        FROM tb_process_group_worker w
+        JOIN tb_user u ON u.user_id = w.user_id
+        LEFT JOIN tb_department d ON d.department_id = u.department_id
+        WHERE w.tenant_id = #{tenantId} AND w.group_id = #{groupId}
+        ORDER BY w.sort_seq, w.map_id
+    </select>
+
+    <!-- 같은 테넌트의 작업장·작업자만 추가한다. 이미 등록돼 있으면 결과가 없다(ON CONFLICT DO NOTHING). -->
+    <select id="insertWorker" resultType="long" affectData="true" flushCache="true">
+        INSERT INTO tb_process_group_worker (tenant_id, group_id, user_id, team_leader, sort_seq, created_by, updated_by)
+        SELECT #{tenantId}, g.group_id, u.user_id, #{teamLeader},
+               COALESCE((SELECT MAX(x.sort_seq) + 1 FROM tb_process_group_worker x
+                          WHERE x.tenant_id = #{tenantId} AND x.group_id = #{groupId}), 0),
+               #{createdBy}, #{createdBy}
+        FROM tb_process_group g
+        JOIN tb_user u ON u.tenant_id = #{tenantId} AND u.user_id = #{userId}
+        WHERE g.tenant_id = #{tenantId} AND g.group_id = #{groupId}
+        ON CONFLICT (tenant_id, group_id, user_id) DO NOTHING
+        RETURNING map_id
+    </select>
+
+    <update id="updateWorker">
+        UPDATE tb_process_group_worker
+        SET team_leader = #{teamLeader}, updated_at = CURRENT_TIMESTAMP, updated_by = #{updatedBy}
+        WHERE tenant_id = #{tenantId} AND group_id = #{groupId} AND map_id = #{mapId}
+    </update>
+
+    <delete id="deleteWorker">
+        DELETE FROM tb_process_group_worker
+        WHERE tenant_id = #{tenantId} AND group_id = #{groupId} AND map_id = #{mapId}
+    </delete>
+</mapper>

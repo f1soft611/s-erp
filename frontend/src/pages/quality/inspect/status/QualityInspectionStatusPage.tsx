@@ -11,6 +11,8 @@ import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import { SearchResultMessage } from '../../../../shared/components/SearchResultMessage';
+import { useOpenDetailFromQuery } from '../../../../shared/hooks/useOpenDetailFromQuery';
+import { useCopyQualityDocumentLink } from '../../../../shared/hooks/useCopyQualityDocumentLink';
 import type { MenuPermission, MenuTreeNode, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
 import { QualityInspectionEditorDialog } from './components/QualityInspectionEditorDialog';
 import { QualityInspectionStatusDetailPanel } from './components/QualityInspectionStatusDetailPanel';
@@ -68,6 +70,8 @@ export function QualityInspectionStatusPage({
     (arrivalId: number) => navigate(`${ARRIVAL_STATUS_PATH}?arrivalId=${arrivalId}`),
     [navigate],
   );
+  const copyQualityLink = useCopyQualityDocumentLink();
+  useOpenDetailFromQuery('qualityInspectionId', openDetail);
   // 가입고현황의 검사번호 링크로 들어오면(?inspectionId=) 해당 검사 상세를 바로 연다.
   const requestedInspectionId = Number(searchParams.get('inspectionId'));
   useEffect(() => {
@@ -249,6 +253,7 @@ export function QualityInspectionStatusPage({
           onClose={handleDetailClose}
           onView={() => detail.openEditor('view')}
           onEdit={() => detail.openEditor('edit')}
+          onShare={() => { if (detail.item) void copyQualityLink(detail.item.qualityInspectionId); }}
           onOpenArrival={handleOpenArrival}
         />
       ) : null}

@@ -32,6 +32,7 @@ type Props = {
   onClose: () => void;
   onView: () => void;
   onEdit: () => void;
+  onShare: () => void;
   /** 연결된 정상 가입고의 상세를 연다. */
   onOpenArrival?: (purchaseArrivalId: number) => void;
 };
@@ -65,11 +66,13 @@ function ActionsMenu({
   onView,
   onEdit,
   onHistory,
+  onShare,
 }: {
   canEdit: boolean;
   onView: () => void;
   onEdit: () => void;
   onHistory: () => void;
+  onShare: () => void;
 }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   return (
@@ -81,6 +84,7 @@ function ActionsMenu({
         <MenuItem onClick={() => { setAnchor(null); onView(); }}>자세히보기</MenuItem>
         {canEdit ? <MenuItem onClick={() => { setAnchor(null); onEdit(); }}>수정</MenuItem> : null}
         <MenuItem onClick={() => { setAnchor(null); onHistory(); }}>이력보기</MenuItem>
+        <MenuItem onClick={() => { setAnchor(null); onShare(); }}>링크 복사</MenuItem>
       </Menu>
     </>
   );
@@ -94,6 +98,7 @@ export function PurchaseReceiptStatusDetailPanel({
   onClose,
   onView,
   onEdit,
+  onShare,
   onOpenArrival,
 }: Props) {
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -125,7 +130,7 @@ export function PurchaseReceiptStatusDetailPanel({
                 />
                 {closedDetails.length > 0 ? <Chip size="small" color="warning" label="매입마감" /> : null}
                 <Divider orientation="vertical" flexItem />
-                <ActionsMenu canEdit={canEdit} onView={onView} onEdit={onEdit} onHistory={() => setHistoryOpen(true)} />
+                <ActionsMenu canEdit={canEdit} onView={onView} onEdit={onEdit} onHistory={() => setHistoryOpen(true)} onShare={onShare} />
               </Stack>
             </Stack>
             {closedDetails.length > 0 ? (

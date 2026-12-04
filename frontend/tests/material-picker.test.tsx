@@ -83,23 +83,22 @@ describe('품목 선택 도움창', () => {
       { keyword: '', materialTypeCodes: [], customerId: null, tradeType: null, includeAll: false, baseDate: undefined },
       expect.anything(),
     );
-    for (const header of ['No', '품목계정', '품목코드', '품목명', '품목규격', '단위', '품목유형', '보관방법', '소비기한', '품군']) {
+    for (const header of ['No', '품목계정', '품목코드', '품목명', '품목규격', '단위', '품목유형', '보관방법', '소비기한']) {
       expect(await list().findByRole('columnheader', { name: header })).toBeInTheDocument();
     }
     expect(await cell('밀가루')).toBeInTheDocument();
     expect(await cell('원재료')).toBeInTheDocument();
     expect((await list().findAllByRole('gridcell', { name: '6개월' })).length).toBe(ROWS.length);
     expect(screen.queryByLabelText('거래처')).toBeNull();
-    expect(screen.queryByRole('checkbox', { name: '전체조회' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '전체 품목 보기' })).toBeNull();
     expect(list().queryByRole('columnheader', { name: '단가등록' })).toBeNull();
   });
 
-  it('품군에는 품군 뱃지를, 품규에는 품군명을 보여 준다', async () => {
+  it('품군에는 품군 뱃지를 보여 준다', async () => {
     await open();
     expect(await cell('반제품 A 품군')).toBeInTheDocument();
     expect(list().getAllByText('품군').length).toBeGreaterThanOrEqual(1);
     expect(await cell('완제품 A-1')).toBeInTheDocument();
-    expect(list().getAllByRole('gridcell', { name: '반제품 A' }).length).toBeGreaterThanOrEqual(1);
   });
 
   it('keyword 파라미터를 통합검색칸에 채우고 처음부터 그 조건으로 조회한다', async () => {
@@ -124,7 +123,7 @@ describe('품목 선택 도움창', () => {
     expect(screen.getByLabelText('거래처')).toHaveValue('동방식품');
     expect(screen.getByLabelText('거래처')).toHaveAttribute('readonly');
     expect(mocks.fetchPickerMaterials.mock.calls[0][0]).toMatchObject({ customerId: 9, tradeType: '매입', includeAll: false });
-    for (const header of ['단가등록', '단가', '통화', '부가세구분']) {
+    for (const header of ['단가', '통화', '부가세구분']) {
       expect(await list().findByRole('columnheader', { name: header })).toBeInTheDocument();
     }
     expect(await cell('1,500')).toBeInTheDocument();
@@ -132,19 +131,23 @@ describe('품목 선택 도움창', () => {
     expect(screen.getByText(/거래처에 단가가 등록된 품목만 보입니다/)).toBeInTheDocument();
   });
 
-  it('거래구분이 없으면 단가 열은 숨기고 단가등록 열만 보여 준다', async () => {
+  it('거래구분이 없으면 단가 관련 열을 보여 주지 않는다', async () => {
     await open({ customer: { customerId: 9, customerName: '동방식품' } });
-    expect(await list().findByRole('columnheader', { name: '단가등록' })).toBeInTheDocument();
+    await waitFor(() => expect(mocks.fetchPickerMaterials).toHaveBeenCalled());
     expect(list().queryByRole('columnheader', { name: '단가' })).toBeNull();
+    expect(list().queryByRole('columnheader', { name: '통화' })).toBeNull();
+    expect(list().queryByRole('columnheader', { name: '부가세구분' })).toBeNull();
     expect(mocks.fetchPickerMaterials.mock.calls[0][0].tradeType).toBeNull();
   });
 
-  it('전체조회를 체크하면 includeAll로 다시 조회하고 안내가 바뀐다', async () => {
+  it('전체 품목 보기를 누르면 includeAll로 다시 조회하고 안내와 버튼 표시가 바뀐다', async () => {
     await open({ customer: { customerId: 9, customerName: '동방식품' }, tradeType: '매입' });
-    fireEvent.click(screen.getByRole('checkbox', { name: '전체조회' }));
+    fireEvent.click(screen.getByRole('button', { name: '전체 품목 보기' }));
     await waitFor(() => expect(lastFilters().includeAll).toBe(true));
     expect(screen.queryByText(/거래처에 단가가 등록된 품목만 보입니다/)).toBeNull();
-    fireEvent.click(screen.getByRole('checkbox', { name: '전체조회' }));
+    const toggled = screen.getByRole('button', { name: '거래처 단가품목만 보기' });
+    expect(toggled).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(toggled);
     await waitFor(() => expect(lastFilters().includeAll).toBe(false));
   });
 

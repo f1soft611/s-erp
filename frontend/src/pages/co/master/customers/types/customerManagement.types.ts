@@ -25,6 +25,7 @@ export type CustomerRow = {
   telephoneNo2?: string;
   facsimileNo: string;
   emailAddress?: string;
+  taxInvoiceEmail?: string;
   salesManagerUserId?: number | null;
   salesManagerUserName?: string;
   custMemo: string;
@@ -81,6 +82,7 @@ export type CustomerPayload = Pick<
   | 'telephoneNo2'
   | 'facsimileNo'
   | 'emailAddress'
+  | 'taxInvoiceEmail'
   | 'salesManagerUserId'
   | 'custMemo'
   | 'useAt'
