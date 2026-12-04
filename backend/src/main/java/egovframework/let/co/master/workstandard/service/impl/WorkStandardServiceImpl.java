@@ -586,11 +586,6 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
                 setProductRows(tenantId, workStandardId, actorId, request);
 
         if (before != null) {
-            WorkStandardKey key = new WorkStandardKey(tenantId, workStandardId);
-            workStandardDAO.shiftProcessSortSequences(key);
-            workStandardDAO.shiftFormulaSortSequences(key);
-            workStandardDAO.shiftSubMaterialSortSequences(key);
-            workStandardDAO.shiftSetProductSortSequences(key);
             workStandardDAO.deleteProcessRowsExceptIds(
                     batch(tenantId, actorId, workStandardId, rowsWithIds(processRows, WorkStandardProcessVO::getProcessDetailId)));
             workStandardDAO.deleteFormulaRowsExceptIds(
@@ -598,6 +593,14 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             workStandardDAO.deleteSubMaterialRowsExceptIds(
                     batch(tenantId, actorId, workStandardId, rowsWithIds(subMaterialRows, WorkStandardSubMaterialVO::getSubMaterialDetailId)));
             workStandardDAO.deleteSetProductRowsExceptIds(
+                    batch(tenantId, actorId, workStandardId, rowsWithIds(setProductRows, WorkStandardSetProductVO::getSetProductDetailId)));
+            workStandardDAO.shiftProcessSortSequences(
+                    batch(tenantId, actorId, workStandardId, rowsWithIds(processRows, WorkStandardProcessVO::getProcessDetailId)));
+            workStandardDAO.shiftFormulaSortSequences(
+                    batch(tenantId, actorId, workStandardId, rowsWithIds(formulaRows, WorkStandardFormulaVO::getFormulaDetailId)));
+            workStandardDAO.shiftSubMaterialSortSequences(
+                    batch(tenantId, actorId, workStandardId, rowsWithIds(subMaterialRows, WorkStandardSubMaterialVO::getSubMaterialDetailId)));
+            workStandardDAO.shiftSetProductSortSequences(
                     batch(tenantId, actorId, workStandardId, rowsWithIds(setProductRows, WorkStandardSetProductVO::getSetProductDetailId)));
             preserveRegistrationAudit(processRows, before.getProcessRows(), WorkStandardProcessVO::getProcessDetailId);
             preserveRegistrationAudit(formulaRows, before.getFormulaRows(), WorkStandardFormulaVO::getFormulaDetailId);

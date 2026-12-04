@@ -172,10 +172,17 @@ class WorkStandardMapperContractTest {
     }
 
     @Test
+    void detailUpsertsOnlyUpdateWhenStoredBusinessValuesDiffer() {
+        Map<String, Object> batch = batchParameters();
+        for (String id : new String[] {"insertProcessRows", "insertFormulaRows",
+                "insertSubMaterialRows", "insertSetProductRows"}) {
+            String insertSql = sql(statement(id).getBoundSql(batch));
+            assertThat(insertSql).as(id).contains("IS DISTINCT FROM");
+        }
+    }
+
+    @Test
     void detailUpdatesRetainIdentityAuditAndDeleteOnlyOmittedIds() {
-        Map<String, Object> key = new HashMap<String, Object>();
-        key.put("tenantId", 17L);
-        key.put("workStandardId", 31L);
         for (String[] detail : new String[][] {
                 {"shiftProcessSortSequences", "deleteProcessRowsExceptIds", "insertProcessRows",
                         "tb_co_work_standard_process_dt", "process_detail_id", "processDetailId"},
@@ -185,15 +192,14 @@ class WorkStandardMapperContractTest {
                         "tb_co_work_standard_sub_material_dt", "sub_material_detail_id", "subMaterialDetailId"},
                 {"shiftSetProductSortSequences", "deleteSetProductRowsExceptIds", "insertSetProductRows",
                         "tb_co_work_standard_set_product_dt", "set_product_detail_id", "setProductDetailId"}}) {
-            String shiftSql = sql(statement(detail[0]).getBoundSql(key));
-            assertThat(shiftSql).contains("UPDATE " + detail[3], "SET sort_seq = -sort_seq",
-                    "tenant_id = ?", "work_standard_id = ?");
-
             Map<String, Object> batch = batchParameters();
             @SuppressWarnings("unchecked")
             List<Map<String, Object>> rows = (List<Map<String, Object>>) batch.get("rows");
             rows.get(0).put(detail[5], 101L);
             rows.get(1).put(detail[5], 102L);
+            String shiftSql = sql(statement(detail[0]).getBoundSql(batch));
+            assertThat(shiftSql).contains("UPDATE " + detail[3], "SET sort_seq = -sort_seq",
+                    "tenant_id = ?", "work_standard_id = ?", detail[4] + " = ?", "sort_seq != ?");
             String deleteSql = sql(statement(detail[1]).getBoundSql(batch));
             assertThat(deleteSql).contains("DELETE FROM " + detail[3], "tenant_id = ?",
                     "work_standard_id = ?", detail[4] + " NOT IN ( ? , ? )");
