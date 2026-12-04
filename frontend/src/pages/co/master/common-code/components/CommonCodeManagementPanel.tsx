@@ -41,10 +41,13 @@ import type {
 } from '../types/commonCodeManagement.types';
 import type { CommonCodeModuleOption } from '../types/commonCodeManagement.types';
 import {
+  applyItemGridLock,
   buildGroupRowOrder,
   buildGroupColumns,
   getGroupDeleteBlockedMessage,
   getItemCodeValidationMessage,
+  isCommonCodeGroupLocked,
+  LOCKED_GROUP_NOTICE,
   normalizeRowId,
   resolveCreatedGroupIdMap,
 } from '../data/commonCodeManagementGrid';
@@ -112,6 +115,7 @@ const createGroupRow = (): CommonCodeGroupRow => ({
   groupDc: '',
   sortOrder: 0,
   useAt: 'Y',
+  codeLockYn: 'N',
 });
 
 const createItemRow = (groupId: string): CommonCodeItemRow => ({
@@ -393,6 +397,7 @@ export const CommonCodeManagementPanel = forwardRef<
   const selectedGroup = filteredGroups.find(
     (group) => normalizeRowId(group.id) === normalizeRowId(selectedGroupId),
   );
+  const selectedGroupLocked = isCommonCodeGroupLocked(selectedGroup);
 
   useEffect(() => {
     void loadItemRows(selectedGroupId, {
@@ -493,7 +498,10 @@ export const CommonCodeManagementPanel = forwardRef<
   );
 
   const parentPickerEnabled = Boolean(parentGroup && !saving);
-  const itemGridColumns = itemColumns(parentPickerEnabled).map((column) => {
+  const itemGridColumns = applyItemGridLock(
+    itemColumns(parentPickerEnabled),
+    selectedGroupLocked,
+  ).map((column) => {
     const boundColumn: F1GridColumn<CommonCodeItemRow> = column.field === 'parentItemNm'
       ? {
           ...column,
@@ -536,6 +544,7 @@ export const CommonCodeManagementPanel = forwardRef<
     (group: CommonCodeGroupRow) => {
       const groupId = normalizeRowId(group.id);
       if (!groupId) return false;
+      if (isCommonCodeGroupLocked(group)) return true;
 
       const currentTreeChanges =
         treeRef.current?.getChanges() ?? emptyChanges<CommonCodeGroupRow>();
@@ -905,6 +914,7 @@ export const CommonCodeManagementPanel = forwardRef<
                 disableContextMenu={saving}
                 deleteMenuDisabled={
                   saving ||
+                  selectedGroupLocked ||
                   Boolean(
                     selectedGroup &&
                       normalizeRowId(selectedGroup.id) &&
@@ -1002,6 +1012,19 @@ export const CommonCodeManagementPanel = forwardRef<
                 </Typography>
               )}
             </Box>
+            {selectedGroupLocked ? (
+              <Box
+                role="note"
+                sx={{ pb: 1, display: 'flex', alignItems: 'center', gap: 0.5 }}
+              >
+                <Box component="span" aria-hidden="true">
+                  🔒
+                </Box>
+                <Typography variant="body2" color="text.secondary">
+                  {LOCKED_GROUP_NOTICE}
+                </Typography>
+              </Box>
+            ) : null}
             <Box sx={{ flex: 1, height: '100%', overflow: 'hidden' }}>
               {itemError ? (
                 <Typography variant="body2" color="error.main">
@@ -1020,13 +1043,15 @@ export const CommonCodeManagementPanel = forwardRef<
                   canExportExcel={canExportExcel}
                   showCheckbox={false}
                   createRow={
-                    saving ? undefined : () => createItemRow(selectedGroupId)
+                    saving || selectedGroupLocked
+                      ? undefined
+                      : () => createItemRow(selectedGroupId)
                   }
                   onBeforeEdit={() => !saving && !saveInFlightRef.current}
                   initialSelectedRowIds={initialSelectedItemRowIds}
                   loading={itemLoading}
-                  allowAddRowInContextMenu={!saving}
-                  allowDeleteRowInContextMenu={!saving}
+                  allowAddRowInContextMenu={!saving && !selectedGroupLocked}
+                  allowDeleteRowInContextMenu={!saving && !selectedGroupLocked}
                   allowDuplicateRowInContextMenu={false}
                   disableContextMenu={saving}
                   onChangesChange={handleItemGridChanges}

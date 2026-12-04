@@ -15,6 +15,37 @@ export function normalizeRowId(value: unknown): string {
   return String(value ?? '').trim();
 }
 
+export const LOCKED_GROUP_NOTICE =
+  '잠긴 그룹입니다. 이름·정렬순서·약어·비고만 수정할 수 있습니다.';
+
+/** 서버가 최종 방어선이며, 화면은 같은 규칙을 안내용으로 적용한다. */
+export function isCommonCodeGroupLocked(
+  group: Pick<CommonCodeGroupRow, 'codeLockYn'> | null | undefined,
+): boolean {
+  return group?.codeLockYn === 'Y';
+}
+
+const LOCKED_ITEM_FIELDS: ReadonlyArray<string> = [
+  'itemCode',
+  'parentItemNm',
+  'useAt',
+];
+
+/** 잠긴 그룹에서는 코드·사용여부·상위코드를 읽기 전용으로 만든다. */
+export function applyItemGridLock(
+  columns: F1GridColumn<CommonCodeItemRow>[],
+  locked: boolean,
+): F1GridColumn<CommonCodeItemRow>[] {
+  if (!locked) {
+    return columns;
+  }
+  return columns.map((column) =>
+    LOCKED_ITEM_FIELDS.includes(String(column.field))
+      ? { ...column, editable: false }
+      : column,
+  );
+}
+
 export function buildGroupRowOrder(
   moduleOptions: CommonCodeModuleOption[],
 ): (row: CommonCodeGroupRow) => number {
@@ -144,7 +175,7 @@ export const buildGroupColumns = (
   {
     field: 'groupCode',
     headerName: '그룹코드',
-    editable: true,
+    editable: (row) => !isCommonCodeGroupLocked(row),
     required: true,
     width: 120,
     highlightSearch: true,

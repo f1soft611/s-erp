@@ -25,6 +25,7 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.MethodParameter;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -32,6 +33,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.request.NativeWebRequest;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
@@ -151,6 +153,21 @@ class CommonCodeApiControllerTest {
                 .andExpect(jsonPath("$.resultMessage").value(duplicateMessage))
                 .andExpect(jsonPath("$.result.message").value(duplicateMessage));
             }
+
+    @Test
+    void lockedGroupConflictFromServicesIsReturnedAsHttp409() throws Exception {
+        allow(new MenuPermissionVO(false, true, false, true));
+        org.mockito.Mockito.doThrow(new ResponseStatusException(
+                HttpStatus.CONFLICT, "잠긴 공통코드 그룹은 상세코드를 변경할 수 없습니다."))
+                .when(commonCodeItemService).deleteItem(1L, 2L, 3L);
+        when(commonCodeBatchService.saveBatch(eq(1L), any())).thenThrow(new ResponseStatusException(
+                HttpStatus.CONFLICT, "잠긴 공통코드 그룹은 상세코드를 변경할 수 없습니다."));
+
+        mockMvc.perform(delete("/api/v1/co/master/common-code/groups/2/items/3").principal(authenticationFor()))
+                .andExpect(status().isConflict());
+        mockMvc.perform(write(post("/api/v1/co/master/common-code/save-batch"), "{}"))
+                .andExpect(status().isConflict());
+    }
 
     @ParameterizedTest
     @CsvSource({"common-code,true", "common-code,false", "cmncodes,true", "cmncodes,false"})

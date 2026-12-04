@@ -384,6 +384,7 @@
 | updated_at           | timestamp | 수정 일시              |
 | created_by           | bigint    | 생성자                 |
 | updated_by           | bigint    | 수정자                 |
+| code_lock_yn         | char      | 상세코드 잠금 여부(Y/N, 기본 N). Y면 서버가 상세코드·그룹 구조 변경을 409로 거부. 화면·API로 변경 불가, 날짜별 SQL로만 지정(2026-12-04, 업무 DB 적용 확인됨(적용 주체 미확인), [20261204_001](20261204/20261204_001_change_common_code_group_lock.md)) |
 
 역할:
 
@@ -1524,6 +1525,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 
 ## 변경 이력
 
+- 2026-12-04: 공통코드 그룹 잠금을 위해 `tb_common_code_group.code_lock_yn CHAR(1) NOT NULL DEFAULT 'N'`(CHECK `ck_common_code_group_code_lock` Y/N)을 추가하는 `20261204_001`을 정의했다. 작성 당시 컬럼 부재를 확인했고 이후 재조회에서 컬럼과 CHECK가 업무 DB에 존재함을 확인했다(적용 주체 미확인, 잠금 그룹 0건). [docs/database/20261204](20261204) 및 [backend 사본](../../backend/DATABASE/20261204) 참고.
 - 2026-12-04: 수주 라인 진행상태 공통코드 그룹 `SALES_LINE_STATUS`(잠금 Y)·항목 6개 시드 `20261204_002`와 기존 `tb_sales_order_dt.line_status`·`tb_sales_order_hd.status` 보정 `20261204_003`을 정의했다(스키마 변경 없음, 데이터만). 업무 DB 미적용, 격리 DB(`s_erp_mcp_test`)에서 시드 멱등·롤백을 검증했다. 보정 SQL의 판정 규칙은 서버 `SalesLineStatusRule`과 이중화되어 있다. [docs/database/20261204](20261204) 및 [backend 사본](../../backend/DATABASE/20261204) 참고.
 - 2026-12-02: 영업 상세 공통댓글을 위해 `tb_common_comment.chk_tb_common_comment_event_type`에 SYSTEM 이벤트 `DOC_CREATED`/`DOC_UPDATED`/`DOC_DELETED`를 추가하는 `20261202_002`, `tb_notification.chk_notification_event_source`에 (`SALES_COMMENT_MENTION`, `SALES_COMMENT`) 조합을 추가하는 `20261202_003`을 정의했다. 읽기 전용 MCP `pg_get_constraintdef`로 기존 정의(13종 이벤트, 4개 알림 조합)를 확인했고 행 데이터는 조회하지 않았다. 실제 DB에는 적용하지 않았다(사용자 반영). [docs/database/20261202](20261202) 및 [backend 사본](../../backend/DATABASE/20261202) 참고.
 - 2026-12-01: 시스템 이력관리 2단계로 업무 변경 이력 `tb_system_change_history` 신규 1개를 추가하는 스크립트(20261201_005)를 작성했다. 적용 전. [backend/DATABASE/20261201](../../backend/DATABASE/20261201) 참고.

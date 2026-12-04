@@ -381,6 +381,34 @@ describe('CommonCode management page', () => {
     expect(screen.getByText('선택 그룹이 없습니다')).toBeInTheDocument();
   });
 
+  it('keeps group row deletion disabled for a locked group even when it has no details or child groups', async () => {
+    const defaultGet = apiMocks.apiGet.getMockImplementation()!;
+    apiMocks.apiGet.mockImplementation((path: string) =>
+      path === '/api/v1/co/master/common-code/groups/1/items'
+        ? Promise.resolve({ resultList: [] })
+        : defaultGet(path),
+    );
+    render(
+      <CommonCodeManagementPanel
+        groups={[
+          { id: '1', groupCode: 'LOCKED_LEAF', groupNm: 'Locked leaf group', groupDc: '', moduleCd: '', parentGroupId: null, sortOrder: 1, useAt: 'Y', codeLockYn: 'Y' },
+        ]}
+        initialSelectedGroupId="1"
+        initialSelectedGroupRowIds={['1']}
+      />,
+    );
+    await screen.findByText(
+      '잠긴 그룹입니다. 이름·정렬순서·약어·비고만 수정할 수 있습니다.',
+    );
+
+    fireEvent.contextMenu(screen.getByRole('gridcell', { name: 'Locked leaf group' }));
+
+    expect(await screen.findByRole('menuitem', { name: '행 삭제' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
   it('enables group deletion after the last detail is removed from an already dirty batch', async () => {
     const defaultGet = apiMocks.apiGet.getMockImplementation()!;
     apiMocks.apiGet.mockImplementation((path: string) =>
@@ -1270,6 +1298,44 @@ describe('CommonCode management page', () => {
     expect(
       screen.getByRole('columnheader', { name: '정렬순서' }),
     ).toBeInTheDocument();
+  });
+
+  it('shows the lock notice and makes code and use flag read-only for a locked group while unlocked groups stay editable', async () => {
+    const lockedGroups = commonCodeGroups.map((group) =>
+      group.commonCodeGroupId === 1 ? { ...group, codeLockYn: 'Y' } : group,
+    );
+    apiMocks.apiGet.mockImplementation((path: string) => {
+      if (path === '/api/v1/co/master/common-code/groups') {
+        return Promise.resolve({ resultList: lockedGroups });
+      }
+      if (path === '/api/v1/co/master/common-code/groups/1/items') {
+        return Promise.resolve({ resultList: commonCodeItems });
+      }
+      if (path === '/api/v1/co/master/common-code/groups/2/items') {
+        return Promise.resolve({ resultList: [] });
+      }
+      return Promise.reject(new Error(`Unexpected GET request: ${path}`));
+    });
+
+    renderRealPage();
+
+    expect(
+      await screen.findByText(
+        '잠긴 그룹입니다. 이름·정렬순서·약어·비고만 수정할 수 있습니다.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('checkbox', { name: '사용여부 10' }),
+    ).toBeDisabled();
+  });
+
+  it('does not show the lock notice and keeps the use flag editable for an unlocked group', async () => {
+    renderRealPage();
+
+    expect(
+      await screen.findByRole('checkbox', { name: '사용여부 10' }),
+    ).toBeEnabled();
+    expect(screen.queryByText(/잠긴 그룹입니다/)).not.toBeInTheDocument();
   });
 
   it('renders the detail use flag as unchecked when the persisted value is N', async () => {
