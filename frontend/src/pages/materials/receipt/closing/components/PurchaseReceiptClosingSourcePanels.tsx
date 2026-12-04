@@ -49,20 +49,20 @@ export function PurchaseReceiptClosingSourcePanels({ target, onClose, selectedMo
   return <>
     {receiptId !== null ? <PurchaseReceiptStatusDetailPanel item={receipt.item} loading={receipt.loading} error={receipt.error}
       canEdit={false} onClose={() => { if (receipt.editorMode === null) onClose(); }}
-      onView={() => receipt.openEditor('view')} onEdit={() => undefined} /> : null}
+      onView={() => receipt.openEditor('view')} onEdit={() => undefined} onShare={() => undefined} /> : null}
     <PurchaseReceiptEditorDialog mode={receipt.editorMode} purchaseReceiptId={receipt.selectedId} selectedModule={selectedModule}
       permissions={READ_ONLY} onClose={closeReceiptEditor} onSaved={closeReceiptEditor} onCanceled={closeReceiptEditor} />
 
     {orderId !== null ? <PurchaseOrderStatusDetailPanel item={order.item} loading={order.loading} error={order.error}
       canEdit={false} onClose={() => { if (order.editorMode === null) onClose(); }}
       onView={() => order.openEditor('view')} onEdit={() => undefined}
-      onReceiptClose={() => undefined} canPrint={false} onPrint={() => undefined} /> : null}
+      onReceiptClose={() => undefined} canPrint={false} onPrint={() => undefined} onShare={() => undefined} /> : null}
     <PurchaseOrderEditorDialog mode={order.editorMode} purchaseOrderId={order.selectedId} selectedModule={selectedModule}
       permissions={READ_ONLY} onClose={closeOrderEditor} onSaved={closeOrderEditor} onCanceled={closeOrderEditor} />
 
     {inspectionId !== null ? <QualityInspectionStatusDetailPanel item={inspection.item} loading={inspection.loading} error={inspection.error}
       canEdit={false} onClose={() => { if (inspection.editorMode === null) onClose(); }}
-      onView={() => inspection.openEditor('view')} onEdit={() => undefined} /> : null}
+      onView={() => inspection.openEditor('view')} onEdit={() => undefined} onShare={() => undefined} /> : null}
     <QualityInspectionEditorDialog mode={inspection.editorMode} qualityInspectionId={inspection.selectedId} selectedModule={selectedModule}
       permissions={READ_ONLY} onClose={closeInspectionEditor} onSaved={closeInspectionEditor} onCanceled={closeInspectionEditor} />
   </>;
