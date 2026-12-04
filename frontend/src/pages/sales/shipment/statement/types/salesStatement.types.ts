@@ -17,6 +17,8 @@ export type StatementDetail = {
   supplyAmt: number | string;
   vatAmt: number | string;
   totalAmt: number | string;
+  /** 명세서발행 / 매출마감 (공통코드 SALES_LINE_STATUS 값) */
+  detailStatus?: string | null;
 };
 
 export type StatementItem = {

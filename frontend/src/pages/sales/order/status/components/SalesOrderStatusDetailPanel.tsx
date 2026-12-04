@@ -25,6 +25,7 @@ import { usePolicyDecimalRule } from '../../../../../shared/components/f1-grid/c
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../shared/services/decimalColumnContract';
 import { formatSalesOrderAmount, type SalesAmountRule } from '../../create/data/salesOrderAmounts';
 import type { SalesOrderItem } from '../../create/types/salesOrder.types';
+import { SalesStatusBadge } from '../../../shared/SalesStatusBadge';
 import { SalesOrderActionsMenu } from './SalesOrderActionsMenu';
 import {
   getSalesOrderCodeLabel,
@@ -44,14 +45,6 @@ type SalesOrderStatusDetailPanelProps = {
   onClose: () => void;
   onView: () => void;
   onEdit: () => void;
-};
-
-const STATUS_COLORS: Record<string, 'default' | 'primary' | 'info' | 'success' | 'error'> = {
-  수주등록: 'primary',
-  생산대기: 'info',
-  생산중: 'info',
-  출하완료: 'success',
-  취소: 'error',
 };
 
 function formatAmount(value: number | string | null | undefined, rule?: SalesAmountRule) {
@@ -165,9 +158,8 @@ export function SalesOrderStatusDetailPanel({
                 </Box>
               </Stack>
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                <Chip
-                  size="small"
-                  color={STATUS_COLORS[order.status] ?? 'default'}
+                <SalesStatusBadge
+                  status={order.status}
                   label={getSalesOrderCodeLabel(orderStatusOptions, order.status)}
                 />
                 <Divider orientation="vertical" flexItem />
@@ -308,7 +300,10 @@ export function SalesOrderStatusDetailPanel({
                           </TableCell>
                           <TableCell align="center">{detail.deliveryDt || '-'}</TableCell>
                           <TableCell align="center">
-                            {getSalesOrderCodeLabel(progressStatusOptions, detail.lineStatus) || '-'}
+                            <SalesStatusBadge
+                              status={detail.lineStatus}
+                              label={getSalesOrderCodeLabel(progressStatusOptions, detail.lineStatus)}
+                            />
                           </TableCell>
                         </TableRow>
                       ))
