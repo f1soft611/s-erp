@@ -5,6 +5,7 @@ import {
   deleteWorkStandard,
   getWorkStandard,
   getWorkStandardGroupSource,
+  reviseWorkStandard,
   saveWorkStandard,
   searchWorkStandards,
 } from '../src/pages/co/work-standard/services/workStandard.service';
@@ -30,9 +31,10 @@ const responseHeader = {
   itemKind: 'single',
   groupMaterialId: null,
   groupRevision: null,
-  materialTypeCode: 'TYPE-A',
   changeTypeCode: 'CHANGE-A',
-  managementNo: 'WS-071',
+  workStandardNo: 'WS-20260103-0071',
+  managementNo: 'MGT-071',
+  changeReason: '배합 조정',
   applyStartDt: '2026-01-02',
   applyEndDt: '2026-12-31',
   establishedDt: '2025-12-01',
@@ -49,7 +51,6 @@ const responseHeader = {
   materialName: '품목 12',
   materialSpec: '규격',
   unit: 'EA',
-  materialTypeName: '완제품',
   changeTypeName: '배합 변경',
   groupMaterialCode: null,
   groupMaterialName: null,
@@ -119,6 +120,8 @@ describe('work standard API-backed service', () => {
     );
     expect(rows).toEqual([expect.objectContaining({
       workStandardId: 71,
+      workStandardNo: 'WS-20260103-0071',
+      managementNo: 'MGT-071',
       materialCode: 'MAT-12',
       materialName: '품목 12',
       changeType: '배합 변경',
@@ -192,6 +195,9 @@ describe('work standard API-backed service', () => {
     const item = await getWorkStandard(71);
     expect(item).toEqual(expect.objectContaining({
       workStandardId: 71,
+      workStandardNo: 'WS-20260103-0071',
+      managementNo: 'MGT-071',
+      changeReason: '배합 조정',
       materialId: 12,
       productionManagerId: 101,
       productionManager: '생산 담당',
@@ -201,6 +207,8 @@ describe('work standard API-backed service', () => {
         processName: '혼합',
       })],
     }));
+    expect(item).not.toHaveProperty('materialTypeCode');
+    expect(item).not.toHaveProperty('productCategory');
   });
 
   it('resolves a requested group revision from its documented aggregate detail', async () => {
@@ -247,9 +255,8 @@ describe('work standard API-backed service', () => {
       materialId: 12,
       materialCode: 'MAT-12',
       materialName: '품목 12',
-      materialTypeCode: 'TYPE-A',
       changeTypeCode: 'CHANGE-A',
-      managementNo: 'WS-071',
+      managementNo: '  MGT-071  ',
       applyStartDt: '2026-01-02',
       applyEndDt: '2026-12-31',
       establishedDt: '2025-12-01',
@@ -274,7 +281,7 @@ describe('work standard API-backed service', () => {
     expect(api.apiPut).not.toHaveBeenCalled();
     expect(api.apiPost).toHaveBeenCalledWith('/api/v1/co/master/work-standard', {
       materialId: 12,
-      materialTypeCode: 'TYPE-A',
+      managementNo: 'MGT-071',
       changeType: 'CHANGE-A',
       applyStartDt: '2026-01-02',
       applyEndDt: '2026-12-31',
@@ -317,12 +324,12 @@ describe('work standard API-backed service', () => {
     });
   });
 
-  it('sends legacy formula fields and leaves generated management numbers to the server', async () => {
+  it('sends legacy formula fields and the user 관리번호 but leaves the 작업표준서 번호 to the server', async () => {
     api.apiPost.mockResolvedValue({ item: responseAggregate });
     const header = Object.assign(createEmptyWorkStandardHeader(), {
       materialId: 12,
-      materialTypeCode: 'TYPE-A',
       changeTypeCode: 'CHANGE-A',
+      workStandardNo: 'CLIENT-ISSUED',
       managementNo: 'CLIENT-SUPPLIED',
       applyStartDt: '2026-01-02',
     });
@@ -370,7 +377,10 @@ describe('work standard API-backed service', () => {
       }],
     }));
     const request = api.apiPost.mock.calls[0][1] as Record<string, unknown>;
-    expect(request).not.toHaveProperty('managementNo');
+    expect(request).toHaveProperty('managementNo', 'CLIENT-SUPPLIED');
+    expect(request).not.toHaveProperty('workStandardNo');
+    expect(request).not.toHaveProperty('materialTypeCode');
+    expect(request).not.toHaveProperty('changeReason');
     expect(request).not.toHaveProperty('formulaRows.0.rowId');
     expect(request).not.toHaveProperty('formulaRows.0.formulaDetailId');
   });
@@ -379,9 +389,8 @@ describe('work standard API-backed service', () => {
     api.apiPut.mockResolvedValue({ item: responseAggregate });
     const header = Object.assign(createEmptyWorkStandardHeader(), {
       materialId: 12,
-      materialTypeCode: 'TYPE-A',
       changeTypeCode: 'CHANGE-A',
-      managementNo: 'WS-071',
+      managementNo: 'MGT-071',
       applyStartDt: '2026-01-02',
       productionManagerId: 101,
       researcherId: 102,
@@ -404,7 +413,7 @@ describe('work standard API-backed service', () => {
     expect(api.apiPost).not.toHaveBeenCalled();
     expect(api.apiPut).toHaveBeenCalledWith('/api/v1/co/master/work-standard/71', {
       materialId: 12,
-      materialTypeCode: 'TYPE-A',
+      managementNo: 'MGT-071',
       changeType: 'CHANGE-A',
       applyStartDt: '2026-01-02',
       applyEndDt: '9999-12-31',
@@ -466,6 +475,7 @@ describe('work standard API-backed service', () => {
     const header = Object.assign(createEmptyWorkStandardHeader(), {
       materialId: 12,
       changeTypeCode: 'CHANGE-A',
+      managementNo: 'MGT-071',
       applyStartDt: '2026-01-02',
     });
     const payload = {
@@ -491,6 +501,109 @@ describe('work standard API-backed service', () => {
     }
   });
 
+  it('rejects a blank 관리번호 before calling the server', async () => {
+    await expect(saveWorkStandard({
+      mode: 'create',
+      workStandardId: null,
+      header: Object.assign(createEmptyWorkStandardHeader(), {
+        materialId: 12,
+        changeTypeCode: 'NEW',
+        managementNo: '   ',
+        applyStartDt: '2026-01-02',
+      }),
+      processRows: [],
+      formulaRows: [],
+      subMaterialRows: [],
+      setProductRows: [],
+    })).rejects.toThrow('관리번호를 입력해 주세요.');
+    expect(api.apiPost).not.toHaveBeenCalled();
+  });
+
+  it('creates a new revision through the revisions endpoint with the change type and reason', async () => {
+    api.apiPost.mockResolvedValue({
+      item: {
+        ...responseAggregate,
+        header: {
+          ...responseHeader,
+          workStandardId: 72,
+          revision: 4,
+          workStandardNo: 'WS-20261204-0001',
+          managementNo: 'MGT-072',
+          changeTypeCode: 'FORMULA_CHANGE',
+          changeReason: '배합 조정',
+        },
+      },
+    });
+    const process = {
+      ...createEmptyProcessRow(),
+      processDetailId: 401,
+      processMapId: 31,
+      processName: '혼합',
+      description: '혼합한다.',
+    };
+
+    const revised = await reviseWorkStandard(71, {
+      expectedUpdatedAt: '2026-01-03T08:30:00',
+      header: Object.assign(createEmptyWorkStandardHeader(), {
+        materialId: 12,
+        changeTypeCode: 'CHANGE-A',
+        managementNo: ' MGT-072 ',
+        applyStartDt: '2026-02-01',
+      }),
+      processRows: [process],
+      formulaRows: [],
+      subMaterialRows: [],
+      setProductRows: [],
+      changeTypeCode: 'FORMULA_CHANGE',
+      changeReason: ' 배합 조정 ',
+    });
+
+    expect(api.apiPut).not.toHaveBeenCalled();
+    expect(api.apiPost).toHaveBeenCalledTimes(1);
+    const [path, request] = api.apiPost.mock.calls[0] as [string, Record<string, unknown>];
+    expect(path).toBe('/api/v1/co/master/work-standard/71/revisions');
+    expect(request).toEqual(expect.objectContaining({
+      materialId: 12,
+      managementNo: 'MGT-072',
+      changeType: 'FORMULA_CHANGE',
+      changeReason: '배합 조정',
+      applyStartDt: '2026-02-01',
+      expectedUpdatedAt: '2026-01-03T08:30:00',
+    }));
+    expect(request.processRows).toMatchObject([{ processDetailId: 401, processMapId: 31 }]);
+    expect(request).not.toHaveProperty('materialTypeCode');
+    expect(revised).toEqual(expect.objectContaining({
+      workStandardId: 72,
+      revision: 4,
+      workStandardNo: 'WS-20261204-0001',
+      managementNo: 'MGT-072',
+      changeTypeCode: 'FORMULA_CHANGE',
+    }));
+  });
+
+  it('rejects 신규등록, a missing change type and an over-long reason for 버전 갱신', async () => {
+    const base = {
+      expectedUpdatedAt: '2026-01-03T08:30:00',
+      header: Object.assign(createEmptyWorkStandardHeader(), {
+        materialId: 12,
+        managementNo: 'MGT-072',
+        applyStartDt: '2026-02-01',
+      }),
+      processRows: [],
+      formulaRows: [],
+      subMaterialRows: [],
+      setProductRows: [],
+      changeReason: '',
+    };
+    await expect(reviseWorkStandard(71, { ...base, changeTypeCode: 'NEW' }))
+      .rejects.toThrow('버전 갱신의 변경구분을 선택해 주세요.');
+    await expect(reviseWorkStandard(71, { ...base, changeTypeCode: '' }))
+      .rejects.toThrow('버전 갱신의 변경구분을 선택해 주세요.');
+    await expect(reviseWorkStandard(71, { ...base, changeTypeCode: 'FORMULA_CHANGE', changeReason: 'x'.repeat(501) }))
+      .rejects.toThrow('변경사유는 500자 이하로 입력해 주세요.');
+    expect(api.apiPost).not.toHaveBeenCalled();
+  });
+
   it('propagates server errors without mock-success fallback', async () => {
     const error = new Error('server rejected aggregate');
     api.apiGet.mockRejectedValueOnce(error);
@@ -502,6 +615,7 @@ describe('work standard API-backed service', () => {
       header: Object.assign(createEmptyWorkStandardHeader(), {
         materialId: 12,
         changeTypeCode: 'CHANGE-A',
+        managementNo: 'MGT-071',
       }),
       processRows: [],
       formulaRows: [],

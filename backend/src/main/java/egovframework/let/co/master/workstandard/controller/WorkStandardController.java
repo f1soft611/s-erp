@@ -109,6 +109,17 @@ public class WorkStandardController {
                 user.getTenantId(), actor(user), workStandardId, request));
     }
 
+    @PostMapping("/{workStandardId}/revisions")
+    public ResponseEntity<ResultVO> reviseWorkStandard(
+            @PathVariable Long workStandardId,
+            @RequestBody WorkStandardRequestVO request,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        requirePermission(user, MenuPermissionGuard.Action.UPDATE);
+        WorkStandardAggregateVO revised = workStandardService.reviseWorkStandard(
+                user.getTenantId(), actor(user), workStandardId, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(result("item", revised));
+    }
+
     @DeleteMapping("/{workStandardId}")
     public ResultVO deleteWorkStandard(
             @PathVariable Long workStandardId,

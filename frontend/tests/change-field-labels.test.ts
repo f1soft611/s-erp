@@ -25,7 +25,9 @@ describe('describeChangePath', () => {
   });
 
   it('작업표준서 이력 항목은 한글 컬럼명으로 표시하고 식별자는 숨긴다', () => {
-    expect(describeChangePath('WORK_STANDARD', 'header.managementNo').label).toBe('작업표준서 번호');
+    expect(describeChangePath('WORK_STANDARD', 'header.workStandardNo').label).toBe('작업표준서 번호');
+    expect(describeChangePath('WORK_STANDARD', 'header.managementNo').label).toBe('관리번호');
+    expect(describeChangePath('WORK_STANDARD', 'header.changeReason').label).toBe('변경사유');
     expect(describeChangePath('WORK_STANDARD', 'formulaRows[#1].inputOrder').label).toBe('배합비 1번째 · 투입순서');
     expect(describeChangePath('WORK_STANDARD', 'processRows[#2].description').label).toBe('공정절차 2번째 · 작업설명');
     expect(describeChangePath('WORK_STANDARD', 'formulaRows[#1].formulaDetailId').hidden).toBe(true);

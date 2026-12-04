@@ -72,7 +72,8 @@ class WorkStandardMapperContractTest {
                 .contains("tb_common_code_group", "tb_common_code_item",
                         "i.group_id = g.common_code_group_id");
         assertThat(sql(statement("selectWorkStandardHeaderById").getBoundSql(parameters)))
-                .contains("mtg.common_code_group_id", "ctg.common_code_group_id");
+                .contains("ctg.common_code_group_id")
+                .doesNotContain("mtg.common_code_group_id", "material_type_code", "material_type_name");
         assertThat(sql(statement("selectWorkStandardHeaderByMaterialId").getBoundSql(parameters)))
                 .contains("material_id = ?", "tenant_id = ?");
         assertThat(sql(statement("selectActiveMaterial").getBoundSql(parameters)))
@@ -235,9 +236,10 @@ class WorkStandardMapperContractTest {
         Map<String, Object> header = new HashMap<String, Object>();
         header.put("tenantId", 17L);
         header.put("materialId", 41L);
-        header.put("materialTypeCode", null);
         header.put("changeTypeCode", "NEW");
-        header.put("managementNo", "WS-001");
+        header.put("workStandardNo", "WS-20261204-0001");
+        header.put("managementNo", "MGMT-001");
+        header.put("changeReason", "");
         header.put("applyStartDt", null);
         header.put("applyEndDt", null);
         header.put("establishedDt", null);
@@ -267,6 +269,91 @@ class WorkStandardMapperContractTest {
         });
         assertThat(sql(statement("deleteWorkStandardHeader").getBoundSql(header)))
                 .contains("DELETE FROM tb_co_work_standard_hd", "work_standard_id = ?", "tenant_id = ?");
+    }
+
+    @Test
+    void headerContractUsesWorkStandardNoAndChangeReasonWithoutMaterialType() {
+        Map<String, Object> header = new HashMap<String, Object>();
+        header.put("tenantId", 17L);
+        header.put("workStandardId", 31L);
+        header.put("keyword", "WS");
+
+        for (String id : new String[] {"selectWorkStandardList", "selectWorkStandardHeaderById",
+                "selectWorkStandardHeaderByMaterialId", "selectWorkStandardHeaderForUpdate"}) {
+            assertThat(sql(statement(id).getBoundSql(header)))
+                    .contains("h.work_standard_no", "h.management_no", "h.change_reason")
+                    .doesNotContain("material_type_code", "material_type_name");
+        }
+        assertThat(sql(statement("selectWorkStandardList").getBoundSql(header)))
+                .contains("h.work_standard_no ILIKE");
+        assertThat(sql(statement("insertWorkStandardHeader").getBoundSql(header)))
+                .contains("work_standard_no", "management_no", "change_reason")
+                .doesNotContain("material_type_code");
+        String update = sql(statement("updateWorkStandardHeader").getBoundSql(header));
+        assertThat(update).contains("management_no = ?").doesNotContain("material_type_code");
+        assertThat(update).doesNotContain("work_standard_no");
+
+        List<String> properties = configuration.getResultMap("WorkStandardDAO.workStandardHeaderMap")
+                .getResultMappings().stream()
+                .map(mapping -> mapping.getProperty())
+                .collect(java.util.stream.Collectors.toList());
+        assertThat(properties).contains("workStandardNo", "managementNo", "changeReason")
+                .doesNotContain("materialTypeCode", "materialTypeName");
+    }
+
+    @Test
+    void latestOnlyAndMaterialLookupUseLatestRevisionInsteadOfRevisionOne() {
+        Map<String, Object> parameters = new HashMap<String, Object>();
+        parameters.put("tenantId", 17L);
+        parameters.put("referenceId", 41L);
+        parameters.put("latestOnly", true);
+
+        String list = sql(statement("selectWorkStandardList").getBoundSql(parameters));
+        assertThat(list).doesNotContain("revision = 1")
+                .contains("NOT EXISTS", "newer.tenant_id = h.tenant_id", "newer.material_id = h.material_id",
+                        "newer.revision > h.revision");
+        parameters.put("latestOnly", false);
+        assertThat(sql(statement("selectWorkStandardList").getBoundSql(parameters))).doesNotContain("NOT EXISTS");
+
+        assertThat(sql(statement("selectWorkStandardHeaderByMaterialId").getBoundSql(parameters)))
+                .contains("h.material_id = ?", "h.tenant_id = ?")
+                .endsWith("ORDER BY h.revision DESC LIMIT 1");
+
+        parameters.put("revision", (short) 2);
+        BoundSql pinned = statement("selectWorkStandardHeaderByMaterialRevision").getBoundSql(parameters);
+        assertThat(sql(pinned)).contains("h.material_id = ?", "h.tenant_id = ?", "h.revision = ?");
+        assertThat(pinned.getParameterMappings()).anySatisfy(mapping -> {
+            assertThat(mapping.getProperty()).isEqualTo("revision");
+            assertThat(mapping.getJdbcType()).isNotNull().hasToString("SMALLINT");
+        });
+    }
+
+    @Test
+    void revisionWritesBindRevisionAndCloseOnlyTheTenantScopedPreviousRow() {
+        Map<String, Object> header = new HashMap<String, Object>();
+        header.put("tenantId", 17L);
+        header.put("workStandardId", 31L);
+        header.put("revision", (short) 2);
+        header.put("applyEndDt", null);
+        header.put("actorId", 7L);
+
+        BoundSql insert = statement("insertWorkStandardHeader").getBoundSql(header);
+        assertThat(insert.getParameterMappings()).anySatisfy(mapping -> {
+            assertThat(mapping.getProperty()).isEqualTo("revision");
+            assertThat(mapping.getJdbcType()).isNotNull().hasToString("SMALLINT");
+        });
+        assertThat(sql(insert)).doesNotContain("?, 1, ?");
+
+        BoundSql close = statement("updatePreviousRevisionEndDate").getBoundSql(header);
+        assertThat(statement("updatePreviousRevisionEndDate").getSqlCommandType()).isEqualTo(SqlCommandType.UPDATE);
+        assertThat(sql(close)).contains("UPDATE tb_co_work_standard_hd", "SET apply_end_dt = ?",
+                "updated_by = ?", "updated_at = CURRENT_TIMESTAMP",
+                "work_standard_id = ?", "tenant_id = ?")
+                .doesNotContain("management_no", "change_type_code");
+        assertThat(close.getParameterMappings()).anySatisfy(mapping -> {
+            assertThat(mapping.getProperty()).isEqualTo("applyEndDt");
+            assertThat(mapping.getJdbcType()).isNotNull().hasToString("DATE");
+        });
     }
 
     @Test

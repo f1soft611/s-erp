@@ -10,9 +10,12 @@ export const WORK_STANDARD_LABELS: Record<string, FieldEntry> = {
   'header.itemKind': HIDDEN('품목 구분 코드'),
   'header.groupMaterialId': HIDDEN('상위 품군 품목 ID'),
   'header.groupRevision': '상위 품군 Revision',
+  /** 품목유형은 화면에서 제거됐다. 이전 이력 스냅샷 표시용으로만 남긴다. */
   'header.materialTypeCode': HIDDEN('품목유형 코드'),
   'header.changeTypeCode': HIDDEN('변경구분 코드'),
-  'header.managementNo': '작업표준서 번호',
+  'header.workStandardNo': '작업표준서 번호',
+  'header.managementNo': '관리번호',
+  'header.changeReason': '변경사유',
   'header.applyStartDt': '적용시작일',
   'header.applyEndDt': '적용종료일',
   'header.establishedDt': '제정일자',

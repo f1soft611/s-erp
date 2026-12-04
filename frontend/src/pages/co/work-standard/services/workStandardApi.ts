@@ -4,6 +4,7 @@ import type {
   WorkStandardHeaderRecord,
   WorkStandardProcessOption,
   WorkStandardRecord,
+  WorkStandardReviseRequest,
   WorkStandardUpdateRequest,
 } from '../types/workStandard.types';
 import type { WorkStandardSearchFilters } from '../types/workStandard.types';
@@ -66,6 +67,18 @@ export async function updateWorkStandard(
     request,
   );
   return requireRecord(result.item, '작업표준서 수정');
+}
+
+/** 버전 갱신: 기준 Revision에서 새 Revision을 만든다. 응답은 새 Revision의 aggregate다. */
+export async function reviseWorkStandard(
+  workStandardId: number,
+  request: WorkStandardReviseRequest,
+): Promise<WorkStandardRecord> {
+  const result = await apiPost<{ item?: WorkStandardRecord }>(
+    `${BASE_PATH}/${workStandardId}/revisions`,
+    request,
+  );
+  return requireRecord(result.item, '작업표준서 버전 갱신');
 }
 
 export async function deleteWorkStandard(workStandardId: number): Promise<void> {

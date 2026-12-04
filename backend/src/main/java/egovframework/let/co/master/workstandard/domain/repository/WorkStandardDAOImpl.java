@@ -34,6 +34,11 @@ public class WorkStandardDAOImpl extends EgovAbstractMapper implements WorkStand
     }
 
     @Override
+    public WorkStandardHeaderVO selectWorkStandardHeaderByMaterialRevision(WorkStandardReferenceCondition condition) {
+        return selectOne("WorkStandardDAO.selectWorkStandardHeaderByMaterialRevision", condition);
+    }
+
+    @Override
     public WorkStandardHeaderVO selectWorkStandardHeaderForUpdate(WorkStandardKey key) {
         return selectOne("WorkStandardDAO.selectWorkStandardHeaderForUpdate", key);
     }
@@ -91,6 +96,11 @@ public class WorkStandardDAOImpl extends EgovAbstractMapper implements WorkStand
     @Override
     public int updateWorkStandardHeader(WorkStandardHeaderVO header) {
         return update("WorkStandardDAO.updateWorkStandardHeader", header);
+    }
+
+    @Override
+    public int updatePreviousRevisionEndDate(WorkStandardHeaderVO header) {
+        return update("WorkStandardDAO.updatePreviousRevisionEndDate", header);
     }
 
     @Override

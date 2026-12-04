@@ -21,6 +21,10 @@ export const BOM_TYPE_OPTIONS = toOptions(['부재료', '포장재', '셋트구�
 
 export const OPEN_END_DATE = '9999-12-31';
 
+/** 신규 등록의 변경구분(WORK_STANDARD_CHANGE_TYPE). 버전 갱신에서는 선택할 수 없다. */
+export const NEW_CHANGE_TYPE_CODE = 'NEW';
+export const NEW_CHANGE_TYPE_LABEL = '신규등록';
+
 export function createEmptyWorkStandardHeader(): WorkStandardHeader {
   return {
     materialId: null,
@@ -28,12 +32,12 @@ export function createEmptyWorkStandardHeader(): WorkStandardHeader {
     materialName: '',
     spec: '',
     itemAccount: '',
-    productCategory: '',
-    materialTypeCode: '',
     revision: 1,
-    changeType: '',
-    changeTypeCode: '',
+    changeType: NEW_CHANGE_TYPE_LABEL,
+    changeTypeCode: NEW_CHANGE_TYPE_CODE,
+    workStandardNo: '',
     managementNo: '',
+    changeReason: '',
     applyStartDt: '',
     applyEndDt: OPEN_END_DATE,
     establishedDt: '',
@@ -202,9 +206,10 @@ function buildSampleItem(seed: WorkStandardSeed): WorkStandardItem {
     materialName: material.materialName,
     spec: material.spec,
     itemAccount: material.itemAccount,
-    productCategory: '현장용',
     revision: seed.revision,
-    changeType: seed.revision === 1 ? '신규등록' : '품질분석규격변경',
+    changeType: seed.revision === 1 ? NEW_CHANGE_TYPE_LABEL : '품질분석규격변경',
+    changeTypeCode: seed.revision === 1 ? NEW_CHANGE_TYPE_CODE : 'QUALITY_ANALYSIS_SPEC_CHANGE',
+    workStandardNo: `WS-20260210-${String(seed.id).padStart(4, '0')}`,
     managementNo: `라-F-07-${String(seed.id).padStart(3, '0')}`,
     applyStartDt: seed.startDt,
     applyEndDt: seed.closedEndDt ?? OPEN_END_DATE,

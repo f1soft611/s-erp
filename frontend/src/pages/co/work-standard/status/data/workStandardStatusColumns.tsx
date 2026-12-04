@@ -35,10 +35,10 @@ export function createWorkStandardStatusColumns({ onOpen }: Options = {}): F1Gri
       form: { hidden: true },
     },
     {
-      field: 'managementNo',
-      headerName: '관리번호',
+      field: 'workStandardNo',
+      headerName: '작업표준서 번호',
       type: 'text',
-      width: 130,
+      width: 150,
       pinned: 'left',
       editable: false,
       align: 'center',
@@ -56,11 +56,12 @@ export function createWorkStandardStatusColumns({ onOpen }: Options = {}): F1Gri
               }}
               sx={{ fontWeight: 700 }}
             >
-              <F1GridHighlightText text={row.managementNo} keyword={highlightKeyword} />
+              <F1GridHighlightText text={row.workStandardNo} keyword={highlightKeyword} />
             </Link>
           )
         : undefined,
     },
+    { ...textColumn('managementNo', '관리번호', 130, 'center'), highlightSearch: true },
     { ...textColumn('materialCode', '품목코드', 100, 'center'), highlightSearch: true },
     { ...textColumn('materialName', '품목명', 260), highlightSearch: true },
     textColumn('itemKindLabel', '구분', 70, 'center'),

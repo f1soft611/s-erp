@@ -10,4 +10,5 @@ public class WorkStandardReferenceCondition {
     private Long referenceId;
     private String groupCode;
     private String itemCode;
+    private Short revision;
 }

@@ -47,10 +47,6 @@ export function pickSelfProcessRows(rows: WorkStandardProcessRow[]): WorkStandar
   return rows.filter(isProcessRowEditable);
 }
 
-export function nextRevision(existing: Array<{ revision: number }>): number {
-  return existing.reduce((max, item) => Math.max(max, item.revision), 0) + 1;
-}
-
 /** 새 적용시작일 하루 전. 이전 Revision의 적용종료일로 쓴다. */
 export function closePreviousEndDate(newStartDt: string): string {
   const [year, month, day] = newStartDt.split('-').map(Number);
@@ -74,26 +70,46 @@ export type WorkStandardValidationInput = {
   /** 자체 공정 행(품군 행은 검증하지 않는다) */
   processRows: WorkStandardProcessRow[];
   formulaRows: WorkStandardFormulaRow[];
-  /** 개정 시 이전 최신 Revision */
-  previous: { revision: number; applyStartDt: string } | null;
 };
+
+export const MANAGEMENT_NO_REQUIRED_MESSAGE = '관리번호를 입력해 주세요.';
+/** 서버 관리번호 최대 길이와 같다. */
+export const MANAGEMENT_NO_MAX_LENGTH = 100;
+/** 서버 변경사유 최대 길이와 같다. */
+export const CHANGE_REASON_MAX_LENGTH = 500;
+
+/**
+ * 버전 갱신 전 확인. 관리번호는 버전마다 달라야 하고(테넌트 내 유일), 새 버전의 적용시작일은
+ * 기준 버전의 적용시작일보다 늦어야 한다(서버 규칙과 같다).
+ */
+export function validateRevision(
+  header: Pick<WorkStandardHeader, 'managementNo' | 'applyStartDt'>,
+  base: Pick<WorkStandardHeader, 'managementNo' | 'applyStartDt' | 'revision'>,
+): string[] {
+  const messages: string[] = [];
+  const managementNo = header.managementNo.trim();
+  if (!managementNo || managementNo === base.managementNo.trim()) {
+    messages.push('새 버전의 관리번호를 입력해 주세요. 관리번호는 버전마다 달라야 합니다.');
+  }
+  if (!header.applyStartDt || header.applyStartDt <= base.applyStartDt) {
+    messages.push(`적용시작일은 이전 버전(Rev ${base.revision})의 적용시작일보다 늦어야 합니다.`);
+  }
+  return messages;
+}
 
 export function validateWorkStandard({
   header,
   kind,
   processRows,
   formulaRows,
-  previous,
 }: WorkStandardValidationInput): string[] {
   const messages: string[] = [];
   if (!header.materialId) messages.push('품목을 선택해 주세요.');
+  if (!header.managementNo.trim()) messages.push(MANAGEMENT_NO_REQUIRED_MESSAGE);
   if (!header.changeType) messages.push('변경구분을 선택해 주세요.');
   if (!header.applyStartDt) messages.push('적용시작일을 입력해 주세요.');
   if (header.applyStartDt && header.applyEndDt && header.applyEndDt < header.applyStartDt) {
     messages.push('적용종료일은 적용시작일 이후여야 합니다.');
-  }
-  if (previous && header.applyStartDt && header.applyStartDt <= previous.applyStartDt) {
-    messages.push(`개정 적용시작일은 이전 Revision 적용시작일(${previous.applyStartDt}) 이후여야 합니다.`);
   }
 
   pickSelfProcessRows(processRows).forEach((row, index) => {
