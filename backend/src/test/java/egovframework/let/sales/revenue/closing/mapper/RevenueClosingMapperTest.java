@@ -40,7 +40,7 @@ class RevenueClosingMapperTest {
                 .contains("h.tenant_id = ?", "h.use_at = 'Y'", "h.delivery_dt BETWEEN",
                         "h.customer_id IN", "d.revenue_closed_at IS NULL", "CASE")
                 .contains("h.sales_delivery_id AS \"salesDeliveryId\"")
-                .doesNotContain("tb_sales_statement_hd")
+                .contains("AS \"closingStatus\"", "AS \"detailStatus\"")
                 .contains("order_no", "material_code", "material_name");
         assertThat(summaries.getSql())
                 .contains("h.tenant_id = ?", "h.use_at = 'Y'", "h.delivery_dt BETWEEN",

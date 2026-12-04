@@ -126,9 +126,22 @@ public class SalesOrderDAO extends EgovAbstractMapper {
         return count == null ? 0 : count;
     }
 
-    public int countPlanReferences(Map<String, Object> params) throws Exception {
-        Integer count = selectOne("SalesOrderDAO.countPlanReferences", params);
+    /** 이 수주의 계획 상세 중 출하에 쓰인 줄 수. */
+    public int countUsedPlanLines(Map<String, Object> params) throws Exception {
+        Integer count = selectOne("SalesOrderDAO.countUsedPlanLines", params);
         return count == null ? 0 : count;
+    }
+
+    public List<Long> selectPlanIdsByOrder(Map<String, Object> params) throws Exception {
+        return selectList("SalesOrderDAO.selectPlanIdsByOrder", params);
+    }
+
+    public int deleteUnreferencedPlanLinesByOrder(Map<String, Object> params) throws Exception {
+        return delete("SalesOrderDAO.deleteUnreferencedPlanLinesByOrder", params);
+    }
+
+    public int softDeletePlanHeadersOfOrder(Map<String, Object> params) throws Exception {
+        return update("SalesOrderDAO.softDeletePlanHeadersOfOrder", params);
     }
 
     public int countOrderDetailReferences(Map<String, Object> params) throws Exception {

@@ -32,4 +32,8 @@ public class RevenueClosingDAO extends EgovAbstractMapper {
     public int markDetailsClosed(Map<String, Object> params) throws Exception {
         return update("RevenueClosingDAO.markDetailsClosed", params);
     }
+
+    public int markDetailsReopened(Map<String, Object> params) throws Exception {
+        return update("RevenueClosingDAO.markDetailsReopened", params);
+    }
 }

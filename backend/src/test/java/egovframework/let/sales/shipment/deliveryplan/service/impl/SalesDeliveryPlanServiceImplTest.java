@@ -48,7 +48,8 @@ class SalesDeliveryPlanServiceImplTest {
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new SalesDeliveryPlanServiceImpl(dao, sequenceService, policy, history);
+        service = new SalesDeliveryPlanServiceImpl(dao, sequenceService, policy, history,
+                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class));
         java.util.Map<String, Object> legacy = new java.util.HashMap<>();
         legacy.put("places", 2);
         when(policy.getGridDecimals(71L)).thenReturn(Collections.singletonMap("SALES", legacy));

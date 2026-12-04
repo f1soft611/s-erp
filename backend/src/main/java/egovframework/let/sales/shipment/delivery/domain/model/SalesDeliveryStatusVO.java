@@ -25,6 +25,7 @@ public class SalesDeliveryStatusVO implements Serializable {
     private String deliveryMethod;
     private String remark;
     private BigDecimal totalAmt;
+    private String detailStatus;
     private String createdBy;
     private Boolean writer;
     private Integer lineNo;

@@ -34,6 +34,7 @@ import egovframework.let.sales.shipment.delivery.domain.repository.SalesDelivery
 import egovframework.let.sales.shipment.delivery.service.SalesDeliveryService;
 import egovframework.let.sales.shipment.deliveryplan.service.SalesDeliveryPlanService;
 import egovframework.let.sales.shipment.statement.service.impl.SalesStatementServiceImpl;
+import egovframework.let.sales.order.status.service.SalesLineStatusService;
 import egovframework.let.system.history.change.service.ChangeDoc;
 import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
@@ -54,16 +55,19 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
     private final SystemPolicyService systemPolicyService;
     private final SalesStatementServiceImpl statementService;
     private final SystemChangeHistoryService history;
+    private final SalesLineStatusService lineStatus;
 
     public SalesDeliveryServiceImpl(SalesDeliveryDAO salesDeliveryDAO, IdSequenceService idSequenceService,
             SalesDeliveryPlanService planService, SystemPolicyService systemPolicyService,
-            SalesStatementServiceImpl statementService, SystemChangeHistoryService history) {
+            SalesStatementServiceImpl statementService, SystemChangeHistoryService history,
+            SalesLineStatusService lineStatus) {
         this.salesDeliveryDAO = salesDeliveryDAO;
         this.idSequenceService = idSequenceService;
         this.planService = planService;
         this.systemPolicyService = systemPolicyService;
         this.statementService = statementService;
         this.history = history;
+        this.lineStatus = lineStatus;
     }
 
     @Override
@@ -74,7 +78,7 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         validatePayload(payload);
         validatePrimaryOrder(payload);
         Map<Long, SalesDeliverySourceOrderHeaderVO> sourceOrders =
-                lockAndValidateOrders(tenantId, payload, Collections.<SalesDeliveryDetailVO>emptyList());
+                lockAndValidateOrders(tenantId, payload, Collections.<SalesDeliveryDetailVO>emptyList(), false);
         validateCustomer(tenantId, payload.getCustomerId());
         DecimalPolicy decimalPolicy = DecimalPolicy.forModule("SALES", systemPolicyService.getGridDecimals(tenantId),
                 DecimalColumnContract.forDocument("sales.delivery"));
@@ -108,6 +112,7 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
             // 같은 트랜잭션에서 발행하므로 명세서 실패 시 출하 저장도 함께 롤백된다.
             statementService.create(tenantId, userId, deliveryId, payload.getDeliveryDt().toString(), "출하등록 자동 발행");
         }
+        lineStatus.recalculate(tenantId, userId, affectedOrderIds(details, Collections.<SalesDeliveryDetailVO>emptyList()));
         SalesDeliveryVO created = getDelivery(tenantId, userId, deliveryId);
         history.recordCreateWithSnapshot(ChangeDoc.SALES_DELIVERY, tenantId, userId, deliveryId, deliveryNo,
                 () -> getDelivery(tenantId, userId, deliveryId));
@@ -147,11 +152,12 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
             observedDetails = new ArrayList<SalesDeliveryDetailVO>();
         }
         Map<Long, SalesDeliverySourceOrderHeaderVO> sourceOrders =
-                lockAndValidateOrders(tenantId, payload, observedDetails);
+                lockAndValidateOrders(tenantId, payload, observedDetails, true);
         SalesDeliveryVO stored = salesDeliveryDAO.lockDeliveryHeader(params);
         if (stored == null) {
             throw deliveryNotFound();
         }
+        requireNoStatementOrClosing(params);
         validateDeliveryLink(stored, payload);
         validateCustomer(tenantId, payload.getCustomerId());
         List<SalesDeliveryDetailVO> oldDetails = salesDeliveryDAO.selectDeliveryDetails(params);
@@ -185,6 +191,7 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         persistDetails(salesDeliveryId, tenantId, payload.getDeliveryType(), details);
         adjustDeliveryShippedQty(tenantId, userId, details, oldDetails);
         adjustPlanDeliveredQty(tenantId, userId, details, oldDetails);
+        lineStatus.recalculate(tenantId, userId, affectedOrderIds(details, oldDetails));
         SalesDeliveryVO updated = getDelivery(tenantId, userId, salesDeliveryId);
         history.recordUpdate(ChangeDoc.SALES_DELIVERY, tenantId, userId, salesDeliveryId,
                 before.getDeliveryNo(), before, updated);
@@ -217,6 +224,7 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
                 || !same(observed.getSalesOrderId(), stored.getSalesOrderId())) {
             throw conflict("출하 연결이 조회 중 변경되었습니다. 다시 시도해 주세요.");
         }
+        requireNoStatementOrClosing(params);
         SalesDeliveryVO before = salesDeliveryDAO.selectDelivery(params);
         if (before == null) {
             throw deliveryNotFound();
@@ -231,6 +239,10 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         deleteParams.put("updatedBy", userId);
         if (salesDeliveryDAO.softDeleteDeliveryHeader(deleteParams) != 1) {
             throw deliveryNotFound();
+        }
+        if (details != null) {
+            lineStatus.recalculate(tenantId, userId,
+                    affectedOrderIds(Collections.<PreparedDetail>emptyList(), details));
         }
         history.recordDelete(ChangeDoc.SALES_DELIVERY, tenantId, userId, salesDeliveryId,
                 before.getDeliveryNo(), before);
@@ -304,8 +316,8 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
     }
 
     private Map<Long, SalesDeliverySourceOrderHeaderVO> lockAndValidateOrders(
-            Long tenantId, SalesDeliveryRequestVO payload, List<SalesDeliveryDetailVO> existingDetails)
-            throws Exception {
+            Long tenantId, SalesDeliveryRequestVO payload, List<SalesDeliveryDetailVO> existingDetails,
+            boolean modifyingExisting) throws Exception {
         Map<Long, SalesDeliverySourceOrderHeaderVO> orders =
                 new LinkedHashMap<Long, SalesDeliverySourceOrderHeaderVO>();
         if (DIRECT.equals(payload.getDeliveryType())) {
@@ -324,7 +336,8 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         List<Long> orderedIds = new ArrayList<Long>(sourceIds);
         Collections.sort(orderedIds);
         for (Long sourceId : orderedIds) {
-            orders.put(sourceId, lockSourceOrderForReference(tenantId, sourceId, payload.getCustomerId()));
+            orders.put(sourceId, lockSourceOrderForReference(
+                    tenantId, sourceId, payload.getCustomerId(), modifyingExisting));
         }
         return orders;
     }
@@ -341,7 +354,7 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         List<Long> orderedIds = new ArrayList<Long>(sourceIds);
         Collections.sort(orderedIds);
         for (Long sourceId : orderedIds) {
-            lockSourceOrderForReference(tenantId, sourceId, customerId);
+            lockSourceOrderForReference(tenantId, sourceId, customerId, true);
         }
     }
 
@@ -354,7 +367,7 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
     }
 
     private SalesDeliverySourceOrderHeaderVO lockSourceOrderForReference(
-            Long tenantId, Long salesOrderId, Long customerId)
+            Long tenantId, Long salesOrderId, Long customerId, boolean modifyingExisting)
             throws Exception {
         if (salesOrderId == null || salesOrderId.longValue() < 1L) {
             throw badRequest("수주출하는 수주를 선택해야 합니다.");
@@ -367,7 +380,8 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         if (!same(order.getCustomerId(), customerId)) {
             throw conflict("수주 거래처와 출하 거래처가 일치하지 않습니다.");
         }
-        if (isClosedOrder(order.getStatus())) {
+        // 수주 헤더는 모든 라인이 출하되면 출하완료가 된다. 기존 출하의 수정·삭제는 그 상태에서도 가능해야 한다.
+        if (modifyingExisting ? isCancelledOrder(order.getStatus()) : isClosedOrder(order.getStatus())) {
             throw conflict("취소 또는 완료된 수주에는 출하할 수 없습니다.");
         }
         return order;
@@ -522,6 +536,21 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
                 throw new IllegalStateException("출하 상세 저장에 실패했습니다.");
             }
         }
+    }
+
+    private Set<Long> affectedOrderIds(List<PreparedDetail> details, List<SalesDeliveryDetailVO> oldDetails) {
+        Set<Long> ids = new HashSet<Long>();
+        for (PreparedDetail detail : details) {
+            if (detail.salesOrderId != null) {
+                ids.add(detail.salesOrderId);
+            }
+        }
+        for (SalesDeliveryDetailVO detail : oldDetails) {
+            if (detail.getSalesOrderId() != null) {
+                ids.add(detail.getSalesOrderId());
+            }
+        }
+        return ids;
     }
 
     private void adjustDeliveryShippedQty(Long tenantId, String userId, List<PreparedDetail> details,
@@ -766,6 +795,17 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         } catch (DateTimeParseException exception) {
             throw badRequest(label + "을 YYYY-MM-DD 형식으로 입력해 주세요.");
         }
+    }
+
+    /** 거래명세서가 발행되었거나 매출마감된 출하는 명세서/마감을 먼저 취소해야 수정·삭제할 수 있다. */
+    private void requireNoStatementOrClosing(Map<String, Object> params) throws Exception {
+        if (salesDeliveryDAO.countStatementedOrClosedDetails(params) > 0) {
+            throw conflict("거래명세서가 발행되었거나 매출마감된 출하는 수정/삭제할 수 없습니다. 명세서를 먼저 삭제해 주세요.");
+        }
+    }
+
+    private boolean isCancelledOrder(String status) {
+        return status == null || status.contains("취소");
     }
 
     private boolean isClosedOrder(String status) {
