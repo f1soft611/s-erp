@@ -13,16 +13,21 @@ import type {
   WorkStandardProcessOption,
   WorkStandardProcessRecord,
   WorkStandardProcessRow,
+  WorkStandardRevisePayload,
   WorkStandardSavePayload,
   WorkStandardSaveRequest,
   WorkStandardSearchFilters,
   WorkStandardStatusRow,
   WorkStandardTimestamp,
+  WorkStandardUpdateRequest,
 } from '../types/workStandard.types';
+import { NEW_CHANGE_TYPE_CODE } from '../data/workStandard.data';
 import {
+  CHANGE_REASON_MAX_LENGTH,
   classifyItem,
   hasNewerGroupRevision,
   ITEM_KIND_LABELS,
+  MANAGEMENT_NO_REQUIRED_MESSAGE,
   pickSelfProcessRows,
 } from './workStandardRules';
 import {
@@ -31,6 +36,7 @@ import {
   getWorkStandard as getWorkStandardApi,
   listProcessOptions,
   listWorkStandards,
+  reviseWorkStandard as reviseWorkStandardApi,
   updateWorkStandard as updateWorkStandardApi,
 } from './workStandardApi';
 import type { ProcessRow } from '../../../pr/process/types/processManagement.types';
@@ -63,12 +69,12 @@ function mapHeader(header: WorkStandardHeaderRecord): WorkStandardHeader {
     materialName: header.materialName,
     spec: header.materialSpec ?? '',
     itemAccount: '',
-    productCategory: header.materialTypeName ?? '',
-    materialTypeCode: header.materialTypeCode ?? '',
     revision: header.revision,
     changeType: header.changeTypeName ?? header.changeTypeCode,
     changeTypeCode: header.changeTypeCode,
-    managementNo: header.managementNo,
+    workStandardNo: header.workStandardNo ?? '',
+    managementNo: header.managementNo ?? '',
+    changeReason: header.changeReason ?? '',
     applyStartDt: header.applyStartDt,
     applyEndDt: header.applyEndDt ?? '',
     establishedDt: header.establishedDt ?? '',
@@ -254,7 +260,7 @@ export function filterWorkStandards(
     if (filters.periodFrom && item.applyStartDt < filters.periodFrom) return false;
     if (filters.periodTo && item.applyStartDt > filters.periodTo) return false;
     if (!keyword) return true;
-    return [item.materialCode, item.materialName, item.managementNo]
+    return [item.materialCode, item.materialName, item.workStandardNo, item.managementNo]
       .some((value) => value.toLowerCase().includes(keyword));
   });
 }
@@ -262,6 +268,7 @@ export function filterWorkStandards(
 export function toWorkStandardStatusRow(item: WorkStandardItem): WorkStandardStatusRow {
   return {
     workStandardId: item.workStandardId,
+    workStandardNo: item.workStandardNo,
     managementNo: item.managementNo,
     materialCode: item.materialCode,
     materialName: item.materialName,
@@ -300,7 +307,8 @@ export async function searchWorkStandards(
     const header = mapHeader(record);
     return {
       workStandardId: record.workStandardId,
-      managementNo: record.managementNo,
+      workStandardNo: header.workStandardNo,
+      managementNo: header.managementNo,
       materialCode: record.materialCode,
       materialName: record.materialName,
       itemKind: record.itemKind,
@@ -391,11 +399,13 @@ function optionalId(value: number | null | undefined, label: string): number | n
 function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveRequest {
   const header = payload.header;
   if (!isPositiveId(header.materialId)) throw new Error('품목을 선택해 주세요.');
+  const managementNo = (header.managementNo ?? '').trim();
+  if (!managementNo) throw new Error(MANAGEMENT_NO_REQUIRED_MESSAGE);
   if (!header.changeTypeCode?.trim()) throw new Error('변경구분 코드를 선택해 주세요.');
 
   const base = {
     materialId: header.materialId,
-    ...(header.materialTypeCode ? { materialTypeCode: header.materialTypeCode } : {}),
+    managementNo,
     changeType: header.changeTypeCode,
     applyStartDt: header.applyStartDt,
     applyEndDt: optionalDate(header.applyEndDt),
@@ -508,6 +518,32 @@ export async function saveWorkStandard(payload: WorkStandardSavePayload): Promis
     ? await updateWorkStandardApi(payload.workStandardId as number, request as Extract<WorkStandardSaveRequest, { expectedUpdatedAt: string }>)
     : await createWorkStandardApi(request as Exclude<WorkStandardSaveRequest, { expectedUpdatedAt: string }>);
   return mapWorkStandard(saved);
+}
+
+/**
+ * 버전 갱신. 현재 화면 내용을 기준 Revision의 수정 요청 형태로 만들고, 변경구분·변경사유를 더해
+ * 새 Revision 생성 API로 보낸다. 신규등록(NEW)은 버전 갱신의 변경구분으로 쓸 수 없다.
+ */
+export async function reviseWorkStandard(
+  workStandardId: number,
+  payload: WorkStandardRevisePayload,
+): Promise<WorkStandardItem> {
+  const changeTypeCode = payload.changeTypeCode.trim();
+  if (!changeTypeCode || changeTypeCode.toUpperCase() === NEW_CHANGE_TYPE_CODE) {
+    throw new Error('버전 갱신의 변경구분을 선택해 주세요.');
+  }
+  const changeReason = payload.changeReason.trim();
+  if (changeReason.length > CHANGE_REASON_MAX_LENGTH) {
+    throw new Error(`변경사유는 ${CHANGE_REASON_MAX_LENGTH}자 이하로 입력해 주세요.`);
+  }
+  const request = toSaveRequest({
+    ...payload,
+    mode: 'edit',
+    workStandardId,
+    header: { ...payload.header, changeTypeCode },
+  }) as WorkStandardUpdateRequest;
+  const revised = await reviseWorkStandardApi(workStandardId, { ...request, changeReason });
+  return mapWorkStandard(revised);
 }
 
 export async function deleteWorkStandard(workStandardId: number): Promise<void> {

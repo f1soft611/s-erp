@@ -2,12 +2,13 @@ import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
 import HistoryEduOutlinedIcon from '@mui/icons-material/HistoryEduOutlined';
 import PersonSearchOutlinedIcon from '@mui/icons-material/PersonSearchOutlined';
 import SearchIcon from '@mui/icons-material/Search';
-import { Box, Button, IconButton, InputAdornment, MenuItem, Paper, TextField, Tooltip, Typography } from '@mui/material';
+import { Box, Button, IconButton, InputAdornment, Paper, TextField, Tooltip, Typography } from '@mui/material';
 import { useState } from 'react';
 import type { F1GridOption } from '../../../../shared/components/f1-grid';
 import { EmployeePickerDialog, type EmployeePickerOption } from '../../../../shared/components/employee-picker';
 import { FormDateField } from '../../../../shared/components/FormDateField';
 import { MaterialSelectDialog, type MaterialPickerOption } from '../../../../shared/components/material-picker';
+import { MANAGEMENT_NO_MAX_LENGTH, MANAGEMENT_NO_REQUIRED_MESSAGE } from '../services/workStandardRules';
 import type { WorkStandardHeader, WorkStandardItemKind } from '../types/workStandard.types';
 
 type Props = {
@@ -15,7 +16,7 @@ type Props = {
   onChange: (patch: Partial<WorkStandardHeader>) => void;
   /** 품목 선택 시 호출한다. 구분·품군 참조·개정 여부는 상위(페이지)가 판단한다. */
   onSelectMaterial: (option: MaterialPickerOption) => void;
-  materialTypeOptions: F1GridOption[];
+  /** 변경구분 표시명 조회용(WORK_STANDARD_CHANGE_TYPE). 기본정보에서는 변경구분을 바꾸지 않는다. */
   changeTypeOptions: F1GridOption[];
   commonCodeLoading?: boolean;
   /** 전체 입력 잠금(상세보기, 권한 없음, 저장 중) */
@@ -32,7 +33,7 @@ type Props = {
   /** 현재 작업표준서 내용을 가져와 새로 등록한다. */
   onCopy?: () => void;
   copyDisabled?: boolean;
-  /** 저장된 작업표준서를 새 Revision으로 개정한다. */
+  /** 저장된 작업표준서의 버전 갱신(새 Revision)을 시작한다. */
   onRevise?: () => void;
   reviseDisabled?: boolean;
 };
@@ -41,7 +42,6 @@ export function WorkStandardBasicInfo({
   header,
   onChange,
   onSelectMaterial,
-  materialTypeOptions,
   changeTypeOptions,
   commonCodeLoading = false,
   disabled = false,
@@ -68,9 +68,14 @@ export function WorkStandardBasicInfo({
   const materialError = validationMessages.includes('품목을 선택해 주세요.')
     ? '품목을 선택해 주세요.'
     : undefined;
+  const managementNoError = validationMessages.includes(MANAGEMENT_NO_REQUIRED_MESSAGE)
+    ? MANAGEMENT_NO_REQUIRED_MESSAGE
+    : undefined;
   const changeTypeError = validationMessages.includes('변경구분을 선택해 주세요.')
     ? '변경구분을 선택해 주세요.'
     : undefined;
+  const changeTypeLabel =
+    changeTypeOptions.find((option) => String(option.value) === header.changeTypeCode)?.label ?? header.changeType;
   const applyStartDateError = validationMessages.includes('적용시작일을 입력해 주세요.')
     ? '적용시작일을 입력해 주세요.'
     : undefined;
@@ -143,28 +148,36 @@ export function WorkStandardBasicInfo({
             disabled={reviseDisabled}
             onClick={onRevise}
           >
-            버전 개정
+            버전 갱신
           </Button>
         </Box>
       </Box>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         <Box role="group" aria-label="기본정보 행 1" sx={fieldRowSx}>
-          <TextField label="작업표준서 번호" value={header.managementNo} {...readOnlyProps} />
+          <TextField
+            label="작업표준서 번호"
+            value={header.workStandardNo || '저장 시 자동 발급'}
+            {...readOnlyProps}
+          />
+          <TextField
+            label="관리번호"
+            size="small"
+            required
+            value={header.managementNo}
+            disabled={disabled}
+            error={Boolean(managementNoError)}
+            helperText={managementNoError}
+            slotProps={{ htmlInput: { maxLength: MANAGEMENT_NO_MAX_LENGTH } }}
+            onChange={(event) => onChange({ managementNo: event.target.value })}
+          />
           <TextField label="Revision No" value={`Rev. ${header.revision}`} {...readOnlyProps} />
-          <SelectField
+          <TextField
             label="변경구분"
             required
-            options={changeTypeOptions}
-            value={header.changeTypeCode ?? ''}
-            disabled={disabled || commonCodeLoading}
-            size="small"
+            value={commonCodeLoading ? header.changeType : changeTypeLabel}
             error={Boolean(changeTypeError)}
             helperText={changeTypeError}
-            onChange={(event) => {
-              const code = event.target.value;
-              const option = changeTypeOptions.find((item) => String(item.value) === code);
-              onChange({ changeTypeCode: code, changeType: option?.label ?? '' });
-            }}
+            {...readOnlyProps}
           />
         </Box>
         <Box role="group" aria-label="기본정보 행 2" sx={fieldRowSx}>
@@ -207,18 +220,6 @@ export function WorkStandardBasicInfo({
           />
           <TextField label="규격" value={header.spec} {...readOnlyProps} />
           <TextField label="품목계정" value={header.itemAccount} {...readOnlyProps} />
-          <SelectField
-            label="품목유형"
-            options={materialTypeOptions}
-            value={header.materialTypeCode ?? ''}
-            disabled={disabled || commonCodeLoading}
-            size="small"
-            onChange={(event) => {
-              const code = event.target.value;
-              const option = materialTypeOptions.find((item) => String(item.value) === code);
-              onChange({ materialTypeCode: code, productCategory: option?.label ?? '' });
-            }}
-          />
         </Box>
         <Box role="group" aria-label="기본정보 행 3" sx={fieldRowSx}>
           <FormDateField
@@ -328,30 +329,3 @@ const fieldRowSx = {
   '& > .MuiFormControl-root': { m: 0 },
   '& > .MuiStack-root': { mt: 0 },
 };
-
-type SelectFieldProps = {
-  label: string;
-  options: F1GridOption[];
-  required?: boolean;
-  size: 'small';
-  value: unknown;
-  disabled: boolean;
-  error?: boolean;
-  helperText?: string;
-  onChange: (event: { target: { value: string } }) => void;
-};
-
-function SelectField({ options, value, ...props }: SelectFieldProps) {
-  return (
-    <TextField select {...props} value={String(value ?? '')}>
-      <MenuItem value="">
-        <em>선택</em>
-      </MenuItem>
-      {options.map((option) => (
-        <MenuItem key={String(option.value)} value={String(option.value)}>
-          {option.label}
-        </MenuItem>
-      ))}
-    </TextField>
-  );
-}

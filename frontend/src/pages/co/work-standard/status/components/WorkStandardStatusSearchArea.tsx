@@ -37,7 +37,7 @@ export function WorkStandardStatusSearchArea({
         <TextField
           size="small"
           margin="none"
-          placeholder="관리번호/품목코드/품목명 검색"
+          placeholder="작업표준서 번호/관리번호/품목코드/품목명 검색"
           value={keyword}
           disabled={!initialized}
           onChange={(event) => onKeywordChange(event.target.value)}

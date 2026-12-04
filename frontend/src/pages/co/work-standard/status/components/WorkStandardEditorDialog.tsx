@@ -15,15 +15,15 @@ import type { WorkStandardStatusEditorMode } from '../hooks/useWorkStandardStatu
 type Props = {
   mode: WorkStandardStatusEditorMode | null;
   workStandardId: number | null;
-  /** 개정 모드에서 선택된 상태로 열 품목 */
-  reviseMaterialId: number | null;
   selectedModule: ModuleItem;
   permissions?: MenuPermission;
   onClose: () => void;
-  /** 상세·수정 창에서 [복사]·[버전 개정]을 누르면 상위가 창 모드를 전환한다. */
+  /** 상세·수정 창에서 [복사]·[버전 갱신]을 누르면 상위가 창 모드를 전환한다. */
   onRequestCopy: (workStandardId: number) => void;
-  onRequestRevise: (materialId: number) => void;
+  onRequestRevise: (workStandardId: number) => void;
   onSaved: (item: WorkStandardItem) => void;
+  /** 버전 갱신으로 새 Revision이 만들어진 뒤 호출한다. */
+  onRevised: (item: WorkStandardItem) => void;
   onDeleted: () => void;
 };
 
@@ -32,26 +32,26 @@ const EMBEDDED_CONTENT: PageContent = { title: '작업표준서 등록', descrip
 const TITLES: Record<WorkStandardStatusEditorMode, string> = {
   view: '작업표준서 상세보기',
   edit: '작업표준서 수정',
-  revise: '작업표준서 개정',
+  revise: '작업표준서 버전 갱신',
   copy: '작업표준서 복사',
 };
 
 export function WorkStandardEditorDialog({
   mode,
   workStandardId,
-  reviseMaterialId,
   selectedModule,
   permissions,
   onClose,
   onRequestCopy,
   onRequestRevise,
   onSaved,
+  onRevised,
   onDeleted,
 }: Props) {
   const dirtyRef = useRef(false);
   const [actionState, setActionState] = useState<WorkStandardEmbeddedActionState | null>(null);
   const { confirm, dialog } = useCommonConfirmDialog();
-  const open = mode !== null && (mode === 'revise' ? reviseMaterialId !== null : workStandardId !== null);
+  const open = mode !== null && workStandardId !== null;
   const writable = mode === 'edit' || mode === 'revise' || mode === 'copy';
 
   const handleDirtyChange = useCallback((dirty: boolean) => {
@@ -86,7 +86,8 @@ export function WorkStandardEditorDialog({
 
   const footerActions = writable ? (
     <>
-      {actionState?.canSave ? (
+      {/* 버전 갱신 창은 기존 Revision을 덮어쓰지 않도록 저장 대신 기본정보의 [버전 갱신]만 쓴다. */}
+      {actionState?.canSave && mode !== 'revise' ? (
         <AppSaveButton
           variant="contained"
           saving={actionState.saving}
@@ -124,6 +125,11 @@ export function WorkStandardEditorDialog({
         open={open}
         onClose={handleClose}
         title={mode ? TITLES[mode] : ''}
+        description={
+          mode === 'revise'
+            ? '내용과 관리번호를 수정한 뒤 기본정보의 [버전 갱신]을 누르면 새 Revision이 만들어집니다.'
+            : undefined
+        }
         size="lg"
         bodyMode="fill"
         disableBodyGutters
@@ -135,20 +141,23 @@ export function WorkStandardEditorDialog({
         {open && mode ? (
           <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
             <WorkStandardCreatePage
-              key={`${mode}-${workStandardId ?? reviseMaterialId}`}
+              key={`${mode}-${workStandardId}`}
               selectedModule={selectedModule}
               currentMenuName="작업표준서 등록"
               content={EMBEDDED_CONTENT}
               breadcrumbItems={[]}
               selectedMenuPermissions={permissions}
-              mode={mode === 'revise' || mode === 'copy' ? 'create' : mode}
-              workStandardId={mode === 'revise' || mode === 'copy' ? null : workStandardId}
-              initialMaterialId={mode === 'revise' ? reviseMaterialId : null}
+              mode={mode === 'copy' ? 'create' : mode === 'revise' ? 'edit' : mode}
+              workStandardId={mode === 'copy' ? null : workStandardId}
               copyFromId={mode === 'copy' ? workStandardId : null}
               onRequestCopy={(id) => void confirmDiscard().then((ok) => ok && onRequestCopy(id))}
-              onRequestRevise={(materialId) => void confirmDiscard().then((ok) => ok && onRequestRevise(materialId))}
+              onRequestRevise={(id) => void confirmDiscard().then((ok) => ok && onRequestRevise(id))}
               embedded
               onSaved={onSaved}
+              onRevised={(item) => {
+                dirtyRef.current = false;
+                onRevised(item);
+              }}
               onDeleted={onDeleted}
               onDirtyChange={handleDirtyChange}
               onEmbeddedActionsChange={setActionState}

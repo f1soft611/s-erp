@@ -21,6 +21,9 @@ public interface WorkStandardDAO {
     WorkStandardHeaderVO selectWorkStandardHeaderByMaterialId(WorkStandardReferenceCondition condition)
             throws Exception;
 
+    WorkStandardHeaderVO selectWorkStandardHeaderByMaterialRevision(WorkStandardReferenceCondition condition)
+            throws Exception;
+
     WorkStandardHeaderVO selectWorkStandardHeaderForUpdate(WorkStandardKey key) throws Exception;
 
     List<WorkStandardProcessOptionVO> selectProcessOptions(Long tenantId) throws Exception;
@@ -44,6 +47,8 @@ public interface WorkStandardDAO {
     Long insertWorkStandardHeader(WorkStandardHeaderVO header) throws Exception;
 
     int updateWorkStandardHeader(WorkStandardHeaderVO header) throws Exception;
+
+    int updatePreviousRevisionEndDate(WorkStandardHeaderVO header) throws Exception;
 
     int deleteWorkStandardHeader(WorkStandardKey key) throws Exception;
 

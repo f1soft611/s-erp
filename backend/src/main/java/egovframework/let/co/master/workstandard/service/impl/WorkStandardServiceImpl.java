@@ -45,8 +45,15 @@ import egovframework.let.system.history.change.service.SystemChangeHistoryServic
 @Service("workStandardService")
 public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements WorkStandardService {
     private static final String CHANGE_TYPE_GROUP = "WORK_STANDARD_CHANGE_TYPE";
-    private static final String MATERIAL_TYPE_GROUP = "MATERIAL_TYPE";
     private static final String WORK_STANDARD_NO_GENERATOR = "WORK_STANDARD_NO";
+    private static final int MANAGEMENT_NO_MAX_LENGTH = 100;
+    private static final String MANAGEMENT_NO_CONSTRAINT = "uq_co_work_standard_hd_tenant_management_no";
+    private static final String DUPLICATE_MANAGEMENT_NO_MESSAGE = "이미 사용 중인 관리번호입니다.";
+    private static final String DUPLICATE_MATERIAL_MESSAGE = "이미 해당 품목의 작업표준서가 등록되어 있습니다.";
+    private static final String NEW_CHANGE_TYPE = "NEW";
+    private static final int CHANGE_REASON_MAX_LENGTH = 500;
+    private static final String STALE_MESSAGE = "작업표준서가 다른 사용자에 의해 변경되었습니다. 다시 조회해 주세요.";
+    private static final String NOT_LATEST_REVISION_MESSAGE = "최신 버전에서만 버전 갱신할 수 있습니다. 다시 조회해 주세요.";
 
     private final WorkStandardDAO workStandardDAO;
     private final MaterialInfoDAO materialInfoDAO;
@@ -119,7 +126,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         try {
             workStandardId = workStandardDAO.insertWorkStandardHeader(header);
         } catch (DuplicateKeyException ex) {
-            throw conflict("이미 해당 품목의 작업표준서가 등록되어 있습니다.");
+            throw duplicateConflict(ex);
         }
         if (workStandardId == null) {
             throw new IllegalStateException("작업표준서 등록 결과를 확인할 수 없습니다.");
@@ -127,7 +134,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         writeDetails(tenantId, actorId, workStandardId, request, hierarchy.itemKind, null);
         WorkStandardAggregateVO created = loadAggregate(tenantId, workStandardId);
         changeHistory.recordCreate(ChangeDoc.WORK_STANDARD, tenantId, String.valueOf(actorId),
-                workStandardId, created.getHeader().getManagementNo(), created);
+                workStandardId, created.getHeader().getWorkStandardNo(), created);
         return created;
     }
 
@@ -157,14 +164,117 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         WorkStandardAggregateVO before = loadAggregate(tenantId, workStandardId);
         validateDetailIds(request, before);
         WorkStandardHeaderVO header = updateHeader(tenantId, actorId, workStandardId, request, existing);
-        if (workStandardDAO.updateWorkStandardHeader(header) == 0) {
+        int updatedRows;
+        try {
+            updatedRows = workStandardDAO.updateWorkStandardHeader(header);
+        } catch (DuplicateKeyException ex) {
+            throw duplicateConflict(ex);
+        }
+        if (updatedRows == 0) {
             throw conflict("작업표준서가 다른 사용자에 의해 변경되었습니다. 다시 조회해 주세요.");
         }
         writeDetails(tenantId, actorId, workStandardId, request, existing.getItemKind(), before);
         WorkStandardAggregateVO updated = loadAggregate(tenantId, workStandardId);
         changeHistory.recordUpdate(ChangeDoc.WORK_STANDARD, tenantId, String.valueOf(actorId),
-                workStandardId, updated.getHeader().getManagementNo(), before, updated);
+                workStandardId, updated.getHeader().getWorkStandardNo(), before, updated);
         return updated;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public WorkStandardAggregateVO reviseWorkStandard(
+            Long tenantId, Long actorId, Long baseWorkStandardId, WorkStandardRequestVO request) throws Exception {
+        requireIdentity(tenantId, actorId);
+        requireDocumentId(baseWorkStandardId);
+        validateHeaderRequest(request, true);
+        if (NEW_CHANGE_TYPE.equalsIgnoreCase(request.getChangeType().trim())) {
+            throw new IllegalArgumentException("버전 갱신에는 신규등록 변경구분을 사용할 수 없습니다.");
+        }
+        String changeReason = request.getChangeReason() == null ? "" : request.getChangeReason().trim();
+        if (changeReason.length() > CHANGE_REASON_MAX_LENGTH) {
+            throw new IllegalArgumentException("변경사유는 " + CHANGE_REASON_MAX_LENGTH + "자 이하여야 합니다.");
+        }
+
+        WorkStandardKey baseKey = new WorkStandardKey(tenantId, baseWorkStandardId);
+        WorkStandardHeaderVO base = workStandardDAO.selectWorkStandardHeaderForUpdate(baseKey);
+        if (base == null) {
+            throw notFound();
+        }
+        if (base.getUpdatedAt() == null || !base.getUpdatedAt().equals(request.getExpectedUpdatedAt())) {
+            throw conflict(STALE_MESSAGE);
+        }
+        if (!base.getMaterialId().equals(request.getMaterialId())) {
+            throw new IllegalArgumentException("버전 갱신 시 품목은 변경할 수 없습니다.");
+        }
+        WorkStandardHeaderVO latest = workStandardDAO.selectWorkStandardHeaderByMaterialId(
+                reference(tenantId, base.getMaterialId()));
+        if (latest == null || !baseWorkStandardId.equals(latest.getWorkStandardId())) {
+            throw conflict(NOT_LATEST_REVISION_MESSAGE);
+        }
+        if (base.getApplyStartDt() != null && !request.getApplyStartDt().isAfter(base.getApplyStartDt())) {
+            throw new IllegalArgumentException("새 버전의 적용시작일은 이전 버전의 적용시작일("
+                    + base.getApplyStartDt() + ")보다 이후여야 합니다.");
+        }
+
+        requireActiveMaterial(tenantId, base.getMaterialId());
+        validateRequest(tenantId, request, base.getItemKind());
+        WorkStandardAggregateVO baseBefore = loadAggregate(tenantId, baseWorkStandardId);
+        validateDetailIds(request, baseBefore);
+        clearDetailIds(request);
+
+        boolean closePrevious = base.getApplyEndDt() == null
+                || !base.getApplyEndDt().isBefore(request.getApplyStartDt());
+        if (closePrevious) {
+            WorkStandardHeaderVO closing = new WorkStandardHeaderVO();
+            closing.setTenantId(tenantId);
+            closing.setWorkStandardId(baseWorkStandardId);
+            closing.setActorId(actorId);
+            closing.setApplyEndDt(request.getApplyStartDt().minusDays(1));
+            if (workStandardDAO.updatePreviousRevisionEndDate(closing) == 0) {
+                throw conflict(STALE_MESSAGE);
+            }
+        }
+
+        WorkStandardHeaderVO header = createHeader(tenantId, actorId, request, new ItemHierarchy(
+                base.getItemKind(), base.getGroupMaterialId(), base.getGroupRevision()),
+                generateWorkStandardNo(tenantId));
+        header.setMaterialId(base.getMaterialId());
+        header.setRevision((short) (base.getRevision() + 1));
+        header.setChangeReason(changeReason);
+        Long revisedId;
+        try {
+            revisedId = workStandardDAO.insertWorkStandardHeader(header);
+        } catch (DuplicateKeyException ex) {
+            throw revisionDuplicateConflict(ex);
+        }
+        if (revisedId == null) {
+            throw new IllegalStateException("작업표준서 버전 갱신 결과를 확인할 수 없습니다.");
+        }
+        writeDetails(tenantId, actorId, revisedId, request, base.getItemKind(), null);
+        WorkStandardAggregateVO revised = loadAggregate(tenantId, revisedId);
+        changeHistory.recordCreate(ChangeDoc.WORK_STANDARD, tenantId, String.valueOf(actorId),
+                revisedId, revised.getHeader().getWorkStandardNo(), revised);
+        if (closePrevious) {
+            WorkStandardAggregateVO baseAfter = loadAggregate(tenantId, baseWorkStandardId);
+            changeHistory.recordUpdate(ChangeDoc.WORK_STANDARD, tenantId, String.valueOf(actorId),
+                    baseWorkStandardId, base.getWorkStandardNo(), baseBefore, baseAfter);
+        }
+        return revised;
+    }
+
+    private void clearDetailIds(WorkStandardRequestVO request) {
+        for (WorkStandardRequestVO.ProcessRow row : request.getProcessRows()) {
+            row.setProcessDetailId(null);
+        }
+        for (WorkStandardRequestVO.FormulaRow row : request.getFormulaRows()) {
+            row.setFormulaDetailId(null);
+        }
+        for (WorkStandardRequestVO.SubMaterialRow row : request.getSubMaterialRows()) {
+            row.setSubMaterialDetailId(null);
+        }
+        for (WorkStandardRequestVO.SetProductRow row : request.getSetProductRows()) {
+            row.setSetProductDetailId(null);
+        }
     }
 
     @Override
@@ -190,7 +300,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             throw notFound();
         }
         changeHistory.recordDelete(ChangeDoc.WORK_STANDARD, tenantId, String.valueOf(actorId),
-                workStandardId, existing.getManagementNo(), before);
+                workStandardId, existing.getWorkStandardNo(), before);
     }
 
     private boolean isGroupSource(Long tenantId, Long workStandardId, Long materialId) throws Exception {
@@ -222,15 +332,26 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         aggregate.setSubMaterialRows(emptyIfNull(workStandardDAO.selectSubMaterialRows(key)));
         aggregate.setSetProductRows(emptyIfNull(workStandardDAO.selectSetProductRows(key)));
         if ("child".equals(header.getItemKind()) && header.getGroupMaterialId() != null) {
-            WorkStandardHeaderVO sourceHeader = workStandardDAO.selectWorkStandardHeaderByMaterialId(
+            // 품규는 저장 시점의 품군 Revision(groupRevision)에 고정된다. 고정 Revision의 행을 보여주고,
+            // 최신 Revision 번호는 "품군에 새 Revision" 안내용으로 함께 반환한다.
+            WorkStandardHeaderVO latestSource = workStandardDAO.selectWorkStandardHeaderByMaterialId(
                     reference(tenantId, header.getGroupMaterialId()));
+            WorkStandardHeaderVO sourceHeader = null;
+            if (header.getGroupRevision() != null) {
+                WorkStandardReferenceCondition pinned = reference(tenantId, header.getGroupMaterialId());
+                pinned.setRevision(header.getGroupRevision());
+                sourceHeader = workStandardDAO.selectWorkStandardHeaderByMaterialRevision(pinned);
+            }
+            if (sourceHeader == null) {
+                sourceHeader = latestSource;
+            }
             if (sourceHeader != null) {
                 WorkStandardGroupSourceVO source = new WorkStandardGroupSourceVO();
                 source.setWorkStandardId(sourceHeader.getWorkStandardId());
                 source.setMaterialId(sourceHeader.getMaterialId());
                 source.setMaterialName(sourceHeader.getMaterialName());
                 source.setRevision(sourceHeader.getRevision());
-                source.setLatestRevision(sourceHeader.getRevision());
+                source.setLatestRevision(latestSource != null ? latestSource.getRevision() : sourceHeader.getRevision());
                 WorkStandardKey sourceKey = new WorkStandardKey(tenantId, sourceHeader.getWorkStandardId());
                 source.setProcessRows(emptyIfNull(workStandardDAO.selectProcessRows(sourceKey)));
                 source.setFormulaRows(emptyIfNull(workStandardDAO.selectFormulaRows(sourceKey)));
@@ -242,7 +363,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
 
     private WorkStandardHeaderVO createHeader(
             Long tenantId, Long actorId, WorkStandardRequestVO request,
-            ItemHierarchy hierarchy, String managementNo) {
+            ItemHierarchy hierarchy, String workStandardNo) {
         WorkStandardHeaderVO header = new WorkStandardHeaderVO();
         header.setTenantId(tenantId);
         header.setActorId(actorId);
@@ -251,9 +372,10 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         header.setItemKind(hierarchy.itemKind);
         header.setGroupMaterialId(hierarchy.groupMaterialId);
         header.setGroupRevision(hierarchy.groupRevision);
-        header.setMaterialTypeCode(normalizeOptional(request.getMaterialTypeCode()));
         header.setChangeTypeCode(request.getChangeType().trim());
-        header.setManagementNo(managementNo);
+        header.setWorkStandardNo(workStandardNo);
+        header.setManagementNo(request.getManagementNo().trim());
+        header.setChangeReason("");
         header.setApplyStartDt(request.getApplyStartDt());
         header.setApplyEndDt(request.getApplyEndDt());
         header.setEstablishedDt(request.getEstablishedDt());
@@ -272,9 +394,10 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             WorkStandardHeaderVO existing) {
         WorkStandardHeaderVO header = createHeader(tenantId, actorId, request, new ItemHierarchy(
                 existing.getItemKind(), existing.getGroupMaterialId(), existing.getGroupRevision()),
-                existing.getManagementNo());
+                existing.getWorkStandardNo());
         header.setWorkStandardId(workStandardId);
-        header.setRevision((short) 1);
+        header.setRevision(existing.getRevision());
+        header.setChangeReason(existing.getChangeReason());
         header.setExpectedUpdatedAt(request.getExpectedUpdatedAt());
         header.setMaterialId(existing.getMaterialId());
         return header;
@@ -308,6 +431,12 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         if (!StringUtils.hasText(request.getChangeType())) {
             throw new IllegalArgumentException("변경구분은 필수입니다.");
         }
+        if (!StringUtils.hasText(request.getManagementNo())) {
+            throw new IllegalArgumentException("관리번호는 필수입니다.");
+        }
+        if (request.getManagementNo().trim().length() > MANAGEMENT_NO_MAX_LENGTH) {
+            throw new IllegalArgumentException("관리번호는 " + MANAGEMENT_NO_MAX_LENGTH + "자 이하여야 합니다.");
+        }
         if (request.getApplyStartDt() == null) {
             throw new IllegalArgumentException("적용시작일은 필수입니다.");
         }
@@ -326,10 +455,6 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
     private void validateRequest(Long tenantId, WorkStandardRequestVO request, String itemKind) throws Exception {
         if (!activeCommonCode(tenantId, CHANGE_TYPE_GROUP, request.getChangeType().trim())) {
             throw new IllegalArgumentException("사용할 수 없는 변경구분입니다.");
-        }
-        if (StringUtils.hasText(request.getMaterialTypeCode())
-                && !activeCommonCode(tenantId, MATERIAL_TYPE_GROUP, request.getMaterialTypeCode().trim())) {
-            throw new IllegalArgumentException("사용할 수 없는 품목유형입니다.");
         }
         validateUsers(tenantId, request);
         Set<String> inputOrders = validateFormulas(tenantId, request.getFormulaRows(), itemKind);
@@ -781,10 +906,6 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         return String.format(Locale.ROOT, "WS-%s-%04d", dateKey, sequence);
     }
 
-    private String normalizeOptional(String value) {
-        return StringUtils.hasText(value) ? value.trim() : null;
-    }
-
     private <T> List<T> emptyIfNull(List<T> rows) {
         return rows == null ? Collections.<T>emptyList() : rows;
     }
@@ -810,6 +931,24 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
 
     private ResponseStatusException notFound() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "작업표준서를 찾을 수 없습니다.");
+    }
+
+    private ResponseStatusException duplicateConflict(DuplicateKeyException ex) {
+        Throwable cause = ex.getMostSpecificCause();
+        String detail = cause != null && cause.getMessage() != null ? cause.getMessage() : ex.getMessage();
+        if (detail != null && detail.contains(MANAGEMENT_NO_CONSTRAINT)) {
+            return conflict(DUPLICATE_MANAGEMENT_NO_MESSAGE);
+        }
+        return conflict(DUPLICATE_MATERIAL_MESSAGE);
+    }
+
+    private ResponseStatusException revisionDuplicateConflict(DuplicateKeyException ex) {
+        Throwable cause = ex.getMostSpecificCause();
+        String detail = cause != null && cause.getMessage() != null ? cause.getMessage() : ex.getMessage();
+        if (detail != null && detail.contains(MANAGEMENT_NO_CONSTRAINT)) {
+            return conflict(DUPLICATE_MANAGEMENT_NO_MESSAGE);
+        }
+        return conflict(NOT_LATEST_REVISION_MESSAGE);
     }
 
     private ResponseStatusException conflict(String message) {
