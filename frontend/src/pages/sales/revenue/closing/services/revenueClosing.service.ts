@@ -10,6 +10,7 @@ import type {
 const PATH = '/api/v1/sales/revenue-closings/search';
 const CUSTOMERS_PATH = '/api/v1/sales/revenue-closings/customers';
 const CLOSE_PATH = '/api/v1/sales/revenue-closings/close';
+const CANCEL_PATH = '/api/v1/sales/revenue-closings/cancel';
 
 export type RevenueClosingSearch = {
   deliveryDtFrom: string;
@@ -89,6 +90,25 @@ export async function closeRevenueClosings(
   return response;
 }
 
+/** 매출마감을 취소한다. 명세서는 유지되고 라인 상태는 명세서발행으로 돌아간다. */
+export async function cancelRevenueClosings(
+  salesDeliveryDetailIds: number[],
+): Promise<{ canceledCount: number }> {
+  const ids = [...new Set(salesDeliveryDetailIds)];
+  if (ids.length > MAX_STATEMENT_DETAIL_COUNT) {
+    throw new Error('마감 취소는 출하 상세를 최대 100건까지 처리할 수 있습니다.');
+  }
+  if (ids.length === 0 || ids.some((id) => !Number.isSafeInteger(id) || id < 1)) {
+    throw new Error('마감 취소할 출하를 선택해 주세요.');
+  }
+  const response = await apiPost<unknown>(CANCEL_PATH, { salesDeliveryDetailIds: ids });
+  const canceledCount = (response as { canceledCount?: unknown } | null)?.canceledCount;
+  if (canceledCount !== ids.length) {
+    throw new Error('마감 취소 처리 응답을 확인해 주세요.');
+  }
+  return { canceledCount };
+}
+
 function isSearchResult(value: unknown): value is RevenueClosingSearchResult {
   if (typeof value !== 'object' || value === null) return false;
   const result = value as Record<string, unknown>;
@@ -111,6 +131,7 @@ function isDetailRow(value: unknown): value is RevenueClosingDetailRow {
     && typeof row.materialName === 'string'
     && (row.orderNo === null || typeof row.orderNo === 'string')
     && (row.closingStatus === 'CLOSED' || row.closingStatus === 'OPEN')
+    && typeof row.detailStatus === 'string'
     && isDecimal(row.quantity)
     && isDecimal(row.salesAmount)
     && isDecimal(row.vatAmount)

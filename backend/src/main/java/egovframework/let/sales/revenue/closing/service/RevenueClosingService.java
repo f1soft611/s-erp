@@ -17,4 +17,8 @@ public interface RevenueClosingService {
 
     RevenueClosingCloseResponseVO close(Long tenantId, String userId, RevenueClosingCloseRequestVO request)
             throws Exception;
+
+    /** 매출마감을 취소한다. 명세서는 유지되고 라인 상태는 명세서발행으로 돌아간다. */
+    RevenueClosingCloseResponseVO cancelClose(Long tenantId, String userId, RevenueClosingCloseRequestVO request)
+            throws Exception;
 }

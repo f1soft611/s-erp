@@ -26,4 +26,6 @@ public class SalesDeliveryDetailVO implements Serializable {
     private BigDecimal supplyAmt;
     private BigDecimal vatAmt;
     private BigDecimal totalAmt;
+    /** 출하완료 / 명세서발행 / 매출마감 (공통코드 SALES_LINE_STATUS 값). */
+    private String detailStatus;
 }

@@ -17,6 +17,7 @@ import { usePolicyDecimalRule } from '../../../../../../shared/components/f1-gri
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../../shared/services/decimalColumnContract';
 import { formatSalesOrderAmount, type SalesAmountRule } from '../../../../order/create/data/salesOrderAmounts';
 import { getSalesOrderCodeLabel, type SalesOrderCodeOption } from '../../../../order/services/salesOrderCommonCode.service';
+import { SalesStatusBadge } from '../../../../shared/SalesStatusBadge';
 import type { DeliveryItem } from '../../create/types/salesDelivery.types';
 import { renderGroupwareLinkPreview } from '../../../../../groupware/shared/components/renderGroupwareLinkPreview';
 
@@ -110,6 +111,7 @@ export function DeliveryStatusDetailPanel({ item, loading, loadError, onRetry, c
               <TableHead><TableRow>
                 <TableCell align="center">행</TableCell><TableCell>품목코드</TableCell><TableCell>품목명</TableCell>
                 <TableCell align="right">수량</TableCell><TableCell align="right">단가</TableCell><TableCell align="right">합계</TableCell>
+                <TableCell align="center">상태</TableCell>
               </TableRow></TableHead>
               <TableBody>{item.details.length ? item.details.map((detail) => (
                 <TableRow key={detail.salesDeliveryDetailId} sx={{ '&:nth-of-type(even)': { bgcolor: 'action.hover' } }}>
@@ -118,8 +120,9 @@ export function DeliveryStatusDetailPanel({ item, loading, loadError, onRetry, c
                   <TableCell sx={{ minWidth: 120 }}><Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{detail.materialName || '-'}</Typography></TableCell>
                   <TableCell align="right">{amount(detail.deliveryQty, quantityRule)}</TableCell><TableCell align="right">{amount(detail.unitPrice, priceRule)}</TableCell>
                   <TableCell align="right" sx={{ fontWeight: 700 }}>{amount(detail.totalAmt, amountRule)}</TableCell>
+                  <TableCell align="center"><SalesStatusBadge status={detail.detailStatus} /></TableCell>
                 </TableRow>
-              )) : <TableRow><TableCell colSpan={6} align="center" sx={{ py: 3, color: 'text.secondary' }}>등록된 출하 품목이 없습니다.</TableCell></TableRow>}</TableBody>
+              )) : <TableRow><TableCell colSpan={7} align="center" sx={{ py: 3, color: 'text.secondary' }}>등록된 출하 품목이 없습니다.</TableCell></TableRow>}</TableBody>
             </Table>
           </TableContainer>
         </Box>

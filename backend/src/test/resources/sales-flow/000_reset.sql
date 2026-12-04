@@ -1,0 +1,45 @@
+-- 영업 흐름 점검용 격리 테스트 DB(s_erp_mcp_test) 초기화.
+-- 업무 DB에는 절대 실행하지 않는다. 실행기는 접속 대상이 127.0.0.1 / s_erp_mcp_test / mcp_test_admin이 아니면 거부한다.
+DROP TABLE IF EXISTS public.tb_sales_statement_dt CASCADE;
+DROP TABLE IF EXISTS public.tb_sales_statement_hd CASCADE;
+DROP TABLE IF EXISTS public.tb_sales_delivery_dt CASCADE;
+DROP TABLE IF EXISTS public.tb_sales_delivery_hd CASCADE;
+DROP TABLE IF EXISTS public.tb_sales_delivery_plan_dt CASCADE;
+DROP TABLE IF EXISTS public.tb_sales_delivery_plan_hd CASCADE;
+DROP TABLE IF EXISTS public.tb_sales_order_dt CASCADE;
+DROP TABLE IF EXISTS public.tb_sales_order_hd CASCADE;
+DROP TABLE IF EXISTS public.tb_sales_quotation_dt CASCADE;
+DROP TABLE IF EXISTS public.tb_sales_quotation_hd CASCADE;
+DROP TABLE IF EXISTS public.tb_sales_destination CASCADE;
+DROP TABLE IF EXISTS public.tb_material_info CASCADE;
+DROP TABLE IF EXISTS public.tb_customer_info CASCADE;
+DROP TABLE IF EXISTS public.tb_cls_item CASCADE;
+DROP TABLE IF EXISTS public.tb_cls_partner CASCADE;
+DROP TABLE IF EXISTS public.tb_login_account CASCADE;
+DROP TABLE IF EXISTS public.tb_user CASCADE;
+DROP TABLE IF EXISTS public.tb_common_code_item CASCADE;
+DROP TABLE IF EXISTS public.tb_common_code_group CASCADE;
+DROP TABLE IF EXISTS public.tb_common_comment CASCADE;
+DROP TABLE IF EXISTS public.tb_system_change_history CASCADE;
+DROP TABLE IF EXISTS public.tb_system_policy CASCADE;
+DROP TABLE IF EXISTS public.tb_id_sequence CASCADE;
+DROP TABLE IF EXISTS public.tb_tenant CASCADE;
+-- 시퀀스는 테이블 소유가 아니므로 별도로 삭제한다.
+DROP SEQUENCE IF EXISTS public.tb_cls_item_item_cls_id_seq;
+DROP SEQUENCE IF EXISTS public.tb_cls_partner_partner_cls_id_seq;
+DROP SEQUENCE IF EXISTS public.tb_customer_info_customer_id_seq;
+DROP SEQUENCE IF EXISTS public.tb_material_info_material_id_seq;
+DROP SEQUENCE IF EXISTS public.tb_common_code_group_common_code_group_id_seq;
+DROP SEQUENCE IF EXISTS public.tb_common_code_item_common_code_item_id_seq;
+DROP SEQUENCE IF EXISTS public.tb_common_comment_comment_id_seq;
+DROP SEQUENCE IF EXISTS public.tb_sales_destination_sales_destination_id_seq;
+DROP SEQUENCE IF EXISTS public.tb_sales_quotation_hd_quotation_id_seq;
+DROP SEQUENCE IF EXISTS public.tb_sales_quotation_dt_quotation_detail_id_seq;
+DROP SEQUENCE IF EXISTS public.tb_sales_order_hd_sales_order_id_seq;
+DROP SEQUENCE IF EXISTS public.tb_sales_order_dt_sales_order_detail_id_seq;
+DROP SEQUENCE IF EXISTS public.tb_sales_delivery_plan_hd_sales_delivery_plan_id_seq;
+DROP SEQUENCE IF EXISTS public.tb_sales_delivery_plan_dt_sales_delivery_plan_detail_id_seq;
+DROP SEQUENCE IF EXISTS public.tb_sales_delivery_hd_sales_delivery_id_seq;
+DROP SEQUENCE IF EXISTS public.tb_sales_delivery_dt_sales_delivery_detail_id_seq;
+DROP SEQUENCE IF EXISTS public.tb_sales_statement_hd_sales_statement_id_seq;
+DROP SEQUENCE IF EXISTS public.tb_sales_statement_dt_sales_statement_detail_id_seq;

@@ -56,7 +56,8 @@ class SalesOrderServiceHistoryTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        service = new SalesOrderServiceImpl(dao, idSequenceService, planService, policyService, history);
+        service = new SalesOrderServiceImpl(dao, idSequenceService, planService, policyService, history,
+                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class));
         Map<String, Object> rule = new HashMap<String, Object>();
         rule.put("places", 2);
         rule.put("rounding", "HALF_UP");
@@ -91,7 +92,8 @@ class SalesOrderServiceHistoryTest {
         SystemChangeHistoryDAO historyDao = mock(SystemChangeHistoryDAO.class);
         SystemChangeHistoryService realHistory = new SystemChangeHistoryServiceImpl(
                 historyDao, mock(PlatformTransactionManager.class));
-        service = new SalesOrderServiceImpl(dao, idSequenceService, planService, policyService, realHistory);
+        service = new SalesOrderServiceImpl(dao, idSequenceService, planService, policyService, realHistory,
+                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class));
         SalesOrderVO reloaded = stored();
         reloaded.setCustomerCode("C-10");
         reloaded.setCustomerName("Customer");

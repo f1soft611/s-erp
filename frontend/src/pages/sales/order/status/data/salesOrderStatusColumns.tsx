@@ -3,6 +3,7 @@ import { F1GridHighlightText } from '../../../../../shared/components/f1-grid';
 import type { F1GridColumn } from '../../../../../shared/components/f1-grid/types/grid.types';
 import type { SalesOrderStatusRow } from '../types/salesOrderStatus.types';
 import { getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+import { SalesStatusBadge } from '../../../shared/SalesStatusBadge';
 import {
   getSalesOrderCodeLabel,
   type SalesOrderCodeOption,
@@ -190,11 +191,15 @@ export function createSalesOrderStatusColumns({
       headerName: '진행상태',
       type: 'select',
       options: progressStatusOptions,
-      width: 80,
+      width: 100,
       align: 'center',
       editable: false,
-      renderCell: ({ row }) =>
-        getSalesOrderCodeLabel(progressStatusOptions, row.lineStatus),
+      renderCell: ({ row }) => (
+        <SalesStatusBadge
+          status={row.lineStatus}
+          label={getSalesOrderCodeLabel(progressStatusOptions, row.lineStatus)}
+        />
+      ),
       search: { label: '진행상태', order: 7, span: 1, group: '선택' },
     },
     {

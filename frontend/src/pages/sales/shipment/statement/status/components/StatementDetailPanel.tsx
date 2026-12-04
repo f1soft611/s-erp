@@ -14,6 +14,7 @@ import { PageAreaOverlay } from '../../../../../../shared/components/view-mode/P
 import { usePolicyDecimalRule } from '../../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../../shared/services/decimalColumnContract';
 import { formatSalesOrderAmount, type SalesAmountRule } from '../../../../order/create/data/salesOrderAmounts';
+import { SalesStatusBadge } from '../../../../shared/SalesStatusBadge';
 import type { StatementItem } from '../../types/salesStatement.types';
 import { renderGroupwareLinkPreview } from '../../../../../groupware/shared/components/renderGroupwareLinkPreview';
 
@@ -112,7 +113,8 @@ export function StatementDetailPanel({ item, loading, loadError, onRetry, canEdi
               '& .MuiTableCell-head': { bgcolor: 'action.hover', color: 'text.secondary', fontWeight: 700, whiteSpace: 'nowrap' },
               '& .MuiTableBody-root .MuiTableRow-root:last-child .MuiTableCell-root': { borderBottom: 0 } }}>
               <TableHead><TableRow><TableCell align="center">행</TableCell><TableCell>품목코드</TableCell><TableCell>품목명</TableCell>
-                <TableCell align="right">수량</TableCell><TableCell align="right">단가</TableCell><TableCell align="right">합계</TableCell></TableRow></TableHead>
+                <TableCell align="right">수량</TableCell><TableCell align="right">단가</TableCell><TableCell align="right">합계</TableCell>
+                <TableCell align="center">상태</TableCell></TableRow></TableHead>
               <TableBody>{item.details.length ? item.details.map((row) => <TableRow key={row.salesStatementDetailId}
                 sx={{ '&:nth-of-type(even)': { bgcolor: 'action.hover' } }}>
                 <TableCell align="center">{row.lineNo}</TableCell>
@@ -122,7 +124,8 @@ export function StatementDetailPanel({ item, loading, loadError, onRetry, canEdi
                 <TableCell align="right">{amount(row.deliveryQty, quantityRule)}</TableCell>
                 <TableCell align="right">{amount(row.unitPrice, priceRule)}</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700 }}>{amount(row.totalAmt, lineRule)}</TableCell>
-              </TableRow>) : <TableRow><TableCell colSpan={6} align="center" sx={{ py: 3, color: 'text.secondary' }}>
+                <TableCell align="center"><SalesStatusBadge status={row.detailStatus} /></TableCell>
+              </TableRow>) : <TableRow><TableCell colSpan={7} align="center" sx={{ py: 3, color: 'text.secondary' }}>
                 등록된 거래명세서 품목이 없습니다.
               </TableCell></TableRow>}</TableBody>
             </Table>

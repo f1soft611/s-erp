@@ -6,6 +6,7 @@ import { RevenueClosingPage } from '../src/pages/sales/revenue/closing/RevenueCl
 import { RevenueClosingDetailGrid } from '../src/pages/sales/revenue/closing/components/RevenueClosingDetailGrid';
 import { filterRevenueClosingDetails } from '../src/pages/sales/revenue/closing/data/revenueClosingFilters';
 import {
+  cancelRevenueClosings,
   closeRevenueClosings,
   searchRevenueClosingCustomers,
   searchRevenueClosings,
@@ -44,6 +45,7 @@ vi.mock('../src/pages/sales/revenue/closing/services/revenueClosing.service', ()
     { id: 22, code: 'C22', name: '라마바산업', progress: { label: '마감', done: 0, total: 3 } },
   ]),
   closeRevenueClosings: vi.fn(async () => ({ closedCount: 0, items: [] })),
+  cancelRevenueClosings: vi.fn(async () => ({ canceledCount: 0 })),
 }));
 
 vi.mock('../src/shared/services/systemDateService', () => ({
@@ -71,6 +73,7 @@ const detailRows: RevenueClosingDetailRow[] = [
     materialCode: 'M-01',
     materialName: '품목 A',
     closingStatus: 'CLOSED',
+    detailStatus: '매출마감',
     quantity: 2,
     salesAmount: 100,
     vatAmount: 10,
@@ -88,6 +91,7 @@ const detailRows: RevenueClosingDetailRow[] = [
     materialCode: 'M-02',
     materialName: '품목 B',
     closingStatus: 'OPEN',
+    detailStatus: '출하완료',
     quantity: 3,
     salesAmount: 200,
     vatAmount: 20,
@@ -157,7 +161,7 @@ it('counts and closes selected open detail lines independently for the same deli
   expect(screen.getByRole('button', { name: '마감 (2건)' })).toBeEnabled();
 });
 
-it('disables closed-row selection and renders status badges', () => {
+it('lets closed rows be selected for cancelling and renders the shared status badges', () => {
   render(
     <RevenueClosingDetailGrid
       rows={detailRows}
@@ -166,16 +170,18 @@ it('disables closed-row selection and renders status badges', () => {
   );
   const grid = screen.getByRole('grid', { name: '매출대상 상세 목록' });
   const checkboxes = within(grid).getAllByRole('checkbox');
-  expect(checkboxes[1]).toBeDisabled();
+  expect(checkboxes[1]).toBeEnabled();
   expect(checkboxes[2]).toBeEnabled();
 
   const closedRow = screen.getByRole('row', { name: /D-001/ });
-  expect(within(closedRow).getByText('마감').closest('.MuiChip-root')).toBeInTheDocument();
+  const closedBadge = within(closedRow).getByText('매출마감').closest('.MuiChip-root');
+  expect(closedBadge).toHaveAttribute('data-status-tone', 'primary');
   const openRow = screen.getByRole('row', { name: /D-002/ });
-  expect(within(openRow).getByText('미마감').closest('.MuiChip-root')).toBeInTheDocument();
+  const openBadge = within(openRow).getByText('출하완료').closest('.MuiChip-root');
+  expect(openBadge).toHaveAttribute('data-status-tone', 'success');
 });
 
-it('selects only open rows when the grid select-all checkbox is used', () => {
+it('selects every row when the grid select-all checkbox is used', () => {
   const onSelectionChange = vi.fn();
   render(
     <RevenueClosingDetailGrid
@@ -189,7 +195,7 @@ it('selects only open rows when the grid select-all checkbox is used', () => {
 
   fireEvent.click(checkboxes[0]);
 
-  expect(onSelectionChange).toHaveBeenLastCalledWith([2]);
+  expect(onSelectionChange).toHaveBeenLastCalledWith([1, 2]);
 });
 
 it('keeps long customer summary lists independently scrollable', () => {
@@ -366,7 +372,7 @@ it('prevents duplicate close submissions and reloads after a successful line-lev
   fireEvent.click(grid.getAllByRole('checkbox')[1]);
   fireEvent.click(within(screen.getByRole('grid', { name: '매출대상 상세 목록' }))
     .getAllByRole('checkbox')[2]);
-  fireEvent.click(screen.getByRole('button', { name: '마감 (2건)' }));
+  fireEvent.click(await screen.findByRole('button', { name: '마감 (2건)' }));
   fireEvent.click(within(screen.getByRole('dialog', { name: '매출 마감' }))
     .getByRole('button', { name: '마감 처리' }));
 
@@ -515,3 +521,24 @@ it('opens delivery and order detail panels from the closing grid links', async (
   expect(await within(orderPanel).findByText('수주번호: O-001')).toBeInTheDocument();
   expect(screen.queryByRole('region', { name: '출하 상세' })).not.toBeInTheDocument();
 }, 15000);
+
+it('cancels the closing of selected closed rows after confirmation and reloads', async () => {
+  vi.mocked(searchRevenueClosings).mockResolvedValueOnce({
+    details: [{ ...detailRows[0], rowId: 21 }, { ...detailRows[1], rowId: 22 }],
+    customerSummaries: summaryRows,
+  });
+  vi.mocked(cancelRevenueClosings).mockResolvedValueOnce({ canceledCount: 1 });
+  render(<RevenueClosingPage {...props}
+    selectedMenuPermissions={{ ...props.selectedMenuPermissions, create: true }} />);
+  await screen.findAllByRole('gridcell', { name: '품목 B' });
+  expect(screen.getByRole('button', { name: '마감 취소 (0건)' })).toBeDisabled();
+
+  fireEvent.click(within(screen.getByRole('grid', { name: '매출대상 상세 목록' })).getAllByRole('checkbox')[1]);
+  fireEvent.click(await screen.findByRole('button', { name: '마감 취소 (1건)' }));
+  fireEvent.click(within(await screen.findByRole('dialog', { name: '매출마감 취소' }))
+    .getByRole('button', { name: '마감 취소' }));
+
+  await waitFor(() => expect(cancelRevenueClosings).toHaveBeenCalledWith([21]));
+  await waitFor(() => expect(notification.showSuccess).toHaveBeenCalled());
+  expect(closeRevenueClosings).not.toHaveBeenCalled();
+});

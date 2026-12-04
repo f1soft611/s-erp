@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="SalesLineStatusDAO">
+
+    <select id="lockOrders" parameterType="map" resultType="long">
+        SELECT h.sales_order_id
+        FROM tb_sales_order_hd h
+        WHERE h.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND h.use_at = 'Y'
+          AND h.sales_order_id IN
+          <foreach collection="salesOrderIds" item="orderId" open="(" separator="," close=")">
+              #{orderId, jdbcType=BIGINT}
+          </foreach>
+        ORDER BY h.sales_order_id
+        FOR UPDATE
+    </select>
+
+    <!-- 취소 수주는 제외한다. 규칙을 바꾸면 보정 SQL(20261204_003)도 함께 수정한다. -->
+    <select id="selectLineFacts" parameterType="map"
+            resultType="egovframework.let.sales.order.status.domain.model.SalesLineStatusFactVO">
+        SELECT d.sales_order_id AS salesOrderId,
+               d.sales_order_detail_id AS salesOrderDetailId,
+               d.order_qty AS orderQty,
+               COALESCE(d.shipped_qty, 0) AS shippedQty,
+               EXISTS (
+                   SELECT 1
+                   FROM tb_sales_delivery_plan_dt pd
+                   JOIN tb_sales_delivery_plan_hd ph
+                     ON ph.sales_delivery_plan_id = pd.sales_delivery_plan_id
+                    AND ph.tenant_id = pd.tenant_id
+                   WHERE pd.sales_order_detail_id = d.sales_order_detail_id
+                     AND pd.tenant_id = d.tenant_id
+                     AND ph.use_at = 'Y'
+               ) AS hasActivePlan,
+               COALESCE((
+                   SELECT SUM(dd.delivery_qty)
+                   FROM tb_sales_delivery_dt dd
+                   JOIN tb_sales_delivery_hd dh
+                     ON dh.sales_delivery_id = dd.sales_delivery_id
+                    AND dh.tenant_id = dd.tenant_id
+                   WHERE dd.sales_order_detail_id = d.sales_order_detail_id
+                     AND dd.tenant_id = d.tenant_id
+                     AND dh.use_at = 'Y'
+                     AND EXISTS (
+                         SELECT 1
+                         FROM tb_sales_statement_dt sd
+                         JOIN tb_sales_statement_hd sh
+                           ON sh.sales_statement_id = sd.sales_statement_id
+                          AND sh.tenant_id = sd.tenant_id
+                         WHERE sd.sales_delivery_detail_id = dd.sales_delivery_detail_id
+                           AND sd.tenant_id = dd.tenant_id
+                           AND sh.use_at = 'Y'
+                     )
+               ), 0) AS statementedQty,
+               COALESCE((
+                   SELECT SUM(dd.delivery_qty)
+                   FROM tb_sales_delivery_dt dd
+                   JOIN tb_sales_delivery_hd dh
+                     ON dh.sales_delivery_id = dd.sales_delivery_id
+                    AND dh.tenant_id = dd.tenant_id
+                   WHERE dd.sales_order_detail_id = d.sales_order_detail_id
+                     AND dd.tenant_id = d.tenant_id
+                     AND dh.use_at = 'Y'
+                     AND dd.revenue_closed_at IS NOT NULL
+               ), 0) AS closedQty,
+               d.line_status AS lineStatus,
+               h.status AS headerStatus
+        FROM tb_sales_order_dt d
+        JOIN tb_sales_order_hd h
+          ON h.sales_order_id = d.sales_order_id
+         AND h.tenant_id = d.tenant_id
+        WHERE d.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND h.use_at = 'Y'
+          AND h.status &lt;&gt; '취소'
+          AND d.sales_order_id IN
+          <foreach collection="salesOrderIds" item="orderId" open="(" separator="," close=")">
+              #{orderId, jdbcType=BIGINT}
+          </foreach>
+        ORDER BY d.sales_order_id, d.line_no
+    </select>
+
+    <update id="updateLineStatus" parameterType="map">
+        UPDATE tb_sales_order_dt
+        SET line_status = #{lineStatus, jdbcType=VARCHAR}
+        WHERE sales_order_detail_id = #{salesOrderDetailId, jdbcType=BIGINT}
+          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND line_status IS DISTINCT FROM #{lineStatus, jdbcType=VARCHAR}
+    </update>
+
+    <update id="updateHeaderStatus" parameterType="map">
+        UPDATE tb_sales_order_hd
+        SET status = #{status, jdbcType=VARCHAR},
+            updated_by = #{userId, jdbcType=VARCHAR},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE sales_order_id = #{salesOrderId, jdbcType=BIGINT}
+          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND status IN ('수주등록', '출하완료')
+          AND status IS DISTINCT FROM #{status, jdbcType=VARCHAR}
+    </update>
+</mapper>
