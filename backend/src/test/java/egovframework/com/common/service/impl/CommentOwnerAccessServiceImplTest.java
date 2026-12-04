@@ -17,8 +17,6 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -119,33 +117,6 @@ class CommentOwnerAccessServiceImplTest {
         assertThatThrownBy(() -> service.requireAccess(null, "SALES_ORDER", 1L))
             .isInstanceOf(ResponseStatusException.class)
             .satisfies(e -> assertThat(((ResponseStatusException) e).getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED));
-    }
-
-    @ParameterizedTest
-    @CsvSource({
-        "PURCHASE_REQUEST,/materials/request/request-status",
-        "PURCHASE_ORDER,/materials/order/order-status",
-        "PURCHASE_ARRIVAL,/materials/arrival/arrival-status",
-        "PURCHASE_RECEIPT,/materials/receipt/receipt-status",
-        "PURCHASE_OUTBOUND_REQUEST,/materials/outbound/outbound-request-status",
-        "QUALITY_INSPECTION,/quality/inspect/inspect-status"
-    })
-    void requireAccess_checksMenuReadThenExistenceForPurchaseAndQualityOwners(String ownerType, String menuPath)
-            throws Exception {
-        when(ownerDao.selectOwnerExists(anyMap())).thenReturn(true);
-        service.requireAccess(user, ownerType, 5L);
-        verify(guard).requireRead(user, menuPath);
-        ArgumentCaptor<Map> captor = ArgumentCaptor.forClass(Map.class);
-        verify(ownerDao).selectOwnerExists(captor.capture());
-        assertThat(captor.getValue().get("tenantId")).isEqualTo(7L);
-        assertThat(captor.getValue().get("ownerId")).isEqualTo(5L);
-        assertThat(captor.getValue().get("ownerType")).isEqualTo(ownerType);
-    }
-
-    @Test
-    void requireAccess_returns404ForPurchaseOwnerWhenDocumentMissingOrOtherTenant() throws Exception {
-        when(ownerDao.selectOwnerExists(anyMap())).thenReturn(false);
-        assertStatus("PURCHASE_ORDER", HttpStatus.NOT_FOUND);
     }
 
     @Test

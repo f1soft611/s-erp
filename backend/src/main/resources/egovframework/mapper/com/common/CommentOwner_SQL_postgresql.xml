@@ -30,36 +30,6 @@
                 WHERE tenant_id = #{tenantId} AND sales_statement_id = #{ownerId}
                 LIMIT 1
             </when>
-            <when test="ownerType == 'PURCHASE_REQUEST'">
-                SELECT 1 FROM tb_purchase_request_hd
-                WHERE tenant_id = #{tenantId} AND purchase_request_id = #{ownerId}
-                LIMIT 1
-            </when>
-            <when test="ownerType == 'PURCHASE_ORDER'">
-                SELECT 1 FROM tb_purchase_order_hd
-                WHERE tenant_id = #{tenantId} AND purchase_order_id = #{ownerId}
-                LIMIT 1
-            </when>
-            <when test="ownerType == 'PURCHASE_ARRIVAL'">
-                SELECT 1 FROM tb_purchase_arrival_hd
-                WHERE tenant_id = #{tenantId} AND purchase_arrival_id = #{ownerId}
-                LIMIT 1
-            </when>
-            <when test="ownerType == 'PURCHASE_RECEIPT'">
-                SELECT 1 FROM tb_purchase_receipt_hd
-                WHERE tenant_id = #{tenantId} AND purchase_receipt_id = #{ownerId}
-                LIMIT 1
-            </when>
-            <when test="ownerType == 'PURCHASE_OUTBOUND_REQUEST'">
-                SELECT 1 FROM tb_purchase_outbound_request_hd
-                WHERE tenant_id = #{tenantId} AND purchase_outbound_request_id = #{ownerId}
-                LIMIT 1
-            </when>
-            <when test="ownerType == 'QUALITY_INSPECTION'">
-                SELECT 1 FROM tb_quality_inspection_hd
-                WHERE tenant_id = #{tenantId} AND quality_inspection_id = #{ownerId}
-                LIMIT 1
-            </when>
             <when test="ownerType == 'WORK_STANDARD'">
                 SELECT 1 FROM tb_co_work_standard_hd
                 WHERE tenant_id = #{tenantId} AND work_standard_id = #{ownerId}

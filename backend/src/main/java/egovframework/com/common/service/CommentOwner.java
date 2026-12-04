@@ -1,8 +1,7 @@
 package egovframework.com.common.service;
 
 /**
- * 댓글·공유 링크를 지원하는 업무 문서 등록부. 이름은 댓글의 ownerType 값이자 공유 링크의 contentType 값이며
- * 메뉴 READ 경로로 접근 권한을 확인한다.
+ * 공통 댓글을 달 수 있는 업무 문서 등록부. 이름은 댓글의 ownerType 값이며 메뉴 READ 경로로 접근 권한을 확인한다.
  * @author S-ERP
  * @since 2026.12.02
  * @version 1.0
@@ -14,12 +13,6 @@ public enum CommentOwner {
     SALES_DELIVERY("/sales/delivery/delivery-status"),
     SALES_STATEMENT("/sales/delivery/statement-status"),
     SALES_DESTINATION("/sales/master/destinations"),
-    PURCHASE_REQUEST("/materials/request/request-status"),
-    PURCHASE_ORDER("/materials/order/order-status"),
-    PURCHASE_ARRIVAL("/materials/arrival/arrival-status"),
-    PURCHASE_RECEIPT("/materials/receipt/receipt-status"),
-    PURCHASE_OUTBOUND_REQUEST("/materials/outbound/outbound-request-status"),
-    QUALITY_INSPECTION("/quality/inspect/inspect-status"),
     WORK_STANDARD("/co/work-standard/work-standard-recipe");
 
     private final String menuPath;
