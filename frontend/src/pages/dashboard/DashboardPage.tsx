@@ -230,7 +230,6 @@ const writeRecentMenus = (items: RecentMenuEntry[]) => {
 };
 
 function DashboardPage() {
-  console.log('DashboardPage mount', window.location.pathname);
   const navigate = useNavigate();
   const [moduleItems, setModuleItems] = useState<ModuleItem[]>([]);
   const [profile, setProfile] = useState<UserMenuResponse['user']>(
