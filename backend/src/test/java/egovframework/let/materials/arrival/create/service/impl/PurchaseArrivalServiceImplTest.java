@@ -74,7 +74,7 @@ class PurchaseArrivalServiceImplTest {
         MockitoAnnotations.openMocks(this);
         service = new PurchaseArrivalServiceImpl(arrivalDAO, orderDAO, confirmDAO, requestDAO, idSequenceService,
                 receiptService, DecimalPolicyTestSupport.policyService(),
-                org.mockito.Mockito.mock(SystemChangeHistoryService.class));
+                org.mockito.Mockito.mock(SystemChangeHistoryService.class), new egovframework.let.co.master.location.service.impl.LocationServiceImpl(org.mockito.Mockito.mock(egovframework.let.co.master.location.domain.repository.LocationDAO.class), DecimalPolicyTestSupport.policyService(), org.mockito.Mockito.mock(SystemChangeHistoryService.class)));
         orderRows.clear();
         orderRows.put(11L, orderRow(11L, "10", "3", "Y"));
         orderRows.put(12L, orderRow(12L, "4", "0", "N"));

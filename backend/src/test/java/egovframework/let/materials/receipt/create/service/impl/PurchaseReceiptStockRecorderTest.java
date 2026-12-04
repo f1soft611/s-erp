@@ -47,8 +47,8 @@ class PurchaseReceiptStockRecorderTest {
     }
 
     @Test
-    void recordReceiptPostsAPurchaseReceiptWithTheSourceAndNoLocation() throws Exception {
-        recorder.recordReceipt(TENANT, USER, 80L, "MI-20261204-0001", DAY, 90L, 5L, 30L, new BigDecimal("10"), 7L);
+    void recordReceiptPostsAPurchaseReceiptWithTheSourceAndUnassignedLocation() throws Exception {
+        recorder.recordReceipt(TENANT, USER, 80L, "MI-20261204-0001", DAY, 90L, 5L, 30L, "", new BigDecimal("10"), 7L);
 
         verify(ledgerService).post(argThat(r -> "PURCHASE_RECEIPT".equals(r.getIoType())
                 && "PURCHASE_RECEIPT".equals(r.getSourceType()) && Long.valueOf(80L).equals(r.getSourceId())
@@ -63,11 +63,12 @@ class PurchaseReceiptStockRecorderTest {
                 .thenReturn(Arrays.asList(active(300L, 7L), active(301L, 7L)));
 
         boolean reposted = recorder.repostDetail(TENANT, USER, 80L, "MI-20261204-0001", DAY.plusDays(1), 90L, 5L, 31L,
-                new BigDecimal("8"));
+                "B-02", new BigDecimal("8"));
 
         assertThat(reposted).isTrue();
         InOrder order = inOrder(ledgerService);
         order.verify(ledgerService).post(argThat(r -> Long.valueOf(7L).equals(r.getLotId()) && Long.valueOf(31L).equals(r.getWarehouseId())
+                && "B-02".equals(r.getLocationCode())
                 && new BigDecimal("8").equals(r.getQty()) && DAY.plusDays(1).equals(r.getPostingDt())));
         order.verify(ledgerService).reverse(TENANT, 300L, USER);
         order.verify(ledgerService).reverse(TENANT, 301L, USER);
@@ -77,7 +78,7 @@ class PurchaseReceiptStockRecorderTest {
     void legacyRowsWithoutLedgerAreLeftAlone() throws Exception {
         when(ledgerService.listActiveBySource(TENANT, "PURCHASE_RECEIPT", 90L)).thenReturn(Collections.<StockLedgerVO>emptyList());
 
-        assertThat(recorder.repostDetail(TENANT, USER, 80L, "MI-1", DAY, 90L, 5L, 30L, BigDecimal.ONE)).isFalse();
+        assertThat(recorder.repostDetail(TENANT, USER, 80L, "MI-1", DAY, 90L, 5L, 30L, "", BigDecimal.ONE)).isFalse();
         assertThat(recorder.reverseDetail(TENANT, USER, 90L)).isZero();
         verify(ledgerService, never()).post(any());
         verify(ledgerService, never()).reverse(any(), any(), any());

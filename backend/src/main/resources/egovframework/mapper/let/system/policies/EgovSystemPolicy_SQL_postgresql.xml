@@ -131,6 +131,17 @@
         )
     </select>
 
+    <!-- WMS 해제 제한: Location이 지정된 현재고가 있는지(사양서 20261204_003 5.2) -->
+    <select id="existsLocationStock" parameterType="long" resultType="boolean" flushCache="true" useCache="false">
+        SELECT EXISTS (
+            SELECT 1
+            FROM tb_stock_onhand o
+            WHERE o.tenant_id = #{tenantId}
+              AND o.location_code &lt;&gt; ''
+              AND o.stock_qty &lt;&gt; 0
+        )
+    </select>
+
     <select id="insertPolicy" parameterType="map" resultType="long" flushCache="true">
         INSERT INTO tb_system_policy (
             tenant_id, policy_code, policy_nm, category_nm, policy_dc, value_type,

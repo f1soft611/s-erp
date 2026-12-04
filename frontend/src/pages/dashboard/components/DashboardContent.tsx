@@ -35,6 +35,7 @@ import {
   CustomerManagementPage,
   CompanyInfoPage,
   WarehouseManagementPage,
+  LocationManagementPage,
   MaterialManagementPage,
   ItemPartnerPriceManagementPage,
   WorkStandardCreatePage,
@@ -563,6 +564,19 @@ function DashboardContentView({
   if (selectedModule.id === 'co' && currentPageKey === 'warehouse') {
     return (
       <WarehouseManagementPage
+        selectedModule={selectedModule}
+        currentMenuName={currentMenuName}
+        content={content}
+        breadcrumbItems={breadcrumbItems}
+        selectedMenuPermissions={selectedMenuPermissions}
+        isTenantAdmin={isTenantAdmin}
+      />
+    );
+  }
+
+  if (selectedModule.id === 'co' && currentPageKey === 'location') {
+    return (
+      <LocationManagementPage
         selectedModule={selectedModule}
         currentMenuName={currentMenuName}
         content={content}

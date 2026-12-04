@@ -54,6 +54,7 @@ export const CommonCodeManagementPage = lazyPage(() => import('../../co/master/c
 export const CustomerManagementPage = lazyPage(() => import('../../co/master/customers/CustomerManagementPage'), 'CustomerManagementPage');
 export const CompanyInfoPage = lazyPage(() => import('../../co/master/company/CompanyInfoPage'), 'CompanyInfoPage');
 export const WarehouseManagementPage = lazyPage(() => import('../../co/master/warehouse/WarehouseManagementPage'), 'WarehouseManagementPage');
+export const LocationManagementPage = lazyPage(() => import('../../co/master/location/LocationManagementPage'), 'LocationManagementPage');
 export const MaterialManagementPage = lazyPage(() => import('../../co/master/materials/MaterialManagementPage'), 'MaterialManagementPage');
 export const ItemPartnerPriceManagementPage = lazyPage(() => import('../../co/master/item-partner-prices/ItemPartnerPriceManagementPage'), 'ItemPartnerPriceManagementPage');
 export const WorkStandardCreatePage = lazyPage(() => import('../../co/work-standard/create/WorkStandardCreatePage'), 'WorkStandardCreatePage');

@@ -32,6 +32,7 @@ public enum ChangeDoc {
     EMPLOYEE("HR", "사원", "/hr/info/employee-manage"),
     CUSTOMER("COMMON", "거래처", "/co/master/customers"),
     WAREHOUSE("COMMON", "창고", "/co/master/warehouse"),
+    WAREHOUSE_LOCATION("COMMON", "Location", "/co/master/location"),
     DEPARTMENT("HR", "부서", "/hr/info/department-manage");
 
     private final String moduleCd;

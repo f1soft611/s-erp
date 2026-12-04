@@ -22,7 +22,7 @@
             purchase_receipt_id, tenant_id, line_no, purchase_arrival_detail_id, arrival_no,
             quality_inspection_detail_id, inspection_no,
             purchase_order_detail_id, material_id, receipt_qty, unit_price, supply_amt, vat_amt, total_amt,
-            warehouse_id, manufacture_dt, expire_dt, lot_no, remark, created_by
+            warehouse_id, location_code, manufacture_dt, expire_dt, lot_no, remark, created_by
         ) VALUES (
             #{purchaseReceiptId, jdbcType=BIGINT}, #{tenantId, jdbcType=BIGINT}, #{lineNo},
             #{purchaseArrivalDetailId, jdbcType=BIGINT}, #{arrivalNo},
@@ -30,7 +30,8 @@
             #{purchaseOrderDetailId, jdbcType=BIGINT}, #{materialId, jdbcType=BIGINT},
             #{receiptQty, jdbcType=NUMERIC}, #{unitPrice, jdbcType=NUMERIC},
             #{supplyAmt, jdbcType=NUMERIC}, #{vatAmt, jdbcType=NUMERIC}, #{totalAmt, jdbcType=NUMERIC},
-            #{warehouseId, jdbcType=BIGINT}, CAST(#{manufactureDt, jdbcType=VARCHAR} AS date),
+            #{warehouseId, jdbcType=BIGINT}, COALESCE(#{locationCode, jdbcType=VARCHAR}, ''),
+            CAST(#{manufactureDt, jdbcType=VARCHAR} AS date),
             CAST(#{expireDt, jdbcType=VARCHAR} AS date), #{lotNo, jdbcType=VARCHAR},
             #{remark}, #{createdBy}
         )
@@ -79,6 +80,7 @@
             vat_amt = #{vatAmt, jdbcType=NUMERIC},
             total_amt = #{totalAmt, jdbcType=NUMERIC},
             warehouse_id = #{warehouseId, jdbcType=BIGINT},
+            location_code = COALESCE(#{locationCode, jdbcType=VARCHAR}, ''),
             manufacture_dt = CAST(#{manufactureDt, jdbcType=VARCHAR} AS date),
             expire_dt = CAST(#{expireDt, jdbcType=VARCHAR} AS date),
             remark = #{remark},
@@ -196,6 +198,8 @@
                rd.total_amt AS totalAmt,
                rd.warehouse_id AS warehouseId,
                w.warehouse_name AS warehouseName,
+               rd.location_code AS locationCode,
+               COALESCE(wl.location_name, '미지정') AS locationName,
                rd.manufacture_dt AS manufactureDt,
                rd.expire_dt AS expireDt,
                rd.lot_no AS lotNo,
@@ -219,6 +223,10 @@
          AND m.tenant_id = rd.tenant_id
         LEFT JOIN tb_warehouse w
           ON w.warehouse_id = rd.warehouse_id
+        LEFT JOIN tb_warehouse_location wl
+          ON wl.tenant_id = rd.tenant_id
+         AND wl.warehouse_id = rd.warehouse_id
+         AND wl.location_code = rd.location_code
         WHERE rd.purchase_receipt_id = #{purchaseReceiptId, jdbcType=BIGINT}
           AND rd.tenant_id = #{tenantId, jdbcType=BIGINT}
         ORDER BY rd.line_no
@@ -265,6 +273,10 @@
          AND m.tenant_id = idt.tenant_id
         LEFT JOIN tb_warehouse w
           ON w.warehouse_id = ad.warehouse_id
+        LEFT JOIN tb_warehouse_location wl
+          ON wl.tenant_id = ad.tenant_id
+         AND wl.warehouse_id = ad.warehouse_id
+         AND wl.location_code = ad.location_code
         LEFT JOIN <include refid="receivedQtySubquery"/> rcv
           ON rcv.quality_inspection_detail_id = idt.quality_inspection_detail_id
         WHERE idt.tenant_id = #{tenantId, jdbcType=BIGINT}
@@ -301,6 +313,8 @@
                ad.unit_price AS unitPrice,
                ad.warehouse_id AS warehouseId,
                w.warehouse_name AS warehouseName,
+               ad.location_code AS locationCode,
+               COALESCE(wl.location_name, '미지정') AS locationName,
                ad.manufacture_dt AS manufactureDt,
                ad.expire_dt AS expireDt
         <include refid="candidateFrom"/>

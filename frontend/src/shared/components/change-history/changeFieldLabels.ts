@@ -21,6 +21,7 @@ import { ITEM_SALES_PRICE_LABELS } from './labels/itemSalesPrice';
 import { EMPLOYEE_LABELS } from './labels/employee';
 import { CUSTOMER_LABELS } from './labels/customer';
 import { WAREHOUSE_LABELS } from './labels/warehouse';
+import { WAREHOUSE_LOCATION_LABELS } from './labels/warehouseLocation';
 import { DEPARTMENT_LABELS } from './labels/department';
 import { SALES_QUOTATION_LABELS } from './labels/salesQuotation';
 import { SALES_DELIVERY_PLAN_LABELS } from './labels/salesDeliveryPlan';
@@ -94,6 +95,7 @@ const FIELD_LABELS: Record<string, Record<string, FieldEntry>> = {
   EMPLOYEE: EMPLOYEE_LABELS,
   CUSTOMER: CUSTOMER_LABELS,
   WAREHOUSE: WAREHOUSE_LABELS,
+  WAREHOUSE_LOCATION: WAREHOUSE_LOCATION_LABELS,
   DEPARTMENT: DEPARTMENT_LABELS,
 };
 

@@ -2,6 +2,12 @@ import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
 import { calculateOrderAmounts, isTaxable, type PurchaseAmountRules } from '../../../order/create/data/purchaseOrderAmounts';
 import type { PurchaseOrderSelectOption, PurchaseOrderTaxType } from '../../../order/create/types/purchaseOrder.types';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+import type { LocationDefault } from '../../../../../shared/components/location-picker';
+import {
+  createLocationGridColumn,
+  insertLocationColumn,
+  warehouseChangePatch,
+} from '../../../../../shared/components/location-picker/locationGridColumn';
 
 const DECIMAL_COLUMNS = getDecimalColumnContract('materials.arrival');
 
@@ -22,6 +28,10 @@ export type PurchaseArrivalRow = {
   arrivalQty: number | null;
   unitPrice: number | null;
   warehouseId: string;
+  /** 보관위치(Location) 코드. 미지정이면 빈 문자열. WMS를 쓰지 않으면 항상 빈 문자열로 저장된다. */
+  locationCode: string;
+  /** 보관위치 이름(표시용). 미지정이면 "미지정". */
+  locationName: string;
   manufactureDt: string;
   expireDt: string;
   lotNo: string;
@@ -60,7 +70,20 @@ type ColumnOptions = {
   warehouseOptions: PurchaseOrderSelectOption[];
   /** 정책 금액 규칙. 정책을 읽기 전에는 없다. */
   amountRules?: PurchaseAmountRules;
+  /** WMS(Location) 사용 여부. true일 때만 Location 칸을 창고 칸 뒤에 보여 준다. */
+  wmsEnabled?: boolean;
+  /** 품목+창고별 기본 위치. 창고를 바꾸면 새 창고의 기본 위치로 다시 채우고, 기본과 다른 값은 굵게 표시한다. */
+  locationDefaults?: LocationDefault[];
+  /** 저장된 가입고 조회(읽기 전용)면 위치 이름만 보여 준다. 입고·검사가 생긴 행도 이름만 보여 준다. */
+  locationNameOnly?: boolean;
+  /** 편집할 수 있는 행의 Location 칸에서 위치 선택 도움창을 연다(셀 더블클릭·Enter 후 코드 선택 버튼). */
+  onOpenLocationPicker?: (row: PurchaseArrivalRow, applyPatch: (patch: Partial<PurchaseArrivalRow>) => void) => void;
 };
+
+/** 입고·수입검사가 생겨 가입고에서 바꿀 수 없는 행. */
+export function isLockedArrivalRow(row: Pick<PurchaseArrivalRow, 'receiptNo' | 'inspectionNo'>): boolean {
+  return Boolean(row.receiptNo || row.inspectionNo);
+}
 
 export function createPurchaseArrivalColumns({
   editable,
@@ -68,15 +91,19 @@ export function createPurchaseArrivalColumns({
   vatIncluded,
   warehouseOptions,
   amountRules,
+  wmsEnabled = false,
+  locationDefaults = [],
+  locationNameOnly = false,
+  onOpenLocationPicker,
 }: ColumnOptions): F1GridColumn<PurchaseArrivalRow>[] {
   const readOnly = { editable: false } as const;
   // 입고가 생긴 행은 가입고에서 수정할 수 없다(행 단위 잠금).
-  const rowEditable = (row: PurchaseArrivalRow) => editable && !row.receiptNo && !row.inspectionNo;
+  const rowEditable = (row: PurchaseArrivalRow) => editable && !isLockedArrivalRow(row);
   const patch = (row: PurchaseArrivalRow, changes: Partial<PurchaseArrivalRow>): Partial<PurchaseArrivalRow> => {
     const merged = { ...row, ...changes };
     return { ...changes, ...calculateOrderAmounts(merged.arrivalQty, merged.unitPrice, taxType, vatIncluded, null, amountRules) };
   };
-  return [
+  const columns: F1GridColumn<PurchaseArrivalRow>[] = [
     { field: 'orderNo', headerName: '발주번호', type: 'text', width: 150, align: 'center', pinned: 'left', ...readOnly },
     { field: 'materialCode', headerName: '품목코드', type: 'text', width: 110, ...readOnly },
     { field: 'materialName', headerName: '품목명', type: 'text', width: 170, ...readOnly },
@@ -138,7 +165,8 @@ export function createPurchaseArrivalColumns({
       editable: rowEditable,
       required: true,
       validate: (value) => (value ? true : '입고창고를 선택해 주세요.'),
-      onValueChange: (_row, value) => ({ warehouseId: String(value ?? '') }),
+      // 창고를 바꾸면 새 창고 기준 기본 위치로 다시 채운다(없으면 미지정).
+      onValueChange: (row, value) => warehouseChangePatch(row, value, wmsEnabled, locationDefaults),
     },
     { field: 'manufactureDt', headerName: '제조일', type: 'date', width: 120, editable: rowEditable },
     {
@@ -163,4 +191,12 @@ export function createPurchaseArrivalColumns({
       validate: (value) => (String(value ?? '').trim().length <= 500 ? true : '비고는 500자 이내로 입력해 주세요.'),
     },
   ];
+  // Location 칸은 입고창고 칸 바로 뒤에 둔다. WMS를 쓰지 않으면 보여 주지 않는다.
+  return insertLocationColumn(columns, wmsEnabled, () => createLocationGridColumn<PurchaseArrivalRow>({
+    editable: rowEditable,
+    defaults: locationDefaults,
+    // 조회 화면과 입고·검사가 생긴 행은 저장된 위치 이름만 보여 주고 도움창을 열지 않는다.
+    nameOnly: (row) => locationNameOnly || isLockedArrivalRow(row),
+    onOpenLocationPicker,
+  }));
 }

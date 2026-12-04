@@ -37,6 +37,9 @@ public interface SystemPolicyService {
     /** 내 정보 사진 변경 정책(SELF 본인 허용 / ADMIN_ONLY 관리자만). 정책이 없거나 값이 올바르지 않으면 SELF. */
     String getProfilePhotoEditMode(Long tenantId) throws Exception;
 
+    /** WMS(창고 Location) 사용 여부. 정책 WAREHOUSE_MANAGE_LOCATION 값이 true일 때만 true. 행이 없거나 다른 값이면 false. */
+    boolean isWarehouseLocationEnabled(Long tenantId) throws Exception;
+
     SystemPolicyVO createPolicy(Long tenantId, Long actorId, SystemPolicySaveRequestVO request) throws Exception;
 
     /** 플랫폼 관리자 기준 수정(정의 변경 포함). */

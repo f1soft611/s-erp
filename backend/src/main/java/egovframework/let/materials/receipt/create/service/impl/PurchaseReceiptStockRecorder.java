@@ -28,8 +28,6 @@ public class PurchaseReceiptStockRecorder {
 
     static final String SOURCE_TYPE = "PURCHASE_RECEIPT";
     static final String IO_TYPE = "PURCHASE_RECEIPT";
-    /** 입고 화면에 Location 입력이 아직 없다. WMS Location 입력은 다음 작업. */
-    static final String NO_LOCATION = "";
 
     private final MaterialLotService materialLotService;
     private final StockLedgerService stockLedgerService;
@@ -47,9 +45,10 @@ public class PurchaseReceiptStockRecorder {
 
     /** 새 입고 행을 재고에 더한다. */
     public void recordReceipt(Long tenantId, String userId, Long receiptId, String receiptNo, LocalDate receiptDt,
-            Long receiptDetailId, Long materialId, Long warehouseId, BigDecimal qty, Long lotId) throws Exception {
+            Long receiptDetailId, Long materialId, Long warehouseId, String locationCode, BigDecimal qty, Long lotId)
+            throws Exception {
         stockLedgerService.post(request(tenantId, userId, receiptId, receiptNo, receiptDt, receiptDetailId, materialId,
-                warehouseId, qty, lotId));
+                warehouseId, locationCode, qty, lotId));
     }
 
     /**
@@ -58,14 +57,15 @@ public class PurchaseReceiptStockRecorder {
      * @return 다시 기록했으면 true
      */
     public boolean repostDetail(Long tenantId, String userId, Long receiptId, String receiptNo, LocalDate receiptDt,
-            Long receiptDetailId, Long materialId, Long warehouseId, BigDecimal qty) throws Exception {
+            Long receiptDetailId, Long materialId, Long warehouseId, String locationCode, BigDecimal qty)
+            throws Exception {
         List<StockLedgerVO> active = stockLedgerService.listActiveBySource(tenantId, SOURCE_TYPE, receiptDetailId);
         if (active.isEmpty()) {
             return false;
         }
         Long lotId = active.get(0).getLotId();
         stockLedgerService.post(request(tenantId, userId, receiptId, receiptNo, receiptDt, receiptDetailId, materialId,
-                warehouseId, qty, lotId));
+                warehouseId, locationCode, qty, lotId));
         for (StockLedgerVO row : active) {
             stockLedgerService.reverse(tenantId, row.getStockLedgerId(), userId);
         }
@@ -85,14 +85,16 @@ public class PurchaseReceiptStockRecorder {
     }
 
     private static StockPostRequestVO request(Long tenantId, String userId, Long receiptId, String receiptNo,
-            LocalDate receiptDt, Long receiptDetailId, Long materialId, Long warehouseId, BigDecimal qty, Long lotId) {
+            LocalDate receiptDt, Long receiptDetailId, Long materialId, Long warehouseId, String locationCode,
+            BigDecimal qty, Long lotId) {
         StockPostRequestVO request = new StockPostRequestVO();
         request.setTenantId(tenantId);
         request.setPostingDt(receiptDt);
         request.setIoType(IO_TYPE);
         request.setQty(qty);
         request.setWarehouseId(warehouseId);
-        request.setLocationCode(NO_LOCATION);
+        // 미지정은 빈 문자열(창고별 미지정 Location 시스템 행). 사양서 20261204_003 6.2
+        request.setLocationCode(locationCode == null ? "" : locationCode);
         request.setMaterialId(materialId);
         request.setLotId(lotId);
         request.setSourceType(SOURCE_TYPE);

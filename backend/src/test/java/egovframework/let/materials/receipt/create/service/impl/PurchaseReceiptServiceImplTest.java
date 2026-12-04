@@ -75,7 +75,7 @@ class PurchaseReceiptServiceImplTest {
         issuedLot.setLotNo("X000001");
         when(stockRecorder.issueLot(any(), any(), any(), any(), any())).thenReturn(issuedLot);
         service = new PurchaseReceiptServiceImpl(receiptDAO, arrivalDAO, orderDAO, confirmDAO, requestDAO, idSequenceService, DecimalPolicyTestSupport.policyService(),
-                mock(SystemChangeHistoryService.class), stockRecorder);
+                mock(SystemChangeHistoryService.class), stockRecorder, new egovframework.let.co.master.location.service.impl.LocationServiceImpl(org.mockito.Mockito.mock(egovframework.let.co.master.location.domain.repository.LocationDAO.class), DecimalPolicyTestSupport.policyService(), org.mockito.Mockito.mock(SystemChangeHistoryService.class)));
         when(confirmDAO.existsWarehouse(anyMap())).thenReturn(true);
         when(orderDAO.existsTaxType(anyMap())).thenReturn(true);
         when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);
@@ -140,7 +140,8 @@ class PurchaseReceiptServiceImplTest {
         verify(stockRecorder, times(2)).recordReceipt(org.mockito.ArgumentMatchers.eq(TENANT),
                 org.mockito.ArgumentMatchers.eq(USER), org.mockito.ArgumentMatchers.eq(RECEIPT_ID),
                 org.mockito.ArgumentMatchers.eq("MI-20261116-0001"), org.mockito.ArgumentMatchers.eq(LocalDate.of(2026, 11, 16)),
-                any(), any(), org.mockito.ArgumentMatchers.eq(30L), any(), org.mockito.ArgumentMatchers.eq(77L));
+                any(), any(), org.mockito.ArgumentMatchers.eq(30L), org.mockito.ArgumentMatchers.eq(""), any(),
+                org.mockito.ArgumentMatchers.eq(77L));
     }
 
     @Test

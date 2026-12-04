@@ -1,8 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiGet, apiPost, apiPut } from '../src/shared/services/apiClient';
 import { PurchaseReceiptCreatePage } from '../src/pages/materials/receipt/create/PurchaseReceiptCreatePage';
+import {
+  createPurchaseReceiptColumns,
+  differsFromDefaultLocation,
+  type PurchaseReceiptRow,
+} from '../src/pages/materials/receipt/create/data/purchaseReceiptColumns';
 import {
   buildReceiptPayload,
   candidateToRow,
@@ -196,7 +201,7 @@ describe('material receipt rows and payload', () => {
       .toEqual({
         receiptDt: '2026-11-17', taxType: 'TAXABLE', vatIncludedAt: 'N', remark: '비고',
         details: [{
-          purchaseReceiptDetailId: 71, receiptQty: 5, unitPrice: 1000, warehouseId: 1, vatAmt: 500,
+          purchaseReceiptDetailId: 71, receiptQty: 5, unitPrice: 1000, warehouseId: 1, locationCode: '', vatAmt: 500,
           manufactureDt: '2026-11-01', expireDt: null, remark: '메모',
         }],
       });
@@ -267,7 +272,7 @@ describe('material receipt from inspection pass quantities', () => {
       .toEqual({
         receiptDt: '2026-11-17', taxType: 'TAXABLE', vatIncludedAt: 'N', remark: null,
         details: [{
-          qualityInspectionDetailId: 31, receiptQty: 6, unitPrice: 1000, warehouseId: 1, vatAmt: 600,
+          qualityInspectionDetailId: 31, receiptQty: 6, unitPrice: 1000, warehouseId: 1, locationCode: '', vatAmt: 600,
           manufactureDt: null, expireDt: null, remark: '메모',
         }],
       });
@@ -599,5 +604,243 @@ describe('입고등록 server date default', () => {
     renderPage({ mode: 'create' });
     expect(await screen.findByText(/서버 기준일을 불러오지 못했습니다\. 연결 실패/)).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /^입고일/ })).toHaveValue('');
+  });
+});
+
+// 보관위치(Location) 연동: docs/spec/20261204/20261204_003_창고Location_품목기본위치_상세사양서.md 6.1·8.2
+describe('입고 Location(보관위치)', () => {
+  const DEFAULTS = [{ warehouseId: 1, materialId: 231, locationCode: 'A-01', locationName: 'A구역 1열' }];
+  const PICKER_ROWS = [
+    { locationCode: 'A-01', locationName: 'A구역 1열', assignedAt: 'Y', defaultAt: 'Y' },
+    { locationCode: 'B-02', locationName: 'B구역 2열', assignedAt: 'N', defaultAt: 'N' },
+  ];
+  const DEFAULTS_PATH = '/api/v1/co/master/locations/defaults';
+  const PICKER_PATH = '/api/v1/co/master/locations/picker';
+  const WAREHOUSE_OPTIONS = [{ value: '1', label: '자재창고' }, { value: '2', label: '제품창고' }];
+
+  function columnsOf(options: Partial<Parameters<typeof createPurchaseReceiptColumns>[0]> = {}) {
+    return createPurchaseReceiptColumns({
+      editable: true, taxType: 'TAXABLE', vatIncluded: false, warehouseOptions: WAREHOUSE_OPTIONS, ...options,
+    });
+  }
+
+  const row = (overrides: Partial<PurchaseReceiptRow> = {}): PurchaseReceiptRow => ({
+    ...candidateToRow(candidate(31), 'TAXABLE', false, undefined, DEFAULTS), ...overrides,
+  });
+
+  describe('rows, payload and columns', () => {
+    it('starts a candidate row with the location saved on the arrival row, even when it differs from the default', () => {
+      expect(candidateToRow(candidate(31, { locationCode: 'B-02', locationName: 'B구역 2열' }), 'TAXABLE', false, undefined, DEFAULTS))
+        .toMatchObject({ warehouseId: '1', locationCode: 'B-02', locationName: 'B구역 2열' });
+      // 가입고에서 미지정으로 둔 행은 기본 위치가 있어도 미지정으로 시작한다.
+      expect(candidateToRow(candidate(31, { locationCode: '', locationName: '미지정' }), 'TAXABLE', false, undefined, DEFAULTS))
+        .toMatchObject({ locationCode: '', locationName: '미지정' });
+    });
+
+    it('falls back to the default of the row warehouse and material when the candidate has no location, otherwise 미지정', () => {
+      expect(candidateToRow(candidate(31), 'TAXABLE', false, undefined, DEFAULTS))
+        .toMatchObject({ materialId: 231, warehouseId: '1', locationCode: 'A-01', locationName: 'A구역 1열' });
+      expect(candidateToRow(candidate(32), 'TAXABLE', false, undefined, DEFAULTS))
+        .toMatchObject({ materialId: 232, locationCode: '', locationName: '미지정' });
+      expect(candidateToRow(candidate(31, { warehouseId: 2 }), 'TAXABLE', false, undefined, DEFAULTS))
+        .toMatchObject({ locationCode: '', locationName: '미지정' });
+      expect(candidateToRow(candidate(31), 'TAXABLE', false).locationCode).toBe('');
+    });
+
+    it('maps the saved location of a detail and shows 미지정 for an empty code', () => {
+      expect(detailToRow(detail(71, { locationCode: 'A-01', locationName: 'A구역 1열' })))
+        .toMatchObject({ materialId: 171, locationCode: 'A-01', locationName: 'A구역 1열' });
+      expect(detailToRow(detail(71, { locationCode: '', locationName: '미지정' })))
+        .toMatchObject({ locationCode: '', locationName: '미지정' });
+      expect(detailToRow(detail(71))).toMatchObject({ locationCode: '', locationName: '미지정' });
+    });
+
+    it('sends the row location, or always an empty code when WMS is not used', () => {
+      const input = { receiptDt: '2026-11-17', taxType: 'TAXABLE' as const, vatIncluded: false, remark: '' };
+      const located = row({ locationCode: 'B-02', locationName: 'B구역 2열' });
+      expect(buildReceiptPayload({ ...input, wmsEnabled: true }, [located]).details[0].locationCode).toBe('B-02');
+      expect(buildReceiptPayload({ ...input, wmsEnabled: false }, [located]).details[0].locationCode).toBe('');
+      // 사용 여부를 아직 모르면 저장된 값을 지우지 않도록 행 값을 그대로 보낸다(서버가 WMS 미사용이면 무시한다).
+      expect(buildReceiptPayload(input, [located]).details[0].locationCode).toBe('B-02');
+    });
+
+    it('hides the Location column without WMS and puts it right after the warehouse column with WMS', () => {
+      expect(columnsOf().some((column) => column.field === 'locationCode')).toBe(false);
+      const fields = columnsOf({ wmsEnabled: true, locationDefaults: DEFAULTS }).map((column) => column.field);
+      expect(fields.indexOf('locationCode')).toBe(fields.indexOf('warehouseId') + 1);
+    });
+
+    it('shows "코드 이름" or 미지정, the name only in view mode, and marks a value changed from the default', () => {
+      const location = columnsOf({ wmsEnabled: true, locationDefaults: DEFAULTS }).find((column) => column.field === 'locationCode')!;
+      expect(location).toMatchObject({ headerName: 'Location', type: 'code' });
+      expect(location.getValue?.(row())).toBe('A-01 A구역 1열');
+      expect(location.getValue?.(row({ locationCode: '', locationName: '미지정' }))).toBe('미지정');
+      const viewLocation = columnsOf({ wmsEnabled: true, locationNameOnly: true }).find((column) => column.field === 'locationCode')!;
+      expect(viewLocation.getValue?.(row())).toBe('A구역 1열');
+      const style = (target: PurchaseReceiptRow) => location.getCellStyle?.({
+        row: target, rowId: target.rowId, column: location, field: 'locationCode', value: target.locationCode, rowIndex: 0,
+      });
+      expect(style(row())).toBeUndefined();
+      expect(style(row({ locationCode: 'B-02', locationName: 'B구역 2열' }))).toEqual({ fontWeight: 700 });
+      expect(differsFromDefaultLocation(row({ locationCode: '' }), DEFAULTS)).toBe(true);
+    });
+
+    it('fills the default again when the row warehouse changes and keeps the value for the same warehouse', () => {
+      const warehouse = columnsOf({ wmsEnabled: true, locationDefaults: DEFAULTS }).find((column) => column.field === 'warehouseId')!;
+      const moved = row({ warehouseId: '2', locationCode: '', locationName: '미지정' });
+      expect(warehouse.onValueChange?.(moved, '1')).toEqual({ warehouseId: '1', locationCode: 'A-01', locationName: 'A구역 1열' });
+      expect(warehouse.onValueChange?.(row(), '2')).toEqual({ warehouseId: '2', locationCode: '', locationName: '미지정' });
+      expect(warehouse.onValueChange?.(row({ locationCode: 'B-02' }), '1')).toEqual({ warehouseId: '1' });
+      // WMS를 쓰지 않으면 창고만 바꾼다.
+      expect(columnsOf().find((column) => column.field === 'warehouseId')!.onValueChange?.(row(), '2')).toEqual({ warehouseId: '2' });
+    });
+
+    it('opens the location picker only on an editable row and refuses typed values', () => {
+      const onOpen = vi.fn();
+      const editableColumn = columnsOf({ wmsEnabled: true, onOpenLocationPicker: onOpen }).find((column) => column.field === 'locationCode')!;
+      const apply = vi.fn();
+      expect(editableColumn.onOpenCodePicker?.(row(), apply)).toBeUndefined();
+      expect(onOpen).toHaveBeenCalledWith(row(), apply);
+      expect(() => editableColumn.onValueChange?.(row(), 'B-02')).toThrow('Location은 위치 선택 도움창에서 선택해 주세요.');
+      onOpen.mockClear();
+      const readOnlyColumn = columnsOf({ editable: false, wmsEnabled: true, onOpenLocationPicker: onOpen }).find((column) => column.field === 'locationCode')!;
+      expect(readOnlyColumn.editable).toBe(false);
+      readOnlyColumn.onOpenCodePicker?.(row(), apply);
+      expect(onOpen).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('입고등록 화면', () => {
+    let current: PurchaseReceiptItem;
+
+    // F1Grid 는 화면보다 넓으면 보이는 열만 그린다. jsdom 폭을 넓혀 오른쪽 Location 칸까지 그리게 한다.
+    const originalClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    beforeAll(() => {
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 4000 });
+    });
+    afterAll(() => {
+      if (originalClientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', originalClientWidth);
+    });
+
+    function mockApi(wmsEnabled: boolean) {
+      apiGetMock.mockImplementation(async (path: string) => {
+        if (path.startsWith(CANDIDATE_PATH)) return { resultList: [candidate(31), candidate(32)], total: 2 };
+        if (path.startsWith(DEFAULTS_PATH)) return { wmsEnabled, defaults: wmsEnabled ? DEFAULTS : [] };
+        if (path.startsWith(PICKER_PATH)) return { resultList: PICKER_ROWS };
+        if (path === '/api/v1/materials/purchase-receipts/900') return { item: current };
+        return { resultList: [] };
+      });
+    }
+
+    beforeEach(() => {
+      vi.clearAllMocks();
+      current = receiptItem('Y', [detail(71, { locationCode: 'A-01', locationName: 'A구역 1열' })]);
+      apiPostMock.mockResolvedValue({ item: receiptItem() });
+    });
+
+    const detailGrid = () => within(screen.getByRole('grid', { name: '입고 상세 목록' }));
+    // 행을 담거나 저장하면 그리드를 새로 만들므로 기다리는 동안 매번 그리드를 다시 찾는다.
+    const detailCell = (name: string) => waitFor(() => detailGrid().getByRole('gridcell', { name }), { timeout: 4000 });
+    const defaultsCalls = () => apiGetMock.mock.calls.map(([path]) => path).filter((path) => path.startsWith(DEFAULTS_PATH));
+
+    async function loadCandidate31() {
+      renderPage({ mode: 'create' });
+      fireEvent.click(await screen.findByRole('button', { name: '수입검사 불러오기' }));
+      const dialog = await screen.findByRole('dialog', { name: '수입검사 합격분 선택' });
+      const grid = within(dialog).getByRole('grid', { name: '입고 대상 수입검사 합격분 목록' });
+      await within(grid).findByText('품목 31');
+      fireEvent.click(within(grid).getByLabelText('31 행 선택'));
+      fireEvent.click(within(dialog).getByRole('button', { name: '선택 불러오기 (1)' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: '수입검사 합격분 선택' })).not.toBeInTheDocument());
+    }
+
+    async function openLocationPicker(cellName: string) {
+      fireEvent.doubleClick(await detailCell(cellName));
+      fireEvent.click(await screen.findByRole('button', { name: '코드 선택' }));
+      const dialog = await screen.findByRole('dialog', { name: '위치 선택' });
+      await within(dialog).findByRole('gridcell', { name: 'B구역 2열' }, { timeout: 4000 });
+      return dialog;
+    }
+
+    it('asks for the WMS flag on open and the candidate defaults on loading, then fills the default location', async () => {
+      mockApi(true);
+      await loadCandidate31();
+      expect(defaultsCalls()[0]).toBe(DEFAULTS_PATH);
+      expect(defaultsCalls().at(-1)).toBe(`${DEFAULTS_PATH}?materialIds=231`);
+      expect(await detailCell('A-01 A구역 1열')).toBeInTheDocument();
+      expect(detailGrid().getByRole('columnheader', { name: 'Location' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(apiPostMock).toHaveBeenCalledTimes(1));
+      expect(apiPostMock.mock.calls[0][1]).toMatchObject({ details: [{ qualityInspectionDetailId: 31, locationCode: 'A-01' }] });
+    });
+
+    it('keeps the location of the arrival row for the loaded candidate instead of the default', async () => {
+      mockApi(true);
+      const withArrivalLocation = { resultList: [candidate(31, { locationCode: 'B-02', locationName: 'B구역 2열' })], total: 1 };
+      const base = apiGetMock.getMockImplementation()!;
+      apiGetMock.mockImplementation(async (path: string) => (path.startsWith(CANDIDATE_PATH) ? withArrivalLocation : base(path)));
+      await loadCandidate31();
+      // 기본 위치(A-01)와 다르므로 굵게 표시된다.
+      expect(await detailCell('B-02 B구역 2열')).toHaveStyle({ fontWeight: '700' });
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(apiPostMock).toHaveBeenCalledTimes(1));
+      expect(apiPostMock.mock.calls[0][1]).toMatchObject({ details: [{ qualityInspectionDetailId: 31, locationCode: 'B-02' }] });
+    });
+
+    it('hides the Location column and sends an empty code when WMS is not used', async () => {
+      mockApi(false);
+      await loadCandidate31();
+      await detailCell('품목 31');
+      expect(detailGrid().queryByRole('columnheader', { name: 'Location' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(apiPostMock).toHaveBeenCalledTimes(1));
+      expect(apiPostMock.mock.calls[0][1]).toMatchObject({ details: [{ locationCode: '' }] });
+    });
+
+    it('opens the location picker from the cell with the row warehouse and material and applies the chosen location', async () => {
+      mockApi(true);
+      await loadCandidate31();
+      const dialog = await openLocationPicker('A-01 A구역 1열');
+      const pickerCall = apiGetMock.mock.calls.map(([path]) => path).find((path) => path.startsWith(PICKER_PATH));
+      expect(pickerCall).toBe(`${PICKER_PATH}?warehouseId=1&materialId=231`);
+      expect(within(dialog).getByLabelText('창고')).toHaveValue('자재창고');
+      expect(within(dialog).getByLabelText('품목')).toHaveValue('M-31 품목 31');
+      expect(within(dialog).getByLabelText('현재 위치')).toHaveValue('A-01 A구역 1열');
+      fireEvent.doubleClick(within(dialog).getByRole('gridcell', { name: 'B구역 2열' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: '위치 선택' })).not.toBeInTheDocument());
+      const changed = await detailCell('B-02 B구역 2열');
+      expect(changed).toHaveStyle({ fontWeight: '700' });
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(apiPostMock).toHaveBeenCalledTimes(1));
+      expect(apiPostMock.mock.calls[0][1]).toMatchObject({ details: [{ locationCode: 'B-02' }] });
+    });
+
+    it('sets 미지정 with the [미지정] button and keeps the value when the picker is closed', async () => {
+      mockApi(true);
+      await loadCandidate31();
+      let dialog = await openLocationPicker('A-01 A구역 1열');
+      fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: '위치 선택' })).not.toBeInTheDocument());
+      expect(await detailCell('A-01 A구역 1열')).toBeInTheDocument();
+
+      dialog = await openLocationPicker('A-01 A구역 1열');
+      fireEvent.click(within(dialog).getByRole('button', { name: '미지정' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: '위치 선택' })).not.toBeInTheDocument());
+      expect(await detailCell('미지정')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(apiPostMock).toHaveBeenCalledTimes(1));
+      expect(apiPostMock.mock.calls[0][1]).toMatchObject({ details: [{ locationCode: '' }] });
+    });
+
+    it('shows the saved location name in view mode and does not open the picker', async () => {
+      mockApi(true);
+      renderPage({ mode: 'view', purchaseReceiptId: 900 });
+      await waitFor(() => expect(screen.getByLabelText('입고번호')).toHaveValue('MI-20261117-0001'));
+      await waitFor(() => expect(defaultsCalls().at(-1)).toBe(`${DEFAULTS_PATH}?materialIds=171`));
+      fireEvent.doubleClick(await detailCell('A구역 1열'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(screen.queryByRole('button', { name: '코드 선택' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: '위치 선택' })).not.toBeInTheDocument();
+    });
   });
 });

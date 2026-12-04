@@ -62,7 +62,7 @@ class PurchaseReceiptServiceHistoryTest {
     @BeforeEach
     void setUp() throws Exception {
         service = new PurchaseReceiptServiceImpl(receiptDAO, arrivalDAO, orderDAO, confirmDAO, requestDAO,
-                idSequenceService, DecimalPolicyTestSupport.policyService(), history, stockRecorder);
+                idSequenceService, DecimalPolicyTestSupport.policyService(), history, stockRecorder, new egovframework.let.co.master.location.service.impl.LocationServiceImpl(org.mockito.Mockito.mock(egovframework.let.co.master.location.domain.repository.LocationDAO.class), DecimalPolicyTestSupport.policyService(), org.mockito.Mockito.mock(SystemChangeHistoryService.class)));
         MaterialLotVO issuedLot = new MaterialLotVO();
         issuedLot.setLotId(77L);
         issuedLot.setLotNo("X000001");

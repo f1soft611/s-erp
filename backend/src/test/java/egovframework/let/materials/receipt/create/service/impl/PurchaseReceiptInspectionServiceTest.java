@@ -76,7 +76,7 @@ class PurchaseReceiptInspectionServiceTest {
         when(stockRecorder.issueLot(any(), any(), any(), any(), any())).thenReturn(issuedLot);
         service = new PurchaseReceiptServiceImpl(receiptDAO, arrivalDAO, orderDAO, confirmDAO, requestDAO,
                 idSequenceService, DecimalPolicyTestSupport.policyService(), mock(SystemChangeHistoryService.class),
-                stockRecorder);
+                stockRecorder, new egovframework.let.co.master.location.service.impl.LocationServiceImpl(org.mockito.Mockito.mock(egovframework.let.co.master.location.domain.repository.LocationDAO.class), DecimalPolicyTestSupport.policyService(), org.mockito.Mockito.mock(SystemChangeHistoryService.class)));
         when(confirmDAO.existsWarehouse(anyMap())).thenReturn(true);
         when(orderDAO.existsTaxType(anyMap())).thenReturn(true);
         when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);
@@ -149,9 +149,9 @@ class PurchaseReceiptInspectionServiceTest {
         verify(stockRecorder).issueLot(TENANT, USER, 132L, null, RECEIPT_DT);
         verify(stockRecorder).issueLot(TENANT, USER, 131L, null, RECEIPT_DT);
         verify(stockRecorder).recordReceipt(TENANT, USER, RECEIPT_ID, "MI-20261117-0001", RECEIPT_DT, 901L, 132L, 30L,
-                new BigDecimal("5"), 77L);
+                "", new BigDecimal("5"), 77L);
         verify(stockRecorder).recordReceipt(TENANT, USER, RECEIPT_ID, "MI-20261117-0001", RECEIPT_DT, 901L, 131L, 30L,
-                new BigDecimal("6"), 77L);
+                "", new BigDecimal("6"), 77L);
         assertThat(detail.getAllValues().get(1)).containsEntry("lineNo", 2).containsEntry("qualityInspectionDetailId", 31L);
         // 가입고·발주 행은 건드리지 않는다.
         verify(arrivalDAO, never()).updateArrivalDetail(anyMap());
@@ -309,7 +309,7 @@ class PurchaseReceiptInspectionServiceTest {
 
         verify(stockRecorder).reverseDetail(TENANT, USER, 72L);
         verify(stockRecorder).repostDetail(TENANT, USER, RECEIPT_ID, "MI-20261117-0001", RECEIPT_DT, 71L, 131L, 30L,
-                new BigDecimal("5"));
+                "", new BigDecimal("5"));
     }
 
     @Test
@@ -318,7 +318,7 @@ class PurchaseReceiptInspectionServiceTest {
 
         service.updateReceipt(TENANT, USER, RECEIPT_ID, update(update(71L, "3", "1500")));
 
-        verify(stockRecorder, never()).repostDetail(any(), any(), any(), any(), any(), any(), any(), any(), any());
+        verify(stockRecorder, never()).repostDetail(any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
         verify(stockRecorder, never()).reverseDetail(any(), any(), any());
     }
 
@@ -331,7 +331,7 @@ class PurchaseReceiptInspectionServiceTest {
         service.updateReceipt(TENANT, USER, RECEIPT_ID, request);
 
         verify(stockRecorder).repostDetail(TENANT, USER, RECEIPT_ID, "MI-20261117-0001", RECEIPT_DT.plusDays(1), 71L, 131L,
-                30L, new BigDecimal("3"));
+                30L, "", new BigDecimal("3"));
     }
 
     @Test

@@ -34,7 +34,8 @@ class WarehouseServiceHistoryTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        service = new WarehouseServiceImpl(dao, idGnrService, history);
+        service = new WarehouseServiceImpl(dao, idGnrService, history,
+                org.mockito.Mockito.mock(egovframework.let.co.master.location.service.LocationService.class));
         when(idGnrService.getNextStringId()).thenReturn("008");
         when(dao.selectWarehouseIdByCode(anyMap())).thenReturn(null);
         when(dao.insertWarehouse(anyMap())).thenReturn(10L);

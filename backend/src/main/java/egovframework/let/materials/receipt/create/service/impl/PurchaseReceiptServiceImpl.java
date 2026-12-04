@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import egovframework.let.co.master.location.service.LocationService;
 import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.materials.arrival.create.domain.model.PurchaseArrivalDetailVO;
 import egovframework.let.materials.arrival.create.domain.model.PurchaseArrivalVO;
@@ -73,11 +74,14 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
     private final SystemChangeHistoryService changeHistory;
     /** LOT 발급과 재고 반영(수불 이력·현재고, 반대분개). 사양서 20261204_001 2절 */
     private final PurchaseReceiptStockRecorder stockRecorder;
+    /** 입고 Location 확인·기본 위치 조회. 사양서 20261204_003 6절 */
+    private final LocationService locationService;
 
     public PurchaseReceiptServiceImpl(PurchaseReceiptDAO receiptDAO, PurchaseArrivalDAO arrivalDAO,
             PurchaseOrderDAO orderDAO, PurchaseRequestConfirmDAO confirmDAO, PurchaseRequestDAO requestDAO,
             IdSequenceService idSequenceService, SystemPolicyService systemPolicyService,
-            SystemChangeHistoryService changeHistory, PurchaseReceiptStockRecorder stockRecorder) {
+            SystemChangeHistoryService changeHistory, PurchaseReceiptStockRecorder stockRecorder,
+            LocationService locationService) {
         this.receiptDAO = receiptDAO;
         this.arrivalDAO = arrivalDAO;
         this.orderDAO = orderDAO;
@@ -87,6 +91,7 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
         this.systemPolicyService = systemPolicyService;
         this.changeHistory = changeHistory;
         this.stockRecorder = stockRecorder;
+        this.locationService = locationService;
     }
 
     @Override
@@ -141,6 +146,7 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
         PurchaseRequestRequesterVO receiver = findReceiver(tenantId, userId);
 
         Map<Long, PurchaseReceiptInspectionRowVO> inspectionRows = lockInspectionRows(tenantId, inspectionDetailIds, null);
+        boolean wmsEnabled = locationService.isWmsEnabled(tenantId);
         Long supplierId = null;
         String currencyCode = null;
         DecimalPolicy decimalPolicy = decimalPolicy(tenantId);
@@ -163,6 +169,8 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
                 throw badRequest("통화가 다른 수입검사 품목은 함께 입고할 수 없습니다.");
             }
             PreparedRow row = prepareRow(tenantId, decimalPolicy, taxType, vatIncluded, detail, null);
+            row.locationCode = resolveLocation(tenantId, wmsEnabled, row.warehouseId, source.getMaterialId(),
+                    detail.getLocationCode(), null);
             requireWithinReceivable(source, row.receiptQty);
             prepared.add(row);
             sources.add(source);
@@ -206,6 +214,7 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
             dt.put("vatAmt", row.amounts.getVatAmt());
             dt.put("totalAmt", row.amounts.getTotalAmt());
             dt.put("warehouseId", row.warehouseId);
+            dt.put("locationCode", row.locationCode);
             dt.put("manufactureDt", row.manufactureDt);
             dt.put("expireDt", row.expireDt);
             MaterialLotVO lot = stockRecorder.issueLot(tenantId, userId, source.getMaterialId(), row.manufactureDt,
@@ -218,7 +227,7 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
                 throw new IllegalStateException("입고 상세 저장에 실패했습니다.");
             }
             stockRecorder.recordReceipt(tenantId, userId, purchaseReceiptId, receiptNo, payload.getReceiptDt(), detailId,
-                    source.getMaterialId(), row.warehouseId, row.receiptQty, lot.getLotId());
+                    source.getMaterialId(), row.warehouseId, row.locationCode, row.receiptQty, lot.getLotId());
         }
         PurchaseReceiptVO created = getReceipt(tenantId, purchaseReceiptId);
         changeHistory.recordCreate(ChangeDoc.PURCHASE_RECEIPT, tenantId, userId, purchaseReceiptId,
@@ -271,8 +280,11 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
             throw new IllegalStateException("입고 헤더 저장에 실패했습니다.");
         }
 
+        // 무검사 자동 입고는 가입고 행의 Location을 그대로 쓴다(가입고 저장 때 검증된 값). WMS 미사용이면 미지정이다.
+        boolean wmsEnabled = locationService.isWmsEnabled(tenantId);
         int lineNo = 1;
         for (PurchaseArrivalDetailVO row : rows) {
+            String locationCode = wmsEnabled ? nullToEmpty(row.getLocationCode()) : LocationService.UNASSIGNED;
             Map<String, Object> dt = tenantParams(tenantId);
             dt.put("purchaseReceiptId", purchaseReceiptId);
             dt.put("lineNo", lineNo++);
@@ -286,6 +298,7 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
             dt.put("vatAmt", row.getVatAmt());
             dt.put("totalAmt", row.getTotalAmt());
             dt.put("warehouseId", row.getWarehouseId());
+            dt.put("locationCode", locationCode);
             dt.put("manufactureDt", row.getManufactureDt());
             dt.put("expireDt", row.getExpireDt());
             MaterialLotVO lot = stockRecorder.issueLot(tenantId, userId, row.getMaterialId(), row.getManufactureDt(),
@@ -298,7 +311,7 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
                 throw new IllegalStateException("입고 상세 저장에 실패했습니다.");
             }
             stockRecorder.recordReceipt(tenantId, userId, purchaseReceiptId, receiptNo, arrival.getArrivalDt(), detailId,
-                    row.getMaterialId(), row.getWarehouseId(), row.getArrivalQty(), lot.getLotId());
+                    row.getMaterialId(), row.getWarehouseId(), locationCode, row.getArrivalQty(), lot.getLotId());
         }
         PurchaseReceiptVO created = getReceipt(tenantId, purchaseReceiptId);
         changeHistory.recordCreate(ChangeDoc.PURCHASE_RECEIPT, tenantId, userId, purchaseReceiptId,
@@ -355,6 +368,7 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
                 lockLinkedInspectionRows(tenantId, purchaseReceiptId, existingById.values());
 
         List<PurchaseReceiptDetailVO> keptExisting = new ArrayList<PurchaseReceiptDetailVO>();
+        boolean wmsEnabled = locationService.isWmsEnabled(tenantId);
         DecimalPolicy decimalPolicy = decimalPolicy(tenantId);
         List<PreparedRow> prepared = new ArrayList<PreparedRow>();
         Map<Long, ArrivalSync> syncs = new LinkedHashMap<Long, ArrivalSync>();
@@ -363,6 +377,8 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
             PreparedRow row = null;
             if (detail != null) {
                 row = prepareRow(tenantId, decimalPolicy, taxType, vatIncluded, detail, existing.getWarehouseId());
+                row.locationCode = resolveLocation(tenantId, wmsEnabled, row.warehouseId, existing.getMaterialId(),
+                        detail.getLocationCode(), existing);
                 if (existing.getQualityInspectionDetailId() != null) {
                     PurchaseReceiptInspectionRowVO source = inspectionRows.get(existing.getQualityInspectionDetailId());
                     if (source == null) {
@@ -413,6 +429,7 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
             dt.put("vatAmt", row.amounts.getVatAmt());
             dt.put("totalAmt", row.amounts.getTotalAmt());
             dt.put("warehouseId", row.warehouseId);
+            dt.put("locationCode", row.locationCode);
             dt.put("manufactureDt", row.manufactureDt);
             dt.put("expireDt", row.expireDt);
             dt.put("remark", row.remark);
@@ -422,7 +439,7 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
             }
         }
 
-        // 재고: 뺀 행은 반대분개, 수량·창고·입고일이 바뀐 행은 새로 기록한 뒤 기존 이력을 반대분개한다.
+        // 재고: 뺀 행은 반대분개, 수량·창고·Location·입고일이 바뀐 행은 새로 기록한 뒤 기존 이력을 반대분개한다.
         for (PurchaseReceiptDetailVO existing : existingById.values()) {
             if (!requestedById.containsKey(existing.getPurchaseReceiptDetailId())) {
                 stockRecorder.reverseDetail(tenantId, userId, existing.getPurchaseReceiptDetailId());
@@ -433,11 +450,12 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
             PurchaseReceiptDetailVO existing = keptExisting.get(index);
             boolean changed = existing.getReceiptQty() == null || existing.getReceiptQty().compareTo(row.receiptQty) != 0
                     || !Objects.equals(existing.getWarehouseId(), row.warehouseId)
+                    || !Objects.equals(nullToEmpty(existing.getLocationCode()), row.locationCode)
                     || !Objects.equals(locked.getReceiptDt(), payload.getReceiptDt());
             if (changed) {
                 stockRecorder.repostDetail(tenantId, userId, purchaseReceiptId, locked.getReceiptNo(),
                         payload.getReceiptDt(), existing.getPurchaseReceiptDetailId(), existing.getMaterialId(),
-                        row.warehouseId, row.receiptQty);
+                        row.warehouseId, row.locationCode, row.receiptQty);
             }
         }
 
@@ -620,7 +638,8 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
             PreparedRow changed = sync.updates.get(row.getPurchaseArrivalDetailId());
             if (changed != null) {
                 putArrivalRow(tenantId, userId, arrivalId, row, lineNo, changed.receiptQty, changed.unitPrice,
-                        changed.amounts, changed.warehouseId, changed.manufactureDt, changed.expireDt);
+                        changed.amounts, changed.warehouseId, changed.locationCode, changed.manufactureDt,
+                        changed.expireDt);
                 supply = supply.add(changed.amounts.getSupplyAmt());
                 vat = vat.add(changed.amounts.getVatAmt());
                 total = total.add(changed.amounts.getTotalAmt());
@@ -628,7 +647,7 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
                 PurchaseOrderAmountCalculator.Amounts amounts = PurchaseOrderAmountCalculator.calculate(decimalPolicy(tenantId),
                         row.getArrivalQty(), row.getUnitPrice(), targetTax, targetVat, null);
                 putArrivalRow(tenantId, userId, arrivalId, row, lineNo, row.getArrivalQty(), row.getUnitPrice(),
-                        amounts, row.getWarehouseId(), row.getManufactureDt(), row.getExpireDt());
+                        amounts, row.getWarehouseId(), row.getLocationCode(), row.getManufactureDt(), row.getExpireDt());
                 supply = supply.add(amounts.getSupplyAmt());
                 vat = vat.add(amounts.getVatAmt());
                 total = total.add(amounts.getTotalAmt());
@@ -668,7 +687,7 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
 
     private void putArrivalRow(Long tenantId, String userId, Long arrivalId, PurchaseArrivalDetailVO row, int lineNo,
             BigDecimal qty, BigDecimal unitPrice, PurchaseOrderAmountCalculator.Amounts amounts, Long warehouseId,
-            LocalDate manufactureDt, LocalDate expireDt) throws Exception {
+            String locationCode, LocalDate manufactureDt, LocalDate expireDt) throws Exception {
         Map<String, Object> dt = tenantParams(tenantId);
         dt.put("purchaseArrivalId", arrivalId);
         dt.put("purchaseArrivalDetailId", row.getPurchaseArrivalDetailId());
@@ -679,6 +698,7 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
         dt.put("vatAmt", amounts.getVatAmt());
         dt.put("totalAmt", amounts.getTotalAmt());
         dt.put("warehouseId", warehouseId);
+        dt.put("locationCode", locationCode);
         dt.put("manufactureDt", manufactureDt);
         dt.put("expireDt", expireDt);
         dt.put("remark", row.getRemark());
@@ -777,6 +797,17 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
             throw badRequest("비고는 " + REMARK_MAX_LENGTH + "자 이내로 입력해 주세요.");
         }
         return remark;
+    }
+
+    /** 입고 행의 Location을 정한다. 규칙은 LocationService.resolveInboundLocation(사양서 20261204_003 6.2). */
+    private String resolveLocation(Long tenantId, boolean wmsEnabled, Long warehouseId, Long materialId,
+            String requested, PurchaseReceiptDetailVO existing) throws Exception {
+        return locationService.resolveInboundLocation(tenantId, wmsEnabled, warehouseId, materialId, requested,
+                existing == null ? null : existing.getWarehouseId(), existing == null ? null : existing.getLocationCode());
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 
     private PreparedRow prepareRow(Long tenantId, DecimalPolicy decimalPolicy, String taxType, boolean vatIncluded,
@@ -910,6 +941,8 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
         private final LocalDate expireDt;
         private final String remark;
         private final PurchaseOrderAmountCalculator.Amounts amounts;
+        /** 입고 Location 코드(미지정은 빈 문자열). prepareRow 뒤에 resolveLocation으로 채운다. */
+        private String locationCode = LocationService.UNASSIGNED;
 
         private PreparedRow(BigDecimal receiptQty, BigDecimal unitPrice, Long warehouseId, LocalDate manufactureDt,
                 LocalDate expireDt, String remark, PurchaseOrderAmountCalculator.Amounts amounts) {

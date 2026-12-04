@@ -14,6 +14,12 @@ export function canHideGridColumn<T extends object>(
   return visibleColumns.length > 1 && visibleColumns.includes(column);
 }
 
+/**
+ * 저장된(또는 처음 그릴 때의) 순서로 컬럼을 정렬한다.
+ * 순서에 없는 컬럼(나중에 추가된 컬럼, 저장된 배치 이후 새로 생긴 컬럼)은 맨 끝이 아니라
+ * 정의상 바로 앞 컬럼 뒤에 넣는다. 앞 컬럼이 하나도 없으면 맨 앞에 둔다.
+ * 예: 정의 [창고, Location, 제조일], 순서 [창고, 제조일] → [창고, Location, 제조일]
+ */
 export function reorderGridColumns<T extends object>(
   columns: F1GridColumn<T>[],
   order: string[],
@@ -21,14 +27,27 @@ export function reorderGridColumns<T extends object>(
   const columnsByField = new Map(
     columns.map((column) => [String(column.field), column]),
   );
-  const ordered = order
+  const result = order
     .map((field) => columnsByField.get(field))
     .filter((column): column is F1GridColumn<T> => Boolean(column));
-  const orderedFields = new Set(order);
-  const remaining = columns.filter(
-    (column) => !orderedFields.has(String(column.field)),
-  );
-  return [...ordered, ...remaining];
+  const placed = new Set(result.map((column) => String(column.field)));
+  columns.forEach((column, index) => {
+    const field = String(column.field);
+    if (placed.has(field)) return;
+    let insertAt = 0;
+    for (let previous = index - 1; previous >= 0; previous -= 1) {
+      const position = result.findIndex(
+        (candidate) => String(candidate.field) === String(columns[previous].field),
+      );
+      if (position >= 0) {
+        insertAt = position + 1;
+        break;
+      }
+    }
+    result.splice(insertAt, 0, column);
+    placed.add(field);
+  });
+  return result;
 }
 
 export function moveGridColumnOrder(

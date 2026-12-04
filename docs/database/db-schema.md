@@ -1014,7 +1014,51 @@
 
 - CHECK: stock_month 형식, `in_qty/out_qty >= 0`, `end_qty = begin_qty + in_qty - out_qty`, 마감 쌍, location 공백.
 - 인덱스: `ix_stock_monthly_tenant_material (tenant_id, material_id, stock_month)`.
+- 2026-12-04(20261204_003): 재고 3단 모두 `(tenant_id, warehouse_id, location_code)` → `tb_warehouse_location` FK(`fk_stock_ledger_location`, `fk_stock_onhand_location`, `fk_stock_monthly_location`)를 추가한다. 미지정은 `''`(창고별 미지정 시스템 행)이다.
 - [변경 이력과 생성/롤백 SQL](20261202/20261202_003_change_purchase_stock_schema.md), [backend 사본](../../backend/DATABASE/20261202). 로컬 개발 DB(`s-erp_central_dev`)에 2026-12-02 적용했다. 2026-12-03 [20261202_004 이름 변경](20261202/20261202_004_change_rename_stock_tables.md)으로 `purchase` 접두어를 뺐다(구매·생산·영업 공통).
+
+### 창고 Location 마스터·품목 보관위치 (2026-12-04, 미적용)
+
+창고별 Location과 품목 기본 보관위치. 재고 3단·가입고 상세·입고 상세의 `location_code`가 이 마스터를 FK로 참조한다. 창고마다 `location_code=''`인 "미지정" 시스템 행이 있다. [상세사양서](../spec/20261204/20261204_003_창고Location_품목기본위치_상세사양서.md), [변경 이력과 생성/롤백 SQL](20261204/20261204_003_change_warehouse_location_schema.md), [backend 사본](../../backend/DATABASE/20261204).
+
+#### tb_warehouse_location (Location 마스터)
+
+| 컬럼 | 타입 | NULL/기본값 | 설명 |
+| --- | --- | --- | --- |
+| location_id | bigserial | NOT NULL | PK `pk_warehouse_location` |
+| tenant_id | bigint | NOT NULL | tb_tenant FK(ON DELETE CASCADE) |
+| warehouse_id | bigint | NOT NULL | tb_warehouse FK. 테넌트 일치는 서비스 검증 |
+| location_code | varchar(50) | NOT NULL | 창고 안 고유 코드. 미지정 시스템 행은 `''`. 생성 후 변경 불가 |
+| location_name | varchar(100) | NOT NULL | 이름(미지정 행은 "미지정") |
+| system_at | char(1) | NOT NULL, 'N' | 미지정 시스템 행 여부 |
+| use_at | char(1) | NOT NULL, 'Y' | 사용 여부. N은 추가 입고 불가(재고 조회·사용 가능) |
+| sort_order | integer | NOT NULL, 0 | 정렬 |
+| remark | varchar(500) | NULL | 비고 |
+| created_by, updated_by | bigint | NULL | 사용자 ID(tb_warehouse와 같은 방식) |
+| created_at / updated_at | timestamp | NOT NULL, now / NULL | 등록·수정 일시 |
+
+- UNIQUE `uq_warehouse_location_key (tenant_id, warehouse_id, location_code)`: 재고 3단·가입고·입고 상세·품목 지정의 FK 대상
+- CHECK
+  - `location_code = btrim(location_code)`
+  - `(system_at='Y') = (location_code='')`
+  - 시스템 행은 `use_at='Y'`
+  - Y/N 값
+- 인덱스 `ix_warehouse_location_list (tenant_id, warehouse_id, sort_order, location_code)`
+
+#### tb_warehouse_location_material (품목 보관위치 지정)
+
+| 컬럼 | 타입 | NULL/기본값 | 설명 |
+| --- | --- | --- | --- |
+| location_material_id | bigserial | NOT NULL | PK |
+| tenant_id, warehouse_id, location_code | | NOT NULL | `(tenant_id, warehouse_id, location_code)` → tb_warehouse_location FK. 미지정(`''`)은 CHECK로 금지 |
+| material_id | bigint | NOT NULL | `(material_id, tenant_id)` → tb_material_info FK |
+| default_at | char(1) | NOT NULL, 'N' | 기본 위치 여부(입고 시 자동 설정) |
+| created_by, updated_by | bigint | NULL | 사용자 ID |
+| created_at / updated_at | timestamp | NOT NULL, now / NULL | 등록·수정 일시 |
+
+- UNIQUE `uq_location_material (tenant_id, warehouse_id, location_code, material_id)`: 한 품목을 여러 Location에 지정할 수 있다.
+- 부분 UNIQUE `uq_location_material_default (tenant_id, warehouse_id, material_id) WHERE default_at='Y'`: 품목+창고 기본 위치는 1개다.
+- 인덱스 `ix_location_material_material (tenant_id, material_id)`
 
 ### ids (전자정부 ID Generator 관리 테이블)
 
@@ -1432,6 +1476,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 | | `unit_price` | `numeric(15,2)` | NOT NULL | 가입고단가(필수, 0 허용) |
 | | `supply_amt`, `vat_amt`, `total_amt` | `numeric(15,2)` | NOT NULL, `0` | 공급가·세액·합계 |
 | | `warehouse_id` | `bigint` | NOT NULL | 입고창고 FK(기본값은 발주 행 창고) |
+| | `location_code` | `varchar(50)` | NOT NULL, `''` | 입고 예정 Location(2026-12-04, 20261204_003). 미지정은 `''`. 무검사 자동 입고·수입검사 후 입고의 초기값. `(tenant_id, warehouse_id, location_code)` → tb_warehouse_location FK |
 | | `manufacture_dt`, `expire_dt` | `date` | NULL | 제조일, 소비기한(소비기한 ≥ 제조일 CHECK) |
 | | `lot_no` | `varchar(50)` | NULL | LOT번호(재고 연결 후 채움, 현재 빈값) |
 | | `inspect_at` | `char(1)` | NOT NULL, `N` | 검사대상(발주 행 `inspect_at` 복사본, 후속 분기 기준) |
@@ -1485,6 +1530,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 | | `unit_price` | `numeric(15,2)` | NOT NULL | 입고단가(0 허용) |
 | | `supply_amt`, `vat_amt`, `total_amt` | `numeric(15,2)` | NOT NULL, `0` | 공급가·세액·합계 |
 | | `warehouse_id` | `bigint` | NOT NULL | 입고창고 FK(기본값은 가입고 행 창고) |
+| | `location_code` | `varchar(50)` | NOT NULL, `''` | 입고 Location(2026-12-04, 20261204_003). 미지정은 `''`. `(tenant_id, warehouse_id, location_code)` → tb_warehouse_location FK |
 | | `manufacture_dt`, `expire_dt` | `date` | NULL | 제조일, 소비기한(소비기한 ≥ 제조일 CHECK) |
 | | `lot_no` | `varchar(50)` | NULL | LOT번호(재고 연결 후 채움, 현재 빈값) |
 | | `remark` | `varchar(500)` | NULL | 비고 |
@@ -1602,6 +1648,15 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 
 ## 변경 이력
 
+- 2026-12-04: 개발 DB 시험 데이터 `20261204_004`(스키마 변경 없음, `s-erp_central_dev` 전용)을 적용했다. 품목 LOT 관리 93/10, 기존 입고 54행 LOT 소급 생성, 창고별 Location 20개(200개), 사용 중 창고 4개에 품목 83개 기본 위치(332건). [변경 이력](20261204/20261204_004_change_location_lot_dev_data.md)
+- 2026-12-04: 창고 Location을 도입하는 `20261204_003`을 정의했다(가입고 상세 `tb_purchase_arrival_dt.location_code` 포함).
+  - 신규 테이블: Location 마스터 `tb_warehouse_location`, 품목 보관위치 `tb_warehouse_location_material`(품목+창고 기본 위치 1개, 보관위치 여러 개)
+  - 모든 창고에 미지정(`''`) 시스템 행을 만든다.
+  - `tb_purchase_arrival_dt.location_code`(75행)와 `tb_purchase_receipt_dt.location_code`(54행)를 추가한다.
+  - 재고 3단·가입고·입고 상세에 Location FK를 추가한다.
+  - Location관리 메뉴 `CO_LOCATION`과 변경 이력 문서 종류 `WAREHOUSE_LOCATION`을 추가한다.
+  - 읽기 전용 MCP로 대상 테이블이 없음, 재고 3단 0행, 입고 상세 54행(테넌트 불일치 0)을 확인했다. 실제 DB에는 적용하지 않았다.
+  - [docs/database/20261204](20261204) 및 [backend 사본](../../backend/DATABASE/20261204) 참고.
 - 2026-12-02: 영업 상세 공통댓글을 위해 `tb_common_comment.chk_tb_common_comment_event_type`에 SYSTEM 이벤트 `DOC_CREATED`/`DOC_UPDATED`/`DOC_DELETED`를 추가하는 `20261202_002`, `tb_notification.chk_notification_event_source`에 (`SALES_COMMENT_MENTION`, `SALES_COMMENT`) 조합을 추가하는 `20261202_003`을 정의했다. 읽기 전용 MCP `pg_get_constraintdef`로 기존 정의(13종 이벤트, 4개 알림 조합)를 확인했고 행 데이터는 조회하지 않았다. 실제 DB에는 적용하지 않았다(사용자 반영). [docs/database/20261202](20261202) 및 [backend 사본](../../backend/DATABASE/20261202) 참고.
 - 2026-12-01: 시스템 이력관리 2단계로 업무 변경 이력 `tb_system_change_history` 신규 1개를 추가하는 스크립트(20261201_005)를 작성했다. 적용 전. [backend/DATABASE/20261201](../../backend/DATABASE/20261201) 참고.
 - 2026-12-01: 환경설정 메뉴별 권한 전환으로 `tb_menu.platform_only_at CHAR(1) NOT NULL DEFAULT 'N'`(CHECK Y/N) 추가 및 모듈관리 메뉴 `Y` 표시 `20261201_006`, `tb_system_policy` 제약 `ck_system_policy_builtin` 제거와 소수점 관리 8개·영업관리 3개 `system_policy_at='Y'`(소수점 `platform_only_at='N'`) `20261201_007`을 정의했다. 읽기 전용 MCP로 `tb_menu` 컬럼 부재, `system_policy_at='Y'` 2건, 제약 정의를 확인했고 실제 DB에는 적용하지 않았다. [docs/database/20261201](20261201) 및 [backend 사본](../../backend/DATABASE/20261201) 참고.
