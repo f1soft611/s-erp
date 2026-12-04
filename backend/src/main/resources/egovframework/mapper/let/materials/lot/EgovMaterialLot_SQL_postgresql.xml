@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 품목 LOT 마스터. 사양서 docs/spec/20261202/20261202_002_품목LOT채번_상세사양서.md -->
+<mapper namespace="MaterialLotDAO">
+
+    <!-- 잠금 없는 조회. 약어는 같은 테넌트 공통코드 ITEM_TYPE의 사용 중 항목에서 가져온다. -->
+    <select id="selectLotSource" parameterType="map" resultType="egovframework.let.materials.lot.domain.model.MaterialLotSourceVO">
+        SELECT
+            m.material_id AS materialId,
+            m.material_code AS materialCode,
+            m.lot_management_at AS lotManagementAt,
+            m.expiryed_status AS expiryedStatus,
+            m.expiryed_count AS expiryedCount,
+            (
+                SELECT btrim(i.item_nm_abbr)
+                FROM tb_common_code_item i
+                JOIN tb_common_code_group g
+                  ON g.common_code_group_id = i.group_id
+                 AND g.tenant_id = i.tenant_id
+                WHERE i.tenant_id = m.tenant_id
+                  AND g.group_code = 'ITEM_TYPE'
+                  AND i.item_code = m.material_type_code
+                  AND i.use_at = 'Y'
+                ORDER BY i.sort_order NULLS LAST, i.common_code_item_id
+                LIMIT 1
+            ) AS itemAbbr
+        FROM tb_material_info m
+        WHERE m.tenant_id = #{tenantId}
+          AND m.material_id = #{materialId}
+          AND m.delete_status = 'N'
+          AND m.deleted_at IS NULL
+    </select>
+
+    <select id="insertLot" parameterType="map" resultType="long" flushCache="true" useCache="false">
+        INSERT INTO tb_material_lot (
+            tenant_id, material_id, lot_no, manufacture_dt, expire_dt, receipt_dt,
+            use_at, created_by, created_at
+        ) VALUES (
+            #{tenantId}, #{materialId}, #{lotNo}, #{manufactureDt, jdbcType=DATE}, #{expireDt, jdbcType=DATE},
+            #{receiptDt, jdbcType=DATE}, 'Y', #{actorId}, CURRENT_TIMESTAMP
+        )
+        RETURNING lot_id
+    </select>
+
+    <!-- 미관리 품목 고정 LOT: 이미 있으면 아무것도 하지 않고 0행을 돌려준다(기존 행을 잠그지 않음). -->
+    <select id="insertFixedLotIfAbsent" parameterType="map" resultType="long" flushCache="true" useCache="false">
+        INSERT INTO tb_material_lot (
+            tenant_id, material_id, lot_no, manufacture_dt, expire_dt, receipt_dt,
+            use_at, created_by, created_at
+        ) VALUES (
+            #{tenantId}, #{materialId}, #{lotNo}, NULL, NULL,
+            #{receiptDt, jdbcType=DATE}, 'Y', #{actorId}, CURRENT_TIMESTAMP
+        )
+        ON CONFLICT (tenant_id, lot_no) DO NOTHING
+        RETURNING lot_id
+    </select>
+
+    <select id="selectLotByNo" parameterType="map" resultType="egovframework.let.materials.lot.domain.model.MaterialLotVO">
+        SELECT
+            l.lot_id AS lotId,
+            l.material_id AS materialId,
+            l.lot_no AS lotNo,
+            l.manufacture_dt AS manufactureDt,
+            l.expire_dt AS expireDt,
+            l.receipt_dt AS receiptDt
+        FROM tb_material_lot l
+        WHERE l.tenant_id = #{tenantId}
+          AND l.lot_no = #{lotNo}
+    </select>
+
+    <update id="markFirstReceipt" parameterType="map">
+        UPDATE tb_material_lot
+        SET receipt_dt = #{receiptDt, jdbcType=DATE},
+            updated_by = #{actorId},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId}
+          AND lot_id = #{lotId}
+          AND receipt_dt IS NULL
+    </update>
+
+</mapper>

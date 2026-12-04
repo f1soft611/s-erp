@@ -2,6 +2,7 @@ package egovframework.let.materials.receipt.create.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -25,6 +26,7 @@ import egovframework.let.materials.arrival.create.domain.model.PurchaseArrivalDe
 import egovframework.let.materials.arrival.create.domain.model.PurchaseArrivalVO;
 import egovframework.let.materials.arrival.create.domain.repository.PurchaseArrivalDAO;
 import egovframework.let.materials.common.DecimalPolicyTestSupport;
+import egovframework.let.materials.lot.domain.model.MaterialLotVO;
 import egovframework.let.materials.order.create.domain.repository.PurchaseOrderDAO;
 import egovframework.let.materials.receipt.create.domain.model.PurchaseReceiptDetailSaveRequestVO;
 import egovframework.let.materials.receipt.create.domain.model.PurchaseReceiptDetailVO;
@@ -54,12 +56,17 @@ class PurchaseReceiptServiceHistoryTest {
     private final PurchaseRequestDAO requestDAO = mock(PurchaseRequestDAO.class);
     private final IdSequenceService idSequenceService = mock(IdSequenceService.class);
     private final SystemChangeHistoryService history = mock(SystemChangeHistoryService.class);
+    private final PurchaseReceiptStockRecorder stockRecorder = mock(PurchaseReceiptStockRecorder.class);
     private PurchaseReceiptServiceImpl service;
 
     @BeforeEach
     void setUp() throws Exception {
         service = new PurchaseReceiptServiceImpl(receiptDAO, arrivalDAO, orderDAO, confirmDAO, requestDAO,
-                idSequenceService, DecimalPolicyTestSupport.policyService(), history);
+                idSequenceService, DecimalPolicyTestSupport.policyService(), history, stockRecorder);
+        MaterialLotVO issuedLot = new MaterialLotVO();
+        issuedLot.setLotId(77L);
+        issuedLot.setLotNo("X000001");
+        lenient().when(stockRecorder.issueLot(any(), any(), any(), any(), any())).thenReturn(issuedLot);
         lenient().when(confirmDAO.existsWarehouse(anyMap())).thenReturn(true);
         lenient().when(orderDAO.existsTaxType(anyMap())).thenReturn(true);
         lenient().when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);

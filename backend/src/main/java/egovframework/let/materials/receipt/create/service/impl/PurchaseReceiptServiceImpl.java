@@ -24,6 +24,7 @@ import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.materials.arrival.create.domain.model.PurchaseArrivalDetailVO;
 import egovframework.let.materials.arrival.create.domain.model.PurchaseArrivalVO;
 import egovframework.let.materials.arrival.create.domain.repository.PurchaseArrivalDAO;
+import egovframework.let.materials.lot.domain.model.MaterialLotVO;
 import egovframework.let.materials.order.create.domain.repository.PurchaseOrderDAO;
 import egovframework.let.materials.order.create.service.impl.PurchaseOrderAmountCalculator;
 import egovframework.let.materials.receipt.create.domain.model.PurchaseReceiptCandidateVO;
@@ -70,11 +71,13 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
     private final IdSequenceService idSequenceService;
     private final SystemPolicyService systemPolicyService;
     private final SystemChangeHistoryService changeHistory;
+    /** LOT 발급과 재고 반영(수불 이력·현재고, 반대분개). 사양서 20261204_001 2절 */
+    private final PurchaseReceiptStockRecorder stockRecorder;
 
     public PurchaseReceiptServiceImpl(PurchaseReceiptDAO receiptDAO, PurchaseArrivalDAO arrivalDAO,
             PurchaseOrderDAO orderDAO, PurchaseRequestConfirmDAO confirmDAO, PurchaseRequestDAO requestDAO,
             IdSequenceService idSequenceService, SystemPolicyService systemPolicyService,
-            SystemChangeHistoryService changeHistory) {
+            SystemChangeHistoryService changeHistory, PurchaseReceiptStockRecorder stockRecorder) {
         this.receiptDAO = receiptDAO;
         this.arrivalDAO = arrivalDAO;
         this.orderDAO = orderDAO;
@@ -83,6 +86,7 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
         this.idSequenceService = idSequenceService;
         this.systemPolicyService = systemPolicyService;
         this.changeHistory = changeHistory;
+        this.stockRecorder = stockRecorder;
     }
 
     @Override
@@ -166,7 +170,8 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
         Totals totals = sum(decimalPolicy, prepared);
 
         Map<String, Object> hd = tenantParams(tenantId);
-        hd.put("receiptNo", generateNo(tenantId, payload.getReceiptDt()));
+        String receiptNo = generateNo(tenantId, payload.getReceiptDt());
+        hd.put("receiptNo", receiptNo);
         hd.put("receiptDt", payload.getReceiptDt());
         hd.put("supplierId", supplierId);
         hd.put("receiverId", receiver.getUserId());
@@ -203,13 +208,17 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
             dt.put("warehouseId", row.warehouseId);
             dt.put("manufactureDt", row.manufactureDt);
             dt.put("expireDt", row.expireDt);
-            dt.put("lotNo", null);
+            MaterialLotVO lot = stockRecorder.issueLot(tenantId, userId, source.getMaterialId(), row.manufactureDt,
+                    payload.getReceiptDt());
+            dt.put("lotNo", lot.getLotNo());
             dt.put("remark", row.remark);
             dt.put("createdBy", userId);
             Long detailId = receiptDAO.insertReceiptDetail(dt);
             if (detailId == null || detailId < 1L) {
                 throw new IllegalStateException("입고 상세 저장에 실패했습니다.");
             }
+            stockRecorder.recordReceipt(tenantId, userId, purchaseReceiptId, receiptNo, payload.getReceiptDt(), detailId,
+                    source.getMaterialId(), row.warehouseId, row.receiptQty, lot.getLotId());
         }
         PurchaseReceiptVO created = getReceipt(tenantId, purchaseReceiptId);
         changeHistory.recordCreate(ChangeDoc.PURCHASE_RECEIPT, tenantId, userId, purchaseReceiptId,
@@ -243,7 +252,8 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
         }
 
         Map<String, Object> hd = tenantParams(tenantId);
-        hd.put("receiptNo", generateNo(tenantId, arrival.getArrivalDt()));
+        String receiptNo = generateNo(tenantId, arrival.getArrivalDt());
+        hd.put("receiptNo", receiptNo);
         hd.put("receiptDt", arrival.getArrivalDt());
         hd.put("supplierId", arrival.getSupplierId());
         hd.put("receiverId", receiverId);
@@ -278,13 +288,17 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
             dt.put("warehouseId", row.getWarehouseId());
             dt.put("manufactureDt", row.getManufactureDt());
             dt.put("expireDt", row.getExpireDt());
-            dt.put("lotNo", null);
+            MaterialLotVO lot = stockRecorder.issueLot(tenantId, userId, row.getMaterialId(), row.getManufactureDt(),
+                    arrival.getArrivalDt());
+            dt.put("lotNo", lot.getLotNo());
             dt.put("remark", row.getRemark());
             dt.put("createdBy", userId);
             Long detailId = receiptDAO.insertReceiptDetail(dt);
             if (detailId == null || detailId < 1L) {
                 throw new IllegalStateException("입고 상세 저장에 실패했습니다.");
             }
+            stockRecorder.recordReceipt(tenantId, userId, purchaseReceiptId, receiptNo, arrival.getArrivalDt(), detailId,
+                    row.getMaterialId(), row.getWarehouseId(), row.getArrivalQty(), lot.getLotId());
         }
         PurchaseReceiptVO created = getReceipt(tenantId, purchaseReceiptId);
         changeHistory.recordCreate(ChangeDoc.PURCHASE_RECEIPT, tenantId, userId, purchaseReceiptId,
@@ -408,6 +422,25 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
             }
         }
 
+        // 재고: 뺀 행은 반대분개, 수량·창고·입고일이 바뀐 행은 새로 기록한 뒤 기존 이력을 반대분개한다.
+        for (PurchaseReceiptDetailVO existing : existingById.values()) {
+            if (!requestedById.containsKey(existing.getPurchaseReceiptDetailId())) {
+                stockRecorder.reverseDetail(tenantId, userId, existing.getPurchaseReceiptDetailId());
+            }
+        }
+        for (int index = 0; index < prepared.size(); index++) {
+            PreparedRow row = prepared.get(index);
+            PurchaseReceiptDetailVO existing = keptExisting.get(index);
+            boolean changed = existing.getReceiptQty() == null || existing.getReceiptQty().compareTo(row.receiptQty) != 0
+                    || !Objects.equals(existing.getWarehouseId(), row.warehouseId)
+                    || !Objects.equals(locked.getReceiptDt(), payload.getReceiptDt());
+            if (changed) {
+                stockRecorder.repostDetail(tenantId, userId, purchaseReceiptId, locked.getReceiptNo(),
+                        payload.getReceiptDt(), existing.getPurchaseReceiptDetailId(), existing.getMaterialId(),
+                        row.warehouseId, row.receiptQty);
+            }
+        }
+
         Map<String, Object> hd = tenantParams(tenantId);
         hd.put("purchaseReceiptId", purchaseReceiptId);
         hd.put("receiptDt", payload.getReceiptDt());
@@ -453,6 +486,10 @@ public class PurchaseReceiptServiceImpl extends EgovAbstractServiceImpl implemen
         cancelParams.put("updatedBy", userId);
         if (receiptDAO.cancelReceiptHeader(cancelParams) != 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 취소된 입고입니다.");
+        }
+        // 재고: 모든 행의 유효 이력을 반대분개한다(재고 도입 전 입고는 이력이 없어 그대로).
+        for (PurchaseReceiptDetailVO row : rows.values()) {
+            stockRecorder.reverseDetail(tenantId, userId, row.getPurchaseReceiptDetailId());
         }
         PurchaseReceiptVO canceled = getReceipt(tenantId, purchaseReceiptId);
         changeHistory.recordUpdate(ChangeDoc.PURCHASE_RECEIPT, tenantId, userId, purchaseReceiptId,

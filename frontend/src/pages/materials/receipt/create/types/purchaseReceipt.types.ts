@@ -29,6 +29,8 @@ export type PurchaseReceiptCandidate = {
   warehouseName: string | null;
   manufactureDt: string | null;
   expireDt: string | null;
+  /** LOT 관리 여부(Y면 저장 시 약어+일자+순번 LOT, 그 외는 X+품목코드). 저장 전 미리보기에 쓴다. */
+  lotManagementAt?: string | null;
 };
 
 export type PurchaseReceiptCandidateResult = {

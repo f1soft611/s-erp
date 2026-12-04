@@ -233,6 +233,14 @@ describe('material receipt from inspection pass quantities', () => {
       .toMatchObject({ unitPrice: null, warehouseId: '', vatAmt: 0 });
   });
 
+  // 저장 전 LOT 미리보기(docs/spec/20261204/20261204_002_입고등록_LOT표시_상세사양서.md)
+  it('previews the LOT number before saving: X plus the material code, or created on save for LOT-managed items', () => {
+    expect(candidateToRow(candidate(31, { lotManagementAt: 'N' }), 'TAXABLE', false).lotNo).toBe('XM-31');
+    expect(candidateToRow(candidate(31, { lotManagementAt: null }), 'TAXABLE', false).lotNo).toBe('XM-31');
+    expect(candidateToRow(candidate(31, { lotManagementAt: 'Y' }), 'TAXABLE', false).lotNo).toBe('저장 시 생성');
+    expect(candidateToRow(candidate(31, { lotManagementAt: 'N', materialCode: null }), 'TAXABLE', false).lotNo).toBe('');
+  });
+
   it('turns a saved inspection-linked detail into a row with its receivable limit and no order remaining', () => {
     expect(detailToRow(inspectionDetail(91))).toMatchObject({
       purchaseReceiptDetailId: 91, qualityInspectionDetailId: 51, inspectionNo: 'QI-20261117-0001',
@@ -374,6 +382,34 @@ describe('PurchaseReceiptCreatePage', () => {
     });
     expect(await screen.findByText(/입고를 등록했습니다\. 입고번호: MI-20261117-0001/)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeDisabled());
+  });
+
+  // 그리드는 jsdom에서 오른쪽 컬럼(LOT번호)을 가상화해 그리지 않으므로, LOT 값은 detailToRow/candidateToRow 단위 테스트로 확인한다.
+  it('keeps the saved receipt on screen after saving so the issued LOT numbers can be checked, and starts over with 신규', async () => {
+    mockCandidates([candidate(31, { lotManagementAt: 'Y' })]);
+    apiPostMock.mockResolvedValue({ item: receiptItem('Y', [detail(71, { lotNo: 'R2026C40001' })]) });
+    const { dialog, grid } = await openPicker();
+    fireEvent.click(within(grid).getByLabelText('31 행 선택'));
+    fireEvent.click(within(dialog).getByRole('button', { name: '선택 불러오기 (1)' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '수입검사 합격분 선택' })).not.toBeInTheDocument());
+    expect(screen.getByLabelText('입고번호')).toHaveValue('');
+
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    // 저장된 입고를 그대로 보여준다(초기화하지 않음).
+    await waitFor(() => expect(screen.getByLabelText('입고번호')).toHaveValue('MI-20261117-0001'));
+    expect(screen.getByLabelText('담당자')).toHaveValue('홍길동');
+    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: '수입검사 불러오기' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '신규' }));
+    await waitFor(() => expect(screen.getByLabelText('입고번호')).toHaveValue(''));
+    expect(screen.getByLabelText('담당자')).toHaveValue('로그인 사용자');
+    expect(screen.getByRole('button', { name: '수입검사 불러오기' })).toBeInTheDocument();
+  });
+
+  it('maps the issued LOT number of a saved detail into the grid row', () => {
+    expect(detailToRow(detail(71, { lotNo: 'R2026C40001' })).lotNo).toBe('R2026C40001');
+    expect(detailToRow(detail(71, { lotNo: null })).lotNo).toBe('');
   });
 
   it('saves a shortcut date as ISO even when the save button is pressed without leaving the date field', async () => {

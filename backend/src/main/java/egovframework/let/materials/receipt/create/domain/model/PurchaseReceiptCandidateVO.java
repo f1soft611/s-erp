@@ -71,6 +71,9 @@ public class PurchaseReceiptCandidateVO implements Serializable {
     @Schema(description = "품목 코드", example = "000012")
     private String materialCode;
 
+    @Schema(description = "LOT 관리 여부(Y면 입고 저장 시 약어+일자+순번 LOT 생성, 그 외는 X+품목코드)", example = "N")
+    private String lotManagementAt;
+
     @Schema(description = "품목명", example = "샘플 품목 009")
     private String materialName;
 

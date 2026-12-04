@@ -2,6 +2,7 @@ package egovframework.let.materials.receipt.create.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -29,6 +30,7 @@ import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.materials.arrival.create.domain.model.PurchaseArrivalDetailVO;
 import egovframework.let.materials.arrival.create.domain.model.PurchaseArrivalVO;
 import egovframework.let.materials.arrival.create.domain.repository.PurchaseArrivalDAO;
+import egovframework.let.materials.lot.domain.model.MaterialLotVO;
 import egovframework.let.materials.order.create.domain.repository.PurchaseOrderDAO;
 import egovframework.let.materials.receipt.create.domain.model.PurchaseReceiptDetailSaveRequestVO;
 import egovframework.let.materials.receipt.create.domain.model.PurchaseReceiptDetailVO;
@@ -60,14 +62,20 @@ class PurchaseReceiptServiceImplTest {
     private PurchaseRequestDAO requestDAO;
     @Mock
     private IdSequenceService idSequenceService;
+    @Mock
+    private PurchaseReceiptStockRecorder stockRecorder;
 
     private PurchaseReceiptServiceImpl service;
 
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
+        MaterialLotVO issuedLot = new MaterialLotVO();
+        issuedLot.setLotId(77L);
+        issuedLot.setLotNo("X000001");
+        when(stockRecorder.issueLot(any(), any(), any(), any(), any())).thenReturn(issuedLot);
         service = new PurchaseReceiptServiceImpl(receiptDAO, arrivalDAO, orderDAO, confirmDAO, requestDAO, idSequenceService, DecimalPolicyTestSupport.policyService(),
-                mock(SystemChangeHistoryService.class));
+                mock(SystemChangeHistoryService.class), stockRecorder);
         when(confirmDAO.existsWarehouse(anyMap())).thenReturn(true);
         when(orderDAO.existsTaxType(anyMap())).thenReturn(true);
         when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);
@@ -125,6 +133,14 @@ class PurchaseReceiptServiceImplTest {
                 .containsEntry("warehouseId", 30L).containsEntry("remark", "행1 비고");
         assertThat((BigDecimal) detail.getAllValues().get(0).get("receiptQty")).isEqualByComparingTo("5");
         assertThat(detail.getAllValues().get(1)).containsEntry("lineNo", 2).containsEntry("purchaseArrivalDetailId", 22L);
+        // 무검사 자동 입고도 행마다 LOT를 발급하고 재고에 더한다(사양서 20261204_001 2절).
+        assertThat(detail.getAllValues().get(0)).containsEntry("lotNo", "X000001");
+        verify(stockRecorder, times(2)).issueLot(org.mockito.ArgumentMatchers.eq(TENANT), org.mockito.ArgumentMatchers.eq(USER),
+                any(), any(), org.mockito.ArgumentMatchers.eq(LocalDate.of(2026, 11, 16)));
+        verify(stockRecorder, times(2)).recordReceipt(org.mockito.ArgumentMatchers.eq(TENANT),
+                org.mockito.ArgumentMatchers.eq(USER), org.mockito.ArgumentMatchers.eq(RECEIPT_ID),
+                org.mockito.ArgumentMatchers.eq("MI-20261116-0001"), org.mockito.ArgumentMatchers.eq(LocalDate.of(2026, 11, 16)),
+                any(), any(), org.mockito.ArgumentMatchers.eq(30L), any(), org.mockito.ArgumentMatchers.eq(77L));
     }
 
     @Test

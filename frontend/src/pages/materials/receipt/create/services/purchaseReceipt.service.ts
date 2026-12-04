@@ -40,6 +40,14 @@ export function distinctReceiptCandidateCurrencies(candidates: PurchaseReceiptCa
   return [...new Set(candidates.map((candidate) => candidate.currencyCode || DEFAULT_CURRENCY))];
 }
 
+/** 저장 전 LOT 미리보기 문구. 서버 채번 규칙(사양서 20261202_002)과 같다: 미관리 품목은 X+품목코드, 관리품목은 저장 때 순번이 정해진다. */
+export const LOT_ISSUED_ON_SAVE = '저장 시 생성';
+
+export function previewLotNo(lotManagementAt: string | null | undefined, materialCode: string | null | undefined): string {
+  if (lotManagementAt === 'Y') return LOT_ISSUED_ON_SAVE;
+  return materialCode ? `X${materialCode}` : '';
+}
+
 /**
  * 합격분 불러오기 행 → 그리드 행. 입고수량은 입고 가능량, 단가·창고·제조일·소비기한은 가입고 행 값을 기본값으로 쓴다.
  * 금액은 호출한 쪽이 현재 부가세 설정으로 계산한다(calculateOrderAmounts).
@@ -72,7 +80,7 @@ export function candidateToRow(
     warehouseId: candidate.warehouseId == null ? '' : String(candidate.warehouseId),
     manufactureDt: candidate.manufactureDt ?? '',
     expireDt: candidate.expireDt ?? '',
-    lotNo: '',
+    lotNo: previewLotNo(candidate.lotManagementAt, candidate.materialCode),
     linkedNoInspection: false,
     ...calculateOrderAmounts(receivableQty, unitPrice, taxType, vatIncluded, null, amountRules),
     remark: '',

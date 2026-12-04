@@ -294,6 +294,7 @@
                m.material_name AS materialName,
                m.material_spec AS materialSpec,
                m.unit AS unit,
+               m.lot_management_at AS lotManagementAt,
                idt.pass_qty AS passQty,
                COALESCE(rcv.received_qty, 0) AS receivedQty,
                idt.pass_qty - COALESCE(rcv.received_qty, 0) AS receivableQty,

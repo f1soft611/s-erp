@@ -373,7 +373,8 @@ export function PurchaseReceiptCreatePage({
       const createPayload = buildReceiptPayload({ receiptDt: dateCheck.date, taxType, vatIncluded, remark }, rows);
       void runBusy(async () => {
         const created = await createPurchaseReceipt(createPayload);
-        resetToNew();
+        // 초기화하지 않고 저장된 입고(입고번호·발급된 LOT번호)를 그대로 보여준다. 새 입력은 [신규]로 시작한다.
+        applyLoaded(created);
         refreshWaitingTotal();
         showSuccess(`입고를 등록했습니다. 입고번호: ${created.receiptNo}`);
         onSaved?.(created);
@@ -395,7 +396,7 @@ export function PurchaseReceiptCreatePage({
       showSuccess(`입고를 수정했습니다. 입고번호: ${saved.receiptNo}`);
       onSaved?.(saved);
     });
-  }, [applyLoaded, clearMessages, confirm, currentRows, editable, loaded, onSaved, receiptDt, refreshWaitingTotal, remark, resetToNew, runBusy, showSuccess, setValidationMessages, taxType, vatIncluded]);
+  }, [applyLoaded, clearMessages, confirm, currentRows, editable, loaded, onSaved, receiptDt, refreshWaitingTotal, remark, runBusy, showSuccess, setValidationMessages, taxType, vatIncluded]);
 
   /** 입고 전체를 취소한다. 무검사 품목은 가입고도 함께 정리되므로 확인창에서 먼저 알린다. */
   const handleCancelReceipt = useCallback(async () => {
@@ -420,7 +421,8 @@ export function PurchaseReceiptCreatePage({
     {
       key: 'load',
       actions: [
-        { label: '신규', icon: NoteAddOutlinedIcon, visible: !isEditing, disabled: busy, onClick: () => void handleNew() },
+        // 메뉴에서 연 등록 화면은 저장 후에도 [신규]로 새 입고를 시작할 수 있다. 현황의 수정 창(purchaseReceiptId 지정)에서는 숨긴다.
+        { label: '신규', icon: NoteAddOutlinedIcon, visible: !isEditing || purchaseReceiptId == null, disabled: busy, onClick: () => void handleNew() },
         {
           label: '수입검사 불러오기', icon: FactCheckOutlinedIcon, visible: canUpdate && !isEditing,
           disabled: busy, onClick: () => setPickerOpen(true),
@@ -440,7 +442,7 @@ export function PurchaseReceiptCreatePage({
         },
       ],
     },
-  ], [busy, canUpdate, handleNew, handleSave, isEditing, isReadOnly, saveDisabled]);
+  ], [busy, canUpdate, handleNew, handleSave, isEditing, isReadOnly, purchaseReceiptId, saveDisabled]);
 
   useEffect(() => {
     if (!embedded || !onEmbeddedActionsChange) return;

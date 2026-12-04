@@ -2,6 +2,7 @@ package egovframework.let.materials.receipt.create.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -26,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.materials.arrival.create.domain.repository.PurchaseArrivalDAO;
+import egovframework.let.materials.lot.domain.model.MaterialLotVO;
 import egovframework.let.materials.order.create.domain.repository.PurchaseOrderDAO;
 import egovframework.let.materials.receipt.create.domain.model.PurchaseReceiptCandidateVO;
 import egovframework.let.materials.receipt.create.domain.model.PurchaseReceiptDetailSaveRequestVO;
@@ -60,14 +62,21 @@ class PurchaseReceiptInspectionServiceTest {
     private PurchaseRequestDAO requestDAO;
     @Mock
     private IdSequenceService idSequenceService;
+    @Mock
+    private PurchaseReceiptStockRecorder stockRecorder;
 
     private PurchaseReceiptServiceImpl service;
 
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
+        MaterialLotVO issuedLot = new MaterialLotVO();
+        issuedLot.setLotId(77L);
+        issuedLot.setLotNo("X000001");
+        when(stockRecorder.issueLot(any(), any(), any(), any(), any())).thenReturn(issuedLot);
         service = new PurchaseReceiptServiceImpl(receiptDAO, arrivalDAO, orderDAO, confirmDAO, requestDAO,
-                idSequenceService, DecimalPolicyTestSupport.policyService(), mock(SystemChangeHistoryService.class));
+                idSequenceService, DecimalPolicyTestSupport.policyService(), mock(SystemChangeHistoryService.class),
+                stockRecorder);
         when(confirmDAO.existsWarehouse(anyMap())).thenReturn(true);
         when(orderDAO.existsTaxType(anyMap())).thenReturn(true);
         when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);
@@ -135,7 +144,14 @@ class PurchaseReceiptInspectionServiceTest {
                 .containsEntry("qualityInspectionDetailId", 32L).containsEntry("inspectionNo", "QI-20261117-0001")
                 .containsEntry("purchaseArrivalDetailId", 22L).containsEntry("arrivalNo", "MP-20261117-0001")
                 .containsEntry("purchaseOrderDetailId", 12L).containsEntry("warehouseId", 30L);
-        assertThat(first.get("lotNo")).isNull();
+        // LOT를 발급해 상세에 저장하고, 행마다 재고(수불 이력 +)를 기록한다.
+        assertThat(first).containsEntry("lotNo", "X000001");
+        verify(stockRecorder).issueLot(TENANT, USER, 132L, null, RECEIPT_DT);
+        verify(stockRecorder).issueLot(TENANT, USER, 131L, null, RECEIPT_DT);
+        verify(stockRecorder).recordReceipt(TENANT, USER, RECEIPT_ID, "MI-20261117-0001", RECEIPT_DT, 901L, 132L, 30L,
+                new BigDecimal("5"), 77L);
+        verify(stockRecorder).recordReceipt(TENANT, USER, RECEIPT_ID, "MI-20261117-0001", RECEIPT_DT, 901L, 131L, 30L,
+                new BigDecimal("6"), 77L);
         assertThat(detail.getAllValues().get(1)).containsEntry("lineNo", 2).containsEntry("qualityInspectionDetailId", 31L);
         // 가입고·발주 행은 건드리지 않는다.
         verify(arrivalDAO, never()).updateArrivalDetail(anyMap());
@@ -280,6 +296,62 @@ class PurchaseReceiptInspectionServiceTest {
         verify(arrivalDAO, never()).deleteArrivalDetail(anyMap());
         verify(arrivalDAO, never()).cancelArrivalHeader(anyMap());
         verify(arrivalDAO, never()).updateArrivalDetail(anyMap());
+    }
+
+    // ---- 재고 연결(반대분개) — 사양서 20261204_001 2절 ----
+
+    @Test
+    void changingTheQuantityRepostsTheRowAndRemovingARowReversesIt() throws Exception {
+        when(receiptDAO.selectReceiptDetails(anyMap())).thenReturn(Arrays.asList(
+                receiptRow(71L, 1, 31L, "3"), receiptRow(72L, 2, 32L, "2")));
+
+        service.updateReceipt(TENANT, USER, RECEIPT_ID, update(update(71L, "5", "1000")));
+
+        verify(stockRecorder).reverseDetail(TENANT, USER, 72L);
+        verify(stockRecorder).repostDetail(TENANT, USER, RECEIPT_ID, "MI-20261117-0001", RECEIPT_DT, 71L, 131L, 30L,
+                new BigDecimal("5"));
+    }
+
+    @Test
+    void anUnchangedRowIsNotRepostedEvenWhenThePriceChanges() throws Exception {
+        when(receiptDAO.selectReceiptDetails(anyMap())).thenReturn(Arrays.asList(receiptRow(71L, 1, 31L, "3")));
+
+        service.updateReceipt(TENANT, USER, RECEIPT_ID, update(update(71L, "3", "1500")));
+
+        verify(stockRecorder, never()).repostDetail(any(), any(), any(), any(), any(), any(), any(), any(), any());
+        verify(stockRecorder, never()).reverseDetail(any(), any(), any());
+    }
+
+    @Test
+    void changingTheReceiptDateRepostsEveryRowAtTheNewDate() throws Exception {
+        when(receiptDAO.selectReceiptDetails(anyMap())).thenReturn(Arrays.asList(receiptRow(71L, 1, 31L, "3")));
+        PurchaseReceiptSaveRequestVO request = update(update(71L, "3", "1000"));
+        request.setReceiptDt(RECEIPT_DT.plusDays(1));
+
+        service.updateReceipt(TENANT, USER, RECEIPT_ID, request);
+
+        verify(stockRecorder).repostDetail(TENANT, USER, RECEIPT_ID, "MI-20261117-0001", RECEIPT_DT.plusDays(1), 71L, 131L,
+                30L, new BigDecimal("3"));
+    }
+
+    @Test
+    void cancelingReversesEveryRowAfterTheHeaderIsCanceled() throws Exception {
+        when(receiptDAO.selectReceiptDetails(anyMap())).thenReturn(Arrays.asList(
+                receiptRow(71L, 1, 31L, "3"), receiptRow(72L, 2, 32L, "2")));
+
+        service.cancelReceipt(TENANT, USER, RECEIPT_ID);
+
+        verify(stockRecorder).reverseDetail(TENANT, USER, 71L);
+        verify(stockRecorder).reverseDetail(TENANT, USER, 72L);
+    }
+
+    @Test
+    void aStockShortageDuringCancelPropagatesSoTheWholeCancelRollsBack() throws Exception {
+        when(receiptDAO.selectReceiptDetails(anyMap())).thenReturn(Arrays.asList(receiptRow(71L, 1, 31L, "3")));
+        when(stockRecorder.reverseDetail(TENANT, USER, 71L))
+                .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "재고가 부족하여 처리할 수 없습니다."));
+
+        assertStatus(() -> service.cancelReceipt(TENANT, USER, RECEIPT_ID), HttpStatus.CONFLICT);
     }
 
     // ---- 매입마감 잠금 ----

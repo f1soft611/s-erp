@@ -938,6 +938,84 @@
 - 인덱스 `ix_tb_material_images_tenant_material (tenant_id, material_id, sort_seq, image_id)`.
 - 형식 시그니처·장수(품목당 5장)·3MB 한도는 서버가 검증하고 `tb_material_info` 행을 `FOR UPDATE`로 잠근 뒤 장수와 `sort_seq`를 정한다. 변경 이력은 `tb_system_change_history`(`MATERIAL`)에 이미지 이름 목록·장수로 남긴다.
 
+### tb_material_lot (2026-12-02 생성)
+
+품목별 LOT 마스터. 입고(MI) 등 업무 서비스가 `MaterialLotService.issueLot`으로 발급한다. 채번 규칙은 [품목 LOT 채번 상세사양서](../spec/20261202/20261202_002_품목LOT채번_상세사양서.md)를 따른다.
+
+| 컬럼 | 타입 | NULL/기본값 | 설명 |
+| --- | --- | --- | --- |
+| lot_id | bigserial | NOT NULL | PK |
+| tenant_id | bigint | NOT NULL | tb_tenant FK |
+| material_id | bigint | NOT NULL | `(material_id, tenant_id)` → tb_material_info FK |
+| lot_no | varchar(50) | NOT NULL | 테넌트 내 고유. 관리품목: 약어+년4+월1(1~9,A~C)+일1(1~9,A~V)+36진수 순번4. 미관리: X+품목코드 |
+| manufacture_dt | date | NULL | 제조일(미관리 고정 LOT는 NULL) |
+| expire_dt | date | NULL | 소비기한. 제조일 이상 |
+| receipt_dt | date | NULL | 최초 유효 입고일 |
+| use_at | char(1) | NOT NULL, 'Y' | 사용 여부 Y/N |
+| remark | varchar(500) | NULL | 비고 |
+| created_by, updated_by | varchar(100) | NULL | 등록·수정자 로그인 ID |
+| created_at | timestamp | NOT NULL, now | 등록(채번) 일시 |
+| updated_at | timestamp | NULL | 수정 일시 |
+
+- 제약: PK `pk_tb_material_lot`, UNIQUE `uq_material_lot_tenant_id (tenant_id, lot_id)`, `uq_material_lot_tenant_no (tenant_id, lot_no)`, FK `fk_material_lot_tenant`, `fk_material_lot_material`, CHECK `ck_material_lot_no`, `ck_material_lot_use`, `ck_material_lot_expire`.
+- 인덱스: `ix_material_lot_tenant_material (tenant_id, material_id)`, 부분 인덱스 `ix_material_lot_tenant_expire (tenant_id, expire_dt) WHERE use_at='Y' AND expire_dt IS NOT NULL`.
+- 관리품목 순번은 `tb_id_sequence`(`generator_key='MATERIAL_LOT'`, `scope_key_1=tenant_id`, `scope_key_2=약어-yyyyMMdd`)를 쓴다.
+- [변경 이력과 생성/롤백 SQL](20261202/20261202_002_change_material_lot_schema.md), [backend 사본](../../backend/DATABASE/20261202). 로컬 개발 DB(`s-erp_central_dev`)에 2026-12-02 적용했다.
+
+### 재고 3단 테이블 (2026-12-02 생성)
+
+수불 이력 + 현재고 + 년월별 재고(수량만). 재고 단위는 `tenant_id + warehouse_id + location_code + material_id + lot_id`이다. `location_code`는 WMS 정책 `WAREHOUSE_MANAGE_LOCATION`을 쓸 때만 값을 넣고, 쓰지 않으면 `''`이다. 상세: [재고 3단 테이블 상세사양서](../spec/20261202/20261202_003_재고3단테이블_상세사양서.md).
+
+#### tb_stock_ledger (수불 이력, 추가만)
+
+| 컬럼 | 타입 | NULL/기본값 | 설명 |
+| --- | --- | --- | --- |
+| stock_ledger_id | bigserial | NOT NULL | PK |
+| tenant_id | bigint | NOT NULL | tb_tenant FK |
+| posting_dt | date | NOT NULL | 수불일자(월 귀속) |
+| io_type | varchar(50) | NOT NULL | OPENING, PURCHASE_RECEIPT, PURCHASE_OUTBOUND, TRANSFER_IN/OUT, ADJUST_IN/OUT, RETURN_OUT |
+| io_sign | smallint | NOT NULL | +1/−1. 반대분개는 원 유형의 반대 부호 |
+| io_qty | numeric(19,6) | NOT NULL | 수량(> 0) |
+| warehouse_id | bigint | NOT NULL | tb_warehouse FK |
+| location_code | varchar(50) | NOT NULL, '' | Location(WMS 미사용 '') |
+| material_id | bigint | NOT NULL | `(material_id, tenant_id)` → tb_material_info |
+| lot_id | bigint | NOT NULL | `(tenant_id, lot_id)` → tb_material_lot |
+| source_type, source_no | varchar(50) | NULL | 원천 문서 종류·번호 |
+| source_id, source_detail_id | bigint | NULL | 원천 헤더·상세 ID |
+| reverse_ledger_id | bigint | NULL | 반대분개 대상(자기참조 FK, 부분 UNIQUE) |
+| remark | varchar(500) | NULL | 비고 |
+| created_by | varchar(100) | NULL | 등록자 |
+| created_at | timestamp | NOT NULL, now | 등록일시 |
+
+- CHECK: `io_qty > 0`, `io_sign IN (1,-1)`, io_type 목록, 부호 규칙(`ck_stock_ledger_sign_rule`), 공백 없는 location, 자기 자신 반대분개 금지.
+- 인덱스: `ix_stock_ledger_stock_key (tenant_id, material_id, warehouse_id, location_code, lot_id, posting_dt)`, `ix_…_tenant_posting_dt`, `ix_…_source (tenant_id, source_type, source_detail_id)`, `ix_…_tenant_lot`, `uq_stock_ledger_reverse (reverse_ledger_id) WHERE NOT NULL`.
+
+#### tb_stock_onhand (현재고)
+
+| 컬럼 | 타입 | NULL/기본값 | 설명 |
+| --- | --- | --- | --- |
+| stock_onhand_id | bigserial | NOT NULL | PK |
+| tenant_id, warehouse_id, location_code, material_id, lot_id | | NOT NULL | 재고 단위. UNIQUE `uq_stock_onhand_stock_key` |
+| stock_qty | numeric(19,6) | NOT NULL, 0 | 현재 수량(마이너스 허용 여부는 서비스·정책) |
+| created_by, updated_by | varchar(100) | NULL | 등록·최종 반영자 |
+| created_at / updated_at | timestamp | NOT NULL, now / NULL | 등록·최종 반영 일시 |
+
+- 인덱스: `ix_stock_onhand_tenant_material`, `ix_stock_onhand_tenant_lot`. FK는 수불 이력과 같다.
+
+#### tb_stock_monthly (년월별 재고)
+
+| 컬럼 | 타입 | NULL/기본값 | 설명 |
+| --- | --- | --- | --- |
+| stock_monthly_id | bigserial | NOT NULL | PK |
+| tenant_id, stock_month, warehouse_id, location_code, material_id, lot_id | | NOT NULL | UNIQUE `uq_stock_monthly_stock_key`. stock_month는 YYYYMM |
+| begin_qty, in_qty, out_qty, end_qty | numeric(19,6) | NOT NULL, 0 | 기초·입고·출고·기말 |
+| closed_at / closed_by | timestamp / varchar(100) | NULL | 월 마감(둘 다 있거나 둘 다 없음) |
+| created_by, updated_by, created_at, updated_at | | | 감사 |
+
+- CHECK: stock_month 형식, `in_qty/out_qty >= 0`, `end_qty = begin_qty + in_qty - out_qty`, 마감 쌍, location 공백.
+- 인덱스: `ix_stock_monthly_tenant_material (tenant_id, material_id, stock_month)`.
+- [변경 이력과 생성/롤백 SQL](20261202/20261202_003_change_purchase_stock_schema.md), [backend 사본](../../backend/DATABASE/20261202). 로컬 개발 DB(`s-erp_central_dev`)에 2026-12-02 적용했다. 2026-12-03 [20261202_004 이름 변경](20261202/20261202_004_change_rename_stock_tables.md)으로 `purchase` 접두어를 뺐다(구매·생산·영업 공통).
+
 ### ids (전자정부 ID Generator 관리 테이블)
 
 | 컬럼 | 타입 | NULL | 기본값 | 설명 |
