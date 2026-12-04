@@ -1524,6 +1524,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 
 ## 변경 이력
 
+- 2026-12-04: 수주 라인 진행상태 공통코드 그룹 `SALES_LINE_STATUS`(잠금 Y)·항목 6개 시드 `20261204_002`와 기존 `tb_sales_order_dt.line_status`·`tb_sales_order_hd.status` 보정 `20261204_003`을 정의했다(스키마 변경 없음, 데이터만). 업무 DB 미적용, 격리 DB(`s_erp_mcp_test`)에서 시드 멱등·롤백을 검증했다. 보정 SQL의 판정 규칙은 서버 `SalesLineStatusRule`과 이중화되어 있다. [docs/database/20261204](20261204) 및 [backend 사본](../../backend/DATABASE/20261204) 참고.
 - 2026-12-02: 영업 상세 공통댓글을 위해 `tb_common_comment.chk_tb_common_comment_event_type`에 SYSTEM 이벤트 `DOC_CREATED`/`DOC_UPDATED`/`DOC_DELETED`를 추가하는 `20261202_002`, `tb_notification.chk_notification_event_source`에 (`SALES_COMMENT_MENTION`, `SALES_COMMENT`) 조합을 추가하는 `20261202_003`을 정의했다. 읽기 전용 MCP `pg_get_constraintdef`로 기존 정의(13종 이벤트, 4개 알림 조합)를 확인했고 행 데이터는 조회하지 않았다. 실제 DB에는 적용하지 않았다(사용자 반영). [docs/database/20261202](20261202) 및 [backend 사본](../../backend/DATABASE/20261202) 참고.
 - 2026-12-01: 시스템 이력관리 2단계로 업무 변경 이력 `tb_system_change_history` 신규 1개를 추가하는 스크립트(20261201_005)를 작성했다. 적용 전. [backend/DATABASE/20261201](../../backend/DATABASE/20261201) 참고.
 - 2026-12-01: 환경설정 메뉴별 권한 전환으로 `tb_menu.platform_only_at CHAR(1) NOT NULL DEFAULT 'N'`(CHECK Y/N) 추가 및 모듈관리 메뉴 `Y` 표시 `20261201_006`, `tb_system_policy` 제약 `ck_system_policy_builtin` 제거와 소수점 관리 8개·영업관리 3개 `system_policy_at='Y'`(소수점 `platform_only_at='N'`) `20261201_007`을 정의했다. 읽기 전용 MCP로 `tb_menu` 컬럼 부재, `system_policy_at='Y'` 2건, 제약 정의를 확인했고 실제 DB에는 적용하지 않았다. [docs/database/20261201](20261201) 및 [backend 사본](../../backend/DATABASE/20261201) 참고.
