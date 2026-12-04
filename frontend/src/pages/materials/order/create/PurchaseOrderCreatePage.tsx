@@ -567,12 +567,12 @@ export function PurchaseOrderCreatePage({
         return;
       }
       const saved = await createPurchaseOrder(payload);
-      resetToNew();
+      applyLoaded(saved);
       showSuccess(`발주를 등록했습니다. 발주번호: ${saved.orderNo}`);
       over(saved);
       onSaved?.(saved);
     });
-  }, [applyLoaded, baselineRows, clearMessages, closeEditable, confirm, currencyCode, currentRows, editable, loaded, onSaved, orderDt, orderType, remark, resetToNew, runBusy, showSuccess, setValidationMessages, setWarning, sourceType, supplier, taxType, useType, vatIncluded, warehouseId]);
+  }, [applyLoaded, baselineRows, clearMessages, closeEditable, confirm, currencyCode, currentRows, editable, loaded, onSaved, orderDt, orderType, remark, runBusy, showSuccess, setValidationMessages, setWarning, sourceType, supplier, taxType, useType, vatIncluded, warehouseId]);
 
   /** 발주서 전체를 취소한다. 확정 불러오기 발주는 확정 잔량이 복원되고, 직접 발주는 자동 생성된 확정·구매요청도 정리된다. */
   const handleCancelOrder = useCallback(async () => {

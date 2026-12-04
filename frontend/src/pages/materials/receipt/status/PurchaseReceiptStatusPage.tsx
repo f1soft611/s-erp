@@ -11,6 +11,8 @@ import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import { SearchResultMessage } from '../../../../shared/components/SearchResultMessage';
+import { useOpenDetailFromQuery } from '../../../../shared/hooks/useOpenDetailFromQuery';
+import { useCopyPurchaseDocumentLink } from '../../../../shared/hooks/useCopyPurchaseDocumentLink';
 import type { MenuPermission, MenuTreeNode, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
 import { PurchaseReceiptEditorDialog } from './components/PurchaseReceiptEditorDialog';
 import { PurchaseReceiptStatusDetailPanel } from './components/PurchaseReceiptStatusDetailPanel';
@@ -67,6 +69,8 @@ export function PurchaseReceiptStatusPage({
     (arrivalId: number) => navigate(`${ARRIVAL_STATUS_PATH}?arrivalId=${arrivalId}`),
     [navigate],
   );
+  const copyPurchaseLink = useCopyPurchaseDocumentLink();
+  useOpenDetailFromQuery('purchaseReceiptId', openDetail);
   const handleSaved = useCallback(() => {
     refreshDetail();
     refreshQuietly();
@@ -243,6 +247,7 @@ export function PurchaseReceiptStatusPage({
           onClose={handleDetailClose}
           onView={() => detail.openEditor('view')}
           onEdit={() => detail.openEditor('edit')}
+          onShare={() => { if (detail.item) void copyPurchaseLink('purchase-receipt', detail.item.purchaseReceiptId); }}
           onOpenArrival={handleOpenArrival}
         />
       ) : null}

@@ -79,6 +79,12 @@ public class CommonShortLinkServiceImpl implements CommonShortLinkService {
             case "SALES_DELIVERY_PLAN": destination = "/sales/delivery-plan/delivery-plan-status?deliveryPlanId="; break;
             case "SALES_DELIVERY": destination = "/sales/delivery/delivery-status?deliveryId="; break;
             case "SALES_STATEMENT": destination = "/sales/delivery/statement-status?statementId="; break;
+            case "PURCHASE_REQUEST": destination = "/materials/request/request-status?purchaseRequestId="; break;
+            case "PURCHASE_ORDER": destination = "/materials/order/order-status?purchaseOrderId="; break;
+            case "PURCHASE_ARRIVAL": destination = "/materials/arrival/arrival-status?purchaseArrivalId="; break;
+            case "PURCHASE_RECEIPT": destination = "/materials/receipt/receipt-status?purchaseReceiptId="; break;
+            case "PURCHASE_OUTBOUND_REQUEST": destination = "/materials/outbound/outbound-request-status?purchaseOutboundRequestId="; break;
+            case "QUALITY_INSPECTION": destination = "/quality/inspect/inspect-status?qualityInspectionId="; break;
             default: throw unavailable();
         }
         Map<String, Object> item = new HashMap<String, Object>();

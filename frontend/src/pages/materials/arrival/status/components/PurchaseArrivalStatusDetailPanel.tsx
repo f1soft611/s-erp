@@ -32,6 +32,7 @@ type Props = {
   onClose: () => void;
   onView: () => void;
   onEdit: () => void;
+  onShare: () => void;
   /** 가입고 행에 등록된 수입검사의 상세를 연다(검사현황). */
   onOpenInspection?: (inspectionId: number) => void;
 };
@@ -55,11 +56,12 @@ function InfoItem({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function ActionsMenu({ canEdit, onView, onEdit, onHistory }: {
+function ActionsMenu({ canEdit, onView, onEdit, onHistory, onShare }: {
   canEdit: boolean;
   onView: () => void;
   onEdit: () => void;
   onHistory: () => void;
+  onShare: () => void;
 }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   return (
@@ -71,6 +73,7 @@ function ActionsMenu({ canEdit, onView, onEdit, onHistory }: {
         <MenuItem onClick={() => { setAnchor(null); onView(); }}>자세히보기</MenuItem>
         {canEdit ? <MenuItem onClick={() => { setAnchor(null); onEdit(); }}>수정</MenuItem> : null}
         <MenuItem onClick={() => { setAnchor(null); onHistory(); }}>이력보기</MenuItem>
+        <MenuItem onClick={() => { setAnchor(null); onShare(); }}>링크 복사</MenuItem>
       </Menu>
     </>
   );
@@ -84,6 +87,7 @@ export function PurchaseArrivalStatusDetailPanel({
   onClose,
   onView,
   onEdit,
+  onShare,
   onOpenInspection,
 }: Props) {
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -112,7 +116,7 @@ export function PurchaseArrivalStatusDetailPanel({
                   label={purchaseArrivalStatusLabel(status)}
                 />
                 <Divider orientation="vertical" flexItem />
-                <ActionsMenu canEdit={canEdit} onView={onView} onEdit={onEdit} onHistory={() => setHistoryOpen(true)} />
+                <ActionsMenu canEdit={canEdit} onView={onView} onEdit={onEdit} onHistory={() => setHistoryOpen(true)} onShare={onShare} />
               </Stack>
             </Stack>
             <Box

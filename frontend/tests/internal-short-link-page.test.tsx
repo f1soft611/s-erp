@@ -41,6 +41,12 @@ describe('internal short-link destination', () => {
     ['SALES_DELIVERY_PLAN', '/sales/delivery-plan/delivery-plan-status?deliveryPlanId=', '/sales/delivery-plan/delivery-plan-status', 'deliveryPlanId'],
     ['SALES_DELIVERY', '/sales/delivery/delivery-status?deliveryId=', '/sales/delivery/delivery-status', 'deliveryId'],
     ['SALES_STATEMENT', '/sales/delivery/statement-status?statementId=', '/sales/delivery/statement-status', 'statementId'],
+    ['PURCHASE_REQUEST', '/materials/request/request-status?purchaseRequestId=', '/materials/request/request-status', 'purchaseRequestId'],
+    ['PURCHASE_ORDER', '/materials/order/order-status?purchaseOrderId=', '/materials/order/order-status', 'purchaseOrderId'],
+    ['PURCHASE_ARRIVAL', '/materials/arrival/arrival-status?purchaseArrivalId=', '/materials/arrival/arrival-status', 'purchaseArrivalId'],
+    ['PURCHASE_RECEIPT', '/materials/receipt/receipt-status?purchaseReceiptId=', '/materials/receipt/receipt-status', 'purchaseReceiptId'],
+    ['PURCHASE_OUTBOUND_REQUEST', '/materials/outbound/outbound-request-status?purchaseOutboundRequestId=', '/materials/outbound/outbound-request-status', 'purchaseOutboundRequestId'],
+    ['QUALITY_INSPECTION', '/quality/inspect/inspect-status?qualityInspectionId=', '/quality/inspect/inspect-status', 'qualityInspectionId'],
   ])('passes %s through state without a query string', async (contentType, prefix, pathname, paramName) => {
     vi.mocked(apiGet).mockResolvedValue({ item: { contentType, contentId: 42, destination: `${prefix}42` } });
     function Destination() {

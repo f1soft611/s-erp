@@ -88,6 +88,9 @@ public class CustomerInfoVO implements Serializable {
     @Schema(description = "이메일")
     private String emailAddress;
 
+    @Schema(description = "세금계산서이메일")
+    private String taxInvoiceEmail;
+
     @Schema(description = "영업담당자 사원 ID")
     private Long salesManagerUserId;
 

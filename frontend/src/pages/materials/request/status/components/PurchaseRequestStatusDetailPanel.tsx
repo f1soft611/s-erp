@@ -31,6 +31,7 @@ type Props = {
   onClose: () => void;
   onView: () => void;
   onEdit: () => void;
+  onShare: () => void;
 };
 
 function formatQty(value: number | null | undefined) {
@@ -50,11 +51,12 @@ function InfoItem({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function ActionsMenu({ canEdit, onView, onEdit, onHistory }: {
+function ActionsMenu({ canEdit, onView, onEdit, onHistory, onShare }: {
   canEdit: boolean;
   onView: () => void;
   onEdit: () => void;
   onHistory: () => void;
+  onShare: () => void;
 }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   return (
@@ -89,12 +91,20 @@ function ActionsMenu({ canEdit, onView, onEdit, onHistory }: {
         >
           이력보기
         </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            onShare();
+          }}
+        >
+          링크 복사
+        </MenuItem>
       </Menu>
     </>
   );
 }
 
-export function PurchaseRequestStatusDetailPanel({ item, loading, error, canEdit, onClose, onView, onEdit }: Props) {
+export function PurchaseRequestStatusDetailPanel({ item, loading, error, canEdit, onClose, onView, onEdit, onShare }: Props) {
   const [historyOpen, setHistoryOpen] = useState(false);
   return (
     <PageAreaOverlay onClose={onClose}>
@@ -120,7 +130,7 @@ export function PurchaseRequestStatusDetailPanel({ item, loading, error, canEdit
                   label={purchaseRequestStatusLabel(item.status)}
                 />
                 <Divider orientation="vertical" flexItem />
-                <ActionsMenu canEdit={canEdit} onView={onView} onEdit={onEdit} onHistory={() => setHistoryOpen(true)} />
+                <ActionsMenu canEdit={canEdit} onView={onView} onEdit={onEdit} onHistory={() => setHistoryOpen(true)} onShare={onShare} />
               </Stack>
             </Stack>
             <Box

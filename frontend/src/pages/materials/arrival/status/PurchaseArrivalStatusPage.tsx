@@ -11,6 +11,8 @@ import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import { SearchResultMessage } from '../../../../shared/components/SearchResultMessage';
+import { useOpenDetailFromQuery } from '../../../../shared/hooks/useOpenDetailFromQuery';
+import { useCopyPurchaseDocumentLink } from '../../../../shared/hooks/useCopyPurchaseDocumentLink';
 import type { MenuPermission, MenuTreeNode, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
 import { PurchaseArrivalEditorDialog } from './components/PurchaseArrivalEditorDialog';
 import { PurchaseArrivalStatusDetailPanel } from './components/PurchaseArrivalStatusDetailPanel';
@@ -75,6 +77,8 @@ export function PurchaseArrivalStatusPage({
     (inspectionId: number) => navigate(`${INSPECTION_STATUS_PATH}?inspectionId=${inspectionId}`),
     [navigate],
   );
+  const copyPurchaseLink = useCopyPurchaseDocumentLink();
+  useOpenDetailFromQuery('purchaseArrivalId', openDetail);
   const handleSaved = useCallback(() => {
     refreshDetail();
     refreshQuietly();
@@ -245,6 +249,7 @@ export function PurchaseArrivalStatusPage({
           onClose={handleDetailClose}
           onView={() => detail.openEditor('view')}
           onEdit={() => detail.openEditor('edit')}
+          onShare={() => { if (detail.item) void copyPurchaseLink('purchase-arrival', detail.item.purchaseArrivalId); }}
         />
       ) : null}
       <PurchaseArrivalEditorDialog

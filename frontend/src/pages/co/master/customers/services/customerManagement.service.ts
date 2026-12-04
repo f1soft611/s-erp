@@ -59,6 +59,7 @@ export function normalizeCustomerRow(source: ApiRow): CustomerRow {
     telephoneNo2: toText(source.telephoneNo2),
     facsimileNo: toText(source.facsimileNo),
     emailAddress: toText(source.emailAddress),
+    taxInvoiceEmail: toText(source.taxInvoiceEmail),
     salesManagerUserId: source.salesManagerUserId == null
       ? null
       : toNumber(source.salesManagerUserId, '영업담당자 ID'),

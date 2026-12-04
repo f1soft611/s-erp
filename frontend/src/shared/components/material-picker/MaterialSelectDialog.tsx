@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type MutableRefObject } from 'react';
 import SearchIcon from '@mui/icons-material/Search';
 import {
-  Alert, Box, Button, Checkbox, Chip, FormControlLabel, InputAdornment, ListItemText, MenuItem, TextField, Typography,
+  Alert, Box, Button, Checkbox, Chip, InputAdornment, ListItemText, MenuItem, TextField, ToggleButton, Typography,
 } from '@mui/material';
 import { CommonDialog } from '../CommonDialog';
 import { F1Grid, type F1GridColumn } from '../f1-grid';
@@ -51,7 +51,6 @@ function buildColumns(
   multiple: boolean,
   selectedIds: ReadonlySet<number>,
   onToggle: (option: MaterialPickerOption, checked: boolean) => void,
-  showMapped: boolean,
   showPrice: boolean,
 ): F1GridColumn<MaterialPickerRow>[] {
   const hidden = { search: { hidden: true } } as const;
@@ -102,16 +101,7 @@ function buildColumns(
         ? ''
         : `${row.expiryedCount}${labelOf(GROUP_EXPIRY, row.expiryedStatus)}`),
     },
-    { field: 'parentMaterialName', headerName: '품군', width: 150, editable: false, ...hidden },
   );
-  if (showMapped) {
-    columns.push({
-      field: 'mapped', headerName: '단가등록', width: 80, align: 'center', editable: false, ...hidden,
-      renderCell: ({ row }) => (row.mapped === 'Y'
-        ? <Chip label="등록" size="small" color="success" variant="outlined" sx={{ height: 18, fontSize: 11 }} />
-        : null),
-    });
-  }
   if (showPrice) {
     columns.push(
       { field: 'unitPrice', headerName: '단가', width: 100, align: 'right', editable: false, ...hidden,
@@ -121,8 +111,8 @@ function buildColumns(
         getValue: (row) => (row.taxType ? `${row.taxType}${row.vatIncludedAt === 'Y' ? '(포함)' : ''}` : '') },
     );
   }
-  // 거래처 연결(단가등록)·단가는 화면 폭이 좁아도 바로 보이도록 단위 바로 뒤로 옮긴다.
-  const priceFields = new Set<string>(['mapped', 'unitPrice', 'currency', 'taxType']);
+  // 단가는 화면 폭이 좁아도 바로 보이도록 단위 바로 뒤로 옮긴다.
+  const priceFields = new Set<string>(['unitPrice', 'currency', 'taxType']);
   const priceColumns = columns.filter((column) => priceFields.has(String(column.field)));
   const rest = columns.filter((column) => !priceFields.has(String(column.field)));
   const unitIndex = rest.findIndex((column) => column.field === 'unit');
@@ -244,8 +234,8 @@ function MaterialSelectBody({
   const hasCustomer = customerId !== null;
   const showPrice = hasCustomer && Boolean(tradeType);
   const columns = useMemo(
-    () => buildColumns(labelOf, multiple, selectedIds, onToggle, hasCustomer, showPrice),
-    [labelOf, multiple, selectedIds, onToggle, hasCustomer, showPrice],
+    () => buildColumns(labelOf, multiple, selectedIds, onToggle, showPrice),
+    [labelOf, multiple, selectedIds, onToggle, showPrice],
   );
 
   const pick = (row: MaterialPickerRow | undefined) => {
@@ -278,7 +268,7 @@ function MaterialSelectBody({
     || (limited
       ? `상위 ${MATERIAL_PICKER_MAX_ROWS.toLocaleString()}건만 표시합니다. 검색어나 품목계정으로 좁혀 주세요.`
       : hasCustomer && !includeAll
-        ? '거래처에 단가가 등록된 품목만 보입니다. 전체 품목은 "전체조회"를 체크하세요.'
+        ? '거래처에 단가가 등록된 품목만 보입니다. 전체 품목은 "전체 품목 보기"를 누르세요.'
         : multiple
           ? '체크박스로 품목을 고른 뒤 적용하세요. 검색·품목계정을 바꿔도 선택은 유지됩니다.'
           : '품목 행을 더블클릭하거나 선택한 뒤 Enter를 누르면 적용됩니다.');
@@ -301,13 +291,15 @@ function MaterialSelectBody({
                 inputLabel: { shrink: true },
               }}
             />
-            <FormControlLabel
-              sx={{ flexShrink: 0, mr: 0 }}
-              control={(
-                <Checkbox size="small" checked={includeAll} onChange={(event) => setIncludeAll(event.target.checked)} />
-              )}
-              label="전체조회"
-            />
+            <ToggleButton
+              value="includeAll"
+              size="small"
+              selected={includeAll}
+              onChange={() => setIncludeAll(!includeAll)}
+              sx={{ flexShrink: 0, px: 1.5 }}
+            >
+              {includeAll ? '거래처 단가품목만 보기' : '전체 품목 보기'}
+            </ToggleButton>
           </Box>
         ) : null}
         <Box sx={{ display: 'flex', gap: 1, flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>
@@ -403,7 +395,7 @@ function MaterialSelectBody({
 
 /**
  * 품목 선택 도움창. 통합검색·품목계정(여러 개 선택)으로 조회한다. 사용 중인 품목만 보이며 열면 즉시 `GET /api/v1/co/master/materials/picker`를 호출한다.
- * `customer`(와 `tradeType`)를 주면 그 거래처에 단가가 연결된 품목을 먼저 보여 주고 "전체조회"로 전체 품목을 볼 수 있다(거래처는 읽기 전용).
+ * `customer`(와 `tradeType`)를 주면 그 거래처에 단가가 연결된 품목을 먼저 보여 주고 "전체 품목 보기"로 전체 품목을 볼 수 있다(거래처는 읽기 전용).
  * `materialTypeCodes`는 허용 품목계정으로, 서버가 이 계정의 품목만 돌려주고 계정 콤보에도 이 계정만 보인다.
  * 품군을 조회하면 그 품군의 품규도 함께 보인다.
  * 기본(단건)은 행을 더블클릭하면 `MaterialPickerOption`을 돌려주고 닫힌다. `selectionMode="multiple"`이면 체크박스로 여러 건을 고르고 "적용(N건)"을 누를 때 배열을 돌려준다.

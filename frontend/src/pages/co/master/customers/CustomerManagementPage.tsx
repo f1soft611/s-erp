@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import ClearIcon from '@mui/icons-material/Clear';
+import ContactsOutlinedIcon from '@mui/icons-material/ContactsOutlined';
 import HistoryIcon from '@mui/icons-material/History';
 import SaveIcon from '@mui/icons-material/Save';
 import SearchIcon from '@mui/icons-material/Search';
@@ -34,6 +35,7 @@ import type {
   ModuleItem,
   PageContent,
 } from '../../../dashboard/types/dashboard';
+import { CustomerContactDialog } from './components/CustomerContactDialog';
 import { CustomerGrid } from './components/CustomerGrid';
 import { createCustomerColumns } from './data/customerGridData';
 import { useCustomerManagement } from './hooks/useCustomerManagement';
@@ -131,6 +133,7 @@ export function CustomerManagementPage({
   const [refreshConfirmOpen, setRefreshConfirmOpen] = useState(false);
   const [selectedRowIds, setSelectedRowIds] = useState<F1GridRowId[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [contactManagerOpen, setContactManagerOpen] = useState(false);
   const [classificationOpen, setClassificationOpen] = useState(false);
   const [classificationPicker, setClassificationPicker] = useState<{
     apply: (patch: Partial<CustomerRow>) => void;
@@ -307,6 +310,13 @@ export function CustomerManagementPage({
           disabled: !canViewHistory || management.hasChanges || management.saving || management.loading,
           onClick: () => setHistoryOpen(true),
         },
+        {
+          label: '추가정보관리',
+          icon: ContactsOutlinedIcon,
+          visible: pagePermissions.read,
+          disabled: !canViewHistory || management.hasChanges || management.saving || management.loading,
+          onClick: () => setContactManagerOpen(true),
+        },
       ],
     },
     {
@@ -421,6 +431,16 @@ export function CustomerManagementPage({
           docType="CUSTOMER"
           docId={historyDocId}
           description={`거래처: ${historyTarget.customerCode} ${historyTarget.customerName}`.trim()}
+        />
+      ) : null}
+      {contactManagerOpen && historyTarget && canViewHistory ? (
+        <CustomerContactDialog
+          customerId={historyDocId}
+          customerLabel={`${historyTarget.customerCode} ${historyTarget.customerName}`.trim()}
+          canCreate={pagePermissions.create && !management.saving}
+          canUpdate={pagePermissions.update && !management.saving}
+          canDelete={pagePermissions.update && !management.saving}
+          onClose={() => setContactManagerOpen(false)}
         />
       ) : null}
       <ClassificationSettingsDialog open={classificationOpen} kind="partner"

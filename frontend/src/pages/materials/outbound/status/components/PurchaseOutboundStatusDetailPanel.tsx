@@ -41,6 +41,7 @@ type Props = {
   onClose: () => void;
   onViewRequest: () => void;
   onEditRequest: () => void;
+  onShare: () => void;
   onOpenOutbound: (purchaseOutboundId: number, mode: 'view' | 'edit') => void;
 };
 
@@ -66,11 +67,13 @@ function ActionsMenu({
   onView,
   onEdit,
   onHistory,
+  onShare,
 }: {
   canEdit: boolean;
   onView: () => void;
   onEdit: () => void;
   onHistory: () => void;
+  onShare: () => void;
 }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   return (
@@ -105,6 +108,14 @@ function ActionsMenu({
         >
           이력보기
         </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            onShare();
+          }}
+        >
+          링크 복사
+        </MenuItem>
       </Menu>
     </>
   );
@@ -124,6 +135,7 @@ export function PurchaseOutboundStatusDetailPanel({
   onClose,
   onViewRequest,
   onEditRequest,
+  onShare,
   onOpenOutbound,
 }: Props) {
   const [requestHistoryOpen, setRequestHistoryOpen] = useState(false);
@@ -157,6 +169,7 @@ export function PurchaseOutboundStatusDetailPanel({
                   onView={onViewRequest}
                   onEdit={onEditRequest}
                   onHistory={() => setRequestHistoryOpen(true)}
+                  onShare={onShare}
                 />
               </Stack>
             </Stack>
