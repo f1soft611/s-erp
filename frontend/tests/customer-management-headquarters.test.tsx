@@ -53,6 +53,7 @@ describe('customer management extended fields', () => {
       ['telephoneNo2', 1],
       ['facsimileNo', 1],
       ['emailAddress', 1],
+      ['taxInvoiceEmail', 1],
     ]);
   });
 
