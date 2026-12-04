@@ -517,32 +517,48 @@
           AND work_standard_id = #{workStandardId,jdbcType=BIGINT}
     </delete>
 
-    <update id="shiftProcessSortSequences" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey">
+    <update id="shiftProcessSortSequences" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         UPDATE tb_co_work_standard_process_dt
         SET sort_seq = -sort_seq
         WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
           AND work_standard_id = #{workStandardId,jdbcType=BIGINT}
+          AND
+          <foreach collection="rows" item="row" open="(" separator=" OR " close=")">
+              (process_detail_id = #{row.processDetailId,jdbcType=BIGINT} AND sort_seq != #{row.sortSeq})
+          </foreach>
     </update>
 
-    <update id="shiftFormulaSortSequences" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey">
+    <update id="shiftFormulaSortSequences" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         UPDATE tb_co_work_standard_formula_dt
         SET sort_seq = -sort_seq
         WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
           AND work_standard_id = #{workStandardId,jdbcType=BIGINT}
+          AND
+          <foreach collection="rows" item="row" open="(" separator=" OR " close=")">
+              (formula_detail_id = #{row.formulaDetailId,jdbcType=BIGINT} AND sort_seq != #{row.sortSeq})
+          </foreach>
     </update>
 
-    <update id="shiftSubMaterialSortSequences" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey">
+    <update id="shiftSubMaterialSortSequences" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         UPDATE tb_co_work_standard_sub_material_dt
         SET sort_seq = -sort_seq
         WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
           AND work_standard_id = #{workStandardId,jdbcType=BIGINT}
+          AND
+          <foreach collection="rows" item="row" open="(" separator=" OR " close=")">
+              (sub_material_detail_id = #{row.subMaterialDetailId,jdbcType=BIGINT} AND sort_seq != #{row.sortSeq})
+          </foreach>
     </update>
 
-    <update id="shiftSetProductSortSequences" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey">
+    <update id="shiftSetProductSortSequences" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         UPDATE tb_co_work_standard_set_product_dt
         SET sort_seq = -sort_seq
         WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
           AND work_standard_id = #{workStandardId,jdbcType=BIGINT}
+          AND
+          <foreach collection="rows" item="row" open="(" separator=" OR " close=")">
+              (set_product_detail_id = #{row.setProductDetailId,jdbcType=BIGINT} AND sort_seq != #{row.sortSeq})
+          </foreach>
     </update>
 
     <delete id="deleteProcessRowsExceptIds" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
@@ -643,6 +659,27 @@
             updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
         WHERE tb_co_work_standard_process_dt.tenant_id = EXCLUDED.tenant_id
           AND tb_co_work_standard_process_dt.work_standard_id = EXCLUDED.work_standard_id
+          AND (tb_co_work_standard_process_dt.sort_seq, tb_co_work_standard_process_dt.process_map_id,
+               tb_co_work_standard_process_dt.input_materials, tb_co_work_standard_process_dt.description,
+               tb_co_work_standard_process_dt.important, tb_co_work_standard_process_dt.place,
+               tb_co_work_standard_process_dt.equipment, tb_co_work_standard_process_dt.container,
+               tb_co_work_standard_process_dt.method, tb_co_work_standard_process_dt.temp_from,
+               tb_co_work_standard_process_dt.temp_to, tb_co_work_standard_process_dt.temp_tol,
+               tb_co_work_standard_process_dt.duration_from, tb_co_work_standard_process_dt.duration_to,
+               tb_co_work_standard_process_dt.duration_tol, tb_co_work_standard_process_dt.rpm_from,
+               tb_co_work_standard_process_dt.rpm_to, tb_co_work_standard_process_dt.rpm_tol,
+               tb_co_work_standard_process_dt.filter_tool, tb_co_work_standard_process_dt.filter_value,
+               tb_co_work_standard_process_dt.filter_unit, tb_co_work_standard_process_dt.item_name,
+               tb_co_work_standard_process_dt.box, tb_co_work_standard_process_dt.qty,
+               tb_co_work_standard_process_dt.area, tb_co_work_standard_process_dt.work_minutes,
+               tb_co_work_standard_process_dt.remark)
+              IS DISTINCT FROM
+              (EXCLUDED.sort_seq, EXCLUDED.process_map_id, EXCLUDED.input_materials, EXCLUDED.description,
+               EXCLUDED.important, EXCLUDED.place, EXCLUDED.equipment, EXCLUDED.container, EXCLUDED.method,
+               EXCLUDED.temp_from, EXCLUDED.temp_to, EXCLUDED.temp_tol, EXCLUDED.duration_from,
+               EXCLUDED.duration_to, EXCLUDED.duration_tol, EXCLUDED.rpm_from, EXCLUDED.rpm_to,
+               EXCLUDED.rpm_tol, EXCLUDED.filter_tool, EXCLUDED.filter_value, EXCLUDED.filter_unit,
+               EXCLUDED.item_name, EXCLUDED.box, EXCLUDED.qty, EXCLUDED.area, EXCLUDED.work_minutes, EXCLUDED.remark)
     </insert>
 
     <insert id="insertFormulaRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
@@ -674,6 +711,15 @@
             updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
         WHERE tb_co_work_standard_formula_dt.tenant_id = EXCLUDED.tenant_id
           AND tb_co_work_standard_formula_dt.work_standard_id = EXCLUDED.work_standard_id
+          AND (tb_co_work_standard_formula_dt.sort_seq, tb_co_work_standard_formula_dt.input_order,
+               tb_co_work_standard_formula_dt.material_id, tb_co_work_standard_formula_dt.unit,
+               tb_co_work_standard_formula_dt.content_percent, tb_co_work_standard_formula_dt.consume_process,
+               tb_co_work_standard_formula_dt.bom_type, tb_co_work_standard_formula_dt.material_dissolving,
+               tb_co_work_standard_formula_dt.valid_from, tb_co_work_standard_formula_dt.valid_to)
+              IS DISTINCT FROM
+              (EXCLUDED.sort_seq, EXCLUDED.input_order, EXCLUDED.material_id, EXCLUDED.unit,
+               EXCLUDED.content_percent, EXCLUDED.consume_process, EXCLUDED.bom_type,
+               EXCLUDED.material_dissolving, EXCLUDED.valid_from, EXCLUDED.valid_to)
     </insert>
 
     <insert id="insertSubMaterialRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
@@ -700,6 +746,13 @@
             updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
         WHERE tb_co_work_standard_sub_material_dt.tenant_id = EXCLUDED.tenant_id
           AND tb_co_work_standard_sub_material_dt.work_standard_id = EXCLUDED.work_standard_id
+          AND (tb_co_work_standard_sub_material_dt.sort_seq, tb_co_work_standard_sub_material_dt.material_id,
+               tb_co_work_standard_sub_material_dt.required_qty, tb_co_work_standard_sub_material_dt.consume_process,
+               tb_co_work_standard_sub_material_dt.bom_type, tb_co_work_standard_sub_material_dt.valid_from,
+               tb_co_work_standard_sub_material_dt.valid_to)
+              IS DISTINCT FROM
+              (EXCLUDED.sort_seq, EXCLUDED.material_id, EXCLUDED.required_qty, EXCLUDED.consume_process,
+               EXCLUDED.bom_type, EXCLUDED.valid_from, EXCLUDED.valid_to)
     </insert>
 
     <insert id="insertSetProductRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
@@ -722,6 +775,9 @@
             updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
         WHERE tb_co_work_standard_set_product_dt.tenant_id = EXCLUDED.tenant_id
           AND tb_co_work_standard_set_product_dt.work_standard_id = EXCLUDED.work_standard_id
+          AND (tb_co_work_standard_set_product_dt.sort_seq, tb_co_work_standard_set_product_dt.material_id,
+               tb_co_work_standard_set_product_dt.qty, tb_co_work_standard_set_product_dt.remark)
+              IS DISTINCT FROM (EXCLUDED.sort_seq, EXCLUDED.material_id, EXCLUDED.qty, EXCLUDED.remark)
     </insert>
 
 </mapper>

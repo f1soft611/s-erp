@@ -129,23 +129,23 @@ public class WorkStandardDAOImpl extends EgovAbstractMapper implements WorkStand
     }
 
     @Override
-    public int shiftProcessSortSequences(WorkStandardKey key) {
-        return update("WorkStandardDAO.shiftProcessSortSequences", key);
+    public int shiftProcessSortSequences(WorkStandardDetailBatchVO<WorkStandardProcessVO> batch) {
+        return hasRows(batch) ? update("WorkStandardDAO.shiftProcessSortSequences", batch) : 0;
     }
 
     @Override
-    public int shiftFormulaSortSequences(WorkStandardKey key) {
-        return update("WorkStandardDAO.shiftFormulaSortSequences", key);
+    public int shiftFormulaSortSequences(WorkStandardDetailBatchVO<WorkStandardFormulaVO> batch) {
+        return hasRows(batch) ? update("WorkStandardDAO.shiftFormulaSortSequences", batch) : 0;
     }
 
     @Override
-    public int shiftSubMaterialSortSequences(WorkStandardKey key) {
-        return update("WorkStandardDAO.shiftSubMaterialSortSequences", key);
+    public int shiftSubMaterialSortSequences(WorkStandardDetailBatchVO<WorkStandardSubMaterialVO> batch) {
+        return hasRows(batch) ? update("WorkStandardDAO.shiftSubMaterialSortSequences", batch) : 0;
     }
 
     @Override
-    public int shiftSetProductSortSequences(WorkStandardKey key) {
-        return update("WorkStandardDAO.shiftSetProductSortSequences", key);
+    public int shiftSetProductSortSequences(WorkStandardDetailBatchVO<WorkStandardSetProductVO> batch) {
+        return hasRows(batch) ? update("WorkStandardDAO.shiftSetProductSortSequences", batch) : 0;
     }
 
     @Override

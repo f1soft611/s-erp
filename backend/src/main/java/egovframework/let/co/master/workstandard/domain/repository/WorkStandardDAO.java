@@ -60,13 +60,13 @@ public interface WorkStandardDAO {
 
     int deleteSetProductRows(WorkStandardKey key) throws Exception;
 
-    int shiftProcessSortSequences(WorkStandardKey key) throws Exception;
+    int shiftProcessSortSequences(WorkStandardDetailBatchVO<WorkStandardProcessVO> batch) throws Exception;
 
-    int shiftFormulaSortSequences(WorkStandardKey key) throws Exception;
+    int shiftFormulaSortSequences(WorkStandardDetailBatchVO<WorkStandardFormulaVO> batch) throws Exception;
 
-    int shiftSubMaterialSortSequences(WorkStandardKey key) throws Exception;
+    int shiftSubMaterialSortSequences(WorkStandardDetailBatchVO<WorkStandardSubMaterialVO> batch) throws Exception;
 
-    int shiftSetProductSortSequences(WorkStandardKey key) throws Exception;
+    int shiftSetProductSortSequences(WorkStandardDetailBatchVO<WorkStandardSetProductVO> batch) throws Exception;
 
     int deleteProcessRowsExceptIds(WorkStandardDetailBatchVO<WorkStandardProcessVO> batch) throws Exception;
 

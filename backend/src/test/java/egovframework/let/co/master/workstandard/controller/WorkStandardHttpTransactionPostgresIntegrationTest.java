@@ -266,6 +266,66 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
     }
 
     @Test
+    void updatePreservesUnchangedDetailAuditAndReordersChangedRows() throws Exception {
+        seed(TENANT);
+        WorkStandardRequestVO payload = request(10L, "original", 2);
+        WorkStandardAggregateVO created = service.createWorkStandard(TENANT, ACTOR, payload);
+        long id = created.getHeader().getWorkStandardId();
+        for (String table : DETAILS) {
+            jdbc.update("UPDATE " + table + " SET updated_at = timestamp '2000-01-01 00:00:00', updated_by = 6 "
+                    + "WHERE work_standard_id=?", id);
+        }
+        @SuppressWarnings("unchecked")
+        List<java.util.Map<String, Object>>[] originalRows = new List[DETAILS.length];
+        for (int i = 0; i < DETAILS.length; i++) {
+            originalRows[i] = jdbc.queryForList("SELECT " + DETAIL_IDS[i]
+                    + " AS id, xmin::text AS row_version, updated_at, updated_by FROM " + DETAILS[i]
+                    + " WHERE work_standard_id=? ORDER BY sort_seq", id);
+        }
+        WorkStandardAggregateVO before = service.getWorkStandard(TENANT, id);
+        for (int i = 0; i < 2; i++) {
+            payload.getProcessRows().get(i).setProcessDetailId(before.getProcessRows().get(i).getProcessDetailId());
+            payload.getFormulaRows().get(i).setFormulaDetailId(before.getFormulaRows().get(i).getFormulaDetailId());
+            payload.getSubMaterialRows().get(i).setSubMaterialDetailId(before.getSubMaterialRows().get(i).getSubMaterialDetailId());
+            payload.getSetProductRows().get(i).setSetProductDetailId(before.getSetProductRows().get(i).getSetProductDetailId());
+        }
+        payload.setExpectedUpdatedAt(before.getHeader().getUpdatedAt());
+        payload.setManagementNo("header-only");
+        WorkStandardAggregateVO saved = service.updateWorkStandard(TENANT, ACTOR, id, payload);
+        for (int i = 0; i < DETAILS.length; i++) {
+            assertThat(jdbc.queryForList("SELECT " + DETAIL_IDS[i]
+                    + " AS id, xmin::text AS row_version, updated_at, updated_by FROM " + DETAILS[i]
+                    + " WHERE work_standard_id=? ORDER BY sort_seq", id)).isEqualTo(originalRows[i]);
+        }
+
+        payload.setExpectedUpdatedAt(saved.getHeader().getUpdatedAt());
+        payload.getProcessRows().get(0).setDescription("changed");
+        payload.getFormulaRows().get(0).setInputOrder("changed");
+        payload.getSubMaterialRows().get(0).setConsumeProcess("changed");
+        payload.getSetProductRows().get(0).setRemark("changed");
+        saved = service.updateWorkStandard(TENANT, ACTOR, id, payload);
+        for (int i = 0; i < DETAILS.length; i++) {
+            assertThat(jdbc.queryForMap("SELECT " + DETAIL_IDS[i]
+                    + " AS id, xmin::text AS row_version, updated_at, updated_by FROM " + DETAILS[i]
+                    + " WHERE work_standard_id=? AND sort_seq=2", id)).isEqualTo(originalRows[i].get(1));
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + DETAILS[i]
+                    + " WHERE work_standard_id=? AND sort_seq=1 AND updated_by=5"
+                    + " AND updated_at<>timestamp '2000-01-01 00:00:00'", Integer.class, id)).isEqualTo(1);
+        }
+
+        payload.setExpectedUpdatedAt(saved.getHeader().getUpdatedAt());
+        Collections.swap(payload.getProcessRows(), 0, 1);
+        Collections.swap(payload.getFormulaRows(), 0, 1);
+        Collections.swap(payload.getSubMaterialRows(), 0, 1);
+        Collections.swap(payload.getSetProductRows(), 0, 1);
+        saved = service.updateWorkStandard(TENANT, ACTOR, id, payload);
+        assertThat(saved.getProcessRows()).extracting("description").containsExactly("p2", "changed");
+        assertThat(saved.getFormulaRows()).extracting("inputOrder").containsExactly("가2", "changed");
+        assertThat(saved.getSubMaterialRows()).extracting("consumeProcess").containsExactly("s2", "changed");
+        assertThat(saved.getSetProductRows()).extracting("remark").containsExactly("set2", "changed");
+    }
+
+    @Test
     void createRoundTripsAndUpdateReplacesAndClearsAllDetails() throws Exception {
         seed(TENANT);
         assertThat(AopUtils.isAopProxy(service)).isTrue();

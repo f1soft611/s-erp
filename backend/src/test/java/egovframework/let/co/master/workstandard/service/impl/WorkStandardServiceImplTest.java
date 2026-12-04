@@ -301,10 +301,10 @@ class WorkStandardServiceImplTest {
                         && UPDATED_AT.equals(value.getExpectedUpdatedAt())
                         && "WS-21".equals(value.getWorkStandardNo())
                         && "MGMT-21".equals(value.getManagementNo())));
-        verify(dao).shiftProcessSortSequences(any(WorkStandardKey.class));
-        verify(dao).shiftFormulaSortSequences(any(WorkStandardKey.class));
-        verify(dao).shiftSubMaterialSortSequences(any(WorkStandardKey.class));
-        verify(dao).shiftSetProductSortSequences(any(WorkStandardKey.class));
+        verify(dao).shiftProcessSortSequences(any());
+        verify(dao).shiftFormulaSortSequences(any());
+        verify(dao).shiftSubMaterialSortSequences(any());
+        verify(dao).shiftSetProductSortSequences(any());
         verify(dao).deleteProcessRowsExceptIds(org.mockito.ArgumentMatchers.argThat(
                 batch -> batch.getRows().isEmpty()));
         verify(dao).deleteFormulaRowsExceptIds(org.mockito.ArgumentMatchers.argThat(
@@ -796,7 +796,7 @@ class WorkStandardServiceImplTest {
                         && batch.getRows().size() == 1
                         && batch.getRows().get(0).getProcessDetailId() == null
                         && REVISION_ID.equals(batch.getRows().get(0).getWorkStandardId())));
-        verify(dao, never()).shiftProcessSortSequences(any(WorkStandardKey.class));
+        verify(dao, never()).shiftProcessSortSequences(any());
         verify(dao, never()).deleteProcessRowsExceptIds(any());
         verify(dao, never()).updateWorkStandardHeader(any());
         verify(history).recordCreate(ChangeDoc.WORK_STANDARD, TENANT_ID, "9", REVISION_ID,
