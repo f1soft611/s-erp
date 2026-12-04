@@ -84,7 +84,7 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
             if (!username.equalsIgnoreCase(jdbc.queryForObject("SELECT current_user", String.class))) {
                 throw new IllegalStateException("The configured isolated test role was not used");
             }
-            if (!"127.0.0.1".equals(jdbc.queryForObject("SELECT inet_server_addr()::text", String.class))) {
+            if (!"127.0.0.1".equals(jdbc.queryForObject("SELECT host(inet_server_addr())", String.class))) {
                 throw new IllegalStateException("The PostgreSQL integration test must use a local server");
             }
             Boolean elevatedRole = jdbc.queryForObject(
@@ -152,7 +152,7 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
             jdbc.execute("CREATE TRIGGER work_standard_test_fail_insert BEFORE INSERT ON tb_co_work_standard_set_product_dt "
                     + "FOR EACH ROW EXECUTE FUNCTION work_standard_test_fail_insert()");
             jdbc.execute("CREATE FUNCTION work_standard_test_fail_delete() RETURNS trigger AS $f$ BEGIN "
-                    + "IF OLD.management_no = 'FAIL_DELETE' THEN RAISE EXCEPTION 'forced header delete failure'; END IF; "
+                    + "IF OLD.change_type_code = 'PROCESS_CHANGE' THEN RAISE EXCEPTION 'forced header delete failure'; END IF; "
                     + "RETURN OLD; END; $f$ LANGUAGE plpgsql");
             jdbc.execute("CREATE TRIGGER work_standard_test_fail_delete BEFORE DELETE ON tb_co_work_standard_hd "
                     + "FOR EACH ROW EXECUTE FUNCTION work_standard_test_fail_delete()");
@@ -171,7 +171,7 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
             return new DataSourceTransactionManager(source);
         }
 
-        @Bean SqlSessionFactory sqlSessionFactory(DataSource source) throws Exception {
+        @Bean(name = "sqlSession") SqlSessionFactory sqlSessionFactory(DataSource source) throws Exception {
             SqlSessionFactoryBean factory = new SqlSessionFactoryBean();
             factory.setDataSource(source);
             factory.setConfigLocation(new ClassPathResource("egovframework/mapper/config/mapper-config.xml"));
@@ -376,11 +376,15 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
 
         service.deleteWorkStandard(TENANT, ACTOR, child.getHeader().getWorkStandardId());
         WorkStandardRequestVO fail = request(12L, "FAIL_DELETE", 1);
+        fail.setChangeType("PROCESS_CHANGE");
         fail.setExpectedUpdatedAt(group.getHeader().getUpdatedAt());
         service.updateWorkStandard(TENANT, ACTOR, groupId, fail);
         assertThatThrownBy(() -> service.deleteWorkStandard(TENANT, ACTOR, groupId))
                 .hasStackTraceContaining("forced header delete failure");
-        assertThat(service.getWorkStandard(TENANT, groupId).getHeader().getManagementNo()).isEqualTo("FAIL_DELETE");
+        assertThat(service.getWorkStandard(TENANT, groupId).getHeader().getChangeTypeCode())
+                .isEqualTo("PROCESS_CHANGE");
+        assertThat(service.getWorkStandard(TENANT, groupId).getHeader().getManagementNo())
+                .isEqualTo(group.getHeader().getManagementNo());
         for (String table : DETAILS) assertThat(count(table, groupId)).isEqualTo(1);
         WorkStandardAggregateVO beforeDelete = service.getWorkStandard(TENANT, groupId);
         WorkStandardRequestVO ok = request(12L, "delete", 1);
