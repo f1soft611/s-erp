@@ -9,6 +9,7 @@ import {
 } from '@mui/material';
 import CloseOutlined from '@mui/icons-material/CloseOutlined';
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
+import OpenInNewOutlined from '@mui/icons-material/OpenInNewOutlined';
 import StarOutlined from '@mui/icons-material/StarOutlined';
 import StarOutlineOutlined from '@mui/icons-material/StarOutlineOutlined';
 import { SimpleTreeView, TreeItem } from '@mui/x-tree-view';
@@ -28,6 +29,7 @@ import {
   type FavoriteContextTarget,
 } from './MenuFavoriteContextMenu';
 import { MenuFavoriteEditDialog } from './MenuFavoriteEditDialog';
+import { openMenuInNewWindow } from '../utils/openInNewWindow';
 
 type RecentMenuEntry = {
   menuId: string;
@@ -172,6 +174,21 @@ export function DashboardMenuTree({
             {menuTarget && (
               <IconButton
                 size="small"
+                className="open-new-window-button"
+                aria-label={`새 창으로 열기: ${node.name}`}
+                title="새 창으로 열기"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openMenuInNewWindow(menuTarget.path);
+                }}
+                sx={{ opacity: 0, '&:focus-visible': { opacity: 1 } }}
+              >
+                <OpenInNewOutlined fontSize="small" />
+              </IconButton>
+            )}
+            {menuTarget && (
+              <IconButton
+                size="small"
                 aria-label={`${favorite ? '즐겨찾기 편집' : '즐겨찾기 추가'}: ${node.name}`}
                 aria-pressed={Boolean(favorite)}
                 onClick={(event) => {
@@ -213,9 +230,23 @@ export function DashboardMenuTree({
         onClick={
           hasChildren
             ? undefined
-            : () => {
+            : (event: MouseEvent<HTMLElement>) => {
+                if (menuTarget && (event.ctrlKey || event.metaKey)) {
+                  event.preventDefault();
+                  openMenuInNewWindow(menuTarget.path);
+                  return;
+                }
                 onMenuSelect(node.id);
               }
+        }
+        onAuxClick={
+          menuTarget
+            ? (event: MouseEvent<HTMLElement>) => {
+                if (event.button !== 1) return;
+                event.preventDefault();
+                openMenuInNewWindow(menuTarget.path);
+              }
+            : undefined
         }
         onContextMenu={menuTarget ? (event) => openContextMenu(event, menuTarget) : undefined}
         onKeyDown={
@@ -258,6 +289,7 @@ export function DashboardMenuTree({
             '&:hover': {
               bgcolor: isDark ? 'rgba(148,163,184,0.08)' : '#f8fafc',
             },
+            '&:hover .open-new-window-button': { opacity: 1 },
           },
           '& > .MuiTreeItem-groupTransition': {
             ml: 1.25,
