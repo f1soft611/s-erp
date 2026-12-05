@@ -322,6 +322,7 @@ export function WorkStandardCreatePage({
                   key={`process-${editor.loadKey}`}
                   rows={editor.baseRows.process}
                   formulaRows={editor.formulaRows}
+                  inputLinkable={!isChild}
                   disabled={disabled}
                   validationAttempt={editor.validationAttempt}
                   groupNotice={processGroupNotice}

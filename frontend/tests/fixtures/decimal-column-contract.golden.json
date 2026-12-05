@@ -71,8 +71,6 @@
     "rpmTol": { "type": "decimal" },
     "filterValue": { "type": "decimal" },
     "qty": { "type": "decimal" },
-    "area": { "type": "decimal" },
-    "workMinutes": { "type": "decimal" },
     "requiredQty": { "type": "decimal" },
     "setQty": { "type": "decimal" }
   },

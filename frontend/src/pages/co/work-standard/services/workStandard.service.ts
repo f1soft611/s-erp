@@ -28,7 +28,10 @@ import {
   hasNewerGroupRevision,
   ITEM_KIND_LABELS,
   MANAGEMENT_NO_REQUIRED_MESSAGE,
+  normalizeInputOrder,
   pickSelfProcessRows,
+  pruneInputLinks,
+  validateInputOrder,
 } from './workStandardRules';
 import {
   createWorkStandard as createWorkStandardApi,
@@ -103,13 +106,11 @@ function mapProcessRow(
       groupName: row.groupName,
       processGroup: row.groupName,
       processName: row.processName,
-      inputMaterials: row.inputMaterials,
+      // 연결의 기준은 배합비 상세 ID(= 배합비 행 rowId)이고, inputMaterials는 서버가 만든 표시값이다.
+      inputFormulaRowIds: (row.inputFormulaDetailIds ?? []).map(String),
+      inputMaterials: row.inputMaterials ?? '',
       description: row.description,
       important: row.important,
-      place: row.place,
-      equipment: row.equipment,
-      container: row.container,
-      method: row.method,
       tempFrom: row.tempFrom,
       tempTo: row.tempTo,
       tempTol: row.tempTol,
@@ -122,11 +123,6 @@ function mapProcessRow(
       filterTool: row.filterTool,
       filterValue: row.filterValue,
       filterUnit: row.filterUnit,
-      itemName: row.itemName,
-      box: row.box,
-      qty: row.qty,
-      area: row.area,
-      workMinutes: row.workMinutes,
       remark: row.remark,
     };
   }
@@ -139,13 +135,10 @@ function mapProcessRow(
     groupName: row.groupName,
     processGroup: row.groupName,
     processName: row.processName,
+    inputFormulaRowIds: [],
     inputMaterials: '',
     description: '',
     important: false,
-    place: '',
-    equipment: '',
-    container: '',
-    method: '',
     tempFrom: 0,
     tempTo: 0,
     tempTol: 0,
@@ -158,11 +151,6 @@ function mapProcessRow(
     filterTool: '',
     filterValue: 0,
     filterUnit: '',
-    itemName: '',
-    box: '',
-    qty: 0,
-    area: 0,
-    workMinutes: 0,
     remark: '',
   };
 }
@@ -414,7 +402,7 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
     productionManagerId: optionalId(header.productionManagerId, '생산책임자'),
     researcherId: optionalId(header.researcherId, '담당연구원'),
     salesManagerId: optionalId(header.salesManagerId, '영업담당자'),
-    processRows: pickSelfProcessRows(payload.processRows).map((row) => {
+    processRows: pruneInputLinks(pickSelfProcessRows(payload.processRows), payload.formulaRows).map((row) => {
       if (!isPositiveId(row.processMapId)) throw new Error('공정 연결 ID를 선택해 주세요.');
       const processDetailId = payload.mode === 'edit'
         ? optionalId(row.processDetailId, '공정 상세')
@@ -422,13 +410,9 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
       return {
         ...(processDetailId === null ? {} : { processDetailId }),
         processMapId: row.processMapId,
-        inputMaterials: row.inputMaterials,
+        inputFormulaKeys: payload.itemKind === 'child' ? [] : row.inputFormulaRowIds,
         description: row.description,
         important: row.important,
-        place: row.place,
-        equipment: row.equipment,
-        container: row.container,
-        method: row.method,
         tempFrom: row.tempFrom,
         tempTo: row.tempTo,
         tempTol: row.tempTol,
@@ -441,17 +425,15 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
         filterTool: row.filterTool,
         filterValue: row.filterValue,
         filterUnit: row.filterUnit,
-        itemName: row.itemName,
-        box: row.box,
-        qty: row.qty,
-        area: row.area,
-        workMinutes: row.workMinutes,
         remark: row.remark,
       };
     }),
-    formulaRows: payload.formulaRows.map((row, index) => {
+    formulaRows: (payload.itemKind === 'child' ? [] : payload.formulaRows).map((row, index) => {
       if (!isPositiveId(row.materialId)) throw new Error('배합비 품목을 선택해 주세요.');
-      if (!row.inputOrder.trim()) throw new Error(`배합비 ${index + 1}행의 투입순서를 입력해 주세요.`);
+      const inputOrder = normalizeInputOrder(row.inputOrder);
+      if (!inputOrder) throw new Error(`배합비 ${index + 1}행의 투입순서를 입력해 주세요.`);
+      const inputOrderMessage = validateInputOrder(inputOrder);
+      if (inputOrderMessage) throw new Error(`배합비 ${index + 1}행: ${inputOrderMessage}`);
       const formulaDetailId = payload.mode === 'edit'
         ? optionalId(row.formulaDetailId, '배합비 상세')
         : null;
@@ -461,7 +443,8 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
       }
       return {
         ...(formulaDetailId === null ? {} : { formulaDetailId }),
-        inputOrder: row.inputOrder.trim(),
+        clientKey: row.rowId,
+        inputOrder,
         materialId: row.materialId,
         contentPercent,
         consumeProcess: row.consumeProcess,

@@ -110,7 +110,7 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
             if (otherDatabaseConnections == null || otherDatabaseConnections.intValue() != 0) {
                 throw new IllegalStateException("The isolated test role must not connect to other databases");
             }
-            for (String table : new String[] {"tb_co_work_standard_set_product_dt",
+            for (String table : new String[] {"tb_co_work_standard_process_input_dt", "tb_co_work_standard_set_product_dt",
                     "tb_co_work_standard_sub_material_dt", "tb_co_work_standard_formula_dt",
                     "tb_co_work_standard_process_dt", "tb_co_work_standard_hd", "tb_common_code_item",
                     "tb_common_code_group", "tb_process_group_process", "tb_process_group", "tb_process",
@@ -147,6 +147,7 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
             executeScript(source, "DATABASE/20261203/20261203_004_create_work_standard_schema.sql", null);
             executeScript(source, "DATABASE/20261203/20261203_006_extend_work_standard_formula_and_number.sql", null);
             executeScript(source, "DATABASE/20261204/20261204_004_add_work_standard_revision_columns.sql", null);
+            executeScript(source, "DATABASE/20261204/20261204_008_create_work_standard_process_input.sql", null);
             jdbc.execute("CREATE FUNCTION work_standard_test_fail_insert() RETURNS trigger AS $f$ BEGIN "
                     + "IF NEW.remark = 'FAIL_FINAL' THEN RAISE EXCEPTION 'forced final detail failure'; END IF; "
                     + "RETURN NEW; END; $f$ LANGUAGE plpgsql");
@@ -223,7 +224,7 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         jdbc = new JdbcTemplate(source);
-        jdbc.execute("TRUNCATE tb_co_work_standard_set_product_dt, tb_co_work_standard_sub_material_dt, "
+        jdbc.execute("TRUNCATE tb_co_work_standard_process_input_dt, tb_co_work_standard_set_product_dt, tb_co_work_standard_sub_material_dt, "
                 + "tb_co_work_standard_formula_dt, tb_co_work_standard_process_dt, tb_co_work_standard_hd, "
                 + "tb_common_code_item, tb_common_code_group, tb_process_group_process, tb_process_group, "
                 + "tb_process, tb_material_info, tb_user, tb_tenant RESTART IDENTITY CASCADE");
@@ -404,6 +405,120 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
         assertThat(cleared.getFormulaRows()).isEmpty();
         assertThat(cleared.getSubMaterialRows()).isEmpty();
         assertThat(cleared.getSetProductRows()).isEmpty();
+    }
+
+    @Test
+    void processInputLinksRoundTripSurviveUnchangedResaveAndAreCopiedByRevision() throws Exception {
+        seed(TENANT);
+        WorkStandardRequestVO create = request(10L, "links", 2);
+        create.getFormulaRows().get(0).setClientKey("f1");
+        create.getFormulaRows().get(1).setClientKey("f2");
+        create.getProcessRows().get(0).setInputFormulaKeys(Arrays.asList("f2", "f1"));
+        WorkStandardAggregateVO created = service.createWorkStandard(TENANT, ACTOR, create);
+        long id = created.getHeader().getWorkStandardId();
+        List<Long> processIds = jdbc.queryForList("SELECT process_detail_id FROM tb_co_work_standard_process_dt "
+                + "WHERE work_standard_id=? ORDER BY sort_seq", Long.class, id);
+        List<Long> formulaIds = jdbc.queryForList("SELECT formula_detail_id FROM tb_co_work_standard_formula_dt "
+                + "WHERE work_standard_id=? ORDER BY sort_seq", Long.class, id);
+        WorkStandardAggregateVO read = service.getWorkStandard(TENANT, id);
+        assertThat(read.getProcessRows().get(0).getInputFormulaDetailIds())
+                .containsExactly(formulaIds.get(1), formulaIds.get(0));
+        assertThat(read.getProcessRows().get(0).getInputMaterials()).isEqualTo("가2 > 가1");
+        assertThat(read.getProcessRows().get(1).getInputFormulaDetailIds()).isEmpty();
+        assertThat(read.getProcessRows().get(1).getInputMaterials()).isEmpty();
+
+        // 제거된 컬럼의 기존(레거시) 값은 저장 후에도 남아야 한다.
+        jdbc.update("UPDATE tb_co_work_standard_process_dt SET place='legacy-place', box='legacy-box' "
+                + "WHERE process_detail_id=?", processIds.get(0));
+        WorkStandardRequestVO resave = request(10L, "links", 2);
+        resave.setExpectedUpdatedAt(read.getHeader().getUpdatedAt());
+        for (int i = 0; i < 2; i++) {
+            resave.getProcessRows().get(i).setProcessDetailId(processIds.get(i));
+            resave.getFormulaRows().get(i).setFormulaDetailId(formulaIds.get(i));
+            resave.getFormulaRows().get(i).setClientKey(String.valueOf(formulaIds.get(i)));
+        }
+        resave.getProcessRows().get(0).setInputFormulaKeys(Arrays.asList(
+                String.valueOf(formulaIds.get(1)), String.valueOf(formulaIds.get(0))));
+        service.updateWorkStandard(TENANT, ACTOR, id, resave);
+        assertThat(jdbc.queryForList("SELECT formula_detail_id FROM tb_co_work_standard_process_input_dt "
+                + "WHERE work_standard_id=? ORDER BY process_detail_id, sort_seq", Long.class, id))
+                .containsExactly(formulaIds.get(1), formulaIds.get(0));
+        assertThat(jdbc.queryForMap("SELECT place, box FROM tb_co_work_standard_process_dt "
+                + "WHERE process_detail_id=?", processIds.get(0)))
+                .containsEntry("place", "legacy-place").containsEntry("box", "legacy-box");
+
+        // 버전 갱신: 새 리비전의 새 ID로 연결이 복사되고 이전 리비전의 연결은 그대로다.
+        WorkStandardAggregateVO current = service.getWorkStandard(TENANT, id);
+        WorkStandardRequestVO revision = revision(current, "links-rev");
+        revision.setProcessRows(request(10L, "x", 2).getProcessRows());
+        revision.setFormulaRows(request(10L, "x", 2).getFormulaRows());
+        revision.getFormulaRows().get(0).setClientKey("a");
+        revision.getFormulaRows().get(1).setClientKey("b");
+        revision.getProcessRows().get(1).setInputFormulaKeys(Arrays.asList("a", "b"));
+        WorkStandardAggregateVO revised = service.reviseWorkStandard(TENANT, ACTOR, id, revision);
+        long revisedId = revised.getHeader().getWorkStandardId();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tb_co_work_standard_process_input_dt "
+                + "WHERE work_standard_id=?", Integer.class, id)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tb_co_work_standard_process_input_dt "
+                + "WHERE work_standard_id=?", Integer.class, revisedId)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tb_co_work_standard_process_input_dt l "
+                + "JOIN tb_co_work_standard_process_dt p ON p.process_detail_id=l.process_detail_id "
+                + "JOIN tb_co_work_standard_formula_dt f ON f.formula_detail_id=l.formula_detail_id "
+                + "WHERE l.work_standard_id=? AND p.work_standard_id=l.work_standard_id "
+                + "AND f.work_standard_id=l.work_standard_id", Integer.class, revisedId)).isEqualTo(2);
+        assertThat(revised.getProcessRows().get(1).getInputMaterials()).isEqualTo("가1 > 가2");
+        assertThat(service.getWorkStandard(TENANT, id).getProcessRows().get(0).getInputFormulaDetailIds())
+                .containsExactly(formulaIds.get(1), formulaIds.get(0));
+
+        // 연결을 먼저 지우므로 연결된 행을 포함한 삭제도 FK 위반 없이 끝난다.
+        WorkStandardAggregateVO latest = service.getWorkStandard(TENANT, revisedId);
+        WorkStandardRequestVO clear = request(10L, "links-clear", 0);
+        clear.setExpectedUpdatedAt(latest.getHeader().getUpdatedAt());
+        service.updateWorkStandard(TENANT, ACTOR, revisedId, clear);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tb_co_work_standard_process_input_dt "
+                + "WHERE work_standard_id=?", Integer.class, revisedId)).isZero();
+        service.deleteWorkStandard(TENANT, ACTOR, revisedId);
+    }
+
+    @Test
+    void processInputLinksFollowNewPositionsAfterReorder() throws Exception {
+        seed(TENANT);
+        WorkStandardRequestVO create = request(10L, "reorder", 4);
+        for (int i = 0; i < 4; i++) {
+            create.getFormulaRows().get(i).setClientKey("f" + (i + 1));
+        }
+        create.getProcessRows().get(0).setInputFormulaKeys(Collections.singletonList("f1"));
+        create.getProcessRows().get(1).setInputFormulaKeys(Arrays.asList("f4", "f2"));
+        long id = service.createWorkStandard(TENANT, ACTOR, create).getHeader().getWorkStandardId();
+        WorkStandardAggregateVO read = service.getWorkStandard(TENANT, id);
+
+        WorkStandardRequestVO reordered = request(10L, "reorder", 4);
+        reordered.setExpectedUpdatedAt(read.getHeader().getUpdatedAt());
+        java.util.List<WorkStandardRequestVO.ProcessRow> processes = new java.util.ArrayList<WorkStandardRequestVO.ProcessRow>();
+        java.util.List<WorkStandardRequestVO.FormulaRow> formulas = new java.util.ArrayList<WorkStandardRequestVO.FormulaRow>();
+        for (int i = 3; i >= 0; i--) {
+            WorkStandardRequestVO.ProcessRow process = reordered.getProcessRows().get(i);
+            process.setProcessDetailId(read.getProcessRows().get(i).getProcessDetailId());
+            processes.add(process);
+            WorkStandardRequestVO.FormulaRow formula = reordered.getFormulaRows().get(i);
+            Long formulaId = read.getFormulaRows().get(i).getFormulaDetailId();
+            formula.setFormulaDetailId(formulaId);
+            formula.setClientKey(String.valueOf(formulaId));
+            formulas.add(formula);
+        }
+        // 이전 p1 -> 가1, 이전 p2 -> 가4, 가2 (이제 3번째·2번째 위치)
+        processes.get(3).setInputFormulaKeys(Collections.singletonList(
+                String.valueOf(read.getFormulaRows().get(0).getFormulaDetailId())));
+        processes.get(2).setInputFormulaKeys(Arrays.asList(
+                String.valueOf(read.getFormulaRows().get(3).getFormulaDetailId()),
+                String.valueOf(read.getFormulaRows().get(1).getFormulaDetailId())));
+        reordered.setProcessRows(processes);
+        reordered.setFormulaRows(formulas);
+        WorkStandardAggregateVO updated = service.updateWorkStandard(TENANT, ACTOR, id, reordered);
+
+        assertThat(updated.getProcessRows()).extracting("description").containsExactly("p4", "p3", "p2", "p1");
+        assertThat(updated.getProcessRows()).extracting("inputMaterials")
+                .containsExactly("", "", "가4 > 가2", "가1");
     }
 
     @Test

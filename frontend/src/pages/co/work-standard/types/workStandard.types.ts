@@ -34,13 +34,15 @@ export type WorkStandardProcessRow = {
   groupName?: string;
   processGroup: string;
   processName: string;
+  /**
+   * 이 공정에 투입되는 배합비 행의 rowId(투입 순서대로). 연결의 기준이며 저장되는 값이다.
+   * 저장된 행은 `String(formulaDetailId)`, 새 행은 임시 rowId다.
+   */
+  inputFormulaRowIds: string[];
+  /** 표시 전용. 연결된 배합비 행의 현재 투입순서를 중복 없이 연결 순서대로 ` > `로 이은 값. 저장하지 않는다. */
   inputMaterials: string;
   description: string;
   important: boolean;
-  place: string;
-  equipment: string;
-  container: string;
-  method: string;
   tempFrom: number;
   tempTo: number;
   tempTol: number;
@@ -53,11 +55,6 @@ export type WorkStandardProcessRow = {
   filterTool: string;
   filterValue: number;
   filterUnit: string;
-  itemName: string;
-  box: string;
-  qty: number;
-  area: number;
-  workMinutes: number;
   remark: string;
 };
 
@@ -165,6 +162,8 @@ export type WorkStandardSavePayload = {
   /** Required for update; copied from the server aggregate loaded by the editor. */
   expectedUpdatedAt?: WorkStandardTimestamp;
   header: WorkStandardHeader;
+  /** 'child'(품규)이면 배합비는 품군 소유라서 formulaRows를 서버로 보내지 않는다. */
+  itemKind?: WorkStandardItemKind | null;
   /** 자체 공정만 담는다. */
   processRows: WorkStandardProcessRow[];
   formulaRows: WorkStandardFormulaRow[];
@@ -175,13 +174,8 @@ export type WorkStandardSavePayload = {
 export type WorkStandardProcessSaveRow = Pick<
   WorkStandardProcessRow,
   | 'processDetailId'
-  | 'inputMaterials'
   | 'description'
   | 'important'
-  | 'place'
-  | 'equipment'
-  | 'container'
-  | 'method'
   | 'tempFrom'
   | 'tempTo'
   | 'tempTol'
@@ -194,13 +188,12 @@ export type WorkStandardProcessSaveRow = Pick<
   | 'filterTool'
   | 'filterValue'
   | 'filterUnit'
-  | 'itemName'
-  | 'box'
-  | 'qty'
-  | 'area'
-  | 'workMinutes'
   | 'remark'
-> & { processMapId: number };
+> & {
+  processMapId: number;
+  /** 연결된 배합비 행의 clientKey(= 배합비 행 rowId)를 투입 순서대로 담는다. */
+  inputFormulaKeys: string[];
+};
 
 export type WorkStandardFormulaSaveRow = Pick<
   WorkStandardFormulaRow,
@@ -211,6 +204,8 @@ export type WorkStandardFormulaSaveRow = Pick<
   | 'bomType'
   | 'materialDissolving'
 > & {
+  /** 요청 안에서 유일한 행 키. 공정 행의 inputFormulaKeys가 이 값을 가리킨다. */
+  clientKey: string;
   materialId: number;
   validFrom: WorkStandardLocalDate | null;
   validTo: WorkStandardLocalDate | null;
@@ -312,7 +307,14 @@ export type WorkStandardHeaderRecord = {
   salesManagerName: string | null;
 };
 
-export type WorkStandardProcessRecord = Omit<WorkStandardProcessSaveRow, 'processMapId'> & {
+export type WorkStandardProcessRecord = Omit<
+  WorkStandardProcessSaveRow,
+  'processMapId' | 'inputFormulaKeys'
+> & {
+  /** 서버가 연결 순서대로 돌려주는 배합비 상세 ID */
+  inputFormulaDetailIds: number[];
+  /** 서버가 만든 표시용 투입원료. 읽기 전용이며 다시 보내지 않는다. */
+  inputMaterials: string;
   processDetailId: number;
   processMapId: number;
   processId: number;
@@ -321,7 +323,7 @@ export type WorkStandardProcessRecord = Omit<WorkStandardProcessSaveRow, 'proces
   groupName: string;
 };
 
-export type WorkStandardFormulaRecord = Omit<WorkStandardFormulaSaveRow, 'materialId'> & {
+export type WorkStandardFormulaRecord = Omit<WorkStandardFormulaSaveRow, 'materialId' | 'clientKey'> & {
   formulaDetailId: number;
   materialId: number;
   materialCode: string;

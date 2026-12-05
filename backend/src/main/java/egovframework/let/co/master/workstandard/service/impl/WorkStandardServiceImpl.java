@@ -29,6 +29,8 @@ import egovframework.let.co.master.workstandard.domain.model.WorkStandardFormula
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardGroupSourceVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardKey;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessInputBatchVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessInputVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessOptionVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardReferenceCondition;
@@ -54,6 +56,17 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
     private static final int CHANGE_REASON_MAX_LENGTH = 500;
     private static final String STALE_MESSAGE = "작업표준서가 다른 사용자에 의해 변경되었습니다. 다시 조회해 주세요.";
     private static final String NOT_LATEST_REVISION_MESSAGE = "최신 버전에서만 버전 갱신할 수 있습니다. 다시 조회해 주세요.";
+    private static final int INPUT_ORDER_MAX_LENGTH = 100;
+    private static final String INPUT_ORDER_FORBIDDEN_MESSAGE = "배합비 투입순서에는 '>' 또는 ','를 사용할 수 없습니다.";
+    private static final String INPUT_ORDER_LENGTH_MESSAGE =
+            "배합비 투입순서는 " + INPUT_ORDER_MAX_LENGTH + "자 이하여야 합니다.";
+    private static final String UNKNOWN_INPUT_FORMULA_MESSAGE = "공정 투입원료는 배합비 항목에서 선택해 주세요.";
+    private static final String DUPLICATE_INPUT_FORMULA_MESSAGE = "한 배합비 항목은 하나의 공정에만 투입할 수 있습니다.";
+    private static final String DUPLICATE_INPUT_IN_ROW_MESSAGE = "한 공정에 같은 배합비 항목을 중복해서 선택할 수 없습니다.";
+    private static final String MISSING_INPUT_KEYS_MESSAGE =
+            "공정 투입원료 정보가 누락되었습니다. 화면을 새로고침한 뒤 다시 저장해 주세요.";
+    private static final String DUPLICATE_CLIENT_KEY_MESSAGE = "배합비 항목 키가 중복되었습니다.";
+    private static final String INPUT_MATERIALS_SEPARATOR = " > ";
 
     private final WorkStandardDAO workStandardDAO;
     private final MaterialInfoDAO materialInfoDAO;
@@ -163,6 +176,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         validateRequest(tenantId, request, existing.getItemKind());
         WorkStandardAggregateVO before = loadAggregate(tenantId, workStandardId);
         validateDetailIds(request, before);
+        requireInputKeysForLinkedRows(request, before);
         WorkStandardHeaderVO header = updateHeader(tenantId, actorId, workStandardId, request, existing);
         int updatedRows;
         try {
@@ -292,6 +306,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         }
 
         WorkStandardAggregateVO before = loadAggregate(tenantId, workStandardId);
+        workStandardDAO.deleteProcessInputs(key);
         workStandardDAO.deleteProcessRows(key);
         workStandardDAO.deleteFormulaRows(key);
         workStandardDAO.deleteSubMaterialRows(key);
@@ -327,8 +342,11 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         }
         WorkStandardAggregateVO aggregate = new WorkStandardAggregateVO();
         aggregate.setHeader(header);
-        aggregate.setProcessRows(emptyIfNull(workStandardDAO.selectProcessRows(key)));
-        aggregate.setFormulaRows(emptyIfNull(workStandardDAO.selectFormulaRows(key)));
+        List<WorkStandardProcessVO> processRows = emptyIfNull(workStandardDAO.selectProcessRows(key));
+        List<WorkStandardFormulaVO> formulaRows = emptyIfNull(workStandardDAO.selectFormulaRows(key));
+        applyProcessInputs(key, processRows, formulaRows);
+        aggregate.setProcessRows(processRows);
+        aggregate.setFormulaRows(formulaRows);
         aggregate.setSubMaterialRows(emptyIfNull(workStandardDAO.selectSubMaterialRows(key)));
         aggregate.setSetProductRows(emptyIfNull(workStandardDAO.selectSetProductRows(key)));
         if ("child".equals(header.getItemKind()) && header.getGroupMaterialId() != null) {
@@ -353,12 +371,56 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
                 source.setRevision(sourceHeader.getRevision());
                 source.setLatestRevision(latestSource != null ? latestSource.getRevision() : sourceHeader.getRevision());
                 WorkStandardKey sourceKey = new WorkStandardKey(tenantId, sourceHeader.getWorkStandardId());
-                source.setProcessRows(emptyIfNull(workStandardDAO.selectProcessRows(sourceKey)));
-                source.setFormulaRows(emptyIfNull(workStandardDAO.selectFormulaRows(sourceKey)));
+                List<WorkStandardProcessVO> sourceProcessRows =
+                        emptyIfNull(workStandardDAO.selectProcessRows(sourceKey));
+                List<WorkStandardFormulaVO> sourceFormulaRows =
+                        emptyIfNull(workStandardDAO.selectFormulaRows(sourceKey));
+                applyProcessInputs(sourceKey, sourceProcessRows, sourceFormulaRows);
+                source.setProcessRows(sourceProcessRows);
+                source.setFormulaRows(sourceFormulaRows);
                 aggregate.setGroupSource(source);
             }
         }
         return aggregate;
+    }
+
+    /** 연결 테이블을 읽어 공정행의 inputFormulaDetailIds(연결 순서)와 파생 표시값 inputMaterials를 채운다. */
+    private void applyProcessInputs(
+            WorkStandardKey key, List<WorkStandardProcessVO> processRows, List<WorkStandardFormulaVO> formulaRows)
+            throws Exception {
+        Map<Long, List<Long>> idsByProcess = new HashMap<Long, List<Long>>();
+        List<WorkStandardProcessInputVO> inputs = workStandardDAO.selectProcessInputs(key);
+        if (inputs != null) {
+            List<WorkStandardProcessInputVO> ordered = new ArrayList<WorkStandardProcessInputVO>(inputs);
+            Collections.sort(ordered, (left, right) -> left.getSortSeq().compareTo(right.getSortSeq()));
+            for (WorkStandardProcessInputVO input : ordered) {
+                List<Long> ids = idsByProcess.get(input.getProcessDetailId());
+                if (ids == null) {
+                    ids = new ArrayList<Long>();
+                    idsByProcess.put(input.getProcessDetailId(), ids);
+                }
+                ids.add(input.getFormulaDetailId());
+            }
+        }
+        Map<Long, String> orderByFormula = new HashMap<Long, String>();
+        for (WorkStandardFormulaVO formula : formulaRows) {
+            orderByFormula.put(formula.getFormulaDetailId(), formula.getInputOrder());
+        }
+        for (WorkStandardProcessVO process : processRows) {
+            List<Long> ids = idsByProcess.get(process.getProcessDetailId());
+            if (ids == null) {
+                ids = new ArrayList<Long>();
+            }
+            process.setInputFormulaDetailIds(ids);
+            java.util.LinkedHashSet<String> labels = new java.util.LinkedHashSet<String>();
+            for (Long formulaId : ids) {
+                String label = orderByFormula.get(formulaId);
+                if (StringUtils.hasText(label)) {
+                    labels.add(label);
+                }
+            }
+            process.setInputMaterials(String.join(INPUT_MATERIALS_SEPARATOR, labels));
+        }
     }
 
     private WorkStandardHeaderVO createHeader(
@@ -457,8 +519,8 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             throw new IllegalArgumentException("사용할 수 없는 변경구분입니다.");
         }
         validateUsers(tenantId, request);
-        Set<String> inputOrders = validateFormulas(tenantId, request.getFormulaRows(), itemKind);
-        validateProcesses(tenantId, request.getProcessRows(), inputOrders);
+        Set<String> clientKeys = validateFormulas(tenantId, request.getFormulaRows(), itemKind);
+        validateProcesses(tenantId, request.getProcessRows(), clientKeys);
         validateSubMaterials(tenantId, request.getSubMaterialRows());
         validateSetProducts(tenantId, request.getSetProductRows());
     }
@@ -475,7 +537,8 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
     }
 
     private void validateProcesses(
-            Long tenantId, List<WorkStandardRequestVO.ProcessRow> rows, Set<String> inputOrders) throws Exception {
+            Long tenantId, List<WorkStandardRequestVO.ProcessRow> rows, Set<String> clientKeys) throws Exception {
+        Set<String> linkedKeys = new HashSet<String>();
         for (WorkStandardRequestVO.ProcessRow row : rows) {
             if (row == null || row.getProcessMapId() == null || row.getProcessMapId() <= 0) {
                 throw new IllegalArgumentException("공정행의 공정·작업장 연결은 필수입니다.");
@@ -483,13 +546,17 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             if (!StringUtils.hasText(row.getDescription())) {
                 throw new IllegalArgumentException("공정행의 작업설명은 필수입니다.");
             }
-            if (!isInteger(row.getQty()) || !isInteger(row.getWorkMinutes())) {
-                throw new IllegalArgumentException("공정 수량과 작업시간은 정수만 입력할 수 있습니다.");
-            }
-            if (StringUtils.hasText(row.getInputMaterials())) {
-                for (String value : row.getInputMaterials().split("\\s*>\\s*", -1)) {
-                    if (!StringUtils.hasText(value) || !inputOrders.contains(value.trim())) {
-                        throw new IllegalArgumentException("공정 투입원료는 배합비의 투입순서에서 선택해 주세요.");
+            if (row.getInputFormulaKeys() != null) {
+                Set<String> rowKeys = new HashSet<String>();
+                for (String key : row.getInputFormulaKeys()) {
+                    if (!StringUtils.hasText(key) || !clientKeys.contains(key)) {
+                        throw new IllegalArgumentException(UNKNOWN_INPUT_FORMULA_MESSAGE);
+                    }
+                    if (!rowKeys.add(key)) {
+                        throw new IllegalArgumentException(DUPLICATE_INPUT_IN_ROW_MESSAGE);
+                    }
+                    if (!linkedKeys.add(key)) {
+                        throw new IllegalArgumentException(DUPLICATE_INPUT_FORMULA_MESSAGE);
                     }
                 }
             }
@@ -505,7 +572,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         if ("child".equals(itemKind) && !rows.isEmpty()) {
             throw new IllegalArgumentException("품규 자체 배합비는 저장할 수 없습니다.");
         }
-        Set<String> inputOrders = new HashSet<String>();
+        Set<String> clientKeys = new HashSet<String>();
         BigDecimal contentTotal = BigDecimal.ZERO;
         for (WorkStandardRequestVO.FormulaRow row : rows) {
             if (row == null || row.getMaterialId() == null || row.getMaterialId() <= 0) {
@@ -514,8 +581,17 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             if (!StringUtils.hasText(row.getInputOrder())) {
                 throw new IllegalArgumentException("배합비 투입순서는 필수입니다.");
             }
-            String inputOrder = row.getInputOrder().trim();
-            inputOrders.add(inputOrder);
+            String inputOrder = normalizeInputOrder(row.getInputOrder());
+            if (inputOrder.indexOf('>') >= 0 || inputOrder.indexOf(',') >= 0) {
+                throw new IllegalArgumentException(INPUT_ORDER_FORBIDDEN_MESSAGE);
+            }
+            if (inputOrder.length() > INPUT_ORDER_MAX_LENGTH) {
+                throw new IllegalArgumentException(INPUT_ORDER_LENGTH_MESSAGE);
+            }
+            row.setInputOrder(inputOrder);
+            if (StringUtils.hasText(row.getClientKey()) && !clientKeys.add(row.getClientKey())) {
+                throw new IllegalArgumentException(DUPLICATE_CLIENT_KEY_MESSAGE);
+            }
             if (row.getContentPercent() == null || row.getContentPercent().compareTo(BigDecimal.ZERO) < 0
                     || row.getContentPercent().compareTo(new BigDecimal("100")) > 0) {
                 throw new IllegalArgumentException("배합비 함량은 0 이상 100 이하여야 합니다.");
@@ -530,7 +606,11 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         if (contentTotal.compareTo(new BigDecimal("100")) > 0) {
             throw new IllegalArgumentException("배합비 함량 합계는 100%를 초과할 수 없습니다.");
         }
-        return inputOrders;
+        return clientKeys;
+    }
+
+    private String normalizeInputOrder(String value) {
+        return value.replaceAll("[\\s\\u00A0\\u3000]+", " ").trim();
     }
 
     private void validateSubMaterials(Long tenantId, List<WorkStandardRequestVO.SubMaterialRow> rows)
@@ -575,6 +655,26 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         }
     }
 
+    /** 수정 시 기존 연결이 있는 공정행이 inputFormulaKeys를 보내지 않으면(null) 연결이 조용히 지워지므로 거부한다. */
+    private void requireInputKeysForLinkedRows(WorkStandardRequestVO request, WorkStandardAggregateVO before) {
+        Set<Long> linkedProcessIds = new HashSet<Long>();
+        for (WorkStandardProcessVO row : before.getProcessRows()) {
+            if (row.getProcessDetailId() != null && row.getInputFormulaDetailIds() != null
+                    && !row.getInputFormulaDetailIds().isEmpty()) {
+                linkedProcessIds.add(row.getProcessDetailId());
+            }
+        }
+        if (linkedProcessIds.isEmpty()) {
+            return;
+        }
+        for (WorkStandardRequestVO.ProcessRow row : request.getProcessRows()) {
+            if (row != null && row.getInputFormulaKeys() == null && row.getProcessDetailId() != null
+                    && linkedProcessIds.contains(row.getProcessDetailId())) {
+                throw new IllegalArgumentException(MISSING_INPUT_KEYS_MESSAGE);
+            }
+        }
+    }
+
     private void writeDetails(
             Long tenantId, Long actorId, Long workStandardId, WorkStandardRequestVO request,
             String itemKind, WorkStandardAggregateVO before) throws Exception {
@@ -586,6 +686,8 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
                 setProductRows(tenantId, workStandardId, actorId, request);
 
         if (before != null) {
+            // 연결(FK RESTRICT)을 먼저 지워야 공정·배합비 행을 삭제할 수 있다. 연결은 아래에서 다시 쓴다.
+            workStandardDAO.deleteProcessInputs(new WorkStandardKey(tenantId, workStandardId));
             workStandardDAO.deleteProcessRowsExceptIds(
                     batch(tenantId, actorId, workStandardId, rowsWithIds(processRows, WorkStandardProcessVO::getProcessDetailId)));
             workStandardDAO.deleteFormulaRowsExceptIds(
@@ -612,8 +714,63 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
 
         insertProcessRows(tenantId, actorId, workStandardId, processRows);
         insertFormulaRows(tenantId, actorId, workStandardId, formulaRows);
+        insertProcessInputs(tenantId, actorId, workStandardId, request, itemKind);
         insertSubMaterialRows(tenantId, actorId, workStandardId, subMaterialRows);
         insertSetProductRows(tenantId, actorId, workStandardId, setProductRows);
+    }
+
+    /**
+     * 요청의 inputFormulaKeys(배합비 clientKey)를 저장된 행 ID로 풀어 연결을 다시 쓴다. 행은 sort_seq가 요청 순서와
+     * 같으므로 저장 후 sort_seq 순으로 읽어 요청 위치와 ID를 대응시킨다.
+     */
+    private void insertProcessInputs(
+            Long tenantId, Long actorId, Long workStandardId, WorkStandardRequestVO request, String itemKind)
+            throws Exception {
+        boolean hasLinks = false;
+        for (WorkStandardRequestVO.ProcessRow row : request.getProcessRows()) {
+            if (row.getInputFormulaKeys() != null && !row.getInputFormulaKeys().isEmpty()) {
+                hasLinks = true;
+                break;
+            }
+        }
+        if (!hasLinks || "child".equals(itemKind)) {
+            return;
+        }
+        WorkStandardKey key = new WorkStandardKey(tenantId, workStandardId);
+        List<WorkStandardProcessVO> savedProcesses = emptyIfNull(workStandardDAO.selectProcessRows(key));
+        List<WorkStandardFormulaVO> savedFormulas = emptyIfNull(workStandardDAO.selectFormulaRows(key));
+        if (savedProcesses.size() != request.getProcessRows().size()
+                || savedFormulas.size() != request.getFormulaRows().size()) {
+            throw new IllegalStateException("투입원료 연결 대상 행을 확인할 수 없습니다.");
+        }
+        Map<String, Long> formulaIdByKey = new HashMap<String, Long>();
+        for (int i = 0; i < request.getFormulaRows().size(); i++) {
+            String clientKey = request.getFormulaRows().get(i).getClientKey();
+            if (StringUtils.hasText(clientKey)) {
+                formulaIdByKey.put(clientKey, savedFormulas.get(i).getFormulaDetailId());
+            }
+        }
+        List<WorkStandardProcessInputVO> links = new ArrayList<WorkStandardProcessInputVO>();
+        for (int i = 0; i < request.getProcessRows().size(); i++) {
+            List<String> keys = request.getProcessRows().get(i).getInputFormulaKeys();
+            if (keys == null) {
+                continue;
+            }
+            int sequence = 1;
+            for (String clientKey : keys) {
+                WorkStandardProcessInputVO link = new WorkStandardProcessInputVO();
+                link.setProcessDetailId(savedProcesses.get(i).getProcessDetailId());
+                link.setFormulaDetailId(formulaIdByKey.get(clientKey));
+                link.setSortSeq(sequence++);
+                links.add(link);
+            }
+        }
+        WorkStandardProcessInputBatchVO batch = new WorkStandardProcessInputBatchVO();
+        batch.setTenantId(tenantId);
+        batch.setActorId(actorId);
+        batch.setWorkStandardId(workStandardId);
+        batch.setRows(links);
+        workStandardDAO.insertProcessInputs(batch);
     }
 
     private List<WorkStandardProcessVO> processRows(
@@ -628,13 +785,8 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             row.setActorId(actorId);
             row.setSortSeq(sequence++);
             row.setProcessMapId(source.getProcessMapId());
-            row.setInputMaterials(source.getInputMaterials());
             row.setDescription(source.getDescription());
             row.setImportant(source.getImportant());
-            row.setPlace(source.getPlace());
-            row.setEquipment(source.getEquipment());
-            row.setContainer(source.getContainer());
-            row.setMethod(source.getMethod());
             row.setTempFrom(source.getTempFrom());
             row.setTempTo(source.getTempTo());
             row.setTempTol(source.getTempTol());
@@ -647,11 +799,6 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             row.setFilterTool(source.getFilterTool());
             row.setFilterValue(source.getFilterValue());
             row.setFilterUnit(source.getFilterUnit());
-            row.setItemName(source.getItemName());
-            row.setBox(source.getBox());
-            row.setQty(source.getQty());
-            row.setArea(source.getArea());
-            row.setWorkMinutes(source.getWorkMinutes());
             row.setRemark(source.getRemark());
             rows.add(row);
         }
@@ -893,10 +1040,6 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
 
     private boolean isPositive(BigDecimal value) {
         return value != null && value.compareTo(BigDecimal.ZERO) > 0;
-    }
-
-    private boolean isInteger(BigDecimal value) {
-        return value == null || value.stripTrailingZeros().scale() <= 0;
     }
 
     private String generateWorkStandardNo(Long tenantId) throws Exception {

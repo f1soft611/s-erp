@@ -6,6 +6,8 @@ import egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailB
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardFormulaVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardKey;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessInputBatchVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessInputVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessOptionVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardReferenceCondition;
@@ -40,6 +42,8 @@ public interface WorkStandardDAO {
 
     List<WorkStandardFormulaVO> selectFormulaRows(WorkStandardKey key) throws Exception;
 
+    List<WorkStandardProcessInputVO> selectProcessInputs(WorkStandardKey key) throws Exception;
+
     List<WorkStandardSubMaterialVO> selectSubMaterialRows(WorkStandardKey key) throws Exception;
 
     List<WorkStandardSetProductVO> selectSetProductRows(WorkStandardKey key) throws Exception;
@@ -51,6 +55,8 @@ public interface WorkStandardDAO {
     int updatePreviousRevisionEndDate(WorkStandardHeaderVO header) throws Exception;
 
     int deleteWorkStandardHeader(WorkStandardKey key) throws Exception;
+
+    int deleteProcessInputs(WorkStandardKey key) throws Exception;
 
     int deleteProcessRows(WorkStandardKey key) throws Exception;
 
@@ -77,6 +83,8 @@ public interface WorkStandardDAO {
     int deleteSetProductRowsExceptIds(WorkStandardDetailBatchVO<WorkStandardSetProductVO> batch) throws Exception;
 
     int insertProcessRows(WorkStandardDetailBatchVO<WorkStandardProcessVO> batch) throws Exception;
+
+    int insertProcessInputs(WorkStandardProcessInputBatchVO batch) throws Exception;
 
     int insertFormulaRows(WorkStandardDetailBatchVO<WorkStandardFormulaVO> batch) throws Exception;
 

@@ -16,8 +16,17 @@ import {
   duplicateProcessRow,
 } from '../data/workStandardProcess';
 import { hasGridChanges, resolveActiveRows } from '../data/workStandardRows';
-import { isProcessRowEditable } from '../services/workStandardRules';
+import {
+  buildInputOrderOptions,
+  applyInputOrderSelection,
+  deriveInputMaterials,
+  findUnlinkedFormulaRows,
+  isProcessRowEditable,
+  pickSelfProcessRows,
+  type InputOrderToggles,
+} from '../services/workStandardRules';
 import type {
+  WorkStandardFormulaRow,
   WorkStandardProcessOption,
   WorkStandardProcessRow,
 } from '../types/workStandard.types';
@@ -25,7 +34,10 @@ import type {
 type Props = {
   /** 품군 행(source = 'group')이 앞에, 자체 행이 뒤에 오는 병합된 행 */
   rows: WorkStandardProcessRow[];
-  formulaRows?: Array<{ inputOrder?: string; materialName: string }>;
+  /** 투입원료로 고를 수 있는 배합비 행(최신 화면 상태). rowId가 연결의 키다. */
+  formulaRows?: WorkStandardFormulaRow[];
+  /** false이면 투입원료를 고를 수 없고 연결 안내도 표시하지 않는다(품규는 배합비가 없다). */
+  inputLinkable?: boolean;
   disabled?: boolean;
   validationAttempt?: number;
   /** 품규일 때 품군 공정이 잠겨 있다는 안내 */
@@ -38,6 +50,7 @@ const createSelfRow = () => createEmptyProcessRow('self');
 export function WorkStandardProcessTab({
   rows,
   formulaRows = [],
+  inputLinkable = true,
   disabled = false,
   validationAttempt = 0,
   groupNotice,
@@ -54,28 +67,36 @@ export function WorkStandardProcessTab({
     rowId: string;
     applyPatch?: (changes: Partial<WorkStandardProcessRow>) => void;
   } | null>(null);
+  /** 경고 계산용 현재 공정 행(그리드의 추가·수정·삭제 반영) */
+  const [liveRows, setLiveRows] = useState(rows);
 
   useEffect(() => {
     if (validationAttempt > 0) gridRef.current?.validate();
   }, [validationAttempt]);
 
-  const inputOrderOptions = useMemo(
-    () => {
-      const materialsByOrder = new Map<string, string[]>();
-      formulaRows.forEach((row) => {
-        const inputOrder = row.inputOrder?.trim() ?? '';
-        if (!inputOrder) return;
-        const materials = materialsByOrder.get(inputOrder) ?? [];
-        materials.push(row.materialName);
-        materialsByOrder.set(inputOrder, materials);
-      });
-      return [...materialsByOrder].map(([inputOrder, materials]) => ({
-        inputOrder,
-        materialName: materials.join(', '),
-      }));
-    },
+  const currentRows = useCallback(
+    () => pickSelfProcessRows(gridRef.current?.getActiveRows() ?? rows),
+    [rows],
+  );
+
+  const unlinkedFormulaRows = useMemo(
+    () => (inputLinkable ? findUnlinkedFormulaRows(formulaRows, pickSelfProcessRows(liveRows)) : []),
+    [formulaRows, inputLinkable, liveRows],
+  );
+
+  const getInputDisplay = useCallback(
+    (row: WorkStandardProcessRow) =>
+      row.inputFormulaRowIds.length === 0 ? '' : deriveInputMaterials(formulaRows, row.inputFormulaRowIds),
     [formulaRows],
   );
+
+  const inputPickerModel = useMemo(() => {
+    if (inputPickerTarget === null) return null;
+    const all = currentRows();
+    const target = all.find((row) => row.rowId === inputPickerTarget.rowId);
+    if (!target) return null;
+    return { options: buildInputOrderOptions(formulaRows, target, all) };
+  }, [currentRows, formulaRows, inputPickerTarget]);
 
   const chooseProcess = useCallback((row: WorkStandardProcessRow) => {
     setProcessPickerTarget({ mode: 'single', rowId: row.rowId });
@@ -117,8 +138,18 @@ export function WorkStandardProcessTab({
         onOpenProcessPicker: openProcessPicker,
         onChooseInputMaterials: chooseInputMaterials,
         onOpenInputPicker: openInputPicker,
+        getInputDisplay,
+        inputLinkable,
       }),
-    [disabled, chooseInputMaterials, chooseProcess, openInputPicker, openProcessPicker],
+    [
+      disabled,
+      chooseInputMaterials,
+      chooseProcess,
+      getInputDisplay,
+      inputLinkable,
+      openInputPicker,
+      openProcessPicker,
+    ],
   );
 
   const handleProcessConfirm = (options: WorkStandardProcessOption[]) => {
@@ -158,20 +189,38 @@ export function WorkStandardProcessTab({
     setProcessPickerTarget(null);
   };
 
-  const handleInputConfirm = (value: string) => {
-    if (inputPickerTarget) {
-      if (inputPickerTarget.applyPatch) {
-        inputPickerTarget.applyPatch({ inputMaterials: value });
-      } else {
-        gridRef.current?.setCellValue(inputPickerTarget.rowId, 'inputMaterials', value);
-      }
-    }
+  /**
+   * 사용자가 건드린 라벨만 연결에 반영한다. 건드리지 않은 라벨의 기존 연결은 그대로 둔다.
+   * 이후 라벨이 바뀌어도 연결은 유지된다.
+   */
+  const handleInputConfirm = (toggles: InputOrderToggles) => {
+    const target = inputPickerTarget;
     setInputPickerTarget(null);
+    if (!target) return;
+    const all = currentRows();
+    const current = all.find((row) => row.rowId === target.rowId);
+    if (!current) return;
+    const inputFormulaRowIds = applyInputOrderSelection(formulaRows, current, all, toggles);
+    const unchanged =
+      inputFormulaRowIds.length === current.inputFormulaRowIds.length &&
+      inputFormulaRowIds.every((id, index) => id === current.inputFormulaRowIds[index]);
+    if (unchanged) return;
+    const patch = {
+      inputFormulaRowIds,
+      inputMaterials: deriveInputMaterials(formulaRows, inputFormulaRowIds),
+    };
+    if (target.applyPatch) {
+      target.applyPatch(patch);
+    } else {
+      gridRef.current?.setCellValue(target.rowId, 'inputMaterials', patch);
+    }
   };
 
   const handleChangesChange = useCallback(
     (next: F1GridChanges<WorkStandardProcessRow>) => {
-      onRowsChange?.(resolveActiveRows(rows, next), hasGridChanges(next));
+      const active = resolveActiveRows(rows, next);
+      setLiveRows(active);
+      onRowsChange?.(active, hasGridChanges(next));
     },
     [onRowsChange, rows],
   );
@@ -181,6 +230,13 @@ export function WorkStandardProcessTab({
       {groupNotice ? (
         <Alert severity="info" sx={{ m: { xs: 1.5, sm: 2 }, mb: 0 }}>
           {groupNotice}
+        </Alert>
+      ) : null}
+      {unlinkedFormulaRows.length > 0 ? (
+        <Alert severity="warning" role="status" sx={{ m: { xs: 1.5, sm: 2 }, mb: 0 }}>
+          {`연결되지 않은 배합비: ${unlinkedFormulaRows
+            .map((row) => `${formulaRows.indexOf(row) + 1}행${row.materialName ? ` ${row.materialName}` : ''}`)
+            .join(', ')}`}
         </Alert>
       ) : null}
       <Box
@@ -251,10 +307,9 @@ export function WorkStandardProcessTab({
           onConfirm={handleProcessConfirm}
         />
       ) : null}
-      {inputPickerTarget !== null ? (
+      {inputPickerTarget !== null && inputPickerModel !== null ? (
         <WorkStandardInputMaterialPickerDialog
-          options={inputOrderOptions}
-          value={rows.find((row) => row.rowId === inputPickerTarget.rowId)?.inputMaterials ?? ''}
+          options={inputPickerModel.options}
           onClose={() => setInputPickerTarget(null)}
           onConfirm={handleInputConfirm}
         />

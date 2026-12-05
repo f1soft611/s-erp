@@ -37,13 +37,10 @@ public class WorkStandardRequestVO {
     public static class ProcessRow {
         private Long processDetailId;
         private Long processMapId;
-        private String inputMaterials;
+        @Schema(description = "투입원료로 연결할 배합비 행의 clientKey 목록(투입 순서대로)")
+        private List<String> inputFormulaKeys;
         private String description;
         private Boolean important;
-        private String place;
-        private String equipment;
-        private String container;
-        private String method;
         private BigDecimal tempFrom;
         private BigDecimal tempTo;
         private BigDecimal tempTol;
@@ -56,11 +53,6 @@ public class WorkStandardRequestVO {
         private String filterTool;
         private BigDecimal filterValue;
         private String filterUnit;
-        private String itemName;
-        private String box;
-        private BigDecimal qty;
-        private BigDecimal area;
-        private BigDecimal workMinutes;
         private String remark;
     }
 
@@ -68,6 +60,8 @@ public class WorkStandardRequestVO {
     @Setter
     public static class FormulaRow {
         private Long formulaDetailId;
+        @Schema(description = "요청 범위 내 배합비 행 식별 키(선택). 공정행 inputFormulaKeys가 참조한다")
+        private String clientKey;
         private String inputOrder;
         private Long materialId;
         private BigDecimal contentPercent;

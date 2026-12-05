@@ -400,6 +400,7 @@ export function useWorkStandardEditor({
         const revised = await reviseWorkStandard(loaded.workStandardId, {
           expectedUpdatedAt: loaded.updatedAt,
           header,
+          itemKind,
           processRows: currentRows.current.process,
           formulaRows: currentRows.current.formula,
           subMaterialRows: currentRows.current.sub,
@@ -419,7 +420,7 @@ export function useWorkStandardEditor({
         setRevisePending(false);
       }
     },
-    [applySaved, header, loaded, onRevised, showSuccess],
+    [applySaved, header, itemKind, loaded, onRevised, showSuccess],
   );
 
   const startCopy = useCallback(
@@ -530,6 +531,7 @@ export function useWorkStandardEditor({
         workStandardId: updateId,
         ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
         header,
+        itemKind,
         processRows: currentRows.current.process,
         formulaRows: currentRows.current.formula,
         subMaterialRows: currentRows.current.sub,
@@ -544,7 +546,7 @@ export function useWorkStandardEditor({
       savingRef.current = false;
       setSaving(false);
     }
-  }, [applySaved, editingId, header, loaded, mode, onSaved, showSuccess, validateCurrent, workStandardId]);
+  }, [applySaved, editingId, header, itemKind, loaded, mode, onSaved, showSuccess, validateCurrent, workStandardId]);
 
   const remove = useCallback(async () => {
     if (workStandardId === null || loaded === null) return;

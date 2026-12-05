@@ -135,7 +135,7 @@ class WorkStandardMapperContractTest {
         Map<String, Object> batch = batchParameters();
         for (String[] detail : new String[][] {
                 {"insertProcessRows", "deleteProcessRows", "tb_co_work_standard_process_dt", "process_detail_id",
-                        "process_map_id", "input_materials", "description", "temp_from", "filter_value"},
+                        "process_map_id", "description", "temp_from", "filter_value"},
                 {"insertFormulaRows", "deleteFormulaRows", "tb_co_work_standard_formula_dt", "formula_detail_id",
                         "input_order", "material_id", "unit", "content_percent", "consume_process", "bom_type",
                         "material_dissolving", "valid_from", "valid_to"},
@@ -220,6 +220,62 @@ class WorkStandardMapperContractTest {
                     .doesNotContain("NOT IN")
                     .contains("tenant_id = ?", "work_standard_id = ?");
         }
+    }
+
+    @Test
+    void processWritesOmitRemovedColumnsAndStoredInputMaterialsFromInsertAndUpsert() {
+        String insertSql = sql(statement("insertProcessRows").getBoundSql(batchParameters()));
+        int conflict = insertSql.indexOf("ON CONFLICT");
+        assertThat(conflict).isPositive();
+        for (String removed : new String[] {"item_name", "box", "qty", "area", "work_minutes", "method", "place",
+                "equipment", "container", "input_materials"}) {
+            // 컬럼 목록(INSERT)과 DO UPDATE SET 목록 모두에서 빠져 있어야 기본값/기존 값이 유지된다.
+            assertThat(insertSql).as(removed).doesNotContainPattern("\\b" + removed + "\\b");
+        }
+        assertThat(insertSql.substring(conflict)).contains("description = EXCLUDED.description",
+                "remark = EXCLUDED.remark", "filter_unit = EXCLUDED.filter_unit");
+    }
+
+    @Test
+    void processInputStatementsAreTenantScopedAndOrdered() {
+        Map<String, Object> key = new HashMap<String, Object>();
+        key.put("tenantId", 17L);
+        key.put("workStandardId", 31L);
+        String selectSql = sql(statement("selectProcessInputs").getBoundSql(key));
+        assertThat(selectSql).contains("FROM tb_co_work_standard_process_input_dt", "tenant_id = ?",
+                "work_standard_id = ?").endsWith("ORDER BY d.process_detail_id ASC, d.sort_seq ASC");
+        String deleteSql = sql(statement("deleteProcessInputs").getBoundSql(key));
+        assertThat(deleteSql).contains("DELETE FROM tb_co_work_standard_process_input_dt", "tenant_id = ?",
+                "work_standard_id = ?");
+
+        Map<String, Object> link1 = new HashMap<String, Object>();
+        link1.put("processDetailId", 501L);
+        link1.put("formulaDetailId", 601L);
+        link1.put("sortSeq", 1);
+        Map<String, Object> link2 = new HashMap<String, Object>(link1);
+        link2.put("formulaDetailId", 602L);
+        link2.put("sortSeq", 2);
+        Map<String, Object> batch = new HashMap<String, Object>();
+        batch.put("tenantId", 17L);
+        batch.put("workStandardId", 31L);
+        batch.put("actorId", 7L);
+        batch.put("rows", Arrays.asList(link1, link2));
+        BoundSql insert = statement("insertProcessInputs").getBoundSql(batch);
+        assertThat(sql(insert)).contains("INSERT INTO tb_co_work_standard_process_input_dt", "tenant_id",
+                "work_standard_id", "process_detail_id", "formula_detail_id", "sort_seq", "created_by",
+                "updated_by").containsPattern("\\)\\s*,\\s*\\(");
+        assertThat(insert.getParameterMappings()).filteredOn(mapping -> "tenantId".equals(mapping.getProperty()))
+                .hasSize(2);
+    }
+
+    @Test
+    void processResultMapNoLongerMapsRemovedColumnsOrStoredInputMaterials() {
+        List<String> properties = configuration.getResultMap("WorkStandardDAO.workStandardProcessMap")
+                .getResultMappings().stream().map(mapping -> mapping.getProperty())
+                .collect(java.util.stream.Collectors.toList());
+        assertThat(properties).doesNotContain("inputMaterials", "itemName", "box", "qty", "area", "workMinutes",
+                "method", "place", "equipment", "container");
+        assertThat(properties).contains("description", "important", "remark");
     }
 
     @Test
