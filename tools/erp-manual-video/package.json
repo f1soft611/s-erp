@@ -1,0 +1,16 @@
+{
+  "name": "erp-manual-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "validate": "node scripts/validate-scenario.mjs",
+    "compose": "node scripts/compose.mjs",
+    "record": "node scripts/record.mjs"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "givemotion": "0.1.6",
+    "playwright": "1.62.1"
+  }
+}

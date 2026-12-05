@@ -23,6 +23,16 @@
       "args": [
         "D:\\f1soft\\dev\\react\\S-ERP\\tools\\mcp-postgresql-test-write\\dist\\index.js"
       ]
+    },
+    "playwright": {
+      "type": "local",
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest"]
+    },
+    "openscreen": {
+      "type": "local",
+      "command": "node",
+      "args": ["tools/erp-manual-video/scripts/openscreen-mcp.mjs"]
     }
   }
 }
