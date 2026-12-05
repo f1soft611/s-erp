@@ -36,6 +36,8 @@ import egovframework.let.co.master.workstandard.domain.model.WorkStandardAggrega
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardFormulaVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardKey;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessInputBatchVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessInputVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardReferenceCondition;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardRequestVO;
@@ -257,19 +259,6 @@ class WorkStandardServiceImplTest {
                 batch.getRows().size() == 2
                         && "가".equals(batch.getRows().get(0).getInputOrder())
                         && "가".equals(batch.getRows().get(1).getInputOrder())));
-    }
-
-    @Test
-    void processQuantityAndWorkMinutesRejectFractionalValues() throws Exception {
-        WorkStandardRequestVO quantityRequest = request();
-        quantityRequest.getProcessRows().get(0).setQty(new BigDecimal("1.5"));
-        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, quantityRequest))
-                .isInstanceOf(IllegalArgumentException.class);
-
-        WorkStandardRequestVO minutesRequest = request();
-        minutesRequest.getProcessRows().get(0).setWorkMinutes(new BigDecimal("2.25"));
-        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, minutesRequest))
-                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -1083,6 +1072,455 @@ class WorkStandardServiceImplTest {
         assertThat(detail.getGroupSource().getLatestRevision()).isEqualTo((short) 3);
         verify(dao).selectProcessRows(org.mockito.ArgumentMatchers.argThat(
                 key -> Long.valueOf(20L).equals(key.getWorkStandardId())));
+    }
+
+    @Test
+    void processRowsNoLongerCarryRemovedColumnsOrStoredInputMaterials() throws Exception {
+        ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+        for (Object bean : new Object[] {new WorkStandardProcessVO(), new WorkStandardRequestVO.ProcessRow()}) {
+            ObjectNode tree = mapper.valueToTree(bean);
+            for (String removed : new String[] {"itemName", "box", "qty", "area", "workMinutes", "method", "place",
+                    "equipment", "container"}) {
+                assertThat(tree.has(removed)).as(bean.getClass().getSimpleName() + "." + removed).isFalse();
+            }
+        }
+        assertThat(mapper.valueToTree(new WorkStandardRequestVO.ProcessRow()).has("inputMaterials")).isFalse();
+    }
+
+    @Test
+    void createResolvesInputFormulaKeysToLinksInSortSeqOrderPerProcess() throws Exception {
+        stubLinkSave();
+        WorkStandardRequestVO payload = linkRequest();
+        payload.getProcessRows().get(0).setInputFormulaKeys(Arrays.asList("k3", "k1"));
+        payload.getProcessRows().get(1).setInputFormulaKeys(Collections.singletonList("k2"));
+
+        service.createWorkStandard(TENANT_ID, ACTOR_ID, payload);
+
+        org.mockito.ArgumentCaptor<WorkStandardProcessInputBatchVO> captor =
+                org.mockito.ArgumentCaptor.forClass(WorkStandardProcessInputBatchVO.class);
+        verify(dao).insertProcessInputs(captor.capture());
+        WorkStandardProcessInputBatchVO batch = captor.getValue();
+        assertThat(batch.getTenantId()).isEqualTo(TENANT_ID);
+        assertThat(batch.getActorId()).isEqualTo(ACTOR_ID);
+        assertThat(batch.getWorkStandardId()).isEqualTo(DOCUMENT_ID);
+        assertThat(batch.getRows()).extracting(
+                WorkStandardProcessInputVO::getProcessDetailId,
+                WorkStandardProcessInputVO::getFormulaDetailId,
+                WorkStandardProcessInputVO::getSortSeq)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(501L, 603L, 1),
+                        org.assertj.core.groups.Tuple.tuple(501L, 601L, 2),
+                        org.assertj.core.groups.Tuple.tuple(502L, 602L, 1));
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(dao);
+        order.verify(dao).insertFormulaRows(any());
+        order.verify(dao).insertProcessInputs(any());
+    }
+
+    @Test
+    void createWithoutInputKeysWritesNoLinksAndDoesNotReadRowsBack() throws Exception {
+        stubLinkSave();
+
+        service.createWorkStandard(TENANT_ID, ACTOR_ID, linkRequest());
+
+        verify(dao, never()).insertProcessInputs(any());
+    }
+
+    @Test
+    void unknownInputFormulaKeyIsRejected() throws Exception {
+        WorkStandardRequestVO payload = linkRequest();
+        payload.getProcessRows().get(0).setInputFormulaKeys(Collections.singletonList("stale"));
+
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("공정 투입원료는 배합비 항목에서 선택해 주세요.");
+        verify(dao, never()).insertProcessRows(any());
+    }
+
+    @Test
+    void sameFormulaKeyInTwoProcessRowsIsRejected() throws Exception {
+        WorkStandardRequestVO payload = linkRequest();
+        payload.getProcessRows().get(0).setInputFormulaKeys(Collections.singletonList("k1"));
+        payload.getProcessRows().get(1).setInputFormulaKeys(Arrays.asList("k2", "k1"));
+
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("한 배합비 항목은 하나의 공정에만 투입할 수 있습니다.");
+    }
+
+    @Test
+    void duplicateFormulaKeyInsideOneProcessRowIsRejected() throws Exception {
+        WorkStandardRequestVO payload = linkRequest();
+        payload.getProcessRows().get(0).setInputFormulaKeys(Arrays.asList("k1", "k1"));
+
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("한 공정에 같은 배합비 항목을 중복해서 선택할 수 없습니다.");
+    }
+
+    @Test
+    void childItemCannotLinkInputFormulas() throws Exception {
+        stubChildHierarchy();
+        WorkStandardRequestVO payload = linkRequest();
+        payload.setFormulaRows(Collections.<WorkStandardRequestVO.FormulaRow>emptyList());
+        payload.getProcessRows().get(0).setInputFormulaKeys(Collections.singletonList("k1"));
+
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("공정 투입원료는 배합비 항목에서 선택해 주세요.");
+        verify(dao, never()).insertProcessInputs(any());
+    }
+
+    @Test
+    void duplicateFormulaClientKeysAreRejected() throws Exception {
+        WorkStandardRequestVO payload = linkRequest();
+        payload.getFormulaRows().get(1).setClientKey("k1");
+
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("배합비 항목 키가 중복되었습니다.");
+        verify(dao, never()).insertFormulaRows(any());
+    }
+
+    @Test
+    void inputOrderRulesRejectSeparatorsAndOverlongValuesAndNormalizeWhitespace() throws Exception {
+        for (String bad : new String[] {"가>나", "가,나"}) {
+            WorkStandardRequestVO payload = request();
+            payload.getFormulaRows().get(0).setInputOrder(bad);
+            assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("배합비 투입순서에는 '>' 또는 ','를 사용할 수 없습니다.");
+        }
+        WorkStandardRequestVO tooLong = request();
+        char[] chars = new char[101];
+        Arrays.fill(chars, '가');
+        tooLong.getFormulaRows().get(0).setInputOrder(new String(chars));
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, tooLong))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("배합비 투입순서는 100자 이하여야 합니다.");
+        verify(dao, never()).insertFormulaRows(any());
+
+        stubLinkSave();
+        WorkStandardRequestVO spaced = request();
+        spaced.getFormulaRows().get(0).setInputOrder(" 가  나 ");
+        service.createWorkStandard(TENANT_ID, ACTOR_ID, spaced);
+        verify(dao).insertFormulaRows(org.mockito.ArgumentMatchers.argThat(
+                batch -> batch.getRows().size() == 1 && "가 나".equals(batch.getRows().get(0).getInputOrder())));
+
+        WorkStandardRequestVO exactly100 = request();
+        Arrays.fill(chars, 0, 100, '나');
+        exactly100.getFormulaRows().get(0).setInputOrder(new String(chars, 0, 100));
+        service.createWorkStandard(TENANT_ID, ACTOR_ID, exactly100);
+        verify(dao).insertFormulaRows(org.mockito.ArgumentMatchers.argThat(
+                batch -> batch.getRows().size() == 1 && batch.getRows().get(0).getInputOrder().length() == 100));
+    }
+
+    @Test
+    void readReturnsInputFormulaIdsInLinkOrderAndDistinctDerivedLabel() throws Exception {
+        WorkStandardHeaderVO header = header("WS-21", UPDATED_AT);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class))).thenReturn(header);
+        stubSavedRows();
+        // 연결을 일부러 sort_seq 역순으로 돌려줘도 서비스가 순서를 보장한다.
+        when(dao.selectProcessInputs(any(WorkStandardKey.class))).thenReturn(Arrays.asList(
+                processInputLink(501L, 601L, 2), processInputLink(501L, 603L, 1),
+                processInputLink(501L, 602L, 3), processInputLink(502L, 604L, 1)));
+
+        WorkStandardAggregateVO result = service.getWorkStandard(TENANT_ID, DOCUMENT_ID);
+
+        WorkStandardProcessVO first = result.getProcessRows().get(0);
+        assertThat(first.getInputFormulaDetailIds()).containsExactly(603L, 601L, 602L);
+        assertThat(first.getInputMaterials()).isEqualTo("나 > 가");
+        WorkStandardProcessVO second = result.getProcessRows().get(1);
+        assertThat(second.getInputFormulaDetailIds()).containsExactly(604L);
+        assertThat(second.getInputMaterials()).isEqualTo("다");
+    }
+
+    @Test
+    void readWithoutLinksReturnsEmptyIdsAndEmptyLabel() throws Exception {
+        WorkStandardHeaderVO header = header("WS-21", UPDATED_AT);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class))).thenReturn(header);
+        stubSavedRows();
+
+        WorkStandardAggregateVO result = service.getWorkStandard(TENANT_ID, DOCUMENT_ID);
+
+        assertThat(result.getProcessRows()).allSatisfy(row -> {
+            assertThat(row.getInputFormulaDetailIds()).isEmpty();
+            assertThat(row.getInputMaterials()).isEmpty();
+        });
+    }
+
+    @Test
+    void updateDeletesLinksBeforeRowDeletesAndRewritesThem() throws Exception {
+        WorkStandardHeaderVO beforeHeader = header("WS-21", UPDATED_AT);
+        WorkStandardHeaderVO afterHeader = header("WS-21", UPDATED_AT.plusMinutes(1));
+        when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(beforeHeader);
+        when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class))).thenReturn(beforeHeader, afterHeader);
+        stubSavedRows();
+        WorkStandardRequestVO payload = linkRequest();
+        payload.setExpectedUpdatedAt(UPDATED_AT);
+        payload.getProcessRows().get(0).setInputFormulaKeys(Arrays.asList("k1", "k2"));
+
+        service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
+
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(dao);
+        order.verify(dao).deleteProcessInputs(any(WorkStandardKey.class));
+        order.verify(dao).deleteProcessRowsExceptIds(any());
+        order.verify(dao).deleteFormulaRowsExceptIds(any());
+        order.verify(dao).insertProcessRows(any());
+        order.verify(dao).insertFormulaRows(any());
+        order.verify(dao).insertProcessInputs(org.mockito.ArgumentMatchers.argThat(batch ->
+                batch.getRows().size() == 2
+                        && Long.valueOf(601L).equals(batch.getRows().get(0).getFormulaDetailId())
+                        && Long.valueOf(602L).equals(batch.getRows().get(1).getFormulaDetailId())));
+    }
+
+    @Test
+    void deleteRemovesLinksBeforeProcessAndFormulaRows() throws Exception {
+        WorkStandardHeaderVO existing = header("WS-21", UPDATED_AT);
+        when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(existing);
+        when(dao.selectWorkStandardList(any(WorkStandardSearchCondition.class)))
+                .thenReturn(Collections.singletonList(existing));
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class))).thenReturn(existing);
+        when(dao.deleteWorkStandardHeader(any(WorkStandardKey.class))).thenReturn(1);
+
+        service.deleteWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID);
+
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(dao);
+        order.verify(dao).deleteProcessInputs(any(WorkStandardKey.class));
+        order.verify(dao).deleteProcessRows(any(WorkStandardKey.class));
+        order.verify(dao).deleteFormulaRows(any(WorkStandardKey.class));
+    }
+
+    @Test
+    void reviseCreatesLinksForTheNewRevisionIdsAndLeavesBaseLinksUntouched() throws Exception {
+        WorkStandardHeaderVO base = header("WS-21", UPDATED_AT);
+        base.setApplyEndDt(null);
+        WorkStandardHeaderVO revised = header(workStandardNo(1L), UPDATED_AT.plusMinutes(1));
+        revised.setWorkStandardId(REVISION_ID);
+        revised.setRevision((short) 2);
+        stubRevisionBase(base, revised);
+        stubSavedRows();
+        when(dao.insertWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(REVISION_ID);
+        WorkStandardRequestVO payload = linkRequest();
+        payload.setChangeType("FORMULA_CHANGE");
+        payload.setManagementNo("MGMT-22");
+        payload.setApplyStartDt(LocalDate.of(2027, 1, 1));
+        payload.setApplyEndDt(null);
+        payload.setExpectedUpdatedAt(UPDATED_AT);
+        payload.getProcessRows().get(1).setInputFormulaKeys(Collections.singletonList("k3"));
+
+        service.reviseWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
+
+        verify(dao).insertProcessInputs(org.mockito.ArgumentMatchers.argThat(batch ->
+                REVISION_ID.equals(batch.getWorkStandardId())
+                        && batch.getRows().size() == 1
+                        && Long.valueOf(502L).equals(batch.getRows().get(0).getProcessDetailId())
+                        && Long.valueOf(603L).equals(batch.getRows().get(0).getFormulaDetailId())));
+        verify(dao, never()).deleteProcessInputs(any(WorkStandardKey.class));
+    }
+
+    @Test
+    void updateMapsKeysToIdsFollowingNewPositionsAfterReorderRemovalAndNewRow() throws Exception {
+        WorkStandardHeaderVO beforeHeader = header("WS-21", UPDATED_AT);
+        WorkStandardHeaderVO afterHeader = header("WS-21", UPDATED_AT.plusMinutes(1));
+        when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(beforeHeader);
+        when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class))).thenReturn(beforeHeader, afterHeader);
+        // 호출 순서: 수정 전 aggregate 조회, 저장 후 연결용 읽기, 수정 후 aggregate 조회
+        java.util.List<WorkStandardProcessVO> processesBefore = Arrays.asList(
+                processWithId(501L, 1), processWithId(502L, 2), processWithId(503L, 3));
+        java.util.List<WorkStandardProcessVO> processesAfter = Arrays.asList(
+                processWithId(503L, 1), processWithId(504L, 2), processWithId(501L, 3));
+        java.util.List<WorkStandardFormulaVO> formulasBefore = Arrays.asList(
+                formulaWithId(11L, 1, "가"), formulaWithId(12L, 2, "나"), formulaWithId(13L, 3, "다"));
+        java.util.List<WorkStandardFormulaVO> formulasAfter = Arrays.asList(
+                formulaWithId(13L, 1, "다"), formulaWithId(11L, 2, "가"), formulaWithId(14L, 3, "라"));
+        when(dao.selectProcessRows(any(WorkStandardKey.class)))
+                .thenReturn(processesBefore, processesAfter, processesAfter);
+        when(dao.selectFormulaRows(any(WorkStandardKey.class)))
+                .thenReturn(formulasBefore, formulasAfter, formulasAfter);
+        when(dao.selectSubMaterialRows(any(WorkStandardKey.class))).thenReturn(Collections.emptyList());
+        when(dao.selectSetProductRows(any(WorkStandardKey.class))).thenReturn(Collections.emptyList());
+
+        WorkStandardRequestVO payload = linkRequest();
+        payload.setExpectedUpdatedAt(UPDATED_AT);
+        // 배합비: 13(kA)이 맨 앞, 11(kB), 12 삭제, 새 행(kC)
+        Long[] formulaIds = {13L, 11L, null};
+        String[] formulaKeys = {"kA", "kB", "kC"};
+        java.util.List<WorkStandardRequestVO.FormulaRow> formulaRows =
+                new java.util.ArrayList<WorkStandardRequestVO.FormulaRow>();
+        for (int i = 0; i < 3; i++) {
+            WorkStandardRequestVO.FormulaRow row = payload.getFormulaRows().get(i);
+            row.setFormulaDetailId(formulaIds[i]);
+            row.setClientKey(formulaKeys[i]);
+            row.setContentPercent(new BigDecimal("10"));
+            formulaRows.add(row);
+        }
+        payload.setFormulaRows(formulaRows);
+        // 공정: 503, 새 행, 501 (502 삭제)
+        WorkStandardRequestVO.ProcessRow p503 = payload.getProcessRows().get(0);
+        p503.setProcessDetailId(503L);
+        p503.setInputFormulaKeys(Arrays.asList("kC", "kA"));
+        WorkStandardRequestVO.ProcessRow pNew = payload.getProcessRows().get(1);
+        pNew.setInputFormulaKeys(Collections.singletonList("kB"));
+        WorkStandardRequestVO.ProcessRow p501 = new WorkStandardRequestVO.ProcessRow();
+        p501.setProcessDetailId(501L);
+        p501.setProcessMapId(10L);
+        p501.setDescription("세 번째 작업");
+        payload.setProcessRows(Arrays.asList(p503, pNew, p501));
+
+        service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
+
+        org.mockito.ArgumentCaptor<WorkStandardProcessInputBatchVO> captor =
+                org.mockito.ArgumentCaptor.forClass(WorkStandardProcessInputBatchVO.class);
+        verify(dao).insertProcessInputs(captor.capture());
+        assertThat(captor.getValue().getRows()).extracting(
+                WorkStandardProcessInputVO::getProcessDetailId,
+                WorkStandardProcessInputVO::getFormulaDetailId,
+                WorkStandardProcessInputVO::getSortSeq)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(503L, 14L, 1),
+                        org.assertj.core.groups.Tuple.tuple(503L, 13L, 2),
+                        org.assertj.core.groups.Tuple.tuple(504L, 11L, 1));
+    }
+
+    private void stubUpdateWithExistingLinks(boolean firstHasLink) throws Exception {
+        WorkStandardHeaderVO beforeHeader = header("WS-21", UPDATED_AT);
+        WorkStandardHeaderVO afterHeader = header("WS-21", UPDATED_AT.plusMinutes(1));
+        when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(beforeHeader);
+        when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class))).thenReturn(beforeHeader, afterHeader);
+        stubSavedRows();
+        if (firstHasLink) {
+            when(dao.selectProcessInputs(any(WorkStandardKey.class))).thenReturn(
+                    Collections.singletonList(processInputLink(501L, 601L, 1)));
+        }
+    }
+
+    private WorkStandardRequestVO updatePayloadForExistingRows() {
+        WorkStandardRequestVO payload = linkRequest();
+        payload.setExpectedUpdatedAt(UPDATED_AT);
+        payload.getProcessRows().get(0).setProcessDetailId(501L);
+        payload.getProcessRows().get(1).setProcessDetailId(502L);
+        return payload;
+    }
+
+    @Test
+    void updateWithNullInputKeysOnLinkedRowIsRejectedWithoutDeletingLinks() throws Exception {
+        stubUpdateWithExistingLinks(true);
+        WorkStandardRequestVO payload = updatePayloadForExistingRows();
+        payload.getProcessRows().get(0).setInputFormulaKeys(null);
+
+        assertThatThrownBy(() -> service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("공정 투입원료 정보가 누락되었습니다. 화면을 새로고침한 뒤 다시 저장해 주세요.");
+        verify(dao, never()).deleteProcessInputs(any(WorkStandardKey.class));
+        verify(dao, never()).insertProcessInputs(any());
+        verify(dao, never()).updateWorkStandardHeader(any(WorkStandardHeaderVO.class));
+    }
+
+    @Test
+    void updateWithEmptyInputKeysClearsLinksOfThatRow() throws Exception {
+        stubUpdateWithExistingLinks(true);
+        WorkStandardRequestVO payload = updatePayloadForExistingRows();
+        payload.getProcessRows().get(0).setInputFormulaKeys(Collections.<String>emptyList());
+
+        service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
+
+        verify(dao).deleteProcessInputs(any(WorkStandardKey.class));
+        verify(dao, never()).insertProcessInputs(any());
+    }
+
+    @Test
+    void updateWithNullInputKeysOnRowWithoutLinksSaves() throws Exception {
+        stubUpdateWithExistingLinks(true);
+        WorkStandardRequestVO payload = updatePayloadForExistingRows();
+        payload.getProcessRows().get(0).setInputFormulaKeys(Collections.singletonList("k1"));
+        payload.getProcessRows().get(1).setInputFormulaKeys(null);
+
+        service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
+
+        verify(dao).deleteProcessInputs(any(WorkStandardKey.class));
+        verify(dao).insertProcessInputs(any());
+    }
+
+    private WorkStandardProcessVO processWithId(Long id, int sequence) {
+        WorkStandardProcessVO row = processRow(sequence);
+        row.setProcessDetailId(id);
+        return row;
+    }
+
+    private WorkStandardFormulaVO formulaWithId(Long id, int sequence, String inputOrder) {
+        WorkStandardFormulaVO row = formulaRow(sequence);
+        row.setFormulaDetailId(id);
+        row.setInputOrder(inputOrder);
+        return row;
+    }
+
+    private void stubLinkSave() throws Exception {
+        when(dao.insertWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(DOCUMENT_ID);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class)))
+                .thenReturn(header(workStandardNo(1L), UPDATED_AT));
+        stubSavedRows();
+        when(dao.insertProcessInputs(any())).thenReturn(1);
+    }
+
+    /** 저장 직후 DB에서 sort_seq 순으로 읽히는 행(공정 2건: 501·502, 배합비 4건: 601~604). */
+    private void stubSavedRows() throws Exception {
+        WorkStandardProcessVO first = processRow(1);
+        first.setProcessDetailId(501L);
+        WorkStandardProcessVO second = processRow(2);
+        second.setProcessDetailId(502L);
+        when(dao.selectProcessRows(any(WorkStandardKey.class))).thenAnswer(invocation -> {
+            return Arrays.asList(first, second);
+        });
+        when(dao.selectFormulaRows(any(WorkStandardKey.class))).thenAnswer(invocation -> {
+            return savedFormulaRows();
+        });
+        when(dao.selectSubMaterialRows(any(WorkStandardKey.class))).thenReturn(Collections.emptyList());
+        when(dao.selectSetProductRows(any(WorkStandardKey.class))).thenReturn(Collections.emptyList());
+    }
+
+    private java.util.List<WorkStandardFormulaVO> savedFormulaRows() {
+        String[] orders = {"가", "가", "나", "다"};
+        java.util.List<WorkStandardFormulaVO> rows = new java.util.ArrayList<WorkStandardFormulaVO>();
+        for (int i = 0; i < orders.length; i++) {
+            WorkStandardFormulaVO row = formulaRow(i + 1);
+            row.setFormulaDetailId(601L + i);
+            row.setInputOrder(orders[i]);
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private WorkStandardProcessInputVO processInputLink(Long processId, Long formulaId, int sortSeq) {
+        WorkStandardProcessInputVO link = new WorkStandardProcessInputVO();
+        link.setProcessDetailId(processId);
+        link.setFormulaDetailId(formulaId);
+        link.setSortSeq(sortSeq);
+        return link;
+    }
+
+    /** 공정 2행 · 배합비 k1(가) k2(가) k3(나) k4(다) 4행(stubSavedRows의 저장 결과와 같은 순서). */
+    private WorkStandardRequestVO linkRequest() {
+        WorkStandardRequestVO payload = request();
+        WorkStandardRequestVO.ProcessRow second = new WorkStandardRequestVO.ProcessRow();
+        second.setProcessMapId(10L);
+        second.setDescription("두 번째 작업");
+        payload.setProcessRows(Arrays.asList(payload.getProcessRows().get(0), second));
+        String[][] formulas = {{"k1", "가"}, {"k2", "가"}, {"k3", "나"}, {"k4", "다"}};
+        java.util.List<WorkStandardRequestVO.FormulaRow> rows =
+                new java.util.ArrayList<WorkStandardRequestVO.FormulaRow>();
+        for (String[] formula : formulas) {
+            WorkStandardRequestVO.FormulaRow row = new WorkStandardRequestVO.FormulaRow();
+            row.setClientKey(formula[0]);
+            row.setInputOrder(formula[1]);
+            row.setMaterialId(4L);
+            row.setContentPercent(new BigDecimal("10"));
+            rows.add(row);
+        }
+        payload.setFormulaRows(rows);
+        return payload;
     }
 
     private void stubRevisionBase(WorkStandardHeaderVO base, WorkStandardHeaderVO revised) throws Exception {

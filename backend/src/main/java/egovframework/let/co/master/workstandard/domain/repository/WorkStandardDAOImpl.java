@@ -9,6 +9,8 @@ import egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailB
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardFormulaVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardKey;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessInputBatchVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessInputVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessOptionVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardReferenceCondition;
@@ -79,6 +81,11 @@ public class WorkStandardDAOImpl extends EgovAbstractMapper implements WorkStand
     }
 
     @Override
+    public List<WorkStandardProcessInputVO> selectProcessInputs(WorkStandardKey key) {
+        return selectList("WorkStandardDAO.selectProcessInputs", key);
+    }
+
+    @Override
     public List<WorkStandardSubMaterialVO> selectSubMaterialRows(WorkStandardKey key) {
         return selectList("WorkStandardDAO.selectSubMaterialRows", key);
     }
@@ -106,6 +113,11 @@ public class WorkStandardDAOImpl extends EgovAbstractMapper implements WorkStand
     @Override
     public int deleteWorkStandardHeader(WorkStandardKey key) {
         return delete("WorkStandardDAO.deleteWorkStandardHeader", key);
+    }
+
+    @Override
+    public int deleteProcessInputs(WorkStandardKey key) {
+        return delete("WorkStandardDAO.deleteProcessInputs", key);
     }
 
     @Override
@@ -174,6 +186,14 @@ public class WorkStandardDAOImpl extends EgovAbstractMapper implements WorkStand
             return 0;
         }
         return insert("WorkStandardDAO.insertProcessRows", batch);
+    }
+
+    @Override
+    public int insertProcessInputs(WorkStandardProcessInputBatchVO batch) {
+        if (batch == null || batch.getRows() == null || batch.getRows().isEmpty()) {
+            return 0;
+        }
+        return insert("WorkStandardDAO.insertProcessInputs", batch);
     }
 
     @Override

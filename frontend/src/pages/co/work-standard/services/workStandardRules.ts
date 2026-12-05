@@ -64,6 +64,208 @@ export function resolveGroupRevision(latestGroupRevision: number): number {
   return latestGroupRevision;
 }
 
+/** 서버 투입순서 최대 길이와 같다. */
+export const INPUT_ORDER_MAX_LENGTH = 100;
+export const INPUT_ORDER_FORBIDDEN_MESSAGE = "배합비 투입순서에는 '>' 또는 ','를 사용할 수 없습니다.";
+export const INPUT_ORDER_LENGTH_MESSAGE = `배합비 투입순서는 ${INPUT_ORDER_MAX_LENGTH}자 이하여야 합니다.`;
+export const INPUT_MATERIALS_SEPARATOR = ' > ';
+
+/** 투입순서 앞뒤 공백을 지우고 연속 공백을 하나로 합친다. 서버와 같은 규칙이다. */
+export function normalizeInputOrder(value: string): string {
+  return value.replace(/[\s\u00A0\u3000]+/g, ' ').trim();
+}
+
+/** 투입순서 입력 규칙 위반 메시지. 문제가 없으면 null. 빈 값은 필수 검증이 따로 다룬다. */
+export function validateInputOrder(value: string): string | null {
+  const normalized = normalizeInputOrder(value);
+  if (/[>,]/.test(normalized)) return INPUT_ORDER_FORBIDDEN_MESSAGE;
+  if (normalized.length > INPUT_ORDER_MAX_LENGTH) return INPUT_ORDER_LENGTH_MESSAGE;
+  return null;
+}
+
+/** 대소문자·전각 차이만 있는 투입순서 묶음(예: ['A', 'a']). 경고 표시에만 쓰며 저장은 막지 않는다. */
+export function findInputOrderCaseVariants(formulaRows: Pick<WorkStandardFormulaRow, 'inputOrder'>[]): string[][] {
+  const variantsByKey = new Map<string, string[]>();
+  formulaRows.forEach((row) => {
+    const label = normalizeInputOrder(row.inputOrder);
+    if (!label) return;
+    const key = label.normalize('NFKC').toLowerCase();
+    const variants = variantsByKey.get(key) ?? [];
+    if (!variants.includes(label)) variants.push(label);
+    variantsByKey.set(key, variants);
+  });
+  return [...variantsByKey.values()].filter((variants) => variants.length > 1);
+}
+
+type FormulaLabelRow = Pick<WorkStandardFormulaRow, 'rowId' | 'inputOrder'>;
+
+/** 투입순서 라벨을 가진 모든 배합비 행의 rowId(배합비 순서). 라벨은 선택 도구일 뿐이고 저장되는 것은 행 연결이다. */
+export function expandInputOrderToRowIds(formulaRows: FormulaLabelRow[], inputOrder: string): string[] {
+  const label = normalizeInputOrder(inputOrder);
+  if (!label) return [];
+  return formulaRows.filter((row) => normalizeInputOrder(row.inputOrder) === label).map((row) => row.rowId);
+}
+
+/** 라벨 목록을 행 연결로 펼친다. 라벨 순서는 배합비에서 처음 나온 순서이고 클릭 순서가 아니다. */
+export function expandInputOrdersToRowIds(formulaRows: FormulaLabelRow[], inputOrders: string[]): string[] {
+  const selected = new Set(inputOrders.map(normalizeInputOrder).filter(Boolean));
+  const orderedLabels: string[] = [];
+  formulaRows.forEach((row) => {
+    const label = normalizeInputOrder(row.inputOrder);
+    if (selected.has(label) && !orderedLabels.includes(label)) orderedLabels.push(label);
+  });
+  return orderedLabels.flatMap((label) => expandInputOrderToRowIds(formulaRows, label));
+}
+
+/** 연결된 배합비 행의 현재 투입순서를 중복 없이 연결 순서대로 ` > `로 잇는다. 없어진 행은 건너뛴다. */
+export function deriveInputMaterials(formulaRows: FormulaLabelRow[], inputFormulaRowIds: string[]): string {
+  const labelById = new Map(formulaRows.map((row) => [row.rowId, normalizeInputOrder(row.inputOrder)]));
+  const labels: string[] = [];
+  inputFormulaRowIds.forEach((id) => {
+    const label = labelById.get(id);
+    if (label && !labels.includes(label)) labels.push(label);
+  });
+  return labels.join(INPUT_MATERIALS_SEPARATOR);
+}
+
+export type InputLinkState = 'all' | 'partial' | 'none' | 'other';
+
+type LinkRow = Pick<WorkStandardProcessRow, 'rowId' | 'inputFormulaRowIds'>;
+
+/**
+ * 라벨의 배합비 행이 이 공정에 얼마나 연결되어 있는지.
+ * all = 모두 이 공정, partial = 일부만 이 공정(나머지가 다른 공정에 있어도 partial),
+ * other = 이 공정 연결은 없고 일부라도 다른 공정이 사용 중(선택 불가), none = 연결 없음.
+ */
+export function linkState(
+  formulaRows: FormulaLabelRow[],
+  processRow: LinkRow,
+  inputOrder: string,
+  otherProcessRows: LinkRow[] = [],
+): InputLinkState {
+  const ids = expandInputOrderToRowIds(formulaRows, inputOrder);
+  if (ids.length === 0) return 'none';
+  const own = new Set(processRow.inputFormulaRowIds);
+  if (ids.every((id) => own.has(id))) return 'all';
+  if (ids.some((id) => own.has(id))) return 'partial';
+  const usedByOthers = collectOtherLinks(processRow, otherProcessRows);
+  return ids.some((id) => usedByOthers.has(id)) ? 'other' : 'none';
+}
+
+function collectOtherLinks(processRow: LinkRow, otherProcessRows: LinkRow[]): Set<string> {
+  return new Set(
+    otherProcessRows.filter((row) => row.rowId !== processRow.rowId).flatMap((row) => row.inputFormulaRowIds),
+  );
+}
+
+export type InputOrderToggles = {
+  /** 사용자가 체크한 라벨 */
+  checked: string[];
+  /** 사용자가 체크를 해제한 라벨 */
+  unchecked: string[];
+};
+
+/**
+ * 선택 창 확정 결과로 공정 행의 연결을 다시 계산한다. 사용자가 건드린 라벨만 바꾸고, 건드리지 않은 라벨은
+ * 상태와 관계없이 기존 연결을 그대로 둔다. 체크는 다른 공정이 쓰지 않는 행만 더하고, 해제는 이 공정의 행만 뺀다.
+ * 순서는 배합비에서 라벨이 처음 나온 순서, 같은 라벨 안에서는 배합비 순서다.
+ */
+export function applyInputOrderSelection(
+  formulaRows: FormulaLabelRow[],
+  processRow: LinkRow,
+  otherProcessRows: LinkRow[],
+  toggles: InputOrderToggles,
+): string[] {
+  const existing = new Set(formulaRows.map((row) => row.rowId));
+  const result = new Set(processRow.inputFormulaRowIds.filter((id) => existing.has(id)));
+  const usedByOthers = collectOtherLinks(processRow, otherProcessRows);
+  toggles.checked.forEach((label) => {
+    expandInputOrderToRowIds(formulaRows, label).forEach((id) => {
+      if (!usedByOthers.has(id)) result.add(id);
+    });
+  });
+  toggles.unchecked.forEach((label) => {
+    expandInputOrderToRowIds(formulaRows, label).forEach((id) => result.delete(id));
+  });
+  const labels: string[] = [];
+  formulaRows.forEach((row) => {
+    const label = normalizeInputOrder(row.inputOrder);
+    if (label && !labels.includes(label)) labels.push(label);
+  });
+  const ordered = labels.flatMap((label) => expandInputOrderToRowIds(formulaRows, label)).filter((id) => result.has(id));
+  const orderedSet = new Set(ordered);
+  // 투입순서가 비어 있어 라벨로 고를 수 없는 행의 기존 연결은 그대로 뒤에 둔다.
+  return [...ordered, ...formulaRows.map((row) => row.rowId).filter((id) => result.has(id) && !orderedSet.has(id))];
+}
+
+export type InputOrderOption = {
+  /** 투입순서 라벨. 같은 라벨의 배합비 행은 한 항목으로 묶인다. */
+  inputOrder: string;
+  materialNames: string[];
+  state: InputLinkState;
+  /** 이 라벨의 일부 행을 다른 공정이 쓰고 있을 때(state가 other 또는 partial) 그 공정명 */
+  otherProcessName?: string;
+  /** 일부 행을 다른 공정이 쓰고 있는지 */
+  blockedByOther?: boolean;
+};
+
+/** 투입원료 선택 창의 항목. 라벨은 배합비에서 처음 나온 순서이고, 투입순서가 빈 행은 제외한다. */
+export function buildInputOrderOptions(
+  formulaRows: Pick<WorkStandardFormulaRow, 'rowId' | 'inputOrder' | 'materialName'>[],
+  processRow: LinkRow,
+  otherProcessRows: (LinkRow & Pick<WorkStandardProcessRow, 'processName'>)[] = [],
+): InputOrderOption[] {
+  const labels: string[] = [];
+  const materialNames = new Map<string, string[]>();
+  formulaRows.forEach((row) => {
+    const label = normalizeInputOrder(row.inputOrder);
+    if (!label) return;
+    if (!materialNames.has(label)) {
+      labels.push(label);
+      materialNames.set(label, []);
+    }
+    materialNames.get(label)?.push(row.materialName);
+  });
+  return labels.map((inputOrder) => {
+    const state = linkState(formulaRows, processRow, inputOrder, otherProcessRows);
+    const option: InputOrderOption = { inputOrder, materialNames: materialNames.get(inputOrder) ?? [], state };
+    const ids = new Set(expandInputOrderToRowIds(formulaRows, inputOrder));
+    const owner = otherProcessRows.find(
+      (row) => row.rowId !== processRow.rowId && row.inputFormulaRowIds.some((id) => ids.has(id)),
+    );
+    if (owner) {
+      option.blockedByOther = true;
+      option.otherProcessName = owner.processName || undefined;
+    }
+    return option;
+  });
+}
+
+/** 어떤 공정에도 연결되지 않은 배합비 행. 저장을 막지 않고 경고로만 쓴다. */
+export function findUnlinkedFormulaRows(
+  formulaRows: WorkStandardFormulaRow[],
+  processRows: LinkRow[],
+): WorkStandardFormulaRow[] {
+  const linked = new Set(processRows.flatMap((row) => row.inputFormulaRowIds));
+  return formulaRows.filter((row) => !linked.has(row.rowId));
+}
+
+/** 없어진 배합비 행의 ID를 모든 공정 행의 연결에서 지운다. 바뀐 행이 없으면 같은 배열을 돌려준다. */
+export function pruneInputLinks<T extends Pick<WorkStandardProcessRow, 'inputFormulaRowIds'>>(
+  processRows: T[],
+  formulaRows: Pick<WorkStandardFormulaRow, 'rowId'>[],
+): T[] {
+  const existing = new Set(formulaRows.map((row) => row.rowId));
+  let changed = false;
+  const next = processRows.map((row) => {
+    const kept = row.inputFormulaRowIds.filter((id) => existing.has(id));
+    if (kept.length === row.inputFormulaRowIds.length) return row;
+    changed = true;
+    return { ...row, inputFormulaRowIds: kept };
+  });
+  return changed ? next : processRows;
+}
+
 export type WorkStandardValidationInput = {
   header: WorkStandardHeader;
   kind: WorkStandardItemKind;
@@ -124,6 +326,8 @@ export function validateWorkStandard({
       const label = `배합비 ${index + 1}행`;
       const inputOrder = row.inputOrder.trim();
       if (!inputOrder) messages.push(`${label}: 투입순서를 입력해 주세요.`);
+      const inputOrderMessage = validateInputOrder(row.inputOrder);
+      if (inputOrderMessage) messages.push(`${label}: ${inputOrderMessage}`);
       if (!row.materialCode.trim()) messages.push(`${label}: 원료를 선택해 주세요.`);
       const contentPercent = Number(row.contentPercent);
       if (!Number.isFinite(contentPercent) || contentPercent < 0 || contentPercent > 100) {

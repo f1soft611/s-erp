@@ -68,13 +68,10 @@ const responseAggregate = {
     processName: '혼합',
     groupId: 21,
     groupName: '혼합 작업장',
-    inputMaterials: '원료',
+    inputMaterials: '가',
+    inputFormulaDetailIds: [501, 502],
     description: '혼합한다.',
     important: true,
-    place: '실내',
-    equipment: '믹서',
-    container: '탱크',
-    method: '가열',
     tempFrom: 50,
     tempTo: 60,
     tempTol: 5,
@@ -87,11 +84,6 @@ const responseAggregate = {
     filterTool: '망',
     filterValue: 1,
     filterUnit: 'mm',
-    itemName: '반제품',
-    box: 'BOX',
-    qty: 2,
-    area: 3,
-    workMinutes: 4,
     remark: '비고',
   }],
   formulaRows: [],
@@ -292,13 +284,9 @@ describe('work standard API-backed service', () => {
       salesManagerId: 103,
       processRows: [{
         processMapId: 31,
-        inputMaterials: '',
+        inputFormulaKeys: [],
         description: '혼합한다.',
         important: false,
-        place: '',
-        equipment: '',
-        container: '',
-        method: '',
         tempFrom: 0,
         tempTo: 0,
         tempTol: 0,
@@ -311,11 +299,6 @@ describe('work standard API-backed service', () => {
         filterTool: '',
         filterValue: 0,
         filterUnit: '',
-        itemName: '',
-        box: '',
-        qty: 0,
-        area: 0,
-        workMinutes: 0,
         remark: '',
       }],
       formulaRows: [],
@@ -366,6 +349,7 @@ describe('work standard API-backed service', () => {
       changeType: 'CHANGE-A',
       applyStartDt: '2026-01-02',
       formulaRows: [{
+        clientKey: 'formula-1',
         inputOrder: '가',
         materialId: 22,
         contentPercent: 35.5,
@@ -383,6 +367,118 @@ describe('work standard API-backed service', () => {
     expect(request).not.toHaveProperty('changeReason');
     expect(request).not.toHaveProperty('formulaRows.0.rowId');
     expect(request).not.toHaveProperty('formulaRows.0.formulaDetailId');
+  });
+
+  it('sends clientKey per formula row and inputFormulaKeys per process row, never inputMaterials or removed fields', async () => {
+    api.apiPost.mockResolvedValue({ item: responseAggregate });
+    const header = Object.assign(createEmptyWorkStandardHeader(), {
+      materialId: 12,
+      changeTypeCode: 'CHANGE-A',
+      managementNo: 'MGT-071',
+      applyStartDt: '2026-01-02',
+    });
+    const formulaRow = (rowId: string, inputOrder: string) => ({
+      rowId,
+      inputOrder,
+      materialId: 22,
+      materialCode: 'MAT-22',
+      materialName: '원료 22',
+      spec: '',
+      unit: 'kg',
+      contentPercent: 10,
+      consumeProcess: '',
+      bomType: '',
+      materialDissolving: false,
+      validFrom: '',
+      validTo: '',
+    });
+    const process = {
+      ...createEmptyProcessRow(),
+      processMapId: 31,
+      processName: '혼합',
+      description: '혼합한다.',
+      inputMaterials: '가 > 나',
+      // 'formula-gone' was deleted from the formula tab: it must never be sent as a stale key.
+      inputFormulaRowIds: ['formula-2', 'formula-gone', 'formula-1'],
+    };
+    await saveWorkStandard({
+      mode: 'create',
+      workStandardId: null,
+      header,
+      processRows: [process],
+      formulaRows: [formulaRow('formula-1', ' 가  나 '), formulaRow('formula-2', '다')],
+      subMaterialRows: [],
+      setProductRows: [],
+    } as unknown as WorkStandardSavePayload);
+
+    const request = api.apiPost.mock.calls[0][1] as {
+      processRows: Record<string, unknown>[];
+      formulaRows: Record<string, unknown>[];
+    };
+    expect(request.formulaRows.map((row) => row.clientKey)).toEqual(['formula-1', 'formula-2']);
+    expect(request.formulaRows[0].inputOrder).toBe('가 나');
+    expect(request.processRows[0].inputFormulaKeys).toEqual(['formula-2', 'formula-1']);
+    for (const field of ['inputMaterials', 'itemName', 'box', 'qty', 'area', 'workMinutes', 'method', 'place', 'equipment', 'container']) {
+      expect(request.processRows[0], field).not.toHaveProperty(field);
+    }
+  });
+
+  it('sends no formulaRows and no input links for a child (품규) item, whose formula belongs to the group', async () => {
+    api.apiPost.mockResolvedValue({ item: responseAggregate });
+    const header = Object.assign(createEmptyWorkStandardHeader(), {
+      materialId: 12,
+      changeTypeCode: 'CHANGE-A',
+      managementNo: 'MGT-072',
+      applyStartDt: '2026-01-02',
+    });
+    await saveWorkStandard({
+      mode: 'create',
+      workStandardId: null,
+      itemKind: 'child',
+      header,
+      processRows: [{
+        ...createEmptyProcessRow(),
+        processMapId: 31,
+        processName: '혼합',
+        description: '혼합한다.',
+        inputFormulaRowIds: ['group-formula-1'],
+      }],
+      formulaRows: [{
+        rowId: 'group-formula-1',
+        inputOrder: '가',
+        materialId: 22,
+        materialCode: 'MAT-22',
+        materialName: '원료 22',
+        spec: '',
+        unit: 'kg',
+        contentPercent: 10,
+        consumeProcess: '',
+        bomType: '',
+        materialDissolving: false,
+        validFrom: '',
+        validTo: '',
+      }],
+      subMaterialRows: [],
+      setProductRows: [],
+    } as unknown as WorkStandardSavePayload);
+
+    const request = api.apiPost.mock.calls[0][1] as {
+      processRows: Record<string, unknown>[];
+      formulaRows: unknown[];
+    };
+    expect(request.formulaRows).toEqual([]);
+    expect(request.processRows[0].inputFormulaKeys).toEqual([]);
+  });
+
+  it('maps inputFormulaDetailIds to formula row IDs and keeps the server-derived display label', async () => {
+    api.apiGet.mockResolvedValue({ item: responseAggregate });
+
+    const item = await getWorkStandard(71);
+
+    expect(item.processRows[0].inputFormulaRowIds).toEqual(['501', '502']);
+    expect(item.processRows[0].inputMaterials).toBe('가');
+    expect(item.processRows[0]).not.toHaveProperty('place');
+    expect(item.processRows[0]).not.toHaveProperty('qty');
   });
 
   it('updates once with the complete aggregate and expectedUpdatedAt', async () => {
@@ -579,6 +675,83 @@ describe('work standard API-backed service', () => {
       managementNo: 'MGT-072',
       changeTypeCode: 'FORMULA_CHANGE',
     }));
+  });
+
+  it('always sends inputFormulaKeys as an array (empty when unlinked) for every self process row on edit', async () => {
+    api.apiPut.mockResolvedValue({ item: responseAggregate });
+    const header = Object.assign(createEmptyWorkStandardHeader(), {
+      materialId: 12,
+      changeTypeCode: 'CHANGE-A',
+      managementNo: 'MGT-071',
+      applyStartDt: '2026-01-02',
+    });
+    const process = {
+      ...createEmptyProcessRow(),
+      processDetailId: 401,
+      processMapId: 31,
+      processName: '혼합',
+      description: '혼합한다.',
+      inputFormulaRowIds: [],
+    };
+    await saveWorkStandard({
+      mode: 'edit',
+      workStandardId: 71,
+      expectedUpdatedAt: '2026-01-03T08:30:00',
+      header,
+      processRows: [process],
+      formulaRows: [],
+      subMaterialRows: [],
+      setProductRows: [],
+    } as unknown as WorkStandardSavePayload);
+
+    const request = api.apiPut.mock.calls[0][1] as { processRows: Record<string, unknown>[] };
+    expect(request.processRows[0].inputFormulaKeys).toEqual([]);
+  });
+
+  it('sends clientKey and inputFormulaKeys in the revise request', async () => {
+    api.apiPost.mockResolvedValue({ item: responseAggregate });
+    const formulaRow = (rowId: string, inputOrder: string) => ({
+      rowId,
+      inputOrder,
+      materialId: 22,
+      materialCode: 'MAT-22',
+      materialName: '원료 22',
+      spec: '',
+      unit: 'kg',
+      contentPercent: 10,
+      consumeProcess: '',
+      bomType: '',
+      materialDissolving: false,
+      validFrom: '',
+      validTo: '',
+    });
+    await reviseWorkStandard(71, {
+      expectedUpdatedAt: '2026-01-03T08:30:00',
+      header: Object.assign(createEmptyWorkStandardHeader(), {
+        materialId: 12,
+        changeTypeCode: 'CHANGE-A',
+        managementNo: 'MGT-072',
+        applyStartDt: '2026-02-01',
+      }),
+      processRows: [{
+        ...createEmptyProcessRow(),
+        processMapId: 31,
+        processName: '혼합',
+        description: '혼합한다.',
+        inputFormulaRowIds: ['formula-b', 'formula-a'],
+      }],
+      formulaRows: [formulaRow('formula-a', '가'), formulaRow('formula-b', '나')],
+      subMaterialRows: [],
+      setProductRows: [],
+      changeTypeCode: 'FORMULA_CHANGE',
+      changeReason: '배합 조정',
+    });
+    const [, request] = api.apiPost.mock.calls[0] as [string, {
+      processRows: Record<string, unknown>[];
+      formulaRows: Record<string, unknown>[];
+    }];
+    expect(request.formulaRows.map((row) => row.clientKey)).toEqual(['formula-a', 'formula-b']);
+    expect(request.processRows[0].inputFormulaKeys).toEqual(['formula-b', 'formula-a']);
   });
 
   it('rejects 신규등록, a missing change type and an over-long reason for 버전 갱신', async () => {

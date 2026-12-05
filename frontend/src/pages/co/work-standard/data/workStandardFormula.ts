@@ -8,6 +8,7 @@ import {
   getDecimalColumnContract,
 } from '../../../../shared/services/decimalColumnContract';
 import type { WorkStandardFormulaRow } from '../types/workStandard.types';
+import { validateInputOrder } from '../services/workStandardRules';
 import { BOM_TYPE_OPTIONS } from './workStandard.data';
 
 export type OpenFormulaMaterialPicker = (
@@ -68,7 +69,10 @@ export function createFormulaColumns({
       width: 100,
       editable: !disabled,
       required: true,
-      validate: (value) => (String(value ?? '').trim() ? true : '투입순서를 입력해 주세요.'),
+      validate: (value) => {
+        if (!String(value ?? '').trim()) return '투입순서를 입력해 주세요.';
+        return validateInputOrder(String(value)) ?? true;
+      },
     },
     {
       field: 'materialCode',

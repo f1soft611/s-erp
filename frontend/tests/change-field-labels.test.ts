@@ -33,6 +33,19 @@ describe('describeChangePath', () => {
     expect(describeChangePath('WORK_STANDARD', 'formulaRows[#1].formulaDetailId').hidden).toBe(true);
   });
 
+  it('작업표준서 공정절차의 제거된 항목은 이력 라벨에서 빠지고 투입 배합비 ID는 숨긴다', () => {
+    for (const field of ['itemName', 'box', 'qty', 'area', 'workMinutes', 'method', 'place', 'equipment', 'container']) {
+      expect(describeChangePath('WORK_STANDARD', `processRows[#1].${field}`), field).toEqual({
+        label: `공정절차 1번째 · ${field}`,
+        hidden: false,
+      });
+    }
+    expect(describeChangePath('WORK_STANDARD', 'processRows[#1].inputFormulaDetailIds').hidden).toBe(true);
+    expect(describeChangePath('WORK_STANDARD', 'processRows[#1].inputFormulaDetailIds[#1]').hidden).toBe(true);
+    expect(describeChangePath('WORK_STANDARD', 'groupSource.processRows[#1].inputFormulaDetailIds[#2]').hidden).toBe(true);
+    expect(describeChangePath('WORK_STANDARD', 'processRows[#1].inputMaterials').label).toBe('공정절차 1번째 · 투입원료');
+  });
+
   it('이력 비교의 ISO 날짜시간은 초 단위 한국식 표시로 정규화한다', () => {
     expect(formatDiffValue('2026-12-03T16:52:24.353107')).toBe('2026-12-03 16:52:24');
     expect(formatDiffValue('2026-12-03')).toBe('2026-12-03');

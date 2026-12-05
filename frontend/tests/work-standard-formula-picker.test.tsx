@@ -120,3 +120,27 @@ describe('work standard formula picker targets', () => {
     expect(screen.getByRole('gridcell', { name: 'OWNED-9001' })).toBeInTheDocument();
   }, 15000);
 });
+
+describe('work standard formula input order rules', () => {
+  it('shows an inline error for > , and overlong labels', () => {
+    const column = createFormulaColumns({ disabled: false, onOpenMaterialPicker: () => {} })
+      .find((item) => item.field === 'inputOrder');
+    const validate = column?.validate;
+    expect(validate?.('가>나', rows[0] as never)).toBe("배합비 투입순서에는 '>' 또는 ','를 사용할 수 없습니다.");
+    expect(validate?.('가'.repeat(101), rows[0] as never)).toBe('배합비 투입순서는 100자 이하여야 합니다.');
+    expect(validate?.(' 가  나 ', rows[0] as never)).toBe(true);
+    expect(validate?.('  ', rows[0] as never)).toBe('투입순서를 입력해 주세요.');
+  });
+
+  it('warns without blocking when labels differ only by case', () => {
+    render(
+      <WorkStandardFormulaTab
+        rows={[
+          { ...rows[0], rowId: 'f-upper', inputOrder: 'A' },
+          { ...rows[1], rowId: 'f-lower', inputOrder: 'a' },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('A / a');
+  });
+});

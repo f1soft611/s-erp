@@ -47,13 +47,8 @@
         <result property="processName" column="process_name"/>
         <result property="groupId" column="group_id"/>
         <result property="groupName" column="group_name"/>
-        <result property="inputMaterials" column="input_materials"/>
         <result property="description" column="description"/>
         <result property="important" column="important"/>
-        <result property="place" column="place"/>
-        <result property="equipment" column="equipment"/>
-        <result property="container" column="container"/>
-        <result property="method" column="method"/>
         <result property="tempFrom" column="temp_from"/>
         <result property="tempTo" column="temp_to"/>
         <result property="tempTol" column="temp_tol"/>
@@ -66,16 +61,17 @@
         <result property="filterTool" column="filter_tool"/>
         <result property="filterValue" column="filter_value"/>
         <result property="filterUnit" column="filter_unit"/>
-        <result property="itemName" column="item_name"/>
-        <result property="box" column="box"/>
-        <result property="qty" column="qty"/>
-        <result property="area" column="area"/>
-        <result property="workMinutes" column="work_minutes"/>
         <result property="remark" column="remark"/>
         <result property="createdAt" column="created_at"/>
         <result property="createdBy" column="created_by"/>
         <result property="updatedAt" column="updated_at"/>
         <result property="updatedBy" column="updated_by"/>
+    </resultMap>
+
+    <resultMap id="workStandardProcessInputMap" type="egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessInputVO">
+        <result property="processDetailId" column="process_detail_id"/>
+        <result property="formulaDetailId" column="formula_detail_id"/>
+        <result property="sortSeq" column="sort_seq"/>
     </resultMap>
 
     <resultMap id="workStandardFormulaMap" type="egovframework.let.co.master.workstandard.domain.model.WorkStandardFormulaVO">
@@ -400,6 +396,15 @@
         ORDER BY d.sort_seq ASC
     </select>
 
+    <select id="selectProcessInputs" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey"
+            resultMap="workStandardProcessInputMap">
+        SELECT d.process_detail_id, d.formula_detail_id, d.sort_seq
+        FROM tb_co_work_standard_process_input_dt d
+        WHERE d.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND d.work_standard_id = #{workStandardId,jdbcType=BIGINT}
+        ORDER BY d.process_detail_id ASC, d.sort_seq ASC
+    </select>
+
     <select id="selectFormulaRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey"
             resultMap="workStandardFormulaMap">
         SELECT d.*, m.material_code, m.material_name, m.material_spec, m.unit AS material_unit
@@ -491,6 +496,12 @@
         DELETE FROM tb_co_work_standard_hd
         WHERE work_standard_id = #{workStandardId,jdbcType=BIGINT}
           AND tenant_id = #{tenantId,jdbcType=BIGINT}
+    </delete>
+
+    <delete id="deleteProcessInputs" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey">
+        DELETE FROM tb_co_work_standard_process_input_dt
+        WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND work_standard_id = #{workStandardId,jdbcType=BIGINT}
     </delete>
 
     <delete id="deleteProcessRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey">
@@ -611,20 +622,18 @@
 
     <insert id="insertProcessRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         INSERT INTO tb_co_work_standard_process_dt (
-            process_detail_id, tenant_id, work_standard_id, sort_seq, process_map_id, input_materials, description, important,
-            place, equipment, container, method, temp_from, temp_to, temp_tol, duration_from, duration_to,
-            duration_tol, rpm_from, rpm_to, rpm_tol, filter_tool, filter_value, filter_unit, item_name,
-            box, qty, area, work_minutes, remark, created_by, created_at, updated_by, updated_at
+            process_detail_id, tenant_id, work_standard_id, sort_seq, process_map_id, description, important,
+            temp_from, temp_to, temp_tol, duration_from, duration_to,
+            duration_tol, rpm_from, rpm_to, rpm_tol, filter_tool, filter_value, filter_unit,
+            remark, created_by, created_at, updated_by, updated_at
         ) VALUES
         <foreach collection="rows" item="row" separator=",">
             (COALESCE(#{row.processDetailId,jdbcType=BIGINT},
                 nextval(pg_get_serial_sequence('tb_co_work_standard_process_dt', 'process_detail_id'))),
              #{tenantId,jdbcType=BIGINT}, #{workStandardId,jdbcType=BIGINT}, #{row.sortSeq},
              #{row.processMapId,jdbcType=BIGINT},
-             COALESCE(#{row.inputMaterials,jdbcType=VARCHAR}, ''), #{row.description},
+             #{row.description},
              COALESCE(#{row.important,jdbcType=BOOLEAN}, FALSE),
-             COALESCE(#{row.place,jdbcType=VARCHAR}, ''), COALESCE(#{row.equipment,jdbcType=VARCHAR}, ''),
-             COALESCE(#{row.container,jdbcType=VARCHAR}, ''), COALESCE(#{row.method,jdbcType=VARCHAR}, ''),
              COALESCE(#{row.tempFrom,jdbcType=NUMERIC}, 0), COALESCE(#{row.tempTo,jdbcType=NUMERIC}, 0),
              COALESCE(#{row.tempTol,jdbcType=NUMERIC}, 0),
              COALESCE(#{row.durationFrom,jdbcType=NUMERIC}, 0),
@@ -635,9 +644,6 @@
              COALESCE(#{row.filterTool,jdbcType=VARCHAR}, ''),
              COALESCE(#{row.filterValue,jdbcType=NUMERIC}, 0),
              COALESCE(#{row.filterUnit,jdbcType=VARCHAR}, ''),
-             COALESCE(#{row.itemName,jdbcType=VARCHAR}, ''), COALESCE(#{row.box,jdbcType=VARCHAR}, ''),
-             COALESCE(#{row.qty,jdbcType=NUMERIC}, 0), COALESCE(#{row.area,jdbcType=NUMERIC}, 0),
-             COALESCE(#{row.workMinutes,jdbcType=NUMERIC}, 0),
              COALESCE(#{row.remark,jdbcType=VARCHAR}, ''),
              COALESCE(#{row.createdBy,jdbcType=BIGINT}, #{actorId,jdbcType=BIGINT}),
              COALESCE(#{row.createdAt,jdbcType=TIMESTAMP}, CURRENT_TIMESTAMP),
@@ -645,17 +651,14 @@
         </foreach>
         ON CONFLICT (process_detail_id) DO UPDATE SET
             sort_seq = EXCLUDED.sort_seq, process_map_id = EXCLUDED.process_map_id,
-            input_materials = EXCLUDED.input_materials, description = EXCLUDED.description,
-            important = EXCLUDED.important, place = EXCLUDED.place, equipment = EXCLUDED.equipment,
-            container = EXCLUDED.container, method = EXCLUDED.method, temp_from = EXCLUDED.temp_from,
+            description = EXCLUDED.description,
+            important = EXCLUDED.important, temp_from = EXCLUDED.temp_from,
             temp_to = EXCLUDED.temp_to, temp_tol = EXCLUDED.temp_tol,
             duration_from = EXCLUDED.duration_from, duration_to = EXCLUDED.duration_to,
             duration_tol = EXCLUDED.duration_tol, rpm_from = EXCLUDED.rpm_from,
             rpm_to = EXCLUDED.rpm_to, rpm_tol = EXCLUDED.rpm_tol,
             filter_tool = EXCLUDED.filter_tool, filter_value = EXCLUDED.filter_value,
-            filter_unit = EXCLUDED.filter_unit, item_name = EXCLUDED.item_name,
-            box = EXCLUDED.box, qty = EXCLUDED.qty, area = EXCLUDED.area,
-            work_minutes = EXCLUDED.work_minutes, remark = EXCLUDED.remark,
+            filter_unit = EXCLUDED.filter_unit, remark = EXCLUDED.remark,
             updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
         WHERE tb_co_work_standard_process_dt.tenant_id = EXCLUDED.tenant_id
           AND tb_co_work_standard_process_dt.work_standard_id = EXCLUDED.work_standard_id
@@ -680,6 +683,19 @@
                EXCLUDED.duration_to, EXCLUDED.duration_tol, EXCLUDED.rpm_from, EXCLUDED.rpm_to,
                EXCLUDED.rpm_tol, EXCLUDED.filter_tool, EXCLUDED.filter_value, EXCLUDED.filter_unit,
                EXCLUDED.item_name, EXCLUDED.box, EXCLUDED.qty, EXCLUDED.area, EXCLUDED.work_minutes, EXCLUDED.remark)
+    </insert>
+
+    <insert id="insertProcessInputs" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessInputBatchVO">
+        INSERT INTO tb_co_work_standard_process_input_dt (
+            tenant_id, work_standard_id, process_detail_id, formula_detail_id, sort_seq,
+            created_by, created_at, updated_by, updated_at
+        ) VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (#{tenantId,jdbcType=BIGINT}, #{workStandardId,jdbcType=BIGINT},
+             #{row.processDetailId,jdbcType=BIGINT}, #{row.formulaDetailId,jdbcType=BIGINT},
+             #{row.sortSeq,jdbcType=INTEGER},
+             #{actorId,jdbcType=BIGINT}, CURRENT_TIMESTAMP, #{actorId,jdbcType=BIGINT}, CURRENT_TIMESTAMP)
+        </foreach>
     </insert>
 
     <insert id="insertFormulaRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
