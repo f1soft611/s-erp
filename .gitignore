@@ -46,3 +46,15 @@ node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/results.json
 .superpowers/brainstorm/.last-port
 .superpowers/brainstorm/.last-token
 .superpowers/brainstorm/**/state/
+
+# Local S-ERP manual video production
+/tools/erp-manual-video/
+/docs/directions/20261205/20261205_002_작업표준서영상_*.md
+/docs/directions/20261205/20261205_003_작업표준서영상_*.md
+/docs/plan/20261205/20261205_002_작업표준서영상_*.md
+/docs/plan/20261205/20261205_003_작업표준서영상_*.md
+/docs/spec/20261205/20261205_002_작업표준서영상_*.md
+/docs/spec/20261205/20261205_003_작업표준서영상_*.md
+/docs/result/20261204/work-standard-registration/
+/docs/result/20261205/work-standard-full-screen/
+/docs/result/20261205/work-standard-launch/
