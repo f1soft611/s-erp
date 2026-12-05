@@ -608,6 +608,20 @@ describe('work standard create page', () => {
     }));
   }, PAGE_TEST_TIMEOUT);
 
+  it('keeps 저장 disabled for a loaded standard until something changes', async () => {
+    mockWorkStandardApis();
+    renderCreate(vi.fn());
+    await screen.findByRole('region', { name: '작업표준서 기본정보' });
+    expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
+    await chooseMaterial('카카올라 밀크 생초콜릿');
+    await screen.findByText(/이미 등록된 작업표준서입니다\(Rev 2\)/);
+    const basicInfo = screen.getByRole('region', { name: '작업표준서 기본정보' });
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeDisabled());
+
+    fireEvent.change(within(basicInfo).getByRole('textbox', { name: '관리번호' }), { target: { value: 'MGT-EDITED' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeEnabled());
+  }, PAGE_TEST_TIMEOUT);
+
   async function openLoadedMilkStandard(showSuccess = vi.fn(), onDirtyChange = vi.fn()) {
     renderInRouter(
       <NotificationContext.Provider value={{ showSuccess, showWarning: vi.fn(), showError: vi.fn() }}>
