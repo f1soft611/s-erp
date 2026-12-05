@@ -292,11 +292,11 @@ export function PurchaseOutboundCreatePage({
         return;
       }
       const saved = await createPurchaseOutbound(payload);
-      resetToNew();
+      applyLoaded(saved);
       showSuccess(`자재출고를 등록했습니다. 출고번호: ${saved.outboundNo}`);
       onSaved?.(saved);
     });
-  }, [applyLoaded, clearMessages, currentRows, editable, loaded, onSaved, outboundDt, remark, resetToNew, runBusy,
+  }, [applyLoaded, clearMessages, currentRows, editable, loaded, onSaved, outboundDt, remark, runBusy,
     showSuccess, setValidationMessages]);
 
   /** 출고 전체를 취소한다. 취소하면 의뢰 잔량이 복원되어 다시 출고할 수 있다. */

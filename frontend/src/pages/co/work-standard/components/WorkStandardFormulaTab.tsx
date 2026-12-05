@@ -18,6 +18,7 @@ import {
   resolveActiveFormulaRows,
 } from '../data/workStandardFormula';
 import { searchWorkStandardMaterials } from '../services/workStandard.service';
+import { findInputOrderCaseVariants } from '../services/workStandardRules';
 import type { WorkStandardFormulaRow } from '../types/workStandard.types';
 
 type Props = {
@@ -42,6 +43,8 @@ export function WorkStandardFormulaTab({
   const [selectedRowIds, setSelectedRowIds] = useState<F1GridRowId[]>([]);
   const [pickerTarget, setPickerTarget] = useState<FormulaPickerTarget | null>(null);
   const locked = disabled || Boolean(readOnlyNotice);
+  const [liveRows, setLiveRows] = useState(rows);
+  const caseVariants = useMemo(() => findInputOrderCaseVariants(liveRows), [liveRows]);
 
   const openMaterialPicker = useCallback(
     (applyPatch: (changes: Partial<WorkStandardFormulaRow>) => void) => {
@@ -84,8 +87,10 @@ export function WorkStandardFormulaTab({
 
   const handleChangesChange = useCallback(
     (next: F1GridChanges<WorkStandardFormulaRow>) => {
+      const active = resolveActiveFormulaRows(rows, next);
+      setLiveRows(active);
       onRowsChange?.(
-        resolveActiveFormulaRows(rows, next),
+        active,
         next.insertedRows.length + next.updatedRows.length + next.deletedRows.length > 0,
       );
     },
@@ -97,6 +102,13 @@ export function WorkStandardFormulaTab({
       {readOnlyNotice ? (
         <Alert severity="info" sx={{ m: { xs: 1.5, sm: 2 }, mb: 0 }}>
           {readOnlyNotice}
+        </Alert>
+      ) : null}
+      {caseVariants.length > 0 && !readOnlyNotice ? (
+        <Alert severity="warning" role="status" sx={{ m: { xs: 1.5, sm: 2 }, mb: 0 }}>
+          {`대소문자·전각 차이만 있는 투입순서가 있습니다(${caseVariants
+            .map((variants) => variants.join(' / '))
+            .join(', ')}). 서로 다른 투입순서로 구분됩니다.`}
         </Alert>
       ) : null}
       {readOnlyNotice ? null : (

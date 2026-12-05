@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
 import org.springframework.http.HttpStatus;
@@ -70,6 +71,7 @@ public class CommonCodeItemServiceImpl extends EgovAbstractServiceImpl implement
         }
 
         CommonCodeGroupVO group = ensureGroupBelongsToTenant(tenantId, groupId);
+        rejectIfLocked(group);
         validateParentItem(tenantId, group, payload.getParentItemId());
         String itemCode = normalizeOrGenerateItemCode(groupId, payload.getItemCode());
         validateItemCodeDuplication(tenantId, groupId, itemCode);
@@ -134,6 +136,9 @@ public class CommonCodeItemServiceImpl extends EgovAbstractServiceImpl implement
 
         CommonCodeGroupVO group = ensureGroupBelongsToTenant(tenantId, groupId);
         CommonCodeItemVO existing = findItemById(tenantId, groupId, itemId);
+        if (isLocked(group)) {
+            rejectIfLockedStructureChanged(existing, payload);
+        }
         validateParentItem(tenantId, group, payload.getParentItemId());
         if (StringUtils.hasText(payload.getItemCode())) {
             validateItemCodeDuplication(tenantId, groupId, payload.getItemCode().trim(), itemId);
@@ -158,7 +163,7 @@ public class CommonCodeItemServiceImpl extends EgovAbstractServiceImpl implement
     @Override
     @Transactional
     public void deleteItem(Long tenantId, Long groupId, Long itemId) throws Exception {
-        ensureGroupBelongsToTenant(tenantId, groupId);
+        rejectIfLocked(ensureGroupBelongsToTenant(tenantId, groupId));
         findItemById(tenantId, groupId, itemId);
 
         Map<String, Object> params = new HashMap<>();
@@ -172,6 +177,36 @@ public class CommonCodeItemServiceImpl extends EgovAbstractServiceImpl implement
         }
 
         commonCodeItemDAO.deleteItem(params);
+    }
+
+    private boolean isLocked(CommonCodeGroupVO group) {
+        return "Y".equals(group.getCodeLockYn());
+    }
+
+    private void rejectIfLocked(CommonCodeGroupVO group) {
+        if (isLocked(group)) {
+            throw lockedConflict();
+        }
+    }
+
+    /**
+     * 잠긴 그룹에서는 이름·정렬순서·약어·비고만 바꿀 수 있다.
+     * 저장 시 적용하는 정규화 규칙(코드 trim, 사용여부 Y/N)과 같은 방식으로 비교한다.
+     */
+    private void rejectIfLockedStructureChanged(CommonCodeItemVO existing, CommonCodeItemSaveRequestVO payload) {
+        boolean codeChanged = payload.getItemCode() != null
+                && !payload.getItemCode().trim().equals(existing.getItemCode());
+        String requestedUseAt = "N".equalsIgnoreCase(payload.getUseAt()) ? "N" : "Y";
+        String currentUseAt = "N".equalsIgnoreCase(existing.getUseAt()) ? "N" : "Y";
+        boolean useAtChanged = !requestedUseAt.equals(currentUseAt);
+        boolean parentChanged = !Objects.equals(payload.getParentItemId(), existing.getParentItemId());
+        if (codeChanged || useAtChanged || parentChanged) {
+            throw lockedConflict();
+        }
+    }
+
+    private ResponseStatusException lockedConflict() {
+        return new ResponseStatusException(HttpStatus.CONFLICT, "잠긴 공통코드 그룹은 상세코드를 변경할 수 없습니다.");
     }
 
     private CommonCodeGroupVO ensureGroupBelongsToTenant(Long tenantId, Long groupId) throws Exception {

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 // 합성 데이터로 단가등록(품목 기준)의 기본 거래처·발주구분과 구매요청확정의 자동 채움을 375/768/1280px에서 확인한다. 실제 DB를 쓰지 않는다.
 const origin = 'http://127.0.0.1:4173';
-const output = new URL('../../docs/result/20261120/item-default-supplier/screenshots/', import.meta.url);
+const output = new URL('../../docs/result/20261204/development-followup/screenshots/item-default-supplier/', import.meta.url);
 const permissions = { read: true, create: true, update: true, delete: true, excel: true };
 const menus = [
   { menuId: 10, parentMenuId: null, name: '기준정보', path: '/co', children: [{
@@ -21,20 +21,21 @@ const menus = [
   }] },
 ];
 
-const side = (priceId, price, extra = {}) => ({
-  priceId, unitPrice: price, taxType: 'TAXABLE', vatIncludedAt: 'N', foreignUnitPrice: null, currency: null,
-  moq: null, startDt: '2026-11-01', endDt: null, priceStatus: 'current', ...extra,
-});
 const overviewRows = [
-  { rowId: 'item-1', parentId: null, materialId: 1, materialCode: 'A001', materialName: '원재료 A', materialSpec: '규격1', materialUnit: 'KG',
-    specialCount: 2, defaultSupplierId: 301, defaultSupplierCode: 'C1', defaultSupplierName: '거래처 하나', purchase: side(10, 1000), sales: null },
-  { rowId: 'cust-1-301', parentId: 'item-1', materialId: 1, materialCode: 'A001', materialName: '원재료 A', customerId: 301,
-    customerCode: 'C1', customerName: '거래처 하나', purchase: side(11, 900, { orderType: 'RAW_MATERIAL', orderTypeName: '원자재', defaultSupplier: true }), sales: null },
-  { rowId: 'cust-1-302', parentId: 'item-1', materialId: 1, materialCode: 'A001', materialName: '원재료 A', customerId: 302,
-    customerCode: 'C2', customerName: '거래처 둘', purchase: side(12, 950), sales: null },
-  { rowId: 'item-2', parentId: null, materialId: 2, materialCode: 'A002', materialName: '부재료 B', materialSpec: '', materialUnit: 'EA',
-    specialCount: 0, purchase: null, sales: null },
+  { materialId: 1, materialCode: 'A001', materialName: '원재료 A', materialSpec: '규격1', materialUnit: 'KG',
+    materialTypeCode: 'RAW', customerCount: 2, defaultSupplierId: 301, defaultSupplierCode: 'C1', defaultSupplierName: '거래처 하나' },
+  { materialId: 2, materialCode: 'A002', materialName: '부재료 B', materialSpec: '', materialUnit: 'EA',
+    materialTypeCode: 'SUB', customerCount: 0, defaultSupplierId: null, defaultSupplierName: '' },
 ];
+const priceRows = [301, 302].map((customerId, index) => ({
+  priceId: 11 + index, tenantId: 1, materialId: 1, materialCode: 'A001', materialName: '원재료 A',
+  materialSpec: '규격1', materialUnit: 'KG', customerId, customerCode: `C${index + 1}`,
+  customerName: index === 0 ? '거래처 하나' : '거래처 둘', tradeType: '매입',
+  unitPrice: index === 0 ? 900 : 950, taxType: 'TAXABLE', vatIncludedAt: 'N',
+  foreignUnitPrice: null, currency: '', orderType: index === 0 ? 'RAW_MATERIAL' : '',
+  orderTypeName: index === 0 ? '원자재' : '', defaultSupplier: index === 0,
+  priceStatus: 'current', startDt: '2026-11-01', endDt: null, moq: null, useAt: 'Y',
+}));
 const requestDetail = (detailId, code, name, filled) => ({
   purchaseRequestId: 5, requestNo: 'MR-20261120-0005', requestDt: '2026-11-20', requesterName: '테스트 사용자', requestDeptName: null,
   purchaseRequestDetailId: detailId, lineNo: detailId - 50, materialId: detailId, materialCode: code, materialName: name, materialSpec: null,
@@ -59,6 +60,9 @@ function apiResult(path, request) {
   if (path === '/api/v1/menus/favorites') return { item: { folders: [], favorites: [] } };
   if (path.endsWith('/summary')) return { unreadCount: 0 };
   if (path === '/api/v1/co/master/warehouses') return { resultList: [{ warehouseId: 1, warehouseCode: '001', warehouseName: '자재창고', disuseAt: 'N' }] };
+  if (path === '/api/v1/co/master/customers') {
+    return { resultList: [{ customerId: 303, customerCode: 'C3', customerName: '거래처 셋', useAt: 'Y' }] };
+  }
   if (path === '/api/v1/co/master/common-code/groups') {
     return { resultList: [
       { commonCodeGroupId: 9, groupCode: 'PURCHASE_ORDER_TYPE', groupNm: '발주구분', sortOrder: 100, useAt: 'Y' },
@@ -76,10 +80,7 @@ function apiResult(path, request) {
     return { resultList: [{ customerId: 301, customerCode: 'C1', customerName: '거래처 하나', businessNo: '1234567890', priceCount: 1 }] };
   }
   if (path === '/api/v1/co/master/item-partner-prices') {
-    return { resultList: [{ priceId: 11, tenantId: 1, materialId: 1, materialCode: 'A001', materialName: '원재료 A', materialSpec: '규격1',
-      materialUnit: 'KG', customerId: 301, customerCode: 'C1', customerName: '거래처 하나', tradeType: '매입', unitPrice: 900,
-      taxType: 'TAXABLE', vatIncludedAt: 'N', foreignUnitPrice: null, currency: '', orderType: 'RAW_MATERIAL', orderTypeName: '원자재',
-      defaultSupplier: true, priceStatus: 'current', startDt: '2026-11-01', endDt: null, moq: null, useAt: 'Y' }] };
+    return { resultList: priceRows };
   }
   if (path === '/api/v1/co/master/item-partner-prices/overview') return { resultList: overviewRows };
   if (path === '/api/v1/co/master/item-partner-prices/save-batch') {
@@ -98,7 +99,6 @@ function apiResult(path, request) {
   return { resultList: [] };
 }
 
-await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 try {
@@ -122,43 +122,47 @@ try {
 
     // 1) 단가등록 품목 기준
     await page.goto(`${origin}/co/master/item-purchase-prices`);
-    const tree = page.getByRole('treegrid', { name: '품목 기준 단가' }).or(page.getByRole('grid', { name: '품목 기준 단가' }));
-    await tree.first().waitFor();
-    await page.getByText('A001 · 원재료 A').first().waitFor();
-    await page.getByRole('button', { name: /A001 · 원재료 A 펼치기/ }).click();
+    const itemList = page.getByRole('grid', { name: '품목 목록' });
+    await itemList.getByText('원재료 A').first().click();
+    await page.getByText(/A001 · 원재료 A 단가/).waitFor();
     await page.getByText('거래처 둘').first().waitFor();
     if (width >= 1280) {
-      // 거래처(자식) 행의 수정 폼: 거래처 정보가 비활성으로 보이고 오른쪽에 기본 거래처 체크박스가 있다.
-      await page.getByRole('button', { name: 'cust-1-301 행 정보 수정' }).click();
-      const form = page.getByRole('dialog', { name: '품목 단가 입력' });
+      await page.getByRole('button', { name: '11 행 정보 수정' }).click();
+      const form = page.getByRole('dialog', { name: '단가 수정' });
       await form.getByText('거래처 선택').first().waitFor();
       assert.ok(await form.getByLabel('기본 거래처').isChecked(), 'default supplier is checked in the edit form');
       assert.ok(await form.getByLabel('기본 거래처').isEnabled(), 'checkbox is enabled when a purchase price exists');
       await page.screenshot({ path: fileURLToPath(new URL(`price-edit-form-${width}.png`, output)), animations: 'disabled' });
       await form.getByRole('button', { name: '취소' }).click();
-      // 신규 특별단가 행의 폼: 같은 배치로 거래처 선택 오른쪽에 기본 거래처 체크박스가 보이고, 매입 단가를 입력하면 활성화된다.
-      await page.getByText('A001 · 원재료 A').first().click();
-      await page.getByRole('button', { name: '특별단가 추가' }).click();
-      const created = page.getByRole('dialog', { name: '품목 단가 입력' });
+      await page.getByRole('button', { name: '단가 추가' }).click();
+      const created = page.getByRole('dialog', { name: '단가 등록' });
       const defaultBox = created.getByLabel('기본 거래처');
       await defaultBox.waitFor();
       await defaultBox.click({ force: true });
-      assert.ok(!(await defaultBox.isChecked()), 'checkbox cannot be checked until a purchase price is entered');
-      await created.getByLabel(/매입 원화단가/).fill('500');
-      await page.waitForTimeout(300);
+      assert.ok(!(await defaultBox.isChecked()), 'default supplier cannot be selected without a customer');
+      await created.getByRole('button', { name: '거래처 선택 선택' }).click();
+      const customer = page.getByRole('dialog', { name: '거래처 선택', exact: true });
+      await customer.getByRole('textbox', { name: '거래처 검색' }).fill('거래처 셋');
+      await customer.getByRole('button', { name: '검색', exact: true }).click();
+      await customer.getByRole('button', { name: 'C3 거래처 셋 선택' }).click();
+      await customer.waitFor({ state: 'hidden' });
+      await defaultBox.click({ force: true });
+      assert.ok(!(await defaultBox.isChecked()), 'default supplier cannot be selected without a price');
+      await created.getByLabel(/원화단가/).fill('500');
       await defaultBox.click();
-      assert.ok(await defaultBox.isChecked(), 'checkbox can be checked after a purchase price is entered');
+      assert.ok(await defaultBox.isChecked(), 'default supplier can be selected with a customer and price');
       await page.screenshot({ path: fileURLToPath(new URL(`price-create-form-${width}.png`, output)), animations: 'disabled' });
       await created.getByRole('button', { name: '취소' }).click();
     }
     if (width >= 1280) {
-      assert.ok(await page.getByText('매입 기본 거래처').first().isVisible(), 'parent default supplier column header');
-      // 단가 열이 가로로 넓어 기본 거래처 열이 보이도록 그리드를 오른쪽으로 민다.
-      await page.mouse.move(800, 400);
-      for (let i = 0; i < 6; i += 1) await page.mouse.wheel(900, 0);
-      await page.waitForTimeout(400);
-      const first = page.getByLabel('기본 거래처 cust-1-301');
-      const second = page.getByLabel('기본 거래처 cust-1-302');
+      const priceGrid = await page.getByRole('grid', { name: '품목·거래처별 단가 목록' }).boundingBox();
+      await page.mouse.move(priceGrid.x + priceGrid.width / 2, priceGrid.y + 120);
+      for (let i = 0; i < 30 && (await page.getByLabel('기본 11').count()) === 0; i += 1) {
+        await page.mouse.wheel(150, 0);
+        await page.waitForTimeout(120);
+      }
+      const first = page.getByLabel('기본 11');
+      const second = page.getByLabel('기본 12');
       assert.ok(await first.isChecked(), 'current default supplier is checked');
       await second.click();
       await page.waitForTimeout(300);
@@ -196,9 +200,10 @@ try {
     if (width >= 1280) {
       // 매출단가등록 화면: 같은 화면 구성에서 매입 전용 열(기본 거래처·발주구분)이 없다.
       await page.goto(`${origin}/co/master/item-sales-prices`);
-      await page.getByText('A001 · 원재료 A').first().waitFor();
-      assert.equal(await page.getByText('매입 기본 거래처').count(), 0, 'sales screen has no purchase default supplier column');
-      await page.getByRole('button', { name: /A001 · 원재료 A 펼치기/ }).click().catch(() => undefined);
+      await page.getByRole('grid', { name: '품목 목록' }).getByText('원재료 A').first().click();
+      await page.getByText(/A001 · 원재료 A 단가/).waitFor();
+      const headers = await page.getByRole('grid', { name: '품목·거래처별 단가 목록' }).getByRole('columnheader').allTextContents();
+      assert.ok(!headers.some((text) => text.replace(/\s/g, '') === '기본'), 'sales screen has no default supplier column');
       await page.screenshot({ path: fileURLToPath(new URL(`sales-price-overview-${width}.png`, output)), animations: 'disabled' });
     }
     if (width >= 1280) {

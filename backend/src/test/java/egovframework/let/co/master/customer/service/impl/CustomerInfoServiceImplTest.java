@@ -529,6 +529,30 @@ class CustomerInfoServiceImplTest {
     }
 
     @Test
+    void createCustomerSavesTaxInvoiceEmail() throws Exception {
+        when(customerCodeIdGnrService.getNextStringId()).thenReturn("000001");
+        stubInsertAndReload();
+        CustomerInfoSaveRequestVO request = payload("", "Acme", "Y");
+        request.setTaxInvoiceEmail(" tax@acme.com ");
+
+        service.createCustomer(9L, 101L, request);
+
+        ArgumentCaptor<Map<String, Object>> captured = ArgumentCaptor.forClass(Map.class);
+        verify(customerInfoDAO).insertCustomer(captured.capture());
+        assertThat(captured.getValue()).containsEntry("taxInvoiceEmail", "tax@acme.com");
+    }
+
+    @Test
+    void createCustomerRejectsInvalidTaxInvoiceEmail() throws Exception {
+        when(customerCodeIdGnrService.getNextStringId()).thenReturn("000001");
+        CustomerInfoSaveRequestVO request = payload("", "Acme", "Y");
+        request.setTaxInvoiceEmail("not-an-email");
+
+        assertThatThrownBy(() -> service.createCustomer(9L, 101L, request))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("세금계산서이메일");
+    }
+
+    @Test
     void createCustomerKeepsAnExplicitCountry() throws Exception {
         when(customerCodeIdGnrService.getNextStringId()).thenReturn("000001");
         stubInsertAndReload();

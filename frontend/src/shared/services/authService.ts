@@ -347,8 +347,16 @@ export const subscribeAuthChange = (listener: () => void): (() => void) => {
     return () => undefined;
   }
 
+  // 다른 창에서 로그아웃(인증 정보 삭제)하면 이 창도 같은 상태로 맞춘다. 토큰 갱신(값 변경)은 통지하지 않는다.
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || (event.key === AUTH_STORAGE_KEY && event.newValue === null)) {
+      listener();
+    }
+  };
   window.addEventListener(AUTH_CHANGE_EVENT, listener);
+  window.addEventListener('storage', onStorage);
   return () => {
     window.removeEventListener(AUTH_CHANGE_EVENT, listener);
+    window.removeEventListener('storage', onStorage);
   };
 };

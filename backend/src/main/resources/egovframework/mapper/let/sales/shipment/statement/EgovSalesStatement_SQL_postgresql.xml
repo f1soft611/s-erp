@@ -11,6 +11,7 @@
     <select id="lockDeliveryDetails" parameterType="map" resultType="map">
         SELECT d.sales_delivery_detail_id AS "salesDeliveryDetailId",
                d.sales_delivery_id AS "salesDeliveryId",
+               d.sales_order_id AS "salesOrderId",
                h.customer_id AS "customerId",
                h.delivery_no AS "deliveryNo",
                to_char(h.delivery_dt, 'YYYY-MM-DD') AS "deliveryDt",
@@ -220,7 +221,8 @@
                sd.unit, sd.delivery_qty AS "deliveryQty", sd.unit_price AS "unitPrice",
                sd.supply_amt AS "supplyAmt", sd.vat_amt AS "vatAmt", sd.total_amt AS "totalAmt",
                h.delivery_no AS "sourceDeliveryNo",
-               to_char(h.delivery_dt, 'YYYY-MM-DD') AS "sourceDeliveryDt"
+               to_char(h.delivery_dt, 'YYYY-MM-DD') AS "sourceDeliveryDt",
+               CASE WHEN dd.revenue_closed_at IS NOT NULL THEN '매출마감' ELSE '명세서발행' END AS "detailStatus"
         FROM tb_sales_statement_dt sd
         LEFT JOIN tb_sales_delivery_dt dd ON dd.sales_delivery_detail_id = sd.sales_delivery_detail_id
             AND dd.tenant_id = sd.tenant_id
@@ -241,7 +243,8 @@
                to_char(COALESCE(sh.delivery_dt, h.delivery_dt), 'YYYY-MM-DD') AS "sourceDeliveryDt",
                d.material_code AS "materialCode", d.material_name AS "materialName", d.material_spec AS "materialSpec",
                d.unit, d.delivery_qty AS "deliveryQty", d.unit_price AS "unitPrice",
-               d.supply_amt AS "supplyAmt", d.vat_amt AS "vatAmt", d.total_amt AS "lineTotalAmt"
+               d.supply_amt AS "supplyAmt", d.vat_amt AS "vatAmt", d.total_amt AS "lineTotalAmt",
+               CASE WHEN dd.revenue_closed_at IS NOT NULL THEN '매출마감' ELSE '명세서발행' END AS "detailStatus"
         FROM tb_sales_statement_hd h
         JOIN tb_sales_statement_dt d ON d.sales_statement_id = h.sales_statement_id AND d.tenant_id = h.tenant_id
         LEFT JOIN tb_sales_delivery_dt dd ON dd.sales_delivery_detail_id = d.sales_delivery_detail_id
@@ -272,6 +275,41 @@
         WHERE tenant_id = #{tenantId, jdbcType=BIGINT}
           AND sales_statement_id = #{salesStatementId, jdbcType=BIGINT} AND use_at = 'Y'
     </update>
+
+    <select id="selectOrderIdsByStatement" parameterType="map" resultType="long">
+        SELECT DISTINCT dd.sales_order_id
+        FROM tb_sales_statement_dt sd
+        JOIN tb_sales_delivery_dt dd
+          ON dd.sales_delivery_detail_id = sd.sales_delivery_detail_id
+         AND dd.tenant_id = sd.tenant_id
+        WHERE sd.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND sd.sales_statement_id = #{salesStatementId, jdbcType=BIGINT}
+          AND dd.sales_order_id IS NOT NULL
+    </select>
+
+    <!-- 명세서 삭제 가드가 마감과 경합하지 않도록 이 명세서가 담은 출하 상세를 먼저 잠근다. -->
+    <select id="lockDeliveryDetailsByStatement" parameterType="map" resultType="long">
+        SELECT d.sales_delivery_detail_id
+        FROM tb_sales_statement_dt sd
+        JOIN tb_sales_delivery_dt d
+          ON d.sales_delivery_detail_id = sd.sales_delivery_detail_id
+         AND d.tenant_id = sd.tenant_id
+        WHERE sd.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND sd.sales_statement_id = #{salesStatementId, jdbcType=BIGINT}
+        ORDER BY d.sales_delivery_detail_id
+        FOR UPDATE OF d
+    </select>
+
+    <select id="countClosedDetailsByStatement" parameterType="map" resultType="int">
+        SELECT COUNT(*)
+        FROM tb_sales_statement_dt sd
+        JOIN tb_sales_delivery_dt d
+          ON d.sales_delivery_detail_id = sd.sales_delivery_detail_id
+         AND d.tenant_id = sd.tenant_id
+        WHERE sd.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND sd.sales_statement_id = #{salesStatementId, jdbcType=BIGINT}
+          AND d.revenue_closed_at IS NOT NULL
+    </select>
 
     <update id="clearSourceDetailLinks" parameterType="map">
         UPDATE tb_sales_statement_dt

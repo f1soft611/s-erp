@@ -75,6 +75,16 @@ public class RevenueClosingApiController {
         return results.buildFromMap(values, ResponseCode.SUCCESS);
     }
 
+    @PostMapping("/cancel")
+    public ResultVO cancel(@RequestBody RevenueClosingCloseRequestVO request,
+            @AuthenticationPrincipal LoginVO user) throws Exception {
+        requireCreate(user);
+        Map<String, Object> values = new HashMap<String, Object>();
+        RevenueClosingCloseResponseVO response = service.cancelClose(user.getTenantId(), user.getId(), request);
+        values.put("canceledCount", response.getClosedCount());
+        return results.buildFromMap(values, ResponseCode.SUCCESS);
+    }
+
     private void requireRead(LoginVO user) throws Exception {
         if (user == null || user.getTenantId() == null || user.getTenantId().longValue() < 1L
                 || !StringUtils.hasText(user.getId())) {

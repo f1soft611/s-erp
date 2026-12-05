@@ -40,6 +40,7 @@ interface CommonCodeGroupApiRow {
   parentGroupId?: number | string | null;
   sortOrder?: number | string | null;
   useAt?: string | null;
+  codeLockYn?: string | null;
 }
 
 interface CommonCodeItemApiRow {
@@ -74,7 +75,17 @@ export function toGroupRow(row: CommonCodeGroupApiRow): CommonCodeGroupRow {
     groupDc: String(row.groupDc ?? ''),
     sortOrder: toNumber(row.sortOrder),
     useAt: String(row.useAt ?? 'Y') === 'N' ? 'N' : 'Y',
+    codeLockYn: row.codeLockYn === 'Y' ? 'Y' : 'N',
   };
+}
+
+function withoutCodeLock(
+  rows: Partial<CommonCodeGroupRow>[],
+): Partial<CommonCodeGroupRow>[] {
+  return rows.map((row) => {
+    const { codeLockYn: _codeLockYn, ...rest } = row;
+    return rest;
+  });
 }
 
 export function toItemRow(row: CommonCodeItemApiRow): CommonCodeItemRow {
@@ -170,9 +181,9 @@ export function buildCommonCodeBatchPayload(payload: {
 }): CommonCodeBatchPayload {
   return {
     groups: {
-      insertedRows: payload.groups.insertedRows,
-      updatedRows: payload.groups.updatedRows,
-      deletedRows: payload.groups.deletedRows,
+      insertedRows: withoutCodeLock(payload.groups.insertedRows),
+      updatedRows: withoutCodeLock(payload.groups.updatedRows),
+      deletedRows: withoutCodeLock(payload.groups.deletedRows),
     },
     items: {
       insertedRows: payload.items.insertedRows,

@@ -21,6 +21,7 @@ import { useSalesOrderStatusDetail } from '../../../order/status/hooks/useSalesO
 import { useSalesOrderCommonCodes } from '../../../order/hooks/useSalesOrderCommonCodes';
 import { DeliveryEditorDialog } from './components/DeliveryEditorDialog';
 import { DeliveryStatusDetailPanel } from './components/DeliveryStatusDetailPanel';
+import { SalesStatusBadge } from '../../../shared/SalesStatusBadge';
 import { getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 
 const SESSION_KEY = 's-erp:page:sales-delivery-status';
@@ -152,6 +153,8 @@ export function SalesDeliveryStatusPage(props: DeliveryPageProps) {
     { field: 'deliveryPlace', headerName: '출하장소', width: 150, align: 'left', mergeRows: true },
     { field: 'deliveryMethod', headerName: '배송방법', width: 110, align: 'left', mergeRows: true },
     { field: 'lineNo', headerName: '행', type: 'number', width: 56, align: 'center' },
+    { field: 'detailStatus', headerName: '상태', width: 110, align: 'center',
+      renderCell: ({ row }) => <SalesStatusBadge status={row.detailStatus} /> },
     { field: 'materialCode', headerName: '품목코드', width: 120, align: 'center', highlightSearch: true },
     { field: 'materialName', headerName: '품목명', width: 180, align: 'left', highlightSearch: true },
     { field: 'unit', headerName: '단위', width: 80, align: 'center' },

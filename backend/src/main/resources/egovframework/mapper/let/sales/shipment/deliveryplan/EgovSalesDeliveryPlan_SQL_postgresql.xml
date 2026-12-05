@@ -127,6 +127,7 @@
           ON c.customer_id = oh.customer_id
          AND c.tenant_id = oh.tenant_id
         WHERE pd.sales_delivery_plan_id = #{salesDeliveryPlanId, jdbcType=BIGINT}
+          AND oh.use_at = 'Y'
           AND pd.tenant_id = #{tenantId, jdbcType=BIGINT}
         ORDER BY pd.line_no
     </select>

@@ -72,7 +72,8 @@ class WorkStandardMapperContractTest {
                 .contains("tb_common_code_group", "tb_common_code_item",
                         "i.group_id = g.common_code_group_id");
         assertThat(sql(statement("selectWorkStandardHeaderById").getBoundSql(parameters)))
-                .contains("mtg.common_code_group_id", "ctg.common_code_group_id");
+                .contains("ctg.common_code_group_id")
+                .doesNotContain("mtg.common_code_group_id", "material_type_code", "material_type_name");
         assertThat(sql(statement("selectWorkStandardHeaderByMaterialId").getBoundSql(parameters)))
                 .contains("material_id = ?", "tenant_id = ?");
         assertThat(sql(statement("selectActiveMaterial").getBoundSql(parameters)))
@@ -134,7 +135,7 @@ class WorkStandardMapperContractTest {
         Map<String, Object> batch = batchParameters();
         for (String[] detail : new String[][] {
                 {"insertProcessRows", "deleteProcessRows", "tb_co_work_standard_process_dt", "process_detail_id",
-                        "process_map_id", "input_materials", "description", "temp_from", "filter_value"},
+                        "process_map_id", "description", "temp_from", "filter_value"},
                 {"insertFormulaRows", "deleteFormulaRows", "tb_co_work_standard_formula_dt", "formula_detail_id",
                         "input_order", "material_id", "unit", "content_percent", "consume_process", "bom_type",
                         "material_dissolving", "valid_from", "valid_to"},
@@ -171,10 +172,17 @@ class WorkStandardMapperContractTest {
     }
 
     @Test
+    void detailUpsertsOnlyUpdateWhenStoredBusinessValuesDiffer() {
+        Map<String, Object> batch = batchParameters();
+        for (String id : new String[] {"insertProcessRows", "insertFormulaRows",
+                "insertSubMaterialRows", "insertSetProductRows"}) {
+            String insertSql = sql(statement(id).getBoundSql(batch));
+            assertThat(insertSql).as(id).contains("IS DISTINCT FROM");
+        }
+    }
+
+    @Test
     void detailUpdatesRetainIdentityAuditAndDeleteOnlyOmittedIds() {
-        Map<String, Object> key = new HashMap<String, Object>();
-        key.put("tenantId", 17L);
-        key.put("workStandardId", 31L);
         for (String[] detail : new String[][] {
                 {"shiftProcessSortSequences", "deleteProcessRowsExceptIds", "insertProcessRows",
                         "tb_co_work_standard_process_dt", "process_detail_id", "processDetailId"},
@@ -184,15 +192,14 @@ class WorkStandardMapperContractTest {
                         "tb_co_work_standard_sub_material_dt", "sub_material_detail_id", "subMaterialDetailId"},
                 {"shiftSetProductSortSequences", "deleteSetProductRowsExceptIds", "insertSetProductRows",
                         "tb_co_work_standard_set_product_dt", "set_product_detail_id", "setProductDetailId"}}) {
-            String shiftSql = sql(statement(detail[0]).getBoundSql(key));
-            assertThat(shiftSql).contains("UPDATE " + detail[3], "SET sort_seq = -sort_seq",
-                    "tenant_id = ?", "work_standard_id = ?");
-
             Map<String, Object> batch = batchParameters();
             @SuppressWarnings("unchecked")
             List<Map<String, Object>> rows = (List<Map<String, Object>>) batch.get("rows");
             rows.get(0).put(detail[5], 101L);
             rows.get(1).put(detail[5], 102L);
+            String shiftSql = sql(statement(detail[0]).getBoundSql(batch));
+            assertThat(shiftSql).contains("UPDATE " + detail[3], "SET sort_seq = -sort_seq",
+                    "tenant_id = ?", "work_standard_id = ?", detail[4] + " = ?", "sort_seq != ?");
             String deleteSql = sql(statement(detail[1]).getBoundSql(batch));
             assertThat(deleteSql).contains("DELETE FROM " + detail[3], "tenant_id = ?",
                     "work_standard_id = ?", detail[4] + " NOT IN ( ? , ? )");
@@ -216,6 +223,62 @@ class WorkStandardMapperContractTest {
     }
 
     @Test
+    void processWritesOmitRemovedColumnsAndStoredInputMaterialsFromInsertAndUpsert() {
+        String insertSql = sql(statement("insertProcessRows").getBoundSql(batchParameters()));
+        int conflict = insertSql.indexOf("ON CONFLICT");
+        assertThat(conflict).isPositive();
+        for (String removed : new String[] {"item_name", "box", "qty", "area", "work_minutes", "method", "place",
+                "equipment", "container", "input_materials"}) {
+            // 컬럼 목록(INSERT)과 DO UPDATE SET 목록 모두에서 빠져 있어야 기본값/기존 값이 유지된다.
+            assertThat(insertSql).as(removed).doesNotContainPattern("\\b" + removed + "\\b");
+        }
+        assertThat(insertSql.substring(conflict)).contains("description = EXCLUDED.description",
+                "remark = EXCLUDED.remark", "filter_unit = EXCLUDED.filter_unit");
+    }
+
+    @Test
+    void processInputStatementsAreTenantScopedAndOrdered() {
+        Map<String, Object> key = new HashMap<String, Object>();
+        key.put("tenantId", 17L);
+        key.put("workStandardId", 31L);
+        String selectSql = sql(statement("selectProcessInputs").getBoundSql(key));
+        assertThat(selectSql).contains("FROM tb_co_work_standard_process_input_dt", "tenant_id = ?",
+                "work_standard_id = ?").endsWith("ORDER BY d.process_detail_id ASC, d.sort_seq ASC");
+        String deleteSql = sql(statement("deleteProcessInputs").getBoundSql(key));
+        assertThat(deleteSql).contains("DELETE FROM tb_co_work_standard_process_input_dt", "tenant_id = ?",
+                "work_standard_id = ?");
+
+        Map<String, Object> link1 = new HashMap<String, Object>();
+        link1.put("processDetailId", 501L);
+        link1.put("formulaDetailId", 601L);
+        link1.put("sortSeq", 1);
+        Map<String, Object> link2 = new HashMap<String, Object>(link1);
+        link2.put("formulaDetailId", 602L);
+        link2.put("sortSeq", 2);
+        Map<String, Object> batch = new HashMap<String, Object>();
+        batch.put("tenantId", 17L);
+        batch.put("workStandardId", 31L);
+        batch.put("actorId", 7L);
+        batch.put("rows", Arrays.asList(link1, link2));
+        BoundSql insert = statement("insertProcessInputs").getBoundSql(batch);
+        assertThat(sql(insert)).contains("INSERT INTO tb_co_work_standard_process_input_dt", "tenant_id",
+                "work_standard_id", "process_detail_id", "formula_detail_id", "sort_seq", "created_by",
+                "updated_by").containsPattern("\\)\\s*,\\s*\\(");
+        assertThat(insert.getParameterMappings()).filteredOn(mapping -> "tenantId".equals(mapping.getProperty()))
+                .hasSize(2);
+    }
+
+    @Test
+    void processResultMapNoLongerMapsRemovedColumnsOrStoredInputMaterials() {
+        List<String> properties = configuration.getResultMap("WorkStandardDAO.workStandardProcessMap")
+                .getResultMappings().stream().map(mapping -> mapping.getProperty())
+                .collect(java.util.stream.Collectors.toList());
+        assertThat(properties).doesNotContain("inputMaterials", "itemName", "box", "qty", "area", "workMinutes",
+                "method", "place", "equipment", "container");
+        assertThat(properties).contains("description", "important", "remark");
+    }
+
+    @Test
     void formulaMapperUsesLegacyInputOrderAndContentFields() {
         List<String> properties = configuration.getResultMap("WorkStandardDAO.workStandardFormulaMap")
                 .getResultMappings().stream()
@@ -235,9 +298,10 @@ class WorkStandardMapperContractTest {
         Map<String, Object> header = new HashMap<String, Object>();
         header.put("tenantId", 17L);
         header.put("materialId", 41L);
-        header.put("materialTypeCode", null);
         header.put("changeTypeCode", "NEW");
-        header.put("managementNo", "WS-001");
+        header.put("workStandardNo", "WS-20261204-0001");
+        header.put("managementNo", "MGMT-001");
+        header.put("changeReason", "");
         header.put("applyStartDt", null);
         header.put("applyEndDt", null);
         header.put("establishedDt", null);
@@ -267,6 +331,91 @@ class WorkStandardMapperContractTest {
         });
         assertThat(sql(statement("deleteWorkStandardHeader").getBoundSql(header)))
                 .contains("DELETE FROM tb_co_work_standard_hd", "work_standard_id = ?", "tenant_id = ?");
+    }
+
+    @Test
+    void headerContractUsesWorkStandardNoAndChangeReasonWithoutMaterialType() {
+        Map<String, Object> header = new HashMap<String, Object>();
+        header.put("tenantId", 17L);
+        header.put("workStandardId", 31L);
+        header.put("keyword", "WS");
+
+        for (String id : new String[] {"selectWorkStandardList", "selectWorkStandardHeaderById",
+                "selectWorkStandardHeaderByMaterialId", "selectWorkStandardHeaderForUpdate"}) {
+            assertThat(sql(statement(id).getBoundSql(header)))
+                    .contains("h.work_standard_no", "h.management_no", "h.change_reason")
+                    .doesNotContain("material_type_code", "material_type_name");
+        }
+        assertThat(sql(statement("selectWorkStandardList").getBoundSql(header)))
+                .contains("h.work_standard_no ILIKE");
+        assertThat(sql(statement("insertWorkStandardHeader").getBoundSql(header)))
+                .contains("work_standard_no", "management_no", "change_reason")
+                .doesNotContain("material_type_code");
+        String update = sql(statement("updateWorkStandardHeader").getBoundSql(header));
+        assertThat(update).contains("management_no = ?").doesNotContain("material_type_code");
+        assertThat(update).doesNotContain("work_standard_no");
+
+        List<String> properties = configuration.getResultMap("WorkStandardDAO.workStandardHeaderMap")
+                .getResultMappings().stream()
+                .map(mapping -> mapping.getProperty())
+                .collect(java.util.stream.Collectors.toList());
+        assertThat(properties).contains("workStandardNo", "managementNo", "changeReason")
+                .doesNotContain("materialTypeCode", "materialTypeName");
+    }
+
+    @Test
+    void latestOnlyAndMaterialLookupUseLatestRevisionInsteadOfRevisionOne() {
+        Map<String, Object> parameters = new HashMap<String, Object>();
+        parameters.put("tenantId", 17L);
+        parameters.put("referenceId", 41L);
+        parameters.put("latestOnly", true);
+
+        String list = sql(statement("selectWorkStandardList").getBoundSql(parameters));
+        assertThat(list).doesNotContain("revision = 1")
+                .contains("NOT EXISTS", "newer.tenant_id = h.tenant_id", "newer.material_id = h.material_id",
+                        "newer.revision > h.revision");
+        parameters.put("latestOnly", false);
+        assertThat(sql(statement("selectWorkStandardList").getBoundSql(parameters))).doesNotContain("NOT EXISTS");
+
+        assertThat(sql(statement("selectWorkStandardHeaderByMaterialId").getBoundSql(parameters)))
+                .contains("h.material_id = ?", "h.tenant_id = ?")
+                .endsWith("ORDER BY h.revision DESC LIMIT 1");
+
+        parameters.put("revision", (short) 2);
+        BoundSql pinned = statement("selectWorkStandardHeaderByMaterialRevision").getBoundSql(parameters);
+        assertThat(sql(pinned)).contains("h.material_id = ?", "h.tenant_id = ?", "h.revision = ?");
+        assertThat(pinned.getParameterMappings()).anySatisfy(mapping -> {
+            assertThat(mapping.getProperty()).isEqualTo("revision");
+            assertThat(mapping.getJdbcType()).isNotNull().hasToString("SMALLINT");
+        });
+    }
+
+    @Test
+    void revisionWritesBindRevisionAndCloseOnlyTheTenantScopedPreviousRow() {
+        Map<String, Object> header = new HashMap<String, Object>();
+        header.put("tenantId", 17L);
+        header.put("workStandardId", 31L);
+        header.put("revision", (short) 2);
+        header.put("applyEndDt", null);
+        header.put("actorId", 7L);
+
+        BoundSql insert = statement("insertWorkStandardHeader").getBoundSql(header);
+        assertThat(insert.getParameterMappings()).anySatisfy(mapping -> {
+            assertThat(mapping.getProperty()).isEqualTo("revision");
+            assertThat(mapping.getJdbcType()).isNotNull().hasToString("SMALLINT");
+        });
+        assertThat(sql(insert)).doesNotContain("?, 1, ?");
+
+        BoundSql close = statement("updatePreviousRevisionEndDate").getBoundSql(header);
+        assertThat(statement("updatePreviousRevisionEndDate").getSqlCommandType()).isEqualTo(SqlCommandType.UPDATE);
+        assertThat(sql(close)).contains("UPDATE tb_co_work_standard_hd", "SET apply_end_dt = ?",
+                "updated_by = ?", "updated_at = CURRENT_TIMESTAMP",
+                "work_standard_id = ?", "tenant_id = ?")
+                .doesNotContain("management_no", "change_type_code");
+        assertThat(close.getParameterMappings()).anySatisfy(mapping -> {
+            assertThat(mapping.getProperty()).isEqualTo("applyEndDt");
+            assertThat(mapping.getJdbcType()).isNotNull().hasToString("DATE");
+        });
     }
 
     @Test

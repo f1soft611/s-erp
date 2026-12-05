@@ -39,6 +39,9 @@ export function useSalesStatementCreate({
   const canSave = canRead && mode !== 'view' && Boolean(id ? permissions?.update : permissions?.create);
   const canDelete = canRead && mode !== 'view' && Boolean(id && permissions?.delete);
   const editable = canSave && !pending;
+  // 매출마감된 출하가 담긴 명세서는 서버가 삭제를 막는다(409). 화면도 미리 막고 이유를 보여 준다.
+  const closedLocked = Boolean(item?.details?.some((detail) => detail.detailStatus === '매출마감'));
+  const deleteDisabled = pending || closedLocked;
   const { confirm, dialog } = useCommonConfirmDialog();
   const source = useMemo<StatementSource | null>(() => {
     if (sources.length === 0) return null;
@@ -223,15 +226,15 @@ export function useSalesStatementCreate({
   const print = useCallback(() => setPrinting(true), []);
   useEffect(() => {
     if (embedded) onEmbeddedActionsChange?.({
-      canSave, canDelete, saving: pending, saveDisabled: !editable || (id !== undefined && !dirty),
+      canSave, canDelete, deleteDisabled, saving: pending, saveDisabled: !editable || (id !== undefined && !dirty),
       save: () => void save(), remove: () => void remove(), print, canPrint: Boolean(item),
     });
-  }, [embedded, onEmbeddedActionsChange, canSave, canDelete, pending, editable, save, remove, print, item, id, dirty]);
+  }, [embedded, onEmbeddedActionsChange, canSave, canDelete, deleteDisabled, pending, editable, save, remove, print, item, id, dirty]);
   useEffect(() => () => onEmbeddedActionsChange?.(null), [onEmbeddedActionsChange]);
 
   return {
     id, item, source, rows, selectedRowIds, setSelectedRowIds, date, changeDate, commitDate, dateError, remark, setRemark, picker, setPicker, printing, setPrinting,
-    pending, error, setError, canRead, canSave, canDelete, editable, dirty, blocker, dialog,
+    pending, error, setError, canRead, canSave, canDelete, deleteDisabled, closedLocked, editable, dirty, blocker, dialog,
     choose, save, remove, handleNew, print, initialLoad, retryLoad,
   };
 }

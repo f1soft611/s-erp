@@ -22,6 +22,7 @@ public class RevenueClosingDetailVO implements Serializable {
     private String materialCode;
     private String materialName;
     private String closingStatus;
+    private String detailStatus;
     private BigDecimal quantity;
     private BigDecimal salesAmount;
     private BigDecimal vatAmount;

@@ -26,6 +26,7 @@ export const CUSTOMER_LABELS: Record<string, FieldEntry> = {
   telephoneNo2: '전화번호2',
   facsimileNo: '팩스번호',
   emailAddress: '이메일',
+  taxInvoiceEmail: '세금계산서이메일',
   salesManagerUserId: HIDDEN('영업담당자 ID'),
   salesManagerUserName: '영업담당자',
   custMemo: '메모',

@@ -7,7 +7,15 @@ import { buildModuleDescriptors } from '../src/pages/dashboard/services/menuServ
 import { preloadDashboardPages } from '../src/pages/dashboard/components/dashboardPages';
 
 // 대시보드 업무 화면은 지연 로딩된다. 기존 동기 렌더링 단언을 유지하도록 화면 모듈을 미리 불러온다.
-beforeAll(() => preloadDashboardPages(), 60_000);
+// 로그인 직후 지연 로딩되는 LoginPage·DashboardPage도 미리 불러와, 첫 테스트가 콜드 로딩 때문에 findBy 기본 대기(1초)를 넘기지 않게 한다.
+beforeAll(
+  () => Promise.all([
+    preloadDashboardPages(),
+    import('../src/pages/auth/LoginPage'),
+    import('../src/pages/dashboard/DashboardPage'),
+  ]),
+  60_000,
+);
 
 vi.mock('../src/pages/groupware/community/notice/components/NoticeLoginPopupHost', () => ({
   NoticeLoginPopupHost: () => null,
@@ -473,7 +481,7 @@ describe('Dashboard sidebar', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('treeitem', { name: /^문서관리$/i }),
-    ).toHaveAttribute('aria-checked', 'true');
+    ).toHaveAttribute('aria-selected', 'true');
   });
 
   it('shows the active menu title in the fixed header without duplicate page titles', async () => {

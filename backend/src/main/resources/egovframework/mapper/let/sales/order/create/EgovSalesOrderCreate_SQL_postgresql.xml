@@ -186,20 +186,81 @@
           AND COALESCE(shipped_qty, 0) &gt; 0
     </select>
 
+    <!-- 사용 중인 출하만 센다. 삭제된 출하(use_at = 'N')의 상세 행은 수주 삭제를 막지 않는다. -->
     <select id="countDeliveryReferences" parameterType="map" resultType="int">
         SELECT COUNT(*)
-        FROM tb_sales_delivery_dt
-        WHERE sales_order_id = #{salesOrderId, jdbcType=BIGINT}
-          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+        FROM tb_sales_delivery_dt dd
+        JOIN tb_sales_delivery_hd dh
+          ON dh.sales_delivery_id = dd.sales_delivery_id
+         AND dh.tenant_id = dd.tenant_id
+        WHERE dd.sales_order_id = #{salesOrderId, jdbcType=BIGINT}
+          AND dd.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND dh.use_at = 'Y'
     </select>
 
-    <select id="countPlanReferences" parameterType="map" resultType="int">
+    <!-- 이 수주의 계획 상세 중 출하에 쓰인 줄 수(출하수량이 있거나 사용 중인 출하가 참조). 계획 연결은 상세에 있다. -->
+    <select id="countUsedPlanLines" parameterType="map" resultType="int">
         SELECT COUNT(*)
-        FROM tb_sales_delivery_plan_hd
-        WHERE sales_order_id = #{salesOrderId, jdbcType=BIGINT}
-          AND tenant_id = #{tenantId, jdbcType=BIGINT}
-          AND use_at = 'Y'
+        FROM tb_sales_delivery_plan_dt pd
+        JOIN tb_sales_delivery_plan_hd ph
+          ON ph.sales_delivery_plan_id = pd.sales_delivery_plan_id
+         AND ph.tenant_id = pd.tenant_id
+        WHERE pd.sales_order_id = #{salesOrderId, jdbcType=BIGINT}
+          AND pd.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND ph.use_at = 'Y'
+          AND (pd.delivered_qty &gt; 0
+               OR EXISTS (
+                   SELECT 1
+                   FROM tb_sales_delivery_dt dd
+                   JOIN tb_sales_delivery_hd dh
+                     ON dh.sales_delivery_id = dd.sales_delivery_id
+                    AND dh.tenant_id = dd.tenant_id
+                   WHERE dd.sales_delivery_plan_detail_id = pd.sales_delivery_plan_detail_id
+                     AND dd.tenant_id = pd.tenant_id
+                     AND dh.use_at = 'Y'))
     </select>
+
+    <select id="selectPlanIdsByOrder" parameterType="map" resultType="long">
+        SELECT DISTINCT pd.sales_delivery_plan_id
+        FROM tb_sales_delivery_plan_dt pd
+        JOIN tb_sales_delivery_plan_hd ph
+          ON ph.sales_delivery_plan_id = pd.sales_delivery_plan_id
+         AND ph.tenant_id = pd.tenant_id
+        WHERE pd.sales_order_id = #{salesOrderId, jdbcType=BIGINT}
+          AND pd.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND ph.use_at = 'Y'
+    </select>
+
+    <!-- 삭제된 출하 상세가 FK로 참조하는 줄은 남긴다(이력 보존). -->
+    <delete id="deleteUnreferencedPlanLinesByOrder" parameterType="map">
+        DELETE FROM tb_sales_delivery_plan_dt pd
+        WHERE pd.sales_order_id = #{salesOrderId, jdbcType=BIGINT}
+          AND pd.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND pd.delivered_qty = 0
+          AND NOT EXISTS (
+              SELECT 1 FROM tb_sales_delivery_dt dd
+              WHERE dd.sales_delivery_plan_detail_id = pd.sales_delivery_plan_detail_id
+                AND dd.tenant_id = pd.tenant_id)
+    </delete>
+
+    <!-- 다른 수주의 계획 줄이 남아 있는 헤더는 유지한다. -->
+    <update id="softDeletePlanHeadersOfOrder" parameterType="map">
+        UPDATE tb_sales_delivery_plan_hd ph
+        SET use_at = 'N',
+            updated_by = #{updatedBy, jdbcType=VARCHAR},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE ph.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND ph.use_at = 'Y'
+          AND ph.sales_delivery_plan_id IN
+          <foreach collection="planIds" item="planId" open="(" separator="," close=")">
+              #{planId, jdbcType=BIGINT}
+          </foreach>
+          AND NOT EXISTS (
+              SELECT 1 FROM tb_sales_delivery_plan_dt other
+              WHERE other.sales_delivery_plan_id = ph.sales_delivery_plan_id
+                AND other.tenant_id = ph.tenant_id
+                AND other.sales_order_id &lt;&gt; #{salesOrderId, jdbcType=BIGINT})
+    </update>
 
     <select id="countOrderDetailReferences" parameterType="map" resultType="int">
         SELECT (

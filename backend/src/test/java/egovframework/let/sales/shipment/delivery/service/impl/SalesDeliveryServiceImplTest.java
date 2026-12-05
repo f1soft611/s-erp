@@ -74,7 +74,8 @@ class SalesDeliveryServiceImplTest {
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
         service = new SalesDeliveryServiceImpl(dao, sequenceService, planService, systemPolicyService,
-                statementService, history);
+                statementService, history,
+                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class));
         Map<String, Object> legacy = new java.util.HashMap<>();
         legacy.put("places", 2);
         when(systemPolicyService.getGridDecimals(71L)).thenReturn(Collections.singletonMap("SALES", legacy));
@@ -233,9 +234,11 @@ class SalesDeliveryServiceImplTest {
         when(statementDao.selectAvailableDetailIdsByDelivery(anyMap())).thenReturn(ids);
         when(systemPolicyService.getStatementIssueMode(71L)).thenReturn("AUTO");
         SalesStatementServiceImpl realStatements = new SalesStatementServiceImpl(
-                statementDao, sequenceService, systemPolicyService, history);
+                statementDao, sequenceService, systemPolicyService, history,
+                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class));
         SalesDeliveryServiceImpl target = new SalesDeliveryServiceImpl(dao, sequenceService, planService,
-                systemPolicyService, realStatements, history);
+                systemPolicyService, realStatements, history,
+                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class));
         PlatformTransactionManager transactions = org.mockito.Mockito.mock(PlatformTransactionManager.class);
         SimpleTransactionStatus status = new SimpleTransactionStatus();
         when(transactions.getTransaction(org.mockito.ArgumentMatchers.any())).thenReturn(status);

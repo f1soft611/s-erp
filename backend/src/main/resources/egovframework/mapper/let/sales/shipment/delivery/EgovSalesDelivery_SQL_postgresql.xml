@@ -260,6 +260,24 @@
         FOR UPDATE OF h
     </select>
 
+    <!-- 사용 중인 명세서에 담겼거나 매출마감된 출하 상세 수. 있으면 출하 수정/삭제를 막는다. -->
+    <select id="countStatementedOrClosedDetails" parameterType="map" resultType="int">
+        SELECT COUNT(*)
+        FROM tb_sales_delivery_dt d
+        WHERE d.sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
+          AND d.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND (d.revenue_closed_at IS NOT NULL
+               OR EXISTS (
+                   SELECT 1
+                   FROM tb_sales_statement_dt sd
+                   JOIN tb_sales_statement_hd sh
+                     ON sh.sales_statement_id = sd.sales_statement_id
+                    AND sh.tenant_id = sd.tenant_id
+                   WHERE sd.sales_delivery_detail_id = d.sales_delivery_detail_id
+                     AND sd.tenant_id = d.tenant_id
+                     AND sh.use_at = 'Y'))
+    </select>
+
     <select id="selectDeliveryDetails" parameterType="map"
             resultType="egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryDetailVO">
         SELECT d.sales_delivery_detail_id AS salesDeliveryDetailId,
@@ -277,7 +295,16 @@
                d.unit_price AS unitPrice,
                d.supply_amt AS supplyAmt,
                d.vat_amt AS vatAmt,
-               d.total_amt AS totalAmt
+               d.total_amt AS totalAmt,
+               CASE WHEN d.revenue_closed_at IS NOT NULL THEN '매출마감'
+                    WHEN EXISTS (
+                        SELECT 1 FROM tb_sales_statement_dt sdx
+                        JOIN tb_sales_statement_hd shx
+                          ON shx.sales_statement_id = sdx.sales_statement_id AND shx.tenant_id = sdx.tenant_id
+                        WHERE sdx.sales_delivery_detail_id = d.sales_delivery_detail_id
+                          AND sdx.tenant_id = d.tenant_id AND shx.use_at = 'Y')
+                    THEN '명세서발행'
+                    ELSE '출하완료' END AS detailStatus
         FROM tb_sales_delivery_dt d
         LEFT JOIN tb_material_info m
           ON m.material_id = d.material_id
@@ -381,7 +408,16 @@
                d.unit_price AS unitPrice,
                d.supply_amt AS supplyAmt,
                d.vat_amt AS vatAmt,
-               d.total_amt AS totalAmt
+               d.total_amt AS totalAmt,
+               CASE WHEN d.revenue_closed_at IS NOT NULL THEN '매출마감'
+                    WHEN EXISTS (
+                        SELECT 1 FROM tb_sales_statement_dt sdx
+                        JOIN tb_sales_statement_hd shx
+                          ON shx.sales_statement_id = sdx.sales_statement_id AND shx.tenant_id = sdx.tenant_id
+                        WHERE sdx.sales_delivery_detail_id = d.sales_delivery_detail_id
+                          AND sdx.tenant_id = d.tenant_id AND shx.use_at = 'Y')
+                    THEN '명세서발행'
+                    ELSE '출하완료' END AS detailStatus
         FROM tb_sales_delivery_hd h
         JOIN tb_sales_delivery_dt d
           ON d.sales_delivery_id = h.sales_delivery_id

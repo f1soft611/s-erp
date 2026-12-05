@@ -28,6 +28,7 @@
         <result property="telephoneNo2" column="telephone_no2"/>
         <result property="facsimileNo" column="facsimile_no"/>
         <result property="emailAddress" column="email_address"/>
+        <result property="taxInvoiceEmail" column="tax_invoice_email"/>
         <result property="salesManagerUserId" column="sales_manager_user_id"/>
         <result property="salesManagerUserName" column="sales_manager_user_name"/>
         <result property="custMemo" column="cust_memo"/>
@@ -78,6 +79,7 @@
         telephone_no2,
         facsimile_no,
         email_address,
+        tax_invoice_email,
         sales_manager_user_id,
         cust_memo,
         use_at,
@@ -306,6 +308,7 @@
             telephone_no2,
             facsimile_no,
             email_address,
+            tax_invoice_email,
             sales_manager_user_id,
             cust_memo,
             use_at,
@@ -333,6 +336,7 @@
             #{telephoneNo2},
             #{facsimileNo},
             #{emailAddress},
+            #{taxInvoiceEmail},
             #{salesManagerUserId,jdbcType=BIGINT},
             #{custMemo},
             #{useAt},
@@ -363,6 +367,7 @@
             telephone_no2 = #{telephoneNo2},
             facsimile_no = #{facsimileNo},
             email_address = #{emailAddress},
+            tax_invoice_email = #{taxInvoiceEmail},
             sales_manager_user_id = #{salesManagerUserId,jdbcType=BIGINT},
             cust_memo = #{custMemo},
             use_at = #{useAt},

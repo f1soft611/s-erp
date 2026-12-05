@@ -8,7 +8,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   F1Grid,
   F1Tree,
@@ -65,6 +65,9 @@ function getGridBody(ariaLabel: string) {
 }
 
 describe('F1-Grid context menu', () => {
+  // 엑셀 내보내기는 클릭 시점에 exceljs를 동적 로딩한다. 첫 로딩 시간이 부하에 따라 달라 테스트 본문의 대기를 넘기지 않도록 미리 불러온다.
+  beforeAll(() => import('exceljs'), 60_000);
+
   afterEach(() => {
     vi.useRealTimers();
   });

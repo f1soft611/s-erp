@@ -44,7 +44,8 @@ class RevenueClosingServiceTest {
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
-        service = new RevenueClosingServiceImpl(dao, statements);
+        service = new RevenueClosingServiceImpl(dao, statements,
+                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class));
     }
 
     @Test

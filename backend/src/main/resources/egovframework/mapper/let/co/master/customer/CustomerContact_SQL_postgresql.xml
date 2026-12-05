@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="CustomerContactDAO">
+
+    <resultMap id="customerContactMap" type="egovframework.let.co.master.customer.domain.model.CustomerContactVO">
+        <result property="contactId" column="contact_id"/>
+        <result property="tenantId" column="tenant_id"/>
+        <result property="customerId" column="customer_id"/>
+        <result property="useAt" column="use_at"/>
+        <result property="contactName" column="contact_name"/>
+        <result property="gender" column="gender"/>
+        <result property="positionTitle" column="position_title"/>
+        <result property="dutyType" column="duty_type"/>
+        <result property="deptPosition" column="dept_position"/>
+        <result property="mobilePhone" column="mobile_phone"/>
+        <result property="email" column="email"/>
+        <result property="phone1" column="phone1"/>
+        <result property="phone2" column="phone2"/>
+        <result property="fax" column="fax"/>
+        <result property="remark" column="remark"/>
+        <result property="cardImage" column="card_image"/>
+        <result property="sortSeq" column="sort_seq"/>
+        <result property="createdBy" column="created_by"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedBy" column="updated_by"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="contactColumns">
+        contact_id,
+        tenant_id,
+        customer_id,
+        use_at,
+        contact_name,
+        gender,
+        position_title,
+        duty_type,
+        dept_position,
+        mobile_phone,
+        email,
+        phone1,
+        phone2,
+        fax,
+        remark,
+        card_image,
+        sort_seq,
+        created_by,
+        created_at,
+        updated_by,
+        updated_at
+    </sql>
+
+    <select id="selectContactList" parameterType="map" resultMap="customerContactMap">
+        SELECT <include refid="contactColumns"/>
+        FROM tb_customer_contact
+        WHERE tenant_id = #{tenantId}
+          AND customer_id = #{customerId}
+        ORDER BY sort_seq ASC, contact_id ASC
+    </select>
+
+    <select id="selectContactById" parameterType="map" resultMap="customerContactMap">
+        SELECT <include refid="contactColumns"/>
+        FROM tb_customer_contact
+        WHERE contact_id = #{contactId}
+          AND customer_id = #{customerId}
+          AND tenant_id = #{tenantId}
+    </select>
+
+    <select id="insertContact" parameterType="map" resultType="long">
+        INSERT INTO tb_customer_contact (
+            tenant_id,
+            customer_id,
+            use_at,
+            contact_name,
+            gender,
+            position_title,
+            duty_type,
+            dept_position,
+            mobile_phone,
+            email,
+            phone1,
+            phone2,
+            fax,
+            remark,
+            card_image,
+            sort_seq,
+            created_by,
+            updated_by
+        ) VALUES (
+            #{tenantId},
+            #{customerId},
+            #{useAt},
+            #{contactName},
+            #{gender},
+            #{positionTitle},
+            #{dutyType},
+            #{deptPosition},
+            #{mobilePhone},
+            #{email},
+            #{phone1},
+            #{phone2},
+            #{fax},
+            #{remark},
+            #{cardImage},
+            #{sortSeq},
+            #{createdBy},
+            #{updatedBy}
+        )
+        RETURNING contact_id
+    </select>
+
+    <update id="updateContact" parameterType="map">
+        UPDATE tb_customer_contact
+        SET use_at = #{useAt},
+            contact_name = #{contactName},
+            gender = #{gender},
+            position_title = #{positionTitle},
+            duty_type = #{dutyType},
+            dept_position = #{deptPosition},
+            mobile_phone = #{mobilePhone},
+            email = #{email},
+            phone1 = #{phone1},
+            phone2 = #{phone2},
+            fax = #{fax},
+            remark = #{remark},
+            card_image = #{cardImage},
+            sort_seq = #{sortSeq},
+            updated_by = #{updatedBy},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE contact_id = #{contactId}
+          AND customer_id = #{customerId}
+          AND tenant_id = #{tenantId}
+    </update>
+
+    <delete id="deleteContact" parameterType="map">
+        DELETE FROM tb_customer_contact
+        WHERE contact_id = #{contactId}
+          AND customer_id = #{customerId}
+          AND tenant_id = #{tenantId}
+    </delete>
+
+</mapper>

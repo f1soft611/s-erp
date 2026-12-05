@@ -122,7 +122,8 @@ class SalesDecimalPostgresIntegrationTest {
                 .readValue(json, SalesOrderCreateRequestVO.class);
         payload.setDecimalColumns(contract);
         SalesOrderVO saved = new SalesOrderServiceImpl(dao, sequence, plans, policies,
-                        org.mockito.Mockito.mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class))
+                        org.mockito.Mockito.mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class),
+                        org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class))
                 .createOrder(71L, "test", payload);
         Map<String, Object> params = new HashMap<>();
         params.put("tenantId", 71L);
@@ -155,7 +156,8 @@ class SalesDecimalPostgresIntegrationTest {
         SalesOrderCreateRequestVO payload = new ObjectMapper().findAndRegisterModules()
                 .readValue(json, SalesOrderCreateRequestVO.class);
         SalesOrderVO saved = new SalesOrderServiceImpl(dao, sequence, plans, policies,
-                        org.mockito.Mockito.mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class))
+                        org.mockito.Mockito.mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class),
+                        org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class))
                 .createOrder(71L, "test", payload);
 
         Map<String, Object> params = new HashMap<>();
@@ -208,7 +210,8 @@ class SalesDecimalPostgresIntegrationTest {
             SalesOrderCreateRequestVO payload = new ObjectMapper().findAndRegisterModules()
                     .readValue(json, SalesOrderCreateRequestVO.class);
             SalesOrderVO saved = new SalesOrderServiceImpl(dao, sequence, plans, policies,
-                        org.mockito.Mockito.mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class))
+                        org.mockito.Mockito.mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class),
+                        org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class))
                     .createOrder(71L, "test", payload);
             Map<String, Object> params = new HashMap<>();
             params.put("tenantId", 71L);

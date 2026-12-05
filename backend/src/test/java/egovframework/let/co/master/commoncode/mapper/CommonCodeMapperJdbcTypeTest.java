@@ -32,6 +32,16 @@ class CommonCodeMapperJdbcTypeTest {
     }
 
     @Test
+    void postgresGroupMapperReadsCodeLockYnButNeverWritesIt() throws Exception {
+        String xml = readResource("egovframework/mapper/let/co/master/commoncode/CommonCodeGroup_SQL_postgresql.xml");
+
+        assertThat(xml).contains("<result property=\"codeLockYn\" column=\"code_lock_yn\"/>");
+        assertThat(countOccurrences(xml, "g.code_lock_yn")).isEqualTo(2);
+        assertThat(xml).doesNotContain("code_lock_yn = ");
+        assertThat(xml).doesNotContain("#{codeLockYn");
+    }
+
+    @Test
     void postgresItemMapperBindsNullableParentItemIdAsBigInt() throws Exception {
         String xml = readResource("egovframework/mapper/let/co/master/commoncode/CommonCodeItem_SQL_postgresql.xml");
 
@@ -47,6 +57,16 @@ class CommonCodeMapperJdbcTypeTest {
         assertThat(xml).contains("ON CONFLICT (generator_key, scope_key_1, scope_key_2)");
         assertThat(xml).contains("RETURNING last_issued_value");
         assertThat(xml).doesNotContain("tenant_id");
+    }
+
+    private int countOccurrences(String text, String token) {
+        int count = 0;
+        int index = text.indexOf(token);
+        while (index >= 0) {
+            count++;
+            index = text.indexOf(token, index + token.length());
+        }
+        return count;
     }
 
     private String readResource(String path) throws IOException {

@@ -18,6 +18,8 @@ export type CommonCodeGroupRow = {
   groupDc: string;
   sortOrder: number;
   useAt: 'Y' | 'N';
+  /** 서버 관리 값. 'Y'면 상세코드 구조를 바꿀 수 없다. 저장 요청에는 보내지 않는다. */
+  codeLockYn?: 'Y' | 'N';
 };
 
 export type CommonCodeItemRow = {

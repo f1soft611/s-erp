@@ -32,6 +32,7 @@ import egovframework.let.sales.shipment.deliveryplan.domain.model.SalesDeliveryP
 import egovframework.let.sales.shipment.deliveryplan.domain.model.SalesDeliveryPlanVO;
 import egovframework.let.sales.shipment.deliveryplan.domain.repository.SalesDeliveryPlanDAO;
 import egovframework.let.sales.shipment.deliveryplan.service.SalesDeliveryPlanService;
+import egovframework.let.sales.order.status.service.SalesLineStatusService;
 import egovframework.let.system.history.change.service.ChangeDoc;
 import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
@@ -51,13 +52,15 @@ public class SalesDeliveryPlanServiceImpl extends EgovAbstractServiceImpl implem
     private final IdSequenceService sequenceService;
     private final SystemPolicyService policy;
     private final SystemChangeHistoryService history;
+    private final SalesLineStatusService lineStatus;
 
     public SalesDeliveryPlanServiceImpl(SalesDeliveryPlanDAO dao, IdSequenceService sequenceService,
-            SystemPolicyService policy, SystemChangeHistoryService history) {
+            SystemPolicyService policy, SystemChangeHistoryService history, SalesLineStatusService lineStatus) {
         this.dao = dao;
         this.sequenceService = sequenceService;
         this.policy = policy;
         this.history = history;
+        this.lineStatus = lineStatus;
     }
 
     @Override
@@ -215,6 +218,7 @@ public class SalesDeliveryPlanServiceImpl extends EgovAbstractServiceImpl implem
         if (!synchronizedIds.equals(retained)) {
             throw conflict("자동 출하계획과 수주 상세가 일치하지 않습니다.");
         }
+        lineStatus.recalculate(tenantId, userId, java.util.Collections.singletonList(salesOrderId));
         SalesDeliveryPlanVO updated = get(tenantId, userId, plan.getSalesDeliveryPlanId());
         String planNo = before.getPlanNo();
         if (!StringUtils.hasText(planNo)) {
@@ -240,7 +244,7 @@ public class SalesDeliveryPlanServiceImpl extends EgovAbstractServiceImpl implem
         validateRequest(request, false);
 
         Map<Long, SalesDeliverySourceOrderHeaderVO> ordersById =
-                lockSourceOrders(tenantId, requestOrderIds(request.getDetails()));
+                lockSourceOrders(tenantId, requestOrderIds(request.getDetails()), null);
         Map<SourceKey, SalesDeliveryPlanDetailVO> linesBySource =
                 loadSourceLines(tenantId, ordersById.keySet());
         Map<SourceKey, BigDecimal> quantities = validateAndSumDetails(tenantId, request, linesBySource, null);
@@ -275,6 +279,7 @@ public class SalesDeliveryPlanServiceImpl extends EgovAbstractServiceImpl implem
 
         history.recordCreateWithSnapshot(ChangeDoc.SALES_DELIVERY_PLAN, tenantId, userId, planId, planNo,
                 () -> get(tenantId, userId, planId));
+        lineStatus.recalculate(tenantId, userId, requestOrderIds(request.getDetails()));
         return planId;
     }
 
@@ -326,7 +331,10 @@ public class SalesDeliveryPlanServiceImpl extends EgovAbstractServiceImpl implem
         for (SalesDeliveryPlanDetailVO detail : beforeLock) {
             sourceOrderIds.add(detail.getSalesOrderId());
         }
-        Map<Long, SalesDeliverySourceOrderHeaderVO> ordersById = lockSourceOrders(tenantId, sourceOrderIds);
+        // 이미 출하가 끝나 출하완료가 된 수주의 기존 줄은 그대로 둔 채 같은 계획의 다른 수주를 수정할 수 있어야 한다.
+        // 새 줄을 붙이는 수주만 수주등록 상태를 요구한다.
+        Map<Long, SalesDeliverySourceOrderHeaderVO> ordersById =
+                lockSourceOrders(tenantId, sourceOrderIds, newLineOrderIds(request.getDetails()));
         boolean allowExcess = "WARN".equals(getOverDeliveryPolicy(tenantId));
         SalesDeliveryPlanVO lockedPlan = dao.lockPlanHeader(planParams);
         if (lockedPlan == null) {
@@ -358,6 +366,7 @@ public class SalesDeliveryPlanServiceImpl extends EgovAbstractServiceImpl implem
             }
         }
         persistChanges(tenantId, userId, planId, request, linesBySource, currentById);
+        lineStatus.recalculate(tenantId, userId, sourceOrderIds);
         SalesDeliveryPlanVO updated = get(tenantId, userId, planId);
         history.recordUpdate(ChangeDoc.SALES_DELIVERY_PLAN, tenantId, userId,
                 planId, planNo, lockedPlan, updated);
@@ -527,8 +536,8 @@ public class SalesDeliveryPlanServiceImpl extends EgovAbstractServiceImpl implem
         return result;
     }
 
-    private Map<Long, SalesDeliverySourceOrderHeaderVO> lockSourceOrders(Long tenantId, Iterable<Long> orderIds)
-            throws Exception {
+    private Map<Long, SalesDeliverySourceOrderHeaderVO> lockSourceOrders(Long tenantId, Iterable<Long> orderIds,
+            Set<Long> strictOrderIds) throws Exception {
         Set<Long> sortedIds = new TreeSet<Long>();
         for (Long orderId : orderIds) {
             if (orderId == null || orderId.longValue() < 1L) {
@@ -543,12 +552,28 @@ public class SalesDeliveryPlanServiceImpl extends EgovAbstractServiceImpl implem
             if (order == null) {
                 throw notFound("수주를 찾을 수 없습니다.");
             }
-            if (!EDITABLE_ORDER_STATUS.equals(order.getStatus())) {
+            boolean strict = strictOrderIds == null || strictOrderIds.contains(orderId);
+            if (strict ? !EDITABLE_ORDER_STATUS.equals(order.getStatus())
+                    : order.getStatus() == null || order.getStatus().contains("취소")) {
                 throw conflict("수주등록 상태의 수주만 출하계획을 등록할 수 있습니다.");
             }
             result.put(orderId, order);
         }
         return result;
+    }
+
+    /** 요청에서 기존 계획 상세 id 없이 새로 들어온 줄이 속한 수주 id. */
+    private Set<Long> newLineOrderIds(List<SalesDeliveryPlanDetailRequestVO> details) {
+        Set<Long> orderIds = new TreeSet<Long>();
+        if (details != null) {
+            for (SalesDeliveryPlanDetailRequestVO detail : details) {
+                if (detail != null && detail.getSalesOrderId() != null
+                        && detail.getSalesDeliveryPlanDetailId() == null) {
+                    orderIds.add(detail.getSalesOrderId());
+                }
+            }
+        }
+        return orderIds;
     }
 
     private Set<Long> requestOrderIds(List<SalesDeliveryPlanDetailRequestVO> details) {

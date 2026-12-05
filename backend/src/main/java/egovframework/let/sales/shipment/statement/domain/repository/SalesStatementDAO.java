@@ -63,4 +63,18 @@ public class SalesStatementDAO extends EgovAbstractMapper {
     public int deleteHeader(Map<String, Object> params) throws Exception {
         return update("SalesStatementDAO.deleteHeader", params);
     }
+
+    /** 명세서에 걸린 출하 상세가 속한 수주 ID(연결을 끊기 전에 조회한다). */
+    public List<Long> lockDeliveryDetailsByStatement(Map<String, Object> params) throws Exception {
+        return selectList("SalesStatementDAO.lockDeliveryDetailsByStatement", params);
+    }
+
+    public int countClosedDetailsByStatement(Map<String, Object> params) throws Exception {
+        Integer count = selectOne("SalesStatementDAO.countClosedDetailsByStatement", params);
+        return count == null ? 0 : count;
+    }
+
+    public List<Long> selectOrderIdsByStatement(Map<String, Object> params) throws Exception {
+        return selectList("SalesStatementDAO.selectOrderIdsByStatement", params);
+    }
 }

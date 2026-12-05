@@ -72,7 +72,7 @@ class SalesOrderTenantScopeMapperTest {
 
         for (String id : Arrays.asList(
                 "selectOrder", "selectOrderForUpdate", "selectOrderDetails", "countShippedDetails",
-                "countDeliveryReferences", "countPlanReferences", "updateOrderHeader",
+                "countDeliveryReferences", "countUsedPlanLines", "updateOrderHeader",
                 "softDeleteOrderHeader")) {
             BoundSql sql = sql(configuration, id);
             assertThat(normalize(sql.getSql())).as(id).contains("tenant_id = ?");
@@ -92,15 +92,14 @@ class SalesOrderTenantScopeMapperTest {
     }
 
     @Test
-    void locksOrderAndCountsAllDeliveryHistoryIncludingSoftDeletedHeaders() throws Exception {
+    void locksOrderAndCountsOnlyActiveDeliveryHeaders() throws Exception {
         Configuration configuration = parse();
         BoundSql lock = sql(configuration, "selectOrderForUpdate");
         assertThat(normalize(lock.getSql())).contains("FOR UPDATE OF h", "h.tenant_id = ?");
         assertThat(properties(lock)).contains("tenantId", "salesOrderId");
         BoundSql references = sql(configuration, "countDeliveryReferences");
         assertThat(normalize(references.getSql())).contains(
-                "FROM tb_sales_delivery_dt", "tenant_id = ?", "sales_order_id = ?");
-        assertThat(normalize(references.getSql())).doesNotContain("use_at");
+                "FROM tb_sales_delivery_dt", "tenant_id = ?", "sales_order_id = ?", "dh.use_at = 'Y'");
         assertThat(properties(references)).contains("tenantId", "salesOrderId");
         BoundSql detailReferences = sql(configuration, "countOrderDetailReferences");
         assertThat(normalize(detailReferences.getSql())).contains(

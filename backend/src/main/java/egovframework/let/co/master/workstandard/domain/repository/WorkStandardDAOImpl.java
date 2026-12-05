@@ -9,6 +9,8 @@ import egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailB
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardFormulaVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardKey;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessInputBatchVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessInputVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessOptionVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardReferenceCondition;
@@ -31,6 +33,11 @@ public class WorkStandardDAOImpl extends EgovAbstractMapper implements WorkStand
     @Override
     public WorkStandardHeaderVO selectWorkStandardHeaderByMaterialId(WorkStandardReferenceCondition condition) {
         return selectOne("WorkStandardDAO.selectWorkStandardHeaderByMaterialId", condition);
+    }
+
+    @Override
+    public WorkStandardHeaderVO selectWorkStandardHeaderByMaterialRevision(WorkStandardReferenceCondition condition) {
+        return selectOne("WorkStandardDAO.selectWorkStandardHeaderByMaterialRevision", condition);
     }
 
     @Override
@@ -74,6 +81,11 @@ public class WorkStandardDAOImpl extends EgovAbstractMapper implements WorkStand
     }
 
     @Override
+    public List<WorkStandardProcessInputVO> selectProcessInputs(WorkStandardKey key) {
+        return selectList("WorkStandardDAO.selectProcessInputs", key);
+    }
+
+    @Override
     public List<WorkStandardSubMaterialVO> selectSubMaterialRows(WorkStandardKey key) {
         return selectList("WorkStandardDAO.selectSubMaterialRows", key);
     }
@@ -94,8 +106,18 @@ public class WorkStandardDAOImpl extends EgovAbstractMapper implements WorkStand
     }
 
     @Override
+    public int updatePreviousRevisionEndDate(WorkStandardHeaderVO header) {
+        return update("WorkStandardDAO.updatePreviousRevisionEndDate", header);
+    }
+
+    @Override
     public int deleteWorkStandardHeader(WorkStandardKey key) {
         return delete("WorkStandardDAO.deleteWorkStandardHeader", key);
+    }
+
+    @Override
+    public int deleteProcessInputs(WorkStandardKey key) {
+        return delete("WorkStandardDAO.deleteProcessInputs", key);
     }
 
     @Override
@@ -119,23 +141,23 @@ public class WorkStandardDAOImpl extends EgovAbstractMapper implements WorkStand
     }
 
     @Override
-    public int shiftProcessSortSequences(WorkStandardKey key) {
-        return update("WorkStandardDAO.shiftProcessSortSequences", key);
+    public int shiftProcessSortSequences(WorkStandardDetailBatchVO<WorkStandardProcessVO> batch) {
+        return hasRows(batch) ? update("WorkStandardDAO.shiftProcessSortSequences", batch) : 0;
     }
 
     @Override
-    public int shiftFormulaSortSequences(WorkStandardKey key) {
-        return update("WorkStandardDAO.shiftFormulaSortSequences", key);
+    public int shiftFormulaSortSequences(WorkStandardDetailBatchVO<WorkStandardFormulaVO> batch) {
+        return hasRows(batch) ? update("WorkStandardDAO.shiftFormulaSortSequences", batch) : 0;
     }
 
     @Override
-    public int shiftSubMaterialSortSequences(WorkStandardKey key) {
-        return update("WorkStandardDAO.shiftSubMaterialSortSequences", key);
+    public int shiftSubMaterialSortSequences(WorkStandardDetailBatchVO<WorkStandardSubMaterialVO> batch) {
+        return hasRows(batch) ? update("WorkStandardDAO.shiftSubMaterialSortSequences", batch) : 0;
     }
 
     @Override
-    public int shiftSetProductSortSequences(WorkStandardKey key) {
-        return update("WorkStandardDAO.shiftSetProductSortSequences", key);
+    public int shiftSetProductSortSequences(WorkStandardDetailBatchVO<WorkStandardSetProductVO> batch) {
+        return hasRows(batch) ? update("WorkStandardDAO.shiftSetProductSortSequences", batch) : 0;
     }
 
     @Override
@@ -164,6 +186,14 @@ public class WorkStandardDAOImpl extends EgovAbstractMapper implements WorkStand
             return 0;
         }
         return insert("WorkStandardDAO.insertProcessRows", batch);
+    }
+
+    @Override
+    public int insertProcessInputs(WorkStandardProcessInputBatchVO batch) {
+        if (batch == null || batch.getRows() == null || batch.getRows().isEmpty()) {
+            return 0;
+        }
+        return insert("WorkStandardDAO.insertProcessInputs", batch);
     }
 
     @Override

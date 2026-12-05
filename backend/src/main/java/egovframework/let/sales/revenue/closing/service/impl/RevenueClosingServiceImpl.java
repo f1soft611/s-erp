@@ -21,6 +21,7 @@ import egovframework.let.sales.revenue.closing.domain.model.RevenueClosingRespon
 import egovframework.let.sales.revenue.closing.domain.model.RevenueClosingCloseRequestVO;
 import egovframework.let.sales.revenue.closing.domain.model.RevenueClosingCloseResponseVO;
 import egovframework.let.sales.revenue.closing.domain.model.RevenueClosingSearchVO;
+import egovframework.let.sales.order.status.service.SalesLineStatusService;
 import egovframework.let.sales.revenue.closing.domain.repository.RevenueClosingDAO;
 import egovframework.let.sales.revenue.closing.service.RevenueClosingService;
 import egovframework.let.sales.shipment.statement.service.impl.SalesStatementServiceImpl;
@@ -30,10 +31,13 @@ public class RevenueClosingServiceImpl implements RevenueClosingService {
     private static final int MAX_BATCH_SIZE = 100;
     private final RevenueClosingDAO dao;
     private final SalesStatementServiceImpl statements;
+    private final SalesLineStatusService lineStatus;
 
-    public RevenueClosingServiceImpl(RevenueClosingDAO dao, SalesStatementServiceImpl statements) {
+    public RevenueClosingServiceImpl(RevenueClosingDAO dao, SalesStatementServiceImpl statements,
+            SalesLineStatusService lineStatus) {
         this.dao = dao;
         this.statements = statements;
+        this.lineStatus = lineStatus;
     }
 
     @Override
@@ -114,7 +118,11 @@ public class RevenueClosingServiceImpl implements RevenueClosingService {
         }
 
         List<Long> unissuedDetailIds = new ArrayList<Long>();
+        Set<Long> affectedOrderIds = new TreeSet<Long>();
         for (Map<String, Object> target : targets) {
+            if (target.get("salesOrderId") instanceof Number) {
+                affectedOrderIds.add(Long.valueOf(((Number) target.get("salesOrderId")).longValue()));
+            }
             if (target.get("revenueClosedAt") != null) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 마감된 상세가 포함되어 있습니다.");
             }
@@ -133,9 +141,57 @@ public class RevenueClosingServiceImpl implements RevenueClosingService {
         if (dao.markDetailsClosed(params) != detailIds.size()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "매출마감 상태가 변경되었습니다. 다시 조회해 주세요.");
         }
+        lineStatus.recalculate(tenantId, userId, affectedOrderIds);
         RevenueClosingCloseResponseVO response = new RevenueClosingCloseResponseVO();
         response.setClosedCount(detailIds.size());
         response.setItems(items);
+        return response;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public RevenueClosingCloseResponseVO cancelClose(Long tenantId, String userId,
+            RevenueClosingCloseRequestVO request) throws Exception {
+        validatePrincipal(tenantId, userId);
+        if (request == null || request.getSalesDeliveryDetailIds() == null
+                || request.getSalesDeliveryDetailIds().isEmpty()) {
+            throw badRequest("마감 취소할 상세를 확인해 주세요.");
+        }
+        if (request.getSalesDeliveryDetailIds().size() > MAX_BATCH_SIZE) {
+            throw badRequest("마감 취소는 출하 상세를 최대 100건까지 처리할 수 있습니다.");
+        }
+        Set<Long> uniqueIds = new TreeSet<Long>();
+        for (Long detailId : request.getSalesDeliveryDetailIds()) {
+            if (detailId == null || detailId.longValue() < 1L) {
+                throw badRequest("마감 취소할 상세를 확인해 주세요.");
+            }
+            uniqueIds.add(detailId);
+        }
+        List<Long> detailIds = new ArrayList<Long>(uniqueIds);
+        Map<String, Object> params = new HashMap<String, Object>();
+        params.put("tenantId", tenantId);
+        params.put("userId", userId);
+        params.put("salesDeliveryDetailIds", detailIds);
+        List<Map<String, Object>> targets = dao.lockDetailsForClosing(params);
+        if (targets == null || targets.size() != detailIds.size()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "마감 취소 대상을 찾을 수 없습니다.");
+        }
+        Set<Long> affectedOrderIds = new TreeSet<Long>();
+        for (Map<String, Object> target : targets) {
+            if (target.get("salesOrderId") instanceof Number) {
+                affectedOrderIds.add(Long.valueOf(((Number) target.get("salesOrderId")).longValue()));
+            }
+            if (target.get("revenueClosedAt") == null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "마감되지 않은 상세가 포함되어 있습니다.");
+            }
+        }
+        if (dao.markDetailsReopened(params) != detailIds.size()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "매출마감 상태가 변경되었습니다. 다시 조회해 주세요.");
+        }
+        lineStatus.recalculate(tenantId, userId, affectedOrderIds);
+        RevenueClosingCloseResponseVO response = new RevenueClosingCloseResponseVO();
+        response.setClosedCount(detailIds.size());
+        response.setItems(new ArrayList<Map<String, Object>>());
         return response;
     }
 

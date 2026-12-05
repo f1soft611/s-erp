@@ -1,6 +1,6 @@
 import type { F1GridOption } from '../../../../shared/components/f1-grid';
 import { createEmptyProcessRow } from './workStandardProcess';
-import { classifyItem } from '../services/workStandardRules';
+import { classifyItem, deriveInputMaterials, expandInputOrdersToRowIds } from '../services/workStandardRules';
 import type {
   WorkStandardFormulaRow,
   WorkStandardHeader,
@@ -21,6 +21,10 @@ export const BOM_TYPE_OPTIONS = toOptions(['부재료', '포장재', '셋트구�
 
 export const OPEN_END_DATE = '9999-12-31';
 
+/** 신규 등록의 변경구분(WORK_STANDARD_CHANGE_TYPE). 버전 갱신에서는 선택할 수 없다. */
+export const NEW_CHANGE_TYPE_CODE = 'NEW';
+export const NEW_CHANGE_TYPE_LABEL = '신규등록';
+
 export function createEmptyWorkStandardHeader(): WorkStandardHeader {
   return {
     materialId: null,
@@ -28,12 +32,12 @@ export function createEmptyWorkStandardHeader(): WorkStandardHeader {
     materialName: '',
     spec: '',
     itemAccount: '',
-    productCategory: '',
-    materialTypeCode: '',
     revision: 1,
-    changeType: '',
-    changeTypeCode: '',
+    changeType: NEW_CHANGE_TYPE_LABEL,
+    changeTypeCode: NEW_CHANGE_TYPE_CODE,
+    workStandardNo: '',
     managementNo: '',
+    changeReason: '',
     applyStartDt: '',
     applyEndDt: OPEN_END_DATE,
     establishedDt: '',
@@ -116,19 +120,24 @@ function toFormulaRows(workStandardId: number, seeds: FormulaSeed[]): WorkStanda
   );
 }
 
-type ProcessSeed = [processGroup: string, processName: string, description: string, overrides?: Partial<WorkStandardProcessRow>];
+type ProcessSeedOverrides = Partial<WorkStandardProcessRow> & {
+  /** 배합비의 투입순서 라벨. 같은 라벨의 배합비 행이 모두 연결된다. */
+  inputOrders?: string[];
+};
+
+type ProcessSeed = [processGroup: string, processName: string, description: string, overrides?: ProcessSeedOverrides];
 
 const GROUP_PROCESS: ProcessSeed[] = [
   ['해동', '해동', '생크림은 냉장고에서 해동하여 사용한다.'],
-  ['배합', '투입', '카라멜액상은 투입 후 계량비닐을 간장으로 헹구어 잔량이 남지 않도록 투입한다.', { inputMaterials: '가, 나, 다, 라, 마, 바', equipment: '교반기' }],
+  ['배합', '투입', '카라멜액상은 투입 후 계량비닐을 간장으로 헹구어 잔량이 남지 않도록 투입한다.', { inputOrders: ['가', '나', '다', '라', '마'] }],
   ['가열', '가열', '92±2℃에서 30±1분간 가열한다.', { tempFrom: 90, tempTo: 94, tempTol: 2, durationFrom: 29, durationTo: 31 }],
-  ['배합', '투입', '원료 투입 후 10분간 교반기 가동한다. (교반속도 6~7)', { inputMaterials: '사', equipment: '교반기' }],
+  ['배합', '투입', '원료 투입 후 10분간 교반기 가동한다. (교반속도 6~7)', { inputOrders: ['바'] }],
   ['검수', '검수(배합)', 'Brix, 염도, pH, 점도, 관능 검수 철저히 실시한다.', { important: true }],
   ['성형', '성형', '성형 틀에 충진 후 냉각한다.'],
 ];
 
 const CHILD_PROCESS: ProcessSeed[] = [
-  ['포장', '포장', '12입 박스에 소분하여 포장한다.', { box: '12입', qty: 12 }],
+  ['포장', '포장', '12입 박스에 소분하여 포장한다.', { remark: '12입 박스 기준' }],
   ['검수', '포장', '중량과 밀봉 상태를 확인한다.', { important: true }],
 ];
 
@@ -137,15 +146,25 @@ const SIMPLE_PROCESS: ProcessSeed[] = [
   ['성형', '성형', '성형 후 냉각한다.'],
 ];
 
-function toProcessRows(workStandardId: number, seeds: ProcessSeed[]): WorkStandardProcessRow[] {
-  return seeds.map(([processGroup, processName, description, overrides], index) => ({
-    ...createEmptyProcessRow('self'),
-    rowId: `process-${workStandardId}-${index + 1}`,
-    processGroup,
-    processName,
-    description,
-    ...overrides,
-  }));
+function toProcessRows(
+  workStandardId: number,
+  seeds: ProcessSeed[],
+  formulaRows: WorkStandardFormulaRow[],
+): WorkStandardProcessRow[] {
+  return seeds.map(([processGroup, processName, description, overrides = {}], index) => {
+    const { inputOrders = [], ...rowOverrides } = overrides;
+    const inputFormulaRowIds = expandInputOrdersToRowIds(formulaRows, inputOrders);
+    return {
+      ...createEmptyProcessRow('self'),
+      rowId: `process-${workStandardId}-${index + 1}`,
+      processGroup,
+      processName,
+      description,
+      inputFormulaRowIds,
+      inputMaterials: deriveInputMaterials(formulaRows, inputFormulaRowIds),
+      ...rowOverrides,
+    };
+  });
 }
 
 function toSubMaterials(workStandardId: number): WorkStandardSubMaterialRow[] {
@@ -191,6 +210,7 @@ function buildSampleItem(seed: WorkStandardSeed): WorkStandardItem {
   const material = materials.get(seed.materialId);
   if (!material) throw new Error(`Unknown sample material: ${seed.materialId}`);
   const itemKind = classifyItem(material, materials);
+  const formulaRows = toFormulaRows(seed.id, seed.formula);
   return {
     ...createEmptyWorkStandardHeader(),
     workStandardId: seed.id,
@@ -202,9 +222,10 @@ function buildSampleItem(seed: WorkStandardSeed): WorkStandardItem {
     materialName: material.materialName,
     spec: material.spec,
     itemAccount: material.itemAccount,
-    productCategory: '현장용',
     revision: seed.revision,
-    changeType: seed.revision === 1 ? '신규등록' : '품질분석규격변경',
+    changeType: seed.revision === 1 ? NEW_CHANGE_TYPE_LABEL : '품질분석규격변경',
+    changeTypeCode: seed.revision === 1 ? NEW_CHANGE_TYPE_CODE : 'QUALITY_ANALYSIS_SPEC_CHANGE',
+    workStandardNo: `WS-20260210-${String(seed.id).padStart(4, '0')}`,
     managementNo: `라-F-07-${String(seed.id).padStart(3, '0')}`,
     applyStartDt: seed.startDt,
     applyEndDt: seed.closedEndDt ?? OPEN_END_DATE,
@@ -213,8 +234,8 @@ function buildSampleItem(seed: WorkStandardSeed): WorkStandardItem {
     productionManager: '이광우',
     researcher: '박준혁',
     salesManager: '김종민',
-    processRows: toProcessRows(seed.id, seed.process),
-    formulaRows: toFormulaRows(seed.id, seed.formula),
+    processRows: toProcessRows(seed.id, seed.process, formulaRows),
+    formulaRows,
     subMaterialRows: toSubMaterials(seed.id),
     setProductRows: seed.id === 1 ? toSetProducts(seed.id) : [],
     createdBy: '남경서',
