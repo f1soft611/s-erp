@@ -1,0 +1,86 @@
+{
+  "id": "work-standard-registration",
+  "menuName": "작업표준서 등록(레시피)",
+  "targetUrl": "http://localhost:4173/co/work-standard/work-standard-recipe",
+  "output": "docs/result/20261204/work-standard-registration/01_작업표준서_등록_사용법.mp4",
+  "timingBasis": "OpenScreen source/ruler seconds; export skips the trim ranges",
+  "steps": [
+    {
+      "id": "show-menu-path",
+      "order": 1,
+      "action": "result",
+      "caption": "시작 화면과 자막에서 메뉴 경로를 확인합니다.",
+      "startSeconds": 0,
+      "durationSeconds": 2.5,
+      "emphasis": "none"
+    },
+    {
+      "id": "enter-management-number",
+      "order": 2,
+      "action": "fill",
+      "caption": "관리번호를 입력합니다.",
+      "startSeconds": 117.5,
+      "durationSeconds": 12.5,
+      "emphasis": "zoom",
+      "target": "관리번호 입력란"
+    },
+    {
+      "id": "select-item",
+      "order": 3,
+      "action": "select",
+      "caption": "품목 선택 창에서 테스트용 품목을 선택합니다.",
+      "startSeconds": 130,
+      "durationSeconds": 18,
+      "emphasis": "zoom",
+      "target": "품목 선택 창"
+    },
+    {
+      "id": "select-process",
+      "order": 4,
+      "action": "select",
+      "caption": "공정 선택 창에서 확인한 배합 > 혼합 공정을 선택합니다.",
+      "startSeconds": 184.5,
+      "durationSeconds": 23,
+      "emphasis": "zoom",
+      "target": "공정 선택 창"
+    },
+    {
+      "id": "enter-work-description",
+      "order": 5,
+      "action": "fill",
+      "caption": "공정절차의 작업설명 입력란을 작성합니다.",
+      "startSeconds": 258.5,
+      "durationSeconds": 44.5,
+      "emphasis": "zoom",
+      "target": "작업설명 입력란"
+    },
+    {
+      "id": "check-required-field",
+      "order": 6,
+      "action": "wait",
+      "caption": "관리번호가 누락되면 입력 안내가 표시되는 것을 확인합니다.",
+      "startSeconds": 303,
+      "durationSeconds": 6,
+      "emphasis": "none"
+    },
+    {
+      "id": "save-standard",
+      "order": 7,
+      "action": "click",
+      "caption": "필수 정보를 입력하고 저장 버튼을 누릅니다.",
+      "startSeconds": 364,
+      "durationSeconds": 18,
+      "emphasis": "callout",
+      "target": "저장 버튼"
+    },
+    {
+      "id": "confirm-registration",
+      "order": 8,
+      "action": "result",
+      "caption": "성공 알림과 등록된 작업표준서 화면을 확인합니다.",
+      "startSeconds": 420,
+      "durationSeconds": 11.768,
+      "emphasis": "none"
+    }
+  ]
+}
