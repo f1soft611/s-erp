@@ -94,7 +94,9 @@ export function WorkStandardCreatePage({
     onDirtyChange?.(editor.dirty);
   }, [editor.dirty, onDirtyChange]);
 
-  const saveDisabled = editor.saving || editor.loading || (mode !== 'create' && !editor.dirty);
+  // 이미 저장된 작업표준서(수정)는 변경이 있을 때만 저장할 수 있다. 신규·복사는 항상 저장할 수 있다.
+  const isSavedStandard = mode !== 'create' || editor.loaded !== null;
+  const saveDisabled = editor.saving || editor.loading || (isSavedStandard && !editor.dirty);
   const deleteDisabled = editor.saving || editor.loading || editor.loaded === null;
   const { save, remove, startNew, copyCurrent, reviseCurrent } = editor;
   const copyDisabled =
