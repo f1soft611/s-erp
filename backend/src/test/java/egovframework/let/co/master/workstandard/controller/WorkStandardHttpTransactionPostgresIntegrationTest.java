@@ -55,6 +55,7 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
     private static final String URL_PATTERN =
             "jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/work_standard_isolated_test";
     private static final String SEED = "DATABASE/20261203/20261203_004_seed_work_standard_common_codes.sql";
+    private static final String BOM_SEED = "DATABASE/20261207/20261207_001_seed_work_standard_bom_type.sql";
     private static final String[] DETAILS = {"tb_co_work_standard_process_dt", "tb_co_work_standard_formula_dt",
             "tb_co_work_standard_sub_material_dt", "tb_co_work_standard_set_product_dt"};
     private static final String[] DETAIL_IDS = {"process_detail_id", "formula_detail_id",
@@ -264,6 +265,7 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
 
     private void seed(long tenant) throws Exception {
         executeScript(source, SEED, tenant);
+        executeScript(source, BOM_SEED, tenant);
     }
 
     @Test
@@ -397,12 +399,16 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
         for (String table : DETAILS) assertThat(count(table, id)).isEqualTo(1);
 
         WorkStandardRequestVO empty = request(10L, "empty", 0);
+        // 배합비는 합계 100%가 필수라 한 행(100%)만 남기고 나머지 상세는 모두 비운다.
+        empty.setFormulaRows(request(10L, "empty", 1).getFormulaRows());
         empty.setExpectedUpdatedAt(updated.getHeader().getUpdatedAt());
         service.updateWorkStandard(TENANT, ACTOR, id, empty);
-        for (String table : DETAILS) assertThat(count(table, id)).isZero();
+        for (String table : DETAILS) {
+            assertThat(count(table, id)).isEqualTo(table.contains("formula_dt") ? 1 : 0);
+        }
         WorkStandardAggregateVO cleared = service.getWorkStandard(TENANT, id);
         assertThat(cleared.getProcessRows()).isEmpty();
-        assertThat(cleared.getFormulaRows()).isEmpty();
+        assertThat(cleared.getFormulaRows()).hasSize(1);
         assertThat(cleared.getSubMaterialRows()).isEmpty();
         assertThat(cleared.getSetProductRows()).isEmpty();
     }
@@ -710,7 +716,6 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
             formula[i].setMaterialId(11L);
             formula[i].setInputOrder("가" + (i + 1));
             formula[i].setContentPercent(new BigDecimal("100").divide(new BigDecimal(rows)));
-            formula[i].setConsumeProcess("f" + (i + 1));
             sub[i] = new WorkStandardRequestVO.SubMaterialRow();
             sub[i].setMaterialId(11L);
             sub[i].setRequiredQty(BigDecimal.ONE);

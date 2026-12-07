@@ -17,6 +17,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -440,7 +442,7 @@ class WorkStandardServiceImplTest {
     }
 
     @Test
-    void updateWithEmptyArraysDeletesEveryCollectionWithoutCallingDetailInserts() throws Exception {
+    void updateWithEmptyArraysDeletesProcessSubMaterialAndSetProductRowsButKeepsTheRequiredFormula() throws Exception {
         WorkStandardHeaderVO existing = header("WS-21", UPDATED_AT);
         when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(existing);
         when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
@@ -450,12 +452,12 @@ class WorkStandardServiceImplTest {
                 Collections.singletonList(processRow(1)), Collections.singletonList(formulaRow(1)),
                 Collections.singletonList(subMaterialRow(1)), Collections.singletonList(setProductRow(1)));
         WorkStandardAggregateVO after = aggregate(header("WS-21", UPDATED_AT.plusMinutes(1)),
-                Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
+                Collections.emptyList(), Collections.singletonList(formulaRow(1)), Collections.emptyList(),
+                Collections.emptyList());
         stubAggregateRows(before, after);
         WorkStandardRequestVO payload = request();
         payload.setExpectedUpdatedAt(UPDATED_AT);
         payload.setProcessRows(Collections.emptyList());
-        payload.setFormulaRows(Collections.emptyList());
         payload.setSubMaterialRows(Collections.emptyList());
         payload.setSetProductRows(Collections.emptyList());
 
@@ -463,21 +465,195 @@ class WorkStandardServiceImplTest {
                 TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
 
         assertThat(saved.getProcessRows()).isEmpty();
-        assertThat(saved.getFormulaRows()).isEmpty();
+        assertThat(saved.getFormulaRows()).hasSize(1);
         assertThat(saved.getSubMaterialRows()).isEmpty();
         assertThat(saved.getSetProductRows()).isEmpty();
         verify(dao).deleteProcessRowsExceptIds(org.mockito.ArgumentMatchers.argThat(
                 batch -> batch.getRows().isEmpty()));
         verify(dao).deleteFormulaRowsExceptIds(org.mockito.ArgumentMatchers.argThat(
                 batch -> batch.getRows().isEmpty()));
+        verify(dao).insertFormulaRows(org.mockito.ArgumentMatchers.argThat(
+                batch -> batch.getRows().size() == 1));
         verify(dao).deleteSubMaterialRowsExceptIds(org.mockito.ArgumentMatchers.argThat(
                 batch -> batch.getRows().isEmpty()));
         verify(dao).deleteSetProductRowsExceptIds(org.mockito.ArgumentMatchers.argThat(
                 batch -> batch.getRows().isEmpty()));
         verify(dao, never()).insertProcessRows(any());
-        verify(dao, never()).insertFormulaRows(any());
         verify(dao, never()).insertSubMaterialRows(any());
         verify(dao, never()).insertSetProductRows(any());
+    }
+
+    @Test
+    void rejectsFormulaTotalNotExactlyHundred() throws Exception {
+        // 행마다 0~100 범위를 지키면서 합계만 100에서 벗어나는 조합: {첫 행, 둘째 행, 메시지에 나올 합계}
+        for (String[] rows : new String[][] {{"60", "39.99", "99.99"}, {"60", "40.01", "100.01"}, {"0", "0", "0"}}) {
+            WorkStandardRequestVO payload = request();
+            WorkStandardRequestVO.FormulaRow second = new WorkStandardRequestVO.FormulaRow();
+            second.setMaterialId(5L);
+            second.setInputOrder("나");
+            payload.getFormulaRows().get(0).setContentPercent(new BigDecimal(rows[0]));
+            second.setContentPercent(new BigDecimal(rows[1]));
+            payload.setFormulaRows(Arrays.asList(payload.getFormulaRows().get(0), second));
+
+            assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("배합비 함량 합계는 100%여야 합니다. (현재 " + rows[2] + "%)");
+        }
+        verify(dao, never()).insertWorkStandardHeader(any());
+        verifyNoInteractions(history);
+    }
+
+    @Test
+    void acceptsFormulaRowsSummingToExactlyHundred() throws Exception {
+        when(dao.insertWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(DOCUMENT_ID);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class)))
+                .thenReturn(header(workStandardNo(1L), UPDATED_AT));
+        WorkStandardRequestVO payload = request();
+        WorkStandardRequestVO.FormulaRow second = new WorkStandardRequestVO.FormulaRow();
+        second.setMaterialId(5L);
+        second.setInputOrder("나");
+        second.setContentPercent(new BigDecimal("40.25"));
+        payload.getFormulaRows().get(0).setContentPercent(new BigDecimal("59.75"));
+        payload.setFormulaRows(Arrays.asList(payload.getFormulaRows().get(0), second));
+
+        service.createWorkStandard(TENANT_ID, ACTOR_ID, payload);
+
+        verify(dao).insertFormulaRows(org.mockito.ArgumentMatchers.argThat(
+                batch -> batch.getRows().size() == 2));
+    }
+
+    @Test
+    void rejectsEmptyFormulaForNonChildItem() throws Exception {
+        WorkStandardRequestVO payload = request();
+        payload.setFormulaRows(Collections.<WorkStandardRequestVO.FormulaRow>emptyList());
+
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("배합비 함량 합계는 100%여야 합니다.");
+
+        verify(dao, never()).insertWorkStandardHeader(any());
+    }
+
+    @Test
+    void rejectsBomTypeThatIsNotAnActiveCommonCode() throws Exception {
+        when(dao.selectActiveCommonCode(any(WorkStandardReferenceCondition.class))).thenAnswer(invocation -> {
+            WorkStandardReferenceCondition condition = invocation.getArgument(0);
+            return !"주원료".equals(condition.getItemCode());
+        });
+        WorkStandardRequestVO payload = request();
+        payload.getFormulaRows().get(0).setBomType("주원료");
+
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("배합비 BOM구분을 확인해 주세요.");
+
+        verify(dao, never()).insertWorkStandardHeader(any());
+    }
+
+    @Test
+    void blankBomTypeDefaultsToPurchase() throws Exception {
+        when(dao.insertWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(DOCUMENT_ID);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class)))
+                .thenReturn(header(workStandardNo(1L), UPDATED_AT));
+        WorkStandardRequestVO payload = request();
+        payload.getFormulaRows().get(0).setBomType("  ");
+
+        service.createWorkStandard(TENANT_ID, ACTOR_ID, payload);
+
+        verify(dao).insertFormulaRows(org.mockito.ArgumentMatchers.argThat(
+                batch -> "PURCHASE".equals(batch.getRows().get(0).getBomType())));
+    }
+
+    @Test
+    void rejectsSemiRowThatLeadsBackToTheItemItself() throws Exception {
+        Map<Long, List<WorkStandardFormulaVO>> latest = new HashMap<Long, List<WorkStandardFormulaVO>>();
+        latest.put(2L, Collections.singletonList(semiFormula(3L, "SEMI")));
+        stubLatestFormulas(latest);
+        WorkStandardRequestVO payload = request();
+        payload.getFormulaRows().get(0).setMaterialId(2L);
+        payload.getFormulaRows().get(0).setBomType("SEMI");
+
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("순환 참조되는 반제품은 배합비에 추가할 수 없습니다.");
+
+        verify(dao, never()).insertWorkStandardHeader(any());
+    }
+
+    @Test
+    void rejectsSemiRowThatIsTheItemItself() throws Exception {
+        stubLatestFormulas(new HashMap<Long, List<WorkStandardFormulaVO>>());
+        WorkStandardRequestVO payload = request();
+        payload.getFormulaRows().get(0).setMaterialId(3L);
+        payload.getFormulaRows().get(0).setBomType("SEMI");
+
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("순환 참조되는 반제품은 배합비에 추가할 수 없습니다.");
+    }
+
+    @Test
+    void rejectsCycleThatOnlyAppearsBelowTheFirstLevel() throws Exception {
+        Map<Long, List<WorkStandardFormulaVO>> latest = new HashMap<Long, List<WorkStandardFormulaVO>>();
+        latest.put(2L, Collections.singletonList(semiFormula(7L, "SEMI")));
+        latest.put(7L, Collections.singletonList(semiFormula(3L, "SEMI")));
+        stubLatestFormulas(latest);
+        WorkStandardRequestVO payload = request();
+        payload.getFormulaRows().get(0).setMaterialId(2L);
+        payload.getFormulaRows().get(0).setBomType("SEMI");
+
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("순환 참조되는 반제품은 배합비에 추가할 수 없습니다.");
+    }
+
+    @Test
+    void acceptsSemiChainThatNeverReturnsToTheItem() throws Exception {
+        Map<Long, List<WorkStandardFormulaVO>> latest = new HashMap<Long, List<WorkStandardFormulaVO>>();
+        latest.put(2L, Arrays.asList(semiFormula(7L, "SEMI"), semiFormula(8L, "PURCHASE")));
+        latest.put(7L, Collections.singletonList(semiFormula(9L, "PURCHASE")));
+        stubLatestFormulas(latest);
+        when(dao.insertWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(DOCUMENT_ID);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class)))
+                .thenReturn(header(workStandardNo(1L), UPDATED_AT));
+        WorkStandardRequestVO payload = request();
+        payload.getFormulaRows().get(0).setMaterialId(2L);
+        payload.getFormulaRows().get(0).setBomType("SEMI");
+
+        service.createWorkStandard(TENANT_ID, ACTOR_ID, payload);
+
+        verify(dao).insertFormulaRows(org.mockito.ArgumentMatchers.argThat(
+                batch -> "SEMI".equals(batch.getRows().get(0).getBomType())));
+    }
+
+    @Test
+    void latestFormulaReturnsOnlyTheLatestRevisionRowsInOrder() throws Exception {
+        Map<Long, List<WorkStandardFormulaVO>> latest = new HashMap<Long, List<WorkStandardFormulaVO>>();
+        latest.put(2L, Arrays.asList(semiFormula(7L, "SEMI"), semiFormula(8L, "PURCHASE")));
+        stubLatestFormulas(latest);
+
+        List<WorkStandardFormulaVO> rows = service.getLatestFormula(TENANT_ID, 2L);
+
+        assertThat(rows).extracting("materialId").containsExactly(7L, 8L);
+        verify(dao).selectFormulaRows(org.mockito.ArgumentMatchers.argThat(
+                key -> TENANT_ID.equals(key.getTenantId()) && Long.valueOf(1002L).equals(key.getWorkStandardId())));
+    }
+
+    @Test
+    void latestFormulaIsEmptyWhenTheMaterialHasNoWorkStandard() throws Exception {
+        stubLatestFormulas(new HashMap<Long, List<WorkStandardFormulaVO>>());
+
+        assertThat(service.getLatestFormula(TENANT_ID, 2L)).isEmpty();
+
+        verify(dao, never()).selectFormulaRows(any(WorkStandardKey.class));
+    }
+
+    @Test
+    void latestFormulaRejectsMissingMaterialId() {
+        assertThatThrownBy(() -> service.getLatestFormula(TENANT_ID, null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.getLatestFormula(TENANT_ID, 0L))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -1347,13 +1523,14 @@ class WorkStandardServiceImplTest {
         // 배합비: 13(kA)이 맨 앞, 11(kB), 12 삭제, 새 행(kC)
         Long[] formulaIds = {13L, 11L, null};
         String[] formulaKeys = {"kA", "kB", "kC"};
+        String[] formulaPercents = {"50", "25", "25"};
         java.util.List<WorkStandardRequestVO.FormulaRow> formulaRows =
                 new java.util.ArrayList<WorkStandardRequestVO.FormulaRow>();
         for (int i = 0; i < 3; i++) {
             WorkStandardRequestVO.FormulaRow row = payload.getFormulaRows().get(i);
             row.setFormulaDetailId(formulaIds[i]);
             row.setClientKey(formulaKeys[i]);
-            row.setContentPercent(new BigDecimal("10"));
+            row.setContentPercent(new BigDecimal(formulaPercents[i]));
             formulaRows.add(row);
         }
         payload.setFormulaRows(formulaRows);
@@ -1516,7 +1693,7 @@ class WorkStandardServiceImplTest {
             row.setClientKey(formula[0]);
             row.setInputOrder(formula[1]);
             row.setMaterialId(4L);
-            row.setContentPercent(new BigDecimal("10"));
+            row.setContentPercent(new BigDecimal("25"));
             rows.add(row);
         }
         payload.setFormulaRows(rows);
@@ -1660,6 +1837,33 @@ class WorkStandardServiceImplTest {
         WorkStandardProcessVO row = new WorkStandardProcessVO();
         row.setSortSeq(sequence);
         return row;
+    }
+
+    private WorkStandardFormulaVO semiFormula(Long materialId, String bomType) {
+        WorkStandardFormulaVO row = new WorkStandardFormulaVO();
+        row.setMaterialId(materialId);
+        row.setBomType(bomType);
+        return row;
+    }
+
+    /** 원료별 최신 작업표준서의 배합비를 스텁한다. 작업표준서 ID는 1000 + 원료 ID. */
+    private void stubLatestFormulas(Map<Long, List<WorkStandardFormulaVO>> formulasByMaterial) throws Exception {
+        when(dao.selectWorkStandardHeaderByMaterialId(any(WorkStandardReferenceCondition.class)))
+                .thenAnswer(invocation -> {
+                    Long materialId = ((WorkStandardReferenceCondition) invocation.getArgument(0)).getReferenceId();
+                    if (!formulasByMaterial.containsKey(materialId)) {
+                        return null;
+                    }
+                    WorkStandardHeaderVO latest = header("WS-" + materialId, UPDATED_AT);
+                    latest.setWorkStandardId(1000L + materialId);
+                    latest.setMaterialId(materialId);
+                    return latest;
+                });
+        when(dao.selectFormulaRows(any(WorkStandardKey.class))).thenAnswer(invocation -> {
+            Long workStandardId = ((WorkStandardKey) invocation.getArgument(0)).getWorkStandardId();
+            List<WorkStandardFormulaVO> rows = formulasByMaterial.get(workStandardId - 1000L);
+            return rows == null ? Collections.<WorkStandardFormulaVO>emptyList() : rows;
+        });
     }
 
     private WorkStandardFormulaVO formulaRow(int sequence) {

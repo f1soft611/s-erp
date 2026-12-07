@@ -47,6 +47,12 @@ import egovframework.let.system.history.change.service.SystemChangeHistoryServic
 @Service("workStandardService")
 public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements WorkStandardService {
     private static final String CHANGE_TYPE_GROUP = "WORK_STANDARD_CHANGE_TYPE";
+    private static final String BOM_TYPE_GROUP = "WORK_STANDARD_BOM_TYPE";
+    private static final String BOM_TYPE_PURCHASE = "PURCHASE";
+    private static final String BOM_TYPE_SEMI = "SEMI";
+    private static final String BOM_TYPE_MESSAGE = "배합비 BOM구분을 확인해 주세요.";
+    private static final String CIRCULAR_SEMI_MESSAGE = "순환 참조되는 반제품은 배합비에 추가할 수 없습니다.";
+    private static final BigDecimal FORMULA_TOTAL_PERCENT = new BigDecimal("100");
     private static final String WORK_STANDARD_NO_GENERATOR = "WORK_STANDARD_NO";
     private static final int MANAGEMENT_NO_MAX_LENGTH = 100;
     private static final String MANAGEMENT_NO_CONSTRAINT = "uq_co_work_standard_hd_tenant_management_no";
@@ -292,6 +298,19 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
     }
 
     @Override
+    public List<WorkStandardFormulaVO> getLatestFormula(Long tenantId, Long materialId) throws Exception {
+        if (materialId == null || materialId <= 0) {
+            throw new IllegalArgumentException("품목은 필수입니다.");
+        }
+        WorkStandardHeaderVO latest = workStandardDAO.selectWorkStandardHeaderByMaterialId(
+                reference(tenantId, materialId));
+        if (latest == null) {
+            return Collections.emptyList();
+        }
+        return emptyIfNull(workStandardDAO.selectFormulaRows(new WorkStandardKey(tenantId, latest.getWorkStandardId())));
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteWorkStandard(Long tenantId, Long actorId, Long workStandardId) throws Exception {
         requireIdentity(tenantId, actorId);
@@ -519,7 +538,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             throw new IllegalArgumentException("사용할 수 없는 변경구분입니다.");
         }
         validateUsers(tenantId, request);
-        Set<String> clientKeys = validateFormulas(tenantId, request.getFormulaRows(), itemKind);
+        Set<String> clientKeys = validateFormulas(tenantId, request.getFormulaRows(), itemKind, request.getMaterialId());
         validateProcesses(tenantId, request.getProcessRows(), clientKeys);
         validateSubMaterials(tenantId, request.getSubMaterialRows());
         validateSetProducts(tenantId, request.getSetProductRows());
@@ -568,7 +587,8 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
     }
 
     private Set<String> validateFormulas(
-            Long tenantId, List<WorkStandardRequestVO.FormulaRow> rows, String itemKind) throws Exception {
+            Long tenantId, List<WorkStandardRequestVO.FormulaRow> rows, String itemKind, Long rootMaterialId)
+            throws Exception {
         if ("child".equals(itemKind) && !rows.isEmpty()) {
             throw new IllegalArgumentException("품규 자체 배합비는 저장할 수 없습니다.");
         }
@@ -596,17 +616,55 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
                     || row.getContentPercent().compareTo(new BigDecimal("100")) > 0) {
                 throw new IllegalArgumentException("배합비 함량은 0 이상 100 이하여야 합니다.");
             }
-            if (row.getValidFrom() != null && row.getValidTo() != null
-                    && row.getValidTo().isBefore(row.getValidFrom())) {
-                throw new IllegalArgumentException("배합비 유효종료일은 유효시작일보다 빠를 수 없습니다.");
+            String bomType = StringUtils.hasText(row.getBomType()) ? row.getBomType().trim() : BOM_TYPE_PURCHASE;
+            if (!activeCommonCode(tenantId, BOM_TYPE_GROUP, bomType)) {
+                throw new IllegalArgumentException(BOM_TYPE_MESSAGE);
             }
+            row.setBomType(bomType);
             contentTotal = contentTotal.add(row.getContentPercent());
             requireActiveMaterial(tenantId, row.getMaterialId());
         }
-        if (contentTotal.compareTo(new BigDecimal("100")) > 0) {
-            throw new IllegalArgumentException("배합비 함량 합계는 100%를 초과할 수 없습니다.");
+        if (!"child".equals(itemKind) && contentTotal.compareTo(FORMULA_TOTAL_PERCENT) != 0) {
+            throw new IllegalArgumentException("배합비 함량 합계는 100%여야 합니다. (현재 "
+                    + contentTotal.stripTrailingZeros().toPlainString() + "%)");
         }
+        rejectCircularSemiReferences(tenantId, rows, rootMaterialId);
         return clientKeys;
+    }
+
+    /**
+     * 반제품 행을 따라 각 원료의 최신 작업표준서 배합비를 끝까지 따라가며, 이 품목 자신으로 되돌아오면 거부한다.
+     * 화면은 1레벨만 보여 주지만 순환은 깊이와 무관한 데이터 오류이므로 저장 시에는 전체 깊이를 검사한다.
+     */
+    private void rejectCircularSemiReferences(
+            Long tenantId, List<WorkStandardRequestVO.FormulaRow> rows, Long rootMaterialId) throws Exception {
+        List<Long> pending = new ArrayList<Long>();
+        for (WorkStandardRequestVO.FormulaRow row : rows) {
+            if (BOM_TYPE_SEMI.equals(row.getBomType())) {
+                pending.add(row.getMaterialId());
+            }
+        }
+        Set<Long> visited = new HashSet<Long>();
+        while (!pending.isEmpty()) {
+            Long materialId = pending.remove(pending.size() - 1);
+            if (materialId.equals(rootMaterialId)) {
+                throw new IllegalArgumentException(CIRCULAR_SEMI_MESSAGE);
+            }
+            if (!visited.add(materialId)) {
+                continue;
+            }
+            WorkStandardHeaderVO latest = workStandardDAO.selectWorkStandardHeaderByMaterialId(
+                    reference(tenantId, materialId));
+            if (latest == null) {
+                continue;
+            }
+            for (WorkStandardFormulaVO child : emptyIfNull(workStandardDAO.selectFormulaRows(
+                    new WorkStandardKey(tenantId, latest.getWorkStandardId())))) {
+                if (BOM_TYPE_SEMI.equals(child.getBomType()) && child.getMaterialId() != null) {
+                    pending.add(child.getMaterialId());
+                }
+            }
+        }
     }
 
     private String normalizeInputOrder(String value) {
@@ -825,11 +883,8 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             row.setMaterialId(source.getMaterialId());
             row.setUnit(StringUtils.hasText(material.getUnit()) ? material.getUnit() : "");
             row.setContentPercent(source.getContentPercent());
-            row.setConsumeProcess(source.getConsumeProcess());
             row.setBomType(source.getBomType());
             row.setMaterialDissolving(source.getMaterialDissolving());
-            row.setValidFrom(source.getValidFrom());
-            row.setValidTo(source.getValidTo());
             rows.add(row);
         }
         return rows;
