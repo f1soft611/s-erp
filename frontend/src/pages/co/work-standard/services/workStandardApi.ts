@@ -1,6 +1,7 @@
 import { apiDelete, apiGet, apiPost, apiPut } from '../../../../shared/services/apiClient';
 import type {
   WorkStandardCreateRequest,
+  WorkStandardFormulaRecord,
   WorkStandardHeaderRecord,
   WorkStandardProcessOption,
   WorkStandardRecord,
@@ -44,6 +45,14 @@ export async function listProcessOptions(): Promise<WorkStandardProcessOption[]>
     `${BASE_PATH}/process-options`,
   );
   return requireList(result.resultList, '작업표준서 공정 옵션');
+}
+
+/** 원료의 최신 리비전 작업표준서 배합비(반제품 하위 행 표시용, 읽기 전용). 작업표준서가 없으면 빈 목록. */
+export async function getSemiFormula(materialId: number): Promise<WorkStandardFormulaRecord[]> {
+  const result = await apiGet<{ resultList?: WorkStandardFormulaRecord[] }>(
+    `${BASE_PATH}/semi-formula?materialId=${materialId}`,
+  );
+  return requireList(result.resultList, '반제품 배합비');
 }
 
 export async function getWorkStandard(workStandardId: number): Promise<WorkStandardRecord> {

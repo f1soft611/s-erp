@@ -86,11 +86,8 @@
         <result property="materialSpec" column="material_spec"/>
         <result property="unit" column="material_unit"/>
         <result property="contentPercent" column="content_percent"/>
-        <result property="consumeProcess" column="consume_process"/>
         <result property="bomType" column="bom_type"/>
         <result property="materialDissolving" column="material_dissolving"/>
-        <result property="validFrom" column="valid_from"/>
-        <result property="validTo" column="valid_to"/>
         <result property="createdAt" column="created_at"/>
         <result property="createdBy" column="created_by"/>
         <result property="updatedAt" column="updated_at"/>
@@ -715,7 +712,7 @@
     <insert id="insertFormulaRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         INSERT INTO tb_co_work_standard_formula_dt (
             formula_detail_id, tenant_id, work_standard_id, sort_seq, input_order, material_id, unit, content_percent,
-            consume_process, bom_type, material_dissolving, valid_from, valid_to,
+            bom_type, material_dissolving,
             created_by, created_at, updated_by, updated_at
         ) VALUES
         <foreach collection="rows" item="row" separator=",">
@@ -724,10 +721,8 @@
              #{tenantId,jdbcType=BIGINT}, #{workStandardId,jdbcType=BIGINT}, #{row.sortSeq},
              #{row.inputOrder,jdbcType=VARCHAR}, #{row.materialId,jdbcType=BIGINT}, #{row.unit,jdbcType=VARCHAR},
              #{row.contentPercent,jdbcType=NUMERIC},
-             COALESCE(#{row.consumeProcess,jdbcType=VARCHAR}, ''),
              COALESCE(#{row.bomType,jdbcType=VARCHAR}, ''),
              COALESCE(#{row.materialDissolving,jdbcType=BOOLEAN}, FALSE),
-             #{row.validFrom,jdbcType=DATE}, #{row.validTo,jdbcType=DATE},
              COALESCE(#{row.createdBy,jdbcType=BIGINT}, #{actorId,jdbcType=BIGINT}),
              COALESCE(#{row.createdAt,jdbcType=TIMESTAMP}, CURRENT_TIMESTAMP),
              #{actorId,jdbcType=BIGINT}, CURRENT_TIMESTAMP)
@@ -735,21 +730,18 @@
         ON CONFLICT (formula_detail_id) DO UPDATE SET
             sort_seq = EXCLUDED.sort_seq, input_order = EXCLUDED.input_order,
             material_id = EXCLUDED.material_id, unit = EXCLUDED.unit,
-            content_percent = EXCLUDED.content_percent, consume_process = EXCLUDED.consume_process,
+            content_percent = EXCLUDED.content_percent,
             bom_type = EXCLUDED.bom_type, material_dissolving = EXCLUDED.material_dissolving,
-            valid_from = EXCLUDED.valid_from, valid_to = EXCLUDED.valid_to,
             updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
         WHERE tb_co_work_standard_formula_dt.tenant_id = EXCLUDED.tenant_id
           AND tb_co_work_standard_formula_dt.work_standard_id = EXCLUDED.work_standard_id
           AND (tb_co_work_standard_formula_dt.sort_seq, tb_co_work_standard_formula_dt.input_order,
                tb_co_work_standard_formula_dt.material_id, tb_co_work_standard_formula_dt.unit,
-               tb_co_work_standard_formula_dt.content_percent, tb_co_work_standard_formula_dt.consume_process,
-               tb_co_work_standard_formula_dt.bom_type, tb_co_work_standard_formula_dt.material_dissolving,
-               tb_co_work_standard_formula_dt.valid_from, tb_co_work_standard_formula_dt.valid_to)
+               tb_co_work_standard_formula_dt.content_percent,
+               tb_co_work_standard_formula_dt.bom_type, tb_co_work_standard_formula_dt.material_dissolving)
               IS DISTINCT FROM
               (EXCLUDED.sort_seq, EXCLUDED.input_order, EXCLUDED.material_id, EXCLUDED.unit,
-               EXCLUDED.content_percent, EXCLUDED.consume_process, EXCLUDED.bom_type,
-               EXCLUDED.material_dissolving, EXCLUDED.valid_from, EXCLUDED.valid_to)
+               EXCLUDED.content_percent, EXCLUDED.bom_type, EXCLUDED.material_dissolving)
     </insert>
 
     <insert id="insertSubMaterialRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">

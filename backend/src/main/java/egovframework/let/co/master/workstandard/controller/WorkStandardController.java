@@ -81,6 +81,14 @@ public class WorkStandardController {
         return result("resultList", workStandardService.listProcessOptions(user.getTenantId()));
     }
 
+    @GetMapping("/semi-formula")
+    public ResultVO getSemiFormula(
+            @RequestParam Long materialId,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        requirePermission(user, MenuPermissionGuard.Action.READ);
+        return result("resultList", workStandardService.getLatestFormula(user.getTenantId(), materialId));
+    }
+
     @GetMapping("/{workStandardId}")
     public ResultVO getWorkStandard(
             @PathVariable Long workStandardId,

@@ -3,6 +3,7 @@ import { createEmptyProcessRow } from '../src/pages/co/work-standard/data/workSt
 import { createEmptyWorkStandardHeader } from '../src/pages/co/work-standard/data/workStandard.data';
 import {
   deleteWorkStandard,
+  fetchSemiFormula,
   getWorkStandard,
   getWorkStandardGroupSource,
   reviseWorkStandard,
@@ -326,11 +327,8 @@ describe('work standard API-backed service', () => {
       spec: '규격',
       unit: 'kg',
       contentPercent: 35.5,
-      consumeProcess: '혼합',
-      bomType: '주원료',
+      bomType: 'SEMI',
       materialDissolving: true,
-      validFrom: '2026-01-01',
-      validTo: '2026-12-31',
     }];
     const payload = {
       mode: 'create',
@@ -353,11 +351,8 @@ describe('work standard API-backed service', () => {
         inputOrder: '가',
         materialId: 22,
         contentPercent: 35.5,
-        consumeProcess: '혼합',
-        bomType: '주원료',
+        bomType: 'SEMI',
         materialDissolving: true,
-        validFrom: '2026-01-01',
-        validTo: '2026-12-31',
       }],
     }));
     const request = api.apiPost.mock.calls[0][1] as Record<string, unknown>;
@@ -386,11 +381,8 @@ describe('work standard API-backed service', () => {
       spec: '',
       unit: 'kg',
       contentPercent: 10,
-      consumeProcess: '',
       bomType: '',
       materialDissolving: false,
-      validFrom: '',
-      validTo: '',
     });
     const process = {
       ...createEmptyProcessRow(),
@@ -452,11 +444,8 @@ describe('work standard API-backed service', () => {
         spec: '',
         unit: 'kg',
         contentPercent: 10,
-        consumeProcess: '',
         bomType: '',
         materialDissolving: false,
-        validFrom: '',
-        validTo: '',
       }],
       subMaterialRows: [],
       setProductRows: [],
@@ -539,11 +528,8 @@ describe('work standard API-backed service', () => {
         materialSpec: '',
         unit: 'kg',
         contentPercent: 100,
-        consumeProcess: '',
         bomType: '',
         materialDissolving: false,
-        validFrom: null,
-        validTo: null,
       }],
       subMaterialRows: [{
         subMaterialDetailId: 403,
@@ -595,6 +581,107 @@ describe('work standard API-backed service', () => {
     for (const key of ['processRows', 'formulaRows', 'subMaterialRows', 'setProductRows']) {
       expect((request[key] as Array<Record<string, unknown>>)[0]).not.toHaveProperty('rowId');
     }
+  });
+
+  it('omits read-only child rows and the removed formula fields, and sends PURCHASE for a blank BOM type', async () => {
+    api.apiPost.mockResolvedValue({ item: responseAggregate });
+    const header = Object.assign(createEmptyWorkStandardHeader(), {
+      materialId: 12,
+      changeTypeCode: 'CHANGE-A',
+      managementNo: 'MGT-071',
+      applyStartDt: '2026-01-02',
+    });
+    const base = (rowId: string) => ({
+      rowId,
+      inputOrder: '가',
+      materialId: 22,
+      materialCode: 'MAT-22',
+      materialName: '원료 22',
+      spec: '',
+      unit: 'kg',
+      contentPercent: 50,
+      materialDissolving: false,
+    });
+    await saveWorkStandard({
+      mode: 'create',
+      workStandardId: null,
+      header,
+      processRows: [],
+      formulaRows: [
+        { ...base('f1'), bomType: 'SEMI' },
+        { ...base('f1::601'), bomType: 'PURCHASE', readOnly: true, parentRowId: 'f1' },
+        { ...base('f2'), bomType: '' },
+      ],
+      subMaterialRows: [],
+      setProductRows: [],
+    } as unknown as WorkStandardSavePayload);
+
+    const request = api.apiPost.mock.calls[0][1] as { formulaRows: Array<Record<string, unknown>> };
+    expect(request.formulaRows.map((row) => row.clientKey)).toEqual(['f1', 'f2']);
+    expect(request.formulaRows.map((row) => row.bomType)).toEqual(['SEMI', 'PURCHASE']);
+    for (const row of request.formulaRows) {
+      for (const key of ['consumeProcess', 'validFrom', 'validTo', 'readOnly', 'parentRowId']) {
+        expect(row).not.toHaveProperty(key);
+      }
+    }
+  });
+
+  it('shows a blank stored BOM type as PURCHASE and drops the removed formula fields when loading', async () => {
+    api.apiGet.mockResolvedValue({ item: {
+      ...responseAggregate,
+      formulaRows: [{
+        formulaDetailId: 402,
+        inputOrder: '가',
+        materialId: 22,
+        materialCode: 'MAT-22',
+        materialName: '원료 22',
+        materialSpec: '',
+        unit: 'kg',
+        contentPercent: 100,
+        bomType: '',
+        materialDissolving: false,
+      }],
+    } });
+
+    const item = await getWorkStandard(71);
+
+    expect(item.formulaRows[0]).toMatchObject({ rowId: '402', bomType: 'PURCHASE' });
+    for (const key of ['consumeProcess', 'validFrom', 'validTo']) {
+      expect(item.formulaRows[0]).not.toHaveProperty(key);
+    }
+  });
+
+  it('loads the latest-revision formula of a semi-finished material as read-only rows', async () => {
+    api.apiGet.mockResolvedValue({ resultList: [{
+      formulaDetailId: 601,
+      inputOrder: '가',
+      materialId: 31,
+      materialCode: 'MAT-31',
+      materialName: '원료 31',
+      materialSpec: '1kg',
+      unit: 'kg',
+      contentPercent: 60,
+      bomType: 'SEMI',
+      materialDissolving: false,
+    }] });
+
+    const rows = await fetchSemiFormula(21);
+
+    expect(api.apiGet).toHaveBeenCalledWith('/api/v1/co/master/work-standard/semi-formula?materialId=21');
+    expect(rows).toEqual([expect.objectContaining({
+      rowId: '601',
+      formulaDetailId: 601,
+      readOnly: true,
+      bomType: 'SEMI',
+      materialName: '원료 31',
+      spec: '1kg',
+      contentPercent: 60,
+    })]);
+  });
+
+  it('does not call the server for an invalid semi-finished material id', async () => {
+    await expect(fetchSemiFormula(0)).rejects.toThrow();
+    expect(api.apiGet).not.toHaveBeenCalled();
   });
 
   it('rejects a blank 관리번호 before calling the server', async () => {

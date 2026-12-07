@@ -21,6 +21,23 @@ export const BOM_TYPE_OPTIONS = toOptions(['부재료', '포장재', '셋트구�
 
 export const OPEN_END_DATE = '9999-12-31';
 
+/** 배합비 BOM구분 공통코드(WORK_STANDARD_BOM_TYPE) 항목 코드. */
+export const BOM_TYPE_GROUP_CODE = 'WORK_STANDARD_BOM_TYPE';
+export const BOM_TYPE_PURCHASE = 'PURCHASE';
+export const BOM_TYPE_SEMI = 'SEMI';
+
+/** 품목 계정분류(material_type_code) 코드와 화면 이름. 품목 도움창에 한글로 보여 준다. */
+export const MATERIAL_ACCOUNT_LABELS: Record<string, string> = {
+  PRODUCT: '제품',
+  SEMI: '반제품',
+  GOODS: '상품',
+  RAW: '원재료',
+  SUB: '부재료',
+  SUPPLY: '소모품',
+};
+
+export const SEMI_ACCOUNT_LABEL = MATERIAL_ACCOUNT_LABELS.SEMI;
+
 /** 신규 등록의 변경구분(WORK_STANDARD_CHANGE_TYPE). 버전 갱신에서는 선택할 수 없다. */
 export const NEW_CHANGE_TYPE_CODE = 'NEW';
 export const NEW_CHANGE_TYPE_LABEL = '신규등록';
@@ -79,30 +96,29 @@ type FormulaSeed = [
   materialName: string,
   spec: string,
   contentPercent: number,
-  consumeProcess: string,
   bomType?: string,
   materialDissolving?: boolean,
 ];
 
 const DARK_FORMULA: FormulaSeed[] = [
-  ['가', '000112', '다크 커버처 초콜릿 70%', '5kg', 48, '용해', '주원료', true],
-  ['나', '000131', '생크림', '1L', 32, '혼합가열', '주원료', true],
-  ['다', '000135', '물엿', '25kg', 5, '혼합가열', '주원료', true],
-  ['라', '000140', '무염버터', '450g', 5, '혼합가열', '주원료', true],
-  ['마', '000152', '바닐라 엑스트랙', '500ml', 1, '혼합믹서', '부재료', false],
-  ['바', '000118', '코코아파우더 (코팅용)', '1kg', 9, '성형', '부재료', true],
+  ['가', '000112', '다크 커버처 초콜릿 70%', '5kg', 48, BOM_TYPE_PURCHASE, true],
+  ['나', '000131', '생크림', '1L', 32, BOM_TYPE_PURCHASE, true],
+  ['다', '000135', '물엿', '25kg', 5, BOM_TYPE_PURCHASE, true],
+  ['라', '000140', '무염버터', '450g', 5, BOM_TYPE_PURCHASE, true],
+  ['마', '000152', '바닐라 엑스트랙', '500ml', 1, BOM_TYPE_PURCHASE, false],
+  ['바', '000118', '코코아파우더 (코팅용)', '1kg', 9, BOM_TYPE_PURCHASE, true],
 ];
 
 const MILK_FORMULA: FormulaSeed[] = [
-  ['가', '000114', '밀크 커버처 초콜릿 38%', '5kg', 45, '용해', '주원료', true],
-  ['나', '000131', '생크림', '1L', 35, '혼합가열', '주원료', true],
-  ['다', '000135', '물엿', '25kg', 5, '혼합가열', '주원료', true],
-  ['라', '000118', '코코아파우더 (코팅용)', '1kg', 15, '성형', '부재료', true],
+  ['가', '000114', '밀크 커버처 초콜릿 38%', '5kg', 45, BOM_TYPE_PURCHASE, true],
+  ['나', '000131', '생크림', '1L', 35, BOM_TYPE_PURCHASE, true],
+  ['다', '000135', '물엿', '25kg', 5, BOM_TYPE_PURCHASE, true],
+  ['라', '000118', '코코아파우더 (코팅용)', '1kg', 15, BOM_TYPE_PURCHASE, true],
 ];
 
 function toFormulaRows(workStandardId: number, seeds: FormulaSeed[]): WorkStandardFormulaRow[] {
   return seeds.map(
-    ([inputOrder, materialCode, materialName, spec, contentPercent, consumeProcess, bomType = '', materialDissolving = false], index) => ({
+    ([inputOrder, materialCode, materialName, spec, contentPercent, bomType = BOM_TYPE_PURCHASE, materialDissolving = false], index) => ({
       rowId: `formula-${workStandardId}-${index + 1}`,
       inputOrder,
       materialId: null,
@@ -111,11 +127,8 @@ function toFormulaRows(workStandardId: number, seeds: FormulaSeed[]): WorkStanda
       spec,
       unit: 'kg',
       contentPercent,
-      consumeProcess,
       bomType,
       materialDissolving,
-      validFrom: '1900-01-01',
-      validTo: OPEN_END_DATE,
     }),
   );
 }

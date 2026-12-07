@@ -299,6 +299,9 @@ export function validateRevision(
   return messages;
 }
 
+const FORMULA_TOTAL_PERCENT = 100;
+const CONTENT_SCALE = 1_000_000;
+
 export function validateWorkStandard({
   header,
   kind,
@@ -321,8 +324,9 @@ export function validateWorkStandard({
   });
 
   if (kind !== 'child') {
-    let contentTotal = 0;
-    formulaRows.forEach((row, index) => {
+    // 반제품 하위(읽기 전용) 행은 합계와 검증에서 제외한다. 소수 오차를 피하려고 정수로 환산해 합산한다.
+    let scaledTotal = 0;
+    formulaRows.filter((row) => !row.readOnly).forEach((row, index) => {
       const label = `배합비 ${index + 1}행`;
       const inputOrder = row.inputOrder.trim();
       if (!inputOrder) messages.push(`${label}: 투입순서를 입력해 주세요.`);
@@ -333,12 +337,12 @@ export function validateWorkStandard({
       if (!Number.isFinite(contentPercent) || contentPercent < 0 || contentPercent > 100) {
         messages.push(`${label}: 함량은 0 이상 100 이하여야 합니다.`);
       }
-      contentTotal += Number.isFinite(contentPercent) ? contentPercent : 0;
-      if (row.validFrom && row.validTo && row.validTo < row.validFrom) {
-        messages.push(`${label}: 유효종료일은 유효시작일보다 빠를 수 없습니다.`);
-      }
+      scaledTotal += Number.isFinite(contentPercent) ? Math.round(contentPercent * CONTENT_SCALE) : 0;
     });
-    if (contentTotal > 100) messages.push('배합비 함량 합계는 100%를 초과할 수 없습니다.');
+    if (scaledTotal !== FORMULA_TOTAL_PERCENT * CONTENT_SCALE) {
+      const total = Number((scaledTotal / CONTENT_SCALE).toFixed(6));
+      messages.push(`배합비 함량 합계는 100%여야 합니다. (현재 ${total}%)`);
+    }
   }
   return messages;
 }

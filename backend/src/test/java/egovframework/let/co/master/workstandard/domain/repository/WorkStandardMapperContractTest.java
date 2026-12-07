@@ -137,8 +137,8 @@ class WorkStandardMapperContractTest {
                 {"insertProcessRows", "deleteProcessRows", "tb_co_work_standard_process_dt", "process_detail_id",
                         "process_map_id", "description", "temp_from", "filter_value"},
                 {"insertFormulaRows", "deleteFormulaRows", "tb_co_work_standard_formula_dt", "formula_detail_id",
-                        "input_order", "material_id", "unit", "content_percent", "consume_process", "bom_type",
-                        "material_dissolving", "valid_from", "valid_to"},
+                        "input_order", "material_id", "unit", "content_percent", "bom_type",
+                        "material_dissolving"},
                 {"insertSubMaterialRows", "deleteSubMaterialRows", "tb_co_work_standard_sub_material_dt",
                         "sub_material_detail_id", "material_id", "required_qty", "consume_process", "bom_type",
                         "valid_from", "valid_to"},
@@ -155,11 +155,6 @@ class WorkStandardMapperContractTest {
                 assertThat(insertSql).contains("COALESCE(?, 0)", "COALESCE(?, '')", "COALESCE(?, FALSE)");
             } else if ("insertFormulaRows".equals(detail[0])) {
                 assertThat(insertSql).contains("COALESCE(?, FALSE)", "COALESCE(?, '')");
-                assertThat(statement(detail[0]).getBoundSql(batch).getParameterMappings())
-                        .anySatisfy(mapping -> {
-                            assertThat(mapping.getProperty()).endsWith(".validFrom");
-                            assertThat(mapping.getJdbcType()).isNotNull().hasToString("DATE");
-                        });
             } else {
                 assertThat(insertSql).contains("COALESCE(?, '')");
             }
@@ -284,13 +279,25 @@ class WorkStandardMapperContractTest {
                 .getResultMappings().stream()
                 .map(mapping -> mapping.getProperty())
                 .collect(java.util.stream.Collectors.toList());
-        assertThat(properties).contains("inputOrder", "contentPercent", "consumeProcess", "bomType",
-                "materialDissolving", "validFrom", "validTo");
+        assertThat(properties).contains("inputOrder", "contentPercent", "bomType", "materialDissolving");
+        assertThat(properties).doesNotContain("consumeProcess", "validFrom", "validTo");
 
         String insertSql = sql(statement("insertFormulaRows").getBoundSql(batchParameters()));
-        assertThat(insertSql).contains("input_order", "content_percent", "consume_process", "bom_type",
-                "material_dissolving", "valid_from", "valid_to")
+        assertThat(insertSql).contains("input_order", "content_percent", "bom_type", "material_dissolving")
                 .doesNotContain("process_name", "input_qty", "ratio", "lot_input", "substitute");
+    }
+
+    @Test
+    void formulaWritesOmitRemovedColumnsFromInsertAndUpsert() {
+        String insertSql = sql(statement("insertFormulaRows").getBoundSql(batchParameters()));
+        assertThat(insertSql).contains("ON CONFLICT");
+        for (String removed : new String[] {"consume_process", "valid_from", "valid_to"}) {
+            // 컬럼 목록·DO UPDATE SET·IS DISTINCT FROM 모두에서 빠져야 기본값과 기존 값이 유지된다.
+            assertThat(insertSql).as(removed).doesNotContainPattern("\\b" + removed + "\\b");
+        }
+        assertThat(insertSql.substring(insertSql.indexOf("ON CONFLICT"))).contains(
+                "content_percent = EXCLUDED.content_percent", "bom_type = EXCLUDED.bom_type",
+                "material_dissolving = EXCLUDED.material_dissolving");
     }
 
     @Test

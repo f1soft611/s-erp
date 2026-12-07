@@ -128,6 +128,40 @@ class WorkStandardControllerTest {
     }
 
     @Test
+    void semiFormulaUsesReadPermissionTenantAndMaterialIdAndReturnsRows() throws Exception {
+        egovframework.let.co.master.workstandard.domain.model.WorkStandardFormulaVO row =
+                new egovframework.let.co.master.workstandard.domain.model.WorkStandardFormulaVO();
+        row.setFormulaDetailId(501L);
+        row.setInputOrder("가");
+        row.setMaterialId(8L);
+        row.setMaterialName("원료");
+        row.setContentPercent(new java.math.BigDecimal("12.5"));
+        row.setBomType("SEMI");
+        when(service.getLatestFormula(7L, 21L)).thenReturn(Collections.singletonList(row));
+
+        mvc.perform(auth(get(API + "/semi-formula").param("materialId", "21")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.resultList[0].formulaDetailId").value(501))
+                .andExpect(jsonPath("$.result.resultList[0].materialName").value("원료"))
+                .andExpect(jsonPath("$.result.resultList[0].contentPercent").value(12.5))
+                .andExpect(jsonPath("$.result.resultList[0].bomType").value("SEMI"));
+
+        verify(permissionGuard).require(user, MENU_PATH, MenuPermissionGuard.Action.READ);
+        verify(service).getLatestFormula(7L, 21L);
+    }
+
+    @Test
+    void semiFormulaRejectsMissingOrInvalidMaterialIdWithBadRequest() throws Exception {
+        when(service.getLatestFormula(7L, 0L)).thenThrow(new IllegalArgumentException("품목은 필수입니다."));
+
+        mvc.perform(auth(get(API + "/semi-formula"))).andExpect(status().isBadRequest());
+        mvc.perform(auth(get(API + "/semi-formula").param("materialId", "abc")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(auth(get(API + "/semi-formula").param("materialId", "0")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void createUsesPrincipalIdentityAndReturnsCreatedAggregate() throws Exception {
         WorkStandardAggregateVO aggregate = aggregate(21L);
         when(service.createWorkStandard(eq(7L), eq(9L), any(WorkStandardRequestVO.class)))

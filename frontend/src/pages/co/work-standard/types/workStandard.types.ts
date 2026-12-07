@@ -68,11 +68,13 @@ export type WorkStandardFormulaRow = {
   spec: string;
   unit: string;
   contentPercent: number;
-  consumeProcess: string;
+  /** 공통코드 WORK_STANDARD_BOM_TYPE의 항목 코드(PURCHASE 구매품, SEMI 반제품). */
   bomType: string;
   materialDissolving: boolean;
-  validFrom: string;
-  validTo: string;
+  /** 반제품 행 아래에 보여 주는 읽기 전용 하위 행이다. 저장·변경 집합·합계에 포함하지 않는다. */
+  readOnly?: boolean;
+  /** 읽기 전용 하위 행의 부모 배합비 행 rowId. */
+  parentRowId?: string;
 };
 
 export type WorkStandardSubMaterialRow = {
@@ -200,15 +202,12 @@ export type WorkStandardFormulaSaveRow = Pick<
   | 'formulaDetailId'
   | 'inputOrder'
   | 'contentPercent'
-  | 'consumeProcess'
   | 'bomType'
   | 'materialDissolving'
 > & {
   /** 요청 안에서 유일한 행 키. 공정 행의 inputFormulaKeys가 이 값을 가리킨다. */
   clientKey: string;
   materialId: number;
-  validFrom: WorkStandardLocalDate | null;
-  validTo: WorkStandardLocalDate | null;
 };
 
 export type WorkStandardSubMaterialSaveRow = Pick<

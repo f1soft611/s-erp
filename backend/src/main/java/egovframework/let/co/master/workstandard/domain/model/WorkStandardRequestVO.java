@@ -65,11 +65,8 @@ public class WorkStandardRequestVO {
         private String inputOrder;
         private Long materialId;
         private BigDecimal contentPercent;
-        private String consumeProcess;
         private String bomType;
         private Boolean materialDissolving;
-        private LocalDate validFrom;
-        private LocalDate validTo;
     }
 
     @Getter

@@ -6,6 +6,7 @@ import type {
 import type {
   WorkStandardGroupSource,
   WorkStandardFormulaRecord,
+  WorkStandardFormulaRow,
   WorkStandardHeader,
   WorkStandardHeaderRecord,
   WorkStandardItem,
@@ -21,7 +22,7 @@ import type {
   WorkStandardTimestamp,
   WorkStandardUpdateRequest,
 } from '../types/workStandard.types';
-import { NEW_CHANGE_TYPE_CODE } from '../data/workStandard.data';
+import { BOM_TYPE_PURCHASE, MATERIAL_ACCOUNT_LABELS, NEW_CHANGE_TYPE_CODE } from '../data/workStandard.data';
 import {
   CHANGE_REASON_MAX_LENGTH,
   classifyItem,
@@ -36,6 +37,7 @@ import {
 import {
   createWorkStandard as createWorkStandardApi,
   deleteWorkStandard as deleteWorkStandardApi,
+  getSemiFormula as getSemiFormulaApi,
   getWorkStandard as getWorkStandardApi,
   listProcessOptions,
   listWorkStandards,
@@ -166,11 +168,9 @@ function mapFormulaRow(row: WorkStandardFormulaRecord): WorkStandardItem['formul
     spec: row.materialSpec ?? '',
     unit: row.unit ?? '',
     contentPercent: row.contentPercent,
-    consumeProcess: row.consumeProcess,
-    bomType: row.bomType,
+    // 예전에 저장된 빈 값은 기본값(구매품)으로 보여 준다. 저장하면 PURCHASE가 저장된다.
+    bomType: row.bomType?.trim() ? row.bomType : BOM_TYPE_PURCHASE,
     materialDissolving: row.materialDissolving,
-    validFrom: row.validFrom ?? '',
-    validTo: row.validTo ?? '',
   };
 }
 
@@ -324,6 +324,13 @@ export async function getWorkStandard(workStandardId: number): Promise<WorkStand
   return mapWorkStandard(await getWorkStandardApi(workStandardId));
 }
 
+/** 반제품 원료의 최신 리비전 배합비를 읽기 전용 하위 행으로 읽어 온다. 저장하지 않는다. */
+export async function fetchSemiFormula(materialId: number): Promise<WorkStandardFormulaRow[]> {
+  if (!isPositiveId(materialId)) throw new Error('반제품 원료를 선택해 주세요.');
+  const rows = await getSemiFormulaApi(materialId);
+  return rows.map((row) => ({ ...mapFormulaRow(row), readOnly: true }));
+}
+
 /** The documented list/detail endpoints provide the latest item; no revision-specific route is assumed. */
 export async function findLatestWorkStandardByMaterial(
   materialId: number,
@@ -390,6 +397,8 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
   const managementNo = (header.managementNo ?? '').trim();
   if (!managementNo) throw new Error(MANAGEMENT_NO_REQUIRED_MESSAGE);
   if (!header.changeTypeCode?.trim()) throw new Error('변경구분 코드를 선택해 주세요.');
+  // 품규는 자체 배합이 없고, 반제품 하위(읽기 전용) 행은 저장하지 않는다. 최상위 행만 보낸다.
+  const ownFormulaRows = payload.itemKind === 'child' ? [] : payload.formulaRows.filter((row) => !row.readOnly);
 
   const base = {
     materialId: header.materialId,
@@ -402,7 +411,7 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
     productionManagerId: optionalId(header.productionManagerId, '생산책임자'),
     researcherId: optionalId(header.researcherId, '담당연구원'),
     salesManagerId: optionalId(header.salesManagerId, '영업담당자'),
-    processRows: pruneInputLinks(pickSelfProcessRows(payload.processRows), payload.formulaRows).map((row) => {
+    processRows: pruneInputLinks(pickSelfProcessRows(payload.processRows), ownFormulaRows).map((row) => {
       if (!isPositiveId(row.processMapId)) throw new Error('공정 연결 ID를 선택해 주세요.');
       const processDetailId = payload.mode === 'edit'
         ? optionalId(row.processDetailId, '공정 상세')
@@ -428,7 +437,7 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
         remark: row.remark,
       };
     }),
-    formulaRows: (payload.itemKind === 'child' ? [] : payload.formulaRows).map((row, index) => {
+    formulaRows: ownFormulaRows.map((row, index) => {
       if (!isPositiveId(row.materialId)) throw new Error('배합비 품목을 선택해 주세요.');
       const inputOrder = normalizeInputOrder(row.inputOrder);
       if (!inputOrder) throw new Error(`배합비 ${index + 1}행의 투입순서를 입력해 주세요.`);
@@ -447,11 +456,8 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
         inputOrder,
         materialId: row.materialId,
         contentPercent,
-        consumeProcess: row.consumeProcess,
-        bomType: row.bomType,
+        bomType: row.bomType.trim() || BOM_TYPE_PURCHASE,
         materialDissolving: row.materialDissolving,
-        validFrom: optionalDate(row.validFrom),
-        validTo: optionalDate(row.validTo),
       };
     }),
     subMaterialRows: payload.subMaterialRows.flatMap((row) => {
@@ -558,7 +564,7 @@ export const searchWorkStandardMaterials: MasterPickerSearch = async (keyword) =
       [
         ['품목규격', material.materialSpec],
         ['단위', material.unit],
-        ['품목계정', material.materialTypeCode],
+        ['품목계정', MATERIAL_ACCOUNT_LABELS[String(material.materialTypeCode ?? '').trim()] ?? material.materialTypeCode],
       ] as [string, string | null | undefined][]
     )
       .filter(([, value]) => typeof value === 'string' && value.trim())
