@@ -1,6 +1,7 @@
 import type {
   F1GridChanges,
   F1GridColumn,
+  F1GridOption,
 } from '../../../../shared/components/f1-grid';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
 import {
@@ -8,7 +9,8 @@ import {
   getDecimalColumnContract,
 } from '../../../../shared/services/decimalColumnContract';
 import type { WorkStandardFormulaRow } from '../types/workStandard.types';
-import { BOM_TYPE_OPTIONS } from './workStandard.data';
+import { validateInputOrder } from '../services/workStandardRules';
+import { BOM_TYPE_PURCHASE, BOM_TYPE_SEMI, SEMI_ACCOUNT_LABEL } from './workStandard.data';
 
 export type OpenFormulaMaterialPicker = (
   applyPatch: (changes: Partial<WorkStandardFormulaRow>) => void,
@@ -24,16 +26,13 @@ export function createFormulaRow(): WorkStandardFormulaRow {
     spec: '',
     unit: '',
     contentPercent: 0,
-    consumeProcess: '',
-    bomType: '',
+    bomType: BOM_TYPE_PURCHASE,
     materialDissolving: false,
-    validFrom: '',
-    validTo: '',
   };
 }
 
 export function duplicateFormulaRow(row: WorkStandardFormulaRow): WorkStandardFormulaRow {
-  return { ...row, rowId: createFormulaRow().rowId };
+  return { ...row, rowId: createFormulaRow().rowId, readOnly: undefined, parentRowId: undefined };
 }
 
 export function resolveActiveFormulaRows(
@@ -47,35 +46,53 @@ export function resolveActiveFormulaRows(
       .filter((row) => !deletedIds.has(row.rowId))
       .map((row) => updatedById.get(row.rowId) ?? row),
     ...changes.insertedRows.filter((row) => !deletedIds.has(row.rowId)),
-  ];
+  ].filter((row) => !row.readOnly);
 }
 
 type FormulaColumnOptions = {
   disabled: boolean;
+  /** 공통코드 WORK_STANDARD_BOM_TYPE 항목(구매품·반제품). */
+  bomTypeOptions: F1GridOption[];
+  /** 원료풀기를 켤 수 있는 행인지(반제품이고 하위 배합이 있을 때). 기본은 BOM 구분이 반제품인 행. */
+  canDissolve?: (row: WorkStandardFormulaRow) => boolean;
   onOpenMaterialPicker: OpenFormulaMaterialPicker;
 };
 
 export function createFormulaColumns({
   disabled,
+  bomTypeOptions,
+  canDissolve = (row) => row.bomType === BOM_TYPE_SEMI,
   onOpenMaterialPicker,
 }: FormulaColumnOptions): F1GridColumn<WorkStandardFormulaRow>[] {
   const contract = getDecimalColumnContract('co.workStandard');
+  const ownRow = (row: WorkStandardFormulaRow) => !disabled && !row.readOnly;
+  const readOnlyStyle = ({ row }: { row: WorkStandardFormulaRow }) =>
+    row.readOnly ? { color: 'rgba(0, 0, 0, 0.55)', fontStyle: 'italic' } : undefined;
+  const readOnlyProps = ({ row }: { row: WorkStandardFormulaRow }) =>
+    row.readOnly ? { title: '반제품 배합비(읽기 전용)' } : undefined;
   return [
     {
       field: 'inputOrder',
       headerName: '투입순서',
       type: 'text',
       width: 100,
-      editable: !disabled,
+      align: 'center',
+      headerAlign: 'center',
+      editable: ownRow,
       required: true,
-      validate: (value) => (String(value ?? '').trim() ? true : '투입순서를 입력해 주세요.'),
+      validate: (value) => {
+        if (!String(value ?? '').trim()) return '투입순서를 입력해 주세요.';
+        return validateInputOrder(String(value)) ?? true;
+      },
     },
     {
       field: 'materialCode',
       headerName: '원료코드',
       type: 'code',
       width: 120,
-      editable: !disabled,
+      align: 'center',
+      headerAlign: 'center',
+      editable: ownRow,
       required: true,
       validate: (value) => (String(value ?? '').trim() ? true : '원료를 선택해 주세요.'),
       onValueChange: (_row, value) => {
@@ -89,7 +106,15 @@ export function createFormulaColumns({
         return undefined;
       },
     },
-    { field: 'materialName', headerName: '원료명', type: 'text', width: 200, editable: false },
+    {
+      field: 'materialName',
+      headerName: '원료명',
+      type: 'text',
+      width: 220,
+      editable: false,
+      getCellStyle: readOnlyStyle,
+      getCellProps: readOnlyProps,
+    },
     { field: 'spec', headerName: '규격', type: 'text', width: 100, editable: false },
     { field: 'unit', headerName: '단위', type: 'text', width: 64, align: 'center', editable: false },
     {
@@ -98,7 +123,10 @@ export function createFormulaColumns({
       ...decimalColumnOptions(contract, 'contentPercent'),
       width: 100,
       align: 'right',
-      editable: !disabled,
+      summaryType: 'sum',
+      // 합계는 최상위 행만 센다. 읽기 전용 하위 행은 null을 돌려 집계에서 빠지고, 표시는 원래 값으로 돌아간다.
+      getValue: (row) => (row.readOnly ? null : row.contentPercent),
+      editable: ownRow,
       required: true,
       min: 0,
       max: 100,
@@ -109,14 +137,15 @@ export function createFormulaColumns({
           : '함량은 0 이상 100 이하여야 합니다.';
       },
     },
-    { field: 'consumeProcess', headerName: '소모공정', type: 'text', width: 140, editable: !disabled },
     {
       field: 'bomType',
       headerName: 'BOM구분',
       type: 'select',
-      options: BOM_TYPE_OPTIONS,
+      options: bomTypeOptions,
       width: 110,
-      editable: !disabled,
+      align: 'center',
+      headerAlign: 'center',
+      editable: ownRow,
     },
     {
       field: 'materialDissolving',
@@ -124,10 +153,8 @@ export function createFormulaColumns({
       type: 'checkbox',
       width: 90,
       align: 'center',
-      editable: !disabled,
+      editable: (row) => ownRow(row) && canDissolve(row),
     },
-    { field: 'validFrom', headerName: '유효기간 FROM', type: 'date', width: 130, editable: !disabled },
-    { field: 'validTo', headerName: '유효기간 TO', type: 'date', width: 130, editable: !disabled },
   ];
 }
 
@@ -142,6 +169,8 @@ export function toFormulaMaterialPatch(
     materialName: option.name,
     spec: detail('품목규격'),
     unit: detail('단위'),
+    // 반제품을 고르면 BOM 구분도 반제품으로 맞춘다. 그 밖의 품목은 구매품이다.
+    bomType: detail('품목계정') === SEMI_ACCOUNT_LABEL ? BOM_TYPE_SEMI : BOM_TYPE_PURCHASE,
   };
 }
 

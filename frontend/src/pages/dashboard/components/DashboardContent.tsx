@@ -41,6 +41,8 @@ import {
   WorkStandardCreatePage,
   WorkStandardStatusPage,
   ProcessManagementPage,
+  WorkplaceWorkerPage,
+  ProcessDefectPage,
   SalesOrderCreatePage,
   SalesDestinationPage,
   SalesOrderStatusPage,
@@ -220,6 +222,16 @@ function DashboardContentView({
 
   if (selectedModule.id === 'pr' && currentPageKey === 'process-management') {
     return <ProcessManagementPage selectedModule={selectedModule} currentMenuName={currentMenuName}
+      content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
+  }
+
+  if (selectedModule.id === 'pr' && currentPageKey === 'workplace-worker') {
+    return <WorkplaceWorkerPage selectedModule={selectedModule} currentMenuName={currentMenuName}
+      content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
+  }
+
+  if (selectedModule.id === 'pr' && currentPageKey === 'process-defect') {
+    return <ProcessDefectPage selectedModule={selectedModule} currentMenuName={currentMenuName}
       content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
   }
 

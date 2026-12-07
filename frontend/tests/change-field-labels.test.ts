@@ -25,10 +25,25 @@ describe('describeChangePath', () => {
   });
 
   it('작업표준서 이력 항목은 한글 컬럼명으로 표시하고 식별자는 숨긴다', () => {
-    expect(describeChangePath('WORK_STANDARD', 'header.managementNo').label).toBe('작업표준서 번호');
+    expect(describeChangePath('WORK_STANDARD', 'header.workStandardNo').label).toBe('작업표준서 번호');
+    expect(describeChangePath('WORK_STANDARD', 'header.managementNo').label).toBe('관리번호');
+    expect(describeChangePath('WORK_STANDARD', 'header.changeReason').label).toBe('변경사유');
     expect(describeChangePath('WORK_STANDARD', 'formulaRows[#1].inputOrder').label).toBe('배합비 1번째 · 투입순서');
     expect(describeChangePath('WORK_STANDARD', 'processRows[#2].description').label).toBe('공정절차 2번째 · 작업설명');
     expect(describeChangePath('WORK_STANDARD', 'formulaRows[#1].formulaDetailId').hidden).toBe(true);
+  });
+
+  it('작업표준서 공정절차의 제거된 항목은 이력 라벨에서 빠지고 투입 배합비 ID는 숨긴다', () => {
+    for (const field of ['itemName', 'box', 'qty', 'area', 'workMinutes', 'method', 'place', 'equipment', 'container']) {
+      expect(describeChangePath('WORK_STANDARD', `processRows[#1].${field}`), field).toEqual({
+        label: `공정절차 1번째 · ${field}`,
+        hidden: false,
+      });
+    }
+    expect(describeChangePath('WORK_STANDARD', 'processRows[#1].inputFormulaDetailIds').hidden).toBe(true);
+    expect(describeChangePath('WORK_STANDARD', 'processRows[#1].inputFormulaDetailIds[#1]').hidden).toBe(true);
+    expect(describeChangePath('WORK_STANDARD', 'groupSource.processRows[#1].inputFormulaDetailIds[#2]').hidden).toBe(true);
+    expect(describeChangePath('WORK_STANDARD', 'processRows[#1].inputMaterials').label).toBe('공정절차 1번째 · 투입원료');
   });
 
   it('이력 비교의 ISO 날짜시간은 초 단위 한국식 표시로 정규화한다', () => {

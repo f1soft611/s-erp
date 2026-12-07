@@ -16,9 +16,10 @@ public class WorkStandardHeaderVO {
     private String itemKind;
     private Long groupMaterialId;
     private Short groupRevision;
-    private String materialTypeCode;
     private String changeTypeCode;
+    private String workStandardNo;
     private String managementNo;
+    private String changeReason;
     private LocalDate applyStartDt;
     private LocalDate applyEndDt;
     private LocalDate establishedDt;
@@ -36,10 +37,14 @@ public class WorkStandardHeaderVO {
     private String materialName;
     private String materialSpec;
     private String unit;
-    private String materialTypeName;
     private String changeTypeName;
     private String groupMaterialCode;
     private String groupMaterialName;
+    private String createdByName;
+    private String createdByProfileImage;
+    private String createdByLoginCode;
+    private String updatedByName;
+    private String updatedByLoginCode;
     private String productionManagerName;
     private String researcherName;
     private String salesManagerName;

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="ProcessDefectDAO">
+    <resultMap id="defectItem" type="egovframework.let.pr.processdefect.domain.model.DefectItemVO">
+        <result property="id" column="id"/>
+        <result property="defectItemId" column="defect_item_id"/>
+        <result property="name" column="name"/>
+        <result property="unitCode" column="unit_code"/>
+        <result property="useAt" column="use_at"/>
+        <result property="sortOrder" column="sort_order"/>
+        <result property="linkedProcessCount" column="linked_process_count"/>
+    </resultMap>
+    <resultMap id="process" type="egovframework.let.pr.processdefect.domain.model.DefectProcessVO">
+        <result property="processId" column="process_id"/>
+        <result property="name" column="name"/>
+        <result property="inactive" column="inactive"/>
+        <result property="linkedDefectItemCount" column="linked_defect_item_count"/>
+    </resultMap>
+    <resultMap id="link" type="egovframework.let.pr.processdefect.domain.model.ProcessDefectLinkVO">
+        <result property="mapId" column="map_id"/>
+        <result property="defectItemId" column="defect_item_id"/>
+        <result property="name" column="name"/>
+        <result property="unitCode" column="unit_code"/>
+        <result property="sortSeq" column="sort_seq"/>
+    </resultMap>
+
+    <select id="listDefectItems" resultMap="defectItem">
+        SELECT 'd:' || d.defect_item_id AS id, d.defect_item_id, d.name, d.unit_code, d.use_at, d.sort_order,
+               (SELECT COUNT(*) FROM tb_process_defect_item m
+                 WHERE m.tenant_id = d.tenant_id AND m.defect_item_id = d.defect_item_id) AS linked_process_count
+        FROM tb_defect_item d
+        WHERE d.tenant_id = #{value}
+        ORDER BY d.sort_order, d.name
+    </select>
+    <select id="insertDefectItem" resultType="long" affectData="true" flushCache="true">
+        INSERT INTO tb_defect_item (tenant_id, name, unit_code, use_at, sort_order, created_by, updated_by)
+        VALUES (#{tenantId}, #{row.name}, #{row.unitCode}, #{row.useAt}, #{row.sortOrder}, #{userId}, #{userId})
+        RETURNING defect_item_id
+    </select>
+    <update id="updateDefectItem">
+        UPDATE tb_defect_item SET name = #{row.name}, unit_code = #{row.unitCode}, use_at = #{row.useAt},
+            sort_order = #{row.sortOrder}, updated_at = CURRENT_TIMESTAMP, updated_by = #{userId}
+        WHERE tenant_id = #{tenantId} AND defect_item_id = #{id}
+    </update>
+    <delete id="deleteDefectItem">
+        DELETE FROM tb_defect_item d WHERE d.tenant_id = #{tenantId} AND d.defect_item_id = #{id}
+          AND NOT EXISTS (SELECT 1 FROM tb_process_defect_item m
+                           WHERE m.tenant_id = d.tenant_id AND m.defect_item_id = d.defect_item_id)
+    </delete>
+    <select id="countUnitCode" resultType="int">
+        SELECT COUNT(*) FROM tb_common_code_item i
+        JOIN tb_common_code_group g ON g.common_code_group_id = i.group_id
+        WHERE g.tenant_id = #{tenantId} AND g.group_code = 'ITEM_UNIT'
+          AND i.item_code = #{unitCode} AND g.use_at = 'Y' AND i.use_at = 'Y'
+    </select>
+    <resultMap id="unitOption" type="egovframework.let.pr.processdefect.domain.model.UnitOptionVO">
+        <result property="itemCode" column="item_code"/>
+        <result property="itemNm" column="item_nm"/>
+    </resultMap>
+    <select id="listUnits" resultMap="unitOption">
+        SELECT i.item_code, i.item_nm
+        FROM tb_common_code_item i
+        JOIN tb_common_code_group g ON g.common_code_group_id = i.group_id
+        WHERE g.tenant_id = #{value} AND g.group_code = 'ITEM_UNIT' AND g.use_at = 'Y' AND i.use_at = 'Y'
+        ORDER BY i.sort_order, i.item_nm
+    </select>
+
+    <select id="listProcesses" resultMap="process">
+        SELECT p.process_id, p.name, p.inactive,
+               (SELECT COUNT(*) FROM tb_process_defect_item m
+                 WHERE m.tenant_id = p.tenant_id AND m.process_id = p.process_id) AS linked_defect_item_count
+        FROM tb_process p
+        WHERE p.tenant_id = #{value}
+        ORDER BY p.name
+    </select>
+    <select id="listProcessDefectItems" resultMap="link">
+        SELECT m.map_id, m.defect_item_id, d.name, d.unit_code, m.sort_seq
+        FROM tb_process_defect_item m
+        JOIN tb_defect_item d ON d.tenant_id = m.tenant_id AND d.defect_item_id = m.defect_item_id
+        WHERE m.tenant_id = #{tenantId} AND m.process_id = #{processId}
+        ORDER BY m.sort_seq, m.map_id
+    </select>
+    <!-- 같은 테넌트의 공정과 사용 중인 불량항목만 연결한다. 이미 연결되었거나 대상이 없으면 결과가 없다. -->
+    <select id="insertProcessDefectItem" resultType="long" affectData="true" flushCache="true">
+        INSERT INTO tb_process_defect_item (tenant_id, process_id, defect_item_id, sort_seq, created_by, updated_by)
+        SELECT #{tenantId}, p.process_id, d.defect_item_id, 0, #{userId}, #{userId}
+        FROM tb_process p
+        JOIN tb_defect_item d ON d.tenant_id = p.tenant_id AND d.defect_item_id = #{defectItemId} AND d.use_at = 'Y'
+        WHERE p.tenant_id = #{tenantId} AND p.process_id = #{processId}
+        ON CONFLICT (tenant_id, process_id, defect_item_id) DO NOTHING
+        RETURNING map_id
+    </select>
+    <delete id="deleteProcessDefectItem">
+        DELETE FROM tb_process_defect_item WHERE tenant_id = #{tenantId} AND map_id = #{mapId}
+    </delete>
+</mapper>

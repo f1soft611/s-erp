@@ -101,7 +101,14 @@ class CommonShortLinkServiceImplTest {
         "SALES_ORDER,/sales/order/status?salesOrderId=42",
         "SALES_DELIVERY_PLAN,/sales/delivery-plan/delivery-plan-status?deliveryPlanId=42",
         "SALES_DELIVERY,/sales/delivery/delivery-status?deliveryId=42",
-        "SALES_STATEMENT,/sales/delivery/statement-status?statementId=42"
+        "SALES_STATEMENT,/sales/delivery/statement-status?statementId=42",
+        "PURCHASE_REQUEST,/materials/request/request-status?purchaseRequestId=42",
+        "PURCHASE_ORDER,/materials/order/order-status?purchaseOrderId=42",
+        "PURCHASE_ARRIVAL,/materials/arrival/arrival-status?purchaseArrivalId=42",
+        "PURCHASE_RECEIPT,/materials/receipt/receipt-status?purchaseReceiptId=42",
+        "PURCHASE_OUTBOUND_REQUEST,/materials/outbound/outbound-request-status?purchaseOutboundRequestId=42",
+        "QUALITY_INSPECTION,/quality/inspect/inspect-status?qualityInspectionId=42",
+        "WORK_STANDARD,/co/work-standard/work-standard-status?workStandardId=42"
     })
     void resolvesAllRegisteredTypesToTheCorrectPage(String contentType, String destination) throws Exception {
         CommonShortLinkVO row = new CommonShortLinkVO();

@@ -1,6 +1,7 @@
 import { Link } from '@mui/material';
 import { F1GridHighlightText, type F1GridColumn } from '../../../../../../shared/components/f1-grid';
 import type { StatementStatusRow } from '../../types/salesStatement.types';
+import { SalesStatusBadge } from '../../../../shared/SalesStatusBadge';
 import { getDecimalColumnContract } from '../../../../../../shared/services/decimalColumnContract';
 
 export function createStatementStatusColumns(
@@ -26,6 +27,8 @@ export function createStatementStatusColumns(
       } },
     { field: 'customerCode', headerName: '거래처코드', width: 100, align: 'center', mergeRows: true, highlightSearch: true },
     { field: 'customerName', headerName: '거래처명', width: 160, align: 'left', mergeRows: true, highlightSearch: true },
+    { field: 'detailStatus', headerName: '상태', width: 110, align: 'center',
+      renderCell: ({ row }) => <SalesStatusBadge status={row.detailStatus} /> },
     { field: 'materialCode', headerName: '품목코드', width: 120, align: 'center', highlightSearch: true },
     { field: 'materialName', headerName: '품목명', width: 180, align: 'left', highlightSearch: true },
     { field: 'materialSpec', headerName: '규격', width: 140, align: 'center' },

@@ -5,7 +5,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -15,11 +14,11 @@ import lombok.Setter;
 @Schema(description = "작업표준서 aggregate 저장 요청")
 public class WorkStandardRequestVO {
     private Long materialId;
-    private String materialTypeCode;
     private String changeType;
-    @Schema(accessMode = Schema.AccessMode.READ_ONLY, description = "서버가 생성한 작업표준서 번호")
-    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @Schema(description = "사용자가 입력하는 관리번호(필수, 테넌트 내 유일)")
     private String managementNo;
+    @Schema(description = "버전 갱신 변경사유(선택, 최대 500자). 신규 등록·수정에서는 사용하지 않음")
+    private String changeReason;
     private LocalDate applyStartDt;
     private LocalDate applyEndDt;
     private LocalDate establishedDt;
@@ -38,13 +37,10 @@ public class WorkStandardRequestVO {
     public static class ProcessRow {
         private Long processDetailId;
         private Long processMapId;
-        private String inputMaterials;
+        @Schema(description = "투입원료로 연결할 배합비 행의 clientKey 목록(투입 순서대로)")
+        private List<String> inputFormulaKeys;
         private String description;
         private Boolean important;
-        private String place;
-        private String equipment;
-        private String container;
-        private String method;
         private BigDecimal tempFrom;
         private BigDecimal tempTo;
         private BigDecimal tempTol;
@@ -57,11 +53,6 @@ public class WorkStandardRequestVO {
         private String filterTool;
         private BigDecimal filterValue;
         private String filterUnit;
-        private String itemName;
-        private String box;
-        private BigDecimal qty;
-        private BigDecimal area;
-        private BigDecimal workMinutes;
         private String remark;
     }
 
@@ -69,14 +60,13 @@ public class WorkStandardRequestVO {
     @Setter
     public static class FormulaRow {
         private Long formulaDetailId;
+        @Schema(description = "요청 범위 내 배합비 행 식별 키(선택). 공정행 inputFormulaKeys가 참조한다")
+        private String clientKey;
         private String inputOrder;
         private Long materialId;
         private BigDecimal contentPercent;
-        private String consumeProcess;
         private String bomType;
         private Boolean materialDissolving;
-        private LocalDate validFrom;
-        private LocalDate validTo;
     }
 
     @Getter
@@ -87,8 +77,6 @@ public class WorkStandardRequestVO {
         private BigDecimal requiredQty;
         private String consumeProcess;
         private String bomType;
-        private LocalDate validFrom;
-        private LocalDate validTo;
     }
 
     @Getter
@@ -97,6 +85,8 @@ public class WorkStandardRequestVO {
         private Long setProductDetailId;
         private Long materialId;
         private BigDecimal qty;
+        private String consumeProcess;
+        private String bomType;
         private String remark;
     }
 }

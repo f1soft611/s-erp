@@ -20,6 +20,8 @@ export type DeliveryDetail = {
   supplyAmt: number;
   vatAmt: number;
   totalAmt: number;
+  /** 출하완료 / 명세서발행 / 매출마감 (공통코드 SALES_LINE_STATUS 값) */
+  detailStatus?: string | null;
 };
 type ExactDeliveryDetail = Omit<DeliveryDetail, 'deliveryQty' | 'unitPrice' | 'supplyAmt' | 'vatAmt' | 'totalAmt'> & {
   deliveryQty: number | string;

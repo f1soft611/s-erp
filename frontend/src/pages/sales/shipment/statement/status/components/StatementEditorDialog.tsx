@@ -48,7 +48,7 @@ export function StatementEditorDialog({ id, mode, page, permissions, onClose, on
               variant="outlined"
               color="error"
               startIcon={<DeleteForeverOutlinedIcon />}
-              disabled={actions.saving}
+              disabled={actions.saving || actions.deleteDisabled}
               onClick={actions.remove}
             >
               삭제

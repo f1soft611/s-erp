@@ -11,6 +11,8 @@ import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import { SearchResultMessage } from '../../../../shared/components/SearchResultMessage';
+import { useOpenDetailFromQuery } from '../../../../shared/hooks/useOpenDetailFromQuery';
+import { useCopyPurchaseDocumentLink } from '../../../../shared/hooks/useCopyPurchaseDocumentLink';
 import type { MenuPermission, MenuTreeNode, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
 import { fetchPurchaseUseTypeOptions } from '../create/services/purchaseRequest.service';
 import { PurchaseRequestEditorDialog } from './components/PurchaseRequestEditorDialog';
@@ -74,6 +76,8 @@ export function PurchaseRequestStatusPage({
     (row: PurchaseRequestStatusRow) => openDetail(row.purchaseRequestId),
     [openDetail],
   );
+  const copyPurchaseLink = useCopyPurchaseDocumentLink();
+  useOpenDetailFromQuery('purchaseRequestId', openDetail);
   const handleSaved = useCallback(() => {
     closeEditor();
     refreshDetail();
@@ -252,6 +256,7 @@ export function PurchaseRequestStatusPage({
           onClose={handleDetailClose}
           onView={() => detail.openEditor('view')}
           onEdit={() => detail.openEditor('edit')}
+          onShare={() => { if (detail.item) void copyPurchaseLink('purchase-request', detail.item.purchaseRequestId); }}
         />
       ) : null}
       <PurchaseRequestEditorDialog

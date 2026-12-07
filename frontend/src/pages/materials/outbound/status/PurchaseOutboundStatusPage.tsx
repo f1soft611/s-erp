@@ -12,6 +12,8 @@ import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import { SearchResultMessage } from '../../../../shared/components/SearchResultMessage';
+import { useOpenDetailFromQuery } from '../../../../shared/hooks/useOpenDetailFromQuery';
+import { useCopyPurchaseDocumentLink } from '../../../../shared/hooks/useCopyPurchaseDocumentLink';
 import type { MenuPermission, MenuTreeNode, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
 import { fetchPurchaseUseTypeOptions } from '../../request/create/services/purchaseRequest.service';
 import { PurchaseOutboundEditorDialog } from './components/PurchaseOutboundEditorDialog';
@@ -105,6 +107,8 @@ export function PurchaseOutboundStatusPage({
       openEditor({ kind: 'outbound', mode: canEditOutbound && target.status === 'ACTIVE' ? 'edit' : 'view', purchaseOutboundId: target.purchaseOutboundId });
     }
   }, [canEditOutbound, canOpenOutbound, detailHistory, detailLoading, openEditor, pendingOutboundId]);
+  const copyPurchaseLink = useCopyPurchaseDocumentLink();
+  useOpenDetailFromQuery('purchaseOutboundRequestId', openDetail);
   const handleChanged = useCallback((closeAll: boolean) => {
     closeEditor();
     if (closeAll) closeDetail();
@@ -280,6 +284,7 @@ export function PurchaseOutboundStatusPage({
           onClose={handleDetailClose}
           onViewRequest={() => detail.openEditor({ kind: 'request', mode: 'view' })}
           onEditRequest={() => detail.openEditor({ kind: 'request', mode: 'edit' })}
+          onShare={() => { if (detail.item) void copyPurchaseLink('purchase-outbound-request', detail.item.purchaseOutboundRequestId); }}
           onOpenOutbound={(purchaseOutboundId, mode) =>
             detail.openEditor({ kind: 'outbound', mode, purchaseOutboundId })}
         />

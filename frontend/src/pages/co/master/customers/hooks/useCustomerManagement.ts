@@ -44,6 +44,7 @@ function toPayload(row: CustomerRow, isNew: boolean): CustomerPayload {
     telephoneNo2: (row.telephoneNo2 ?? '').trim(),
     facsimileNo: row.facsimileNo.trim(),
     emailAddress: (row.emailAddress ?? '').trim(),
+    taxInvoiceEmail: (row.taxInvoiceEmail ?? '').trim(),
     salesManagerUserId: row.salesManagerUserId ?? null,
     custMemo: row.custMemo.trim(),
     useAt: row.useAt,

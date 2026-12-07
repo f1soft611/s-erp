@@ -6,6 +6,8 @@ import egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailB
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardFormulaVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardKey;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessInputBatchVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessInputVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessOptionVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardReferenceCondition;
@@ -21,6 +23,9 @@ public interface WorkStandardDAO {
     WorkStandardHeaderVO selectWorkStandardHeaderByMaterialId(WorkStandardReferenceCondition condition)
             throws Exception;
 
+    WorkStandardHeaderVO selectWorkStandardHeaderByMaterialRevision(WorkStandardReferenceCondition condition)
+            throws Exception;
+
     WorkStandardHeaderVO selectWorkStandardHeaderForUpdate(WorkStandardKey key) throws Exception;
 
     List<WorkStandardProcessOptionVO> selectProcessOptions(Long tenantId) throws Exception;
@@ -28,6 +33,9 @@ public interface WorkStandardDAO {
     Boolean selectActiveMaterial(WorkStandardReferenceCondition condition) throws Exception;
 
     Boolean selectActiveUser(WorkStandardReferenceCondition condition) throws Exception;
+
+    /** 사용자 ID(referenceId)의 로그인 코드. 이력·댓글 작성자 표기에 쓴다. */
+    String selectLoginCodeByUserId(WorkStandardReferenceCondition condition) throws Exception;
 
     Boolean selectActiveProcessMap(WorkStandardReferenceCondition condition) throws Exception;
 
@@ -37,6 +45,8 @@ public interface WorkStandardDAO {
 
     List<WorkStandardFormulaVO> selectFormulaRows(WorkStandardKey key) throws Exception;
 
+    List<WorkStandardProcessInputVO> selectProcessInputs(WorkStandardKey key) throws Exception;
+
     List<WorkStandardSubMaterialVO> selectSubMaterialRows(WorkStandardKey key) throws Exception;
 
     List<WorkStandardSetProductVO> selectSetProductRows(WorkStandardKey key) throws Exception;
@@ -45,7 +55,11 @@ public interface WorkStandardDAO {
 
     int updateWorkStandardHeader(WorkStandardHeaderVO header) throws Exception;
 
+    int updatePreviousRevisionEndDate(WorkStandardHeaderVO header) throws Exception;
+
     int deleteWorkStandardHeader(WorkStandardKey key) throws Exception;
+
+    int deleteProcessInputs(WorkStandardKey key) throws Exception;
 
     int deleteProcessRows(WorkStandardKey key) throws Exception;
 
@@ -55,13 +69,13 @@ public interface WorkStandardDAO {
 
     int deleteSetProductRows(WorkStandardKey key) throws Exception;
 
-    int shiftProcessSortSequences(WorkStandardKey key) throws Exception;
+    int shiftProcessSortSequences(WorkStandardDetailBatchVO<WorkStandardProcessVO> batch) throws Exception;
 
-    int shiftFormulaSortSequences(WorkStandardKey key) throws Exception;
+    int shiftFormulaSortSequences(WorkStandardDetailBatchVO<WorkStandardFormulaVO> batch) throws Exception;
 
-    int shiftSubMaterialSortSequences(WorkStandardKey key) throws Exception;
+    int shiftSubMaterialSortSequences(WorkStandardDetailBatchVO<WorkStandardSubMaterialVO> batch) throws Exception;
 
-    int shiftSetProductSortSequences(WorkStandardKey key) throws Exception;
+    int shiftSetProductSortSequences(WorkStandardDetailBatchVO<WorkStandardSetProductVO> batch) throws Exception;
 
     int deleteProcessRowsExceptIds(WorkStandardDetailBatchVO<WorkStandardProcessVO> batch) throws Exception;
 
@@ -72,6 +86,8 @@ public interface WorkStandardDAO {
     int deleteSetProductRowsExceptIds(WorkStandardDetailBatchVO<WorkStandardSetProductVO> batch) throws Exception;
 
     int insertProcessRows(WorkStandardDetailBatchVO<WorkStandardProcessVO> batch) throws Exception;
+
+    int insertProcessInputs(WorkStandardProcessInputBatchVO batch) throws Exception;
 
     int insertFormulaRows(WorkStandardDetailBatchVO<WorkStandardFormulaVO> batch) throws Exception;
 

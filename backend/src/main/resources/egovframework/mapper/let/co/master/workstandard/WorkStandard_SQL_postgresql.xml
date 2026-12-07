@@ -10,9 +10,10 @@
         <result property="itemKind" column="item_kind"/>
         <result property="groupMaterialId" column="group_material_id"/>
         <result property="groupRevision" column="group_revision"/>
-        <result property="materialTypeCode" column="material_type_code"/>
         <result property="changeTypeCode" column="change_type_code"/>
+        <result property="workStandardNo" column="work_standard_no"/>
         <result property="managementNo" column="management_no"/>
+        <result property="changeReason" column="change_reason"/>
         <result property="applyStartDt" column="apply_start_dt"/>
         <result property="applyEndDt" column="apply_end_dt"/>
         <result property="establishedDt" column="established_dt"/>
@@ -28,10 +29,14 @@
         <result property="materialName" column="material_name"/>
         <result property="materialSpec" column="material_spec"/>
         <result property="unit" column="unit"/>
-        <result property="materialTypeName" column="material_type_name"/>
         <result property="changeTypeName" column="change_type_name"/>
         <result property="groupMaterialCode" column="group_material_code"/>
         <result property="groupMaterialName" column="group_material_name"/>
+        <result property="createdByName" column="created_by_name"/>
+        <result property="createdByProfileImage" column="created_by_profile_image"/>
+        <result property="createdByLoginCode" column="created_by_login_code"/>
+        <result property="updatedByName" column="updated_by_name"/>
+        <result property="updatedByLoginCode" column="updated_by_login_code"/>
         <result property="productionManagerName" column="production_manager_name"/>
         <result property="researcherName" column="researcher_name"/>
         <result property="salesManagerName" column="sales_manager_name"/>
@@ -45,15 +50,11 @@
         <result property="processMapId" column="process_map_id"/>
         <result property="processId" column="process_id"/>
         <result property="processName" column="process_name"/>
+        <result property="processImage" column="process_image"/>
         <result property="groupId" column="group_id"/>
         <result property="groupName" column="group_name"/>
-        <result property="inputMaterials" column="input_materials"/>
         <result property="description" column="description"/>
         <result property="important" column="important"/>
-        <result property="place" column="place"/>
-        <result property="equipment" column="equipment"/>
-        <result property="container" column="container"/>
-        <result property="method" column="method"/>
         <result property="tempFrom" column="temp_from"/>
         <result property="tempTo" column="temp_to"/>
         <result property="tempTol" column="temp_tol"/>
@@ -66,16 +67,17 @@
         <result property="filterTool" column="filter_tool"/>
         <result property="filterValue" column="filter_value"/>
         <result property="filterUnit" column="filter_unit"/>
-        <result property="itemName" column="item_name"/>
-        <result property="box" column="box"/>
-        <result property="qty" column="qty"/>
-        <result property="area" column="area"/>
-        <result property="workMinutes" column="work_minutes"/>
         <result property="remark" column="remark"/>
         <result property="createdAt" column="created_at"/>
         <result property="createdBy" column="created_by"/>
         <result property="updatedAt" column="updated_at"/>
         <result property="updatedBy" column="updated_by"/>
+    </resultMap>
+
+    <resultMap id="workStandardProcessInputMap" type="egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessInputVO">
+        <result property="processDetailId" column="process_detail_id"/>
+        <result property="formulaDetailId" column="formula_detail_id"/>
+        <result property="sortSeq" column="sort_seq"/>
     </resultMap>
 
     <resultMap id="workStandardFormulaMap" type="egovframework.let.co.master.workstandard.domain.model.WorkStandardFormulaVO">
@@ -90,11 +92,8 @@
         <result property="materialSpec" column="material_spec"/>
         <result property="unit" column="material_unit"/>
         <result property="contentPercent" column="content_percent"/>
-        <result property="consumeProcess" column="consume_process"/>
         <result property="bomType" column="bom_type"/>
         <result property="materialDissolving" column="material_dissolving"/>
-        <result property="validFrom" column="valid_from"/>
-        <result property="validTo" column="valid_to"/>
         <result property="createdAt" column="created_at"/>
         <result property="createdBy" column="created_by"/>
         <result property="updatedAt" column="updated_at"/>
@@ -113,8 +112,6 @@
         <result property="requiredQty" column="required_qty"/>
         <result property="consumeProcess" column="consume_process"/>
         <result property="bomType" column="bom_type"/>
-        <result property="validFrom" column="valid_from"/>
-        <result property="validTo" column="valid_to"/>
         <result property="createdAt" column="created_at"/>
         <result property="createdBy" column="created_by"/>
         <result property="updatedAt" column="updated_at"/>
@@ -131,6 +128,8 @@
         <result property="materialName" column="material_name"/>
         <result property="unit" column="unit"/>
         <result property="qty" column="qty"/>
+        <result property="consumeProcess" column="consume_process"/>
+        <result property="bomType" column="bom_type"/>
         <result property="remark" column="remark"/>
         <result property="createdAt" column="created_at"/>
         <result property="createdBy" column="created_by"/>
@@ -166,9 +165,10 @@
         h.item_kind,
         h.group_material_id,
         h.group_revision,
-        h.material_type_code,
         h.change_type_code,
+        h.work_standard_no,
         h.management_no,
+        h.change_reason,
         h.apply_start_dt,
         h.apply_end_dt,
         h.established_dt,
@@ -184,10 +184,14 @@
         m.material_name,
         m.material_spec,
         m.unit,
-        mt.item_nm AS material_type_name,
         ct.item_nm AS change_type_name,
         gm.material_code AS group_material_code,
         gm.material_name AS group_material_name,
+        creator.user_nm AS created_by_name,
+        creator_login.profile_image AS created_by_profile_image,
+        creator_login.login_code AS created_by_login_code,
+        updater.user_nm AS updated_by_name,
+        updater_login.login_code AS updated_by_login_code,
         production.user_nm AS production_manager_name,
         researcher.user_nm AS researcher_name,
         sales.user_nm AS sales_manager_name
@@ -200,15 +204,6 @@
         LEFT JOIN tb_material_info gm
           ON gm.material_id = h.group_material_id
          AND gm.tenant_id = h.tenant_id
-        LEFT JOIN tb_common_code_group mtg
-          ON mtg.tenant_id = h.tenant_id
-         AND mtg.group_code = 'MATERIAL_TYPE'
-         AND mtg.use_at = 'Y'
-        LEFT JOIN tb_common_code_item mt
-          ON mt.group_id = mtg.common_code_group_id
-         AND mt.tenant_id = mtg.tenant_id
-         AND mt.item_code = h.material_type_code
-         AND mt.use_at = 'Y'
         LEFT JOIN tb_common_code_group ctg
           ON ctg.tenant_id = h.tenant_id
          AND ctg.group_code = 'WORK_STANDARD_CHANGE_TYPE'
@@ -218,6 +213,18 @@
          AND ct.tenant_id = ctg.tenant_id
          AND ct.item_code = h.change_type_code
          AND ct.use_at = 'Y'
+        LEFT JOIN tb_user creator
+          ON creator.user_id = h.created_by
+         AND creator.tenant_id = h.tenant_id
+        LEFT JOIN tb_login_account creator_login
+          ON creator_login.login_id = creator.login_id
+         AND creator_login.tenant_id = creator.tenant_id
+        LEFT JOIN tb_user updater
+          ON updater.user_id = h.updated_by
+         AND updater.tenant_id = h.tenant_id
+        LEFT JOIN tb_login_account updater_login
+          ON updater_login.login_id = updater.login_id
+         AND updater_login.tenant_id = updater.tenant_id
         LEFT JOIN tb_user production
           ON production.user_id = h.production_manager_id
          AND production.tenant_id = h.tenant_id
@@ -237,7 +244,8 @@
         WHERE h.tenant_id = #{tenantId}
         <if test="keyword != null and keyword != ''">
             AND (
-                h.management_no ILIKE '%' || #{keyword} || '%'
+                h.work_standard_no ILIKE '%' || #{keyword} || '%'
+                OR h.management_no ILIKE '%' || #{keyword} || '%'
                 OR m.material_code ILIKE '%' || #{keyword} || '%'
                 OR m.material_name ILIKE '%' || #{keyword} || '%'
             )
@@ -255,7 +263,13 @@
             AND h.apply_start_dt &lt;= #{periodTo,jdbcType=DATE}
         </if>
         <if test="latestOnly != null and latestOnly">
-            AND h.revision = 1
+            AND NOT EXISTS (
+                SELECT 1
+                FROM tb_co_work_standard_hd newer
+                WHERE newer.tenant_id = h.tenant_id
+                  AND newer.material_id = h.material_id
+                  AND newer.revision &gt; h.revision
+            )
         </if>
         ORDER BY h.updated_at DESC, h.work_standard_id DESC
     </select>
@@ -278,6 +292,19 @@
         <include refid="workStandardHeaderJoins"/>
         WHERE h.material_id = #{referenceId,jdbcType=BIGINT}
           AND h.tenant_id = #{tenantId,jdbcType=BIGINT}
+        ORDER BY h.revision DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectWorkStandardHeaderByMaterialRevision"
+            parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardReferenceCondition"
+            resultMap="workStandardHeaderMap">
+        SELECT <include refid="workStandardHeaderColumns"/>
+        FROM tb_co_work_standard_hd h
+        <include refid="workStandardHeaderJoins"/>
+        WHERE h.material_id = #{referenceId,jdbcType=BIGINT}
+          AND h.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND h.revision = #{revision,jdbcType=SMALLINT}
     </select>
 
     <select id="selectWorkStandardHeaderForUpdate"
@@ -334,6 +361,17 @@
         )
     </select>
 
+    <select id="selectLoginCodeByUserId" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardReferenceCondition"
+            resultType="string">
+        SELECT la.login_code
+        FROM tb_user u
+        JOIN tb_login_account la
+          ON la.login_id = u.login_id
+         AND la.tenant_id = u.tenant_id
+        WHERE u.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND u.user_id = #{referenceId,jdbcType=BIGINT}
+    </select>
+
     <select id="selectActiveProcessMap" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardReferenceCondition"
             resultType="boolean">
         SELECT EXISTS (
@@ -371,7 +409,8 @@
 
     <select id="selectProcessRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey"
             resultMap="workStandardProcessMap">
-        SELECT d.*, pg.group_id, pg.name AS group_name, pr.process_id, pr.name AS process_name
+        SELECT d.*, pg.group_id, pg.name AS group_name, pr.process_id, pr.name AS process_name,
+               pr.image AS process_image
         FROM tb_co_work_standard_process_dt d
         LEFT JOIN tb_process_group_process pm
           ON pm.map_id = d.process_map_id
@@ -387,6 +426,15 @@
         WHERE d.tenant_id = #{tenantId,jdbcType=BIGINT}
           AND d.work_standard_id = #{workStandardId,jdbcType=BIGINT}
         ORDER BY d.sort_seq ASC
+    </select>
+
+    <select id="selectProcessInputs" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey"
+            resultMap="workStandardProcessInputMap">
+        SELECT d.process_detail_id, d.formula_detail_id, d.sort_seq
+        FROM tb_co_work_standard_process_input_dt d
+        WHERE d.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND d.work_standard_id = #{workStandardId,jdbcType=BIGINT}
+        ORDER BY d.process_detail_id ASC, d.sort_seq ASC
     </select>
 
     <select id="selectFormulaRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey"
@@ -429,13 +477,14 @@
             parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderVO">
         INSERT INTO tb_co_work_standard_hd (
             tenant_id, material_id, revision, item_kind, group_material_id, group_revision,
-            material_type_code, change_type_code, management_no, apply_start_dt, apply_end_dt,
+            change_type_code, work_standard_no, management_no, change_reason, apply_start_dt, apply_end_dt,
             established_dt, revised_dt, production_manager_id, researcher_id, sales_manager_id,
             created_by, created_at, updated_by, updated_at
         ) VALUES (
-            #{tenantId,jdbcType=BIGINT}, #{materialId,jdbcType=BIGINT}, 1, #{itemKind},
+            #{tenantId,jdbcType=BIGINT}, #{materialId,jdbcType=BIGINT}, #{revision,jdbcType=SMALLINT}, #{itemKind},
             #{groupMaterialId,jdbcType=BIGINT}, #{groupRevision,jdbcType=SMALLINT},
-            #{materialTypeCode,jdbcType=VARCHAR}, #{changeTypeCode}, #{managementNo},
+            #{changeTypeCode}, #{workStandardNo}, #{managementNo},
+            COALESCE(#{changeReason,jdbcType=VARCHAR}, ''),
             #{applyStartDt,jdbcType=DATE}, #{applyEndDt,jdbcType=DATE},
             #{establishedDt,jdbcType=DATE}, #{revisedDt,jdbcType=DATE},
             #{productionManagerId,jdbcType=BIGINT}, #{researcherId,jdbcType=BIGINT},
@@ -448,8 +497,8 @@
     <update id="updateWorkStandardHeader"
             parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderVO">
         UPDATE tb_co_work_standard_hd
-        SET material_type_code = #{materialTypeCode,jdbcType=VARCHAR},
-            change_type_code = #{changeTypeCode},
+        SET change_type_code = #{changeTypeCode},
+            management_no = #{managementNo},
             apply_start_dt = #{applyStartDt,jdbcType=DATE},
             apply_end_dt = #{applyEndDt,jdbcType=DATE},
             established_dt = #{establishedDt,jdbcType=DATE},
@@ -464,11 +513,27 @@
           AND updated_at = #{expectedUpdatedAt,jdbcType=TIMESTAMP}
     </update>
 
+    <update id="updatePreviousRevisionEndDate"
+            parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderVO">
+        UPDATE tb_co_work_standard_hd
+        SET apply_end_dt = #{applyEndDt,jdbcType=DATE},
+            updated_by = #{actorId,jdbcType=BIGINT},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE work_standard_id = #{workStandardId,jdbcType=BIGINT}
+          AND tenant_id = #{tenantId,jdbcType=BIGINT}
+    </update>
+
     <delete id="deleteWorkStandardHeader"
             parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey">
         DELETE FROM tb_co_work_standard_hd
         WHERE work_standard_id = #{workStandardId,jdbcType=BIGINT}
           AND tenant_id = #{tenantId,jdbcType=BIGINT}
+    </delete>
+
+    <delete id="deleteProcessInputs" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey">
+        DELETE FROM tb_co_work_standard_process_input_dt
+        WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND work_standard_id = #{workStandardId,jdbcType=BIGINT}
     </delete>
 
     <delete id="deleteProcessRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey">
@@ -495,32 +560,48 @@
           AND work_standard_id = #{workStandardId,jdbcType=BIGINT}
     </delete>
 
-    <update id="shiftProcessSortSequences" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey">
+    <update id="shiftProcessSortSequences" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         UPDATE tb_co_work_standard_process_dt
         SET sort_seq = -sort_seq
         WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
           AND work_standard_id = #{workStandardId,jdbcType=BIGINT}
+          AND
+          <foreach collection="rows" item="row" open="(" separator=" OR " close=")">
+              (process_detail_id = #{row.processDetailId,jdbcType=BIGINT} AND sort_seq != #{row.sortSeq})
+          </foreach>
     </update>
 
-    <update id="shiftFormulaSortSequences" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey">
+    <update id="shiftFormulaSortSequences" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         UPDATE tb_co_work_standard_formula_dt
         SET sort_seq = -sort_seq
         WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
           AND work_standard_id = #{workStandardId,jdbcType=BIGINT}
+          AND
+          <foreach collection="rows" item="row" open="(" separator=" OR " close=")">
+              (formula_detail_id = #{row.formulaDetailId,jdbcType=BIGINT} AND sort_seq != #{row.sortSeq})
+          </foreach>
     </update>
 
-    <update id="shiftSubMaterialSortSequences" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey">
+    <update id="shiftSubMaterialSortSequences" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         UPDATE tb_co_work_standard_sub_material_dt
         SET sort_seq = -sort_seq
         WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
           AND work_standard_id = #{workStandardId,jdbcType=BIGINT}
+          AND
+          <foreach collection="rows" item="row" open="(" separator=" OR " close=")">
+              (sub_material_detail_id = #{row.subMaterialDetailId,jdbcType=BIGINT} AND sort_seq != #{row.sortSeq})
+          </foreach>
     </update>
 
-    <update id="shiftSetProductSortSequences" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey">
+    <update id="shiftSetProductSortSequences" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         UPDATE tb_co_work_standard_set_product_dt
         SET sort_seq = -sort_seq
         WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
           AND work_standard_id = #{workStandardId,jdbcType=BIGINT}
+          AND
+          <foreach collection="rows" item="row" open="(" separator=" OR " close=")">
+              (set_product_detail_id = #{row.setProductDetailId,jdbcType=BIGINT} AND sort_seq != #{row.sortSeq})
+          </foreach>
     </update>
 
     <delete id="deleteProcessRowsExceptIds" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
@@ -573,20 +654,18 @@
 
     <insert id="insertProcessRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         INSERT INTO tb_co_work_standard_process_dt (
-            process_detail_id, tenant_id, work_standard_id, sort_seq, process_map_id, input_materials, description, important,
-            place, equipment, container, method, temp_from, temp_to, temp_tol, duration_from, duration_to,
-            duration_tol, rpm_from, rpm_to, rpm_tol, filter_tool, filter_value, filter_unit, item_name,
-            box, qty, area, work_minutes, remark, created_by, created_at, updated_by, updated_at
+            process_detail_id, tenant_id, work_standard_id, sort_seq, process_map_id, description, important,
+            temp_from, temp_to, temp_tol, duration_from, duration_to,
+            duration_tol, rpm_from, rpm_to, rpm_tol, filter_tool, filter_value, filter_unit,
+            remark, created_by, created_at, updated_by, updated_at
         ) VALUES
         <foreach collection="rows" item="row" separator=",">
             (COALESCE(#{row.processDetailId,jdbcType=BIGINT},
                 nextval(pg_get_serial_sequence('tb_co_work_standard_process_dt', 'process_detail_id'))),
              #{tenantId,jdbcType=BIGINT}, #{workStandardId,jdbcType=BIGINT}, #{row.sortSeq},
              #{row.processMapId,jdbcType=BIGINT},
-             COALESCE(#{row.inputMaterials,jdbcType=VARCHAR}, ''), #{row.description},
+             #{row.description},
              COALESCE(#{row.important,jdbcType=BOOLEAN}, FALSE),
-             COALESCE(#{row.place,jdbcType=VARCHAR}, ''), COALESCE(#{row.equipment,jdbcType=VARCHAR}, ''),
-             COALESCE(#{row.container,jdbcType=VARCHAR}, ''), COALESCE(#{row.method,jdbcType=VARCHAR}, ''),
              COALESCE(#{row.tempFrom,jdbcType=NUMERIC}, 0), COALESCE(#{row.tempTo,jdbcType=NUMERIC}, 0),
              COALESCE(#{row.tempTol,jdbcType=NUMERIC}, 0),
              COALESCE(#{row.durationFrom,jdbcType=NUMERIC}, 0),
@@ -597,9 +676,6 @@
              COALESCE(#{row.filterTool,jdbcType=VARCHAR}, ''),
              COALESCE(#{row.filterValue,jdbcType=NUMERIC}, 0),
              COALESCE(#{row.filterUnit,jdbcType=VARCHAR}, ''),
-             COALESCE(#{row.itemName,jdbcType=VARCHAR}, ''), COALESCE(#{row.box,jdbcType=VARCHAR}, ''),
-             COALESCE(#{row.qty,jdbcType=NUMERIC}, 0), COALESCE(#{row.area,jdbcType=NUMERIC}, 0),
-             COALESCE(#{row.workMinutes,jdbcType=NUMERIC}, 0),
              COALESCE(#{row.remark,jdbcType=VARCHAR}, ''),
              COALESCE(#{row.createdBy,jdbcType=BIGINT}, #{actorId,jdbcType=BIGINT}),
              COALESCE(#{row.createdAt,jdbcType=TIMESTAMP}, CURRENT_TIMESTAMP),
@@ -607,26 +683,71 @@
         </foreach>
         ON CONFLICT (process_detail_id) DO UPDATE SET
             sort_seq = EXCLUDED.sort_seq, process_map_id = EXCLUDED.process_map_id,
-            input_materials = EXCLUDED.input_materials, description = EXCLUDED.description,
-            important = EXCLUDED.important, place = EXCLUDED.place, equipment = EXCLUDED.equipment,
-            container = EXCLUDED.container, method = EXCLUDED.method, temp_from = EXCLUDED.temp_from,
+            description = EXCLUDED.description,
+            important = EXCLUDED.important, temp_from = EXCLUDED.temp_from,
             temp_to = EXCLUDED.temp_to, temp_tol = EXCLUDED.temp_tol,
             duration_from = EXCLUDED.duration_from, duration_to = EXCLUDED.duration_to,
             duration_tol = EXCLUDED.duration_tol, rpm_from = EXCLUDED.rpm_from,
             rpm_to = EXCLUDED.rpm_to, rpm_tol = EXCLUDED.rpm_tol,
             filter_tool = EXCLUDED.filter_tool, filter_value = EXCLUDED.filter_value,
-            filter_unit = EXCLUDED.filter_unit, item_name = EXCLUDED.item_name,
-            box = EXCLUDED.box, qty = EXCLUDED.qty, area = EXCLUDED.area,
-            work_minutes = EXCLUDED.work_minutes, remark = EXCLUDED.remark,
+            filter_unit = EXCLUDED.filter_unit, remark = EXCLUDED.remark,
             updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
         WHERE tb_co_work_standard_process_dt.tenant_id = EXCLUDED.tenant_id
           AND tb_co_work_standard_process_dt.work_standard_id = EXCLUDED.work_standard_id
+          AND (tb_co_work_standard_process_dt.sort_seq,
+               tb_co_work_standard_process_dt.process_map_id,
+               tb_co_work_standard_process_dt.description,
+               tb_co_work_standard_process_dt.important,
+               tb_co_work_standard_process_dt.temp_from,
+               tb_co_work_standard_process_dt.temp_to,
+               tb_co_work_standard_process_dt.temp_tol,
+               tb_co_work_standard_process_dt.duration_from,
+               tb_co_work_standard_process_dt.duration_to,
+               tb_co_work_standard_process_dt.duration_tol,
+               tb_co_work_standard_process_dt.rpm_from,
+               tb_co_work_standard_process_dt.rpm_to,
+               tb_co_work_standard_process_dt.rpm_tol,
+               tb_co_work_standard_process_dt.filter_tool,
+               tb_co_work_standard_process_dt.filter_value,
+               tb_co_work_standard_process_dt.filter_unit,
+               tb_co_work_standard_process_dt.remark)
+              IS DISTINCT FROM
+              (EXCLUDED.sort_seq,
+               EXCLUDED.process_map_id,
+               EXCLUDED.description,
+               EXCLUDED.important,
+               EXCLUDED.temp_from,
+               EXCLUDED.temp_to,
+               EXCLUDED.temp_tol,
+               EXCLUDED.duration_from,
+               EXCLUDED.duration_to,
+               EXCLUDED.duration_tol,
+               EXCLUDED.rpm_from,
+               EXCLUDED.rpm_to,
+               EXCLUDED.rpm_tol,
+               EXCLUDED.filter_tool,
+               EXCLUDED.filter_value,
+               EXCLUDED.filter_unit,
+               EXCLUDED.remark)
+    </insert>
+
+    <insert id="insertProcessInputs" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardProcessInputBatchVO">
+        INSERT INTO tb_co_work_standard_process_input_dt (
+            tenant_id, work_standard_id, process_detail_id, formula_detail_id, sort_seq,
+            created_by, created_at, updated_by, updated_at
+        ) VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (#{tenantId,jdbcType=BIGINT}, #{workStandardId,jdbcType=BIGINT},
+             #{row.processDetailId,jdbcType=BIGINT}, #{row.formulaDetailId,jdbcType=BIGINT},
+             #{row.sortSeq,jdbcType=INTEGER},
+             #{actorId,jdbcType=BIGINT}, CURRENT_TIMESTAMP, #{actorId,jdbcType=BIGINT}, CURRENT_TIMESTAMP)
+        </foreach>
     </insert>
 
     <insert id="insertFormulaRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         INSERT INTO tb_co_work_standard_formula_dt (
             formula_detail_id, tenant_id, work_standard_id, sort_seq, input_order, material_id, unit, content_percent,
-            consume_process, bom_type, material_dissolving, valid_from, valid_to,
+            bom_type, material_dissolving,
             created_by, created_at, updated_by, updated_at
         ) VALUES
         <foreach collection="rows" item="row" separator=",">
@@ -635,10 +756,8 @@
              #{tenantId,jdbcType=BIGINT}, #{workStandardId,jdbcType=BIGINT}, #{row.sortSeq},
              #{row.inputOrder,jdbcType=VARCHAR}, #{row.materialId,jdbcType=BIGINT}, #{row.unit,jdbcType=VARCHAR},
              #{row.contentPercent,jdbcType=NUMERIC},
-             COALESCE(#{row.consumeProcess,jdbcType=VARCHAR}, ''),
              COALESCE(#{row.bomType,jdbcType=VARCHAR}, ''),
              COALESCE(#{row.materialDissolving,jdbcType=BOOLEAN}, FALSE),
-             #{row.validFrom,jdbcType=DATE}, #{row.validTo,jdbcType=DATE},
              COALESCE(#{row.createdBy,jdbcType=BIGINT}, #{actorId,jdbcType=BIGINT}),
              COALESCE(#{row.createdAt,jdbcType=TIMESTAMP}, CURRENT_TIMESTAMP),
              #{actorId,jdbcType=BIGINT}, CURRENT_TIMESTAMP)
@@ -646,18 +765,24 @@
         ON CONFLICT (formula_detail_id) DO UPDATE SET
             sort_seq = EXCLUDED.sort_seq, input_order = EXCLUDED.input_order,
             material_id = EXCLUDED.material_id, unit = EXCLUDED.unit,
-            content_percent = EXCLUDED.content_percent, consume_process = EXCLUDED.consume_process,
+            content_percent = EXCLUDED.content_percent,
             bom_type = EXCLUDED.bom_type, material_dissolving = EXCLUDED.material_dissolving,
-            valid_from = EXCLUDED.valid_from, valid_to = EXCLUDED.valid_to,
             updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
         WHERE tb_co_work_standard_formula_dt.tenant_id = EXCLUDED.tenant_id
           AND tb_co_work_standard_formula_dt.work_standard_id = EXCLUDED.work_standard_id
+          AND (tb_co_work_standard_formula_dt.sort_seq, tb_co_work_standard_formula_dt.input_order,
+               tb_co_work_standard_formula_dt.material_id, tb_co_work_standard_formula_dt.unit,
+               tb_co_work_standard_formula_dt.content_percent,
+               tb_co_work_standard_formula_dt.bom_type, tb_co_work_standard_formula_dt.material_dissolving)
+              IS DISTINCT FROM
+              (EXCLUDED.sort_seq, EXCLUDED.input_order, EXCLUDED.material_id, EXCLUDED.unit,
+               EXCLUDED.content_percent, EXCLUDED.bom_type, EXCLUDED.material_dissolving)
     </insert>
 
     <insert id="insertSubMaterialRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         INSERT INTO tb_co_work_standard_sub_material_dt (
             sub_material_detail_id, tenant_id, work_standard_id, sort_seq, material_id, required_qty, consume_process,
-            bom_type, valid_from, valid_to, created_by, created_at, updated_by, updated_at
+            bom_type, created_by, created_at, updated_by, updated_at
         ) VALUES
         <foreach collection="rows" item="row" separator=",">
             (COALESCE(#{row.subMaterialDetailId,jdbcType=BIGINT},
@@ -666,7 +791,6 @@
              #{row.materialId,jdbcType=BIGINT}, #{row.requiredQty},
              COALESCE(#{row.consumeProcess,jdbcType=VARCHAR}, ''),
              COALESCE(#{row.bomType,jdbcType=VARCHAR}, ''),
-             #{row.validFrom,jdbcType=DATE}, #{row.validTo,jdbcType=DATE},
              COALESCE(#{row.createdBy,jdbcType=BIGINT}, #{actorId,jdbcType=BIGINT}),
              COALESCE(#{row.createdAt,jdbcType=TIMESTAMP}, CURRENT_TIMESTAMP),
              #{actorId,jdbcType=BIGINT}, CURRENT_TIMESTAMP)
@@ -674,32 +798,47 @@
         ON CONFLICT (sub_material_detail_id) DO UPDATE SET
             sort_seq = EXCLUDED.sort_seq, material_id = EXCLUDED.material_id,
             required_qty = EXCLUDED.required_qty, consume_process = EXCLUDED.consume_process,
-            bom_type = EXCLUDED.bom_type, valid_from = EXCLUDED.valid_from, valid_to = EXCLUDED.valid_to,
+            bom_type = EXCLUDED.bom_type,
             updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
         WHERE tb_co_work_standard_sub_material_dt.tenant_id = EXCLUDED.tenant_id
           AND tb_co_work_standard_sub_material_dt.work_standard_id = EXCLUDED.work_standard_id
+          AND (tb_co_work_standard_sub_material_dt.sort_seq, tb_co_work_standard_sub_material_dt.material_id,
+               tb_co_work_standard_sub_material_dt.required_qty, tb_co_work_standard_sub_material_dt.consume_process,
+               tb_co_work_standard_sub_material_dt.bom_type)
+              IS DISTINCT FROM
+              (EXCLUDED.sort_seq, EXCLUDED.material_id, EXCLUDED.required_qty, EXCLUDED.consume_process,
+               EXCLUDED.bom_type)
     </insert>
 
     <insert id="insertSetProductRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         INSERT INTO tb_co_work_standard_set_product_dt (
-            set_product_detail_id, tenant_id, work_standard_id, sort_seq, material_id, qty, remark,
+            set_product_detail_id, tenant_id, work_standard_id, sort_seq, material_id, qty, consume_process, bom_type, remark,
             created_by, created_at, updated_by, updated_at
         ) VALUES
         <foreach collection="rows" item="row" separator=",">
             (COALESCE(#{row.setProductDetailId,jdbcType=BIGINT},
                 nextval(pg_get_serial_sequence('tb_co_work_standard_set_product_dt', 'set_product_detail_id'))),
              #{tenantId,jdbcType=BIGINT}, #{workStandardId,jdbcType=BIGINT}, #{row.sortSeq},
-             #{row.materialId,jdbcType=BIGINT}, #{row.qty}, COALESCE(#{row.remark,jdbcType=VARCHAR}, ''),
+             #{row.materialId,jdbcType=BIGINT}, #{row.qty},
+             COALESCE(#{row.consumeProcess,jdbcType=VARCHAR}, ''),
+             COALESCE(#{row.bomType,jdbcType=VARCHAR}, ''),
+             COALESCE(#{row.remark,jdbcType=VARCHAR}, ''),
              COALESCE(#{row.createdBy,jdbcType=BIGINT}, #{actorId,jdbcType=BIGINT}),
              COALESCE(#{row.createdAt,jdbcType=TIMESTAMP}, CURRENT_TIMESTAMP),
              #{actorId,jdbcType=BIGINT}, CURRENT_TIMESTAMP)
         </foreach>
         ON CONFLICT (set_product_detail_id) DO UPDATE SET
             sort_seq = EXCLUDED.sort_seq, material_id = EXCLUDED.material_id,
-            qty = EXCLUDED.qty, remark = EXCLUDED.remark,
+            qty = EXCLUDED.qty, consume_process = EXCLUDED.consume_process,
+            bom_type = EXCLUDED.bom_type, remark = EXCLUDED.remark,
             updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
         WHERE tb_co_work_standard_set_product_dt.tenant_id = EXCLUDED.tenant_id
           AND tb_co_work_standard_set_product_dt.work_standard_id = EXCLUDED.work_standard_id
+          AND (tb_co_work_standard_set_product_dt.sort_seq, tb_co_work_standard_set_product_dt.material_id,
+               tb_co_work_standard_set_product_dt.qty, tb_co_work_standard_set_product_dt.consume_process,
+               tb_co_work_standard_set_product_dt.bom_type, tb_co_work_standard_set_product_dt.remark)
+              IS DISTINCT FROM (EXCLUDED.sort_seq, EXCLUDED.material_id, EXCLUDED.qty,
+                                EXCLUDED.consume_process, EXCLUDED.bom_type, EXCLUDED.remark)
     </insert>
 
 </mapper>

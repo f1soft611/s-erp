@@ -7,6 +7,7 @@ import {
   TextField,
 } from '@mui/material';
 import { CommonDialog } from '../../../shared/components/CommonDialog';
+import { openMenuInNewWindow } from '../utils/openInNewWindow';
 import type {
   FavoriteFolder,
   FavoriteMenu,
@@ -130,6 +131,16 @@ export function MenuFavoriteContextMenu({
               즐겨찾기 해제
             </MenuItem>
           </>
+        )}
+        {target?.kind === 'available-menu' && (
+          <MenuItem
+            onClick={() => {
+              openMenuInNewWindow(target.path);
+              onClose();
+            }}
+          >
+            새 창으로 열기
+          </MenuItem>
         )}
         {target?.kind === 'available-menu' && !target.favorite && (
           <>

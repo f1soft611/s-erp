@@ -33,6 +33,24 @@ vi.mock('../src/pages/sales/shipment/delivery/create/services/salesDelivery.serv
 vi.mock('../src/pages/sales/shipment/statement/services/salesStatement.service', () => ({
   getStatement: vi.fn().mockResolvedValue({ statementNo: 'ST-42', customerName: '거래처' }),
 }));
+vi.mock('../src/pages/materials/request/create/services/purchaseRequest.service', () => ({
+  getPurchaseRequest: vi.fn().mockResolvedValue({ requestNo: 'PR-42', requesterName: '요청자', remark: '' }),
+}));
+vi.mock('../src/pages/materials/order/create/services/purchaseOrder.service', () => ({
+  getPurchaseOrder: vi.fn().mockResolvedValue({ orderNo: 'PO-42', supplierName: '구매처', remark: '' }),
+}));
+vi.mock('../src/pages/materials/arrival/create/services/purchaseArrival.service', () => ({
+  getPurchaseArrival: vi.fn().mockResolvedValue({ arrivalNo: 'MP-42', supplierName: '구매처', remark: '' }),
+}));
+vi.mock('../src/pages/materials/receipt/create/services/purchaseReceipt.service', () => ({
+  getPurchaseReceipt: vi.fn().mockResolvedValue({ receiptNo: 'MI-42', supplierName: '구매처', remark: '' }),
+}));
+vi.mock('../src/pages/materials/outbound/request/services/purchaseOutboundRequest.service', () => ({
+  getPurchaseOutboundRequest: vi.fn().mockResolvedValue({ requestNo: 'MR-42', requesterName: '요청자', remark: '' }),
+}));
+vi.mock('../src/pages/quality/inspect/create/services/qualityInspection.service', () => ({
+  getQualityInspection: vi.fn().mockResolvedValue({ inspectionNo: 'QI-42', inspectorName: '검사자', remark: '' }),
+}));
 
 describe('short-link preview data', () => {
   beforeEach(() => {
@@ -65,6 +83,12 @@ describe('short-link preview data', () => {
     ['SALES_DELIVERY_PLAN', 'DP-42', '출하계획 문서'],
     ['SALES_DELIVERY', 'DL-42', '출하 문서'],
     ['SALES_STATEMENT', 'ST-42', '거래명세서 문서'],
+    ['PURCHASE_REQUEST', 'PR-42', '구매요청 문서'],
+    ['PURCHASE_ORDER', 'PO-42', '발주 문서'],
+    ['PURCHASE_ARRIVAL', 'MP-42', '가입고 문서'],
+    ['PURCHASE_RECEIPT', 'MI-42', '입고 문서'],
+    ['PURCHASE_OUTBOUND_REQUEST', 'MR-42', '출고의뢰 문서'],
+    ['QUALITY_INSPECTION', 'QI-42', '수입검사 문서'],
   ] as const)('loads actual %s metadata after authorized resolution', async (contentType, title, label) => {
     vi.mocked(getShortLinkScope).mockResolvedValue({ scope: 'INTERNAL' });
     vi.mocked(resolveShortLink).mockResolvedValue({ contentType, contentId: 42, destination: '/test' });

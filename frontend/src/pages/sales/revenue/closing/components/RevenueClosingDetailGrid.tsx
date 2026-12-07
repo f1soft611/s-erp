@@ -1,4 +1,4 @@
-import { Box, Chip, Link } from '@mui/material';
+import { Box, Link } from '@mui/material';
 import { useMemo, type RefObject } from 'react';
 import {
   F1Grid,
@@ -9,6 +9,7 @@ import {
 } from '../../../../../shared/components/f1-grid';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 import type { MenuPermission } from '../../../../dashboard/types/dashboard';
+import { SalesStatusBadge } from '../../../shared/SalesStatusBadge';
 import type { RevenueClosingDetailRow } from '../types/revenueClosing.types';
 
 type Props = {
@@ -49,15 +50,8 @@ export function createRevenueClosingColumns(
     { field: 'customerName', headerName: '거래처명', width: 180, align: 'left', highlightSearch: true },
     { field: 'materialCode', headerName: '품목코드', width: 130, align: 'center', highlightSearch: true },
     { field: 'materialName', headerName: '품목명', width: 180, align: 'left', highlightSearch: true },
-    { field: 'closingStatus', headerName: '마감상태', width: 110, align: 'center',
-      renderCell: ({ row }) => (
-        <Chip
-          size="small"
-          variant="outlined"
-          color={row.closingStatus === 'CLOSED' ? 'success' : 'warning'}
-          label={row.closingStatus === 'CLOSED' ? '마감' : '미마감'}
-        />
-      ) },
+    { field: 'detailStatus', headerName: '진행상태', width: 110, align: 'center',
+      renderCell: ({ row }) => <SalesStatusBadge status={row.detailStatus} /> },
     // 수량은 품목마다 단위가 달라 합계를 내면 의미가 없으므로 요약 대상에서 제외한다.
     { field: 'quantity', headerName: '수량', ...decimalColumnOptions(contract, 'deliveryQty'), exactDecimal: true, width: 120, align: 'right' },
     { field: 'salesAmount', headerName: '매출금액', ...decimalColumnOptions(contract, 'supplyAmt'), exactDecimal: true, width: 140, align: 'right', summaryType: 'sum' },
@@ -93,7 +87,6 @@ export function RevenueClosingDetailGrid({
         loading={loading}
         selectionMode="row"
         multiSelect
-        isRowSelectable={(row) => row.closingStatus === 'OPEN'}
         onSelectionChange={onSelectionChange}
         features={[{ ftype: 'summary', dock: 'bottom' }]}
         height="100%"

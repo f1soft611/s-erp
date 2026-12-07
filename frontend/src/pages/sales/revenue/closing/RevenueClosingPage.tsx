@@ -2,6 +2,7 @@ import { useNotification } from '../../../../shared/context/notification';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ClearIcon from '@mui/icons-material/Clear';
 import TaskAltIcon from '@mui/icons-material/TaskAlt';
+import UndoIcon from '@mui/icons-material/Undo';
 import SearchIcon from '@mui/icons-material/Search';
 import { Alert, Box, IconButton, TextField } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
@@ -25,7 +26,7 @@ import { RevenueClosingSourcePanels, type RevenueClosingSourceTarget } from './c
 import { CustomerClosingSummary } from './components/CustomerClosingSummary';
 import { RevenueClosingDetailGrid } from './components/RevenueClosingDetailGrid';
 import { filterRevenueClosingDetails } from './data/revenueClosingFilters';
-import { closeRevenueClosings, searchRevenueClosingCustomers, searchRevenueClosings } from './services/revenueClosing.service';
+import { cancelRevenueClosings, closeRevenueClosings, searchRevenueClosingCustomers, searchRevenueClosings } from './services/revenueClosing.service';
 import type {
   RevenueClosingCustomerSummaryRow,
   RevenueClosingDetailRow,
@@ -139,6 +140,12 @@ export function RevenueClosingPage(props: Props) {
     const selectedIds = new Set(selectedRowIds);
     return details
       .filter((row) => selectedIds.has(row.rowId) && row.closingStatus === 'OPEN')
+      .map((row) => row.rowId);
+  }, [details, selectedRowIds]);
+  const selectedClosedIds = useMemo(() => {
+    const selectedIds = new Set(selectedRowIds);
+    return details
+      .filter((row) => selectedIds.has(row.rowId) && row.closingStatus === 'CLOSED')
       .map((row) => row.rowId);
   }, [details, selectedRowIds]);
   const canCreate = Boolean(selectedMenuPermissions?.create);
@@ -281,6 +288,40 @@ export function RevenueClosingPage(props: Props) {
     }
   };
 
+  const cancelSelectedClosings = async () => {
+    const detailIds = selectedClosedIds;
+    if (!canCreate || closing || closeInFlightRef.current || detailIds.length === 0) return;
+    if (new Set(detailIds).size > MAX_STATEMENT_DETAIL_COUNT) {
+      setError('마감 취소는 출하 상세를 최대 100건까지 처리할 수 있습니다.');
+      return;
+    }
+    closeInFlightRef.current = true;
+    const accepted = await confirm({
+      title: '매출마감 취소',
+      description: `${detailIds.length.toLocaleString('ko-KR')}개 상세의 매출마감을 취소합니다. 거래명세서는 그대로 유지되며, 상태는 명세서발행으로 돌아갑니다.`,
+      confirmLabel: '마감 취소',
+    });
+    if (!accepted) {
+      closeInFlightRef.current = false;
+      return;
+    }
+
+    setClosing(true);
+    setError('');
+    try {
+      const result = await cancelRevenueClosings(detailIds);
+      clearGridSelection();
+      showSuccess(`${result.canceledCount.toLocaleString('ko-KR')}개 상세의 매출마감이 취소되었습니다.`);
+      setLoading(true);
+      setAppliedSearch((current) => ({ ...current }));
+    } catch (cancelError) {
+      setError(cancelError instanceof Error ? cancelError.message : '매출마감 취소에 실패했습니다.');
+    } finally {
+      closeInFlightRef.current = false;
+      setClosing(false);
+    }
+  };
+
   if (!canRead) {
     return <Alert severity="warning">매출마감관리 조회 권한이 없습니다.</Alert>;
   }
@@ -310,6 +351,12 @@ export function RevenueClosingPage(props: Props) {
               visible: canCreate,
               disabled: closing || loading || selectedDetailIds.length === 0,
               onClick: () => void closeSelectedDetails(),
+            }, {
+              label: `마감 취소 (${selectedClosedIds.length.toLocaleString('ko-KR')}건)`,
+              icon: UndoIcon,
+              visible: canCreate,
+              disabled: closing || loading || selectedClosedIds.length === 0,
+              onClick: () => void cancelSelectedClosings(),
             }],
           },
           {

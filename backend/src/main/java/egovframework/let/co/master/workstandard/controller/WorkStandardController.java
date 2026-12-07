@@ -81,6 +81,14 @@ public class WorkStandardController {
         return result("resultList", workStandardService.listProcessOptions(user.getTenantId()));
     }
 
+    @GetMapping("/semi-formula")
+    public ResultVO getSemiFormula(
+            @RequestParam Long materialId,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        requirePermission(user, MenuPermissionGuard.Action.READ);
+        return result("resultList", workStandardService.getLatestFormula(user.getTenantId(), materialId));
+    }
+
     @GetMapping("/{workStandardId}")
     public ResultVO getWorkStandard(
             @PathVariable Long workStandardId,
@@ -107,6 +115,17 @@ public class WorkStandardController {
         requirePermission(user, MenuPermissionGuard.Action.UPDATE);
         return result("item", workStandardService.updateWorkStandard(
                 user.getTenantId(), actor(user), workStandardId, request));
+    }
+
+    @PostMapping("/{workStandardId}/revisions")
+    public ResponseEntity<ResultVO> reviseWorkStandard(
+            @PathVariable Long workStandardId,
+            @RequestBody WorkStandardRequestVO request,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        requirePermission(user, MenuPermissionGuard.Action.UPDATE);
+        WorkStandardAggregateVO revised = workStandardService.reviseWorkStandard(
+                user.getTenantId(), actor(user), workStandardId, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(result("item", revised));
     }
 
     @DeleteMapping("/{workStandardId}")

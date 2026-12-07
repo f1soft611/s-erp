@@ -444,14 +444,14 @@ export function PurchaseArrivalCreatePage({
         return;
       }
       const saved = await createPurchaseArrival(payload);
-      resetToNew();
+      applyLoaded(saved);
       const autoReceipt = saved.autoReceiptNo
         ? ` 무검사 품목 ${saved.autoReceiptCount ?? 0}건은 입고 ${saved.autoReceiptNo}에 자동 등록되었습니다.`
         : '';
       showSuccess(`가입고를 등록했습니다. 가입고번호: ${saved.arrivalNo}${autoReceipt}`);
       onSaved?.(saved);
     });
-  }, [applyLoaded, arrivalDt, clearMessages, confirm, currentRows, editable, loaded, onSaved, remark, resetToNew, runBusy, showSuccess, setValidationMessages, supplier, taxType, vatIncluded, wmsEnabled]);
+  }, [applyLoaded, arrivalDt, clearMessages, confirm, currentRows, editable, loaded, onSaved, remark, runBusy, showSuccess, setValidationMessages, supplier, taxType, vatIncluded, wmsEnabled]);
 
   /** 가입고 전체를 취소한다. 취소하면 발주 잔량이 복원되어 다시 가입고할 수 있다. */
   const handleCancelArrival = useCallback(async () => {

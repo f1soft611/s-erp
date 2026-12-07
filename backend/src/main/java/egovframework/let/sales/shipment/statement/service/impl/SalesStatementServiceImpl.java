@@ -23,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import egovframework.com.cmm.DecimalColumnContract;
 import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.com.cmm.DecimalPolicy;
+import egovframework.let.sales.order.status.service.SalesLineStatusService;
 import egovframework.let.sales.shipment.statement.domain.repository.SalesStatementDAO;
 import egovframework.let.system.history.change.service.ChangeDoc;
 import egovframework.let.system.history.change.service.SystemChangeHistoryService;
@@ -34,13 +35,16 @@ public class SalesStatementServiceImpl {
     private final IdSequenceService sequence;
     private final SystemPolicyService systemPolicyService;
     private final SystemChangeHistoryService history;
+    private final SalesLineStatusService lineStatus;
 
     public SalesStatementServiceImpl(SalesStatementDAO dao, IdSequenceService sequence,
-            SystemPolicyService systemPolicyService, SystemChangeHistoryService history) {
+            SystemPolicyService systemPolicyService, SystemChangeHistoryService history,
+            SalesLineStatusService lineStatus) {
         this.dao = dao;
         this.sequence = sequence;
         this.systemPolicyService = systemPolicyService;
         this.history = history;
+        this.lineStatus = lineStatus;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -188,8 +192,14 @@ public class SalesStatementServiceImpl {
         Map<String, Object> before = get(tenantId, userId, id);
         Map<String, Object> params = params(tenantId, userId);
         params.put("salesStatementId", id);
+        dao.lockDeliveryDetailsByStatement(params);
+        if (dao.countClosedDetailsByStatement(params) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "매출마감된 출하가 포함된 명세서는 삭제할 수 없습니다. 마감을 먼저 취소해 주세요.");
+        }
+        List<Long> affectedOrderIds = dao.selectOrderIdsByStatement(params);
         if (dao.deleteHeader(params) != 1) throw notFound("거래명세서를 찾을 수 없습니다.");
         dao.clearSourceDetailLinks(params);
+        lineStatus.recalculate(tenantId, userId, affectedOrderIds);
         history.recordDelete(ChangeDoc.SALES_STATEMENT, tenantId, userId, id,
                 String.valueOf(before.get("statementNo")), historySnapshot(before));
     }
@@ -226,7 +236,11 @@ public class SalesStatementServiceImpl {
 
         Map<Long, List<Map<String, Object>>> groups =
                 new LinkedHashMap<Long, List<Map<String, Object>>>();
+        Set<Long> affectedOrderIds = new TreeSet<Long>();
         for (Map<String, Object> target : targets) {
+            if (target.get("salesOrderId") instanceof Number) {
+                affectedOrderIds.add(Long.valueOf(((Number) target.get("salesOrderId")).longValue()));
+            }
             if (target.get("revenueClosedAt") != null) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "마감된 출하 상세는 발행할 수 없습니다.");
             }
@@ -284,6 +298,7 @@ public class SalesStatementServiceImpl {
                     String.valueOf(params.get("statementNo")),
                     () -> historySnapshot(get(tenantId, userId, id)));
         }
+        lineStatus.recalculate(tenantId, userId, affectedOrderIds);
         return created;
     }
 

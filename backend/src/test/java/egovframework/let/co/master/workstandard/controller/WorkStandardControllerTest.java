@@ -128,6 +128,40 @@ class WorkStandardControllerTest {
     }
 
     @Test
+    void semiFormulaUsesReadPermissionTenantAndMaterialIdAndReturnsRows() throws Exception {
+        egovframework.let.co.master.workstandard.domain.model.WorkStandardFormulaVO row =
+                new egovframework.let.co.master.workstandard.domain.model.WorkStandardFormulaVO();
+        row.setFormulaDetailId(501L);
+        row.setInputOrder("가");
+        row.setMaterialId(8L);
+        row.setMaterialName("원료");
+        row.setContentPercent(new java.math.BigDecimal("12.5"));
+        row.setBomType("SEMI");
+        when(service.getLatestFormula(7L, 21L)).thenReturn(Collections.singletonList(row));
+
+        mvc.perform(auth(get(API + "/semi-formula").param("materialId", "21")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.resultList[0].formulaDetailId").value(501))
+                .andExpect(jsonPath("$.result.resultList[0].materialName").value("원료"))
+                .andExpect(jsonPath("$.result.resultList[0].contentPercent").value(12.5))
+                .andExpect(jsonPath("$.result.resultList[0].bomType").value("SEMI"));
+
+        verify(permissionGuard).require(user, MENU_PATH, MenuPermissionGuard.Action.READ);
+        verify(service).getLatestFormula(7L, 21L);
+    }
+
+    @Test
+    void semiFormulaRejectsMissingOrInvalidMaterialIdWithBadRequest() throws Exception {
+        when(service.getLatestFormula(7L, 0L)).thenThrow(new IllegalArgumentException("품목은 필수입니다."));
+
+        mvc.perform(auth(get(API + "/semi-formula"))).andExpect(status().isBadRequest());
+        mvc.perform(auth(get(API + "/semi-formula").param("materialId", "abc")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(auth(get(API + "/semi-formula").param("materialId", "0")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void createUsesPrincipalIdentityAndReturnsCreatedAggregate() throws Exception {
         WorkStandardAggregateVO aggregate = aggregate(21L);
         when(service.createWorkStandard(eq(7L), eq(9L), any(WorkStandardRequestVO.class)))
@@ -140,6 +174,7 @@ class WorkStandardControllerTest {
         verify(permissionGuard).require(user, MENU_PATH, MenuPermissionGuard.Action.CREATE);
         verify(service).createWorkStandard(eq(7L), eq(9L), org.mockito.ArgumentMatchers.argThat(request ->
                 Long.valueOf(3L).equals(request.getMaterialId())
+                        && "MGMT-21".equals(request.getManagementNo())
                         && request.getProcessRows().isEmpty()
                         && request.getFormulaRows().isEmpty()
                         && request.getSubMaterialRows().isEmpty()
@@ -170,6 +205,62 @@ class WorkStandardControllerTest {
     }
 
     @Test
+    void reviseUsesPathIdUpdatePermissionAndReturnsCreatedRevision() throws Exception {
+        when(service.reviseWorkStandard(eq(7L), eq(9L), eq(21L), any(WorkStandardRequestVO.class)))
+                .thenReturn(aggregate(22L));
+
+        mvc.perform(auth(post(API + "/21/revisions")).contentType(MediaType.APPLICATION_JSON)
+                .content(revisionPayload()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.result.item.header.workStandardId").value(22));
+
+        verify(permissionGuard).require(user, MENU_PATH, MenuPermissionGuard.Action.UPDATE);
+        verify(service).reviseWorkStandard(eq(7L), eq(9L), eq(21L), org.mockito.ArgumentMatchers.argThat(request ->
+                "FORMULA_CHANGE".equals(request.getChangeType())
+                        && "배합비 조정".equals(request.getChangeReason())
+                        && "MGMT-22".equals(request.getManagementNo())
+                        && request.getExpectedUpdatedAt() != null));
+    }
+
+    @Test
+    void reviseMapsConflictAndInputErrorsToStatusCodes() throws Exception {
+        when(service.reviseWorkStandard(eq(7L), eq(9L), eq(21L), any(WorkStandardRequestVO.class)))
+                .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "stale"))
+                .thenThrow(new IllegalArgumentException("버전 갱신에는 신규등록 변경구분을 사용할 수 없습니다."))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "missing"));
+
+        mvc.perform(auth(post(API + "/21/revisions")).contentType(MediaType.APPLICATION_JSON)
+                .content(revisionPayload()))
+                .andExpect(status().isConflict());
+        mvc.perform(auth(post(API + "/21/revisions")).contentType(MediaType.APPLICATION_JSON)
+                .content(revisionPayload()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.result.message").value("버전 갱신에는 신규등록 변경구분을 사용할 수 없습니다."));
+        mvc.perform(auth(post(API + "/21/revisions")).contentType(MediaType.APPLICATION_JSON)
+                .content(revisionPayload()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void reviseForbiddenStopsBeforeServiceInvocation() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN))
+                .when(permissionGuard).require(eq(user), eq(MENU_PATH), eq(MenuPermissionGuard.Action.UPDATE));
+
+        mvc.perform(auth(post(API + "/21/revisions")).contentType(MediaType.APPLICATION_JSON)
+                .content(revisionPayload()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(service);
+    }
+
+    private String revisionPayload() {
+        return "{\"materialId\":3,\"changeType\":\"FORMULA_CHANGE\",\"managementNo\":\"MGMT-22\","
+                + "\"changeReason\":\"배합비 조정\",\"expectedUpdatedAt\":\"2026-12-04T10:15:00\","
+                + "\"applyStartDt\":\"2027-01-01\",\"processRows\":[],\"formulaRows\":[],"
+                + "\"subMaterialRows\":[],\"setProductRows\":[]}";
+    }
+
+    @Test
     void forbiddenPermissionStopsBeforeServiceInvocation() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN))
                 .when(permissionGuard).require(eq(user), eq(MENU_PATH), eq(MenuPermissionGuard.Action.CREATE));
@@ -194,7 +285,7 @@ class WorkStandardControllerTest {
     }
 
     private String validPayload() {
-        return "{\"materialId\":3,\"changeType\":\"NEW\",\"managementNo\":\"WS-21\","
+        return "{\"materialId\":3,\"changeType\":\"NEW\",\"managementNo\":\"MGMT-21\","
                 + "\"applyStartDt\":\"2026-12-01\",\"processRows\":[],\"formulaRows\":[],"
                 + "\"subMaterialRows\":[],\"setProductRows\":[]}";
     }

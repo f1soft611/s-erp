@@ -35,6 +35,7 @@ type Props = {
   /** 출력은 취소되지 않은 발주에서만 보인다. */
   canPrint: boolean;
   onPrint: () => void;
+  onShare: () => void;
 };
 
 const TAX_LABELS: Record<string, string> = { TAXABLE: '과세', ZERO_RATED: '영세', EXEMPT: '면세' };
@@ -56,7 +57,7 @@ function InfoItem({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function ActionsMenu({ canEdit, onView, onEdit, onReceiptClose, canPrint, onPrint, onHistory }: {
+function ActionsMenu({ canEdit, onView, onEdit, onReceiptClose, canPrint, onPrint, onHistory, onShare }: {
   canEdit: boolean;
   onView: () => void;
   onEdit: () => void;
@@ -64,6 +65,7 @@ function ActionsMenu({ canEdit, onView, onEdit, onReceiptClose, canPrint, onPrin
   canPrint: boolean;
   onPrint: () => void;
   onHistory: () => void;
+  onShare: () => void;
 }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   return (
@@ -77,13 +79,14 @@ function ActionsMenu({ canEdit, onView, onEdit, onReceiptClose, canPrint, onPrin
         {canEdit ? <MenuItem onClick={() => { setAnchor(null); onReceiptClose(); }}>입고대기마감</MenuItem> : null}
         {canPrint ? <MenuItem onClick={() => { setAnchor(null); onPrint(); }}>출력</MenuItem> : null}
         <MenuItem onClick={() => { setAnchor(null); onHistory(); }}>이력보기</MenuItem>
+        <MenuItem onClick={() => { setAnchor(null); onShare(); }}>링크 복사</MenuItem>
       </Menu>
     </>
   );
 }
 
 export function PurchaseOrderStatusDetailPanel({
-  item, loading, error, canEdit, onClose, onView, onEdit, onReceiptClose, canPrint, onPrint,
+  item, loading, error, canEdit, onClose, onView, onEdit, onReceiptClose, canPrint, onPrint, onShare,
 }: Props) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const status = item?.useAt === 'N' ? 'CANCELED' : 'ACTIVE';
@@ -119,6 +122,7 @@ export function PurchaseOrderStatusDetailPanel({
                   canPrint={canPrint}
                   onPrint={onPrint}
                   onHistory={() => setHistoryOpen(true)}
+                  onShare={onShare}
                 />
               </Stack>
             </Stack>

@@ -14,5 +14,7 @@ public class WorkStandardSetProductVO extends WorkStandardDetailVO {
     private String materialName;
     private String unit;
     private BigDecimal qty;
+    private String consumeProcess;
+    private String bomType;
     private String remark;
 }

@@ -10,6 +10,8 @@ import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import { SearchResultMessage } from '../../../../shared/components/SearchResultMessage';
+import { useOpenDetailFromQuery } from '../../../../shared/hooks/useOpenDetailFromQuery';
+import { useCopyPurchaseDocumentLink } from '../../../../shared/hooks/useCopyPurchaseDocumentLink';
 import type { MenuPermission, MenuTreeNode, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
 import { PurchaseOrderPrint } from '../print/PurchaseOrderPrint';
 import { getPurchaseOrderPrint, markPurchaseOrderPrinted } from '../print/services/purchaseOrderPrint.service';
@@ -67,6 +69,8 @@ export function PurchaseOrderStatusPage({
     },
     [openDetail],
   );
+  const copyPurchaseLink = useCopyPurchaseDocumentLink();
+  useOpenDetailFromQuery('purchaseOrderId', openDetail);
   const handleSaved = useCallback(() => {
     refreshDetail();
     refreshQuietly();
@@ -259,6 +263,7 @@ export function PurchaseOrderStatusPage({
           onReceiptClose={() => detail.openEditor('close')}
           canPrint={detail.item?.useAt !== 'N'}
           onPrint={() => void handleOpenPrint()}
+          onShare={() => { if (detail.item) void copyPurchaseLink('purchase-order', detail.item.purchaseOrderId); }}
         />
       ) : null}
       <PurchaseOrderEditorDialog

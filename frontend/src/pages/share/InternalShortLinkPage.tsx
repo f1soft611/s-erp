@@ -14,6 +14,13 @@ const DESTINATIONS: Record<ShortLinkContentType, string> = {
   SALES_DELIVERY_PLAN: '/sales/delivery-plan/delivery-plan-status?deliveryPlanId=',
   SALES_DELIVERY: '/sales/delivery/delivery-status?deliveryId=',
   SALES_STATEMENT: '/sales/delivery/statement-status?statementId=',
+  PURCHASE_REQUEST: '/materials/request/request-status?purchaseRequestId=',
+  PURCHASE_ORDER: '/materials/order/order-status?purchaseOrderId=',
+  PURCHASE_ARRIVAL: '/materials/arrival/arrival-status?purchaseArrivalId=',
+  PURCHASE_RECEIPT: '/materials/receipt/receipt-status?purchaseReceiptId=',
+  PURCHASE_OUTBOUND_REQUEST: '/materials/outbound/outbound-request-status?purchaseOutboundRequestId=',
+  QUALITY_INSPECTION: '/quality/inspect/inspect-status?qualityInspectionId=',
+  WORK_STANDARD: '/co/work-standard/work-standard-status?workStandardId=',
 };
 
 export default function InternalShortLinkPage() {

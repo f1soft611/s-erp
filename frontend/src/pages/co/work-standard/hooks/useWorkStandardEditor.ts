@@ -7,21 +7,23 @@ import {
   fetchCommonCodeGroups,
   fetchCommonCodeItems,
 } from '../../master/common-code/services/commonCodeManagement.service';
-import { createEmptyWorkStandardHeader, OPEN_END_DATE } from '../data/workStandard.data';
+import type { WorkStandardReviseValues } from '../components/WorkStandardReviseDialog';
+import { BOM_TYPE_GROUP_CODE, createEmptyWorkStandardHeader, NEW_CHANGE_TYPE_CODE } from '../data/workStandard.data';
 import {
   deleteWorkStandard,
   findLatestWorkStandardByMaterial,
   getWorkStandard,
   getWorkStandardGroupSource,
   getWorkStandardMaterialInfo,
+  reviseWorkStandard,
   saveWorkStandard,
 } from '../services/workStandard.service';
 import {
   classifyItem,
   hasNewerGroupRevision,
   mergeProcessRows,
-  nextRevision,
   pickSelfProcessRows,
+  validateRevision,
   validateWorkStandard,
 } from '../services/workStandardRules';
 import type {
@@ -39,11 +41,11 @@ import type {
 type Options = {
   mode: WorkStandardEditorMode;
   workStandardId?: number | null;
-  /** 개정 시작: 지정한 품목을 선택한 상태로 연다(create 모드). */
-  initialMaterialId?: number | null;
   /** 복사 시작: 지정한 작업표준서 내용을 가져와 새로 등록한다(create 모드). */
   copyFromId?: number | null;
   onSaved?: (item: WorkStandardItem) => void;
+  /** 버전 갱신으로 새 Revision이 만들어진 뒤 호출한다. */
+  onRevised?: (item: WorkStandardItem) => void;
   onDeleted?: () => void;
 };
 
@@ -74,13 +76,12 @@ function toHeader(item: WorkStandardItem): WorkStandardHeader {
   return header;
 }
 
-/** 복사 시 그대로 가져오는 기본정보. 품목·Revision·관리번호·제정/개정일자는 새로 정한다. */
+/**
+ * 복사 시 그대로 가져오는 기본정보. 품목·Revision·작업표준서 번호·관리번호·제정/개정일자는 새로 정하고,
+ * 변경구분은 신규 등록이므로 기본값(신규등록)을 쓴다.
+ */
 function copyableHeader(source: WorkStandardHeader): Partial<WorkStandardHeader> {
   return {
-    productCategory: source.productCategory,
-    materialTypeCode: source.materialTypeCode,
-    changeType: source.changeType,
-    changeTypeCode: source.changeTypeCode,
     applyStartDt: source.applyStartDt,
     applyEndDt: source.applyEndDt,
     productionManager: source.productionManager,
@@ -95,9 +96,9 @@ function copyableHeader(source: WorkStandardHeader): Partial<WorkStandardHeader>
 export function useWorkStandardEditor({
   mode,
   workStandardId = null,
-  initialMaterialId = null,
   copyFromId = null,
   onSaved,
+  onRevised,
   onDeleted,
 }: Options) {
   const { showSuccess } = useNotification();
@@ -109,16 +110,20 @@ export function useWorkStandardEditor({
   const [groupSource, setGroupSource] = useState<WorkStandardGroupSource | null>(null);
   const [baseRows, setBaseRows] = useState<RowGroup>(EMPTY_ROWS);
   const [formulaRows, setFormulaRows] = useState<WorkStandardFormulaRow[]>([]);
+  /** 부재료 소모공정 선택지의 출처. 공정절차 탭에 현재 입력된 공정 행. */
+  const [processRows, setProcessRows] = useState<WorkStandardProcessRow[]>([]);
   const [counts, setCounts] = useState({ process: 0, formula: 0, sub: 0, set: 0 });
   const [loadKey, setLoadKey] = useState('new-0');
   const [loaded, setLoaded] = useState<WorkStandardItem | null>(null);
-  const [previous, setPrevious] = useState<{ revision: number; applyStartDt: string } | null>(null);
   const [loading, setLoading] = useState(mode !== 'create');
   const [loadError, setLoadError] = useState('');
   const [lookupError, setLookupError] = useState('');
   const [commonCodeLoading, setCommonCodeLoading] = useState(true);
-  const [materialTypeOptions, setMaterialTypeOptions] = useState<F1GridOption[]>([]);
   const [changeTypeOptions, setChangeTypeOptions] = useState<F1GridOption[]>([]);
+  const [bomTypeOptions, setBomTypeOptions] = useState<F1GridOption[]>([]);
+  const [reviseOpen, setReviseOpen] = useState(false);
+  const [revisePending, setRevisePending] = useState(false);
+  const [reviseError, setReviseError] = useState('');
   const [error, setError] = useState('');
   const [validationMessages, setValidationMessages] = useState<string[]>([]);
   const [validationAttempt, setValidationAttempt] = useState(0);
@@ -143,18 +148,19 @@ export function useWorkStandardEditor({
     void (async () => {
       try {
         const groups = await fetchCommonCodeGroups();
-        const materialTypeGroup = groups.find((group) => group.groupCode === 'MATERIAL_TYPE');
         const changeTypeGroup = groups.find((group) => group.groupCode === 'WORK_STANDARD_CHANGE_TYPE');
-        if (!materialTypeGroup || !changeTypeGroup) {
-          throw new Error('품목유형 또는 변경구분 공통코드를 찾을 수 없습니다.');
+        if (!changeTypeGroup) {
+          throw new Error('변경구분 공통코드를 찾을 수 없습니다.');
         }
-        const [materialTypes, changeTypes] = await Promise.all([
-          fetchCommonCodeItems(materialTypeGroup.id),
-          fetchCommonCodeItems(changeTypeGroup.id),
-        ]);
+        const bomTypeGroup = groups.find((group) => group.groupCode === BOM_TYPE_GROUP_CODE);
+        if (!bomTypeGroup) {
+          throw new Error('BOM 구분 공통코드를 찾을 수 없습니다.');
+        }
+        const changeTypes = await fetchCommonCodeItems(changeTypeGroup.id);
+        const bomTypes = await fetchCommonCodeItems(bomTypeGroup.id);
         if (!active) return;
-        setMaterialTypeOptions(
-          materialTypes
+        setBomTypeOptions(
+          bomTypes
             .filter((item) => item.useAt === 'Y')
             .map((item) => ({ value: item.itemCode, label: item.itemNm })),
         );
@@ -184,6 +190,7 @@ export function useWorkStandardEditor({
       setItemKind(kind);
       setBaseRows(rows);
       setFormulaRows(rows.formula);
+      setProcessRows(rows.process);
       setCounts({ process: rows.process.length, formula: rows.formula.length, sub: rows.sub.length, set: rows.set.length });
       setTabsDirty({ process: false, formula: false, sub: false, set: false });
       setLoadKey(key);
@@ -202,7 +209,6 @@ export function useWorkStandardEditor({
     setEditingId(null);
     setLoaded(null);
     setGroupSource(null);
-    setPrevious(null);
     setNotice('');
     setError('');
     setValidationMessages([]);
@@ -289,15 +295,14 @@ export function useWorkStandardEditor({
           return;
         }
         if (latest) {
-          // 이미 등록된 품목은 그 작업표준서를 불러와 수정한다. 새 Revision은 [버전 개정]으로만 만든다.
+          // 이미 등록된 품목은 그 작업표준서를 불러와 수정한다. 새 Revision은 [버전 갱신]으로만 만든다.
           const pinned =
             kind === 'child' && latest.groupMaterialId !== null
               ? await getWorkStandardGroupSource(latest.groupMaterialId, latest.groupRevision)
               : null;
           setEditingId(latest.workStandardId);
-          setPrevious(null);
           setNotice(
-            `이미 등록된 작업표준서입니다(Rev ${latest.revision}). 저장하면 이 작업표준서가 수정됩니다. 새 Revision이 필요하면 [버전 개정]을 사용하세요.`,
+            `이미 등록된 작업표준서입니다(Rev ${latest.revision}). 저장하면 이 작업표준서가 수정됩니다. 새 Revision이 필요하면 [버전 갱신]을 사용하세요.`,
           );
           setLoaded(latest);
           setLoadedIsLatest(true);
@@ -317,7 +322,6 @@ export function useWorkStandardEditor({
           const copied = copyRef.current;
           copyRef.current = null;
           setEditingId(null);
-          setPrevious(null);
           setNotice(copied ? '복사한 내용으로 새 작업표준서를 등록합니다. 저장하면 선택한 품목의 작업표준서로 저장됩니다.' : '');
           setLoaded(null);
           setGroupSource(source);
@@ -340,70 +344,98 @@ export function useWorkStandardEditor({
     [applyContent, buildProcessRows, confirm, dirty, header.materialId],
   );
 
-  /** 지정한 작업표준서의 최신 내용을 기준으로 새 Revision 작성을 시작한다. */
-  const reviseFrom = useCallback(
-    async (latest: WorkStandardItem) => {
-      const source =
-        latest.itemKind === 'child' && latest.groupMaterialId !== null
-          ? await getWorkStandardGroupSource(latest.groupMaterialId, null)
-          : null;
-      const revision = nextRevision([latest]);
+  /** 저장·버전 갱신 응답을 현재 작업표준서로 반영하고 변경 상태를 초기화한다. */
+  const applySaved = useCallback(
+    (saved: WorkStandardItem, keySuffix = '') => {
+      const savedRows: RowGroup = {
+        process: buildProcessRows(groupSource, saved.processRows),
+        formula: saved.itemKind === 'child' ? groupSource?.formulaRows ?? [] : saved.formulaRows,
+        sub: saved.subMaterialRows,
+        set: saved.setProductRows,
+      };
       copyRef.current = null;
-      setEditingId(null);
-      setPrevious({ revision: latest.revision, applyStartDt: latest.applyStartDt });
-      setNotice(
-        `Rev ${latest.revision}에서 Rev ${revision}로 개정합니다. 저장하면 새 Revision이 만들어지고 이전 Revision은 적용종료일로 닫힙니다.`,
-      );
-      setLoaded(null);
-      setGroupSource(source);
-      applyContent(
-        { ...toHeader(latest), revision, changeType: '', changeTypeCode: '', applyStartDt: '', applyEndDt: OPEN_END_DATE, revisedDt: today() },
-        latest.itemKind,
-        {
-          process: buildProcessRows(source, latest.processRows),
-          formula: latest.itemKind === 'child' ? (source?.formulaRows ?? []) : latest.formulaRows,
-          sub: latest.subMaterialRows,
-          set: latest.setProductRows,
-        },
-        `revise-${latest.workStandardId}-${Date.now()}`,
-      );
+      setEditingId(saved.workStandardId);
+      setLoaded(saved);
+      setLoadedIsLatest(true);
+      setNotice('');
+      setValidationMessages([]);
+      applyContent(toHeader(saved), saved.itemKind, savedRows, `item-${saved.workStandardId}${keySuffix}`);
     },
-    [applyContent, buildProcessRows],
+    [applyContent, buildProcessRows, groupSource],
   );
 
-  // 현황의 [버전 개정]: 지정한 품목의 최신 Revision을 기준으로 개정을 시작한다.
-  const initialMaterialApplied = useRef(false);
-  useEffect(() => {
-    if (mode !== 'create' || initialMaterialId === null || initialMaterialApplied.current) return;
-    initialMaterialApplied.current = true;
-    void (async () => {
-      try {
-        const latest = await findLatestWorkStandardByMaterial(initialMaterialId);
-        if (!latest) throw new Error('개정할 작업표준서를 찾을 수 없습니다.');
-        await reviseFrom(latest);
-      } catch (cause) {
-        setError(cause instanceof Error ? cause.message : '개정할 작업표준서를 불러오지 못했습니다.');
-      }
-    })();
-  }, [initialMaterialId, mode, reviseFrom]);
+  /** 화면 입력값을 검증한다. 오류가 있으면 메시지를 표시하고 false를 돌려준다. */
+  const validateCurrent = useCallback(() => {
+    const messages = validateWorkStandard({
+      header,
+      kind: itemKind ?? 'single',
+      processRows: currentRows.current.process,
+      formulaRows: currentRows.current.formula,
+    });
+    setValidationMessages(messages);
+    setValidationAttempt((attempt) => attempt + 1);
+    return messages.length === 0;
+  }, [header, itemKind]);
 
-  /** 등록 화면에서 불러온 작업표준서를 새 Revision으로 개정한다. */
-  const reviseCurrent = useCallback(async () => {
+  /** [버전 갱신]: 현재 화면 내용을 검증한 뒤 변경구분·변경사유 입력 창을 연다. */
+  const reviseCurrent = useCallback(() => {
     if (loaded === null || savingRef.current) return;
-    if (
-      dirty &&
-      !(await confirm({
-        description: '저장되지 않은 수정 내용이 있습니다. 개정하면 저장된 내용을 기준으로 새 Revision을 작성합니다. 계속하시겠습니까?',
-      }))
-    ) {
+    if (!validateCurrent()) return;
+    // 관리번호·적용시작일이 기준 버전과 같으면 서버에서 반드시 거절되므로 창을 열기 전에 알린다.
+    const revisionMessages = validateRevision(header, loaded);
+    if (revisionMessages.length > 0) {
+      setValidationMessages(revisionMessages);
       return;
     }
-    try {
-      await reviseFrom(loaded);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '개정을 시작하지 못했습니다.');
-    }
-  }, [confirm, dirty, loaded, reviseFrom]);
+    setError('');
+    setReviseError('');
+    setReviseOpen(true);
+  }, [header, loaded, validateCurrent]);
+
+  const closeRevise = useCallback(() => {
+    if (savingRef.current) return;
+    setReviseOpen(false);
+    setReviseError('');
+  }, []);
+
+  /** 버전 갱신 확인: 현재 화면 내용(기본정보·전체 행)으로 새 Revision을 만든다. */
+  const confirmRevise = useCallback(
+    async ({ changeTypeCode, changeReason }: WorkStandardReviseValues) => {
+      if (loaded === null || savingRef.current) return;
+      if (!loaded.updatedAt) {
+        setReviseError('수정 기준 시각을 확인할 수 없습니다. 작업표준서를 다시 불러와 주세요.');
+        return;
+      }
+      savingRef.current = true;
+      setSaving(true);
+      setRevisePending(true);
+      setReviseError('');
+      try {
+        const revised = await reviseWorkStandard(loaded.workStandardId, {
+          expectedUpdatedAt: loaded.updatedAt,
+          header,
+          itemKind,
+          processRows: currentRows.current.process,
+          formulaRows: currentRows.current.formula,
+          subMaterialRows: currentRows.current.sub,
+          setProductRows: currentRows.current.set,
+          changeTypeCode,
+          changeReason,
+        });
+        showSuccess(`작업표준서 버전이 갱신되었습니다. 작업표준서 번호: ${revised.workStandardNo} (Rev ${revised.revision})`);
+        setReviseOpen(false);
+        applySaved(revised);
+        onRevised?.(revised);
+      } catch (cause) {
+        setReviseError(cause instanceof Error ? cause.message : '작업표준서 버전을 갱신하지 못했습니다.');
+      } finally {
+        savingRef.current = false;
+        setSaving(false);
+        setRevisePending(false);
+      }
+    },
+    [applySaved, header, itemKind, loaded, onRevised, showSuccess],
+  );
 
   const startCopy = useCallback(
     (source: { header: WorkStandardHeader; rows: RowGroup }) => {
@@ -411,7 +443,6 @@ export function useWorkStandardEditor({
       setEditingId(null);
       setLoaded(null);
       setGroupSource(null);
-      setPrevious(null);
       setError('');
       setValidationMessages([]);
       setNotice('기본정보·공정절차·배합비·부재료·셋트제품을 복사했습니다. 복사할 대상 품목(작업표준서가 없는 품목)을 선택하고 저장해 주세요.');
@@ -481,7 +512,14 @@ export function useWorkStandardEditor({
     [],
   );
 
-  const trackProcess = useMemo(() => trackRows("process"), [trackRows]);
+  const trackProcessBase = useMemo(() => trackRows("process"), [trackRows]);
+  const trackProcess = useCallback(
+    (rows: WorkStandardProcessRow[], isDirty: boolean) => {
+      trackProcessBase(rows, isDirty);
+      setProcessRows(rows);
+    },
+    [trackProcessBase],
+  );
   const trackFormulaBase = useMemo(() => trackRows("formula"), [trackRows]);
   const trackFormula = useCallback(
     (rows: WorkStandardFormulaRow[], isDirty: boolean) => {
@@ -495,19 +533,11 @@ export function useWorkStandardEditor({
 
   const save = useCallback(async () => {
     if (savingRef.current) return;
-    const messages = validateWorkStandard({
-      header,
-      kind: itemKind ?? 'single',
-      processRows: currentRows.current.process,
-      formulaRows: currentRows.current.formula,
-      previous: mode === 'create' ? previous : null,
-    });
-    // 이미 등록된 작업표준서는 저장 시 그 건을 수정하고, 개정(previous 있음)일 때만 새 Revision을 만든다.
-    const updateId = mode === 'edit' ? workStandardId : mode === 'create' && previous === null ? editingId : null;
+    // 이미 등록된 작업표준서는 저장 시 그 건을 수정한다. 새 Revision은 [버전 갱신]으로만 만든다.
+    // 버전 갱신 뒤에는 새 Revision(editingId)이 수정 대상이 된다.
+    const updateId = mode === 'create' ? editingId : (editingId ?? workStandardId);
     const expectedUpdatedAt = updateId !== null ? loaded?.updatedAt : undefined;
-    setValidationMessages(messages);
-    setValidationAttempt((attempt) => attempt + 1);
-    if (messages.length > 0) return;
+    if (!validateCurrent()) return;
     if (updateId !== null && !expectedUpdatedAt) {
       setError('수정 기준 시각을 확인할 수 없습니다. 작업표준서를 다시 불러와 주세요.');
       return;
@@ -522,26 +552,14 @@ export function useWorkStandardEditor({
         workStandardId: updateId,
         ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
         header,
+        itemKind,
         processRows: currentRows.current.process,
         formulaRows: currentRows.current.formula,
         subMaterialRows: currentRows.current.sub,
         setProductRows: currentRows.current.set,
       });
       showSuccess(`작업표준서가 저장되었습니다. 관리번호: ${saved.managementNo} (Rev ${saved.revision})`);
-      const savedRows: RowGroup = {
-        process: buildProcessRows(groupSource, saved.processRows),
-        formula: saved.itemKind === 'child' ? groupSource?.formulaRows ?? [] : saved.formulaRows,
-        sub: saved.subMaterialRows,
-        set: saved.setProductRows,
-      };
-      copyRef.current = null;
-      setEditingId(saved.workStandardId);
-      setLoaded(saved);
-      setLoadedIsLatest(true);
-      setPrevious(null);
-      setNotice('');
-      setValidationMessages([]);
-      applyContent(toHeader(saved), saved.itemKind, savedRows, `item-${saved.workStandardId}`);
+      applySaved(saved);
       onSaved?.(saved);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '작업표준서를 저장하지 못했습니다.');
@@ -549,20 +567,7 @@ export function useWorkStandardEditor({
       savingRef.current = false;
       setSaving(false);
     }
-  }, [
-    applyContent,
-    buildProcessRows,
-    editingId,
-    groupSource,
-    header,
-    itemKind,
-    loaded,
-    mode,
-    onSaved,
-    previous,
-    showSuccess,
-    workStandardId,
-  ]);
+  }, [applySaved, editingId, header, itemKind, loaded, mode, onSaved, showSuccess, validateCurrent, workStandardId]);
 
   const remove = useCallback(async () => {
     if (workStandardId === null || loaded === null) return;
@@ -577,7 +582,8 @@ export function useWorkStandardEditor({
     savingRef.current = true;
     setSaving(true);
     try {
-      await deleteWorkStandard(workStandardId);
+      // 버전 갱신 뒤에는 화면에 불러온 새 Revision을 삭제한다.
+      await deleteWorkStandard(loaded.workStandardId);
       showSuccess(`작업표준서가 삭제되었습니다. 관리번호: ${loaded.managementNo}`);
       onDeleted?.();
     } catch (cause) {
@@ -601,6 +607,36 @@ export function useWorkStandardEditor({
     reset();
   }, [confirm, dirty, reset]);
 
+  const reloadSeq = useRef(0);
+  /** 현재 열린 작업표준서의 저장본을 서버에서 다시 불러온다. 입력 중인 내용은 버린다. */
+  const reload = useCallback(async () => {
+    if (savingRef.current || loaded === null) return;
+    if (
+      dirty &&
+      !(await confirm({
+        description: '저장되지 않은 작업표준서 내용이 있습니다. 다시 조회하면 입력 내용이 사라집니다. 계속하시겠습니까?',
+      }))
+    ) {
+      return;
+    }
+    try {
+      const fresh = await getWorkStandard(loaded.workStandardId);
+      const latest = fresh.materialId !== null ? await findLatestWorkStandardByMaterial(fresh.materialId) : null;
+      reloadSeq.current += 1;
+      applySaved(fresh, `-r${reloadSeq.current}`);
+      setLoadedIsLatest(latest === null || latest.workStandardId === fresh.workStandardId);
+      setError('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '작업표준서를 다시 조회하지 못했습니다.');
+    }
+  }, [applySaved, confirm, dirty, loaded]);
+
+  /** 버전 갱신에서 고를 수 있는 변경구분. 신규등록은 제외한다. */
+  const reviseChangeTypeOptions = useMemo(
+    () => changeTypeOptions.filter((option) => String(option.value) !== NEW_CHANGE_TYPE_CODE),
+    [changeTypeOptions],
+  );
+
   const groupNewer = hasNewerGroupRevision(
     loaded?.groupRevision ?? null,
     groupSource?.latestRevision ?? 0,
@@ -613,16 +649,22 @@ export function useWorkStandardEditor({
     groupNewer,
     baseRows,
     formulaRows,
+    processRows,
     counts,
     loadKey,
     loaded,
-    previous,
     loading,
     loadError,
     lookupError,
     commonCodeLoading,
-    materialTypeOptions,
     changeTypeOptions,
+    bomTypeOptions,
+    reviseChangeTypeOptions,
+    reviseOpen,
+    revisePending,
+    reviseError,
+    closeRevise,
+    confirmRevise,
     error,
     clearError: () => setError(''),
     validationMessages,
@@ -639,6 +681,7 @@ export function useWorkStandardEditor({
     save,
     remove,
     startNew,
+    reload,
     copyCurrent,
     reviseCurrent,
     loadedIsLatest,

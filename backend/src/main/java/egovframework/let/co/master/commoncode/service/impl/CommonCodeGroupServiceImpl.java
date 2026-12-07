@@ -3,6 +3,7 @@ package egovframework.let.co.master.commoncode.service.impl;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
 import org.springframework.http.HttpStatus;
@@ -100,6 +101,9 @@ public class CommonCodeGroupServiceImpl extends EgovAbstractServiceImpl implemen
         }
 
         CommonCodeGroupVO existing = findByIdOrThrow(tenantId, groupId);
+        if (isLocked(existing)) {
+            rejectIfLockedStructureChanged(existing, payload);
+        }
         if (payload.getParentGroupId() != null && payload.getParentGroupId().equals(groupId)) {
             throw new IllegalArgumentException("자기 자신을 상위 그룹으로 지정할 수 없습니다.");
         }
@@ -128,6 +132,9 @@ public class CommonCodeGroupServiceImpl extends EgovAbstractServiceImpl implemen
     @Transactional
     public void deleteGroup(Long tenantId, Long groupId) throws Exception {
         CommonCodeGroupVO group = findByIdOrThrow(tenantId, groupId);
+        if (isLocked(group)) {
+            throw lockedConflict();
+        }
         Map<String, Object> params = new HashMap<>();
         params.put("groupId", groupId);
         params.put("tenantId", tenantId);
@@ -142,6 +149,26 @@ public class CommonCodeGroupServiceImpl extends EgovAbstractServiceImpl implemen
         }
 
         commonCodeGroupDAO.deleteGroup(params);
+    }
+
+    private boolean isLocked(CommonCodeGroupVO group) {
+        return "Y".equals(group.getCodeLockYn());
+    }
+
+    /** 잠긴 그룹은 그룹코드·상위 그룹 변경과 비활성화를 허용하지 않는다(이름·설명·정렬순서는 허용). */
+    private void rejectIfLockedStructureChanged(CommonCodeGroupVO existing, CommonCodeGroupSaveRequestVO payload) {
+        boolean codeChanged = payload.getGroupCode() != null
+                && !payload.getGroupCode().trim().equals(existing.getGroupCode());
+        String requestedUseAt = "N".equalsIgnoreCase(payload.getUseAt()) ? "N" : "Y";
+        String currentUseAt = "N".equalsIgnoreCase(existing.getUseAt()) ? "N" : "Y";
+        boolean parentChanged = !Objects.equals(payload.getParentGroupId(), existing.getParentGroupId());
+        if (codeChanged || parentChanged || !requestedUseAt.equals(currentUseAt)) {
+            throw lockedConflict();
+        }
+    }
+
+    private ResponseStatusException lockedConflict() {
+        return new ResponseStatusException(HttpStatus.CONFLICT, "잠긴 공통코드 그룹은 변경할 수 없습니다.");
     }
 
     private CommonCodeGroupVO findByIdOrThrow(Long tenantId, Long groupId) throws Exception {

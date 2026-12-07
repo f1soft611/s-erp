@@ -6,21 +6,19 @@ import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import { SearchResultMessage } from '../../../../shared/components/SearchResultMessage';
-import { useNotification } from '../../../../shared/context/notification';
-import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
 import type {
   MenuPermission,
   MenuTreeNode,
   ModuleItem,
   PageContent,
 } from '../../../dashboard/types/dashboard';
-import { deleteWorkStandard } from '../services/workStandard.service';
 import type { WorkStandardItem, WorkStandardStatusRow } from '../types/workStandard.types';
 import { WorkStandardEditorDialog } from './components/WorkStandardEditorDialog';
 import { WorkStandardStatusDetailPanel } from './components/WorkStandardStatusDetailPanel';
 import { WorkStandardStatusGrid } from './components/WorkStandardStatusGrid';
 import { WorkStandardStatusSearchArea } from './components/WorkStandardStatusSearchArea';
 import { useWorkStandardStatus } from './hooks/useWorkStandardStatus';
+import { useOpenDetailFromQuery } from '../../../../shared/hooks/useOpenDetailFromQuery';
 
 /** 등록 메뉴의 page key. 수정·개정·삭제 권한은 등록 메뉴 권한을 따른다. */
 const WORK_STANDARD_CREATE_PAGE_KEY = 'work-standard-recipe';
@@ -50,17 +48,13 @@ export function WorkStandardStatusPage({
   selectedMenuPermissions,
 }: Props) {
   const status = useWorkStandardStatus();
-  const { showSuccess } = useNotification();
-  const { confirm, dialog } = useCommonConfirmDialog();
   const [detailRefresh, setDetailRefresh] = useState(0);
-  const [reviseMaterialId, setReviseMaterialId] = useState<number | null>(null);
   const [resultMessageDismissed, setResultMessageDismissed] = useState(false);
-  const [actionError, setActionError] = useState('');
   const createPermissions = findMenuPermissions(selectedModule.tree, WORK_STANDARD_CREATE_PAGE_KEY);
   const canEdit = Boolean(createPermissions?.update);
-  const canCopy = Boolean(createPermissions?.create);
-  const canDelete = Boolean(createPermissions?.delete);
   const { openDetail, closeDetail, closeEditor, openEditor, refreshQuietly, applySearch: submitSearch } = status;
+
+  useOpenDetailFromQuery('workStandardId', openDetail);
 
   const applySearch = useCallback(
     (values: Parameters<typeof submitSearch>[0]) => {
@@ -75,32 +69,21 @@ export function WorkStandardStatusPage({
     setDetailRefresh((current) => current + 1);
     refreshQuietly();
   }, [closeEditor, refreshQuietly]);
+  /** 버전 갱신 뒤에는 새 Revision의 상세를 연다. */
+  const handleRevised = useCallback(
+    (item: WorkStandardItem) => {
+      closeEditor();
+      openDetail(item.workStandardId);
+      setDetailRefresh((current) => current + 1);
+      refreshQuietly();
+    },
+    [closeEditor, openDetail, refreshQuietly],
+  );
   const handleDeleted = useCallback(() => {
     closeEditor();
     closeDetail();
     refreshQuietly();
   }, [closeDetail, closeEditor, refreshQuietly]);
-  const handleDeleteFromPanel = useCallback(
-    async (item: WorkStandardItem) => {
-      if (
-        !(await confirm({
-          description: `관리번호 ${item.managementNo} (Rev ${item.revision}) 작업표준서를 삭제하시겠습니까? 삭제한 작업표준서는 되돌릴 수 없습니다.`,
-          confirmLabel: '삭제',
-        }))
-      ) {
-        return;
-      }
-      try {
-        await deleteWorkStandard(item.workStandardId);
-        showSuccess(`작업표준서가 삭제되었습니다. 관리번호: ${item.managementNo}`);
-        setActionError('');
-        handleDeleted();
-      } catch (cause) {
-        setActionError(cause instanceof Error ? cause.message : '작업표준서를 삭제하지 못했습니다.');
-      }
-    },
-    [confirm, handleDeleted, showSuccess],
-  );
   const handleDetailClose = useCallback(() => {
     if (status.editorMode === null) closeDetail();
   }, [closeDetail, status.editorMode]);
@@ -160,15 +143,14 @@ export function WorkStandardStatusPage({
             loading={status.defaultsLoading || status.loading}
           />
           <PageMessageArea
-            message={status.error || status.defaultsError || actionError || ''}
+            message={status.error || status.defaultsError || ''}
             onClose={() => {
               status.clearError();
-              setActionError('');
             }}
             horizontalPadding="grid"
             salesSpacing="outer"
           />
-          {showResultMessage && !actionError ? (
+          {showResultMessage ? (
             <SearchResultMessage
               resultCount={status.rows.length}
               horizontalPadding="grid"
@@ -206,35 +188,23 @@ export function WorkStandardStatusPage({
           workStandardId={status.selectedId}
           refreshToken={detailRefresh}
           canEdit={canEdit}
-          canCopy={canCopy}
-          canDelete={canDelete}
           onClose={handleDetailClose}
           onView={() => openEditor('view')}
           onEdit={() => openEditor('edit')}
-          onCopy={() => openEditor('copy')}
-          onRevise={(materialId) => {
-            setReviseMaterialId(materialId);
-            openEditor('revise');
-          }}
-          onDelete={(item) => void handleDeleteFromPanel(item)}
         />
       ) : null}
       <WorkStandardEditorDialog
         mode={status.editorMode}
         workStandardId={status.selectedId}
-        reviseMaterialId={reviseMaterialId}
         selectedModule={selectedModule}
         permissions={createPermissions}
         onClose={closeEditor}
         onRequestCopy={() => openEditor('copy')}
-        onRequestRevise={(materialId) => {
-          setReviseMaterialId(materialId);
-          openEditor('revise');
-        }}
+        onRequestRevise={() => openEditor('revise')}
         onSaved={handleSaved}
+        onRevised={handleRevised}
         onDeleted={handleDeleted}
       />
-      {dialog}
     </Box>
   );
 }

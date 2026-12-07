@@ -25,6 +25,7 @@ import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.sales.shipment.deliveryplan.domain.model.SalesDeliveryPlanDetailRequestVO;
 import egovframework.let.sales.shipment.deliveryplan.domain.model.SalesDeliveryPlanRequestVO;
 import egovframework.let.sales.shipment.deliveryplan.service.SalesDeliveryPlanService;
+import egovframework.let.sales.order.status.service.SalesLineStatusService;
 import egovframework.let.system.history.change.service.ChangeDoc;
 import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
@@ -51,15 +52,17 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
     private final SalesDeliveryPlanService salesDeliveryPlanService;
     private final SystemPolicyService systemPolicyService;
     private final SystemChangeHistoryService changeHistory;
+    private final SalesLineStatusService lineStatus;
 
     public SalesOrderServiceImpl(SalesOrderDAO salesOrderDAO, IdSequenceService idSequenceService,
             SalesDeliveryPlanService salesDeliveryPlanService, SystemPolicyService systemPolicyService,
-            SystemChangeHistoryService changeHistory) {
+            SystemChangeHistoryService changeHistory, SalesLineStatusService lineStatus) {
         this.salesOrderDAO = salesOrderDAO;
         this.idSequenceService = idSequenceService;
         this.salesDeliveryPlanService = salesDeliveryPlanService;
         this.systemPolicyService = systemPolicyService;
         this.changeHistory = changeHistory;
+        this.lineStatus = lineStatus;
     }
 
     /**
@@ -311,6 +314,7 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
                         "수주 상세가 동시에 변경되었습니다.");
             }
         }
+        lineStatus.recalculate(tenantId, userId, java.util.Collections.singletonList(salesOrderId));
         SalesOrderVO updated = getOrder(tenantId, userId, salesOrderId);
         // 업무 변경 이력(실패해도 예외를 던지지 않음). 같은 내용이면 서비스가 기록하지 않는다.
         changeHistory.recordUpdate(ChangeDoc.SALES_ORDER, tenantId, userId, salesOrderId, updated.getOrderNo(),
@@ -333,16 +337,26 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
         requireEditable(tenantId, salesOrderId);
         Map<String, Object> order = orderParams(tenantId, salesOrderId);
         if (salesOrderDAO.countDeliveryReferences(order) > 0
-                || salesOrderDAO.countPlanReferences(order) > 0
+                || salesOrderDAO.countUsedPlanLines(order) > 0
                 || salesOrderDAO.countShippedDetails(order) > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "출하계획 또는 출하 이력이 있는 수주는 삭제할 수 없습니다.");
+                    "출하된 계획이 있어 삭제할 수 없습니다. 출하를 먼저 삭제해 주세요.");
         }
 
         // 변경 이력의 삭제 전 스냅샷(헤더+상세). 삭제(소프트) 전에 읽어 둔다.
         SalesOrderVO beforeSnapshot = salesOrderDAO.selectOrder(order);
         if (beforeSnapshot != null) {
             beforeSnapshot.setDetails(salesOrderDAO.selectOrderDetails(orderParams(tenantId, salesOrderId)));
+        }
+
+        // 출하에 쓰이지 않은 계획(자동·분할 포함)은 수주와 함께 정리한다.
+        List<Long> planIds = salesOrderDAO.selectPlanIdsByOrder(order);
+        salesOrderDAO.deleteUnreferencedPlanLinesByOrder(order);
+        if (planIds != null && !planIds.isEmpty()) {
+            Map<String, Object> planParams = orderParams(tenantId, salesOrderId);
+            planParams.put("planIds", planIds);
+            planParams.put("updatedBy", userId);
+            salesOrderDAO.softDeletePlanHeadersOfOrder(planParams);
         }
 
         Map<String, Object> params = orderParams(tenantId, salesOrderId);

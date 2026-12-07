@@ -23,7 +23,7 @@ export function SalesStatementCreatePage(props: SalesStatementCreateProps) {
   const { currentMenuName, content, breadcrumbItems, selectedMenuPermissions: permissions, embedded = false } = props;
   const {
     id, item, source, rows, selectedRowIds, setSelectedRowIds, date, changeDate, commitDate, dateError, remark, setRemark, picker, setPicker, printing, setPrinting,
-    pending, error, setError, canRead, canSave, canDelete, editable, dirty, blocker, dialog,
+    pending, error, setError, canRead, canSave, canDelete, deleteDisabled, closedLocked, editable, dirty, blocker, dialog,
     choose, save, remove, handleNew, print, initialLoad, retryLoad,
   } = useSalesStatementCreate(props);
   const policyState = usePolicyDecimalStatus();
@@ -55,7 +55,7 @@ export function SalesStatementCreatePage(props: SalesStatementCreateProps) {
             disabled: !editable || (id !== undefined && !dirty), saving: pending, onClick: () => void save() },
         ] },
         { key: 'delete', actions: [{ label: '삭제', icon: DeleteForeverOutlinedIcon, visible: canDelete,
-          disabled: pending, onClick: () => void remove() }] },
+          disabled: deleteDisabled, onClick: () => void remove() }] },
         { key: 'print', actions: [{ label: '출력', icon: PrintIcon, visible: Boolean(item),
           disabled: pending || dirty, onClick: print }] },
       ]} /> : null}
@@ -65,6 +65,7 @@ export function SalesStatementCreatePage(props: SalesStatementCreateProps) {
       sx={{ ...(embedded ? COMMON_DIALOG_BODY_PADDING : { px: 2, pt: 2, pb: 2 }),
         display: 'flex', flexDirection: 'column',
         minWidth: 0, minHeight: 0, flex: 1, overflowX: 'hidden', overflowY: 'auto', gap: 2 }}>
+      {closedLocked && <Alert severity="info">매출마감된 출하가 포함된 명세서는 삭제할 수 없습니다. 매출마감을 먼저 취소해 주세요.</Alert>}
       {error && <Alert severity="error" onClose={() => setError('')}>{error}</Alert>}
       <Paper variant="outlined" sx={{ p: 2, minWidth: 0, borderRadius: 1 }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 2 }}>거래명세서 기본정보</Typography>

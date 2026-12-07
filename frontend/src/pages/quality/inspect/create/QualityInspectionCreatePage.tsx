@@ -314,12 +314,12 @@ export function QualityInspectionCreatePage({
         return;
       }
       const saved = await createQualityInspection(payload);
-      resetToNew();
+      applyLoaded(saved);
       refreshWaitingTotal();
       showSuccess(`검사를 등록했습니다. 검사번호: ${saved.inspectionNo}`);
       onSaved?.(saved);
     });
-  }, [applyLoaded, clearMessages, confirm, currentRows, editable, inspectionDt, loaded, onSaved, refreshWaitingTotal, remark, resetToNew, runBusy, showSuccess, setValidationMessages]);
+  }, [applyLoaded, clearMessages, confirm, currentRows, editable, inspectionDt, loaded, onSaved, refreshWaitingTotal, remark, runBusy, showSuccess, setValidationMessages]);
 
   /** 검사 전체를 취소한다. 취소하면 가입고 행의 잠금과 검사 대기량이 복구된다. */
   const handleCancelInspection = useCallback(async () => {

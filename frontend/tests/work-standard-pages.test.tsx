@@ -6,10 +6,10 @@ import { WorkStandardBasicInfo } from '../src/pages/co/work-standard/components/
 import { useWorkStandardEditor } from '../src/pages/co/work-standard/hooks/useWorkStandardEditor';
 import { createEmptyWorkStandardHeader, SAMPLE_MATERIALS, SAMPLE_WORK_STANDARDS } from '../src/pages/co/work-standard/data/workStandard.data';
 import { WorkStandardStatusPage } from '../src/pages/co/work-standard/status/WorkStandardStatusPage';
-import { findLatestWorkStandardByMaterial } from '../src/pages/co/work-standard/services/workStandard.service';
 import * as workStandardService from '../src/pages/co/work-standard/services/workStandard.service';
 import type { MenuPermission } from '../src/pages/dashboard/types/dashboard';
 import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
+import { NotificationContext } from '../src/shared/context/notification';
 import * as apiClient from '../src/shared/services/apiClient';
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 
@@ -66,7 +66,6 @@ function renderBasicInfo(onChange = vi.fn(), onSelectMaterial = vi.fn()) {
       header={createEmptyWorkStandardHeader()}
       onChange={onChange}
       onSelectMaterial={onSelectMaterial}
-      materialTypeOptions={[]}
       changeTypeOptions={[]}
       itemKind={null}
     />,
@@ -94,6 +93,7 @@ function mockBasicInfoPickerApis() {
         resultList: [
           { commonCodeGroupId: 1, groupCode: 'MATERIAL_TYPE', groupNm: '품목유형', useAt: 'Y' },
           { commonCodeGroupId: 2, groupCode: 'WORK_STANDARD_CHANGE_TYPE', groupNm: '변경구분', useAt: 'Y' },
+          { commonCodeGroupId: 3, groupCode: 'WORK_STANDARD_BOM_TYPE', groupNm: 'BOM구분', useAt: 'Y' },
         ],
       } as never;
     }
@@ -112,6 +112,14 @@ function mockBasicInfoPickerApis() {
           { itemCode: 'QUALITY_ANALYSIS_SPEC_CHANGE', itemNm: '품질분석규격변경', useAt: 'Y', sortOrder: 20 },
           { itemCode: 'FORMULA_CHANGE', itemNm: '배합변경', useAt: 'Y', sortOrder: 30 },
           { itemCode: 'PROCESS_CHANGE', itemNm: '공정변경', useAt: 'Y', sortOrder: 40 },
+        ],
+      } as never;
+    }
+    if (path === '/api/v1/co/master/common-code/groups/3/items') {
+      return {
+        resultList: [
+          { itemCode: 'PURCHASE', itemNm: '구매품', useAt: 'Y', sortOrder: 10 },
+          { itemCode: 'SEMI', itemNm: '반제품', useAt: 'Y', sortOrder: 20 },
         ],
       } as never;
     }
@@ -173,11 +181,11 @@ function mockWorkStandardApis(remapMaterialIds = false) {
       itemKind: item.itemKind,
       groupMaterialId: materialId(item.groupMaterialId),
       groupRevision: item.groupRevision,
-      materialTypeCode: 'CHOCOLATE',
-      materialTypeName: '초콜릿',
       changeTypeCode: item.revision === 1 ? 'NEW' : 'QUALITY_ANALYSIS_SPEC_CHANGE',
       changeTypeName: item.changeType,
+      workStandardNo: item.workStandardNo,
       managementNo: item.managementNo,
+      changeReason: '',
       applyStartDt: item.applyStartDt,
       applyEndDt: item.applyEndDt,
       establishedDt: item.establishedDt,
@@ -265,15 +273,27 @@ describe('work standard create page', () => {
     });
 
     expect(within(basicInfo).getByRole('textbox', { name: '적용시작일' })).toHaveValue(today);
-    expect(within(basicInfo).getByLabelText('품목유형')).toBeInTheDocument();
+    expect(within(basicInfo).queryByLabelText('품목유형')).not.toBeInTheDocument();
     expect(within(basicInfo).queryByLabelText('제품구분')).not.toBeInTheDocument();
+    const workStandardNo = within(basicInfo).getByRole('textbox', { name: '작업표준서 번호' });
+    expect(workStandardNo).toHaveAttribute('readonly');
+    expect(workStandardNo).toHaveValue('저장 시 자동 발급');
+    const managementNo = within(basicInfo).getByRole('textbox', { name: '관리번호' });
+    expect(managementNo).not.toHaveAttribute('readonly');
+    expect(managementNo).toBeRequired();
+    expect(managementNo).toHaveValue('');
+    const changeType = within(basicInfo).getByRole('textbox', { name: '변경구분' });
+    expect(changeType).toHaveAttribute('readonly');
+    await waitFor(() => expect(changeType).toHaveValue('신규등록'));
+    expect(within(basicInfo).queryByRole('combobox', { name: '변경구분' })).not.toBeInTheDocument();
+    expect(within(basicInfo).getByRole('button', { name: '버전 갱신' })).toBeDisabled();
     expect(within(basicInfo).getByLabelText('Revision No')).toHaveValue('Rev. 1');
     expect(screen.queryByRole('grid', { name: '작업표준서 목록' })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: '공정절차 0' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: '배합비 0' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: '부재료/셋트제품 0' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: '초기화' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '신규' })).toBeEnabled();
   }, PAGE_TEST_TIMEOUT);
 
   it('shows required header validation beside each field after a failed save', async () => {
@@ -282,8 +302,27 @@ describe('work standard create page', () => {
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
 
     expect(await within(basicInfo).findByText('품목을 선택해 주세요.')).toBeInTheDocument();
-    expect(within(basicInfo).getByText('변경구분을 선택해 주세요.')).toBeInTheDocument();
+    expect(within(basicInfo).getByText('관리번호를 입력해 주세요.')).toBeInTheDocument();
+    expect(within(basicInfo).queryByText('변경구분을 선택해 주세요.')).not.toBeInTheDocument();
     expect(within(basicInfo).queryByText('적용시작일을 입력해 주세요.')).not.toBeInTheDocument();
+  }, PAGE_TEST_TIMEOUT);
+
+  it('blocks saving a selected item until 관리번호 is entered and then until the formula totals 100%', async () => {
+    mockWorkStandardApis();
+    const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard');
+    renderCreate();
+    const basicInfo = await screen.findByRole('region', { name: '작업표준서 기본정보' });
+    await chooseMaterial('신규 샘플 생초콜릿');
+    await waitFor(() => expect(within(basicInfo).getByLabelText('품목코드')).toHaveValue('100270'));
+
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await within(basicInfo).findByText('관리번호를 입력해 주세요.')).toBeInTheDocument();
+    expect(saveWorkStandard).not.toHaveBeenCalled();
+
+    fireEvent.change(within(basicInfo).getByRole('textbox', { name: '관리번호' }), { target: { value: 'MGT-NEW' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText(/배합비 함량 합계는 100%여야 합니다\. \(현재 0%\)/)).toBeInTheDocument();
+    expect(saveWorkStandard).not.toHaveBeenCalled();
   }, PAGE_TEST_TIMEOUT);
 
   it('loads the item chooser with PRODUCT and SEMI as its initial account filter', async () => {
@@ -303,20 +342,17 @@ describe('work standard create page', () => {
     });
   }, PAGE_TEST_TIMEOUT);
 
-  it('shows labels from MATERIAL_TYPE and WORK_STANDARD_CHANGE_TYPE common codes', async () => {
+  it('shows the WORK_STANDARD_CHANGE_TYPE label read-only without a 품목유형 field', async () => {
     mockBasicInfoPickerApis();
     renderCreate();
     const basicInfo = await screen.findByRole('region', { name: '작업표준서 기본정보' });
 
-    await waitFor(() => expect(within(basicInfo).getByLabelText('품목유형')).toBeEnabled());
-    fireEvent.mouseDown(within(basicInfo).getByRole('combobox', { name: '품목유형' }));
-    expect(await screen.findByRole('option', { name: '초콜릿' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('option', { name: '초콜릿' }));
-
-    fireEvent.mouseDown(within(basicInfo).getByRole('combobox', { name: '변경구분' }));
-    for (const label of ['신규등록', '품질분석규격변경', '배합변경', '공정변경']) {
-      expect(await screen.findByRole('option', { name: label })).toBeInTheDocument();
-    }
+    const changeType = within(basicInfo).getByRole('textbox', { name: '변경구분' });
+    await waitFor(() => expect(changeType).toHaveValue('신규등록'));
+    expect(changeType).toHaveAttribute('readonly');
+    fireEvent.mouseDown(changeType);
+    expect(screen.queryByRole('option', { name: '배합변경' })).not.toBeInTheDocument();
+    expect(within(basicInfo).queryByLabelText('품목유형')).not.toBeInTheDocument();
   }, PAGE_TEST_TIMEOUT);
 
   it('selects employee IDs and displays names without editable name inputs for all three roles', async () => {
@@ -367,13 +403,13 @@ describe('work standard create page', () => {
     const basicInfo = screen.getByRole('region', { name: '작업표준서 기본정보' });
     const fields = [
       within(basicInfo).getByRole('textbox', { name: '작업표준서 번호' }),
+      within(basicInfo).getByRole('textbox', { name: '관리번호' }),
       within(basicInfo).getByRole('textbox', { name: 'Revision No' }),
-      within(basicInfo).getByRole('combobox', { name: '변경구분' }),
+      within(basicInfo).getByRole('textbox', { name: '변경구분' }),
       within(basicInfo).getByRole('textbox', { name: '품목코드' }),
       within(basicInfo).getByRole('textbox', { name: '품목' }),
       within(basicInfo).getByRole('textbox', { name: '규격' }),
       within(basicInfo).getByRole('textbox', { name: '품목계정' }),
-      within(basicInfo).getByRole('combobox', { name: '품목유형' }),
       within(basicInfo).getByRole('textbox', { name: '적용시작일' }),
       within(basicInfo).getByRole('textbox', { name: '적용종료일' }),
       within(basicInfo).getByRole('textbox', { name: '제정일자' }),
@@ -384,6 +420,9 @@ describe('work standard create page', () => {
     ];
 
     expect(fields[0]).toHaveAttribute('readonly');
+    expect(fields[1]).not.toHaveAttribute('readonly');
+    expect(fields[3]).toHaveAttribute('readonly');
+    expect(within(basicInfo).queryByLabelText('품목유형')).not.toBeInTheDocument();
     for (let index = 0; index < fields.length - 1; index += 1) {
       expect(fields[index]!.compareDocumentPosition(fields[index + 1]!) & Node.DOCUMENT_POSITION_FOLLOWING)
         .toBeTruthy();
@@ -394,8 +433,8 @@ describe('work standard create page', () => {
     renderBasicInfo();
     const basicInfo = screen.getByRole('region', { name: '작업표준서 기본정보' });
     const expectedRows = [
-      ['작업표준서 번호', 'Revision No', '변경구분'],
-      ['품목코드', '품목', '규격', '품목계정', '품목유형'],
+      ['작업표준서 번호', '관리번호', 'Revision No', '변경구분'],
+      ['품목코드', '품목', '규격', '품목계정'],
       ['적용시작일', '적용종료일', '제정일자', '개정일자'],
       ['생산책임자', '담당연구원', '영업담당자'],
     ];
@@ -403,9 +442,7 @@ describe('work standard create page', () => {
     for (let index = 0; index < expectedRows.length; index += 1) {
       const row = within(basicInfo).getByRole('group', { name: `기본정보 행 ${index + 1}` });
       for (const label of expectedRows[index]!) {
-        const control = ['변경구분', '품목유형'].includes(label)
-          ? within(row).getByRole('combobox', { name: label })
-          : within(row).getByRole('textbox', { name: label === '품목' ? /^품목$/ : label });
+        const control = within(row).getByRole('textbox', { name: label === '품목' ? /^품목$/ : label });
         expect(control).toBeInTheDocument();
       }
     }
@@ -459,7 +496,8 @@ describe('work standard create page', () => {
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     const alert = await screen.findByRole('alert');
     expect(within(alert).getByText('품목을 선택해 주세요.')).toBeInTheDocument();
-    expect(within(alert).getByText('변경구분을 선택해 주세요.')).toBeInTheDocument();
+    expect(within(alert).getByText('관리번호를 입력해 주세요.')).toBeInTheDocument();
+    expect(within(alert).queryByText('변경구분을 선택해 주세요.')).not.toBeInTheDocument();
     expect(within(alert).queryByText('적용시작일을 입력해 주세요.')).not.toBeInTheDocument();
   }, PAGE_TEST_TIMEOUT);
 
@@ -550,51 +588,219 @@ describe('work standard create page', () => {
     expect(within(basicInfo).getByLabelText('품목코드')).toHaveValue(
       SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!.materialCode,
     );
-    expect(within(basicInfo).getByLabelText('작업표준서 번호')).toHaveValue(
-      SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!.managementNo,
-    );
+    const sample = SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!;
+    expect(within(basicInfo).getByLabelText('작업표준서 번호')).toHaveValue(sample.workStandardNo);
+    expect(within(basicInfo).getByRole('textbox', { name: '관리번호' })).toHaveValue(sample.managementNo);
     expect(screen.getByRole('tab', { name: '배합비 4' })).toBeInTheDocument();
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
 
-    fireEvent.mouseDown(within(basicInfo).getByRole('combobox', { name: /변경구분/ }));
-    fireEvent.click(await screen.findByRole('option', { name: '배합변경' }));
+    fireEvent.change(within(basicInfo).getByRole('textbox', { name: '관리번호' }), { target: { value: 'MGT-EDITED' } });
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(saveWorkStandard).toHaveBeenCalledTimes(2));
     expect(saveWorkStandard.mock.calls[1][0]).toEqual(expect.objectContaining({
       mode: 'edit',
-      workStandardId: SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!.workStandardId,
-      expectedUpdatedAt: SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!.updatedAt,
+      workStandardId: sample.workStandardId,
+      expectedUpdatedAt: sample.updatedAt,
+      header: expect.objectContaining({ managementNo: 'MGT-EDITED' }),
     }));
   }, PAGE_TEST_TIMEOUT);
 
-  it('keeps revision persistence deferred after opening the 버전 개정 form', async () => {
+  it('keeps 저장 disabled for a loaded standard until something changes', async () => {
     mockWorkStandardApis();
-    const apiPost = vi.spyOn(apiClient, 'apiPost').mockRejectedValue(new Error('개정 생성은 후속 작업 범위입니다.'));
-    renderCreate();
+    renderCreate(vi.fn());
+    await screen.findByRole('region', { name: '작업표준서 기본정보' });
+    expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
+    await chooseMaterial('카카올라 밀크 생초콜릿');
+    await screen.findByText(/이미 등록된 작업표준서입니다\(Rev 2\)/);
+    const basicInfo = screen.getByRole('region', { name: '작업표준서 기본정보' });
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeDisabled());
+
+    fireEvent.change(within(basicInfo).getByRole('textbox', { name: '관리번호' }), { target: { value: 'MGT-EDITED' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeEnabled());
+  }, PAGE_TEST_TIMEOUT);
+
+  async function openLoadedMilkStandard(showSuccess = vi.fn(), onDirtyChange = vi.fn()) {
+    renderInRouter(
+      <NotificationContext.Provider value={{ showSuccess, showWarning: vi.fn(), showError: vi.fn() }}>
+        <WorkStandardCreatePage
+          {...baseProps}
+          currentMenuName="작업표준서 등록"
+          selectedMenuPermissions={permissions}
+          onDirtyChange={onDirtyChange}
+        />
+      </NotificationContext.Provider>,
+    );
     await screen.findByRole('region', { name: '작업표준서 기본정보' });
     await chooseMaterial('카카올라 밀크 생초콜릿');
     const basicInfo = screen.getByRole('region', { name: '작업표준서 기본정보' });
     await screen.findByText(/이미 등록된 작업표준서입니다\(Rev 2\)/);
-    const revise = within(basicInfo).getByRole('button', { name: '버전 개정' });
+    const revise = within(basicInfo).getByRole('button', { name: '버전 갱신' });
     await waitFor(() => expect(revise).toBeEnabled());
-    fireEvent.click(revise);
-    expect(await screen.findByText(/Rev 2에서 Rev 3로 개정합니다/)).toBeInTheDocument();
-    expect(within(basicInfo).getByLabelText('Revision No')).toHaveValue('Rev. 3');
-    expect(screen.getByRole('tab', { name: '배합비 4' })).toBeInTheDocument();
+    return { basicInfo, revise };
+  }
 
-    fireEvent.mouseDown(within(basicInfo).getByRole('combobox', { name: /변경구분/ }));
-    fireEvent.click(await screen.findByRole('option', { name: '공정변경' }));
-    fireEvent.change(within(basicInfo).getByRole('textbox', { name: '적용시작일' }), { target: { value: '2026-12-10' } });
-    fireEvent.click(screen.getByRole('button', { name: '저장' }));
-    expect(await screen.findByText('개정 생성은 후속 작업 범위입니다.')).toBeInTheDocument();
-    expect(apiPost).toHaveBeenCalledTimes(1);
-    expect(await findLatestWorkStandardByMaterial(2)).toEqual(expect.objectContaining({ revision: 2 }));
+  it('marks the page dirty when a formula row is added and clean again after saving', async () => {
+    mockWorkStandardApis();
+    const base = SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!;
+    const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard').mockResolvedValue({
+      ...base,
+      updatedAt: '2026-12-07T10:00:00',
+    });
+    const onDirtyChange = vi.fn();
+    await openLoadedMilkStandard(vi.fn(), onDirtyChange);
+
+    fireEvent.click(screen.getByRole('tab', { name: /배합비/ }));
+    fireEvent.click(await screen.findByRole('button', { name: '원료 추가' }));
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+    expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
+    expect(saveWorkStandard).not.toHaveBeenCalled();
+  }, PAGE_TEST_TIMEOUT);
+
+  it('reloads the saved standard with 조회 and discards unsaved input', async () => {
+    mockWorkStandardApis();
+    const getWorkStandard = vi.spyOn(workStandardService, 'getWorkStandard');
+    const { basicInfo } = await openLoadedMilkStandard();
+    expect(screen.getByRole('button', { name: '조회' })).toBeEnabled();
+    const callsBefore = getWorkStandard.mock.calls.length;
+
+    fireEvent.change(within(basicInfo).getByRole('textbox', { name: '관리번호' }), { target: { value: 'MGT-EDITED' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: '조회' }));
+    const confirmDialog = await screen.findByRole('dialog');
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: /확인|예|계속/ }));
+
+    await waitFor(() => expect(getWorkStandard.mock.calls.length).toBeGreaterThan(callsBefore));
+    await waitFor(() => expect(within(basicInfo).getByRole('textbox', { name: '관리번호' })).not.toHaveValue('MGT-EDITED'));
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeDisabled());
+  }, PAGE_TEST_TIMEOUT);
+
+  it('opens the 버전 갱신 dialog without 신규등록 and creates the new revision from the current form', async () => {
+    mockWorkStandardApis();
+    const base = SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!;
+    const revised = {
+      ...base,
+      workStandardId: 202,
+      revision: 3,
+      workStandardNo: 'WS-20261204-0002',
+      managementNo: 'MGT-REV3',
+      changeType: '배합변경',
+      changeTypeCode: 'FORMULA_CHANGE',
+      changeReason: '배합 조정',
+      applyStartDt: '2026-12-10',
+      updatedAt: '2026-12-04T10:00:00',
+    };
+    const reviseWorkStandard = vi.spyOn(workStandardService, 'reviseWorkStandard').mockResolvedValue(revised);
+    const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard');
+    const showSuccess = vi.fn();
+    const onDirtyChange = vi.fn();
+    const { basicInfo, revise } = await openLoadedMilkStandard(showSuccess, onDirtyChange);
+
+    fireEvent.change(within(basicInfo).getByRole('textbox', { name: '관리번호' }), { target: { value: 'MGT-REV3' } });
+    const applyStart = within(basicInfo).getByRole('textbox', { name: '적용시작일' });
+    fireEvent.change(applyStart, { target: { value: '20261210' } });
+    fireEvent.blur(applyStart);
+    await waitFor(() => expect(applyStart).toHaveValue('2026-12-10'));
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+    fireEvent.click(revise);
+
+    const dialog = await screen.findByRole('dialog', { name: '버전 갱신' });
+    const confirm = within(dialog).getByRole('button', { name: '버전 갱신' });
+    expect(confirm).toBeDisabled();
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: '변경구분' }));
+    const listbox = await screen.findByRole('listbox');
+    expect(within(listbox).queryByRole('option', { name: '신규등록' })).not.toBeInTheDocument();
+    for (const label of ['품질분석규격변경', '배합변경', '공정변경']) {
+      expect(within(listbox).getByRole('option', { name: label })).toBeInTheDocument();
+    }
+    fireEvent.click(within(listbox).getByRole('option', { name: '배합변경' }));
+    const reason = within(dialog).getByRole('textbox', { name: '변경사유' });
+    expect(reason).toHaveAttribute('maxlength', '500');
+    fireEvent.change(reason, { target: { value: '배합 조정' } });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(reviseWorkStandard).toHaveBeenCalledTimes(1));
+    expect(saveWorkStandard).not.toHaveBeenCalled();
+    expect(reviseWorkStandard).toHaveBeenCalledWith(base.workStandardId, expect.objectContaining({
+      changeTypeCode: 'FORMULA_CHANGE',
+      changeReason: '배합 조정',
+      expectedUpdatedAt: '2026-08-06T14:14:00',
+      header: expect.objectContaining({ managementNo: 'MGT-REV3', applyStartDt: '2026-12-10' }),
+      formulaRows: expect.arrayContaining([expect.objectContaining({ inputOrder: '가' })]),
+    }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '버전 갱신' })).not.toBeInTheDocument());
     expect(within(basicInfo).getByLabelText('Revision No')).toHaveValue('Rev. 3');
+    expect(within(basicInfo).getByLabelText('작업표준서 번호')).toHaveValue('WS-20261204-0002');
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
+    expect(within(basicInfo).getByRole('textbox', { name: '변경구분' })).toHaveValue('배합변경');
+    expect(showSuccess).toHaveBeenCalledWith('작업표준서 버전이 갱신되었습니다. 작업표준서 번호: WS-20261204-0002 (Rev 3)');
+    expect(screen.queryByText(/Rev 2\)\. 저장하면 이 작업표준서가 수정됩니다/)).not.toBeInTheDocument();
+  }, PAGE_TEST_TIMEOUT);
+
+  async function enterNewVersionFields(basicInfo: HTMLElement, managementNo: string, typed: string, expected: string) {
+    fireEvent.change(within(basicInfo).getByRole('textbox', { name: '관리번호' }), { target: { value: managementNo } });
+    const applyStart = within(basicInfo).getByRole('textbox', { name: '적용시작일' });
+    fireEvent.change(applyStart, { target: { value: typed } });
+    fireEvent.blur(applyStart);
+    await waitFor(() => expect(applyStart).toHaveValue(expected));
+  }
+
+  it('does not open the 버전 갱신 dialog until 관리번호 and 적용시작일 differ from the base revision', async () => {
+    mockWorkStandardApis();
+    const reviseWorkStandard = vi.spyOn(workStandardService, 'reviseWorkStandard');
+    const { basicInfo, revise } = await openLoadedMilkStandard();
+    const sample = SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!;
+    expect(within(basicInfo).getByRole('textbox', { name: '관리번호' })).toHaveValue(sample.managementNo);
+
+    // 불러온 내용 그대로: 관리번호 동일, 적용시작일(2026-11-01) 동일
+    fireEvent.click(revise);
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('새 버전의 관리번호를 입력해 주세요. 관리번호는 버전마다 달라야 합니다.')).toBeInTheDocument();
+    expect(within(alert).getByText('적용시작일은 이전 버전(Rev 2)의 적용시작일보다 늦어야 합니다.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: '버전 갱신' })).not.toBeInTheDocument();
+
+    // 관리번호만 바꾸고 적용시작일은 이전 버전보다 빠르게
+    await enterNewVersionFields(basicInfo, 'MGT-REV3', '20261020', '2026-10-20');
+    fireEvent.click(revise);
+    await waitFor(() => expect(
+      screen.queryByText('새 버전의 관리번호를 입력해 주세요. 관리번호는 버전마다 달라야 합니다.'),
+    ).not.toBeInTheDocument());
+    expect(screen.getByText('적용시작일은 이전 버전(Rev 2)의 적용시작일보다 늦어야 합니다.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: '버전 갱신' })).not.toBeInTheDocument();
+
+    // 둘 다 새 값이면 창이 열린다
+    await enterNewVersionFields(basicInfo, 'MGT-REV3', '20261110', '2026-11-10');
+    fireEvent.click(revise);
+    const dialog = await screen.findByRole('dialog', { name: '버전 갱신' });
+    expect(within(dialog).getByText(/화면의 관리번호와 적용시작일로 새 버전을 만듭니다/)).toBeInTheDocument();
+    expect(reviseWorkStandard).not.toHaveBeenCalled();
+  }, PAGE_TEST_TIMEOUT);
+
+  it('keeps the 버전 갱신 dialog open with the input and shows the server error inline', async () => {
+    mockWorkStandardApis();
+    const reviseWorkStandard = vi.spyOn(workStandardService, 'reviseWorkStandard')
+      .mockRejectedValue(new Error('이미 사용 중인 관리번호입니다.'));
+    const { basicInfo, revise } = await openLoadedMilkStandard();
+    await enterNewVersionFields(basicInfo, 'MGT-REV3', '20261210', '2026-12-10');
+    fireEvent.click(revise);
+
+    const dialog = await screen.findByRole('dialog', { name: '버전 갱신' });
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: '변경구분' }));
+    fireEvent.click(await screen.findByRole('option', { name: '공정변경' }));
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '변경사유' }), { target: { value: '공정 변경' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: '버전 갱신' }));
+
+    await waitFor(() => expect(reviseWorkStandard).toHaveBeenCalledTimes(1));
+    expect(await within(dialog).findByText('이미 사용 중인 관리번호입니다.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: '버전 갱신' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('combobox', { name: '변경구분' })).toHaveTextContent('공정변경');
+    expect(within(dialog).getByRole('textbox', { name: '변경사유' })).toHaveValue('공정 변경');
+    expect(within(basicInfo).getByLabelText('Revision No')).toHaveValue('Rev. 2');
   }, PAGE_TEST_TIMEOUT);
 });
 
 describe('work standard copy and revise buttons', () => {
-  it('shows 복사 and 버전 개정 at the right of the basic info and copies the content to a new item', async () => {
+  it('shows 복사 and 버전 갱신 at the right of the basic info and copies the content to a new item', async () => {
     mockWorkStandardApis();
     renderInRouter(
       <WorkStandardCreatePage
@@ -605,7 +811,7 @@ describe('work standard copy and revise buttons', () => {
     );
     const basicInfo = await screen.findByRole('region', { name: '작업표준서 기본정보' });
     expect(within(basicInfo).getByRole('button', { name: '복사' })).toBeDisabled();
-    expect(within(basicInfo).getByRole('button', { name: '버전 개정' })).toBeDisabled();
+    expect(within(basicInfo).getByRole('button', { name: '버전 갱신' })).toBeDisabled();
 
     await chooseMaterial('카카올라 밀크 생초콜릿');
     await screen.findByText(/이미 등록된 작업표준서입니다\(Rev 2\)/);
@@ -643,7 +849,7 @@ describe('work standard copy and revise buttons', () => {
     );
     const basicInfo = await screen.findByRole('region', { name: '작업표준서 기본정보' });
     const copy = within(basicInfo).getByRole('button', { name: '복사' });
-    const revise = within(basicInfo).getByRole('button', { name: '버전 개정' });
+    const revise = within(basicInfo).getByRole('button', { name: '버전 갱신' });
     await waitFor(() => expect(copy).toBeEnabled());
     expect(revise).toBeEnabled();
     fireEvent.click(copy);
@@ -668,7 +874,7 @@ describe('work standard copy and revise buttons', () => {
     );
     const basicInfo = await screen.findByRole('region', { name: '작업표준서 기본정보' });
     await waitFor(() => expect(within(basicInfo).getByLabelText('Revision No')).toHaveValue('Rev. 2'));
-    expect(within(basicInfo).getByRole('button', { name: '버전 개정' })).toBeDisabled();
+    expect(within(basicInfo).getByRole('button', { name: '버전 갱신' })).toBeDisabled();
   }, PAGE_TEST_TIMEOUT);
 
   it('retains the saved common-code selections when opening an existing standard', async () => {
@@ -685,16 +891,20 @@ describe('work standard copy and revise buttons', () => {
     );
     const basicInfo = await screen.findByRole('region', { name: '작업표준서 기본정보' });
     await waitFor(() => expect(within(basicInfo).getByLabelText('Revision No')).toHaveValue('Rev. 3'));
-    expect(within(basicInfo).getByRole('combobox', { name: '품목유형' })).toHaveTextContent('초콜릿');
-    expect(within(basicInfo).getByRole('combobox', { name: '변경구분' })).toHaveTextContent('품질분석규격변경');
+    expect(within(basicInfo).queryByLabelText('품목유형')).not.toBeInTheDocument();
+    expect(within(basicInfo).getByRole('textbox', { name: '변경구분' })).toHaveValue('품질분석규격변경');
+    expect(within(basicInfo).getByRole('textbox', { name: '작업표준서 번호' })).toHaveValue('WS-20260210-0001');
+    expect(within(basicInfo).getByRole('textbox', { name: '관리번호' })).toHaveValue('라-F-07-001');
   }, PAGE_TEST_TIMEOUT);
 
   it('retains all persisted assignment IDs when loading an existing standard', async () => {
     mockWorkStandardApis();
     const { result } = renderHook(() => useWorkStandardEditor({ mode: 'view', workStandardId: 1 }));
     await waitFor(() => expect(result.current.loaded?.workStandardId).toBe(1));
+    expect(result.current.header).not.toHaveProperty('materialTypeCode');
     expect(result.current.header).toEqual(expect.objectContaining({
-      materialTypeCode: 'CHOCOLATE',
+      workStandardNo: 'WS-20260210-0001',
+      managementNo: '라-F-07-001',
       changeTypeCode: 'QUALITY_ANALYSIS_SPEC_CHANGE',
       productionManagerId: 31,
       researcherId: 32,
@@ -721,17 +931,53 @@ describe('work standard status page', () => {
     expect(await within(grid).findByText('(반)카카올라 다크 생초콜릿 [판]')).toBeInTheDocument();
     // 같은 품목의 이전 Revision(Rev 2)은 최신 Revision 조회에서 제외된다.
     expect(within(grid).queryByText('라-F-07-101')).not.toBeInTheDocument();
+    expect(within(grid).queryByText('WS-20260210-0101')).not.toBeInTheDocument();
+    expect(within(grid).getByText('라-F-07-001')).toBeInTheDocument();
 
-    fireEvent.click(within(grid).getByRole('button', { name: '라-F-07-001' }));
+    fireEvent.click(within(grid).getByRole('button', { name: 'WS-20260210-0001' }));
     const panel = await screen.findByRole('region', { name: '작업표준서 상세' });
-    expect(await within(panel).findByText('관리번호: 라-F-07-001 (Rev 3)')).toBeInTheDocument();
+    expect(await within(panel).findByText('작업표준서 번호: WS-20260210-0001 (Rev 3)')).toBeInTheDocument();
     expect(within(panel).getByText('품군')).toBeInTheDocument();
-    expect(within(panel).getByText('품목유형')).toBeInTheDocument();
+    expect(within(panel).getByText('관리번호')).toBeInTheDocument();
+    expect(within(panel).getByText('라-F-07-001')).toBeInTheDocument();
+    expect(within(panel).getByText('변경사유')).toBeInTheDocument();
+    expect(within(panel).queryByText('품목유형')).not.toBeInTheDocument();
     expect(within(panel).queryByText('제품구분')).not.toBeInTheDocument();
+    expect(within(panel).getByRole('list', { name: '공정절차' })).toBeInTheDocument();
+    expect(within(panel).getByRole('table', { name: '배합비' })).toBeInTheDocument();
     expect(within(panel).getByTestId('owner-comments-section')).toBeInTheDocument();
-    expect(within(panel).getByRole('button', { name: '자세히보기' })).toBeInTheDocument();
-    expect(within(panel).getByRole('button', { name: '수정' })).toBeEnabled();
-    expect(within(panel).getByRole('button', { name: '개정' })).toBeEnabled();
+    // 영업관리 상세처럼 작업 버튼은 더보기 메뉴에 있다. 복사·버전 갱신·삭제는 수정 창에서만 한다.
+    expect(within(panel).queryByRole('button', { name: '수정' })).not.toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: '작업표준서 더보기' }));
+    await screen.findByRole('menuitem', { name: '자세히보기' });
+    // 순서: 자세히보기, 문서 공유하기, 수정, 이력보기
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      '자세히보기',
+      '문서 공유하기',
+      '수정',
+      '이력보기',
+    ]);
+    expect(screen.getByRole('menuitem', { name: '수정' })).toBeEnabled();
+    expect(screen.queryByRole('menuitem', { name: '복사' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: '버전 갱신' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: '삭제' })).not.toBeInTheDocument();
+  }, PAGE_TEST_TIMEOUT);
+
+  it('opens the edit window from the more menu where 버전 갱신 is handled', async () => {
+    mockWorkStandardApis();
+    renderStatus();
+    const grid = await screen.findByRole('grid', { name: '작업표준서 현황 목록' }, { timeout: 15000 });
+    await within(grid).findByText('(반)카카올라 다크 생초콜릿 [판]');
+    fireEvent.click(within(grid).getByRole('button', { name: 'WS-20260210-0001' }));
+    const panel = await screen.findByRole('region', { name: '작업표준서 상세' });
+    await within(panel).findByText('작업표준서 번호: WS-20260210-0001 (Rev 3)');
+
+    fireEvent.click(within(panel).getByRole('button', { name: '작업표준서 더보기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '수정' }));
+
+    const editor = await screen.findByRole('dialog', { name: '작업표준서 수정' });
+    const basicInfo = await within(editor).findByRole('region', { name: '작업표준서 기본정보' });
+    expect(within(basicInfo).getByRole('button', { name: '버전 갱신' })).toBeInTheDocument();
   }, PAGE_TEST_TIMEOUT);
 
   it('opens the work-standard change history from its detail panel', async () => {
@@ -739,10 +985,11 @@ describe('work standard status page', () => {
     renderStatus();
     const grid = await screen.findByRole('grid', { name: '작업표준서 현황 목록' }, { timeout: 15000 });
     await within(grid).findByText('(반)카카올라 다크 생초콜릿 [판]');
-    fireEvent.click(within(grid).getByRole('button', { name: '라-F-07-001' }));
+    fireEvent.click(within(grid).getByRole('button', { name: 'WS-20260210-0001' }));
     const panel = await screen.findByRole('region', { name: '작업표준서 상세' });
 
-    fireEvent.click(within(panel).getByRole('button', { name: '이력보기' }));
+    fireEvent.click(within(panel).getByRole('button', { name: '작업표준서 더보기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '이력보기' }));
 
     const historyDialog = await screen.findByRole('dialog', { name: '변경 이력' });
     expect(await within(historyDialog).findByText('변경 이력이 없습니다.')).toBeInTheDocument();

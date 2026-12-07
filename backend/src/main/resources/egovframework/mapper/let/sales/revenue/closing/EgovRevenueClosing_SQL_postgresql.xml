@@ -15,6 +15,15 @@
                m.material_code AS "materialCode",
                m.material_name AS "materialName",
                CASE WHEN d.revenue_closed_at IS NULL THEN 'OPEN' ELSE 'CLOSED' END AS "closingStatus",
+               CASE WHEN d.revenue_closed_at IS NOT NULL THEN '매출마감'
+                    WHEN EXISTS (
+                        SELECT 1 FROM tb_sales_statement_dt sdx
+                        JOIN tb_sales_statement_hd shx
+                          ON shx.sales_statement_id = sdx.sales_statement_id AND shx.tenant_id = sdx.tenant_id
+                        WHERE sdx.sales_delivery_detail_id = d.sales_delivery_detail_id
+                          AND sdx.tenant_id = d.tenant_id AND shx.use_at = 'Y')
+                    THEN '명세서발행'
+                    ELSE '출하완료' END AS "detailStatus",
                d.delivery_qty AS "quantity",
                d.supply_amt AS "salesAmount",
                d.vat_amt AS "vatAmount",
@@ -127,6 +136,7 @@
 
     <select id="lockDetailsForClosing" parameterType="map" resultType="map">
         SELECT d.sales_delivery_detail_id AS "salesDeliveryDetailId",
+               d.sales_order_id AS "salesOrderId",
                d.revenue_closed_at AS "revenueClosedAt",
                EXISTS (
                    SELECT 1
@@ -158,6 +168,19 @@
             revenue_closed_by = #{userId, jdbcType=VARCHAR}
         WHERE tenant_id = #{tenantId, jdbcType=BIGINT}
           AND revenue_closed_at IS NULL
+          AND sales_delivery_detail_id IN
+          <foreach collection="salesDeliveryDetailIds" item="detailId" open="(" separator="," close=")">
+              #{detailId, jdbcType=BIGINT}
+          </foreach>
+    </update>
+
+    <!-- 마감된 상세만 해제한다. 영향 건수가 요청 건수와 다르면 서비스가 409로 되돌린다. -->
+    <update id="markDetailsReopened" parameterType="map">
+        UPDATE tb_sales_delivery_dt
+        SET revenue_closed_at = NULL,
+            revenue_closed_by = NULL
+        WHERE tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND revenue_closed_at IS NOT NULL
           AND sales_delivery_detail_id IN
           <foreach collection="salesDeliveryDetailIds" item="detailId" open="(" separator="," close=")">
               #{detailId, jdbcType=BIGINT}

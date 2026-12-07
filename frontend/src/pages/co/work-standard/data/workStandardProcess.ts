@@ -18,13 +18,10 @@ export function createEmptyProcessRow(source: WorkStandardProcessSource = 'self'
     source,
     processGroup: '',
     processName: '',
+    inputFormulaRowIds: [],
     inputMaterials: '',
     description: '',
     important: false,
-    place: '',
-    equipment: '',
-    container: '',
-    method: '',
     tempFrom: 0,
     tempTo: 0,
     tempTol: 0,
@@ -37,17 +34,33 @@ export function createEmptyProcessRow(source: WorkStandardProcessSource = 'self'
     filterTool: '',
     filterValue: 0,
     filterUnit: '',
-    itemName: '',
-    box: '',
-    qty: 0,
-    area: 0,
-    workMinutes: 0,
     remark: '',
   };
 }
 
+/** 복제 행은 배합비 연결을 가져가지 않는다. 한 배합비는 하나의 공정에만 투입할 수 있다. */
 export function duplicateProcessRow(row: WorkStandardProcessRow): WorkStandardProcessRow {
-  return { ...row, source: 'self', rowId: createEmptyProcessRow().rowId };
+  return {
+    ...row,
+    source: 'self',
+    rowId: createEmptyProcessRow().rowId,
+    inputFormulaRowIds: [],
+    inputMaterials: '',
+  };
+}
+
+/** 투입원료 선택 결과로 행에 반영할 값 */
+export type ProcessInputPatch = Pick<WorkStandardProcessRow, 'inputFormulaRowIds' | 'inputMaterials'>;
+
+function isProcessInputPatch(value: unknown): value is ProcessInputPatch {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'inputFormulaRowIds' in value &&
+    Array.isArray(value.inputFormulaRowIds) &&
+    'inputMaterials' in value &&
+    typeof value.inputMaterials === 'string'
+  );
 }
 
 type ProcessColumnOptions = {
@@ -58,6 +71,10 @@ type ProcessColumnOptions = {
     applyPatch: (changes: Partial<WorkStandardProcessRow>) => void,
   ) => void;
   onChooseInputMaterials: (row: WorkStandardProcessRow) => void;
+  /** 연결된 배합비 행의 현재 투입순서로 만든 표시값(연결이 없으면 빈 문자열). 기본값은 행의 표시값이다. */
+  getInputDisplay?: (row: WorkStandardProcessRow) => string;
+  /** false이면 투입원료를 고를 수 없다(품규는 배합비가 없다). */
+  inputLinkable?: boolean;
   onOpenInputPicker: (
     row: WorkStandardProcessRow,
     applyPatch: (changes: Partial<WorkStandardProcessRow>) => void,
@@ -86,9 +103,12 @@ export function createProcessColumns({
   onOpenProcessPicker,
   onChooseInputMaterials,
   onOpenInputPicker,
+  getInputDisplay = (row) => row.inputMaterials,
+  inputLinkable = true,
 }: ProcessColumnOptions): F1GridColumn<WorkStandardProcessRow>[] {
   const contract = getDecimalColumnContract('co.workStandard');
   const editable = (row: WorkStandardProcessRow) => !disabled && isProcessRowEditable(row);
+  const inputEditable = (row: WorkStandardProcessRow) => inputLinkable && editable(row);
   const lockedStyle = ({ row }: { row: WorkStandardProcessRow }) =>
     isProcessRowEditable(row) ? undefined : { backgroundColor: 'rgba(128, 128, 128, 0.12)' };
   const numberColumn = (
@@ -197,6 +217,7 @@ export function createProcessColumns({
         ...lockedStyle(context),
         whiteSpace: 'pre-wrap',
         overflowWrap: 'anywhere',
+        ...(context.row.important ? { fontWeight: 700 } : {}),
       }),
     },
     {
@@ -204,15 +225,16 @@ export function createProcessColumns({
       headerName: '투입원료',
       type: 'code',
       width: 140,
-      editable,
+      align: 'center',
+      editable: inputEditable,
       getCellStyle: lockedStyle,
-      onValueChange: (_row, value) => ({ inputMaterials: String(value ?? '') }),
+      onValueChange: (_row, value) => (isProcessInputPatch(value) ? value : {}),
       onOpenCodePicker: (row, applyPatch) => {
         onOpenInputPicker(row, applyPatch);
         return undefined;
       },
       renderCell: ({ row }) =>
-        editable(row)
+        inputEditable(row)
           ? createElement(
               Button,
               {
@@ -221,17 +243,13 @@ export function createProcessColumns({
                   event.stopPropagation();
                   onChooseInputMaterials(row);
                 },
-                'aria-label': `투입원료 선택: ${row.inputMaterials}`,
+                'aria-label': `투입원료 선택: ${getInputDisplay(row)}`,
               },
-              row.inputMaterials || '선택',
+              getInputDisplay(row) || '선택',
             )
-          : row.inputMaterials,
+          : getInputDisplay(row),
     },
     { field: 'important', headerName: '중요', type: 'checkbox', width: 56, align: 'center', editable, getCellStyle: lockedStyle },
-    textColumn('place', '장소', 96),
-    textColumn('equipment', '설비', 110),
-    textColumn('container', '용기', 96),
-    textColumn('method', '방법', 96),
     numberColumn('tempFrom', 'FR', '온도(℃)'),
     numberColumn('tempTo', 'TO', '온도(℃)'),
     numberColumn('tempTol', '오차', '온도(℃)'),
@@ -244,11 +262,6 @@ export function createProcessColumns({
     textColumn('filterTool', '도구', 80, '여과'),
     numberColumn('filterValue', '수치', '여과'),
     textColumn('filterUnit', '단위', 64, '여과'),
-    textColumn('itemName', '항목', 96),
-    textColumn('box', '박스', 80),
-    numberColumn('qty', '수량'),
-    numberColumn('area', '면적'),
-    numberColumn('workMinutes', '작업시간(분)'),
     textColumn('remark', '보완사항', 200),
   ];
 }

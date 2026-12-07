@@ -3,6 +3,7 @@ import { useBlocker } from 'react-router-dom';
 import DeleteForeverOutlinedIcon from '@mui/icons-material/DeleteForeverOutlined';
 import NoteAddOutlinedIcon from '@mui/icons-material/NoteAddOutlined';
 import SaveIcon from '@mui/icons-material/Save';
+import SearchIcon from '@mui/icons-material/Search';
 import { Alert, Box, Paper, Tab, Tabs } from '@mui/material';
 import { COMMON_DIALOG_BODY_PADDING } from '../../../../shared/components/commonDialogLayout';
 import { PageHeader } from '../../../../shared/components/PageHeader';
@@ -11,10 +12,13 @@ import type { PermissionActionGroupDefinition } from '../../../../shared/compone
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import type { MenuPermission, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
+import { formatOccurredAt } from '../../../settings/system/history/data/accessHistoryFormat';
 import { WorkStandardBasicInfo } from '../components/WorkStandardBasicInfo';
 import { WorkStandardFormulaTab } from '../components/WorkStandardFormulaTab';
 import { WorkStandardProcessTab } from '../components/WorkStandardProcessTab';
+import { WorkStandardReviseDialog } from '../components/WorkStandardReviseDialog';
 import { WorkStandardSubMaterialTab } from '../components/WorkStandardSubMaterialTab';
+import { FORMULA_BOM_TYPE_CODES, SUB_MATERIAL_BOM_TYPE_CODES } from '../data/workStandard.data';
 import { useWorkStandardEditor } from '../hooks/useWorkStandardEditor';
 import type { WorkStandardEditorMode, WorkStandardItem } from '../types/workStandard.types';
 
@@ -34,23 +38,33 @@ type Props = {
   content: PageContent;
   breadcrumbItems: string[];
   selectedMenuPermissions?: MenuPermission;
-  /** 'view'는 읽기 전용, 'edit'는 저장된 작업표준서 수정, 'create'는 신규 등록·개정 */
+  /** 'view'는 읽기 전용, 'edit'는 저장된 작업표준서 수정·버전 갱신, 'create'는 신규 등록 */
   mode?: WorkStandardEditorMode;
   workStandardId?: number | null;
-  initialMaterialId?: number | null;
   copyFromId?: number | null;
-  /** 저장된 작업표준서(상세·수정)에서 복사·개정을 요청한다. 상위가 모드를 전환한다. */
+  /** 저장된 작업표준서(상세·수정)에서 복사를 요청한다. 상위가 모드를 전환한다. */
   onRequestCopy?: (workStandardId: number) => void;
-  onRequestRevise?: (materialId: number) => void;
+  /** 상세보기(읽기 전용)에서 버전 갱신을 요청한다. 상위가 편집 가능한 창으로 전환한다. */
+  onRequestRevise?: (workStandardId: number) => void;
   /** 현황의 상세·수정 창 안에서 재사용할 때 페이지 헤더와 이탈 가드를 숨긴다. */
   embedded?: boolean;
   onSaved?: (item: WorkStandardItem) => void;
+  /** 버전 갱신으로 새 Revision이 만들어진 뒤 호출한다. */
+  onRevised?: (item: WorkStandardItem) => void;
   onDeleted?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
   onEmbeddedActionsChange?: (state: WorkStandardEmbeddedActionState | null) => void;
 };
 
 const TAB_IDS = ['process', 'formula', 'sub'] as const;
+
+/** 등록·변경자는 `이름(로그인코드)`로 보여 주고, 이름을 찾지 못하면 저장된 값을 그대로 보여 준다. */
+function auditActor(name: string | undefined, loginCode: string | undefined, fallback: string): string {
+  const label = name?.trim();
+  if (!label) return fallback;
+  const code = loginCode?.trim();
+  return code ? `${label}(${code})` : label;
+}
 
 export function WorkStandardCreatePage({
   selectedModule,
@@ -60,12 +74,12 @@ export function WorkStandardCreatePage({
   selectedMenuPermissions,
   mode = 'create',
   workStandardId = null,
-  initialMaterialId = null,
   copyFromId = null,
   onRequestCopy,
   onRequestRevise,
   embedded = false,
   onSaved,
+  onRevised,
   onDeleted,
   onDirtyChange,
   onEmbeddedActionsChange,
@@ -76,25 +90,27 @@ export function WorkStandardCreatePage({
   const editor = useWorkStandardEditor({
     mode,
     workStandardId,
-    initialMaterialId,
     copyFromId,
     onSaved,
+    onRevised,
     onDeleted,
   });
   const [tabIndex, setTabIndex] = useState(0);
 
   const disabled = isReadOnly || !canWrite || editor.saving || editor.loading;
   const isChild = editor.itemKind === 'child';
-  const revising = mode === 'create' && editor.previous !== null;
 
   useUnsavedChangesBeforeUnload(editor.dirty && !isReadOnly);
   useEffect(() => {
     onDirtyChange?.(editor.dirty);
   }, [editor.dirty, onDirtyChange]);
 
-  const saveDisabled = editor.saving || editor.loading || (mode !== 'create' && !editor.dirty);
+  // 이미 저장된 작업표준서(수정)는 변경이 있을 때만 저장할 수 있다. 신규·복사는 항상 저장할 수 있다.
+  const isSavedStandard = mode !== 'create' || editor.loaded !== null;
+  const saveDisabled = editor.saving || editor.loading || (isSavedStandard && !editor.dirty);
   const deleteDisabled = editor.saving || editor.loading || editor.loaded === null;
-  const { save, remove, startNew, copyCurrent, reviseCurrent } = editor;
+  const { save, remove, startNew, reload, copyCurrent, reviseCurrent } = editor;
+  const canSearch = Boolean(selectedMenuPermissions?.create);
   const copyDisabled =
     editor.saving ||
     editor.loading ||
@@ -107,14 +123,14 @@ export function WorkStandardCreatePage({
     editor.loading ||
     editor.loaded === null ||
     !editor.loadedIsLatest ||
-    (mode !== 'create' && !onRequestRevise);
+    (isReadOnly && !onRequestRevise);
   const handleCopy = () => {
     if (mode === 'create') copyCurrent();
     else if (editor.loaded) onRequestCopy?.(editor.loaded.workStandardId);
   };
   const handleRevise = () => {
-    if (mode === 'create') void reviseCurrent();
-    else if (editor.loaded?.materialId != null) onRequestRevise?.(editor.loaded.materialId);
+    if (!isReadOnly) reviseCurrent();
+    else if (editor.loaded) onRequestRevise?.(editor.loaded.workStandardId);
   };
 
   const actions = useMemo<PermissionActionGroupDefinition[]>(
@@ -123,11 +139,18 @@ export function WorkStandardCreatePage({
         key: 'write',
         actions: [
           {
-            label: '초기화',
+            label: '신규',
             icon: NoteAddOutlinedIcon,
             visible: canWrite && !embedded && !isReadOnly,
             disabled: editor.saving,
             onClick: () => void startNew(),
+          },
+          {
+            label: '조회',
+            icon: SearchIcon,
+            visible: canSearch && !embedded && !isReadOnly,
+            disabled: editor.saving || editor.loading || editor.loaded === null,
+            onClick: () => void reload(),
           },
           {
             label: '저장',
@@ -152,7 +175,7 @@ export function WorkStandardCreatePage({
         ],
       },
     ],
-    [canDelete, canWrite, deleteDisabled, editor.saving, embedded, isReadOnly, mode, remove, save, saveDisabled, startNew],
+    [canDelete, canSearch, canWrite, deleteDisabled, editor.loaded, editor.loading, editor.saving, embedded, isReadOnly, mode, reload, remove, save, saveDisabled, startNew],
   );
 
   useEffect(() => {
@@ -187,13 +210,21 @@ export function WorkStandardCreatePage({
     : isChild
       ? '상위 품군의 작업표준서가 아직 등록되지 않았습니다. 품군 작업표준서를 먼저 등록해 주세요.'
       : undefined;
+  const formulaBomTypeOptions = useMemo(
+    () => editor.bomTypeOptions.filter((option) => FORMULA_BOM_TYPE_CODES.includes(String(option.value))),
+    [editor.bomTypeOptions],
+  );
+  const subBomTypeOptions = useMemo(
+    () => editor.bomTypeOptions.filter((option) => SUB_MATERIAL_BOM_TYPE_CODES.includes(String(option.value))),
+    [editor.bomTypeOptions],
+  );
   const tabLabels = [
     `공정절차 ${editor.counts.process}`,
     `배합비 ${editor.counts.formula}`,
     `부재료/셋트제품 ${editor.counts.sub + editor.counts.set}`,
   ];
   const auditText = editor.loaded
-    ? `등록: ${editor.loaded.createdBy} ${editor.loaded.createdAt} · 변경: ${editor.loaded.updatedBy} ${editor.loaded.updatedAt}`
+    ? `등록: ${auditActor(editor.loaded.createdByName, editor.loaded.createdByLoginCode, editor.loaded.createdBy)} ${formatOccurredAt(editor.loaded.createdAt)} · 변경: ${auditActor(editor.loaded.updatedByName, editor.loaded.updatedByLoginCode, editor.loaded.updatedBy)} ${formatOccurredAt(editor.loaded.updatedAt)}`
     : undefined;
 
   return (
@@ -256,13 +287,12 @@ export function WorkStandardCreatePage({
           header={editor.header}
           onChange={editor.changeHeader}
           onSelectMaterial={(option) => void editor.selectMaterial(option)}
-          materialTypeOptions={editor.materialTypeOptions}
           changeTypeOptions={editor.changeTypeOptions}
           commonCodeLoading={editor.commonCodeLoading}
           validationMessages={editor.validationMessages}
           disabled={disabled}
           materialLocked={mode !== 'create'}
-          revising={revising || mode === 'edit' || editor.loaded !== null}
+          revising={mode === 'edit' || editor.loaded !== null}
           itemKind={editor.itemKind}
           groupLabel={groupLabel}
           auditText={auditText}
@@ -321,6 +351,7 @@ export function WorkStandardCreatePage({
                   key={`process-${editor.loadKey}`}
                   rows={editor.baseRows.process}
                   formulaRows={editor.formulaRows}
+                  inputLinkable={!isChild}
                   disabled={disabled}
                   validationAttempt={editor.validationAttempt}
                   groupNotice={processGroupNotice}
@@ -333,6 +364,7 @@ export function WorkStandardCreatePage({
                   rows={editor.baseRows.formula}
                   disabled={disabled}
                   readOnlyNotice={formulaNotice}
+                  bomTypeOptions={formulaBomTypeOptions}
                   onRowsChange={editor.trackFormula}
                 />
               ) : null}
@@ -341,6 +373,8 @@ export function WorkStandardCreatePage({
                   key={`sub-${editor.loadKey}`}
                   subMaterialRows={editor.baseRows.sub}
                   setProductRows={editor.baseRows.set}
+                  processRows={editor.processRows}
+                  bomTypeOptions={subBomTypeOptions}
                   disabled={disabled}
                   onSubMaterialRowsChange={editor.trackSub}
                   onSetProductRowsChange={editor.trackSet}
@@ -351,6 +385,14 @@ export function WorkStandardCreatePage({
         </Paper>
       </Box>
       {embedded ? null : <WorkStandardRouteLeaveGuard when={editor.dirty && !isReadOnly} />}
+      <WorkStandardReviseDialog
+        open={editor.reviseOpen}
+        options={editor.reviseChangeTypeOptions}
+        pending={editor.revisePending}
+        error={editor.reviseError}
+        onConfirm={(values) => void editor.confirmRevise(values)}
+        onClose={editor.closeRevise}
+      />
       {editor.dialog}
     </Box>
   );

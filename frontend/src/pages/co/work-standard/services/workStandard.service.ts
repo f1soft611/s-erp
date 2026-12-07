@@ -6,6 +6,7 @@ import type {
 import type {
   WorkStandardGroupSource,
   WorkStandardFormulaRecord,
+  WorkStandardFormulaRow,
   WorkStandardHeader,
   WorkStandardHeaderRecord,
   WorkStandardItem,
@@ -13,24 +14,34 @@ import type {
   WorkStandardProcessOption,
   WorkStandardProcessRecord,
   WorkStandardProcessRow,
+  WorkStandardRevisePayload,
   WorkStandardSavePayload,
   WorkStandardSaveRequest,
   WorkStandardSearchFilters,
   WorkStandardStatusRow,
   WorkStandardTimestamp,
+  WorkStandardUpdateRequest,
 } from '../types/workStandard.types';
+import { BOM_TYPE_PURCHASE, MATERIAL_ACCOUNT_LABELS, NEW_CHANGE_TYPE_CODE } from '../data/workStandard.data';
 import {
+  CHANGE_REASON_MAX_LENGTH,
   classifyItem,
   hasNewerGroupRevision,
   ITEM_KIND_LABELS,
+  MANAGEMENT_NO_REQUIRED_MESSAGE,
+  normalizeInputOrder,
   pickSelfProcessRows,
+  pruneInputLinks,
+  validateInputOrder,
 } from './workStandardRules';
 import {
   createWorkStandard as createWorkStandardApi,
   deleteWorkStandard as deleteWorkStandardApi,
+  getSemiFormula as getSemiFormulaApi,
   getWorkStandard as getWorkStandardApi,
   listProcessOptions,
   listWorkStandards,
+  reviseWorkStandard as reviseWorkStandardApi,
   updateWorkStandard as updateWorkStandardApi,
 } from './workStandardApi';
 import type { ProcessRow } from '../../../pr/process/types/processManagement.types';
@@ -63,12 +74,12 @@ function mapHeader(header: WorkStandardHeaderRecord): WorkStandardHeader {
     materialName: header.materialName,
     spec: header.materialSpec ?? '',
     itemAccount: '',
-    productCategory: header.materialTypeName ?? '',
-    materialTypeCode: header.materialTypeCode ?? '',
     revision: header.revision,
     changeType: header.changeTypeName ?? header.changeTypeCode,
     changeTypeCode: header.changeTypeCode,
-    managementNo: header.managementNo,
+    workStandardNo: header.workStandardNo ?? '',
+    managementNo: header.managementNo ?? '',
+    changeReason: header.changeReason ?? '',
     applyStartDt: header.applyStartDt,
     applyEndDt: header.applyEndDt ?? '',
     establishedDt: header.establishedDt ?? '',
@@ -97,13 +108,12 @@ function mapProcessRow(
       groupName: row.groupName,
       processGroup: row.groupName,
       processName: row.processName,
-      inputMaterials: row.inputMaterials,
+      // 연결의 기준은 배합비 상세 ID(= 배합비 행 rowId)이고, inputMaterials는 서버가 만든 표시값이다.
+      inputFormulaRowIds: (row.inputFormulaDetailIds ?? []).map(String),
+      inputMaterials: row.inputMaterials ?? '',
+      processImage: row.processImage ?? null,
       description: row.description,
       important: row.important,
-      place: row.place,
-      equipment: row.equipment,
-      container: row.container,
-      method: row.method,
       tempFrom: row.tempFrom,
       tempTo: row.tempTo,
       tempTol: row.tempTol,
@@ -116,11 +126,6 @@ function mapProcessRow(
       filterTool: row.filterTool,
       filterValue: row.filterValue,
       filterUnit: row.filterUnit,
-      itemName: row.itemName,
-      box: row.box,
-      qty: row.qty,
-      area: row.area,
-      workMinutes: row.workMinutes,
       remark: row.remark,
     };
   }
@@ -133,13 +138,10 @@ function mapProcessRow(
     groupName: row.groupName,
     processGroup: row.groupName,
     processName: row.processName,
+    inputFormulaRowIds: [],
     inputMaterials: '',
     description: '',
     important: false,
-    place: '',
-    equipment: '',
-    container: '',
-    method: '',
     tempFrom: 0,
     tempTo: 0,
     tempTol: 0,
@@ -152,11 +154,6 @@ function mapProcessRow(
     filterTool: '',
     filterValue: 0,
     filterUnit: '',
-    itemName: '',
-    box: '',
-    qty: 0,
-    area: 0,
-    workMinutes: 0,
     remark: '',
   };
 }
@@ -172,11 +169,9 @@ function mapFormulaRow(row: WorkStandardFormulaRecord): WorkStandardItem['formul
     spec: row.materialSpec ?? '',
     unit: row.unit ?? '',
     contentPercent: row.contentPercent,
-    consumeProcess: row.consumeProcess,
-    bomType: row.bomType,
+    // 예전에 저장된 빈 값은 기본값(구매품)으로 보여 준다. 저장하면 PURCHASE가 저장된다.
+    bomType: row.bomType?.trim() ? row.bomType : BOM_TYPE_PURCHASE,
     materialDissolving: row.materialDissolving,
-    validFrom: row.validFrom ?? '',
-    validTo: row.validTo ?? '',
   };
 }
 
@@ -200,8 +195,6 @@ function mapWorkStandard(record: Awaited<ReturnType<typeof getWorkStandardApi>>)
       requiredQty: row.requiredQty,
       consumeProcess: row.consumeProcess,
       bomType: row.bomType,
-      validFrom: row.validFrom ?? '',
-      validTo: row.validTo ?? '',
     })),
     setProductRows: record.setProductRows.map((row) => ({
       rowId: String(row.setProductDetailId),
@@ -211,11 +204,18 @@ function mapWorkStandard(record: Awaited<ReturnType<typeof getWorkStandardApi>>)
       materialName: row.materialName,
       qty: row.qty,
       unit: row.unit ?? '',
+      consumeProcess: row.consumeProcess ?? '',
+      bomType: row.bomType ?? '',
       remark: row.remark,
     })),
     createdBy: String(record.header.createdBy ?? ''),
+    createdByName: record.header.createdByName ?? undefined,
+    createdByProfileImage: record.header.createdByProfileImage ?? null,
+    createdByLoginCode: record.header.createdByLoginCode ?? undefined,
     createdAt: record.header.createdAt ?? '',
     updatedBy: String(record.header.updatedBy ?? ''),
+    updatedByName: record.header.updatedByName ?? undefined,
+    updatedByLoginCode: record.header.updatedByLoginCode ?? undefined,
     updatedAt: record.header.updatedAt ?? '',
   };
 }
@@ -254,7 +254,7 @@ export function filterWorkStandards(
     if (filters.periodFrom && item.applyStartDt < filters.periodFrom) return false;
     if (filters.periodTo && item.applyStartDt > filters.periodTo) return false;
     if (!keyword) return true;
-    return [item.materialCode, item.materialName, item.managementNo]
+    return [item.materialCode, item.materialName, item.workStandardNo, item.managementNo]
       .some((value) => value.toLowerCase().includes(keyword));
   });
 }
@@ -262,6 +262,7 @@ export function filterWorkStandards(
 export function toWorkStandardStatusRow(item: WorkStandardItem): WorkStandardStatusRow {
   return {
     workStandardId: item.workStandardId,
+    workStandardNo: item.workStandardNo,
     managementNo: item.managementNo,
     materialCode: item.materialCode,
     materialName: item.materialName,
@@ -300,7 +301,8 @@ export async function searchWorkStandards(
     const header = mapHeader(record);
     return {
       workStandardId: record.workStandardId,
-      managementNo: record.managementNo,
+      workStandardNo: header.workStandardNo,
+      managementNo: header.managementNo,
       materialCode: record.materialCode,
       materialName: record.materialName,
       itemKind: record.itemKind,
@@ -326,6 +328,13 @@ export async function searchWorkStandards(
 
 export async function getWorkStandard(workStandardId: number): Promise<WorkStandardItem> {
   return mapWorkStandard(await getWorkStandardApi(workStandardId));
+}
+
+/** 반제품 원료의 최신 리비전 배합비를 읽기 전용 하위 행으로 읽어 온다. 저장하지 않는다. */
+export async function fetchSemiFormula(materialId: number): Promise<WorkStandardFormulaRow[]> {
+  if (!isPositiveId(materialId)) throw new Error('반제품 원료를 선택해 주세요.');
+  const rows = await getSemiFormulaApi(materialId);
+  return rows.map((row) => ({ ...mapFormulaRow(row), readOnly: true }));
 }
 
 /** The documented list/detail endpoints provide the latest item; no revision-specific route is assumed. */
@@ -391,11 +400,15 @@ function optionalId(value: number | null | undefined, label: string): number | n
 function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveRequest {
   const header = payload.header;
   if (!isPositiveId(header.materialId)) throw new Error('품목을 선택해 주세요.');
+  const managementNo = (header.managementNo ?? '').trim();
+  if (!managementNo) throw new Error(MANAGEMENT_NO_REQUIRED_MESSAGE);
   if (!header.changeTypeCode?.trim()) throw new Error('변경구분 코드를 선택해 주세요.');
+  // 품규는 자체 배합이 없고, 반제품 하위(읽기 전용) 행은 저장하지 않는다. 최상위 행만 보낸다.
+  const ownFormulaRows = payload.itemKind === 'child' ? [] : payload.formulaRows.filter((row) => !row.readOnly);
 
   const base = {
     materialId: header.materialId,
-    ...(header.materialTypeCode ? { materialTypeCode: header.materialTypeCode } : {}),
+    managementNo,
     changeType: header.changeTypeCode,
     applyStartDt: header.applyStartDt,
     applyEndDt: optionalDate(header.applyEndDt),
@@ -404,7 +417,7 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
     productionManagerId: optionalId(header.productionManagerId, '생산책임자'),
     researcherId: optionalId(header.researcherId, '담당연구원'),
     salesManagerId: optionalId(header.salesManagerId, '영업담당자'),
-    processRows: pickSelfProcessRows(payload.processRows).map((row) => {
+    processRows: pruneInputLinks(pickSelfProcessRows(payload.processRows), ownFormulaRows).map((row) => {
       if (!isPositiveId(row.processMapId)) throw new Error('공정 연결 ID를 선택해 주세요.');
       const processDetailId = payload.mode === 'edit'
         ? optionalId(row.processDetailId, '공정 상세')
@@ -412,13 +425,9 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
       return {
         ...(processDetailId === null ? {} : { processDetailId }),
         processMapId: row.processMapId,
-        inputMaterials: row.inputMaterials,
+        inputFormulaKeys: payload.itemKind === 'child' ? [] : row.inputFormulaRowIds,
         description: row.description,
         important: row.important,
-        place: row.place,
-        equipment: row.equipment,
-        container: row.container,
-        method: row.method,
         tempFrom: row.tempFrom,
         tempTo: row.tempTo,
         tempTol: row.tempTol,
@@ -431,17 +440,15 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
         filterTool: row.filterTool,
         filterValue: row.filterValue,
         filterUnit: row.filterUnit,
-        itemName: row.itemName,
-        box: row.box,
-        qty: row.qty,
-        area: row.area,
-        workMinutes: row.workMinutes,
         remark: row.remark,
       };
     }),
-    formulaRows: payload.formulaRows.map((row, index) => {
+    formulaRows: ownFormulaRows.map((row, index) => {
       if (!isPositiveId(row.materialId)) throw new Error('배합비 품목을 선택해 주세요.');
-      if (!row.inputOrder.trim()) throw new Error(`배합비 ${index + 1}행의 투입순서를 입력해 주세요.`);
+      const inputOrder = normalizeInputOrder(row.inputOrder);
+      if (!inputOrder) throw new Error(`배합비 ${index + 1}행의 투입순서를 입력해 주세요.`);
+      const inputOrderMessage = validateInputOrder(inputOrder);
+      if (inputOrderMessage) throw new Error(`배합비 ${index + 1}행: ${inputOrderMessage}`);
       const formulaDetailId = payload.mode === 'edit'
         ? optionalId(row.formulaDetailId, '배합비 상세')
         : null;
@@ -451,14 +458,12 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
       }
       return {
         ...(formulaDetailId === null ? {} : { formulaDetailId }),
-        inputOrder: row.inputOrder.trim(),
+        clientKey: row.rowId,
+        inputOrder,
         materialId: row.materialId,
         contentPercent,
-        consumeProcess: row.consumeProcess,
-        bomType: row.bomType,
+        bomType: row.bomType.trim() || BOM_TYPE_PURCHASE,
         materialDissolving: row.materialDissolving,
-        validFrom: optionalDate(row.validFrom),
-        validTo: optionalDate(row.validTo),
       };
     }),
     subMaterialRows: payload.subMaterialRows.flatMap((row) => {
@@ -474,12 +479,11 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
         requiredQty: row.requiredQty,
         consumeProcess: row.consumeProcess,
         bomType: row.bomType,
-        validFrom: optionalDate(row.validFrom),
-        validTo: optionalDate(row.validTo),
       }];
     }),
     setProductRows: payload.setProductRows.flatMap((row) => {
-      const hasValues = row.qty !== 0 || row.remark.trim() !== '';
+      const hasValues = row.qty !== 0 || row.consumeProcess.trim() !== '' || row.bomType.trim() !== ''
+        || row.remark.trim() !== '';
       if (!row.materialId && !hasValues) return [];
       if (!isPositiveId(row.materialId)) throw new Error('셋트제품 품목을 선택해 주세요.');
       const setProductDetailId = payload.mode === 'edit'
@@ -489,6 +493,8 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
         ...(setProductDetailId === null ? {} : { setProductDetailId }),
         materialId: row.materialId,
         qty: row.qty,
+        consumeProcess: row.consumeProcess,
+        bomType: row.bomType,
         remark: row.remark,
       }];
     }),
@@ -508,6 +514,32 @@ export async function saveWorkStandard(payload: WorkStandardSavePayload): Promis
     ? await updateWorkStandardApi(payload.workStandardId as number, request as Extract<WorkStandardSaveRequest, { expectedUpdatedAt: string }>)
     : await createWorkStandardApi(request as Exclude<WorkStandardSaveRequest, { expectedUpdatedAt: string }>);
   return mapWorkStandard(saved);
+}
+
+/**
+ * 버전 갱신. 현재 화면 내용을 기준 Revision의 수정 요청 형태로 만들고, 변경구분·변경사유를 더해
+ * 새 Revision 생성 API로 보낸다. 신규등록(NEW)은 버전 갱신의 변경구분으로 쓸 수 없다.
+ */
+export async function reviseWorkStandard(
+  workStandardId: number,
+  payload: WorkStandardRevisePayload,
+): Promise<WorkStandardItem> {
+  const changeTypeCode = payload.changeTypeCode.trim();
+  if (!changeTypeCode || changeTypeCode.toUpperCase() === NEW_CHANGE_TYPE_CODE) {
+    throw new Error('버전 갱신의 변경구분을 선택해 주세요.');
+  }
+  const changeReason = payload.changeReason.trim();
+  if (changeReason.length > CHANGE_REASON_MAX_LENGTH) {
+    throw new Error(`변경사유는 ${CHANGE_REASON_MAX_LENGTH}자 이하로 입력해 주세요.`);
+  }
+  const request = toSaveRequest({
+    ...payload,
+    mode: 'edit',
+    workStandardId,
+    header: { ...payload.header, changeTypeCode },
+  }) as WorkStandardUpdateRequest;
+  const revised = await reviseWorkStandardApi(workStandardId, { ...request, changeReason });
+  return mapWorkStandard(revised);
 }
 
 export async function deleteWorkStandard(workStandardId: number): Promise<void> {
@@ -539,7 +571,7 @@ export const searchWorkStandardMaterials: MasterPickerSearch = async (keyword) =
       [
         ['품목규격', material.materialSpec],
         ['단위', material.unit],
-        ['품목계정', material.materialTypeCode],
+        ['품목계정', MATERIAL_ACCOUNT_LABELS[String(material.materialTypeCode ?? '').trim()] ?? material.materialTypeCode],
       ] as [string, string | null | undefined][]
     )
       .filter(([, value]) => typeof value === 'string' && value.trim())

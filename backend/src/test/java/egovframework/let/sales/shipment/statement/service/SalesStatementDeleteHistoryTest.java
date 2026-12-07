@@ -39,7 +39,8 @@ class SalesStatementDeleteHistoryTest {
 
     @BeforeEach
     void setUp() {
-        service = new SalesStatementServiceImpl(dao, sequence, systemPolicyService, history);
+        service = new SalesStatementServiceImpl(dao, sequence, systemPolicyService, history,
+                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class));
     }
 
     @Test
@@ -88,5 +89,23 @@ class SalesStatementDeleteHistoryTest {
 
         verify(history, never()).recordDelete(any(), any(), any(), any(), any(), any());
         verify(history, never()).recordDelete(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void deleteLocksTheDeliveryDetailsBeforeCheckingForClosedOnes() throws Exception {
+        Map<String, Object> header = new HashMap<String, Object>();
+        header.put("statementNo", "ST-001");
+        header.put("statementDt", "2026-12-03");
+        when(dao.selectHeader(anyMap())).thenReturn(header);
+        when(dao.selectDetails(anyMap())).thenReturn(Arrays.<Map<String, Object>>asList());
+        when(dao.deleteHeader(anyMap())).thenReturn(1);
+
+        service.delete(1L, "tester", 10L);
+
+        // 마감과 동시에 실행돼도 가드가 무력화되지 않도록 출하 상세를 먼저 잠근 뒤 마감 여부를 센다.
+        InOrder inOrder = org.mockito.Mockito.inOrder(dao);
+        inOrder.verify(dao).lockDeliveryDetailsByStatement(anyMap());
+        inOrder.verify(dao).countClosedDetailsByStatement(anyMap());
+        inOrder.verify(dao).deleteHeader(anyMap());
     }
 }

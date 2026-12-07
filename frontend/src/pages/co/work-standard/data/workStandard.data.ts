@@ -1,6 +1,6 @@
 import type { F1GridOption } from '../../../../shared/components/f1-grid';
 import { createEmptyProcessRow } from './workStandardProcess';
-import { classifyItem } from '../services/workStandardRules';
+import { classifyItem, deriveInputMaterials, expandInputOrdersToRowIds } from '../services/workStandardRules';
 import type {
   WorkStandardFormulaRow,
   WorkStandardHeader,
@@ -17,9 +17,34 @@ const toOptions = (values: string[]): F1GridOption[] =>
 /** 현황 검색 필터용 변경구분 옵션. 기본정보 편집 옵션은 공통코드에서 조회한다. */
 export const CHANGE_TYPE_OPTIONS = toOptions(['신규등록', '품질분석규격변경', '배합변경', '공정변경']);
 export const PROCESS_OPTIONS = toOptions(['용해', '혼합가열', '혼합믹서', '성형']);
-export const BOM_TYPE_OPTIONS = toOptions(['부재료', '포장재', '셋트구성']);
 
 export const OPEN_END_DATE = '9999-12-31';
+
+/** 배합비 BOM구분 공통코드(WORK_STANDARD_BOM_TYPE) 항목 코드. */
+export const BOM_TYPE_GROUP_CODE = 'WORK_STANDARD_BOM_TYPE';
+export const BOM_TYPE_PURCHASE = 'PURCHASE';
+export const BOM_TYPE_SEMI = 'SEMI';
+export const BOM_TYPE_SUB = 'SUB';
+export const BOM_TYPE_SET = 'SET';
+/** 배합비 탭과 부재료/셋트제품 탭이 각각 쓰는 BOM구분 코드. 같은 공통코드 그룹을 나눠 쓴다. */
+export const FORMULA_BOM_TYPE_CODES = [BOM_TYPE_PURCHASE, BOM_TYPE_SEMI];
+export const SUB_MATERIAL_BOM_TYPE_CODES = [BOM_TYPE_SUB, BOM_TYPE_SET];
+
+/** 품목 계정분류(material_type_code) 코드와 화면 이름. 품목 도움창에 한글로 보여 준다. */
+export const MATERIAL_ACCOUNT_LABELS: Record<string, string> = {
+  PRODUCT: '제품',
+  SEMI: '반제품',
+  GOODS: '상품',
+  RAW: '원재료',
+  SUB: '부재료',
+  SUPPLY: '소모품',
+};
+
+export const SEMI_ACCOUNT_LABEL = MATERIAL_ACCOUNT_LABELS.SEMI;
+
+/** 신규 등록의 변경구분(WORK_STANDARD_CHANGE_TYPE). 버전 갱신에서는 선택할 수 없다. */
+export const NEW_CHANGE_TYPE_CODE = 'NEW';
+export const NEW_CHANGE_TYPE_LABEL = '신규등록';
 
 export function createEmptyWorkStandardHeader(): WorkStandardHeader {
   return {
@@ -28,12 +53,12 @@ export function createEmptyWorkStandardHeader(): WorkStandardHeader {
     materialName: '',
     spec: '',
     itemAccount: '',
-    productCategory: '',
-    materialTypeCode: '',
     revision: 1,
-    changeType: '',
-    changeTypeCode: '',
+    changeType: NEW_CHANGE_TYPE_LABEL,
+    changeTypeCode: NEW_CHANGE_TYPE_CODE,
+    workStandardNo: '',
     managementNo: '',
+    changeReason: '',
     applyStartDt: '',
     applyEndDt: OPEN_END_DATE,
     establishedDt: '',
@@ -75,30 +100,29 @@ type FormulaSeed = [
   materialName: string,
   spec: string,
   contentPercent: number,
-  consumeProcess: string,
   bomType?: string,
   materialDissolving?: boolean,
 ];
 
 const DARK_FORMULA: FormulaSeed[] = [
-  ['가', '000112', '다크 커버처 초콜릿 70%', '5kg', 48, '용해', '주원료', true],
-  ['나', '000131', '생크림', '1L', 32, '혼합가열', '주원료', true],
-  ['다', '000135', '물엿', '25kg', 5, '혼합가열', '주원료', true],
-  ['라', '000140', '무염버터', '450g', 5, '혼합가열', '주원료', true],
-  ['마', '000152', '바닐라 엑스트랙', '500ml', 1, '혼합믹서', '부재료', false],
-  ['바', '000118', '코코아파우더 (코팅용)', '1kg', 9, '성형', '부재료', true],
+  ['가', '000112', '다크 커버처 초콜릿 70%', '5kg', 48, BOM_TYPE_PURCHASE, true],
+  ['나', '000131', '생크림', '1L', 32, BOM_TYPE_PURCHASE, true],
+  ['다', '000135', '물엿', '25kg', 5, BOM_TYPE_PURCHASE, true],
+  ['라', '000140', '무염버터', '450g', 5, BOM_TYPE_PURCHASE, true],
+  ['마', '000152', '바닐라 엑스트랙', '500ml', 1, BOM_TYPE_PURCHASE, false],
+  ['바', '000118', '코코아파우더 (코팅용)', '1kg', 9, BOM_TYPE_PURCHASE, true],
 ];
 
 const MILK_FORMULA: FormulaSeed[] = [
-  ['가', '000114', '밀크 커버처 초콜릿 38%', '5kg', 45, '용해', '주원료', true],
-  ['나', '000131', '생크림', '1L', 35, '혼합가열', '주원료', true],
-  ['다', '000135', '물엿', '25kg', 5, '혼합가열', '주원료', true],
-  ['라', '000118', '코코아파우더 (코팅용)', '1kg', 15, '성형', '부재료', true],
+  ['가', '000114', '밀크 커버처 초콜릿 38%', '5kg', 45, BOM_TYPE_PURCHASE, true],
+  ['나', '000131', '생크림', '1L', 35, BOM_TYPE_PURCHASE, true],
+  ['다', '000135', '물엿', '25kg', 5, BOM_TYPE_PURCHASE, true],
+  ['라', '000118', '코코아파우더 (코팅용)', '1kg', 15, BOM_TYPE_PURCHASE, true],
 ];
 
 function toFormulaRows(workStandardId: number, seeds: FormulaSeed[]): WorkStandardFormulaRow[] {
   return seeds.map(
-    ([inputOrder, materialCode, materialName, spec, contentPercent, consumeProcess, bomType = '', materialDissolving = false], index) => ({
+    ([inputOrder, materialCode, materialName, spec, contentPercent, bomType = BOM_TYPE_PURCHASE, materialDissolving = false], index) => ({
       rowId: `formula-${workStandardId}-${index + 1}`,
       inputOrder,
       materialId: null,
@@ -107,28 +131,30 @@ function toFormulaRows(workStandardId: number, seeds: FormulaSeed[]): WorkStanda
       spec,
       unit: 'kg',
       contentPercent,
-      consumeProcess,
       bomType,
       materialDissolving,
-      validFrom: '1900-01-01',
-      validTo: OPEN_END_DATE,
     }),
   );
 }
 
-type ProcessSeed = [processGroup: string, processName: string, description: string, overrides?: Partial<WorkStandardProcessRow>];
+type ProcessSeedOverrides = Partial<WorkStandardProcessRow> & {
+  /** 배합비의 투입순서 라벨. 같은 라벨의 배합비 행이 모두 연결된다. */
+  inputOrders?: string[];
+};
+
+type ProcessSeed = [processGroup: string, processName: string, description: string, overrides?: ProcessSeedOverrides];
 
 const GROUP_PROCESS: ProcessSeed[] = [
   ['해동', '해동', '생크림은 냉장고에서 해동하여 사용한다.'],
-  ['배합', '투입', '카라멜액상은 투입 후 계량비닐을 간장으로 헹구어 잔량이 남지 않도록 투입한다.', { inputMaterials: '가, 나, 다, 라, 마, 바', equipment: '교반기' }],
+  ['배합', '투입', '카라멜액상은 투입 후 계량비닐을 간장으로 헹구어 잔량이 남지 않도록 투입한다.', { inputOrders: ['가', '나', '다', '라', '마'] }],
   ['가열', '가열', '92±2℃에서 30±1분간 가열한다.', { tempFrom: 90, tempTo: 94, tempTol: 2, durationFrom: 29, durationTo: 31 }],
-  ['배합', '투입', '원료 투입 후 10분간 교반기 가동한다. (교반속도 6~7)', { inputMaterials: '사', equipment: '교반기' }],
+  ['배합', '투입', '원료 투입 후 10분간 교반기 가동한다. (교반속도 6~7)', { inputOrders: ['바'] }],
   ['검수', '검수(배합)', 'Brix, 염도, pH, 점도, 관능 검수 철저히 실시한다.', { important: true }],
   ['성형', '성형', '성형 틀에 충진 후 냉각한다.'],
 ];
 
 const CHILD_PROCESS: ProcessSeed[] = [
-  ['포장', '포장', '12입 박스에 소분하여 포장한다.', { box: '12입', qty: 12 }],
+  ['포장', '포장', '12입 박스에 소분하여 포장한다.', { remark: '12입 박스 기준' }],
   ['검수', '포장', '중량과 밀봉 상태를 확인한다.', { important: true }],
 ];
 
@@ -137,27 +163,37 @@ const SIMPLE_PROCESS: ProcessSeed[] = [
   ['성형', '성형', '성형 후 냉각한다.'],
 ];
 
-function toProcessRows(workStandardId: number, seeds: ProcessSeed[]): WorkStandardProcessRow[] {
-  return seeds.map(([processGroup, processName, description, overrides], index) => ({
-    ...createEmptyProcessRow('self'),
-    rowId: `process-${workStandardId}-${index + 1}`,
-    processGroup,
-    processName,
-    description,
-    ...overrides,
-  }));
+function toProcessRows(
+  workStandardId: number,
+  seeds: ProcessSeed[],
+  formulaRows: WorkStandardFormulaRow[],
+): WorkStandardProcessRow[] {
+  return seeds.map(([processGroup, processName, description, overrides = {}], index) => {
+    const { inputOrders = [], ...rowOverrides } = overrides;
+    const inputFormulaRowIds = expandInputOrdersToRowIds(formulaRows, inputOrders);
+    return {
+      ...createEmptyProcessRow('self'),
+      rowId: `process-${workStandardId}-${index + 1}`,
+      processGroup,
+      processName,
+      description,
+      inputFormulaRowIds,
+      inputMaterials: deriveInputMaterials(formulaRows, inputFormulaRowIds),
+      ...rowOverrides,
+    };
+  });
 }
 
 function toSubMaterials(workStandardId: number): WorkStandardSubMaterialRow[] {
   return [
-    { rowId: `sub-${workStandardId}-1`, materialId: null, materialCode: '300101', materialName: '포장 박스', unit: 'EA', requiredQty: 1, consumeProcess: '포장', bomType: '포장재', validFrom: '1900-01-01', validTo: OPEN_END_DATE },
-    { rowId: `sub-${workStandardId}-2`, materialId: null, materialCode: '300102', materialName: '완충재', unit: 'EA', requiredQty: 2, consumeProcess: '포장', bomType: '부재료', validFrom: '1900-01-01', validTo: OPEN_END_DATE },
+    { rowId: `sub-${workStandardId}-1`, materialId: null, materialCode: '300101', materialName: '포장 박스', unit: 'EA', requiredQty: 1, consumeProcess: '포장', bomType: BOM_TYPE_SUB },
+    { rowId: `sub-${workStandardId}-2`, materialId: null, materialCode: '300102', materialName: '완충재', unit: 'EA', requiredQty: 2, consumeProcess: '포장', bomType: BOM_TYPE_SUB },
   ];
 }
 
 function toSetProducts(workStandardId: number): WorkStandardSetProductRow[] {
   return [
-    { rowId: `set-${workStandardId}-1`, materialId: null, materialCode: '400101', materialName: '선물세트 구성품 A', qty: 1, unit: 'SET', remark: '' },
+    { rowId: `set-${workStandardId}-1`, materialId: null, materialCode: '400101', materialName: '선물세트 구성품 A', qty: 1, unit: 'SET', consumeProcess: '포장', bomType: BOM_TYPE_SET, remark: '' },
   ];
 }
 
@@ -191,6 +227,7 @@ function buildSampleItem(seed: WorkStandardSeed): WorkStandardItem {
   const material = materials.get(seed.materialId);
   if (!material) throw new Error(`Unknown sample material: ${seed.materialId}`);
   const itemKind = classifyItem(material, materials);
+  const formulaRows = toFormulaRows(seed.id, seed.formula);
   return {
     ...createEmptyWorkStandardHeader(),
     workStandardId: seed.id,
@@ -202,9 +239,10 @@ function buildSampleItem(seed: WorkStandardSeed): WorkStandardItem {
     materialName: material.materialName,
     spec: material.spec,
     itemAccount: material.itemAccount,
-    productCategory: '현장용',
     revision: seed.revision,
-    changeType: seed.revision === 1 ? '신규등록' : '품질분석규격변경',
+    changeType: seed.revision === 1 ? NEW_CHANGE_TYPE_LABEL : '품질분석규격변경',
+    changeTypeCode: seed.revision === 1 ? NEW_CHANGE_TYPE_CODE : 'QUALITY_ANALYSIS_SPEC_CHANGE',
+    workStandardNo: `WS-20260210-${String(seed.id).padStart(4, '0')}`,
     managementNo: `라-F-07-${String(seed.id).padStart(3, '0')}`,
     applyStartDt: seed.startDt,
     applyEndDt: seed.closedEndDt ?? OPEN_END_DATE,
@@ -213,8 +251,8 @@ function buildSampleItem(seed: WorkStandardSeed): WorkStandardItem {
     productionManager: '이광우',
     researcher: '박준혁',
     salesManager: '김종민',
-    processRows: toProcessRows(seed.id, seed.process),
-    formulaRows: toFormulaRows(seed.id, seed.formula),
+    processRows: toProcessRows(seed.id, seed.process, formulaRows),
+    formulaRows,
     subMaterialRows: toSubMaterials(seed.id),
     setProductRows: seed.id === 1 ? toSetProducts(seed.id) : [],
     createdBy: '남경서',

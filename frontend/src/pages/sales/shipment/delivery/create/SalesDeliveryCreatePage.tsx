@@ -88,7 +88,9 @@ export function SalesDeliveryCreatePage({
   const canSave = canRead && mode !== 'view' && Boolean(savedId ? permissions?.update : permissions?.create);
   const canDelete = canRead && mode !== 'view' && Boolean(savedId && permissions?.delete);
   const policyReady = policyState.status === 'ready' || policyState.status === 'unmanaged';
-  const editable = canSave && !pending && !loading && !locked && !overDelivery && policyReady;
+  // 명세서가 발행되었거나 매출마감된 출하는 서버도 수정/삭제를 막는다(409). 화면도 미리 막고 이유를 보여 준다.
+  const downstreamLocked = Boolean(item?.details?.some((detail) => detail.detailStatus === '명세서발행' || detail.detailStatus === '매출마감'));
+  const editable = canSave && !pending && !loading && !locked && !downstreamLocked && !overDelivery && policyReady;
   const dirty = JSON.stringify(form) !== baseline;
   useUnsavedChangesBeforeUnload(dirty);
   const blocker = useBlocker(!embedded && (dirty || pending));
@@ -200,7 +202,7 @@ export function SalesDeliveryCreatePage({
     await savePayload(buildDeliveryPayload(current, policy));
   }, [editable, form, savePayload, policy, savedId, dirty]);
   const requestDelete = useCallback(() => setConfirm('delete'), []);
-  const deleteDisabled = pending || loading || locked || Boolean(overDelivery);
+  const deleteDisabled = pending || loading || locked || downstreamLocked || Boolean(overDelivery);
   useEffect(() => {
     if (embedded) onEmbeddedActionsChange?.({
       canSave, canDelete, saving: pending, saveDisabled: !editable || (savedId !== undefined && !dirty), deleteDisabled,
@@ -266,6 +268,7 @@ export function SalesDeliveryCreatePage({
           ? <SalesDecimalPolicyError status={policyState.status} network={policyState.network} /> : null}
         {error ? <Alert severity="error" onClose={() => setError('')}>{error}</Alert> : null}
       </PageMessageSlot>
+      {downstreamLocked ? <Alert severity="info">거래명세서가 발행되었거나 매출마감된 출하는 수정/삭제할 수 없습니다. 명세서(또는 마감)를 먼저 취소해 주세요.</Alert> : null}
       {locked && savedId ? <Button startIcon={<SearchIcon />} disabled={pending || loading} onClick={() => void load(savedId)}>재조회</Button> : null}
       {loading ? <Typography role="status">출하를 불러오는 중입니다.</Typography> : null}
         <Paper variant="outlined" sx={{ p: 2, minWidth: 0, borderRadius: 1 }}>
