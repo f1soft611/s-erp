@@ -142,6 +142,10 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         validateDeliveryId(salesDeliveryId);
         validatePayload(payload);
         Map<String, Object> params = deliveryParams(tenantId, salesDeliveryId);
+        SalesDeliveryVO stored = salesDeliveryDAO.lockDeliveryHeader(params);
+        if (stored == null) {
+            throw deliveryNotFound();
+        }
         SalesDeliveryVO observed = salesDeliveryDAO.selectDelivery(params);
         if (observed == null) {
             throw deliveryNotFound();
@@ -153,10 +157,6 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         }
         Map<Long, SalesDeliverySourceOrderHeaderVO> sourceOrders =
                 lockAndValidateOrders(tenantId, payload, observedDetails, true);
-        SalesDeliveryVO stored = salesDeliveryDAO.lockDeliveryHeader(params);
-        if (stored == null) {
-            throw deliveryNotFound();
-        }
         requireNoStatementOrClosing(params);
         validateDeliveryLink(stored, payload);
         validateCustomer(tenantId, payload.getCustomerId());
@@ -204,6 +204,10 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         validatePrincipal(tenantId, userId);
         validateDeliveryId(salesDeliveryId);
         Map<String, Object> params = deliveryParams(tenantId, salesDeliveryId);
+        SalesDeliveryVO stored = salesDeliveryDAO.lockDeliveryHeader(params);
+        if (stored == null) {
+            throw deliveryNotFound();
+        }
         SalesDeliveryVO observed = salesDeliveryDAO.selectDelivery(params);
         if (observed == null) {
             throw deliveryNotFound();
@@ -214,10 +218,6 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         }
         if (ORDER.equals(observed.getDeliveryType())) {
             lockExistingSourceOrders(tenantId, observed.getSalesOrderId(), observed.getCustomerId(), observedDetails);
-        }
-        SalesDeliveryVO stored = salesDeliveryDAO.lockDeliveryHeader(params);
-        if (stored == null) {
-            throw deliveryNotFound();
         }
         if (!same(observed.getDeliveryType(), stored.getDeliveryType())
                 || !same(observed.getCustomerId(), stored.getCustomerId())
