@@ -41,6 +41,8 @@ export type WorkStandardProcessRow = {
   inputFormulaRowIds: string[];
   /** 표시 전용. 연결된 배합비 행의 현재 투입순서를 중복 없이 연결 순서대로 ` > `로 이은 값. 저장하지 않는다. */
   inputMaterials: string;
+  /** 표시 전용. 공정관리에 등록된 공정 사진(데이터 URL). 저장하지 않는다. */
+  processImage?: string | null;
   description: string;
   important: boolean;
   tempFrom: number;
@@ -142,6 +144,9 @@ export type WorkStandardItem = WorkStandardHeader & {
   subMaterialRows: WorkStandardSubMaterialRow[];
   setProductRows: WorkStandardSetProductRow[];
   createdBy: string;
+  /** 등록자 이름·프로필 사진(데이터 URL). 서버가 등록자 계정에서 읽어 준다. */
+  createdByName?: string;
+  createdByProfileImage?: string | null;
   createdAt: string;
   updatedBy: string;
   updatedAt: string;
@@ -292,6 +297,8 @@ export type WorkStandardHeaderRecord = {
   expectedUpdatedAt?: WorkStandardTimestamp | null;
   createdAt: WorkStandardTimestamp | null;
   createdBy: number | null;
+  createdByName?: string | null;
+  createdByProfileImage?: string | null;
   updatedAt: WorkStandardTimestamp | null;
   updatedBy: number | null;
   materialCode: string;
@@ -314,6 +321,8 @@ export type WorkStandardProcessRecord = Omit<
   inputFormulaDetailIds: number[];
   /** 서버가 만든 표시용 투입원료. 읽기 전용이며 다시 보내지 않는다. */
   inputMaterials: string;
+  /** 공정관리의 공정 사진(데이터 URL). 읽기 전용. */
+  processImage?: string | null;
   processDetailId: number;
   processMapId: number;
   processId: number;

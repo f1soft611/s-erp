@@ -34,6 +34,9 @@ public interface WorkStandardDAO {
 
     Boolean selectActiveUser(WorkStandardReferenceCondition condition) throws Exception;
 
+    /** 사용자 ID(referenceId)의 로그인 코드. 이력·댓글 작성자 표기에 쓴다. */
+    String selectLoginCodeByUserId(WorkStandardReferenceCondition condition) throws Exception;
+
     Boolean selectActiveProcessMap(WorkStandardReferenceCondition condition) throws Exception;
 
     Boolean selectActiveCommonCode(WorkStandardReferenceCondition condition) throws Exception;

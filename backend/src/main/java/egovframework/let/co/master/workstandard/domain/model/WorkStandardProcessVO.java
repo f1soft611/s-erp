@@ -14,6 +14,8 @@ public class WorkStandardProcessVO extends WorkStandardDetailVO {
     private Long processMapId;
     private Long processId;
     private String processName;
+    @Schema(description = "공정관리에 등록된 공정 사진(데이터 URL). 없으면 null")
+    private String processImage;
     private Long groupId;
     private String groupName;
     @Schema(description = "파생 표시값: 연결된 배합비 행의 투입순서(중복 제거, 연결 순서)를 \" > \"로 연결")

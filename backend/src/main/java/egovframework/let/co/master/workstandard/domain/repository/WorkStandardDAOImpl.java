@@ -61,6 +61,11 @@ public class WorkStandardDAOImpl extends EgovAbstractMapper implements WorkStand
     }
 
     @Override
+    public String selectLoginCodeByUserId(WorkStandardReferenceCondition condition) {
+        return selectOne("WorkStandardDAO.selectLoginCodeByUserId", condition);
+    }
+
+    @Override
     public Boolean selectActiveProcessMap(WorkStandardReferenceCondition condition) {
         return selectOne("WorkStandardDAO.selectActiveProcessMap", condition);
     }

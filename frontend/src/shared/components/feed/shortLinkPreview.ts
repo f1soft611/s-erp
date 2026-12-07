@@ -23,6 +23,7 @@ const LABELS: Record<ShortLinkContentType, string> = {
   PURCHASE_RECEIPT: '입고 문서',
   PURCHASE_OUTBOUND_REQUEST: '출고의뢰 문서',
   QUALITY_INSPECTION: '수입검사 문서',
+  WORK_STANDARD: '작업표준서 문서',
 };
 
 export async function loadShortLinkPreview(code: string): Promise<ShortLinkPreview> {

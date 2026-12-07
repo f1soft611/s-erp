@@ -111,6 +111,7 @@ function mapProcessRow(
       // 연결의 기준은 배합비 상세 ID(= 배합비 행 rowId)이고, inputMaterials는 서버가 만든 표시값이다.
       inputFormulaRowIds: (row.inputFormulaDetailIds ?? []).map(String),
       inputMaterials: row.inputMaterials ?? '',
+      processImage: row.processImage ?? null,
       description: row.description,
       important: row.important,
       tempFrom: row.tempFrom,
@@ -208,6 +209,8 @@ function mapWorkStandard(record: Awaited<ReturnType<typeof getWorkStandardApi>>)
       remark: row.remark,
     })),
     createdBy: String(record.header.createdBy ?? ''),
+    createdByName: record.header.createdByName ?? undefined,
+    createdByProfileImage: record.header.createdByProfileImage ?? null,
     createdAt: record.header.createdAt ?? '',
     updatedBy: String(record.header.updatedBy ?? ''),
     updatedAt: record.header.updatedAt ?? '',

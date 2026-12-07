@@ -40,6 +40,8 @@ public class WorkStandardHeaderVO {
     private String changeTypeName;
     private String groupMaterialCode;
     private String groupMaterialName;
+    private String createdByName;
+    private String createdByProfileImage;
     private String productionManagerName;
     private String researcherName;
     private String salesManagerName;

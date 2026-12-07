@@ -943,13 +943,27 @@ describe('work standard status page', () => {
     expect(within(panel).getByText('변경사유')).toBeInTheDocument();
     expect(within(panel).queryByText('품목유형')).not.toBeInTheDocument();
     expect(within(panel).queryByText('제품구분')).not.toBeInTheDocument();
+    expect(within(panel).getByRole('list', { name: '공정절차' })).toBeInTheDocument();
+    expect(within(panel).getByRole('table', { name: '배합비' })).toBeInTheDocument();
     expect(within(panel).getByTestId('owner-comments-section')).toBeInTheDocument();
-    expect(within(panel).getByRole('button', { name: '자세히보기' })).toBeInTheDocument();
-    expect(within(panel).getByRole('button', { name: '수정' })).toBeEnabled();
-    expect(within(panel).getByRole('button', { name: '버전 갱신' })).toBeEnabled();
+    // 영업관리 상세처럼 작업 버튼은 더보기 메뉴에 있다. 복사·버전 갱신·삭제는 수정 창에서만 한다.
+    expect(within(panel).queryByRole('button', { name: '수정' })).not.toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: '작업표준서 더보기' }));
+    await screen.findByRole('menuitem', { name: '자세히보기' });
+    // 순서: 자세히보기, 문서 공유하기, 수정, 이력보기
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      '자세히보기',
+      '문서 공유하기',
+      '수정',
+      '이력보기',
+    ]);
+    expect(screen.getByRole('menuitem', { name: '수정' })).toBeEnabled();
+    expect(screen.queryByRole('menuitem', { name: '복사' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: '버전 갱신' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: '삭제' })).not.toBeInTheDocument();
   }, PAGE_TEST_TIMEOUT);
 
-  it('opens the latest standard for 버전 갱신 from the detail panel', async () => {
+  it('opens the edit window from the more menu where 버전 갱신 is handled', async () => {
     mockWorkStandardApis();
     renderStatus();
     const grid = await screen.findByRole('grid', { name: '작업표준서 현황 목록' }, { timeout: 15000 });
@@ -958,22 +972,12 @@ describe('work standard status page', () => {
     const panel = await screen.findByRole('region', { name: '작업표준서 상세' });
     await within(panel).findByText('작업표준서 번호: WS-20260210-0001 (Rev 3)');
 
-    fireEvent.click(within(panel).getByRole('button', { name: '버전 갱신' }));
+    fireEvent.click(within(panel).getByRole('button', { name: '작업표준서 더보기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '수정' }));
 
-    const editor = await screen.findByRole('dialog', { name: '작업표준서 버전 갱신' });
+    const editor = await screen.findByRole('dialog', { name: '작업표준서 수정' });
     const basicInfo = await within(editor).findByRole('region', { name: '작업표준서 기본정보' });
-    await waitFor(() => expect(within(basicInfo).getByLabelText('Revision No')).toHaveValue('Rev. 3'));
-    expect(within(basicInfo).getByRole('textbox', { name: '관리번호' })).not.toBeDisabled();
-    expect(within(editor).queryByRole('button', { name: '저장' })).not.toBeInTheDocument();
-    const revise = within(basicInfo).getByRole('button', { name: '버전 갱신' });
-    await waitFor(() => expect(revise).toBeEnabled());
-    fireEvent.change(within(basicInfo).getByRole('textbox', { name: '관리번호' }), { target: { value: 'MGT-REV4' } });
-    const applyStart = within(basicInfo).getByRole('textbox', { name: '적용시작일' });
-    fireEvent.change(applyStart, { target: { value: '20261210' } });
-    fireEvent.blur(applyStart);
-    await waitFor(() => expect(applyStart).toHaveValue('2026-12-10'));
-    fireEvent.click(revise);
-    expect(await screen.findByRole('dialog', { name: '버전 갱신' })).toBeInTheDocument();
+    expect(within(basicInfo).getByRole('button', { name: '버전 갱신' })).toBeInTheDocument();
   }, PAGE_TEST_TIMEOUT);
 
   it('opens the work-standard change history from its detail panel', async () => {
@@ -984,7 +988,8 @@ describe('work standard status page', () => {
     fireEvent.click(within(grid).getByRole('button', { name: 'WS-20260210-0001' }));
     const panel = await screen.findByRole('region', { name: '작업표준서 상세' });
 
-    fireEvent.click(within(panel).getByRole('button', { name: '이력보기' }));
+    fireEvent.click(within(panel).getByRole('button', { name: '작업표준서 더보기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '이력보기' }));
 
     const historyDialog = await screen.findByRole('dialog', { name: '변경 이력' });
     expect(await within(historyDialog).findByText('변경 이력이 없습니다.')).toBeInTheDocument();
