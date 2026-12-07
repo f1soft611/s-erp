@@ -21,7 +21,9 @@ import {
   type OpenRowMaterialPicker,
 } from '../data/workStandardSubMaterial';
 import { searchWorkStandardMaterials } from '../services/workStandard.service';
+import type { F1GridOption } from '../../../../shared/components/f1-grid';
 import type {
+  WorkStandardProcessRow,
   WorkStandardSetProductRow,
   WorkStandardSubMaterialRow,
 } from '../types/workStandard.types';
@@ -29,6 +31,10 @@ import type {
 type Props = {
   subMaterialRows: WorkStandardSubMaterialRow[];
   setProductRows: WorkStandardSetProductRow[];
+  /** 공정절차 탭에 입력된 공정 행. 소모공정 선택지로 쓴다. */
+  processRows: WorkStandardProcessRow[];
+  /** 공통코드 WORK_STANDARD_BOM_TYPE 중 부재료·셋트제품 항목. */
+  bomTypeOptions: F1GridOption[];
   disabled?: boolean;
   onSubMaterialRowsChange?: (rows: WorkStandardSubMaterialRow[], dirty: boolean) => void;
   onSetProductRowsChange?: (rows: WorkStandardSetProductRow[], dirty: boolean) => void;
@@ -140,13 +146,36 @@ function MaterialGridSection<T extends { rowId: string; materialCode: string }>(
   );
 }
 
+/** 공정절차 탭의 공정 이름을 중복 없이 입력 순서대로 선택지로 만든다. */
+function toProcessOptions(processRows: WorkStandardProcessRow[]): F1GridOption[] {
+  const names = new Set<string>();
+  processRows.forEach((row) => {
+    const name = row.processName.trim();
+    if (name) names.add(name);
+  });
+  return Array.from(names, (name) => ({ value: name, label: name }));
+}
+
 export function WorkStandardSubMaterialTab({
   subMaterialRows,
   setProductRows,
+  processRows,
+  bomTypeOptions,
   disabled = false,
   onSubMaterialRowsChange,
   onSetProductRowsChange,
 }: Props) {
+  const processOptions = useMemo(() => toProcessOptions(processRows), [processRows]);
+  const buildSetProductColumns = useCallback(
+    (options: { disabled: boolean; onOpenMaterialPicker: OpenRowMaterialPicker<WorkStandardSetProductRow> }) =>
+      createSetProductColumns({ ...options, processOptions, bomTypeOptions }),
+    [processOptions, bomTypeOptions],
+  );
+  const buildSubMaterialColumns = useCallback(
+    (options: { disabled: boolean; onOpenMaterialPicker: OpenRowMaterialPicker<WorkStandardSubMaterialRow> }) =>
+      createSubMaterialColumns({ ...options, processOptions, bomTypeOptions }),
+    [processOptions, bomTypeOptions],
+  );
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0, gap: 1, pb: 1 }}>
       <MaterialGridSection
@@ -157,7 +186,7 @@ export function WorkStandardSubMaterialTab({
         rows={subMaterialRows}
         disabled={disabled}
         createRow={createSubMaterialRow}
-        buildColumns={createSubMaterialColumns}
+        buildColumns={buildSubMaterialColumns}
         onRowsChange={onSubMaterialRowsChange}
       />
       <MaterialGridSection
@@ -168,7 +197,7 @@ export function WorkStandardSubMaterialTab({
         rows={setProductRows}
         disabled={disabled}
         createRow={createSetProductRow}
-        buildColumns={createSetProductColumns}
+        buildColumns={buildSetProductColumns}
         onRowsChange={onSetProductRowsChange}
       />
     </Box>

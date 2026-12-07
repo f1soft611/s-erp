@@ -140,16 +140,18 @@ class WorkStandardMapperContractTest {
                         "input_order", "material_id", "unit", "content_percent", "bom_type",
                         "material_dissolving"},
                 {"insertSubMaterialRows", "deleteSubMaterialRows", "tb_co_work_standard_sub_material_dt",
-                        "sub_material_detail_id", "material_id", "required_qty", "consume_process", "bom_type",
-                        "valid_from", "valid_to"},
+                        "sub_material_detail_id", "material_id", "required_qty", "consume_process", "bom_type"},
                 {"insertSetProductRows", "deleteSetProductRows", "tb_co_work_standard_set_product_dt",
-                        "set_product_detail_id", "material_id", "qty", "remark"}}) {
+                        "set_product_detail_id", "material_id", "qty", "consume_process", "bom_type", "remark"}}) {
             String insertSql = sql(statement(detail[0]).getBoundSql(batch));
             assertThat(insertSql).contains("INSERT INTO " + detail[2], "tenant_id", "work_standard_id",
                     "sort_seq", "created_by", "updated_by", "CURRENT_TIMESTAMP")
                     .containsPattern("\\)\\s*,\\s*\\(");
             for (int i = 4; i < detail.length; i++) {
                 assertThat(insertSql).contains(detail[i]);
+            }
+            if ("insertSubMaterialRows".equals(detail[0])) {
+                assertThat(insertSql).doesNotContain("valid_from", "valid_to");
             }
             if ("insertProcessRows".equals(detail[0])) {
                 assertThat(insertSql).contains("COALESCE(?, 0)", "COALESCE(?, '')", "COALESCE(?, FALSE)");

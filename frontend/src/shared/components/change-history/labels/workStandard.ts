@@ -138,7 +138,9 @@ export const WORK_STANDARD_LABELS: Record<string, FieldEntry> = {
   'setProductRows[].materialCode': '품목코드',
   'setProductRows[].materialName': '셋트제품명',
   'setProductRows[].unit': '단위',
-  'setProductRows[].qty': '수량',
+  'setProductRows[].qty': '소요량',
+  'setProductRows[].consumeProcess': '소모공정',
+  'setProductRows[].bomType': 'BOM구분',
   'setProductRows[].remark': '비고',
 
   groupSource: '상위 품군 참조',

@@ -686,10 +686,6 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             if (!isPositive(row.getRequiredQty())) {
                 throw new IllegalArgumentException("부재료 수량은 0보다 커야 합니다.");
             }
-            if (row.getValidFrom() != null && row.getValidTo() != null
-                    && row.getValidTo().isBefore(row.getValidFrom())) {
-                throw new IllegalArgumentException("부재료 유효종료일은 유효시작일보다 빠를 수 없습니다.");
-            }
             requireActiveMaterial(tenantId, row.getMaterialId());
         }
     }
@@ -908,8 +904,6 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             row.setRequiredQty(source.getRequiredQty());
             row.setConsumeProcess(source.getConsumeProcess());
             row.setBomType(source.getBomType());
-            row.setValidFrom(source.getValidFrom());
-            row.setValidTo(source.getValidTo());
             rows.add(row);
         }
         return rows;
@@ -931,6 +925,8 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             row.setSortSeq(sequence++);
             row.setMaterialId(source.getMaterialId());
             row.setQty(source.getQty());
+            row.setConsumeProcess(source.getConsumeProcess());
+            row.setBomType(source.getBomType());
             row.setRemark(source.getRemark());
             rows.add(row);
         }
@@ -1085,12 +1081,12 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
 
     private boolean isEmpty(WorkStandardRequestVO.SubMaterialRow row) {
         return row.getMaterialId() == null && row.getRequiredQty() == null
-                && !StringUtils.hasText(row.getConsumeProcess()) && !StringUtils.hasText(row.getBomType())
-                && row.getValidFrom() == null && row.getValidTo() == null;
+                && !StringUtils.hasText(row.getConsumeProcess()) && !StringUtils.hasText(row.getBomType());
     }
 
     private boolean isEmpty(WorkStandardRequestVO.SetProductRow row) {
-        return row.getMaterialId() == null && row.getQty() == null && !StringUtils.hasText(row.getRemark());
+        return row.getMaterialId() == null && row.getQty() == null && !StringUtils.hasText(row.getRemark())
+                && !StringUtils.hasText(row.getConsumeProcess()) && !StringUtils.hasText(row.getBomType());
     }
 
     private boolean isPositive(BigDecimal value) {

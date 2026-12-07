@@ -1,4 +1,4 @@
-import type { F1GridColumn } from '../../../../shared/components/f1-grid';
+import type { F1GridColumn, F1GridOption } from '../../../../shared/components/f1-grid';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
 import {
   decimalColumnOptions,
@@ -8,7 +8,7 @@ import type {
   WorkStandardSetProductRow,
   WorkStandardSubMaterialRow,
 } from '../types/workStandard.types';
-import { BOM_TYPE_OPTIONS, OPEN_END_DATE, PROCESS_OPTIONS } from './workStandard.data';
+import { BOM_TYPE_SET, BOM_TYPE_SUB } from './workStandard.data';
 
 type PickerPatchTarget = { materialId: number | null; materialCode: string; materialName: string; unit: string };
 
@@ -41,9 +41,7 @@ export function createSubMaterialRow(): WorkStandardSubMaterialRow {
     unit: '',
     requiredQty: 0,
     consumeProcess: '',
-    bomType: '부재료',
-    validFrom: '1900-01-01',
-    validTo: OPEN_END_DATE,
+    bomType: BOM_TYPE_SUB,
   };
 }
 
@@ -55,6 +53,8 @@ export function createSetProductRow(): WorkStandardSetProductRow {
     materialName: '',
     qty: 1,
     unit: '',
+    consumeProcess: '',
+    bomType: BOM_TYPE_SET,
     remark: '',
   };
 }
@@ -96,11 +96,18 @@ function materialCodeColumn<T extends PickerPatchTarget & { rowId: string }>({
   };
 }
 
+type SubMaterialColumnOptions = ColumnOptions<WorkStandardSubMaterialRow> & {
+  /** 공정절차 탭에 등록된 공정 이름 선택지. */
+  processOptions: F1GridOption[];
+  /** 공통코드 WORK_STANDARD_BOM_TYPE 중 부재료·셋트제품 항목. */
+  bomTypeOptions: F1GridOption[];
+};
+
 export function createSubMaterialColumns(
-  options: ColumnOptions<WorkStandardSubMaterialRow>,
+  options: SubMaterialColumnOptions,
 ): F1GridColumn<WorkStandardSubMaterialRow>[] {
   const contract = getDecimalColumnContract('co.workStandard');
-  const { disabled } = options;
+  const { disabled, processOptions, bomTypeOptions } = options;
   return [
     rowNumberColumn<WorkStandardSubMaterialRow>(),
     materialCodeColumn(options),
@@ -115,32 +122,35 @@ export function createSubMaterialColumns(
       editable: !disabled,
       min: 0,
     },
-    { field: 'consumeProcess', headerName: '소모공정', type: 'select', options: PROCESS_OPTIONS.concat([{ value: '포장', label: '포장' }]), width: 110, align: 'center', editable: !disabled },
-    { field: 'bomType', headerName: 'BOM구분', type: 'select', options: BOM_TYPE_OPTIONS, width: 100, align: 'center', editable: !disabled },
-    { field: 'validFrom', headerName: '유효기간 FROM', type: 'date', width: 130, editable: !disabled },
-    { field: 'validTo', headerName: '유효기간 TO', type: 'date', width: 130, editable: !disabled },
+    { field: 'consumeProcess', headerName: '소모공정', type: 'select', options: processOptions, width: 110, align: 'center', editable: !disabled },
+    { field: 'bomType', headerName: 'BOM구분', type: 'select', options: bomTypeOptions, width: 100, align: 'center', editable: !disabled },
   ];
 }
 
 export function createSetProductColumns(
-  options: ColumnOptions<WorkStandardSetProductRow>,
+  options: ColumnOptions<WorkStandardSetProductRow> & {
+    processOptions: F1GridOption[];
+    bomTypeOptions: F1GridOption[];
+  },
 ): F1GridColumn<WorkStandardSetProductRow>[] {
   const contract = getDecimalColumnContract('co.workStandard');
-  const { disabled } = options;
+  const { disabled, processOptions, bomTypeOptions } = options;
   return [
     rowNumberColumn<WorkStandardSetProductRow>(),
     materialCodeColumn(options),
-    { field: 'materialName', headerName: '품목명', type: 'text', width: 220, editable: false },
+    { field: 'materialName', headerName: '원료명', type: 'text', width: 200, editable: false },
+    { field: 'unit', headerName: '기본단위', type: 'text', width: 80, align: 'center', editable: false },
     {
       field: 'qty',
-      headerName: '수량',
+      headerName: '소요량',
       ...decimalColumnOptions(contract, 'setQty'),
-      width: 90,
+      width: 100,
       align: 'right',
       editable: !disabled,
       min: 0,
     },
-    { field: 'unit', headerName: '단위', type: 'text', width: 80, align: 'center', editable: false },
+    { field: 'consumeProcess', headerName: '소모공정', type: 'select', options: processOptions, width: 110, align: 'center', editable: !disabled },
+    { field: 'bomType', headerName: 'BOM구분', type: 'select', options: bomTypeOptions, width: 100, align: 'center', editable: !disabled },
     { field: 'remark', headerName: '비고', type: 'text', width: 200, editable: !disabled },
   ];
 }

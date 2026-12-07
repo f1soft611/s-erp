@@ -12,11 +12,13 @@ import type { PermissionActionGroupDefinition } from '../../../../shared/compone
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import type { MenuPermission, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
+import { formatOccurredAt } from '../../../settings/system/history/data/accessHistoryFormat';
 import { WorkStandardBasicInfo } from '../components/WorkStandardBasicInfo';
 import { WorkStandardFormulaTab } from '../components/WorkStandardFormulaTab';
 import { WorkStandardProcessTab } from '../components/WorkStandardProcessTab';
 import { WorkStandardReviseDialog } from '../components/WorkStandardReviseDialog';
 import { WorkStandardSubMaterialTab } from '../components/WorkStandardSubMaterialTab';
+import { FORMULA_BOM_TYPE_CODES, SUB_MATERIAL_BOM_TYPE_CODES } from '../data/workStandard.data';
 import { useWorkStandardEditor } from '../hooks/useWorkStandardEditor';
 import type { WorkStandardEditorMode, WorkStandardItem } from '../types/workStandard.types';
 
@@ -55,6 +57,14 @@ type Props = {
 };
 
 const TAB_IDS = ['process', 'formula', 'sub'] as const;
+
+/** 등록·변경자는 `이름(로그인코드)`로 보여 주고, 이름을 찾지 못하면 저장된 값을 그대로 보여 준다. */
+function auditActor(name: string | undefined, loginCode: string | undefined, fallback: string): string {
+  const label = name?.trim();
+  if (!label) return fallback;
+  const code = loginCode?.trim();
+  return code ? `${label}(${code})` : label;
+}
 
 export function WorkStandardCreatePage({
   selectedModule,
@@ -200,13 +210,21 @@ export function WorkStandardCreatePage({
     : isChild
       ? '상위 품군의 작업표준서가 아직 등록되지 않았습니다. 품군 작업표준서를 먼저 등록해 주세요.'
       : undefined;
+  const formulaBomTypeOptions = useMemo(
+    () => editor.bomTypeOptions.filter((option) => FORMULA_BOM_TYPE_CODES.includes(String(option.value))),
+    [editor.bomTypeOptions],
+  );
+  const subBomTypeOptions = useMemo(
+    () => editor.bomTypeOptions.filter((option) => SUB_MATERIAL_BOM_TYPE_CODES.includes(String(option.value))),
+    [editor.bomTypeOptions],
+  );
   const tabLabels = [
     `공정절차 ${editor.counts.process}`,
     `배합비 ${editor.counts.formula}`,
     `부재료/셋트제품 ${editor.counts.sub + editor.counts.set}`,
   ];
   const auditText = editor.loaded
-    ? `등록: ${editor.loaded.createdBy} ${editor.loaded.createdAt} · 변경: ${editor.loaded.updatedBy} ${editor.loaded.updatedAt}`
+    ? `등록: ${auditActor(editor.loaded.createdByName, editor.loaded.createdByLoginCode, editor.loaded.createdBy)} ${formatOccurredAt(editor.loaded.createdAt)} · 변경: ${auditActor(editor.loaded.updatedByName, editor.loaded.updatedByLoginCode, editor.loaded.updatedBy)} ${formatOccurredAt(editor.loaded.updatedAt)}`
     : undefined;
 
   return (
@@ -346,7 +364,7 @@ export function WorkStandardCreatePage({
                   rows={editor.baseRows.formula}
                   disabled={disabled}
                   readOnlyNotice={formulaNotice}
-                  bomTypeOptions={editor.bomTypeOptions}
+                  bomTypeOptions={formulaBomTypeOptions}
                   onRowsChange={editor.trackFormula}
                 />
               ) : null}
@@ -355,6 +373,8 @@ export function WorkStandardCreatePage({
                   key={`sub-${editor.loadKey}`}
                   subMaterialRows={editor.baseRows.sub}
                   setProductRows={editor.baseRows.set}
+                  processRows={editor.processRows}
+                  bomTypeOptions={subBomTypeOptions}
                   disabled={disabled}
                   onSubMaterialRowsChange={editor.trackSub}
                   onSetProductRowsChange={editor.trackSet}
