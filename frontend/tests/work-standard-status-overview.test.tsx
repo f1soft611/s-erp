@@ -15,12 +15,29 @@ describe('work standard process flow', () => {
     const list = screen.getByRole('list', { name: '공정절차' });
     const steps = within(list).getAllByRole('listitem');
     expect(steps).toHaveLength(2);
-    expect(steps[0]).toHaveTextContent('1');
     expect(steps[0]).toHaveTextContent('해동');
     expect(steps[1]).toHaveTextContent('가열');
     expect(steps[1]).toHaveTextContent('중요');
-    expect(steps[1]).toHaveTextContent('80~90');
+    expect(steps[1]).not.toHaveTextContent('80~90');
+    expect(within(steps[0]!).getByTestId('process-flow-number')).toHaveTextContent('1');
     expect(screen.getAllByTestId('process-flow-arrow')).toHaveLength(1);
+  });
+
+  it('shows the process photo when it exists and the step number otherwise, in equally sized cards', () => {
+    const rows = [
+      { ...createEmptyProcessRow(), rowId: 'a', processName: '해동', processImage: 'data:image/png;base64,AAAA', inputMaterials: '가 > 나' },
+      { ...createEmptyProcessRow(), rowId: 'b', processName: '아주아주아주긴공정이름입니다 열두글자 이상' },
+    ];
+    render(<WorkStandardProcessFlow rows={rows} />);
+    expect(screen.getByRole('img', { name: '해동 공정 사진' })).toHaveAttribute('src', 'data:image/png;base64,AAAA');
+    const numbers = screen.getAllByTestId('process-flow-number');
+    expect(numbers).toHaveLength(1);
+    expect(numbers[0]).toHaveTextContent('2');
+    expect(screen.getAllByTestId('process-flow-inputs')[0]).toHaveTextContent('투입 가 > 나');
+    expect(screen.getAllByTestId('process-flow-inputs')[1]).toHaveTextContent('투입 -');
+    const cards = screen.getAllByTestId('process-flow-card');
+    expect(getComputedStyle(cards[0]!).height).toBe(getComputedStyle(cards[1]!).height);
+    expect(getComputedStyle(cards[0]!).width).toBe(getComputedStyle(cards[1]!).width);
   });
 
   it('shows an empty message when there are no steps', () => {

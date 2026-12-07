@@ -7,20 +7,11 @@ type Props = {
   rows: WorkStandardProcessRow[];
 };
 
-function formatRange(label: string, from: number, to: number, unit: string): string | null {
-  if (!from && !to) return null;
-  return `${label} ${from}~${to}${unit}`;
-}
+const CARD_WIDTH = 144;
+const CARD_HEIGHT = 128;
+const CLAMP_ONE_LINE = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
 
-function conditionsOf(row: WorkStandardProcessRow): string[] {
-  return [
-    formatRange('온도', row.tempFrom, row.tempTo, '℃'),
-    formatRange('시간', row.durationFrom, row.durationTo, '분'),
-    formatRange('RPM', row.rpmFrom, row.rpmTo, ''),
-  ].filter((text): text is string => text !== null);
-}
-
-/** 상세 패널용 공정절차 흐름. 공정을 순서대로 단계 카드와 화살표로 보여 준다. */
+/** 상세 패널용 공정절차 흐름. 공정을 순서대로 같은 크기의 단계 카드와 화살표로 보여 준다. */
 export function WorkStandardProcessFlow({ rows }: Props) {
   if (rows.length === 0) {
     return (
@@ -33,68 +24,90 @@ export function WorkStandardProcessFlow({ rows }: Props) {
     <Box
       component="ol"
       aria-label="공정절차"
-      sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 0.5, listStyle: 'none', m: 0, p: 0 }}
+      sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 1, listStyle: 'none', m: 0, p: 0 }}
     >
       {rows.map((row, index) => {
-        const conditions = conditionsOf(row);
+        const workplaceAndProcess = [row.processGroup, row.processName].filter(Boolean).join('/') || '-';
         return (
-          <Box component="li" key={row.rowId} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+          <Box component="li" key={row.rowId} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Box
+              data-testid="process-flow-card"
               sx={{
-                width: 112,
-                minHeight: 96,
+                position: 'relative',
+                width: CARD_WIDTH,
+                height: CARD_HEIGHT,
                 p: 1,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 gap: 0.5,
                 textAlign: 'center',
+                overflow: 'hidden',
+                boxSizing: 'border-box',
                 border: '1px solid',
-                borderColor: row.important ? 'warning.main' : 'divider',
-                borderRadius: 1.5,
+                borderColor: row.important ? 'primary.main' : 'divider',
+                borderTop: '4px solid',
+                borderTopColor: row.important ? 'primary.main' : 'primary.main',
+                borderRadius: 1,
                 bgcolor: 'background.paper',
+                boxShadow: 1,
               }}
             >
-              <Box
-                aria-hidden="true"
-                sx={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: '50%',
-                  display: 'grid',
-                  placeItems: 'center',
-                  bgcolor: 'primary.main',
-                  color: 'primary.contrastText',
-                  fontSize: 13,
-                  fontWeight: 700,
-                }}
-              >
-                {index + 1}
-              </Box>
-              <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>
-                {row.processName || '-'}
-              </Typography>
-              {row.processGroup ? (
-                <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-                  {row.processGroup}
-                </Typography>
-              ) : null}
               {row.important ? (
-                <Chip size="small" color="warning" icon={<StarRoundedIcon />} label="중요" />
+                <Chip
+                  size="small"
+                  color="primary"
+                  icon={<StarRoundedIcon />}
+                  label="중요"
+                  sx={{ position: 'absolute', top: 6, right: 6, height: 20 }}
+                />
               ) : null}
-              {conditions.map((text) => (
-                <Typography key={text} variant="caption" color="text.secondary">
-                  {text}
-                </Typography>
-              ))}
-              {row.inputMaterials ? (
-                <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-                  투입 {row.inputMaterials}
-                </Typography>
-              ) : null}
+              {row.processImage ? (
+                <Box
+                  component="img"
+                  src={row.processImage}
+                  alt={`${row.processName} 공정 사진`}
+                  sx={{ width: 52, height: 52, objectFit: 'contain', flexShrink: 0, borderRadius: 1, bgcolor: 'action.hover' }}
+                />
+              ) : (
+                <Box
+                  aria-hidden="true"
+                  data-testid="process-flow-number"
+                  sx={{
+                    width: 52,
+                    height: 52,
+                    flexShrink: 0,
+                    borderRadius: '50%',
+                    display: 'grid',
+                    placeItems: 'center',
+                    bgcolor: 'primary.main',
+                    color: 'primary.contrastText',
+                    fontSize: 22,
+                    fontWeight: 700,
+                  }}
+                >
+                  {index + 1}
+                </Box>
+              )}
+              <Typography
+                variant="body2"
+                title={workplaceAndProcess}
+                sx={{ fontWeight: 700, width: '100%', ...CLAMP_ONE_LINE }}
+              >
+                {workplaceAndProcess}
+              </Typography>
+              <Typography
+                data-testid="process-flow-inputs"
+                variant="caption"
+                component="div"
+                title={row.inputMaterials ? `투입원료 ${row.inputMaterials}` : undefined}
+                sx={{ width: '100%', mt: 'auto', pt: 0.5, borderTop: '1px dashed', borderColor: 'divider', ...CLAMP_ONE_LINE }}
+              >
+                {`투입 ${row.inputMaterials || '-'}`}
+              </Typography>
             </Box>
             {index < rows.length - 1 ? (
-              <ArrowForwardIcon data-testid="process-flow-arrow" color="warning" fontSize="small" aria-hidden="true" />
+              <ArrowForwardIcon data-testid="process-flow-arrow" color="primary" fontSize="small" aria-hidden="true" />
             ) : null}
           </Box>
         );

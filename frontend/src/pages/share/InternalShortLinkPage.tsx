@@ -20,6 +20,7 @@ const DESTINATIONS: Record<ShortLinkContentType, string> = {
   PURCHASE_RECEIPT: '/materials/receipt/receipt-status?purchaseReceiptId=',
   PURCHASE_OUTBOUND_REQUEST: '/materials/outbound/outbound-request-status?purchaseOutboundRequestId=',
   QUALITY_INSPECTION: '/quality/inspect/inspect-status?qualityInspectionId=',
+  WORK_STANDARD: '/co/work-standard/work-standard-status?workStandardId=',
 };
 
 export default function InternalShortLinkPage() {

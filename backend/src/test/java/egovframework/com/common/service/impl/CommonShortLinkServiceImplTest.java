@@ -107,7 +107,8 @@ class CommonShortLinkServiceImplTest {
         "PURCHASE_ARRIVAL,/materials/arrival/arrival-status?purchaseArrivalId=42",
         "PURCHASE_RECEIPT,/materials/receipt/receipt-status?purchaseReceiptId=42",
         "PURCHASE_OUTBOUND_REQUEST,/materials/outbound/outbound-request-status?purchaseOutboundRequestId=42",
-        "QUALITY_INSPECTION,/quality/inspect/inspect-status?qualityInspectionId=42"
+        "QUALITY_INSPECTION,/quality/inspect/inspect-status?qualityInspectionId=42",
+        "WORK_STANDARD,/co/work-standard/work-standard-status?workStandardId=42"
     })
     void resolvesAllRegisteredTypesToTheCorrectPage(String contentType, String destination) throws Exception {
         CommonShortLinkVO row = new CommonShortLinkVO();
