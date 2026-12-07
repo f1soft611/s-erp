@@ -3,6 +3,7 @@ import { useBlocker } from 'react-router-dom';
 import DeleteForeverOutlinedIcon from '@mui/icons-material/DeleteForeverOutlined';
 import NoteAddOutlinedIcon from '@mui/icons-material/NoteAddOutlined';
 import SaveIcon from '@mui/icons-material/Save';
+import SearchIcon from '@mui/icons-material/Search';
 import { Alert, Box, Paper, Tab, Tabs } from '@mui/material';
 import { COMMON_DIALOG_BODY_PADDING } from '../../../../shared/components/commonDialogLayout';
 import { PageHeader } from '../../../../shared/components/PageHeader';
@@ -98,7 +99,8 @@ export function WorkStandardCreatePage({
   const isSavedStandard = mode !== 'create' || editor.loaded !== null;
   const saveDisabled = editor.saving || editor.loading || (isSavedStandard && !editor.dirty);
   const deleteDisabled = editor.saving || editor.loading || editor.loaded === null;
-  const { save, remove, startNew, copyCurrent, reviseCurrent } = editor;
+  const { save, remove, startNew, reload, copyCurrent, reviseCurrent } = editor;
+  const canSearch = Boolean(selectedMenuPermissions?.create);
   const copyDisabled =
     editor.saving ||
     editor.loading ||
@@ -127,11 +129,18 @@ export function WorkStandardCreatePage({
         key: 'write',
         actions: [
           {
-            label: '초기화',
+            label: '신규',
             icon: NoteAddOutlinedIcon,
             visible: canWrite && !embedded && !isReadOnly,
             disabled: editor.saving,
             onClick: () => void startNew(),
+          },
+          {
+            label: '조회',
+            icon: SearchIcon,
+            visible: canSearch && !embedded && !isReadOnly,
+            disabled: editor.saving || editor.loading || editor.loaded === null,
+            onClick: () => void reload(),
           },
           {
             label: '저장',
@@ -156,7 +165,7 @@ export function WorkStandardCreatePage({
         ],
       },
     ],
-    [canDelete, canWrite, deleteDisabled, editor.saving, embedded, isReadOnly, mode, remove, save, saveDisabled, startNew],
+    [canDelete, canSearch, canWrite, deleteDisabled, editor.loaded, editor.loading, editor.saving, embedded, isReadOnly, mode, reload, remove, save, saveDisabled, startNew],
   );
 
   useEffect(() => {
@@ -337,6 +346,7 @@ export function WorkStandardCreatePage({
                   rows={editor.baseRows.formula}
                   disabled={disabled}
                   readOnlyNotice={formulaNotice}
+                  bomTypeOptions={editor.bomTypeOptions}
                   onRowsChange={editor.trackFormula}
                 />
               ) : null}

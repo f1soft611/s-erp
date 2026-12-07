@@ -126,6 +126,19 @@ describe('validateRevision', () => {
 });
 
 describe('validateWorkStandard', () => {
+  const hundredPercentRow = {
+    rowId: 'full',
+    inputOrder: '가',
+    materialId: 1,
+    materialCode: 'MAT-1',
+    materialName: '원료',
+    spec: '',
+    unit: 'kg',
+    contentPercent: 100,
+    bomType: 'PURCHASE',
+    materialDissolving: false,
+  };
+
   const baseHeader = {
     ...createEmptyWorkStandardHeader(),
     materialId: 10,
@@ -153,7 +166,7 @@ describe('validateWorkStandard', () => {
       header: createEmptyWorkStandardHeader(),
       kind: 'single',
       processRows: [],
-      formulaRows: [],
+      formulaRows: [hundredPercentRow],
     });
     expect(messages).toEqual([
       '품목을 선택해 주세요.',
@@ -167,7 +180,7 @@ describe('validateWorkStandard', () => {
       header: { ...baseHeader, managementNo: '   ', changeType: '' },
       kind: 'single',
       processRows: [],
-      formulaRows: [],
+      formulaRows: [hundredPercentRow],
     });
     expect(messages).toEqual(['관리번호를 입력해 주세요.', '변경구분을 선택해 주세요.']);
   });
@@ -206,18 +219,69 @@ describe('validateWorkStandard', () => {
       spec: '',
       unit: '',
       contentPercent: 0,
-      consumeProcess: '',
       bomType: '',
       materialDissolving: false,
-      validFrom: '',
-      validTo: '',
     }];
     const input = { header: baseHeader, processRows: [], formulaRows: badFormula };
     expect(validateWorkStandard({ ...input, kind: 'child' })).toEqual([]);
     expect(validateWorkStandard({ ...input, kind: 'group' })).toEqual([
       '배합비 1행: 투입순서를 입력해 주세요.',
       '배합비 1행: 원료를 선택해 주세요.',
+      '배합비 함량 합계는 100%여야 합니다. (현재 0%)',
     ]);
+  });
+
+  describe('formula total', () => {
+    const formulaRow = (rowId: string, contentPercent: number, extra: Record<string, unknown> = {}) => ({
+      rowId,
+      inputOrder: rowId,
+      materialId: 1,
+      materialCode: 'MAT-1',
+      materialName: '원료',
+      spec: '',
+      unit: 'kg',
+      contentPercent,
+      bomType: 'PURCHASE',
+      materialDissolving: false,
+      ...extra,
+    });
+    const check = (kind: 'single' | 'group' | 'child', rows: ReturnType<typeof formulaRow>[]) =>
+      validateWorkStandard({ header: baseHeader, kind, processRows: [], formulaRows: rows });
+
+    it('rejects a total that is not exactly 100 and reports the current total', () => {
+      expect(check('single', [formulaRow('가', 50), formulaRow('나', 49.99)])).toEqual([
+        '배합비 함량 합계는 100%여야 합니다. (현재 99.99%)',
+      ]);
+      expect(check('group', [formulaRow('가', 60), formulaRow('나', 40.01)])).toEqual([
+        '배합비 함량 합계는 100%여야 합니다. (현재 100.01%)',
+      ]);
+    });
+
+    it('accepts decimals that sum to exactly 100 despite floating point error', () => {
+      expect(check('single', [
+        formulaRow('가', 33.33), formulaRow('나', 33.33), formulaRow('다', 33.34),
+      ])).toEqual([]);
+      expect(check('single', [formulaRow('가', 0.1), formulaRow('나', 0.2), formulaRow('다', 99.7)]))
+        .toEqual([]);
+    });
+
+    it('rejects an empty formula for single and group items but not for a child item', () => {
+      expect(check('single', [])).toEqual(['배합비 함량 합계는 100%여야 합니다. (현재 0%)']);
+      expect(check('group', [])).toEqual(['배합비 함량 합계는 100%여야 합니다. (현재 0%)']);
+      expect(check('child', [])).toEqual([]);
+    });
+
+    it('ignores read-only child rows when summing', () => {
+      expect(check('single', [
+        formulaRow('가', 100, { bomType: 'SEMI' }),
+        formulaRow('가::1', 70, { readOnly: true, parentRowId: '가' }),
+        formulaRow('가::2', 30, { readOnly: true, parentRowId: '가' }),
+      ])).toEqual([]);
+      expect(check('single', [
+        formulaRow('가', 60, { bomType: 'SEMI' }),
+        formulaRow('가::1', 40, { readOnly: true, parentRowId: '가' }),
+      ])).toEqual(['배합비 함량 합계는 100%여야 합니다. (현재 60%)']);
+    });
   });
 
   it('allows different ingredients to share a user-entered input order', () => {
@@ -230,11 +294,8 @@ describe('validateWorkStandard', () => {
       spec: '',
       unit: 'kg',
       contentPercent: 50,
-      consumeProcess: '',
       bomType: '',
       materialDissolving: false,
-      validFrom: '',
-      validTo: '',
     }));
 
     expect(validateWorkStandard({

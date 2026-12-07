@@ -8,7 +8,7 @@ import {
   fetchCommonCodeItems,
 } from '../../master/common-code/services/commonCodeManagement.service';
 import type { WorkStandardReviseValues } from '../components/WorkStandardReviseDialog';
-import { createEmptyWorkStandardHeader, NEW_CHANGE_TYPE_CODE } from '../data/workStandard.data';
+import { BOM_TYPE_GROUP_CODE, createEmptyWorkStandardHeader, NEW_CHANGE_TYPE_CODE } from '../data/workStandard.data';
 import {
   deleteWorkStandard,
   findLatestWorkStandardByMaterial,
@@ -118,6 +118,7 @@ export function useWorkStandardEditor({
   const [lookupError, setLookupError] = useState('');
   const [commonCodeLoading, setCommonCodeLoading] = useState(true);
   const [changeTypeOptions, setChangeTypeOptions] = useState<F1GridOption[]>([]);
+  const [bomTypeOptions, setBomTypeOptions] = useState<F1GridOption[]>([]);
   const [reviseOpen, setReviseOpen] = useState(false);
   const [revisePending, setRevisePending] = useState(false);
   const [reviseError, setReviseError] = useState('');
@@ -149,8 +150,18 @@ export function useWorkStandardEditor({
         if (!changeTypeGroup) {
           throw new Error('변경구분 공통코드를 찾을 수 없습니다.');
         }
+        const bomTypeGroup = groups.find((group) => group.groupCode === BOM_TYPE_GROUP_CODE);
+        if (!bomTypeGroup) {
+          throw new Error('BOM 구분 공통코드를 찾을 수 없습니다.');
+        }
         const changeTypes = await fetchCommonCodeItems(changeTypeGroup.id);
+        const bomTypes = await fetchCommonCodeItems(bomTypeGroup.id);
         if (!active) return;
+        setBomTypeOptions(
+          bomTypes
+            .filter((item) => item.useAt === 'Y')
+            .map((item) => ({ value: item.itemCode, label: item.itemNm })),
+        );
         setChangeTypeOptions(
           changeTypes
             .filter((item) => item.useAt === 'Y')
@@ -332,7 +343,7 @@ export function useWorkStandardEditor({
 
   /** 저장·버전 갱신 응답을 현재 작업표준서로 반영하고 변경 상태를 초기화한다. */
   const applySaved = useCallback(
-    (saved: WorkStandardItem) => {
+    (saved: WorkStandardItem, keySuffix = '') => {
       const savedRows: RowGroup = {
         process: buildProcessRows(groupSource, saved.processRows),
         formula: saved.itemKind === 'child' ? groupSource?.formulaRows ?? [] : saved.formulaRows,
@@ -345,7 +356,7 @@ export function useWorkStandardEditor({
       setLoadedIsLatest(true);
       setNotice('');
       setValidationMessages([]);
-      applyContent(toHeader(saved), saved.itemKind, savedRows, `item-${saved.workStandardId}`);
+      applyContent(toHeader(saved), saved.itemKind, savedRows, `item-${saved.workStandardId}${keySuffix}`);
     },
     [applyContent, buildProcessRows, groupSource],
   );
@@ -586,6 +597,30 @@ export function useWorkStandardEditor({
     reset();
   }, [confirm, dirty, reset]);
 
+  const reloadSeq = useRef(0);
+  /** 현재 열린 작업표준서의 저장본을 서버에서 다시 불러온다. 입력 중인 내용은 버린다. */
+  const reload = useCallback(async () => {
+    if (savingRef.current || loaded === null) return;
+    if (
+      dirty &&
+      !(await confirm({
+        description: '저장되지 않은 작업표준서 내용이 있습니다. 다시 조회하면 입력 내용이 사라집니다. 계속하시겠습니까?',
+      }))
+    ) {
+      return;
+    }
+    try {
+      const fresh = await getWorkStandard(loaded.workStandardId);
+      const latest = fresh.materialId !== null ? await findLatestWorkStandardByMaterial(fresh.materialId) : null;
+      reloadSeq.current += 1;
+      applySaved(fresh, `-r${reloadSeq.current}`);
+      setLoadedIsLatest(latest === null || latest.workStandardId === fresh.workStandardId);
+      setError('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '작업표준서를 다시 조회하지 못했습니다.');
+    }
+  }, [applySaved, confirm, dirty, loaded]);
+
   /** 버전 갱신에서 고를 수 있는 변경구분. 신규등록은 제외한다. */
   const reviseChangeTypeOptions = useMemo(
     () => changeTypeOptions.filter((option) => String(option.value) !== NEW_CHANGE_TYPE_CODE),
@@ -612,6 +647,7 @@ export function useWorkStandardEditor({
     lookupError,
     commonCodeLoading,
     changeTypeOptions,
+    bomTypeOptions,
     reviseChangeTypeOptions,
     reviseOpen,
     revisePending,
@@ -634,6 +670,7 @@ export function useWorkStandardEditor({
     save,
     remove,
     startNew,
+    reload,
     copyCurrent,
     reviseCurrent,
     loadedIsLatest,

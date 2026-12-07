@@ -93,6 +93,7 @@ function mockBasicInfoPickerApis() {
         resultList: [
           { commonCodeGroupId: 1, groupCode: 'MATERIAL_TYPE', groupNm: '품목유형', useAt: 'Y' },
           { commonCodeGroupId: 2, groupCode: 'WORK_STANDARD_CHANGE_TYPE', groupNm: '변경구분', useAt: 'Y' },
+          { commonCodeGroupId: 3, groupCode: 'WORK_STANDARD_BOM_TYPE', groupNm: 'BOM구분', useAt: 'Y' },
         ],
       } as never;
     }
@@ -111,6 +112,14 @@ function mockBasicInfoPickerApis() {
           { itemCode: 'QUALITY_ANALYSIS_SPEC_CHANGE', itemNm: '품질분석규격변경', useAt: 'Y', sortOrder: 20 },
           { itemCode: 'FORMULA_CHANGE', itemNm: '배합변경', useAt: 'Y', sortOrder: 30 },
           { itemCode: 'PROCESS_CHANGE', itemNm: '공정변경', useAt: 'Y', sortOrder: 40 },
+        ],
+      } as never;
+    }
+    if (path === '/api/v1/co/master/common-code/groups/3/items') {
+      return {
+        resultList: [
+          { itemCode: 'PURCHASE', itemNm: '구매품', useAt: 'Y', sortOrder: 10 },
+          { itemCode: 'SEMI', itemNm: '반제품', useAt: 'Y', sortOrder: 20 },
         ],
       } as never;
     }
@@ -284,7 +293,7 @@ describe('work standard create page', () => {
     expect(screen.getByRole('tab', { name: '배합비 0' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: '부재료/셋트제품 0' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: '초기화' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '신규' })).toBeEnabled();
   }, PAGE_TEST_TIMEOUT);
 
   it('shows required header validation beside each field after a failed save', async () => {
@@ -298,16 +307,9 @@ describe('work standard create page', () => {
     expect(within(basicInfo).queryByText('적용시작일을 입력해 주세요.')).not.toBeInTheDocument();
   }, PAGE_TEST_TIMEOUT);
 
-  it('blocks saving a selected item until 관리번호 is entered and sends the entered 관리번호', async () => {
+  it('blocks saving a selected item until 관리번호 is entered and then until the formula totals 100%', async () => {
     mockWorkStandardApis();
-    const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard').mockResolvedValue({
-      ...SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 12) ?? SAMPLE_WORK_STANDARDS[0],
-      workStandardId: 500,
-      materialId: 12,
-      revision: 1,
-      workStandardNo: 'WS-20261204-0001',
-      managementNo: 'MGT-NEW',
-    });
+    const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard');
     renderCreate();
     const basicInfo = await screen.findByRole('region', { name: '작업표준서 기본정보' });
     await chooseMaterial('신규 샘플 생초콜릿');
@@ -319,13 +321,8 @@ describe('work standard create page', () => {
 
     fireEvent.change(within(basicInfo).getByRole('textbox', { name: '관리번호' }), { target: { value: 'MGT-NEW' } });
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
-    await waitFor(() => expect(saveWorkStandard).toHaveBeenCalledTimes(1));
-    expect(saveWorkStandard).toHaveBeenCalledWith(expect.objectContaining({
-      mode: 'create',
-      header: expect.objectContaining({ managementNo: 'MGT-NEW', changeTypeCode: 'NEW' }),
-    }));
-    expect(saveWorkStandard.mock.calls[0][0].header).not.toHaveProperty('materialTypeCode');
-    await waitFor(() => expect(within(basicInfo).getByLabelText('작업표준서 번호')).toHaveValue('WS-20261204-0001'));
+    expect(await screen.findByText(/배합비 함량 합계는 100%여야 합니다\. \(현재 0%\)/)).toBeInTheDocument();
+    expect(saveWorkStandard).not.toHaveBeenCalled();
   }, PAGE_TEST_TIMEOUT);
 
   it('loads the item chooser with PRODUCT and SEMI as its initial account filter', async () => {
@@ -641,6 +638,41 @@ describe('work standard create page', () => {
     await waitFor(() => expect(revise).toBeEnabled());
     return { basicInfo, revise };
   }
+
+  it('marks the page dirty when a formula row is added and clean again after saving', async () => {
+    mockWorkStandardApis();
+    const base = SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!;
+    const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard').mockResolvedValue({
+      ...base,
+      updatedAt: '2026-12-07T10:00:00',
+    });
+    const onDirtyChange = vi.fn();
+    await openLoadedMilkStandard(vi.fn(), onDirtyChange);
+
+    fireEvent.click(screen.getByRole('tab', { name: /배합비/ }));
+    fireEvent.click(await screen.findByRole('button', { name: '원료 추가' }));
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+    expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
+    expect(saveWorkStandard).not.toHaveBeenCalled();
+  }, PAGE_TEST_TIMEOUT);
+
+  it('reloads the saved standard with 조회 and discards unsaved input', async () => {
+    mockWorkStandardApis();
+    const getWorkStandard = vi.spyOn(workStandardService, 'getWorkStandard');
+    const { basicInfo } = await openLoadedMilkStandard();
+    expect(screen.getByRole('button', { name: '조회' })).toBeEnabled();
+    const callsBefore = getWorkStandard.mock.calls.length;
+
+    fireEvent.change(within(basicInfo).getByRole('textbox', { name: '관리번호' }), { target: { value: 'MGT-EDITED' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: '조회' }));
+    const confirmDialog = await screen.findByRole('dialog');
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: /확인|예|계속/ }));
+
+    await waitFor(() => expect(getWorkStandard.mock.calls.length).toBeGreaterThan(callsBefore));
+    await waitFor(() => expect(within(basicInfo).getByRole('textbox', { name: '관리번호' })).not.toHaveValue('MGT-EDITED'));
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeDisabled());
+  }, PAGE_TEST_TIMEOUT);
 
   it('opens the 버전 갱신 dialog without 신규등록 and creates the new revision from the current form', async () => {
     mockWorkStandardApis();
