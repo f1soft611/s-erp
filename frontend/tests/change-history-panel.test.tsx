@@ -102,6 +102,36 @@ describe('ChangeHistoryPanel', () => {
 });
 
 describe('ChangeDiffView', () => {
+  it('긴 텍스트는 2줄 말줄임과 전체값 툴팁을 적용한다', async () => {
+    const text = '매우 긴 변경 내용 '.repeat(20).trimEnd();
+    render(<ChangeDiffView before={{ remark: text }} after={{ remark: '변경됨' }} />);
+
+    const before = screen.getByText(text, { exact: true });
+    expect(before).toBeInTheDocument();
+    expect(before).toHaveStyle({ WebkitLineClamp: '2', overflow: 'hidden' });
+
+    fireEvent.mouseOver(before);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(text);
+  });
+
+  it('Base64 이미지 값은 원문 대신 이미지 미리보기로 표시한다', () => {
+    const image = 'data:image/png;base64,aGVsbG8=';
+    render(<ChangeDiffView before={{ processImage: image }} after={{ processImage: null }} />);
+
+    const preview = screen.getByRole('img', { name: '변경 전 이미지 미리보기' });
+    expect(preview).toHaveAttribute('src', image);
+    expect(preview).toHaveStyle({ maxWidth: '160px', maxHeight: '120px' });
+    expect(screen.queryByText(image)).not.toBeInTheDocument();
+  });
+
+  it('Base64 SVG 이미지도 원문 대신 이미지 미리보기로 표시한다', () => {
+    const image = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjwvc3ZnPg==';
+    render(<ChangeDiffView before={{ processImage: image }} after={null} />);
+
+    expect(screen.getByRole('img', { name: '변경 전 이미지 미리보기' })).toHaveAttribute('src', image);
+    expect(screen.queryByText(image)).not.toBeInTheDocument();
+  });
+
   it('문서 종류를 알면 JSON 키 대신 화면 컬럼명을 보여 주고 원래 키는 툴팁으로 둔다', () => {
     render(<ChangeDiffView docType="SALES_ORDER" before={{ remark: 'a', orderNo: 'SO-1' }} after={{ remark: 'b', orderNo: 'SO-1' }} />);
     const table = screen.getByRole('table', { name: '변경 내용 비교' });
