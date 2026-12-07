@@ -12,6 +12,8 @@ import {
 } from '../../services/workStandard.service';
 import { hasNewerGroupRevision, ITEM_KIND_LABELS } from '../../services/workStandardRules';
 import type { WorkStandardGroupSource, WorkStandardItem } from '../../types/workStandard.types';
+import { WorkStandardFormulaOverview } from './WorkStandardFormulaOverview';
+import { WorkStandardProcessFlow } from './WorkStandardProcessFlow';
 
 type Props = {
   workStandardId: number;
@@ -185,6 +187,20 @@ export function WorkStandardStatusDetailPanel({
               <InfoItem label="배합비">{formulaCount}건{isChild ? ' (품군)' : ''}</InfoItem>
               <InfoItem label="부재료">{item.subMaterialRows.length}건</InfoItem>
               <InfoItem label="셋트제품">{item.setProductRows.length}건</InfoItem>
+            </Box>
+
+            <Box component="section" aria-label="공정절차 보기">
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                공정절차{isChild ? ' (품군 + 품규)' : ''}
+              </Typography>
+              <WorkStandardProcessFlow rows={isChild ? [...(groupSource?.processRows ?? []), ...item.processRows] : item.processRows} />
+            </Box>
+
+            <Box component="section" aria-label="배합비 보기">
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                배합비{isChild ? ' (품군)' : ''}
+              </Typography>
+              <WorkStandardFormulaOverview rows={isChild ? (groupSource?.formulaRows ?? []) : item.formulaRows} />
             </Box>
 
             <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>

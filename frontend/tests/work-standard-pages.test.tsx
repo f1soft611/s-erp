@@ -911,6 +911,8 @@ describe('work standard status page', () => {
     expect(within(panel).getByText('변경사유')).toBeInTheDocument();
     expect(within(panel).queryByText('품목유형')).not.toBeInTheDocument();
     expect(within(panel).queryByText('제품구분')).not.toBeInTheDocument();
+    expect(within(panel).getByRole('list', { name: '공정절차' })).toBeInTheDocument();
+    expect(within(panel).getByRole('table', { name: '배합비' })).toBeInTheDocument();
     expect(within(panel).getByTestId('owner-comments-section')).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: '자세히보기' })).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: '수정' })).toBeEnabled();
