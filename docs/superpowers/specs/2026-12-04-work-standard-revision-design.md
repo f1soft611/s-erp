@@ -38,7 +38,7 @@ Non-goals: building the production-result screen or actual stock consumption (la
 - 중요 checked → emphasize 작업설명 (style only; no new data).
 - 투입원료 column is center-aligned.
 - Replace the stored label string (`가 > 나 > 다`) with an ID link table `tb_co_work_standard_process_input_dt` (process row ↔ formula row, `sort_seq` preserves order). The display string is derived. Input-order labels remain a user-visible label, no longer a resolution key. No per-process split ratio: each formula row is linked to at most one process (validated).
-- Consumption rule (for the future production-result feature, documented now): registering a process result consumes every linked formula row. If a linked row is a semi-finished product **and its 원료풀기 is checked**, the semi-finished product's own latest work-standard formula materials are also consumed (recursively under the same rule). Unchecked → only the semi-finished item itself is consumed.
+- Consumption rule (for the future production-result feature, documented now): registering a process result consumes every linked formula row. If a linked row is a semi-finished product **and its 원료풀기 is checked**, the semi-finished product's own latest work-standard formula materials are also consumed, **one level only** (semi-finished rows inside it are not unpacked further; changed 2026-12-07 by the user). The work standard only stores this; consumption happens later at production-result registration. Unchecked → only the semi-finished item itself is consumed.
 
 ## Part 3 — Formula tree
 
