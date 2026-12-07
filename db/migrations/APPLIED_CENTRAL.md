@@ -15,3 +15,6 @@
 | 2026-12-07 19:04 | `backend/DATABASE/20261205/20261205_004_seed_stock_status_menu.sql` | s-erp_central | b976fa6da52e | hmkim |
 | 2026-12-07 19:04 | `backend/DATABASE/20261207/20261207_006_create_stock_closing.sql` | s-erp_central | 3beddbdfba16 | hmkim |
 | 2026-12-07 19:04 | `backend/DATABASE/20261207/20261207_006_seed_stock_closing_menu.sql` | s-erp_central | 02615a3c6760 | hmkim |
+| 2026-12-07 19:26 | `backend/DATABASE/20261204/20261204_002_seed_sales_line_status_codes.sql` | s-erp_central | 79b3005a54bc | hmkim |
+| 2026-12-07 19:26 | `backend/DATABASE/20261204/20261204_003_backfill_sales_order_line_status.sql` | s-erp_central | 54aba50ea144 | hmkim |
+| 2026-12-07 19:26 | `backend/DATABASE/20261207/20261207_003_fix_work_standard_comment_writer.sql` | s-erp_central | 63a91aec714c | hmkim |
