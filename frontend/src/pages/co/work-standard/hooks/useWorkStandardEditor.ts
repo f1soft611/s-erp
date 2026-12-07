@@ -110,6 +110,8 @@ export function useWorkStandardEditor({
   const [groupSource, setGroupSource] = useState<WorkStandardGroupSource | null>(null);
   const [baseRows, setBaseRows] = useState<RowGroup>(EMPTY_ROWS);
   const [formulaRows, setFormulaRows] = useState<WorkStandardFormulaRow[]>([]);
+  /** 부재료 소모공정 선택지의 출처. 공정절차 탭에 현재 입력된 공정 행. */
+  const [processRows, setProcessRows] = useState<WorkStandardProcessRow[]>([]);
   const [counts, setCounts] = useState({ process: 0, formula: 0, sub: 0, set: 0 });
   const [loadKey, setLoadKey] = useState('new-0');
   const [loaded, setLoaded] = useState<WorkStandardItem | null>(null);
@@ -188,6 +190,7 @@ export function useWorkStandardEditor({
       setItemKind(kind);
       setBaseRows(rows);
       setFormulaRows(rows.formula);
+      setProcessRows(rows.process);
       setCounts({ process: rows.process.length, formula: rows.formula.length, sub: rows.sub.length, set: rows.set.length });
       setTabsDirty({ process: false, formula: false, sub: false, set: false });
       setLoadKey(key);
@@ -509,7 +512,14 @@ export function useWorkStandardEditor({
     [],
   );
 
-  const trackProcess = useMemo(() => trackRows("process"), [trackRows]);
+  const trackProcessBase = useMemo(() => trackRows("process"), [trackRows]);
+  const trackProcess = useCallback(
+    (rows: WorkStandardProcessRow[], isDirty: boolean) => {
+      trackProcessBase(rows, isDirty);
+      setProcessRows(rows);
+    },
+    [trackProcessBase],
+  );
   const trackFormulaBase = useMemo(() => trackRows("formula"), [trackRows]);
   const trackFormula = useCallback(
     (rows: WorkStandardFormulaRow[], isDirty: boolean) => {
@@ -639,6 +649,7 @@ export function useWorkStandardEditor({
     groupNewer,
     baseRows,
     formulaRows,
+    processRows,
     counts,
     loadKey,
     loaded,

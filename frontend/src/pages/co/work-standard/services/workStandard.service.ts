@@ -195,8 +195,6 @@ function mapWorkStandard(record: Awaited<ReturnType<typeof getWorkStandardApi>>)
       requiredQty: row.requiredQty,
       consumeProcess: row.consumeProcess,
       bomType: row.bomType,
-      validFrom: row.validFrom ?? '',
-      validTo: row.validTo ?? '',
     })),
     setProductRows: record.setProductRows.map((row) => ({
       rowId: String(row.setProductDetailId),
@@ -206,13 +204,18 @@ function mapWorkStandard(record: Awaited<ReturnType<typeof getWorkStandardApi>>)
       materialName: row.materialName,
       qty: row.qty,
       unit: row.unit ?? '',
+      consumeProcess: row.consumeProcess ?? '',
+      bomType: row.bomType ?? '',
       remark: row.remark,
     })),
     createdBy: String(record.header.createdBy ?? ''),
     createdByName: record.header.createdByName ?? undefined,
     createdByProfileImage: record.header.createdByProfileImage ?? null,
+    createdByLoginCode: record.header.createdByLoginCode ?? undefined,
     createdAt: record.header.createdAt ?? '',
     updatedBy: String(record.header.updatedBy ?? ''),
+    updatedByName: record.header.updatedByName ?? undefined,
+    updatedByLoginCode: record.header.updatedByLoginCode ?? undefined,
     updatedAt: record.header.updatedAt ?? '',
   };
 }
@@ -476,12 +479,11 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
         requiredQty: row.requiredQty,
         consumeProcess: row.consumeProcess,
         bomType: row.bomType,
-        validFrom: optionalDate(row.validFrom),
-        validTo: optionalDate(row.validTo),
       }];
     }),
     setProductRows: payload.setProductRows.flatMap((row) => {
-      const hasValues = row.qty !== 0 || row.remark.trim() !== '';
+      const hasValues = row.qty !== 0 || row.consumeProcess.trim() !== '' || row.bomType.trim() !== ''
+        || row.remark.trim() !== '';
       if (!row.materialId && !hasValues) return [];
       if (!isPositiveId(row.materialId)) throw new Error('셋트제품 품목을 선택해 주세요.');
       const setProductDetailId = payload.mode === 'edit'
@@ -491,6 +493,8 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
         ...(setProductDetailId === null ? {} : { setProductDetailId }),
         materialId: row.materialId,
         qty: row.qty,
+        consumeProcess: row.consumeProcess,
+        bomType: row.bomType,
         remark: row.remark,
       }];
     }),

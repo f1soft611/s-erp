@@ -76,6 +76,8 @@ export function createFormulaColumns({
       headerName: '투입순서',
       type: 'text',
       width: 100,
+      align: 'center',
+      headerAlign: 'center',
       editable: ownRow,
       required: true,
       validate: (value) => {
@@ -88,6 +90,8 @@ export function createFormulaColumns({
       headerName: '원료코드',
       type: 'code',
       width: 120,
+      align: 'center',
+      headerAlign: 'center',
       editable: ownRow,
       required: true,
       validate: (value) => (String(value ?? '').trim() ? true : '원료를 선택해 주세요.'),

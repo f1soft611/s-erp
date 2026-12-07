@@ -1,7 +1,6 @@
 package egovframework.let.co.master.workstandard.domain.model;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -17,6 +16,4 @@ public class WorkStandardSubMaterialVO extends WorkStandardDetailVO {
     private BigDecimal requiredQty;
     private String consumeProcess;
     private String bomType;
-    private LocalDate validFrom;
-    private LocalDate validTo;
 }

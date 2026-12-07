@@ -17,7 +17,6 @@ const toOptions = (values: string[]): F1GridOption[] =>
 /** 현황 검색 필터용 변경구분 옵션. 기본정보 편집 옵션은 공통코드에서 조회한다. */
 export const CHANGE_TYPE_OPTIONS = toOptions(['신규등록', '품질분석규격변경', '배합변경', '공정변경']);
 export const PROCESS_OPTIONS = toOptions(['용해', '혼합가열', '혼합믹서', '성형']);
-export const BOM_TYPE_OPTIONS = toOptions(['부재료', '포장재', '셋트구성']);
 
 export const OPEN_END_DATE = '9999-12-31';
 
@@ -25,6 +24,11 @@ export const OPEN_END_DATE = '9999-12-31';
 export const BOM_TYPE_GROUP_CODE = 'WORK_STANDARD_BOM_TYPE';
 export const BOM_TYPE_PURCHASE = 'PURCHASE';
 export const BOM_TYPE_SEMI = 'SEMI';
+export const BOM_TYPE_SUB = 'SUB';
+export const BOM_TYPE_SET = 'SET';
+/** 배합비 탭과 부재료/셋트제품 탭이 각각 쓰는 BOM구분 코드. 같은 공통코드 그룹을 나눠 쓴다. */
+export const FORMULA_BOM_TYPE_CODES = [BOM_TYPE_PURCHASE, BOM_TYPE_SEMI];
+export const SUB_MATERIAL_BOM_TYPE_CODES = [BOM_TYPE_SUB, BOM_TYPE_SET];
 
 /** 품목 계정분류(material_type_code) 코드와 화면 이름. 품목 도움창에 한글로 보여 준다. */
 export const MATERIAL_ACCOUNT_LABELS: Record<string, string> = {
@@ -182,14 +186,14 @@ function toProcessRows(
 
 function toSubMaterials(workStandardId: number): WorkStandardSubMaterialRow[] {
   return [
-    { rowId: `sub-${workStandardId}-1`, materialId: null, materialCode: '300101', materialName: '포장 박스', unit: 'EA', requiredQty: 1, consumeProcess: '포장', bomType: '포장재', validFrom: '1900-01-01', validTo: OPEN_END_DATE },
-    { rowId: `sub-${workStandardId}-2`, materialId: null, materialCode: '300102', materialName: '완충재', unit: 'EA', requiredQty: 2, consumeProcess: '포장', bomType: '부재료', validFrom: '1900-01-01', validTo: OPEN_END_DATE },
+    { rowId: `sub-${workStandardId}-1`, materialId: null, materialCode: '300101', materialName: '포장 박스', unit: 'EA', requiredQty: 1, consumeProcess: '포장', bomType: BOM_TYPE_SUB },
+    { rowId: `sub-${workStandardId}-2`, materialId: null, materialCode: '300102', materialName: '완충재', unit: 'EA', requiredQty: 2, consumeProcess: '포장', bomType: BOM_TYPE_SUB },
   ];
 }
 
 function toSetProducts(workStandardId: number): WorkStandardSetProductRow[] {
   return [
-    { rowId: `set-${workStandardId}-1`, materialId: null, materialCode: '400101', materialName: '선물세트 구성품 A', qty: 1, unit: 'SET', remark: '' },
+    { rowId: `set-${workStandardId}-1`, materialId: null, materialCode: '400101', materialName: '선물세트 구성품 A', qty: 1, unit: 'SET', consumeProcess: '포장', bomType: BOM_TYPE_SET, remark: '' },
   ];
 }
 

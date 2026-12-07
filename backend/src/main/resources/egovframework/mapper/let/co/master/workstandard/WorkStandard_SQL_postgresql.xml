@@ -34,6 +34,9 @@
         <result property="groupMaterialName" column="group_material_name"/>
         <result property="createdByName" column="created_by_name"/>
         <result property="createdByProfileImage" column="created_by_profile_image"/>
+        <result property="createdByLoginCode" column="created_by_login_code"/>
+        <result property="updatedByName" column="updated_by_name"/>
+        <result property="updatedByLoginCode" column="updated_by_login_code"/>
         <result property="productionManagerName" column="production_manager_name"/>
         <result property="researcherName" column="researcher_name"/>
         <result property="salesManagerName" column="sales_manager_name"/>
@@ -109,8 +112,6 @@
         <result property="requiredQty" column="required_qty"/>
         <result property="consumeProcess" column="consume_process"/>
         <result property="bomType" column="bom_type"/>
-        <result property="validFrom" column="valid_from"/>
-        <result property="validTo" column="valid_to"/>
         <result property="createdAt" column="created_at"/>
         <result property="createdBy" column="created_by"/>
         <result property="updatedAt" column="updated_at"/>
@@ -127,6 +128,8 @@
         <result property="materialName" column="material_name"/>
         <result property="unit" column="unit"/>
         <result property="qty" column="qty"/>
+        <result property="consumeProcess" column="consume_process"/>
+        <result property="bomType" column="bom_type"/>
         <result property="remark" column="remark"/>
         <result property="createdAt" column="created_at"/>
         <result property="createdBy" column="created_by"/>
@@ -186,6 +189,9 @@
         gm.material_name AS group_material_name,
         creator.user_nm AS created_by_name,
         creator_login.profile_image AS created_by_profile_image,
+        creator_login.login_code AS created_by_login_code,
+        updater.user_nm AS updated_by_name,
+        updater_login.login_code AS updated_by_login_code,
         production.user_nm AS production_manager_name,
         researcher.user_nm AS researcher_name,
         sales.user_nm AS sales_manager_name
@@ -213,6 +219,12 @@
         LEFT JOIN tb_login_account creator_login
           ON creator_login.login_id = creator.login_id
          AND creator_login.tenant_id = creator.tenant_id
+        LEFT JOIN tb_user updater
+          ON updater.user_id = h.updated_by
+         AND updater.tenant_id = h.tenant_id
+        LEFT JOIN tb_login_account updater_login
+          ON updater_login.login_id = updater.login_id
+         AND updater_login.tenant_id = updater.tenant_id
         LEFT JOIN tb_user production
           ON production.user_id = h.production_manager_id
          AND production.tenant_id = h.tenant_id
@@ -770,7 +782,7 @@
     <insert id="insertSubMaterialRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         INSERT INTO tb_co_work_standard_sub_material_dt (
             sub_material_detail_id, tenant_id, work_standard_id, sort_seq, material_id, required_qty, consume_process,
-            bom_type, valid_from, valid_to, created_by, created_at, updated_by, updated_at
+            bom_type, created_by, created_at, updated_by, updated_at
         ) VALUES
         <foreach collection="rows" item="row" separator=",">
             (COALESCE(#{row.subMaterialDetailId,jdbcType=BIGINT},
@@ -779,7 +791,6 @@
              #{row.materialId,jdbcType=BIGINT}, #{row.requiredQty},
              COALESCE(#{row.consumeProcess,jdbcType=VARCHAR}, ''),
              COALESCE(#{row.bomType,jdbcType=VARCHAR}, ''),
-             #{row.validFrom,jdbcType=DATE}, #{row.validTo,jdbcType=DATE},
              COALESCE(#{row.createdBy,jdbcType=BIGINT}, #{actorId,jdbcType=BIGINT}),
              COALESCE(#{row.createdAt,jdbcType=TIMESTAMP}, CURRENT_TIMESTAMP),
              #{actorId,jdbcType=BIGINT}, CURRENT_TIMESTAMP)
@@ -787,42 +798,47 @@
         ON CONFLICT (sub_material_detail_id) DO UPDATE SET
             sort_seq = EXCLUDED.sort_seq, material_id = EXCLUDED.material_id,
             required_qty = EXCLUDED.required_qty, consume_process = EXCLUDED.consume_process,
-            bom_type = EXCLUDED.bom_type, valid_from = EXCLUDED.valid_from, valid_to = EXCLUDED.valid_to,
+            bom_type = EXCLUDED.bom_type,
             updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
         WHERE tb_co_work_standard_sub_material_dt.tenant_id = EXCLUDED.tenant_id
           AND tb_co_work_standard_sub_material_dt.work_standard_id = EXCLUDED.work_standard_id
           AND (tb_co_work_standard_sub_material_dt.sort_seq, tb_co_work_standard_sub_material_dt.material_id,
                tb_co_work_standard_sub_material_dt.required_qty, tb_co_work_standard_sub_material_dt.consume_process,
-               tb_co_work_standard_sub_material_dt.bom_type, tb_co_work_standard_sub_material_dt.valid_from,
-               tb_co_work_standard_sub_material_dt.valid_to)
+               tb_co_work_standard_sub_material_dt.bom_type)
               IS DISTINCT FROM
               (EXCLUDED.sort_seq, EXCLUDED.material_id, EXCLUDED.required_qty, EXCLUDED.consume_process,
-               EXCLUDED.bom_type, EXCLUDED.valid_from, EXCLUDED.valid_to)
+               EXCLUDED.bom_type)
     </insert>
 
     <insert id="insertSetProductRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         INSERT INTO tb_co_work_standard_set_product_dt (
-            set_product_detail_id, tenant_id, work_standard_id, sort_seq, material_id, qty, remark,
+            set_product_detail_id, tenant_id, work_standard_id, sort_seq, material_id, qty, consume_process, bom_type, remark,
             created_by, created_at, updated_by, updated_at
         ) VALUES
         <foreach collection="rows" item="row" separator=",">
             (COALESCE(#{row.setProductDetailId,jdbcType=BIGINT},
                 nextval(pg_get_serial_sequence('tb_co_work_standard_set_product_dt', 'set_product_detail_id'))),
              #{tenantId,jdbcType=BIGINT}, #{workStandardId,jdbcType=BIGINT}, #{row.sortSeq},
-             #{row.materialId,jdbcType=BIGINT}, #{row.qty}, COALESCE(#{row.remark,jdbcType=VARCHAR}, ''),
+             #{row.materialId,jdbcType=BIGINT}, #{row.qty},
+             COALESCE(#{row.consumeProcess,jdbcType=VARCHAR}, ''),
+             COALESCE(#{row.bomType,jdbcType=VARCHAR}, ''),
+             COALESCE(#{row.remark,jdbcType=VARCHAR}, ''),
              COALESCE(#{row.createdBy,jdbcType=BIGINT}, #{actorId,jdbcType=BIGINT}),
              COALESCE(#{row.createdAt,jdbcType=TIMESTAMP}, CURRENT_TIMESTAMP),
              #{actorId,jdbcType=BIGINT}, CURRENT_TIMESTAMP)
         </foreach>
         ON CONFLICT (set_product_detail_id) DO UPDATE SET
             sort_seq = EXCLUDED.sort_seq, material_id = EXCLUDED.material_id,
-            qty = EXCLUDED.qty, remark = EXCLUDED.remark,
+            qty = EXCLUDED.qty, consume_process = EXCLUDED.consume_process,
+            bom_type = EXCLUDED.bom_type, remark = EXCLUDED.remark,
             updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
         WHERE tb_co_work_standard_set_product_dt.tenant_id = EXCLUDED.tenant_id
           AND tb_co_work_standard_set_product_dt.work_standard_id = EXCLUDED.work_standard_id
           AND (tb_co_work_standard_set_product_dt.sort_seq, tb_co_work_standard_set_product_dt.material_id,
-               tb_co_work_standard_set_product_dt.qty, tb_co_work_standard_set_product_dt.remark)
-              IS DISTINCT FROM (EXCLUDED.sort_seq, EXCLUDED.material_id, EXCLUDED.qty, EXCLUDED.remark)
+               tb_co_work_standard_set_product_dt.qty, tb_co_work_standard_set_product_dt.consume_process,
+               tb_co_work_standard_set_product_dt.bom_type, tb_co_work_standard_set_product_dt.remark)
+              IS DISTINCT FROM (EXCLUDED.sort_seq, EXCLUDED.material_id, EXCLUDED.qty,
+                                EXCLUDED.consume_process, EXCLUDED.bom_type, EXCLUDED.remark)
     </insert>
 
 </mapper>

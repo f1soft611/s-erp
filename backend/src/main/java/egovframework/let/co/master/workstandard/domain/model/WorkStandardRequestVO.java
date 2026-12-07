@@ -77,8 +77,6 @@ public class WorkStandardRequestVO {
         private BigDecimal requiredQty;
         private String consumeProcess;
         private String bomType;
-        private LocalDate validFrom;
-        private LocalDate validTo;
     }
 
     @Getter
@@ -87,6 +85,8 @@ public class WorkStandardRequestVO {
         private Long setProductDetailId;
         private Long materialId;
         private BigDecimal qty;
+        private String consumeProcess;
+        private String bomType;
         private String remark;
     }
 }

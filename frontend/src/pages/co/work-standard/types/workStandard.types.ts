@@ -89,8 +89,6 @@ export type WorkStandardSubMaterialRow = {
   requiredQty: number;
   consumeProcess: string;
   bomType: string;
-  validFrom: string;
-  validTo: string;
 };
 
 export type WorkStandardSetProductRow = {
@@ -101,6 +99,8 @@ export type WorkStandardSetProductRow = {
   materialName: string;
   qty: number;
   unit: string;
+  consumeProcess: string;
+  bomType: string;
   remark: string;
 };
 
@@ -147,8 +147,11 @@ export type WorkStandardItem = WorkStandardHeader & {
   /** 등록자 이름·프로필 사진(데이터 URL). 서버가 등록자 계정에서 읽어 준다. */
   createdByName?: string;
   createdByProfileImage?: string | null;
+  createdByLoginCode?: string;
   createdAt: string;
   updatedBy: string;
+  updatedByName?: string;
+  updatedByLoginCode?: string;
   updatedAt: string;
 };
 
@@ -220,11 +223,12 @@ export type WorkStandardSubMaterialSaveRow = Pick<
   'subMaterialDetailId' | 'requiredQty' | 'consumeProcess' | 'bomType'
 > & {
   materialId: number;
-  validFrom: WorkStandardLocalDate | null;
-  validTo: WorkStandardLocalDate | null;
 };
 
-export type WorkStandardSetProductSaveRow = Pick<WorkStandardSetProductRow, 'setProductDetailId' | 'qty' | 'remark'> & {
+export type WorkStandardSetProductSaveRow = Pick<
+  WorkStandardSetProductRow,
+  'setProductDetailId' | 'qty' | 'consumeProcess' | 'bomType' | 'remark'
+> & {
   materialId: number;
 };
 
@@ -299,8 +303,11 @@ export type WorkStandardHeaderRecord = {
   createdBy: number | null;
   createdByName?: string | null;
   createdByProfileImage?: string | null;
+  createdByLoginCode?: string | null;
   updatedAt: WorkStandardTimestamp | null;
   updatedBy: number | null;
+  updatedByName?: string | null;
+  updatedByLoginCode?: string | null;
   materialCode: string;
   materialName: string;
   materialSpec: string | null;
