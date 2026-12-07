@@ -582,9 +582,10 @@ class SalesDeliveryServiceImplTest {
         verify(dao).adjustShippedQty(argThat(params ->
                 new BigDecimal("1.00").equals(params.get("deltaQty"))));
         org.mockito.InOrder lockOrder = inOrder(dao);
-        lockOrder.verify(dao).selectDelivery(anyMap());
-        lockOrder.verify(dao).lockSourceOrder(anyMap());
         lockOrder.verify(dao).lockDeliveryHeader(anyMap());
+        lockOrder.verify(dao).selectDelivery(anyMap());
+        lockOrder.verify(dao).selectDeliveryDetails(anyMap());
+        lockOrder.verify(dao).lockSourceOrder(anyMap());
     }
 
     @Test
@@ -625,9 +626,10 @@ class SalesDeliveryServiceImplTest {
         verify(dao).adjustShippedQty(argThat(params ->
                 new BigDecimal("-2.00").equals(params.get("deltaQty"))));
         org.mockito.InOrder lockOrder = inOrder(dao);
-        lockOrder.verify(dao).selectDelivery(anyMap());
-        lockOrder.verify(dao).lockSourceOrder(anyMap());
         lockOrder.verify(dao).lockDeliveryHeader(anyMap());
+        lockOrder.verify(dao).selectDelivery(anyMap());
+        lockOrder.verify(dao).selectDeliveryDetails(anyMap());
+        lockOrder.verify(dao).lockSourceOrder(anyMap());
         org.mockito.InOrder deleteOrder = inOrder(dao, history);
         deleteOrder.verify(dao).softDeleteDeliveryHeader(anyMap());
         deleteOrder.verify(history).recordDelete(ChangeDoc.SALES_DELIVERY, 71L, "user01", 501L,
@@ -639,19 +641,23 @@ class SalesDeliveryServiceImplTest {
 
     @Test
     void deleteUsesFreshHeaderSnapshotAfterLockingTheDelivery() throws Exception {
-        SalesDeliveryVO observed = storedOrderDelivery("2");
         SalesDeliveryVO fresh = storedOrderDelivery("2");
         fresh.setDeliveryNo("SD-FRESH");
         fresh.setRemark("latest");
-        when(dao.selectDelivery(anyMap())).thenReturn(observed, fresh);
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryDetailVO freshDetail =
+                storedDetail("2");
+        freshDetail.setSalesOrderId(301L);
+        fresh.setDetails(Collections.singletonList(freshDetail));
+        when(dao.selectDelivery(anyMap())).thenReturn(fresh, fresh);
         when(dao.lockDeliveryHeader(anyMap())).thenReturn(storedOrderDelivery("2"));
-        when(dao.selectDeliveryDetails(anyMap()))
-                .thenReturn(observed.getDetails(), fresh.getDetails());
+        when(dao.selectDeliveryDetails(anyMap())).thenReturn(fresh.getDetails(), fresh.getDetails());
         when(dao.lockSourceOrder(anyMap())).thenReturn(orderSnapshot());
         when(dao.softDeleteDeliveryHeader(anyMap())).thenReturn(1);
 
         service.deleteDelivery(71L, "user01", 501L);
 
+        verify(dao).lockSourceOrder(argThat(
+                params -> Long.valueOf(301L).equals(params.get("salesOrderId"))));
         verify(history).recordDelete(ChangeDoc.SALES_DELIVERY, 71L, "user01", 501L,
                 "SD-FRESH", fresh);
     }
