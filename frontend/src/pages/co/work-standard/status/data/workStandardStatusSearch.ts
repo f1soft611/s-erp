@@ -15,11 +15,6 @@ const ITEM_KIND_OPTIONS: F1GridOption[] = [
   { value: 'single', label: '단독' },
 ];
 
-const SCOPE_OPTIONS: F1GridOption[] = [
-  { value: 'latest', label: '최신 Revision' },
-  { value: 'all', label: '전체 Revision' },
-];
-
 /** 기준일(적용시작일 기간)은 필수 조건이다. 기본값은 최근 1년이다. */
 export const WORK_STANDARD_STATUS_SEARCH_FIELDS: PageSearchField[] = [
   {
@@ -35,14 +30,6 @@ export const WORK_STANDARD_STATUS_SEARCH_FIELDS: PageSearchField[] = [
   },
   { field: 'itemKind', label: '구분', type: 'select', searchSpan: 1, options: ITEM_KIND_OPTIONS },
   { field: 'changeType', label: '변경구분', type: 'select', searchSpan: 1, options: CHANGE_TYPE_OPTIONS },
-  {
-    field: 'scope',
-    label: '조회 범위',
-    type: 'select',
-    searchSpan: 1,
-    allowEmpty: false,
-    options: SCOPE_OPTIONS,
-  },
 ];
 
 function readText(value: PageSearchFieldValue | undefined): string | undefined {
@@ -62,6 +49,7 @@ export function toWorkStandardFilters(
     itemKind: readText(values.itemKind),
     periodFrom: range.from?.trim() || undefined,
     periodTo: range.to?.trim() || undefined,
-    latestOnly: readText(values.scope) !== 'all',
+    // 현황은 품목별 최근 Revision만 보여준다. 이전 Revision은 상세의 변경 이력에서 본다.
+    latestOnly: true,
   };
 }
