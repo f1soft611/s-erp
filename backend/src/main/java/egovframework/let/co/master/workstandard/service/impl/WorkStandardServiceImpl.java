@@ -146,7 +146,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         }
         writeDetails(tenantId, actorId, workStandardId, request, hierarchy.itemKind, null);
         WorkStandardAggregateVO created = loadAggregate(tenantId, workStandardId);
-        changeHistory.recordCreate(ChangeDoc.WORK_STANDARD, tenantId, String.valueOf(actorId),
+        changeHistory.recordCreate(ChangeDoc.WORK_STANDARD, tenantId, historyActor(tenantId, actorId),
                 workStandardId, created.getHeader().getWorkStandardNo(), created);
         return created;
     }
@@ -189,7 +189,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         }
         writeDetails(tenantId, actorId, workStandardId, request, existing.getItemKind(), before);
         WorkStandardAggregateVO updated = loadAggregate(tenantId, workStandardId);
-        changeHistory.recordUpdate(ChangeDoc.WORK_STANDARD, tenantId, String.valueOf(actorId),
+        changeHistory.recordUpdate(ChangeDoc.WORK_STANDARD, tenantId, historyActor(tenantId, actorId),
                 workStandardId, updated.getHeader().getWorkStandardNo(), before, updated);
         return updated;
     }
@@ -266,11 +266,11 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         }
         writeDetails(tenantId, actorId, revisedId, request, base.getItemKind(), null);
         WorkStandardAggregateVO revised = loadAggregate(tenantId, revisedId);
-        changeHistory.recordCreate(ChangeDoc.WORK_STANDARD, tenantId, String.valueOf(actorId),
+        changeHistory.recordCreate(ChangeDoc.WORK_STANDARD, tenantId, historyActor(tenantId, actorId),
                 revisedId, revised.getHeader().getWorkStandardNo(), revised);
         if (closePrevious) {
             WorkStandardAggregateVO baseAfter = loadAggregate(tenantId, baseWorkStandardId);
-            changeHistory.recordUpdate(ChangeDoc.WORK_STANDARD, tenantId, String.valueOf(actorId),
+            changeHistory.recordUpdate(ChangeDoc.WORK_STANDARD, tenantId, historyActor(tenantId, actorId),
                     baseWorkStandardId, base.getWorkStandardNo(), baseBefore, baseAfter);
         }
         return revised;
@@ -314,7 +314,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         if (workStandardDAO.deleteWorkStandardHeader(key) == 0) {
             throw notFound();
         }
-        changeHistory.recordDelete(ChangeDoc.WORK_STANDARD, tenantId, String.valueOf(actorId),
+        changeHistory.recordDelete(ChangeDoc.WORK_STANDARD, tenantId, historyActor(tenantId, actorId),
                 workStandardId, existing.getWorkStandardNo(), before);
     }
 
@@ -1054,6 +1054,19 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
 
     private <T> List<T> emptyIfNull(List<T> rows) {
         return rows == null ? Collections.<T>emptyList() : rows;
+    }
+
+    /** 이력·댓글 작성자는 다른 업무와 같이 로그인 코드로 남긴다. 찾지 못하면 사용자 ID를 쓴다. */
+    private String historyActor(Long tenantId, Long actorId) {
+        try {
+            String loginCode = workStandardDAO.selectLoginCodeByUserId(reference(tenantId, actorId));
+            if (loginCode != null && !loginCode.trim().isEmpty()) {
+                return loginCode.trim();
+            }
+        } catch (Exception ignored) {
+            // 작성자 표기 조회 실패가 업무 저장을 막지 않는다.
+        }
+        return String.valueOf(actorId);
     }
 
     private void requireIdentity(Long tenantId, Long actorId) {

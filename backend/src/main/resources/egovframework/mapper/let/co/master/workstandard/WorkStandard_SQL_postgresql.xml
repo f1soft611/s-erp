@@ -32,6 +32,8 @@
         <result property="changeTypeName" column="change_type_name"/>
         <result property="groupMaterialCode" column="group_material_code"/>
         <result property="groupMaterialName" column="group_material_name"/>
+        <result property="createdByName" column="created_by_name"/>
+        <result property="createdByProfileImage" column="created_by_profile_image"/>
         <result property="productionManagerName" column="production_manager_name"/>
         <result property="researcherName" column="researcher_name"/>
         <result property="salesManagerName" column="sales_manager_name"/>
@@ -45,6 +47,7 @@
         <result property="processMapId" column="process_map_id"/>
         <result property="processId" column="process_id"/>
         <result property="processName" column="process_name"/>
+        <result property="processImage" column="process_image"/>
         <result property="groupId" column="group_id"/>
         <result property="groupName" column="group_name"/>
         <result property="description" column="description"/>
@@ -184,6 +187,8 @@
         ct.item_nm AS change_type_name,
         gm.material_code AS group_material_code,
         gm.material_name AS group_material_name,
+        creator.user_nm AS created_by_name,
+        creator_login.profile_image AS created_by_profile_image,
         production.user_nm AS production_manager_name,
         researcher.user_nm AS researcher_name,
         sales.user_nm AS sales_manager_name
@@ -205,6 +210,12 @@
          AND ct.tenant_id = ctg.tenant_id
          AND ct.item_code = h.change_type_code
          AND ct.use_at = 'Y'
+        LEFT JOIN tb_user creator
+          ON creator.user_id = h.created_by
+         AND creator.tenant_id = h.tenant_id
+        LEFT JOIN tb_login_account creator_login
+          ON creator_login.login_id = creator.login_id
+         AND creator_login.tenant_id = creator.tenant_id
         LEFT JOIN tb_user production
           ON production.user_id = h.production_manager_id
          AND production.tenant_id = h.tenant_id
@@ -341,6 +352,17 @@
         )
     </select>
 
+    <select id="selectLoginCodeByUserId" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardReferenceCondition"
+            resultType="string">
+        SELECT la.login_code
+        FROM tb_user u
+        JOIN tb_login_account la
+          ON la.login_id = u.login_id
+         AND la.tenant_id = u.tenant_id
+        WHERE u.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND u.user_id = #{referenceId,jdbcType=BIGINT}
+    </select>
+
     <select id="selectActiveProcessMap" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardReferenceCondition"
             resultType="boolean">
         SELECT EXISTS (
@@ -378,7 +400,8 @@
 
     <select id="selectProcessRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey"
             resultMap="workStandardProcessMap">
-        SELECT d.*, pg.group_id, pg.name AS group_name, pr.process_id, pr.name AS process_name
+        SELECT d.*, pg.group_id, pg.name AS group_name, pr.process_id, pr.name AS process_name,
+               pr.image AS process_image
         FROM tb_co_work_standard_process_dt d
         LEFT JOIN tb_process_group_process pm
           ON pm.map_id = d.process_map_id
