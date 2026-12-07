@@ -1,8 +1,8 @@
 import ClearIcon from '@mui/icons-material/Clear';
 import SearchIcon from '@mui/icons-material/Search';
 import { Box, IconButton, TextField } from '@mui/material';
-import { useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { F1Grid } from '../../../../shared/components/f1-grid';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
@@ -21,6 +21,7 @@ import {
   usePurchaseReceiptStatusSearch,
 } from './hooks/usePurchaseReceiptStatus';
 import type { PurchaseReceiptStatusRow } from './types/purchaseReceiptStatus.types';
+import { readLinkedId } from '../../stock/status/services/stockStatus.service';
 
 const CREATE_PAGE_KEY = 'receipt-create';
 /** 가입고현황 화면 경로. 쿼리 arrivalId로 해당 가입고 상세를 바로 연다. */
@@ -51,6 +52,7 @@ export function PurchaseReceiptStatusPage({
   selectedMenuPermissions,
 }: Props) {
   const navigate = useNavigate();
+  const location = useLocation();
   const search = usePurchaseReceiptStatusSearch();
   const list = usePurchaseReceiptStatusList(search.appliedFilters);
   const detail = usePurchaseReceiptStatusDetail();
@@ -63,6 +65,13 @@ export function PurchaseReceiptStatusPage({
     (row: PurchaseReceiptStatusRow) => openDetail(row.purchaseReceiptId),
     [openDetail],
   );
+  // 재고현황 수불 이력의 근거 번호 링크로 들어오면(state.receiptId) 해당 입고 상세를 바로 연다.
+  const requestedReceiptId = readLinkedId(location.state, 'receiptId');
+  useEffect(() => {
+    if (requestedReceiptId === null) return;
+    openDetail(requestedReceiptId);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, navigate, openDetail, requestedReceiptId]);
   const handleOpenArrival = useCallback(
     (arrivalId: number) => navigate(`${ARRIVAL_STATUS_PATH}?arrivalId=${arrivalId}`),
     [navigate],

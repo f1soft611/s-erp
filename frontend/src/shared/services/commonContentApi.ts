@@ -26,7 +26,9 @@ export type CommonOwnerType =
   | 'SALES_STATEMENT'
   | 'SALES_STATEMENT_COMMENT'
   | 'WORK_STANDARD'
-  | 'WORK_STANDARD_COMMENT';
+  | 'WORK_STANDARD_COMMENT'
+  | 'STOCK_OPENING'
+  | 'STOCK_OPENING_COMMENT';
 
 export type CommonDocumentCommentOwnerType =
   | 'SALES_QUOTATION'
@@ -34,9 +36,10 @@ export type CommonDocumentCommentOwnerType =
   | 'SALES_DELIVERY_PLAN'
   | 'SALES_DELIVERY'
   | 'SALES_STATEMENT'
-  | 'WORK_STANDARD';
+  | 'WORK_STANDARD'
+  | 'STOCK_OPENING';
 
-export type SalesCommentOwnerType = Exclude<CommonDocumentCommentOwnerType, 'WORK_STANDARD'>;
+export type SalesCommentOwnerType = Exclude<CommonDocumentCommentOwnerType, 'WORK_STANDARD' | 'STOCK_OPENING'>;
 
 export const COMMON_COMMENT_OWNER_TYPE = 'NOTICE_COMMENT' as const;
 

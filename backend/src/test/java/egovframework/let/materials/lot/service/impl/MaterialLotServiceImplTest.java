@@ -91,6 +91,38 @@ class MaterialLotServiceImplTest {
     }
 
     @Test
+    void enteredExpireDateWinsOverTheItemRuleAndIsStoredOnTheLot() throws Exception {
+        when(dao.selectLotSource(anyMap())).thenReturn(source("Y", "R", "MONTH", 6));
+        when(issuer.next(TENANT, "R", RECEIPT)).thenReturn(1L);
+        when(dao.insertLot(anyMap())).thenReturn(500L);
+        LocalDate entered = LocalDate.of(2026, 12, 31);
+
+        MaterialLotVO lot = service.issueLot(TENANT, MATERIAL, MADE, entered, RECEIPT, USER);
+
+        assertThat(lot.getExpireDt()).isEqualTo(entered);
+        verify(dao).insertLot(argThat(p -> entered.equals(p.get("expireDt"))));
+    }
+
+    @Test
+    void expireDateIsStillDerivedFromTheItemRuleWhenNotEntered() throws Exception {
+        when(dao.selectLotSource(anyMap())).thenReturn(source("Y", "R", "MONTH", 6));
+        when(issuer.next(TENANT, "R", RECEIPT)).thenReturn(1L);
+        when(dao.insertLot(anyMap())).thenReturn(500L);
+
+        assertThat(service.issueLot(TENANT, MATERIAL, MADE, null, RECEIPT, USER).getExpireDt())
+                .isEqualTo(LocalDate.of(2027, 5, 20));
+    }
+
+    @Test
+    void syncManagedLotDatesUpdatesByLotNoAndIgnoresBlankLotNo() throws Exception {
+        service.syncManagedLotDates(TENANT, " R2026C20001 ", MADE, LocalDate.of(2026, 12, 31), USER);
+        verify(dao).updateManagedLotDates(argThat(p -> "R2026C20001".equals(p.get("lotNo"))
+                && MADE.equals(p.get("manufactureDt")) && LocalDate.of(2026, 12, 31).equals(p.get("expireDt"))));
+        service.syncManagedLotDates(TENANT, " ", MADE, null, USER);
+        verify(dao, org.mockito.Mockito.times(1)).updateManagedLotDates(anyMap());
+    }
+
+    @Test
     void unmanagedMaterialCreatesFixedLotOnFirstCall() throws Exception {
         when(dao.selectLotSource(anyMap())).thenReturn(source("N", "R", "MONTH", 6));
         when(dao.insertFixedLotIfAbsent(anyMap())).thenReturn(700L);

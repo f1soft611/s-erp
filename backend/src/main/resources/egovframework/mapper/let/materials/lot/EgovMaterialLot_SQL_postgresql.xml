@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- 품목 LOT 마스터. 사양서 docs/spec/20261202/20261202_002_품목LOT채번_상세사양서.md -->
+<!-- 품목 LOT 마스터. 사양서 docs/spec/20261202/20261202_014_품목LOT채번_상세사양서.md -->
 <mapper namespace="MaterialLotDAO">
 
     <!-- 잠금 없는 조회. 약어는 같은 테넌트 공통코드 ITEM_TYPE의 사용 중 항목에서 가져온다. -->
@@ -67,6 +67,22 @@
         WHERE l.tenant_id = #{tenantId}
           AND l.lot_no = #{lotNo}
     </select>
+
+    <!-- 관리품목(lot_management_at=Y) LOT만 갱신한다. 미관리 품목의 공유 고정 LOT(X+품목코드)는 건드리지 않는다. -->
+    <update id="updateManagedLotDates" parameterType="map">
+        UPDATE tb_material_lot l
+        SET manufacture_dt = #{manufactureDt, jdbcType=DATE},
+            expire_dt = #{expireDt, jdbcType=DATE},
+            updated_by = #{actorId},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE l.tenant_id = #{tenantId}
+          AND l.lot_no = #{lotNo}
+          AND (l.manufacture_dt IS DISTINCT FROM CAST(#{manufactureDt, jdbcType=DATE} AS date)
+               OR l.expire_dt IS DISTINCT FROM CAST(#{expireDt, jdbcType=DATE} AS date))
+          AND EXISTS (SELECT 1 FROM tb_material_info m
+                       WHERE m.material_id = l.material_id AND m.tenant_id = l.tenant_id
+                         AND m.lot_management_at = 'Y')
+    </update>
 
     <update id="markFirstReceipt" parameterType="map">
         UPDATE tb_material_lot

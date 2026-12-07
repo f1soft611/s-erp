@@ -16,7 +16,7 @@ import egovframework.let.materials.lot.domain.repository.MaterialLotDAO;
 import egovframework.let.materials.lot.service.MaterialLotService;
 
 /**
- * 품목 LOT 채번 서비스 구현. 사양서 docs/spec/20261202/20261202_002_품목LOT채번_상세사양서.md
+ * 품목 LOT 채번 서비스 구현. 사양서 docs/spec/20261202/20261202_014_품목LOT채번_상세사양서.md
  * <p>
  * 잠금 최소화: 품목·약어 조회는 잠금 없는 SELECT, 관리품목 순번은 {@link MaterialLotSequenceIssuer}가
  * 별도 짧은 트랜잭션에서 발급, 미관리 품목 고정 LOT는 ON CONFLICT DO NOTHING으로 최초 1회만 INSERT한다.
@@ -39,8 +39,8 @@ public class MaterialLotServiceImpl extends EgovAbstractServiceImpl implements M
     }
 
     @Override
-    public MaterialLotVO issueLot(Long tenantId, Long materialId, LocalDate manufactureDt, LocalDate receiptDt,
-            String receiverId) throws Exception {
+    public MaterialLotVO issueLot(Long tenantId, Long materialId, LocalDate manufactureDt, LocalDate expireDt,
+            LocalDate receiptDt, String receiverId) throws Exception {
         String actorId = validate(tenantId, materialId, manufactureDt, receiptDt, receiverId);
 
         Map<String, Object> sourceParams = new HashMap<String, Object>();
@@ -51,14 +51,14 @@ public class MaterialLotServiceImpl extends EgovAbstractServiceImpl implements M
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "품목을 찾을 수 없습니다.");
         }
         if ("Y".equals(trim(source.getLotManagementAt()))) {
-            return issueManagedLot(tenantId, source, manufactureDt, receiptDt, actorId);
+            return issueManagedLot(tenantId, source, manufactureDt, expireDt, receiptDt, actorId);
         }
         return issueFixedLot(tenantId, source, receiptDt, actorId);
     }
 
     /** 관리품목: 호출마다 새 LOT. */
     private MaterialLotVO issueManagedLot(Long tenantId, MaterialLotSourceVO source, LocalDate manufactureDt,
-            LocalDate receiptDt, String actorId) throws Exception {
+            LocalDate expireDt, LocalDate receiptDt, String actorId) throws Exception {
         String abbr = trim(source.getItemAbbr());
         if (abbr.isEmpty()) {
             throw conflict("품목계정의 약어(공통코드 ITEM_TYPE item_nm_abbr)가 없어 LOT 번호를 만들 수 없습니다.");
@@ -74,7 +74,9 @@ public class MaterialLotServiceImpl extends EgovAbstractServiceImpl implements M
         lot.setMaterialId(source.getMaterialId());
         lot.setLotNo(MaterialLotNoRule.managedLotNo(abbr, receiptDt, sequence));
         lot.setManufactureDt(manufactureDt);
-        lot.setExpireDt(MaterialLotNoRule.expireDate(manufactureDt, source.getExpiryedStatus(), source.getExpiryedCount()));
+        // 사용자가 입력한 소비기한이 우선이고, 없으면 품목 소비기한 기준으로 제조일에서 계산한다.
+        lot.setExpireDt(expireDt != null ? expireDt
+                : MaterialLotNoRule.expireDate(manufactureDt, source.getExpiryedStatus(), source.getExpiryedCount()));
         lot.setReceiptDt(receiptDt);
         try {
             lot.setLotId(materialLotDAO.insertLot(lotParams(tenantId, lot, actorId)));
@@ -121,6 +123,21 @@ public class MaterialLotServiceImpl extends EgovAbstractServiceImpl implements M
         }
         existing.setCreated(false);
         return existing;
+    }
+
+    @Override
+    public void syncManagedLotDates(Long tenantId, String lotNo, LocalDate manufactureDt, LocalDate expireDt,
+            String actorId) throws Exception {
+        if (tenantId == null || trim(lotNo).isEmpty()) {
+            return;
+        }
+        Map<String, Object> params = new HashMap<String, Object>();
+        params.put("tenantId", tenantId);
+        params.put("lotNo", trim(lotNo));
+        params.put("manufactureDt", manufactureDt);
+        params.put("expireDt", expireDt);
+        params.put("actorId", actorId);
+        materialLotDAO.updateManagedLotDates(params);
     }
 
     private static Map<String, Object> lotParams(Long tenantId, MaterialLotVO lot, String actorId) {

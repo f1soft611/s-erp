@@ -940,7 +940,7 @@
 
 ### tb_material_lot (2026-12-02 생성)
 
-품목별 LOT 마스터. 입고(MI) 등 업무 서비스가 `MaterialLotService.issueLot`으로 발급한다. 채번 규칙은 [품목 LOT 채번 상세사양서](../spec/20261202/20261202_002_품목LOT채번_상세사양서.md)를 따른다.
+품목별 LOT 마스터. 입고(MI) 등 업무 서비스가 `MaterialLotService.issueLot`으로 발급한다. 채번 규칙은 [품목 LOT 채번 상세사양서](../spec/20261202/20261202_014_품목LOT채번_상세사양서.md)를 따른다.
 
 | 컬럼 | 타입 | NULL/기본값 | 설명 |
 | --- | --- | --- | --- |
@@ -960,11 +960,11 @@
 - 제약: PK `pk_tb_material_lot`, UNIQUE `uq_material_lot_tenant_id (tenant_id, lot_id)`, `uq_material_lot_tenant_no (tenant_id, lot_no)`, FK `fk_material_lot_tenant`, `fk_material_lot_material`, CHECK `ck_material_lot_no`, `ck_material_lot_use`, `ck_material_lot_expire`.
 - 인덱스: `ix_material_lot_tenant_material (tenant_id, material_id)`, 부분 인덱스 `ix_material_lot_tenant_expire (tenant_id, expire_dt) WHERE use_at='Y' AND expire_dt IS NOT NULL`.
 - 관리품목 순번은 `tb_id_sequence`(`generator_key='MATERIAL_LOT'`, `scope_key_1=tenant_id`, `scope_key_2=약어-yyyyMMdd`)를 쓴다.
-- [변경 이력과 생성/롤백 SQL](20261202/20261202_002_change_material_lot_schema.md), [backend 사본](../../backend/DATABASE/20261202). 로컬 개발 DB(`s-erp_central_dev`)에 2026-12-02 적용했다.
+- [변경 이력과 생성/롤백 SQL](20261202/20261202_014_change_material_lot_schema.md), [backend 사본](../../backend/DATABASE/20261202). 로컬 개발 DB(`s-erp_central_dev`)에 2026-12-02 적용했다.
 
 ### 재고 3단 테이블 (2026-12-02 생성)
 
-수불 이력 + 현재고 + 년월별 재고(수량만). 재고 단위는 `tenant_id + warehouse_id + location_code + material_id + lot_id`이다. `location_code`는 WMS 정책 `WAREHOUSE_MANAGE_LOCATION`을 쓸 때만 값을 넣고, 쓰지 않으면 `''`이다. 상세: [재고 3단 테이블 상세사양서](../spec/20261202/20261202_003_재고3단테이블_상세사양서.md).
+수불 이력 + 현재고 + 년월별 재고(수량만). 재고 단위는 `tenant_id + warehouse_id + location_code + material_id + lot_id`이다. `location_code`는 WMS 정책 `WAREHOUSE_MANAGE_LOCATION`을 쓸 때만 값을 넣고, 쓰지 않으면 `''`이다. 상세: [재고 3단 테이블 상세사양서](../spec/20261202/20261202_015_재고3단테이블_상세사양서.md).
 
 #### tb_stock_ledger (수불 이력, 추가만)
 
@@ -1014,12 +1014,12 @@
 
 - CHECK: stock_month 형식, `in_qty/out_qty >= 0`, `end_qty = begin_qty + in_qty - out_qty`, 마감 쌍, location 공백.
 - 인덱스: `ix_stock_monthly_tenant_material (tenant_id, material_id, stock_month)`.
-- 2026-12-04(20261204_003): 재고 3단 모두 `(tenant_id, warehouse_id, location_code)` → `tb_warehouse_location` FK(`fk_stock_ledger_location`, `fk_stock_onhand_location`, `fk_stock_monthly_location`)를 추가한다. 미지정은 `''`(창고별 미지정 시스템 행)이다.
-- [변경 이력과 생성/롤백 SQL](20261202/20261202_003_change_purchase_stock_schema.md), [backend 사본](../../backend/DATABASE/20261202). 로컬 개발 DB(`s-erp_central_dev`)에 2026-12-02 적용했다. 2026-12-03 [20261202_004 이름 변경](20261202/20261202_004_change_rename_stock_tables.md)으로 `purchase` 접두어를 뺐다(구매·생산·영업 공통).
+- 2026-12-04(20261204_014): 재고 3단 모두 `(tenant_id, warehouse_id, location_code)` → `tb_warehouse_location` FK(`fk_stock_ledger_location`, `fk_stock_onhand_location`, `fk_stock_monthly_location`)를 추가한다. 미지정은 `''`(창고별 미지정 시스템 행)이다.
+- [변경 이력과 생성/롤백 SQL](20261202/20261202_015_change_purchase_stock_schema.md), [backend 사본](../../backend/DATABASE/20261202). 로컬 개발 DB(`s-erp_central_dev`)에 2026-12-02 적용했다. 2026-12-03 [20261202_004 이름 변경](20261202/20261202_016_change_rename_stock_tables.md)으로 `purchase` 접두어를 뺐다(구매·생산·영업 공통).
 
 ### 창고 Location 마스터·품목 보관위치 (2026-12-04, 미적용)
 
-창고별 Location과 품목 기본 보관위치. 재고 3단·가입고 상세·입고 상세의 `location_code`가 이 마스터를 FK로 참조한다. 창고마다 `location_code=''`인 "미지정" 시스템 행이 있다. [상세사양서](../spec/20261204/20261204_003_창고Location_품목기본위치_상세사양서.md), [변경 이력과 생성/롤백 SQL](20261204/20261204_003_change_warehouse_location_schema.md), [backend 사본](../../backend/DATABASE/20261204).
+창고별 Location과 품목 기본 보관위치. 재고 3단·가입고 상세·입고 상세의 `location_code`가 이 마스터를 FK로 참조한다. 창고마다 `location_code=''`인 "미지정" 시스템 행이 있다. [상세사양서](../spec/20261204/20261204_014_창고Location_품목기본위치_상세사양서.md), [변경 이력과 생성/롤백 SQL](20261204/20261204_009_change_warehouse_location_schema.md), [backend 사본](../../backend/DATABASE/20261204).
 
 #### tb_warehouse_location (Location 마스터)
 
@@ -1476,7 +1476,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 | | `unit_price` | `numeric(15,2)` | NOT NULL | 가입고단가(필수, 0 허용) |
 | | `supply_amt`, `vat_amt`, `total_amt` | `numeric(15,2)` | NOT NULL, `0` | 공급가·세액·합계 |
 | | `warehouse_id` | `bigint` | NOT NULL | 입고창고 FK(기본값은 발주 행 창고) |
-| | `location_code` | `varchar(50)` | NOT NULL, `''` | 입고 예정 Location(2026-12-04, 20261204_003). 미지정은 `''`. 무검사 자동 입고·수입검사 후 입고의 초기값. `(tenant_id, warehouse_id, location_code)` → tb_warehouse_location FK |
+| | `location_code` | `varchar(50)` | NOT NULL, `''` | 입고 예정 Location(2026-12-04, 20261204_014). 미지정은 `''`. 무검사 자동 입고·수입검사 후 입고의 초기값. `(tenant_id, warehouse_id, location_code)` → tb_warehouse_location FK |
 | | `manufacture_dt`, `expire_dt` | `date` | NULL | 제조일, 소비기한(소비기한 ≥ 제조일 CHECK) |
 | | `lot_no` | `varchar(50)` | NULL | LOT번호(재고 연결 후 채움, 현재 빈값) |
 | | `inspect_at` | `char(1)` | NOT NULL, `N` | 검사대상(발주 행 `inspect_at` 복사본, 후속 분기 기준) |
@@ -1530,7 +1530,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 | | `unit_price` | `numeric(15,2)` | NOT NULL | 입고단가(0 허용) |
 | | `supply_amt`, `vat_amt`, `total_amt` | `numeric(15,2)` | NOT NULL, `0` | 공급가·세액·합계 |
 | | `warehouse_id` | `bigint` | NOT NULL | 입고창고 FK(기본값은 가입고 행 창고) |
-| | `location_code` | `varchar(50)` | NOT NULL, `''` | 입고 Location(2026-12-04, 20261204_003). 미지정은 `''`. `(tenant_id, warehouse_id, location_code)` → tb_warehouse_location FK |
+| | `location_code` | `varchar(50)` | NOT NULL, `''` | 입고 Location(2026-12-04, 20261204_014). 미지정은 `''`. `(tenant_id, warehouse_id, location_code)` → tb_warehouse_location FK |
 | | `manufacture_dt`, `expire_dt` | `date` | NULL | 제조일, 소비기한(소비기한 ≥ 제조일 CHECK) |
 | | `lot_no` | `varchar(50)` | NULL | LOT번호(재고 연결 후 채움, 현재 빈값) |
 | | `remark` | `varchar(500)` | NULL | 비고 |
@@ -1646,10 +1646,23 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 - 추가만 하는 테이블(수정·삭제 없음). 인덱스: `idx_system_change_history_tenant_time (tenant_id, changed_at DESC)`, `idx_system_change_history_tenant_doc (tenant_id, doc_type, doc_id, changed_at DESC)`.
 - 스크립트: [backend/DATABASE/20261201](../../backend/DATABASE/20261201) 및 [docs/database/20261201](20261201) 의 `20261201_005_*`
 
+### 기초재고: tb_stock_opening_hd / tb_stock_opening_dt (2026-12-05, 미적용)
+
+재고 도입 시점의 실물 재고를 문서로 입력한다. 저장하면 상세 행마다 LOT를 발급하고 `StockLedgerService`가 `OPENING` 수불 이력·현재고를 늘린다. 수정·취소는 반대분개이며 취소는 헤더 `use_at='N'`이다. [상세사양서](../spec/20261205/20261205_001_기초재고입력_상세사양서.md), [변경 이력과 생성/롤백 SQL](20261205/20261205_001_change_stock_opening.md), [backend 사본](../../backend/DATABASE/20261205).
+
+| 테이블 | 주요 컬럼 | 제약 |
+| --- | --- | --- |
+| `tb_stock_opening_hd` | `stock_opening_id`(PK), `tenant_id`, `opening_no`(SB-yyyyMMdd-NNNN), `opening_dt`(기준일=수불일자), `remark`, `use_at`(Y/N), 감사 4(`created_by/updated_by` varchar(100)) | `UNIQUE(tenant_id, opening_no)`, `UNIQUE(stock_opening_id, tenant_id)`, CHECK `use_at`, FK `tb_tenant`, 인덱스 `(tenant_id, opening_dt)` |
+| `tb_stock_opening_dt` | `stock_opening_detail_id`(PK), 헤더 FK, `line_no`, `material_id`, `warehouse_id`, `location_code`(기본 `''`), `opening_qty`(>0), `manufacture_dt`, `expire_dt`, `lot_id`, `lot_no`, `remark`, 감사 4 | 헤더 복합 FK `ON DELETE CASCADE`, `UNIQUE(헤더, line_no)`, FK `tb_material_info (material_id, tenant_id)`·`tb_warehouse`·`tb_warehouse_location (tenant_id, warehouse_id, location_code)`·`tb_material_lot (tenant_id, lot_id)`, CHECK `line_no>0`·`opening_qty>0`·`location_code=btrim(...)`, 인덱스 `(tenant_id, material_id)`·`(tenant_id, warehouse_id)` |
+
+- 수불 이력 연결: `source_type='STOCK_OPENING'`, `io_type='OPENING'`, `source_id`=헤더 ID, `source_detail_id`=상세 ID, `source_no`=`opening_no`.
+- 품목·제조일은 저장 후 변경하지 않는다(서비스 규칙). 금액 컬럼은 없다(2단계 금액 관리에서 추가).
+
 ## 변경 이력
 
-- 2026-12-04: 개발 DB 시험 데이터 `20261204_004`(스키마 변경 없음, `s-erp_central_dev` 전용)을 적용했다. 품목 LOT 관리 93/10, 기존 입고 54행 LOT 소급 생성, 창고별 Location 20개(200개), 사용 중 창고 4개에 품목 83개 기본 위치(332건). [변경 이력](20261204/20261204_004_change_location_lot_dev_data.md)
-- 2026-12-04: 창고 Location을 도입하는 `20261204_003`을 정의했다(가입고 상세 `tb_purchase_arrival_dt.location_code` 포함).
+- 2026-12-05: 기초재고 문서 테이블 `tb_stock_opening_hd`/`tb_stock_opening_dt`, 구매자재 재고관리 메뉴(`MATERIALS_STOCK`, 기초재고등록·현황), 변경 이력 문서 종류 `STOCK_OPENING`을 추가하는 `20261205_001`을 정의했다. 읽기 전용 MCP로 대상 테이블이 없음, 참조 대상 UNIQUE(`tb_material_info`·`tb_material_lot`·`tb_warehouse_location`), 출고 메뉴 권한 구성(등록 READ·CREATE·UPDATE·DELETE, 현황 READ·EXCEL)을 확인했다. 오너 확인 전이라 실제 DB에는 적용하지 않았다. [docs/database/20261205](20261205) 및 [backend 사본](../../backend/DATABASE/20261205) 참고.
+- 2026-12-04: 개발 DB 시험 데이터 `20261204_010`(스키마 변경 없음, `s-erp_central_dev` 전용)을 적용했다. 품목 LOT 관리 93/10, 기존 입고 54행 LOT 소급 생성, 창고별 Location 20개(200개), 사용 중 창고 4개에 품목 83개 기본 위치(332건). [변경 이력](20261204/20261204_010_change_location_lot_dev_data.md)
+- 2026-12-04: 창고 Location을 도입하는 `20261204_014`을 정의했다(가입고 상세 `tb_purchase_arrival_dt.location_code` 포함).
   - 신규 테이블: Location 마스터 `tb_warehouse_location`, 품목 보관위치 `tb_warehouse_location_material`(품목+창고 기본 위치 1개, 보관위치 여러 개)
   - 모든 창고에 미지정(`''`) 시스템 행을 만든다.
   - `tb_purchase_arrival_dt.location_code`(75행)와 `tb_purchase_receipt_dt.location_code`(54행)를 추가한다.
@@ -1677,7 +1690,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 | `tb_purchase_outbound_request_hd` | `purchase_outbound_request_id`(PK), `request_no`(MQ-yyyyMMdd-NNNN), `request_dt`, `requester_id`, `request_dept_id`, `remark`, `use_at` | `UNIQUE(tenant_id, request_no)`, `UNIQUE(id, tenant_id)`, FK `tb_tenant`·`tb_user`·`tb_department` |
 | `tb_purchase_outbound_request_dt` | `purchase_outbound_request_detail_id`(PK), 헤더 FK, `line_no`, `material_id`, `request_qty`(>0), `out_request_dt`, `warehouse_id`, `use_type`(`PURCHASE_USE_TYPE`), `request_remark`, `close_at`(기본 N) | 헤더 FK `ON DELETE CASCADE`, `UNIQUE(헤더, line_no)`, `UNIQUE(detail_id, tenant_id)`, FK `tb_material_info`·`tb_warehouse` |
 | `tb_purchase_outbound_hd` | `purchase_outbound_id`(PK), `outbound_no`(MO-yyyyMMdd-NNNN), `outbound_dt`, `outbounder_id`, `remark`, `use_at` | `UNIQUE(tenant_id, outbound_no)`, `UNIQUE(id, tenant_id)`, FK `tb_tenant`·`tb_user` |
-| `tb_purchase_outbound_dt` | `purchase_outbound_detail_id`(PK), 헤더 FK, `line_no`, `purchase_outbound_request_detail_id`(FK), `outbound_qty`(>0), `warehouse_id`, `remark` | 헤더 FK `ON DELETE CASCADE`, `UNIQUE(헤더, line_no)`, `UNIQUE(헤더, 의뢰 상세)`, 의뢰 상세 (id, tenant_id) 복합 FK |
+| `tb_purchase_outbound_dt` | `purchase_outbound_detail_id`(PK), 헤더 FK, `line_no`, `purchase_outbound_request_detail_id`(FK), `outbound_qty`(>0), `warehouse_id`, `location_code`·`lot_id`·`lot_no`(재고 연결, 기존 행 NULL, 20261205_002), `remark` | 헤더 FK `ON DELETE CASCADE`, `UNIQUE(헤더, line_no)`, `UNIQUE(헤더, 의뢰 상세, 창고, Location, LOT)`, LOT 복합 FK, 의뢰 상세 (id, tenant_id) 복합 FK |
 
 - 출고 헤더에는 의뢰번호를 두지 않는다. 출고 상세가 의뢰 상세를 참조해 한 출고에 여러 의뢰 품목을 묶는다. 품목·의뢰량은 의뢰 상세 조인으로 읽는다.
 - 재고·LOT 컬럼은 재고 설계 확정 후 출고 상세에 추가한다.
@@ -1764,3 +1777,11 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 - 2026-08-31: 모듈/메뉴/권한관리 백엔드 연동 작업(`docs/directions/20260831/20260831_002_모듈_메뉴_권한관리_백엔드_연동_작업지시서.md`)으로 `tb_module`, `tb_menu` 2개 테이블 추가. 적용 스크립트는 [backend/DATABASE/20260831](../../backend/DATABASE/20260831) 참고.
 - 2026-08-31: 모듈별 메뉴 버튼 권한 관리 작업으로 `tb_permission`, `tb_menu_permission` 2개 테이블과 `READ`/`CREATE`/`UPDATE`/`DELETE`/`EXCEL` 초기 권한을 추가. 적용 스크립트는 [20260831_004_create_menu_permission_schema.sql](../../backend/DATABASE/20260831/20260831_004_create_menu_permission_schema.sql) 참고.
 - 2026-08-31: 역할별 메뉴-버튼 권한 매핑 생성 작업으로 `tb_role_menu_permission` 테이블을 별도 신규 추가. 적용 스크립트는 [20260831_005_create_role_menu_permission_schema.sql](../../backend/DATABASE/20260831/20260831_005_create_role_menu_permission_schema.sql) 참고.
+
+### 재고입출마감: tb_stock_closing (2026-12-07, 미적용)
+
+| 테이블 | 컬럼 | 제약·인덱스 |
+|---|---|---|
+| `tb_stock_closing` | `closing_id`(PK), `tenant_id`, `action_type`(CLOSE/RELEASE), `closing_type`(day/month/year), `closing_value`, `closing_dt`(제한 기준일, 포함), `remark`, `created_by`, `created_at` | CHECK `action_type`·`closing_type`·행 모양(CLOSE는 값 필수, RELEASE는 모두 NULL), FK `tb_tenant`, 인덱스 `(tenant_id, closing_id DESC)` |
+
+- 2026-12-07: 재고 입출고 마감일 이력 `tb_stock_closing`과 메뉴 `MATERIALS_STOCK_CLOSING`을 정의했다. 현재 마감 = 테넌트의 최신 행. 개발 DB에는 오너 확인 후 적용한다. [docs/database/20261207](20261207) 참고.

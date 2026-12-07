@@ -299,7 +299,7 @@ describe('가입고등록 server date default', () => {
   });
 });
 
-// 보관위치(Location) 연동: docs/spec/20261204/20261204_003_창고Location_품목기본위치_상세사양서.md (가입고 확장)
+// 보관위치(Location) 연동: docs/spec/20261204/20261204_014_창고Location_품목기본위치_상세사양서.md (가입고 확장)
 describe('가입고 Location(보관위치)', () => {
   const DEFAULTS = [{ warehouseId: 1, materialId: 151, locationCode: 'A-01', locationName: 'A구역 1열' }];
   const PICKER_ROWS = [

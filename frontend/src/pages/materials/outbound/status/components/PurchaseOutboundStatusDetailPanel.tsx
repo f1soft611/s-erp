@@ -23,7 +23,7 @@ import { ChangeHistoryDialog } from '../../../../../shared/components/change-his
 import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetailPanel';
 import { PageAreaOverlay } from '../../../../../shared/components/view-mode/PageAreaOverlay';
 import type { PurchaseOutboundRequestItem } from '../../request/types/purchaseOutboundRequest.types';
-import { purchaseOutboundStatusLabel } from '../services/purchaseOutboundStatus.service';
+import { purchaseOutboundStatusLabel, summarizeOutboundByItem } from '../services/purchaseOutboundStatus.service';
 import type { PurchaseOutboundHistoryRow } from '../types/purchaseOutboundStatus.types';
 
 type Props = {
@@ -216,7 +216,7 @@ export function PurchaseOutboundStatusDetailPanel({
               </Typography>
             ) : (
               <TableContainer sx={tableSx}>
-                <Table size="small" aria-label="출고 이력 목록" sx={{ minWidth: 560 }}>
+                <Table size="small" aria-label="출고 이력 목록" sx={{ minWidth: 920, '& .MuiTableCell-head': { whiteSpace: 'nowrap' } }}>
                   <TableHead>
                     <TableRow>
                       <TableCell>출고번호</TableCell>
@@ -226,13 +226,18 @@ export function PurchaseOutboundStatusDetailPanel({
                       <TableCell>품목명</TableCell>
                       <TableCell align="right">출고량</TableCell>
                       <TableCell align="center">출고창고</TableCell>
+                      <TableCell>LOT번호</TableCell>
+                      <TableCell align="center">소비기한</TableCell>
+                      <TableCell align="center">제조일</TableCell>
+                      <TableCell align="center">Location</TableCell>
                       <TableCell align="center">상태</TableCell>
                       <TableCell align="center">이력</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {history.map((row) => (
-                      <TableRow key={`${row.purchaseOutboundId}-${row.requestLineNo}`}>
+                    {history.map((row, index) => (
+                      // 같은 의뢰 품목이 LOT별로 나뉘면 출고번호·순번이 같으므로 순서까지 키에 넣는다.
+                      <TableRow key={`${row.purchaseOutboundId}-${row.requestLineNo}-${index}`}>
                         <TableCell>
                           {canOpenOutbound ? (
                             <Link
@@ -257,6 +262,10 @@ export function PurchaseOutboundStatusDetailPanel({
                         <TableCell>{row.materialName ?? '-'}</TableCell>
                         <TableCell align="right">{formatQty(row.outboundQty)}</TableCell>
                         <TableCell align="center">{row.warehouseName ?? '-'}</TableCell>
+                        <TableCell>{row.lotNo || '-'}</TableCell>
+                        <TableCell align="center">{row.expireDt || '-'}</TableCell>
+                        <TableCell align="center">{row.manufactureDt || '-'}</TableCell>
+                        <TableCell align="center">{row.locationCode || '-'}</TableCell>
                         <TableCell align="center">{purchaseOutboundStatusLabel(row.status)}</TableCell>
                         <TableCell align="center">
                           <IconButton
@@ -273,6 +282,14 @@ export function PurchaseOutboundStatusDetailPanel({
                 </Table>
               </TableContainer>
             )}
+            {history.some((row) => row.status === 'ACTIVE') ? (
+              <Typography variant="body2" color="text.secondary" aria-label="품목별 출고 합계">
+                품목별 출고 합계 ·{' '}
+                {summarizeOutboundByItem(history)
+                  .map((total) => `${total.requestLineNo}. ${total.materialName} ${formatQty(total.qty)} (LOT ${total.lotCount}건)`)
+                  .join(' · ')}
+              </Typography>
+            ) : null}
           </Stack>
         ) : null}
       </PostDetailPanel>

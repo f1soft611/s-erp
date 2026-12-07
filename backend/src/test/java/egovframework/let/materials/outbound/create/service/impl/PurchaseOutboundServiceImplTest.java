@@ -3,6 +3,15 @@ package egovframework.let.materials.outbound.create.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -17,14 +26,17 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import egovframework.let.co.master.location.service.LocationService;
 import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundDetailSaveRequestVO;
 import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundDetailVO;
+import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundLotRefVO;
 import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundRequestRowVO;
 import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundSaveRequestVO;
 import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundVO;
@@ -47,13 +59,24 @@ class PurchaseOutboundServiceImplTest {
     @Mock
     private SystemChangeHistoryService history;
 
+    @Mock
+    private LocationService locationService;
+
+    @Mock
+    private PurchaseOutboundStockRecorder recorder;
+
     private PurchaseOutboundServiceImpl service;
 
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new PurchaseOutboundServiceImpl(dao, idSequenceService, DecimalPolicyTestSupport.policyService(), history);
+        service = new PurchaseOutboundServiceImpl(dao, idSequenceService, DecimalPolicyTestSupport.policyService(), history,
+                locationService, recorder);
         when(dao.selectOutbounderId(anyMap())).thenReturn(7L);
+        when(dao.selectLotRef(anyMap())).thenAnswer(inv -> {
+            Map<String, Object> params = inv.getArgument(0);
+            return lotRef((Long) params.get("lotId"), 101L);
+        });
         when(dao.existsWarehouse(anyMap())).thenReturn(true);
         when(dao.lockRequestRows(anyMap())).thenReturn(Arrays.asList(400L));
         when(dao.selectRequestRows(anyMap())).thenReturn(Arrays.asList(requestRow(400L, "10", "4", "N")));
@@ -65,9 +88,10 @@ class PurchaseOutboundServiceImplTest {
         when(dao.updateOutboundHeader(anyMap())).thenReturn(1);
         when(dao.updateOutboundDetail(anyMap())).thenReturn(1);
         when(dao.updateDetailLineNo(anyMap())).thenReturn(1);
+        when(dao.clearDetailStockKey(anyMap())).thenReturn(1);
         when(dao.deleteOutboundDetail(anyMap())).thenReturn(1);
         when(dao.cancelOutboundHeader(anyMap())).thenReturn(1);
-        when(idSequenceService.nextValue("MATERIAL_OUTBOUND_NO", "1", "20261125")).thenReturn(1L);
+        when(idSequenceService.nextValueInNewTransaction("MATERIAL_OUTBOUND_NO", "1", "20261125")).thenReturn(1L);
     }
 
     @Test
@@ -226,6 +250,224 @@ class PurchaseOutboundServiceImplTest {
     }
 
     @Test
+    void createPostsStockForEachSplitRowOfTheSameRequestItem() throws Exception {
+        PurchaseOutboundDetailSaveRequestVO second = newDetail(400L, "3");
+        second.setLotId(901L);
+        PurchaseOutboundDetailSaveRequestVO first = newDetail(400L, "3");
+        when(dao.insertOutboundDetail(anyMap())).thenReturn(500L, 501L);
+
+        service.createOutbound(TENANT, USER, payload(first, second));
+
+        verify(recorder).recordOutbound(eq(TENANT), eq(USER), eq(200L), eq("MO-20261125-0001"), eq(OUTBOUND_DT),
+                eq(500L), eq(101L), eq(5L), eq(""), eq(900L), eq(new BigDecimal("3")));
+        verify(recorder).recordOutbound(eq(TENANT), eq(USER), eq(200L), eq("MO-20261125-0001"), eq(OUTBOUND_DT),
+                eq(501L), eq(101L), eq(5L), eq(""), eq(901L), eq(new BigDecimal("3")));
+        ArgumentCaptor<Map<String, Object>> detail = mapCaptor();
+        verify(dao, times(2)).insertOutboundDetail(detail.capture());
+        assertThat(detail.getAllValues().get(1)).containsEntry("lotId", 901L).containsEntry("lotNo", "L-901")
+                .containsEntry("locationCode", "");
+    }
+
+    @Test
+    void createRejectsSplitRowsWhoseSumExceedsTheRequestRemainder() throws Exception {
+        // 잔량 6, 분할 합계 4 + 3 = 7
+        PurchaseOutboundDetailSaveRequestVO second = newDetail(400L, "3");
+        second.setLotId(901L);
+
+        assertConflict(() -> service.createOutbound(TENANT, USER, payload(newDetail(400L, "4"), second)));
+        verify(dao, never()).insertOutboundHeader(anyMap());
+        verifyNoInteractions(recorder);
+    }
+
+    @Test
+    void createRejectsTheSameRequestWarehouseLocationAndLotTwice() throws Exception {
+        assertBadRequest(() -> service.createOutbound(TENANT, USER,
+                payload(newDetail(400L, "1"), newDetail(400L, "2"))));
+        verifyNoInteractions(recorder);
+    }
+
+    @Test
+    void createRequiresLotAndRejectsLotOfAnotherMaterial() throws Exception {
+        PurchaseOutboundDetailSaveRequestVO noLot = newDetail(400L, "1");
+        noLot.setLotId(null);
+        assertBadRequest(() -> service.createOutbound(TENANT, USER, payload(noLot)));
+
+        when(dao.selectLotRef(anyMap())).thenReturn(lotRef(900L, 999L));
+        assertBadRequest(() -> service.createOutbound(TENANT, USER, payload(newDetail(400L, "1"))));
+
+        when(dao.selectLotRef(anyMap())).thenReturn(null);
+        assertBadRequest(() -> service.createOutbound(TENANT, USER, payload(newDetail(400L, "1"))));
+        verifyNoInteractions(recorder);
+    }
+
+    @Test
+    void createPropagatesInsufficientStockAsConflict() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.CONFLICT, "재고가 부족하여 처리할 수 없습니다."))
+                .when(recorder).recordOutbound(anyLong(), anyString(), anyLong(), anyString(), any(LocalDate.class),
+                        anyLong(), anyLong(), anyLong(), anyString(), anyLong(), any(BigDecimal.class));
+
+        assertConflict(() -> service.createOutbound(TENANT, USER, payload(newDetail(400L, "1"))));
+        verify(history, never()).recordCreate(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void createForcesUnassignedLocationWhenWmsIsOffAndChecksLocationWhenOn() throws Exception {
+        PurchaseOutboundDetailSaveRequestVO detail = newDetail(400L, "1");
+        detail.setLocationCode("A-01");
+        service.createOutbound(TENANT, USER, payload(detail));
+        verify(recorder).recordOutbound(any(), any(), any(), any(), any(), any(), any(), any(), eq(""), any(), any());
+
+        when(locationService.isWmsEnabled(TENANT)).thenReturn(true);
+        assertBadRequest(() -> service.createOutbound(TENANT, USER, payload(detail)));
+
+        when(locationService.findLocation(TENANT, 5L, "A-01")).thenReturn(new egovframework.let.co.master.location.domain.model.LocationVO());
+        service.createOutbound(TENANT, USER, payload(detail));
+        verify(recorder).recordOutbound(any(), any(), any(), any(), any(), any(), any(), any(), eq("A-01"), any(), any());
+    }
+
+    @Test
+    void updateReversesTheOldLedgerBeforePostingTheNewValues() throws Exception {
+        when(dao.selectOutboundDetails(anyMap())).thenReturn(Arrays.asList(storedDetail(500L, 1, 400L, "6")));
+
+        service.updateOutbound(TENANT, USER, 200L, payload(existingDetail(500L, 400L, "5")));
+
+        InOrder order = inOrder(recorder);
+        order.verify(recorder).reverseDetail(TENANT, USER, 500L);
+        order.verify(recorder).recordOutbound(eq(TENANT), eq(USER), eq(200L), any(), eq(OUTBOUND_DT), eq(500L),
+                eq(101L), eq(5L), eq(""), eq(900L), eq(new BigDecimal("5")));
+    }
+
+    @Test
+    void updateReversesRemovedAndChangedRowsBeforeAnyNewPost() throws Exception {
+        when(dao.lockRequestRows(anyMap())).thenReturn(Arrays.asList(400L, 401L));
+        when(dao.selectRequestRows(anyMap())).thenReturn(Arrays.asList(
+                requestRow(400L, "10", "0", "N"), requestRow(401L, "5", "0", "N")));
+        when(dao.selectOutboundDetails(anyMap())).thenReturn(Arrays.asList(
+                storedDetail(500L, 1, 400L, "3"), storedDetail(501L, 2, 401L, "2")));
+
+        // 500 제거, 501 수량 변경, 새 행 추가
+        PurchaseOutboundDetailSaveRequestVO added = newDetail(400L, "1");
+        service.updateOutbound(TENANT, USER, 200L, payload(existingDetail(501L, 401L, "1"), added));
+
+        InOrder order = inOrder(recorder);
+        order.verify(recorder).reverseDetail(TENANT, USER, 500L);
+        order.verify(recorder).reverseDetail(TENANT, USER, 501L);
+        order.verify(recorder, times(2)).recordOutbound(any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any());
+    }
+
+    @Test
+    void updateKeepsLedgerWhenNothingAffectingStockChanged() throws Exception {
+        PurchaseOutboundVO header = new PurchaseOutboundVO();
+        header.setOutboundDt(OUTBOUND_DT);
+        header.setOutboundNo("MO-20261125-0001");
+        when(dao.selectOutbound(anyMap())).thenReturn(header);
+        when(dao.selectOutboundDetails(anyMap())).thenReturn(Arrays.asList(storedDetail(500L, 1, 400L, "6")));
+
+        service.updateOutbound(TENANT, USER, 200L, payload(existingDetail(500L, 400L, "6")));
+
+        verify(recorder).lockStock(eq(TENANT), eq(200L), any());
+        verifyNoMoreInteractions(recorder);
+    }
+
+    @Test
+    void updateRepostsWhenTheOutboundDateChanges() throws Exception {
+        PurchaseOutboundVO header = new PurchaseOutboundVO();
+        header.setOutboundDt(OUTBOUND_DT.minusDays(1));
+        header.setOutboundNo("MO-20261125-0001");
+        when(dao.selectOutbound(anyMap())).thenReturn(header);
+        when(dao.selectOutboundDetails(anyMap())).thenReturn(Arrays.asList(storedDetail(500L, 1, 400L, "6")));
+
+        service.updateOutbound(TENANT, USER, 200L, payload(existingDetail(500L, 400L, "6")));
+
+        verify(recorder).reverseDetail(TENANT, USER, 500L);
+        verify(recorder).recordOutbound(eq(TENANT), eq(USER), eq(200L), eq("MO-20261125-0001"), eq(OUTBOUND_DT),
+                eq(500L), eq(101L), eq(5L), eq(""), eq(900L), eq(new BigDecimal("6")));
+    }
+
+    @Test
+    void updateSwappingLotsBetweenRowsClearsTheStockKeysBeforeUpdatingToAvoidUniqueConflict() throws Exception {
+        PurchaseOutboundVO header = new PurchaseOutboundVO();
+        header.setOutboundDt(OUTBOUND_DT);
+        header.setOutboundNo("MO-20261125-0001");
+        when(dao.selectOutbound(anyMap())).thenReturn(header);
+        PurchaseOutboundDetailVO first = storedDetail(500L, 1, 400L, "3");
+        PurchaseOutboundDetailVO second = storedDetail(501L, 2, 400L, "3");
+        second.setLotId(901L);
+        when(dao.selectOutboundDetails(anyMap())).thenReturn(Arrays.asList(first, second));
+        PurchaseOutboundDetailSaveRequestVO swappedFirst = existingDetail(500L, 400L, "3");
+        swappedFirst.setLotId(901L);
+        PurchaseOutboundDetailSaveRequestVO swappedSecond = existingDetail(501L, 400L, "3");
+        swappedSecond.setLotId(900L);
+
+        service.updateOutbound(TENANT, USER, 200L, payload(swappedFirst, swappedSecond));
+
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(dao);
+        order.verify(dao, org.mockito.Mockito.times(2)).clearDetailStockKey(anyMap());
+        order.verify(dao, org.mockito.Mockito.times(2)).updateOutboundDetail(anyMap());
+    }
+
+    @Test
+    void updateIgnoresLegacyRowsWithoutLotButRequiresLotToChangeThem() throws Exception {
+        when(dao.selectOutboundDetails(anyMap())).thenReturn(Arrays.asList(legacyDetail(500L, 1, 400L, "6")));
+        PurchaseOutboundDetailSaveRequestVO same = existingDetail(500L, 400L, "6");
+        same.setLotId(null);
+        same.setLocationCode(null);
+
+        service.updateOutbound(TENANT, USER, 200L, payload(same));
+        verify(recorder).lockStock(eq(TENANT), eq(200L), any());
+        verifyNoMoreInteractions(recorder);
+
+        PurchaseOutboundDetailSaveRequestVO changedQty = existingDetail(500L, 400L, "5");
+        changedQty.setLotId(null);
+        assertBadRequest(() -> service.updateOutbound(TENANT, USER, 200L, payload(changedQty)));
+        verifyNoMoreInteractions(recorder);
+    }
+
+    @Test
+    void updateOfLegacyRowWithLotPostsWithoutReversing() throws Exception {
+        when(dao.selectOutboundDetails(anyMap())).thenReturn(Arrays.asList(legacyDetail(500L, 1, 400L, "6")));
+
+        service.updateOutbound(TENANT, USER, 200L, payload(existingDetail(500L, 400L, "5")));
+
+        verify(recorder, never()).reverseDetail(any(), any(), any());
+        verify(recorder).recordOutbound(eq(TENANT), eq(USER), eq(200L), any(), eq(OUTBOUND_DT), eq(500L), eq(101L),
+                eq(5L), eq(""), eq(900L), eq(new BigDecimal("5")));
+    }
+
+    @Test
+    void updateRejectsRemovingTheLotOfAStoredLotRow() throws Exception {
+        when(dao.selectOutboundDetails(anyMap())).thenReturn(Arrays.asList(storedDetail(500L, 1, 400L, "6")));
+        PurchaseOutboundDetailSaveRequestVO noLot = existingDetail(500L, 400L, "6");
+        noLot.setLotId(null);
+
+        assertBadRequest(() -> service.updateOutbound(TENANT, USER, 200L, payload(noLot)));
+        verifyNoInteractions(recorder);
+    }
+
+    @Test
+    void cancelReversesTheLedgerOfEveryRowBeforeCancelingTheHeader() throws Exception {
+        when(dao.selectOutboundDetails(anyMap())).thenReturn(Arrays.asList(
+                storedDetail(500L, 1, 400L, "3"), legacyDetail(501L, 2, 400L, "2")));
+
+        service.cancelOutbound(TENANT, USER, 200L);
+
+        InOrder order = inOrder(recorder, dao);
+        order.verify(recorder).reverseDetail(TENANT, USER, 500L);
+        order.verify(recorder).reverseDetail(TENANT, USER, 501L);
+        order.verify(dao).cancelOutboundHeader(anyMap());
+    }
+
+    @Test
+    void closedRequestRowBlocksCancelWithoutTouchingStock() throws Exception {
+        when(dao.selectOutboundDetails(anyMap())).thenReturn(Arrays.asList(storedDetail(500L, 1, 400L, "6")));
+        when(dao.selectRequestRows(anyMap())).thenReturn(Arrays.asList(requestRow(400L, "10", "0", "Y")));
+
+        assertConflict(() -> service.cancelOutbound(TENANT, USER, 200L));
+        verifyNoInteractions(recorder);
+    }
+
+    @Test
     void candidatesRejectReversedDateRange() {
         assertBadRequest(() -> service.listCandidates(TENANT, LocalDate.of(2026, 11, 30), LocalDate.of(2026, 11, 1), null));
     }
@@ -243,6 +485,7 @@ class PurchaseOutboundServiceImplTest {
         detail.setPurchaseOutboundRequestDetailId(requestDetailId);
         detail.setOutboundQty(new BigDecimal(qty));
         detail.setWarehouseId(5L);
+        detail.setLotId(900L);
         return detail;
     }
 
@@ -255,6 +498,7 @@ class PurchaseOutboundServiceImplTest {
     private static PurchaseOutboundRequestRowVO requestRow(Long id, String requestQty, String otherQty, String closeAt) {
         PurchaseOutboundRequestRowVO row = new PurchaseOutboundRequestRowVO();
         row.setPurchaseOutboundRequestDetailId(id);
+        row.setMaterialId(101L);
         row.setRequestNo("MQ-20261124-0001");
         row.setLineNo(1);
         row.setRequestQty(new BigDecimal(requestQty));
@@ -271,7 +515,24 @@ class PurchaseOutboundServiceImplTest {
         detail.setPurchaseOutboundRequestDetailId(requestDetailId);
         detail.setOutboundQty(new BigDecimal(qty));
         detail.setWarehouseId(5L);
+        detail.setLotId(900L);
+        detail.setLocationCode("");
         return detail;
+    }
+
+    private static PurchaseOutboundDetailVO legacyDetail(Long id, int lineNo, Long requestDetailId, String qty) {
+        PurchaseOutboundDetailVO detail = storedDetail(id, lineNo, requestDetailId, qty);
+        detail.setLotId(null);
+        detail.setLocationCode(null);
+        return detail;
+    }
+
+    private static PurchaseOutboundLotRefVO lotRef(Long lotId, Long materialId) {
+        PurchaseOutboundLotRefVO lot = new PurchaseOutboundLotRefVO();
+        lot.setLotId(lotId);
+        lot.setMaterialId(materialId);
+        lot.setLotNo("L-" + lotId);
+        return lot;
     }
 
     private static void assertBadRequest(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {

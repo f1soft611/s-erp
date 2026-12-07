@@ -85,7 +85,7 @@ class WarehouseServiceImplTest {
     void createWarehouseAlsoCreatesTheUnassignedLocation() throws Exception {
         service.createWarehouse(TENANT, USER, payload());
 
-        // 사양서 20261204_003 4절: 창고 등록 트랜잭션 안에서 미지정 Location 시스템 행을 만든다.
+        // 사양서 20261204_014 4절: 창고 등록 트랜잭션 안에서 미지정 Location 시스템 행을 만든다.
         verify(locationService).createUnassigned(TENANT, 10L, USER);
     }
 

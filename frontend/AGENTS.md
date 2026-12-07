@@ -250,3 +250,7 @@ npm run test
 - 소수점은 `src/shared/config/decimal-column-contract.json`에서만 정합니다. 계약 대상 문서의 컬럼에 `decimalPlaces`, `rounding`, `trailingZeros`, `decimal`이나 고정 `places`를 직접 쓰지 않습니다.
 - 정책이 기본이고, 계약 컬럼에 `places`/`rounding`/`trailingZeros`가 있으면 그 항목만 정책보다 우선합니다.
 - 예외 컬럼 설정 방법과 JSON 예시, 신규 모듈 적용 절차는 [공통 소수점 계약 가드레일 사양](../docs/spec/20261126/20261126_001_공통_소수점_계약_가드레일_상세사양서.md)을 따릅니다.
+
+## 재고 입출고 화면
+
+재고를 변경하는 화면은 재고를 직접 계산하지 않고 저장 API 결과를 따른다. 출고 LOT는 FEFO 제안 + 수정 가능, 409는 재시도 안내 + 입력 유지. 상세는 [재고 입출고 업무화면 개발 지침](../docs/spec/20261207/20261207_007_재고입출고_업무화면_개발지침.md)을 따른다.

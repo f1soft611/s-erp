@@ -24,7 +24,7 @@ import egovframework.let.system.policies.service.impl.SystemPolicyServiceImpl;
 
 /**
  * WMS 사용 여부(WAREHOUSE_MANAGE_LOCATION) 조회와 해제 제한.
- * 사양서 docs/spec/20261204/20261204_003_창고Location_품목기본위치_상세사양서.md 5절
+ * 사양서 docs/spec/20261204/20261204_014_창고Location_품목기본위치_상세사양서.md 5절
  */
 class SystemPolicyWarehouseLocationTest {
 

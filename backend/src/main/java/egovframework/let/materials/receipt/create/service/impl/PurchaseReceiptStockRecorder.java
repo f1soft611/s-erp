@@ -10,11 +10,12 @@ import egovframework.let.materials.lot.domain.model.MaterialLotVO;
 import egovframework.let.materials.lot.service.MaterialLotService;
 import egovframework.let.stock.ledger.domain.model.StockLedgerVO;
 import egovframework.let.stock.ledger.domain.model.StockPostRequestVO;
+import egovframework.let.stock.ledger.domain.model.StockUnitKeyVO;
 import egovframework.let.stock.ledger.service.StockLedgerService;
 
 /**
  * 입고(MI)와 LOT·재고를 잇는 부품. 입고 서비스의 트랜잭션 안에서 호출된다.
- * 사양서 docs/spec/20261204/20261204_001_입고재고연결_상세사양서.md 2절
+ * 사양서 docs/spec/20261204/20261204_012_입고재고연결_상세사양서.md 2절
  * <ul>
  * <li>등록: LOT 발급 → 수불 이력(PURCHASE_RECEIPT, +) → 현재고 증가</li>
  * <li>수정: 새 값으로 먼저 기록한 뒤 기존 유효 이력을 반대분개(일부 출고된 뒤에도 수량을 줄일 수 있게)</li>
@@ -37,10 +38,24 @@ public class PurchaseReceiptStockRecorder {
         this.stockLedgerService = stockLedgerService;
     }
 
+    /**
+     * 교착 방지: 이 입고 문서가 이미 건드린 현재고 행과 옮겨 갈 행을 고정 순서로 먼저 잠근다. 수정·취소에서 재고를 바꾸기 전에 호출한다.
+     * @param planned 새 창고·Location으로 옮기는 계획(relocation 키)
+     */
+    public void lockStock(Long tenantId, Long receiptId, List<StockUnitKeyVO> planned) throws Exception {
+        stockLedgerService.lockOnhand(tenantId, SOURCE_TYPE, receiptId, planned);
+    }
+
     /** 입고 행에 쓸 LOT를 발급한다(관리품목은 새 LOT, 미관리 품목은 X+품목코드). */
     public MaterialLotVO issueLot(Long tenantId, String userId, Long materialId, LocalDate manufactureDt,
-            LocalDate receiptDt) throws Exception {
-        return materialLotService.issueLot(tenantId, materialId, manufactureDt, receiptDt, userId);
+            LocalDate expireDt, LocalDate receiptDt) throws Exception {
+        return materialLotService.issueLot(tenantId, materialId, manufactureDt, expireDt, receiptDt, userId);
+    }
+
+    /** 수정된 제조일·소비기한을 관리품목 LOT에 반영한다. */
+    public void syncLotDates(Long tenantId, String userId, String lotNo, LocalDate manufactureDt,
+            LocalDate expireDt) throws Exception {
+        materialLotService.syncManagedLotDates(tenantId, lotNo, manufactureDt, expireDt, userId);
     }
 
     /** 새 입고 행을 재고에 더한다. */
@@ -93,7 +108,7 @@ public class PurchaseReceiptStockRecorder {
         request.setIoType(IO_TYPE);
         request.setQty(qty);
         request.setWarehouseId(warehouseId);
-        // 미지정은 빈 문자열(창고별 미지정 Location 시스템 행). 사양서 20261204_003 6.2
+        // 미지정은 빈 문자열(창고별 미지정 Location 시스템 행). 사양서 20261204_014 6.2
         request.setLocationCode(locationCode == null ? "" : locationCode);
         request.setMaterialId(materialId);
         request.setLotId(lotId);

@@ -12,7 +12,7 @@ import lombok.Setter;
 
 /**
  * 창고 Location 한 행(tb_warehouse_location). 목록 응답과 변경 이력 스냅샷에 함께 쓴다.
- * 사양서 docs/spec/20261204/20261204_003_창고Location_품목기본위치_상세사양서.md 2.1, 3.1
+ * 사양서 docs/spec/20261204/20261204_014_창고Location_품목기본위치_상세사양서.md 2.1, 3.1
  */
 @Schema(description = "창고 Location")
 @Getter

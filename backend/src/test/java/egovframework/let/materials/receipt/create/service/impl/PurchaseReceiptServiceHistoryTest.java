@@ -66,10 +66,10 @@ class PurchaseReceiptServiceHistoryTest {
         MaterialLotVO issuedLot = new MaterialLotVO();
         issuedLot.setLotId(77L);
         issuedLot.setLotNo("X000001");
-        lenient().when(stockRecorder.issueLot(any(), any(), any(), any(), any())).thenReturn(issuedLot);
+        lenient().when(stockRecorder.issueLot(any(), any(), any(), any(), any(), any())).thenReturn(issuedLot);
         lenient().when(confirmDAO.existsWarehouse(anyMap())).thenReturn(true);
         lenient().when(orderDAO.existsTaxType(anyMap())).thenReturn(true);
-        lenient().when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);
+        lenient().when(idSequenceService.nextValueInNewTransaction(anyString(), anyString(), anyString())).thenReturn(1L);
         lenient().when(requestDAO.selectRequester(anyMap())).thenReturn(requester());
         lenient().when(receiptDAO.insertReceiptHeader(anyMap())).thenReturn(RECEIPT_ID);
         lenient().when(receiptDAO.insertReceiptDetail(anyMap())).thenReturn(901L);

@@ -8,7 +8,7 @@
 - 이름: `YYYYMMDD_HHMM_<name>.sql` (예: `20261205_1030_add_stock_onhand_index.sql`). `<name>`은 영문 소문자·숫자·밑줄
 - 롤백: 같은 이름에 `_rollback`을 붙인 파일(`20261205_1030_add_stock_onhand_index_rollback.sql`). 롤백이 불가능하면 본 파일 머리 주석에 `-- rollback: 불가(이유)`를 쓴다
 - 본 파일 머리 주석(필수): 목적, 대상 테이블, 영향 범위, 선행 스크립트, 롤백 방법
-- 한 파일 = 한 변경. 데이터 변경은 `current_database()` 확인과 사전 점검(preflight)을 넣는다. 예: `backend/DATABASE/20261204/20261204_004_seed_location_lot_dev_data.sql`
+- 한 파일 = 한 변경. 데이터 변경은 `current_database()` 확인과 사전 점검(preflight)을 넣는다. 예: `backend/DATABASE/20261204/20261204_010_seed_location_lot_dev_data.sql`
 - 트랜잭션: 파일에 `BEGIN; … COMMIT;`이 있으면 그대로 실행하고, 없으면 실행기가 한 트랜잭션으로 감싼다
 
 ## 2. 순서 (에이전트)
@@ -40,11 +40,19 @@
 
 | 위치 | 내용 | 개발 DB 적용 |
 |---|---|---|
-| `backend/DATABASE/20261202/20261202_002_*` | LOT 마스터 `tb_material_lot` | 적용 |
-| `backend/DATABASE/20261202/20261202_003_*` | 재고 3단 테이블(생성) | 적용 |
-| `backend/DATABASE/20261202/20261202_004_*` | 재고 테이블 이름 `tb_stock_*`로 변경 | 적용 |
+| `backend/DATABASE/20261202/20261202_014_*` | LOT 마스터 `tb_material_lot` | 적용 |
+| `backend/DATABASE/20261202/20261202_015_*` | 재고 3단 테이블(생성) | 적용 |
+| `backend/DATABASE/20261202/20261202_016_*` | 재고 테이블 이름 `tb_stock_*`로 변경 | 적용 |
 | `backend/DATABASE/20261204/20261204_003_*` | 창고 Location·품목 기본 위치, 메뉴·이력 코드 seed | 적용 |
 | `backend/DATABASE/20261204/20261204_004_*` | 개발 DB 시험 데이터(LOT 소급·Location 200개) | 적용 |
 | `backend/DATABASE/<그 외 날짜>/`, `docs/database/` | 이전 작업들 | 각 변경 이력 참조 |
 
 `docs/database/`에 같은 파일의 사본이 있다(AGENTS.md 규칙).
+
+## 5. 중앙 DB(`s-erp_central`) 적용 (오너 승인 시에만)
+
+- 실행기: `scripts/apply-central-migration.sh` (대상 DB `s-erp_central` 고정, 접속 DB 이름이 다르면 중단). 기록: [APPLIED_CENTRAL.md](APPLIED_CENTRAL.md)
+- 접속 정보: `backend/src/main/resources/application-central.properties`(Git 제외). 오너가 만들며 에이전트는 내용을 읽거나 출력하지 않는다.
+- 스크립트 **한 건마다** 보여 주고(SHOW) 오너의 개별 승인을 받은 뒤에만 `--confirmed`로 적용한다. 앞 승인이 다음 파일로 이어지지 않는다.
+- 적용 전 읽기 전용 MCP(`s-erp-postgresql-readonly-central`)로 선행 개체를 확인하고, 적용 후 결과를 확인한다.
+- 개발 DB용 §3 금지 중 "다른 DB 적용"은 이 절의 실행기에 한해 예외다. 실행기 우회는 여전히 금지한다.

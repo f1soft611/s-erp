@@ -26,7 +26,7 @@ import egovframework.let.stock.ledger.domain.model.StockLedgerVO;
 import egovframework.let.stock.ledger.domain.model.StockPostRequestVO;
 import egovframework.let.stock.ledger.domain.repository.StockLedgerDAO;
 
-/** 재고 반영 공통 서비스. 사양서 20261204_001 1절. */
+/** 재고 반영 공통 서비스. 사양서 20261204_012 1절. */
 class StockLedgerServiceImplTest {
 
     private static final Long TENANT = 1L;
@@ -171,6 +171,40 @@ class StockLedgerServiceImplTest {
         request.setSourceNo("MI-20261204-0001");
         request.setActorId("user01");
         return request;
+    }
+
+    @Test
+    void postOnOrBeforeTheClosingDateIsRejectedWithoutTouchingStock() throws Exception {
+        when(dao.selectClosedUntil(TENANT)).thenReturn(DAY);
+
+        assertStatus(() -> service.post(request("PURCHASE_RECEIPT", "10")), HttpStatus.BAD_REQUEST);
+        assertThatThrownBy(() -> service.post(request("PURCHASE_OUTBOUND", "1")))
+                .hasMessageContaining("재고마감(2026-12-04)");
+
+        verify(dao, never()).addOnhand(anyMap());
+        verify(dao, never()).subtractOnhand(anyMap());
+        verify(dao, never()).insertLedger(any());
+    }
+
+    @Test
+    void postAfterTheClosingDateAndWithoutClosingAreAllowed() throws Exception {
+        when(dao.selectClosedUntil(TENANT)).thenReturn(DAY.minusDays(1));
+        assertThat(service.post(request("PURCHASE_RECEIPT", "10")).getStockLedgerId()).isEqualTo(500L);
+
+        when(dao.selectClosedUntil(TENANT)).thenReturn(null);
+        assertThat(service.post(request("PURCHASE_RECEIPT", "10")).getStockLedgerId()).isEqualTo(500L);
+    }
+
+    @Test
+    void reverseOfADocumentInsideTheClosedPeriodIsRejectedUsingTheOriginalDate() throws Exception {
+        when(dao.selectLedgerForUpdate(anyMap())).thenReturn(stored(300L, "PURCHASE_RECEIPT", 1, "10", null));
+        when(dao.existsReversal(anyMap())).thenReturn(false);
+        when(dao.selectClosedUntil(TENANT)).thenReturn(DAY.plusDays(3));
+
+        assertStatus(() -> service.reverse(TENANT, 300L, "user02"), HttpStatus.BAD_REQUEST);
+
+        verify(dao, never()).insertLedger(any());
+        verify(dao, never()).subtractOnhand(anyMap());
     }
 
     private static StockLedgerVO stored(Long id, String type, int sign, String qty, Long reverseOf) {

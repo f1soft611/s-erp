@@ -40,6 +40,9 @@ public interface SystemPolicyService {
     /** WMS(창고 Location) 사용 여부. 정책 WAREHOUSE_MANAGE_LOCATION 값이 true일 때만 true. 행이 없거나 다른 값이면 false. */
     boolean isWarehouseLocationEnabled(Long tenantId) throws Exception;
 
+    /** 재고마감 기준(정책 STOCK_CLOSING_TYPE): day / month / year. 정책이 없거나 값이 올바르지 않으면 month. */
+    String getStockClosingType(Long tenantId) throws Exception;
+
     SystemPolicyVO createPolicy(Long tenantId, Long actorId, SystemPolicySaveRequestVO request) throws Exception;
 
     /** 플랫폼 관리자 기준 수정(정의 변경 포함). */

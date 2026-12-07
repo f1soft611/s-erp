@@ -17,7 +17,7 @@ export function differsFromDefaultLocation(row: LocationGridRowFields, defaults:
 
 /**
  * 창고 칸 변경 패치. WMS를 쓰고 창고가 실제로 바뀌면 새 창고 기준 기본 위치(없으면 미지정)로 다시 채운다.
- * 사양서 20261204_003 8.2 "행의 창고를 바꾸면 새 창고 기준 기본 위치로 다시 채운다".
+ * 사양서 20261204_014 8.2 "행의 창고를 바꾸면 새 창고 기준 기본 위치로 다시 채운다".
  */
 export function warehouseChangePatch(
   row: LocationGridRowFields,

@@ -25,6 +25,9 @@ public class PurchaseOutboundRequestRowVO implements Serializable {
     @Schema(description = "자재출고의뢰 상세 ID")
     private Long purchaseOutboundRequestDetailId;
 
+    @Schema(description = "의뢰 품목 ID")
+    private Long materialId;
+
     @Schema(description = "자재출고의뢰번호")
     private String requestNo;
 

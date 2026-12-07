@@ -65,7 +65,7 @@ export async function cancelPurchaseArrival(purchaseArrivalId: number): Promise<
 
 /**
  * 발주 불러오기 행 → 그리드 행. 수량은 발주 잔량, 단가·창고는 발주값을 기본값으로 쓴다.
- * Location은 (행 창고, 품목)의 기본 위치로 채우고 없으면 미지정이다(`locationDefaults`, 사양서 20261204_003).
+ * Location은 (행 창고, 품목)의 기본 위치로 채우고 없으면 미지정이다(`locationDefaults`, 사양서 20261204_014).
  */
 export function candidateToRow(
   candidate: PurchaseArrivalCandidate,

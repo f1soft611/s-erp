@@ -201,6 +201,49 @@ describe('purchase outbound status page', () => {
     expect(apiGetMock.mock.calls[0][0]).toContain('status=ACTIVE');
   });
 
+  it('opens the request detail directly when arriving with a requestId from the stock status ledger link', async () => {
+    renderPage({}, { requestId: 300 });
+    const history = await screen.findByRole('table', { name: '출고 이력 목록' });
+    expect(history).toHaveTextContent('원재료창고');
+    expect(getRequestMock).toHaveBeenCalledWith(300);
+  });
+
+  it('opens the linked outbound dialog after the request detail loads when arriving with an outboundId', async () => {
+    renderPage({}, { requestId: 300, outboundId: 200 });
+    expect(await screen.findByTestId('outbound-page')).toHaveTextContent('출고 200 edit');
+    expect(screen.getByText('자재출고 수정')).toBeInTheDocument();
+  });
+
+  it('opens a canceled linked outbound read-only and ignores an outboundId that is not in the history', async () => {
+    apiGetMock.mockImplementation(async (url: string) =>
+      (url.includes('/history') ? { resultList: [historyRow({ status: 'CANCELED' })] } : { resultList: [statusRow()], resultCnt: 1 }));
+    const first = renderPage({}, { requestId: 300, outboundId: 200 });
+    expect(await screen.findByTestId('outbound-page')).toHaveTextContent('출고 200 view');
+    first.unmount();
+
+    renderPage({}, { requestId: 300, outboundId: 999 });
+    await screen.findByRole('table', { name: '출고 이력 목록' });
+    expect(screen.queryByTestId('outbound-page')).not.toBeInTheDocument();
+  });
+
+  it('shows LOT expiry and manufacture dates and totals only active rows per request item', async () => {
+    apiGetMock.mockImplementation(async (url: string) =>
+      (url.includes('/history')
+        ? {
+            resultList: [
+              historyRow({ lotNo: 'L-1', expireDt: '2026-12-20', manufactureDt: '2026-10-01', outboundQty: 10 }),
+              historyRow({ lotNo: 'L-2', expireDt: '2027-01-05', manufactureDt: null, outboundQty: 5 }),
+              historyRow({ purchaseOutboundId: 201, outboundNo: 'MO-2', status: 'CANCELED', outboundQty: 99 }),
+            ],
+          }
+        : { resultList: [statusRow()], resultCnt: 1 }));
+    renderPage({}, { requestId: 300 });
+    const history = await screen.findByRole('table', { name: '출고 이력 목록' });
+    expect(history).toHaveTextContent('2026-12-20');
+    expect(history).toHaveTextContent('2027-01-05');
+    expect(screen.getByLabelText('품목별 출고 합계')).toHaveTextContent('1. 품목 101 15 (LOT 2건)');
+  });
+
   it('opens the request detail with the outbound history and edits an outbound in a dialog', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'MQ-20261124-0001 상세 보기' }));
@@ -244,7 +287,7 @@ type RenderOptions = {
   outboundPermissions?: MenuPermission;
 };
 
-function renderPage(options: RenderOptions = {}) {
+function renderPage(options: RenderOptions = {}, state: unknown = null) {
   const all: MenuPermission = { read: true, create: true, update: true, delete: true };
   const router = createMemoryRouter(
     [{
@@ -282,7 +325,7 @@ function renderPage(options: RenderOptions = {}) {
         />
       ),
     }],
-    { initialEntries: ['/'] },
+    { initialEntries: [{ pathname: '/', state }] },
   );
   return render(<NotificationProvider><RouterProvider router={router} /></NotificationProvider>);
 }

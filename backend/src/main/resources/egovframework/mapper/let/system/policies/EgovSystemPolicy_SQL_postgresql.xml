@@ -131,7 +131,7 @@
         )
     </select>
 
-    <!-- WMS 해제 제한: Location이 지정된 현재고가 있는지(사양서 20261204_003 5.2) -->
+    <!-- WMS 해제 제한: Location이 지정된 현재고가 있는지(사양서 20261204_014 5.2) -->
     <select id="existsLocationStock" parameterType="long" resultType="boolean" flushCache="true" useCache="false">
         SELECT EXISTS (
             SELECT 1

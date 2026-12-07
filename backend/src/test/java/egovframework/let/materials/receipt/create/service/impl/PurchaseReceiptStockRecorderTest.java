@@ -22,7 +22,7 @@ import egovframework.let.materials.lot.service.MaterialLotService;
 import egovframework.let.stock.ledger.domain.model.StockLedgerVO;
 import egovframework.let.stock.ledger.service.StockLedgerService;
 
-/** 입고와 LOT·재고 연결. 사양서 20261204_001 2절. */
+/** 입고와 LOT·재고 연결. 사양서 20261204_012 2절. */
 class PurchaseReceiptStockRecorderTest {
 
     private static final Long TENANT = 1L;
@@ -42,8 +42,14 @@ class PurchaseReceiptStockRecorderTest {
 
     @Test
     void issueLotDelegatesWithTheReceiptDateAndUser() throws Exception {
-        recorder.issueLot(TENANT, USER, 5L, DAY.minusDays(3), DAY);
-        verify(lotService).issueLot(TENANT, 5L, DAY.minusDays(3), DAY, USER);
+        recorder.issueLot(TENANT, USER, 5L, DAY.minusDays(3), DAY.plusDays(30), DAY);
+        verify(lotService).issueLot(TENANT, 5L, DAY.minusDays(3), DAY.plusDays(30), DAY, USER);
+    }
+
+    @Test
+    void syncLotDatesDelegatesToTheLotService() throws Exception {
+        recorder.syncLotDates(TENANT, USER, "R2026C70003", DAY.minusDays(3), DAY.plusDays(30));
+        verify(lotService).syncManagedLotDates(TENANT, "R2026C70003", DAY.minusDays(3), DAY.plusDays(30), USER);
     }
 
     @Test

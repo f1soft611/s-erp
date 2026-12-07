@@ -2,6 +2,7 @@ import ClearIcon from '@mui/icons-material/Clear';
 import SearchIcon from '@mui/icons-material/Search';
 import { Box, IconButton, TextField } from '@mui/material';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { F1Grid } from '../../../../shared/components/f1-grid';
 import type { F1GridOption } from '../../../../shared/components/f1-grid/types/grid.types';
 import { PageHeader } from '../../../../shared/components/PageHeader';
@@ -22,6 +23,7 @@ import {
   usePurchaseOutboundStatusSearch,
 } from './hooks/usePurchaseOutboundStatus';
 import type { PurchaseOutboundStatusRow } from './types/purchaseOutboundStatus.types';
+import { readLinkedId } from '../../stock/status/services/stockStatus.service';
 
 const REQUEST_CREATE_PAGE_KEY = 'outbound-request-create';
 const OUTBOUND_CREATE_PAGE_KEY = 'outbound-create';
@@ -57,6 +59,8 @@ export function PurchaseOutboundStatusPage({
   const outboundPermissions = findMenuPermissions(selectedModule.tree, OUTBOUND_CREATE_PAGE_KEY);
   const [useTypeOptions, setUseTypeOptions] = useState<F1GridOption[]>([]);
   const [selectedCanceled, setSelectedCanceled] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     let active = true;
@@ -76,6 +80,31 @@ export function PurchaseOutboundStatusPage({
     setSelectedCanceled(row.status === 'CANCELED');
     openDetail(row.purchaseOutboundRequestId);
   }, [openDetail]);
+  // 재고현황 수불 이력의 근거 번호 링크로 들어오면(state.requestId) 해당 출고의뢰 상세를 바로 연다.
+  // 목록 행을 거치지 않으므로 취소 여부는 알 수 없어 정상으로 둔다(상세 본문의 출고 이력으로 확인한다).
+  const requestedRequestId = readLinkedId(location.state, 'requestId');
+  const requestedOutboundId = readLinkedId(location.state, 'outboundId');
+  const [pendingOutboundId, setPendingOutboundId] = useState<number | null>(null);
+  useEffect(() => {
+    if (requestedRequestId === null) return;
+    setSelectedCanceled(false);
+    setPendingOutboundId(requestedOutboundId);
+    openDetail(requestedRequestId);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, navigate, openDetail, requestedOutboundId, requestedRequestId]);
+  // 수불 이력의 출고 근거로 들어오면 의뢰 상세의 출고 이력이 로드된 뒤 해당 출고 창을 연다(상세 표 링크와 같은 모드 규칙).
+  const canOpenOutbound = Boolean(outboundPermissions?.read);
+  const canEditOutbound = Boolean(outboundPermissions?.update || outboundPermissions?.delete);
+  const { history: detailHistory, loading: detailLoading, openEditor } = detail;
+  useEffect(() => {
+    if (pendingOutboundId === null || detailLoading) return;
+    const target = detailHistory.find((row) => row.purchaseOutboundId === pendingOutboundId);
+    if (!target) return;
+    setPendingOutboundId(null);
+    if (canOpenOutbound) {
+      openEditor({ kind: 'outbound', mode: canEditOutbound && target.status === 'ACTIVE' ? 'edit' : 'view', purchaseOutboundId: target.purchaseOutboundId });
+    }
+  }, [canEditOutbound, canOpenOutbound, detailHistory, detailLoading, openEditor, pendingOutboundId]);
   const handleChanged = useCallback((closeAll: boolean) => {
     closeEditor();
     if (closeAll) closeDetail();
@@ -246,8 +275,8 @@ export function PurchaseOutboundStatusPage({
           error={detail.error}
           canceled={selectedCanceled}
           canEditRequest={Boolean(requestPermissions?.update)}
-          canOpenOutbound={Boolean(outboundPermissions?.read)}
-          canEditOutbound={Boolean(outboundPermissions?.update || outboundPermissions?.delete)}
+          canOpenOutbound={canOpenOutbound}
+          canEditOutbound={canEditOutbound}
           onClose={handleDetailClose}
           onViewRequest={() => detail.openEditor({ kind: 'request', mode: 'view' })}
           onEditRequest={() => detail.openEditor({ kind: 'request', mode: 'edit' })}

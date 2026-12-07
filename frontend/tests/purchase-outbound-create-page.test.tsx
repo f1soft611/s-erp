@@ -5,6 +5,7 @@ import { PurchaseOutboundCreatePage } from '../src/pages/materials/outbound/crea
 import {
   cancelPurchaseOutbound,
   createPurchaseOutbound,
+  fetchOutboundLotSuggestion,
   getPurchaseOutbound,
   searchOutboundCandidates,
   updatePurchaseOutbound,
@@ -32,9 +33,15 @@ vi.mock('../src/pages/materials/outbound/create/services/purchaseOutbound.servic
     cancelPurchaseOutbound: vi.fn(),
     getPurchaseOutbound: vi.fn(),
     searchOutboundCandidates: vi.fn(),
+    fetchOutboundLotSuggestion: vi.fn(),
     fetchWarehouseOptions: vi.fn(async () => [{ value: '5', label: '원재료창고' }]),
   };
 });
+
+vi.mock('../src/shared/components/location-picker/locationPicker.service', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/shared/components/location-picker/locationPicker.service')>()),
+  fetchLocationDefaults: vi.fn(async () => ({ wmsEnabled: false, defaults: [] })),
+}));
 
 vi.mock('../src/pages/dashboard/services/profileSettings.service', () => ({
   fetchMyProfile: vi.fn(async () => ({ userId: 'user01', employeeId: 7, name: '홍길동', departmentName: '생산지원팀' })),
@@ -45,6 +52,7 @@ const createMock = vi.mocked(createPurchaseOutbound);
 const updateMock = vi.mocked(updatePurchaseOutbound);
 const cancelMock = vi.mocked(cancelPurchaseOutbound);
 const getMock = vi.mocked(getPurchaseOutbound);
+const suggestMock = vi.mocked(fetchOutboundLotSuggestion);
 
 const ALL: MenuPermission = { read: true, create: true, update: true, delete: true };
 
@@ -106,6 +114,9 @@ function loaded(closeAt = 'N', useAt = 'Y'): PurchaseOutboundItem {
       useTypeName: '생산',
       closeAt,
       remark: null,
+      locationCode: '',
+      lotId: 900,
+      lotNo: 'P2026C40001',
     }],
   };
 }
@@ -114,6 +125,15 @@ describe('purchase outbound create page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     searchMock.mockResolvedValue([candidate(51), candidate(52)]);
+    suggestMock.mockImplementation(async ({ requestDetailId, warehouseId }) => ({
+      purchaseOutboundRequestDetailId: requestDetailId,
+      materialId: 100 + requestDetailId,
+      warehouseId,
+      requestedQty: 6,
+      suggestedQty: 6,
+      shortageQty: 0,
+      rows: [{ lotId: 900, lotNo: 'P2026C40001', locationCode: '', outboundQty: 6, stockQty: 12, manufactureDt: null, expireDt: null }],
+    }));
   });
 
   it('guides the user to load request rows and shows the login user as outbounder', async () => {
@@ -147,8 +167,12 @@ describe('purchase outbound create page', () => {
         purchaseOutboundRequestDetailId: 51,
         outboundQty: 6,
         warehouseId: 5,
+        locationCode: '',
+        lotId: 900,
       }],
     });
+    // 의뢰 품목을 담을 때 출고창고(의뢰 창고)로 FEFO 제안을 받는다. 수량은 잔량, 수정 중인 출고는 없다.
+    expect(suggestMock).toHaveBeenCalledWith({ requestDetailId: 51, warehouseId: 5, qty: null, excludeOutboundId: null });
     expect(await screen.findByText(/자재출고를 등록했습니다. 출고번호: MO-20261125-0001/)).toBeInTheDocument();
   });
 

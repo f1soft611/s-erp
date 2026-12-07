@@ -40,7 +40,7 @@ import egovframework.let.system.history.change.service.ChangeDoc;
 import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 
-/** 사양서 docs/spec/20261204/20261204_003_창고Location_품목기본위치_상세사양서.md 3·7·9절 */
+/** 사양서 docs/spec/20261204/20261204_014_창고Location_품목기본위치_상세사양서.md 3·7·9절 */
 class LocationServiceImplTest {
 
     private static final Long TENANT = 1L;

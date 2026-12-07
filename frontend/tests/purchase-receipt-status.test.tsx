@@ -453,6 +453,17 @@ describe('PurchaseReceiptStatusPage', () => {
       '/materials/arrival/arrival-status?arrivalId=800',
     );
   });
+
+  it('opens the receipt detail directly when arriving with a receiptId from the stock status ledger link state', async () => {
+    renderPage({ receiptId: 900 });
+    expect(await screen.findByText('입고번호: MI-20261117-0001')).toBeInTheDocument();
+  });
+
+  it('ignores an invalid receiptId from the link', async () => {
+    renderPage({ receiptId: 'abc' });
+    await screen.findByRole('grid', { name: '입고현황 목록' });
+    expect(screen.queryByText(/^입고번호: /)).not.toBeInTheDocument();
+  });
 });
 
 function ArrivalStatusLocation() {
@@ -460,7 +471,7 @@ function ArrivalStatusLocation() {
   return <div data-testid="arrival-status-location">{`${location.pathname}${location.search}`}</div>;
 }
 
-function renderPage() {
+function renderPage(state: unknown = null) {
   const router = createMemoryRouter(
     [
       {
@@ -492,7 +503,7 @@ function renderPage() {
       },
       { path: '/materials/arrival/arrival-status', element: <ArrivalStatusLocation /> },
     ],
-    { initialEntries: ['/'] },
+    { initialEntries: [{ pathname: '/', state }] },
   );
   return render(<NotificationProvider><RouterProvider router={router} /></NotificationProvider>);
 }

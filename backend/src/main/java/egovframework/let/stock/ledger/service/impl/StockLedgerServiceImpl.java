@@ -1,13 +1,16 @@
 package egovframework.let.stock.ledger.service.impl;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
 import org.springframework.dao.DuplicateKeyException;
@@ -17,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import egovframework.let.stock.ledger.domain.model.StockLedgerVO;
 import egovframework.let.stock.ledger.domain.model.StockPostRequestVO;
+import egovframework.let.stock.ledger.domain.model.StockUnitKeyVO;
 import egovframework.let.stock.ledger.domain.repository.StockLedgerDAO;
 import egovframework.let.stock.ledger.service.StockLedgerService;
 
@@ -50,6 +54,7 @@ public class StockLedgerServiceImpl extends EgovAbstractServiceImpl implements S
     @Override
     public StockLedgerVO post(StockPostRequestVO request) throws Exception {
         StockLedgerVO ledger = validate(request);
+        requireNotClosed(ledger.getTenantId(), ledger.getPostingDt());
         apply(ledger);
         ledger.setStockLedgerId(stockLedgerDAO.insertLedger(ledger));
         return ledger;
@@ -87,6 +92,8 @@ public class StockLedgerServiceImpl extends EgovAbstractServiceImpl implements S
         if (stockLedgerDAO.existsReversal(params)) {
             throw conflict("이미 반대분개된 수불 이력입니다.");
         }
+        // 수정·취소는 원 수불일자로 반대분개하므로, 마감된 기간의 문서는 여기서 막힌다.
+        requireNotClosed(original.getTenantId(), original.getPostingDt());
         StockLedgerVO reversal = new StockLedgerVO();
         reversal.setTenantId(original.getTenantId());
         reversal.setPostingDt(original.getPostingDt());
@@ -112,6 +119,57 @@ public class StockLedgerServiceImpl extends EgovAbstractServiceImpl implements S
         return reversal;
     }
 
+    @Override
+    public void lockOnhand(Long tenantId, String sourceType, Long sourceId, List<StockUnitKeyVO> plannedKeys)
+            throws Exception {
+        if (tenantId == null) {
+            return;
+        }
+        Set<StockUnitKeyVO> keys = new TreeSet<StockUnitKeyVO>();
+        if (sourceType != null && sourceId != null) {
+            keys.addAll(selectSourceKeys(tenantId, sourceType, sourceId, null));
+        }
+        if (plannedKeys != null) {
+            for (StockUnitKeyVO planned : plannedKeys) {
+                if (planned == null) {
+                    continue;
+                }
+                if (planned.getLotId() != null && planned.getMaterialId() != null) {
+                    keys.add(new StockUnitKeyVO(planned.getWarehouseId(), planned.getLocationCode(),
+                            planned.getMaterialId(), planned.getLotId()));
+                } else if (planned.getSourceDetailId() != null && sourceType != null) {
+                    for (StockUnitKeyVO old : selectSourceKeys(tenantId, sourceType, null, planned.getSourceDetailId())) {
+                        keys.add(new StockUnitKeyVO(planned.getWarehouseId(), planned.getLocationCode(),
+                                old.getMaterialId(), old.getLotId()));
+                    }
+                }
+            }
+        }
+        for (StockUnitKeyVO key : keys) {
+            if (key.getWarehouseId() == null || key.getMaterialId() == null || key.getLotId() == null) {
+                continue;
+            }
+            Map<String, Object> params = new HashMap<String, Object>();
+            params.put("tenantId", tenantId);
+            params.put("warehouseId", key.getWarehouseId());
+            params.put("locationCode", key.getLocationCode());
+            params.put("materialId", key.getMaterialId());
+            params.put("lotId", key.getLotId());
+            stockLedgerDAO.lockOnhandRow(params); // TreeSet 순서 = 전역 고정 잠금 순서
+        }
+    }
+
+    private List<StockUnitKeyVO> selectSourceKeys(Long tenantId, String sourceType, Long sourceId, Long sourceDetailId)
+            throws Exception {
+        Map<String, Object> params = new HashMap<String, Object>();
+        params.put("tenantId", tenantId);
+        params.put("sourceType", sourceType);
+        params.put("sourceId", sourceId);
+        params.put("sourceDetailId", sourceDetailId);
+        List<StockUnitKeyVO> rows = stockLedgerDAO.selectOnhandKeysBySource(params);
+        return rows == null ? new ArrayList<StockUnitKeyVO>() : rows;
+    }
+
     /** 부호에 따라 현재고를 증감한다. 감소는 재고가 부족하면 409. */
     private void apply(StockLedgerVO ledger) throws Exception {
         Map<String, Object> params = new HashMap<String, Object>();
@@ -128,6 +186,14 @@ public class StockLedgerServiceImpl extends EgovAbstractServiceImpl implements S
         }
         if (stockLedgerDAO.subtractOnhand(params) != 1) {
             throw conflict("재고가 부족하여 처리할 수 없습니다. 이미 출고·사용된 재고가 있는지 확인해 주세요.");
+        }
+    }
+
+    /** 재고마감일(포함) 이전 일자의 입출고는 거부한다(400). 마감이 없으면 통과. */
+    private void requireNotClosed(Long tenantId, LocalDate postingDt) throws Exception {
+        LocalDate closedUntil = stockLedgerDAO.selectClosedUntil(tenantId);
+        if (closedUntil != null && postingDt != null && !postingDt.isAfter(closedUntil)) {
+            throw badRequest("재고마감(" + closedUntil + ") 이전 일자는 입출고를 처리할 수 없습니다. 수불일자: " + postingDt);
         }
     }
 

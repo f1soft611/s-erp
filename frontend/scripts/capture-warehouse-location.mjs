@@ -1,4 +1,4 @@
-// 창고 Location 화면 캡처(20261204_003). 기존 capture-*.js와 같이 API는 가짜 응답(fixture)으로 대신한다.
+// 창고 Location 화면 캡처(20261204_014). 기존 capture-*.js와 같이 API는 가짜 응답(fixture)으로 대신한다.
 // 실행: 4173에서 이 워크트리 dev 서버(`npm run dev -- --strictPort`)를 띄운 뒤 `node scripts/capture-warehouse-location.mjs`
 // 결과: docs/result/20261204/warehouse-location/screenshots/*.png
 import assert from 'node:assert/strict';

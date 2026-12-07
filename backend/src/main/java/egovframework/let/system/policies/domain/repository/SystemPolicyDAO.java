@@ -55,7 +55,7 @@ public class SystemPolicyDAO extends EgovAbstractMapper {
         return Boolean.TRUE.equals(exists);
     }
 
-    /** Location이 지정된 현재고(location_code <> '', 수량 <> 0)가 있는지. WMS 해제 제한용(사양서 20261204_003 5.2). */
+    /** Location이 지정된 현재고(location_code <> '', 수량 <> 0)가 있는지. WMS 해제 제한용(사양서 20261204_014 5.2). */
     public boolean existsLocationStock(Long tenantId) throws Exception {
         Boolean exists = selectOne(NS + "existsLocationStock", tenantId);
         return Boolean.TRUE.equals(exists);

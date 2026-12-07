@@ -13,7 +13,7 @@ import egovframework.let.co.master.location.domain.model.LocationVO;
 
 /**
  * 창고 Location과 품목 기본 보관위치를 관리한다.
- * 사양서 docs/spec/20261204/20261204_003_창고Location_품목기본위치_상세사양서.md 3·4절
+ * 사양서 docs/spec/20261204/20261204_014_창고Location_품목기본위치_상세사양서.md 3·4절
  */
 public interface LocationService {
 
@@ -53,7 +53,7 @@ public interface LocationService {
     boolean isWmsEnabled(Long tenantId) throws Exception;
 
     /**
-     * 가입고·입고 행의 Location을 정한다(사양서 20261204_003 6.2). 위반하면 400(ResponseStatusException).
+     * 가입고·입고 행의 Location을 정한다(사양서 20261204_014 6.2). 위반하면 400(ResponseStatusException).
      * <ul>
      * <li>WMS 미사용: 요청과 관계없이 미지정('')</li>
      * <li>요청 없음(null): 기존 행이고 창고가 같으면 기존 값, 아니면 품목+창고 기본 위치(없으면 미지정)</li>

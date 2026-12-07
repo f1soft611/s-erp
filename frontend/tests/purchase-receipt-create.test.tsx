@@ -228,6 +228,19 @@ describe('material receipt rows and payload', () => {
 describe('material receipt from inspection pass quantities', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it('carries the arrival warehouse, location and dates into the row and sends the user-edited values on save', () => {
+    const row = candidateToRow(
+      candidate(31, { warehouseId: 4, locationCode: 'A-02', locationName: 'A-02', manufactureDt: '2026-11-01', expireDt: '2026-12-31' }),
+      'TAXABLE', false,
+    );
+    // 가입고에서 입력한 값이 입고 행에 미리 채워진다.
+    expect(row).toMatchObject({ warehouseId: '4', locationCode: 'A-02', manufactureDt: '2026-11-01', expireDt: '2026-12-31' });
+    // 사용자가 입고 화면에서 바꾼 값이 저장 요청에 실린다(가입고 값이 아니라 화면 값).
+    const edited = { ...row, warehouseId: '1', locationCode: 'A-01', manufactureDt: '2026-11-05', expireDt: '2027-01-31' };
+    expect(buildReceiptPayload({ receiptDt: '2026-11-17', taxType: 'TAXABLE', vatIncluded: false, remark: '' }, [edited]).details[0])
+      .toMatchObject({ warehouseId: 1, locationCode: 'A-01', manufactureDt: '2026-11-05', expireDt: '2027-01-31' });
+  });
+
   it('turns a candidate into a row that receives the whole receivable quantity with the arrival defaults', () => {
     expect(candidateToRow(candidate(31), 'TAXABLE', false)).toMatchObject({
       rowId: 'inspection-31', purchaseReceiptDetailId: null, qualityInspectionDetailId: 31,
@@ -238,7 +251,7 @@ describe('material receipt from inspection pass quantities', () => {
       .toMatchObject({ unitPrice: null, warehouseId: '', vatAmt: 0 });
   });
 
-  // 저장 전 LOT 미리보기(docs/spec/20261204/20261204_002_입고등록_LOT표시_상세사양서.md)
+  // 저장 전 LOT 미리보기(docs/spec/20261204/20261204_013_입고등록_LOT표시_상세사양서.md)
   it('previews the LOT number before saving: X plus the material code, or created on save for LOT-managed items', () => {
     expect(candidateToRow(candidate(31, { lotManagementAt: 'N' }), 'TAXABLE', false).lotNo).toBe('XM-31');
     expect(candidateToRow(candidate(31, { lotManagementAt: null }), 'TAXABLE', false).lotNo).toBe('XM-31');
@@ -607,7 +620,7 @@ describe('입고등록 server date default', () => {
   });
 });
 
-// 보관위치(Location) 연동: docs/spec/20261204/20261204_003_창고Location_품목기본위치_상세사양서.md 6.1·8.2
+// 보관위치(Location) 연동: docs/spec/20261204/20261204_014_창고Location_품목기본위치_상세사양서.md 6.1·8.2
 describe('입고 Location(보관위치)', () => {
   const DEFAULTS = [{ warehouseId: 1, materialId: 231, locationCode: 'A-01', locationName: 'A구역 1열' }];
   const PICKER_ROWS = [

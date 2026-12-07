@@ -43,6 +43,10 @@ export type PurchaseOutboundDetailItem = {
   useTypeName: string | null;
   closeAt: string | null;
   remark: string | null;
+  /** 재고 연결 이전 행은 null(미지정 Location은 빈 문자열) */
+  locationCode?: string | null;
+  lotId?: number | null;
+  lotNo?: string | null;
 };
 
 export type PurchaseOutboundItem = {
@@ -65,6 +69,9 @@ export type PurchaseOutboundDetailPayload = {
   purchaseOutboundRequestDetailId: number;
   outboundQty: number;
   warehouseId: number;
+  /** WMS 꺼짐이면 서버가 무시하고, 재고 연결 이전 행을 그대로 둘 때는 null */
+  locationCode: string | null;
+  lotId: number | null;
   remark: string | null;
 };
 
@@ -76,4 +83,38 @@ export type PurchaseOutboundPayload = {
 
 export type PurchaseOutboundResponse = {
   item?: PurchaseOutboundItem | null;
+};
+
+/** 출고 LOT 선택 도움창 행(`GET /api/v1/materials/outbound-stock-lots`, FEFO 순) */
+export type PurchaseOutboundStockLot = {
+  lotId: number;
+  lotNo: string;
+  materialId: number;
+  warehouseId: number;
+  locationCode: string;
+  stockQty: number;
+  manufactureDt: string | null;
+  expireDt: string | null;
+  receiptDt: string | null;
+};
+
+export type PurchaseOutboundLotSuggestionRow = {
+  lotId: number;
+  lotNo: string;
+  locationCode: string;
+  outboundQty: number;
+  stockQty: number;
+  manufactureDt: string | null;
+  expireDt: string | null;
+};
+
+/** FEFO 제안(`GET /api/v1/materials/outbound-lot-suggestions`). 재고가 모자라면 shortageQty가 0보다 크다. */
+export type PurchaseOutboundLotSuggestion = {
+  purchaseOutboundRequestDetailId: number;
+  materialId: number;
+  warehouseId: number;
+  requestedQty: number;
+  suggestedQty: number;
+  shortageQty: number;
+  rows: PurchaseOutboundLotSuggestionRow[];
 };

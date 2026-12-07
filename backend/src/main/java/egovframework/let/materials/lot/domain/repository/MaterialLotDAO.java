@@ -38,6 +38,11 @@ public class MaterialLotDAO extends EgovAbstractMapper {
         return selectOne(NS + "selectLotByNo", params);
     }
 
+    /** 관리품목 LOT의 제조일·소비기한을 바꾼다. 미관리 품목의 고정 LOT는 0행. */
+    public int updateManagedLotDates(Map<String, Object> params) throws Exception {
+        return update(NS + "updateManagedLotDates", params);
+    }
+
     /** 최초 입고일이 비어 있을 때만 채운다. 이미 있으면 0행(잠금 없음). */
     public int markFirstReceipt(Map<String, Object> params) throws Exception {
         return update(NS + "markFirstReceipt", params);

@@ -1,0 +1,261 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="StockOpeningDAO">
+
+    <select id="existsMaterial" parameterType="map" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM tb_material_info
+            WHERE material_id = #{id, jdbcType=BIGINT}
+              AND tenant_id = #{tenantId, jdbcType=BIGINT}
+              AND delete_status = 'N'
+              AND deleted_at IS NULL
+        )
+    </select>
+
+    <select id="existsWarehouse" parameterType="map" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM tb_warehouse
+            WHERE warehouse_id = #{id, jdbcType=BIGINT}
+              AND tenant_id = #{tenantId, jdbcType=BIGINT}
+              AND disuse_at = 'N'
+              AND use_at = 'Y'
+        )
+    </select>
+
+    <select id="selectMaterialByCode" parameterType="map"
+            resultType="egovframework.let.materials.stock.opening.domain.model.StockOpeningImportResultRowVO">
+        SELECT m.material_id AS materialId,
+               m.material_code AS materialCode,
+               m.material_name AS materialName,
+               m.material_spec AS materialSpec,
+               m.unit AS unit,
+               COALESCE(m.lot_management_at, 'N') AS lotManagementAt
+        FROM tb_material_info m
+        WHERE m.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND m.material_code = #{code, jdbcType=VARCHAR}
+          AND m.delete_status = 'N'
+          AND m.deleted_at IS NULL
+        LIMIT 1
+    </select>
+
+    <select id="selectWarehouseByCode" parameterType="map"
+            resultType="egovframework.let.materials.stock.opening.domain.model.StockOpeningImportResultRowVO">
+        SELECT w.warehouse_id AS warehouseId,
+               w.warehouse_code AS warehouseCode,
+               w.warehouse_name AS warehouseName
+        FROM tb_warehouse w
+        WHERE w.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND w.warehouse_code = #{code, jdbcType=VARCHAR}
+          AND w.disuse_at = 'N'
+          AND w.use_at = 'Y'
+        LIMIT 1
+    </select>
+
+    <select id="insertHeader" parameterType="map" resultType="long">
+        INSERT INTO tb_stock_opening_hd (
+            tenant_id, opening_no, opening_dt, remark, created_by
+        ) VALUES (
+            #{tenantId}, #{openingNo}, CAST(#{openingDt} AS date),
+            #{remark, jdbcType=VARCHAR}, #{createdBy}
+        )
+        RETURNING stock_opening_id
+    </select>
+
+    <select id="insertDetail" parameterType="map" resultType="long">
+        INSERT INTO tb_stock_opening_dt (
+            stock_opening_id, tenant_id, line_no, material_id, warehouse_id, location_code,
+            opening_qty, manufacture_dt, expire_dt, lot_id, lot_no, remark, created_by
+        ) VALUES (
+            #{stockOpeningId}, #{tenantId}, #{lineNo}, #{materialId}, #{warehouseId}, #{locationCode},
+            #{openingQty}, CAST(#{manufactureDt, jdbcType=VARCHAR} AS date), CAST(#{expireDt, jdbcType=VARCHAR} AS date),
+            #{lotId}, #{lotNo}, #{remark, jdbcType=VARCHAR}, #{createdBy}
+        )
+        RETURNING stock_opening_detail_id
+    </select>
+
+    <select id="selectHeader" parameterType="map"
+            resultType="egovframework.let.materials.stock.opening.domain.model.StockOpeningVO">
+        SELECT h.stock_opening_id AS stockOpeningId,
+               h.tenant_id AS tenantId,
+               h.opening_no AS openingNo,
+               h.opening_dt AS openingDt,
+               h.use_at AS useAt,
+               h.remark AS remark,
+               h.created_by AS createdBy,
+               cu.user_nm AS createdByName,
+               to_char(h.created_at, 'YYYY-MM-DD HH24:MI') AS createdAt,
+               h.updated_by AS updatedBy,
+               uu.user_nm AS updatedByName,
+               to_char(h.updated_at, 'YYYY-MM-DD HH24:MI') AS updatedAt
+        FROM tb_stock_opening_hd h
+        LEFT JOIN tb_login_account cla
+          ON cla.login_code = h.created_by
+         AND cla.tenant_id = h.tenant_id
+        LEFT JOIN tb_user cu
+          ON cu.login_id = cla.login_id
+         AND cu.tenant_id = cla.tenant_id
+        LEFT JOIN tb_login_account ula
+          ON ula.login_code = h.updated_by
+         AND ula.tenant_id = h.tenant_id
+        LEFT JOIN tb_user uu
+          ON uu.login_id = ula.login_id
+         AND uu.tenant_id = ula.tenant_id
+        WHERE h.stock_opening_id = #{stockOpeningId, jdbcType=BIGINT}
+          AND h.tenant_id = #{tenantId, jdbcType=BIGINT}
+    </select>
+
+    <select id="selectHeaderForUpdate" parameterType="map"
+            resultType="egovframework.let.materials.stock.opening.domain.model.StockOpeningVO">
+        SELECT h.stock_opening_id AS stockOpeningId,
+               h.tenant_id AS tenantId,
+               h.opening_no AS openingNo,
+               h.opening_dt AS openingDt
+        FROM tb_stock_opening_hd h
+        WHERE h.stock_opening_id = #{stockOpeningId, jdbcType=BIGINT}
+          AND h.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND h.use_at = 'Y'
+        FOR UPDATE OF h
+    </select>
+
+    <select id="selectDetails" parameterType="map"
+            resultType="egovframework.let.materials.stock.opening.domain.model.StockOpeningDetailVO">
+        SELECT d.stock_opening_detail_id AS stockOpeningDetailId,
+               d.stock_opening_id AS stockOpeningId,
+               d.line_no AS lineNo,
+               d.material_id AS materialId,
+               m.material_code AS materialCode,
+               m.material_name AS materialName,
+               m.material_spec AS materialSpec,
+               m.unit AS unit,
+               COALESCE(m.lot_management_at, 'N') AS lotManagementAt,
+               d.warehouse_id AS warehouseId,
+               w.warehouse_name AS warehouseName,
+               d.location_code AS locationCode,
+               l.location_name AS locationName,
+               d.opening_qty AS openingQty,
+               d.manufacture_dt AS manufactureDt,
+               d.expire_dt AS expireDt,
+               d.lot_id AS lotId,
+               d.lot_no AS lotNo,
+               d.remark AS remark
+        FROM tb_stock_opening_dt d
+        JOIN tb_material_info m
+          ON m.material_id = d.material_id
+         AND m.tenant_id = d.tenant_id
+        JOIN tb_warehouse w
+          ON w.warehouse_id = d.warehouse_id
+        LEFT JOIN tb_warehouse_location l
+          ON l.tenant_id = d.tenant_id
+         AND l.warehouse_id = d.warehouse_id
+         AND l.location_code = d.location_code
+        WHERE d.stock_opening_id = #{stockOpeningId, jdbcType=BIGINT}
+          AND d.tenant_id = #{tenantId, jdbcType=BIGINT}
+        ORDER BY d.line_no
+    </select>
+
+    <select id="selectStatusList" parameterType="map"
+            resultType="egovframework.let.materials.stock.opening.domain.model.StockOpeningStatusVO">
+        SELECT h.stock_opening_id AS stockOpeningId,
+               d.stock_opening_detail_id AS stockOpeningDetailId,
+               h.opening_no AS openingNo,
+               h.opening_dt AS openingDt,
+               h.use_at AS useAt,
+               d.line_no AS lineNo,
+               w.warehouse_name AS warehouseName,
+               d.location_code AS locationCode,
+               l.location_name AS locationName,
+               m.material_code AS materialCode,
+               m.material_name AS materialName,
+               m.material_spec AS materialSpec,
+               m.unit AS unit,
+               d.lot_no AS lotNo,
+               d.manufacture_dt AS manufactureDt,
+               d.expire_dt AS expireDt,
+               d.opening_qty AS openingQty,
+               d.remark AS remark,
+               cu.user_nm AS createdByName,
+               to_char(h.created_at, 'YYYY-MM-DD HH24:MI') AS createdAt
+        FROM tb_stock_opening_hd h
+        JOIN tb_stock_opening_dt d
+          ON d.stock_opening_id = h.stock_opening_id
+         AND d.tenant_id = h.tenant_id
+        JOIN tb_material_info m
+          ON m.material_id = d.material_id
+         AND m.tenant_id = d.tenant_id
+        JOIN tb_warehouse w
+          ON w.warehouse_id = d.warehouse_id
+        LEFT JOIN tb_warehouse_location l
+          ON l.tenant_id = d.tenant_id
+         AND l.warehouse_id = d.warehouse_id
+         AND l.location_code = d.location_code
+        LEFT JOIN tb_login_account cla
+          ON cla.login_code = h.created_by
+         AND cla.tenant_id = h.tenant_id
+        LEFT JOIN tb_user cu
+          ON cu.login_id = cla.login_id
+         AND cu.tenant_id = cla.tenant_id
+        WHERE h.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND h.opening_dt BETWEEN CAST(#{openingDtFrom} AS date) AND CAST(#{openingDtTo} AS date)
+        <if test="status == 'ACTIVE'">
+          AND h.use_at = 'Y'
+        </if>
+        <if test="status == 'CANCELED'">
+          AND h.use_at = 'N'
+        </if>
+        <if test="keyword != null">
+          AND (h.opening_no ILIKE '%' || #{keyword} || '%'
+               OR m.material_code ILIKE '%' || #{keyword} || '%'
+               OR m.material_name ILIKE '%' || #{keyword} || '%')
+        </if>
+        ORDER BY h.opening_dt DESC, h.stock_opening_id DESC, d.line_no
+    </select>
+
+    <update id="updateHeader" parameterType="map">
+        UPDATE tb_stock_opening_hd
+        SET opening_dt = CAST(#{openingDt} AS date),
+            remark = #{remark, jdbcType=VARCHAR},
+            updated_by = #{updatedBy},
+            updated_at = now()
+        WHERE stock_opening_id = #{stockOpeningId}
+          AND tenant_id = #{tenantId}
+          AND use_at = 'Y'
+    </update>
+
+    <delete id="deleteDetail" parameterType="map">
+        DELETE FROM tb_stock_opening_dt
+        WHERE stock_opening_detail_id = #{stockOpeningDetailId}
+          AND stock_opening_id = #{stockOpeningId}
+          AND tenant_id = #{tenantId}
+    </delete>
+
+    <update id="shiftDetailLineNos" parameterType="map">
+        UPDATE tb_stock_opening_dt
+        SET line_no = line_no + 100000
+        WHERE stock_opening_id = #{stockOpeningId}
+          AND tenant_id = #{tenantId}
+    </update>
+
+    <update id="updateDetail" parameterType="map">
+        UPDATE tb_stock_opening_dt
+        SET line_no = #{lineNo},
+            warehouse_id = #{warehouseId},
+            location_code = #{locationCode},
+            opening_qty = #{openingQty},
+            remark = #{remark, jdbcType=VARCHAR},
+            updated_by = #{updatedBy},
+            updated_at = now()
+        WHERE stock_opening_detail_id = #{stockOpeningDetailId}
+          AND stock_opening_id = #{stockOpeningId}
+          AND tenant_id = #{tenantId}
+    </update>
+
+    <update id="cancelHeader" parameterType="map">
+        UPDATE tb_stock_opening_hd
+        SET use_at = 'N',
+            updated_by = #{updatedBy},
+            updated_at = now()
+        WHERE stock_opening_id = #{stockOpeningId}
+          AND tenant_id = #{tenantId}
+          AND use_at = 'Y'
+    </update>
+</mapper>

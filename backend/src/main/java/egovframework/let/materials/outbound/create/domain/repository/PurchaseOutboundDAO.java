@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 
 import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundCandidateVO;
 import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundDetailVO;
+import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundLotRefVO;
 import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundRequestRowVO;
 import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundVO;
 
@@ -32,6 +33,11 @@ public class PurchaseOutboundDAO extends EgovAbstractMapper {
     public boolean existsWarehouse(Map<String, Object> params) throws Exception {
         Boolean exists = selectOne(NS + "existsWarehouse", params);
         return Boolean.TRUE.equals(exists);
+    }
+
+    /** LOT 마스터(품목·LOT번호)를 조회한다. 없으면 null. */
+    public PurchaseOutboundLotRefVO selectLotRef(Map<String, Object> params) throws Exception {
+        return selectOne(NS + "selectLotRef", params);
     }
 
     /** 잔량이 남은 의뢰 품목을 조회한다. */
@@ -95,6 +101,11 @@ public class PurchaseOutboundDAO extends EgovAbstractMapper {
     /** 값은 그대로 두고 순번만 바꾼다. */
     public int updateDetailLineNo(Map<String, Object> params) throws Exception {
         return update(NS + "updateDetailLineNo", params);
+    }
+
+    /** 재고 키(Location·LOT)를 비운다. 같은 출고 안에서 행끼리 키를 맞바꿀 때 유일 제약 충돌을 피하기 위한 임시 단계다. */
+    public int clearDetailStockKey(Map<String, Object> params) throws Exception {
+        return update(NS + "clearDetailStockKey", params);
     }
 
     /** 자재출고 상세 한 행을 삭제한다. */

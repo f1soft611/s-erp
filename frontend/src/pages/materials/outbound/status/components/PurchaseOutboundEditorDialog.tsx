@@ -50,6 +50,13 @@ export function PurchaseOutboundEditorDialog({
   const actions = isOutbound ? outboundActions : requestActions;
   const saving = actions?.saving ?? false;
 
+  // 인라인 콜백은 렌더마다 바뀌어 등록 화면의 임베드 액션 효과가 무한 갱신되므로 ref로 고정한다.
+  const onChangedRef = useRef(onChanged);
+  onChangedRef.current = onChanged;
+  const handleSaved = useCallback(() => onChangedRef.current(false), []);
+  const handleCanceled = useCallback(() => onChangedRef.current(false), []);
+  const handleDeleted = useCallback(() => onChangedRef.current(true), []);
+
   const handleDirtyChange = useCallback((dirty: boolean) => {
     dirtyRef.current = dirty;
   }, []);
@@ -148,8 +155,8 @@ export function PurchaseOutboundEditorDialog({
                 mode={editor.mode}
                 purchaseOutboundRequestId={purchaseOutboundRequestId ?? undefined}
                 embedded
-                onSaved={() => onChanged(false)}
-                onDeleted={() => onChanged(true)}
+                onSaved={handleSaved}
+                onDeleted={handleDeleted}
                 onDirtyChange={handleDirtyChange}
                 onEmbeddedActionsChange={setRequestActions}
               />
@@ -164,8 +171,8 @@ export function PurchaseOutboundEditorDialog({
                 mode={editor.mode}
                 purchaseOutboundId={editor.purchaseOutboundId}
                 embedded
-                onSaved={() => onChanged(false)}
-                onCanceled={() => onChanged(false)}
+                onSaved={handleSaved}
+                onCanceled={handleCanceled}
                 onDirtyChange={handleDirtyChange}
                 onEmbeddedActionsChange={setOutboundActions}
               />

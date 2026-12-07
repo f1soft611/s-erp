@@ -68,7 +68,7 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
     private final PurchaseReceiptService receiptService;
     private final SystemPolicyService systemPolicyService;
     private final SystemChangeHistoryService changeHistory;
-    /** 입고 예정 Location 확인·기본 위치(사양서 20261204_003 6절). */
+    /** 입고 예정 Location 확인·기본 위치(사양서 20261204_014 6절). */
     private final LocationService locationService;
 
     public PurchaseArrivalServiceImpl(PurchaseArrivalDAO arrivalDAO, PurchaseOrderDAO orderDAO,
@@ -556,7 +556,7 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
             throw badRequest("소비기한은 제조일 이후여야 합니다.");
         }
         String remark = validateRemark(detail.getRemark());
-        // 입고 예정 Location: 기본 위치 자동, 미지정은 '', 미사용 Location은 새로 고를 때만 거부(사양서 20261204_003 6.2)
+        // 입고 예정 Location: 기본 위치 자동, 미지정은 '', 미사용 Location은 새로 고를 때만 거부(사양서 20261204_014 6.2)
         String locationCode = locationService.resolveInboundLocation(tenantId, header.wmsEnabled, warehouseId,
                 orderRow.getMaterialId(), detail.getLocationCode(),
                 existing == null ? null : existing.getWarehouseId(), existing == null ? null : existing.getLocationCode());

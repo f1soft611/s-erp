@@ -58,6 +58,10 @@ import {
   PurchaseOutboundRequestCreatePage,
   PurchaseOutboundCreatePage,
   PurchaseOutboundStatusPage,
+  StockOpeningCreatePage,
+  StockClosingPage,
+  StockOpeningStatusPage,
+  StockStatusPage,
   PurchaseOrderCreatePage,
   PurchaseOrderStatusPage,
   PurchaseArrivalCreatePage,
@@ -351,6 +355,22 @@ function DashboardContentView({
 
   if (selectedModule.id === 'materials' && currentPageKey === 'outbound-create') {
     return <PurchaseOutboundCreatePage selectedModule={selectedModule} currentMenuName={currentMenuName}
+      content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
+  }
+
+  if (selectedModule.id === 'materials' && (currentPageKey === 'opening-create' || currentPageKey === 'opening-status')) {
+    const StockOpeningPage = currentPageKey === 'opening-create' ? StockOpeningCreatePage : StockOpeningStatusPage;
+    return <StockOpeningPage selectedModule={selectedModule} currentMenuName={currentMenuName}
+      content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
+  }
+
+  if (selectedModule.id === 'materials' && currentPageKey === 'closing') {
+    return <StockClosingPage selectedModule={selectedModule} currentMenuName={currentMenuName}
+      content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
+  }
+
+  if (selectedModule.id === 'materials' && currentPageKey === 'onhand-status') {
+    return <StockStatusPage selectedModule={selectedModule} currentMenuName={currentMenuName}
       content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
   }
 

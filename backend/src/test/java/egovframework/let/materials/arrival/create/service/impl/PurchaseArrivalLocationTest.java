@@ -44,7 +44,7 @@ import egovframework.let.system.history.change.service.SystemChangeHistoryServic
 import egovframework.let.system.policies.service.SystemPolicyService;
 
 /**
- * 가입고 입고 예정 Location(사양서 docs/spec/20261204/20261204_003_창고Location_품목기본위치_상세사양서.md 6.3).
+ * 가입고 입고 예정 Location(사양서 docs/spec/20261204/20261204_014_창고Location_품목기본위치_상세사양서.md 6.3).
  * 기본 위치 자동, 요청 위치 검증, WMS 미사용은 미지정, 입고·검사로 잠긴 행은 Location도 바꿀 수 없다.
  */
 class PurchaseArrivalLocationTest {

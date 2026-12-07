@@ -34,7 +34,7 @@ public class WarehouseServiceImpl extends EgovAbstractServiceImpl implements War
     private final WarehouseDAO warehouseDAO;
     private final EgovIdGnrService warehouseCodeIdGnrService;
     private final SystemChangeHistoryService changeHistory;
-    /** 창고 등록 시 미지정 Location 시스템 행을 함께 만든다(사양서 20261204_003 4절). */
+    /** 창고 등록 시 미지정 Location 시스템 행을 함께 만든다(사양서 20261204_014 4절). */
     private final LocationService locationService;
 
     public WarehouseServiceImpl(

@@ -244,7 +244,7 @@ export function PurchaseArrivalCreatePage({
   }, [applyLoaded, purchaseArrivalId, setError, trackLoad, loadVersion]);
 
   /**
-   * WMS 사용 여부와 품목+창고별 기본 위치를 조회한다(사양서 20261204_003 3.6). 마지막 요청 결과만 화면 상태에 반영하고,
+   * WMS 사용 여부와 품목+창고별 기본 위치를 조회한다(사양서 20261204_014 3.6). 마지막 요청 결과만 화면 상태에 반영하고,
    * 실패하면 null을 돌려준다(이전 상태 유지).
    */
   const loadLocationDefaults = useCallback(async (materialIds: Array<number | null>): Promise<LocationDefaultsResult | null> => {

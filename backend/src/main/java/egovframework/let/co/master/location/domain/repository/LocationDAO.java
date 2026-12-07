@@ -13,7 +13,7 @@ import egovframework.let.co.master.location.domain.model.LocationVO;
 
 /**
  * 창고 Location·품목 지정 DAO. Mapper: egovframework/mapper/let/co/master/location/Location_SQL_postgresql.xml
- * 사양서 docs/spec/20261204/20261204_003_창고Location_품목기본위치_상세사양서.md
+ * 사양서 docs/spec/20261204/20261204_014_창고Location_품목기본위치_상세사양서.md
  */
 @Repository("locationDAO")
 public class LocationDAO extends EgovAbstractMapper {

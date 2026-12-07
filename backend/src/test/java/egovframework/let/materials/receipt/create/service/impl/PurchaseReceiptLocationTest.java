@@ -48,7 +48,7 @@ import egovframework.let.system.history.change.service.SystemChangeHistoryServic
 import egovframework.let.system.policies.service.SystemPolicyService;
 
 /**
- * 입고 Location 규칙(사양서 docs/spec/20261204/20261204_003_창고Location_품목기본위치_상세사양서.md 6.2).
+ * 입고 Location 규칙(사양서 docs/spec/20261204/20261204_014_창고Location_품목기본위치_상세사양서.md 6.2).
  * WMS 미사용이면 미지정, 사용이면 요청 위치·기본 위치를 쓰고, 미사용 Location은 새로 고른 경우만 거부한다.
  * 규칙은 LocationServiceImpl.resolveInboundLocation이며, DAO만 목으로 두고 실제 규칙을 거친다.
  */
@@ -82,10 +82,10 @@ class PurchaseReceiptLocationTest {
         MaterialLotVO lot = new MaterialLotVO();
         lot.setLotId(77L);
         lot.setLotNo("X000001");
-        when(stockRecorder.issueLot(any(), any(), any(), any(), any())).thenReturn(lot);
+        when(stockRecorder.issueLot(any(), any(), any(), any(), any(), any())).thenReturn(lot);
         when(confirmDAO.existsWarehouse(anyMap())).thenReturn(true);
         when(orderDAO.existsTaxType(anyMap())).thenReturn(true);
-        when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);
+        when(idSequenceService.nextValueInNewTransaction(anyString(), anyString(), anyString())).thenReturn(1L);
         PurchaseRequestRequesterVO requester = new PurchaseRequestRequesterVO();
         requester.setUserId(5L);
         requester.setDepartmentId(7L);

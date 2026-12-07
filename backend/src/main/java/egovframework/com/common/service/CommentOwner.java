@@ -13,7 +13,8 @@ public enum CommentOwner {
     SALES_DELIVERY("/sales/delivery/delivery-status"),
     SALES_STATEMENT("/sales/delivery/statement-status"),
     SALES_DESTINATION("/sales/master/destinations"),
-    WORK_STANDARD("/co/work-standard/work-standard-recipe");
+    WORK_STANDARD("/co/work-standard/work-standard-recipe"),
+    STOCK_OPENING("/materials/stock/opening-status");
 
     private final String menuPath;
 

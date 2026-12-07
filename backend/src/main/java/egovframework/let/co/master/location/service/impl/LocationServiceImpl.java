@@ -44,7 +44,7 @@ import egovframework.let.system.policies.service.SystemPolicyService;
  * <li>참조(품목 지정·재고·수불·월재고·가입고·입고)가 있는 Location의 삭제 요청은 미사용으로 전환한다.</li>
  * <li>품목+창고 기본 위치는 1개다. 새 기본 위치를 지정하면 다른 기본 위치를 해제한다.</li>
  * </ul>
- * 사양서 docs/spec/20261204/20261204_003_창고Location_품목기본위치_상세사양서.md 3·4·7절
+ * 사양서 docs/spec/20261204/20261204_014_창고Location_품목기본위치_상세사양서.md 3·4·7절
  */
 @Service("locationService")
 public class LocationServiceImpl extends EgovAbstractServiceImpl implements LocationService {

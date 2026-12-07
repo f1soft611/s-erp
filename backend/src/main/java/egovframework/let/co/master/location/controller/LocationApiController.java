@@ -34,7 +34,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 창고 Location·품목 기본 보관위치 API. 응답·오류·권한은 창고관리(WarehouseApiController)와 같다.
- * 사양서 docs/spec/20261204/20261204_003_창고Location_품목기본위치_상세사양서.md 3절
+ * 사양서 docs/spec/20261204/20261204_014_창고Location_품목기본위치_상세사양서.md 3절
  */
 @RestController
 @RequiredArgsConstructor
