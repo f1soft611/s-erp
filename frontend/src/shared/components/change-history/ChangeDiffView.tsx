@@ -10,6 +10,7 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import { useMemo, useState } from 'react';
@@ -29,6 +30,40 @@ const KIND_COLORS: Record<Exclude<DiffKind, 'same'>, 'success' | 'error' | 'warn
   removed: 'error',
   changed: 'warning',
 };
+
+function DiffValue({ value, label }: { value: unknown; label: string }) {
+  const text = formatDiffValue(value);
+
+  if (typeof value === 'string' && /^data:image\/[^;,]+;base64,/i.test(value)) {
+    return (
+      <Box
+        component="img"
+        src={value}
+        alt={label}
+        sx={{ display: 'block', maxWidth: 160, maxHeight: 120, width: 'auto', height: 'auto', objectFit: 'contain' }}
+      />
+    );
+  }
+
+  return (
+    <Tooltip title={text} disableInteractive={text.length === 0}>
+      <Box
+        component="span"
+        tabIndex={0}
+        sx={{
+          display: '-webkit-box',
+          WebkitLineClamp: 2,
+          WebkitBoxOrient: 'vertical',
+          overflow: 'hidden',
+          overflowWrap: 'anywhere',
+          wordBreak: 'break-word',
+        }}
+      >
+        {text}
+      </Box>
+    </Tooltip>
+  );
+}
 
 /** 변경 전/후 JSON 스냅샷을 키 단위로 비교해 보여 준다. 변경 없는 항목은 기본으로 숨긴다. */
 export function ChangeDiffView({ before, after, docType }: Props) {
@@ -76,8 +111,8 @@ export function ChangeDiffView({ before, after, docType }: Props) {
                   )}
                 </TableCell>
                 <TableCell title={row.path} sx={{ overflowWrap: 'anywhere', fontWeight: 600 }}>{row.label}</TableCell>
-                <TableCell sx={{ overflowWrap: 'anywhere' }}>{formatDiffValue(row.before)}</TableCell>
-                <TableCell sx={{ overflowWrap: 'anywhere' }}>{formatDiffValue(row.after)}</TableCell>
+                <TableCell sx={{ overflowWrap: 'anywhere' }}><DiffValue value={row.before} label="변경 전 이미지 미리보기" /></TableCell>
+                <TableCell sx={{ overflowWrap: 'anywhere' }}><DiffValue value={row.after} label="변경 후 이미지 미리보기" /></TableCell>
               </TableRow>
             )) : (
               <TableRow>
