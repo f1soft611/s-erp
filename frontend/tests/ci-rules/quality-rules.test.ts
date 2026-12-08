@@ -95,3 +95,21 @@ describe('DOC-002 날짜 문서 파일명', () => {
     expect(c('docs/result/20261130/x/a.md')).toEqual([]);
   });
 });
+
+// @ts-expect-error .mjs 모듈
+import * as ui010 from '../../scripts/ci-rules/rules/UI-010.mjs';
+
+describe('UI-010 저장 후 그리드 재마운트 키는 매번 고유', () => {
+  const P = 'src/pages/co/x/hooks/useEditor.ts';
+  it('flags a key that repeats for the same item', () => {
+    const hits = run(ui010, P, 'setLoadKey(k);\napplyContent(h, rows, `item-${saved.id}`);');
+    expect(hits.map((x) => x.line)).toEqual([2]);
+  });
+  it('allows keys with Date.now() or a counter ref', () => {
+    expect(run(ui010, P, 'setLoadKey(k);\na(`item-${id}-${Date.now()}`);\nb(`new-${Date.now()}`);\nc(`item-${id}-a${applySeq.current}`);')).toEqual([]);
+  });
+  it('ignores files that do not use setLoadKey or are outside src/pages', () => {
+    expect(run(ui010, P, 'a(`item-${id}`);')).toEqual([]);
+    expect(run(ui010, 'src/shared/x.ts', 'setLoadKey(k); a(`item-${id}`);')).toEqual([]);
+  });
+});
