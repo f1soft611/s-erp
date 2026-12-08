@@ -1,6 +1,7 @@
 import type { MasterPickerOption } from '../../../../../shared/components/master-picker/masterPicker.types';
 import type { GridDecimalModuleRule } from '../../../../../shared/services/gridDecimalPolicy.service';
 import type { DecimalColumn } from '../../../../../shared/services/decimalColumnContract';
+import type { SalesTaxType } from '../data/salesOrderAmounts';
 import type { SalesOrderDecimalValue, SalesOrderDetailRow } from '../data/salesOrderDetail';
 
 export type SalesOrderCreateDetailPayload = {
@@ -22,6 +23,11 @@ export type SalesOrderCreatePayload = {
   deliveryDt: string | null;
   deliveryPlace: string | null;
   deliveryMethod: string | null;
+  /** 접수방법·수주구분 공통코드 item_code. 신규·수정 저장 모두 필수(서버 400). */
+  receiptMethod: string | null;
+  orderType: string | null;
+  taxType: SalesTaxType;
+  vatIncludedAt: 'Y' | 'N';
   remark: string | null;
   details: SalesOrderCreateDetailPayload[];
 };
@@ -42,6 +48,9 @@ export type SalesOrderValidationErrors = {
   customerId?: string;
   salesDestinationId?: string;
   billingCustomerId?: string;
+  vatIncludedAt?: string;
+  receiptMethod?: string;
+  orderType?: string;
   details?: string;
   detailRows: Record<string, string>;
   /** 행 수와 무관하게 중복 제거된 상세 검증 메시지 */
@@ -93,6 +102,11 @@ export type SalesOrderItem = {
   deliveryDt: string | null;
   deliveryPlace: string | null;
   deliveryMethod: string | null;
+  /** 기존(레거시) 수주는 null일 수 있다. */
+  receiptMethod?: string | null;
+  orderType?: string | null;
+  taxType?: SalesTaxType | null;
+  vatIncludedAt?: 'Y' | 'N' | null;
   status: string;
   totalAmt: SalesOrderDecimalValue | null;
   remark: string | null;
@@ -114,6 +128,10 @@ export type SalesOrderHeaderValues = {
   deliveryDt: string;
   deliveryPlace: string;
   deliveryMethod: string;
+  receiptMethod: string;
+  orderType: string;
+  taxType: SalesTaxType;
+  vatIncludedAt: 'Y' | 'N';
   remark: string;
 };
 

@@ -239,6 +239,36 @@ class SalesDeliveryMapperTest {
         assertThat(mapping.getJdbcType()).as(property).isEqualTo(jdbcType);
     }
 
+    @Test
+    void sourceOrderRowsAndDeliveryDetailsExposeSourceOrderTaxSettings() throws Exception {
+        Configuration configuration = parse();
+        assertThat(normalize(sql(configuration, "selectSourceOrders").getSql())).contains(
+                "COALESCE(h.tax_type, 'TAXABLE') AS taxType",
+                "COALESCE(h.vat_included_at, 'N') AS vatIncludedAt");
+        assertThat(normalize(sql(configuration, "selectDeliveryDetails").getSql())).contains(
+                "COALESCE(o.tax_type, 'TAXABLE') AS taxType",
+                "COALESCE(o.vat_included_at, 'N') AS vatIncludedAt");
+    }
+
+    @Test
+    void sourceOrderAndDeliveryDetailVosTreatMissingTaxSettingsAsTaxableExcluded() {
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliverySourceOrderVO source =
+                new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliverySourceOrderVO();
+        assertThat(source.getTaxType()).isEqualTo("TAXABLE");
+        assertThat(source.getVatIncludedAt()).isEqualTo("N");
+        source.setTaxType("ZERO_RATED");
+        source.setVatIncludedAt("Y");
+        assertThat(source.getTaxType()).isEqualTo("ZERO_RATED");
+        assertThat(source.getVatIncludedAt()).isEqualTo("Y");
+
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryDetailVO detail =
+                new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryDetailVO();
+        assertThat(detail.getTaxType()).isEqualTo("TAXABLE");
+        assertThat(detail.getVatIncludedAt()).isEqualTo("N");
+        detail.setTaxType("EXEMPT");
+        assertThat(detail.getTaxType()).isEqualTo("EXEMPT");
+    }
+
     private String normalize(String sql) {
         return sql.replaceAll("\\s+", " ");
     }

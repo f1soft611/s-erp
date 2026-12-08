@@ -137,18 +137,20 @@ public class SalesQuotationServiceImpl implements SalesQuotationService {
                 throw error(HttpStatus.BAD_REQUEST, "품목명이 필요합니다.");
             validateText(input.getMaterialCode(), 20); validateText(input.getMaterialName(), 200);
             validateText(input.getMaterialSpec(), 100); validateText(input.getUnit(), 6); validateText(input.getRemark(), 500);
-            if (input.getQuotationQty() == null || input.getUnitPrice() == null)
-                throw error(HttpStatus.BAD_REQUEST, "수량과 단가가 필요합니다.");
+            if (input.getQuotationQty() == null)
+                throw error(HttpStatus.BAD_REQUEST, "수량이 필요합니다.");
             BigDecimal qty = decimalPolicy.input("quotationQty", input.getQuotationQty(), "수량");
-            BigDecimal price = decimalPolicy.input("unitPrice", input.getUnitPrice(), "단가");
-            if (qty.signum() <= 0 || price.signum() < 0)
+            // 견적단가는 선택 입력이다. 없으면 null로 저장하고 금액은 0으로 계산한다.
+            BigDecimal price = input.getUnitPrice() == null ? null
+                    : decimalPolicy.input("unitPrice", input.getUnitPrice(), "단가");
+            if (qty.signum() <= 0 || (price != null && price.signum() < 0))
                 throw error(HttpStatus.BAD_REQUEST, "수량 또는 단가가 올바르지 않습니다.");
             SalesQuotationDetailVO line = new SalesQuotationDetailVO();
             line.setLineNo(p.lines.size() + 1); line.setMaterialId(input.getMaterialId());
             line.setMaterialCode(text(input.getMaterialCode())); line.setMaterialName(text(input.getMaterialName()));
             line.setMaterialSpec(text(input.getMaterialSpec())); line.setUnit(text(input.getUnit()));
             line.setQuotationQty(qty); line.setUnitPrice(price);
-            line.setLineAmt(decimalPolicy.amount("lineAmt", qty.multiply(price), "견적금액")); line.setRemark(text(input.getRemark()));
+            line.setLineAmt(decimalPolicy.amount("lineAmt", price == null ? BigDecimal.ZERO : qty.multiply(price), "견적금액")); line.setRemark(text(input.getRemark()));
             p.supply = p.supply.add(line.getLineAmt()); p.lines.add(line);
         }
         p.supply = decimalPolicy.amount("supplyAmt", p.supply, "공급가");

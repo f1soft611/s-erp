@@ -66,6 +66,18 @@ public class SalesOrderVO implements Serializable {
     @Schema(description = "배송방법")
     private String deliveryMethod;
 
+    @Schema(description = "접수방법 (공통코드 SALES_RECEIPT_METHOD 항목 코드, 기존 수주는 null일 수 있음)")
+    private String receiptMethod;
+
+    @Schema(description = "수주구분 (공통코드 SALES_ORDER_TYPE 항목 코드, 기존 수주는 null일 수 있음)")
+    private String orderType;
+
+    @Schema(description = "부가세구분 (공통코드 SALES_TAX_TYPE 항목 코드)", example = "TAXABLE")
+    private String taxType;
+
+    @Schema(description = "부가세 포함 여부(Y/N)", example = "N")
+    private String vatIncludedAt;
+
     @Schema(description = "수주 상태", example = "수주등록")
     private String status;
 

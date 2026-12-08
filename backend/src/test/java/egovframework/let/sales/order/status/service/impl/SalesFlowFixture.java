@@ -37,6 +37,8 @@ import egovframework.let.sales.shipment.statement.service.impl.SalesStatementSer
 
 /**
  * 영업 흐름 통합 테스트 공통 고정 데이터와 헬퍼. 서브클래스는 @EnabledIfEnvironmentVariable을 직접 선언한다.
+ * 수주 필수값(접수방법 EMAIL, 수주구분 NORMAL)과 부가세구분 공통코드는 resetFlowData가 테스트 테넌트에 직접 넣는다.
+ * 테스트 DB에는 20261208_1100·1101·1103(컬럼) 적용이 필요하다.
  */
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = SalesFlowPostgresTestSupport.Config.class)
@@ -67,6 +69,7 @@ abstract class SalesFlowFixture {
         jdbc.update("DELETE FROM tb_tenant WHERE tenant_id = ?", TENANT);
         jdbc.update("INSERT INTO tb_tenant(tenant_id, tenant_code, tenant_nm, admin_email, delivery_plan_mode, "
                 + "over_delivery_policy) VALUES (?, 'flow7100', 'flow', 'flow7100@example.test', 'AUTO', 'BLOCK')", TENANT);
+        seedSalesCommonCodes();
         jdbc.update("INSERT INTO tb_customer_info(customer_id, tenant_id, customer_code, customer_name, use_at) "
                 + "VALUES (?, ?, 'FC1', 'flow customer', 'Y'), (?, ?, 'FC2', 'flow billing', 'Y')",
                 CUSTOMER, TENANT, BILLING, TENANT);
@@ -77,6 +80,26 @@ abstract class SalesFlowFixture {
             jdbc.update("INSERT INTO tb_material_info(material_id, tenant_id, material_code, material_name, "
                     + "material_type_code, unit) VALUES (?, ?, ?, ?, 'FG', 'EA')",
                     MATERIALS[i], TENANT, "FM" + i, "flow material " + i);
+        }
+    }
+
+    /** 테넌트를 매번 새로 만들므로(삭제 시 공통코드도 함께 지워짐) 수주 검증에 필요한 공통코드 항목을 여기서 넣는다. */
+    private void seedSalesCommonCodes() {
+        String[][] groups = {{"SALES_RECEIPT_METHOD", "접수방법"}, {"SALES_ORDER_TYPE", "수주구분"},
+            {"SALES_TAX_TYPE", "부가세구분"}};
+        String[][] items = {{"SALES_RECEIPT_METHOD", "EMAIL", "이메일"}, {"SALES_ORDER_TYPE", "NORMAL", "일반"},
+            {"SALES_TAX_TYPE", "TAXABLE", "과세"}, {"SALES_TAX_TYPE", "ZERO_RATED", "영세"},
+            {"SALES_TAX_TYPE", "EXEMPT", "면세"}};
+        for (String[] group : groups) {
+            jdbc.update("INSERT INTO tb_common_code_group(tenant_id, group_code, group_nm, sort_order, use_at) "
+                    + "VALUES (?, ?, ?, 0, 'Y')", TENANT, group[0], group[1]);
+        }
+        int order = 10;
+        for (String[] item : items) {
+            jdbc.update("INSERT INTO tb_common_code_item(tenant_id, group_id, item_code, item_nm, sort_order, use_at) "
+                    + "SELECT ?, common_code_group_id, ?, ?, ?, 'Y' FROM tb_common_code_group "
+                    + "WHERE tenant_id = ? AND group_code = ?", TENANT, item[1], item[2], order, TENANT, item[0]);
+            order += 10;
         }
     }
 
@@ -91,6 +114,8 @@ abstract class SalesFlowFixture {
         payload.setCustomerId(CUSTOMER);
         payload.setSalesDestinationId(DESTINATION);
         payload.setBillingCustomerId(BILLING);
+        payload.setReceiptMethod("EMAIL");
+        payload.setOrderType("NORMAL");
         payload.setDeliveryDt(DAY.plusDays(7));
         List<SalesOrderDetailCreateRequestVO> details = new ArrayList<SalesOrderDetailCreateRequestVO>();
         for (int i = 0; i < quantities.length; i++) {

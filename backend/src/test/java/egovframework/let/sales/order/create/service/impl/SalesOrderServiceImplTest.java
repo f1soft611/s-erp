@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -49,6 +50,9 @@ class SalesOrderServiceImplTest {
     @Mock
     private SystemPolicyService systemPolicyService;
 
+    @Mock
+    private egovframework.let.co.master.itempartnerprice.service.ItemPriceLookupService priceLookupService;
+
     private SalesOrderServiceImpl service;
 
     @BeforeEach
@@ -56,19 +60,78 @@ class SalesOrderServiceImplTest {
         MockitoAnnotations.openMocks(this);
         service = new SalesOrderServiceImpl(salesOrderDAO, idSequenceService, salesDeliveryPlanService, systemPolicyService,
                 org.mockito.Mockito.mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class),
-                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class));
+                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class),
+                priceLookupService);
         when(systemPolicyService.getGridDecimals(71L)).thenReturn(Collections.singletonMap("SALES", rule(2, "HALF_UP")));
         when(salesDeliveryPlanService.getMode(71L)).thenReturn("MANUAL");
         when(salesDeliveryPlanService.lockModeForPlanCreation(71L)).thenReturn("MANUAL");
         when(salesOrderDAO.existsCustomer(anyMap())).thenReturn(true);
         when(salesOrderDAO.existsDestination(anyMap())).thenReturn(true);
         when(salesOrderDAO.existsMaterial(anyMap())).thenReturn(true);
+        when(salesOrderDAO.existsCommonCode(anyMap())).thenReturn(true);
         when(salesOrderDAO.insertOrderHeader(anyMap())).thenReturn(300L);
         when(salesOrderDAO.insertOrderDetail(anyMap())).thenReturn(400L);
         when(salesOrderDAO.selectOrderForUpdate(anyMap())).thenReturn(storedOrder("수주등록"));
         when(salesOrderDAO.countDeliveryReferences(anyMap())).thenReturn(0);
         when(idSequenceService.nextValue("SALES_ORDER_NO", "71", "20261027"))
                 .thenReturn(1L);
+    }
+
+    @Test
+    void 매출단가가_있으면_조회된다() throws Exception {
+        egovframework.let.co.master.itempartnerprice.domain.model.ItemPriceLookupVO found =
+                new egovframework.let.co.master.itempartnerprice.domain.model.ItemPriceLookupVO();
+        found.setUnitPrice(new BigDecimal("1250"));
+        found.setCurrency("KRW");
+        found.setTaxType("TAXABLE");
+        found.setVatIncludedAt("N");
+        found.setForeignUnitPrice(new BigDecimal("9.50"));
+        when(priceLookupService.findPrice(71L, "매출", 20L, 10L, LocalDate.of(2026, 12, 8))).thenReturn(found);
+
+        egovframework.let.sales.order.create.domain.model.SalesUnitPriceVO price =
+                service.findDefaultUnitPrice(71L, 20L, 10L, LocalDate.of(2026, 12, 8));
+
+        assertThat(price).isNotNull();
+        assertThat(price.getUnitPrice()).isEqualByComparingTo("1250");
+        assertThat(price.getCurrency()).isEqualTo("KRW");
+        assertThat(price.getForeignUnitPrice()).isEqualByComparingTo("9.50");
+        assertThat(price.getTaxType()).isEqualTo("TAXABLE");
+        assertThat(price.getVatIncludedAt()).isEqualTo("N");
+    }
+
+    @Test
+    void 없으면_null() throws Exception {
+        when(priceLookupService.findPrice(71L, "매출", 20L, 10L, LocalDate.of(2026, 12, 8))).thenReturn(null);
+
+        assertThat(service.findDefaultUnitPrice(71L, 20L, 10L, LocalDate.of(2026, 12, 8))).isNull();
+    }
+
+    @Test
+    void 매입단가는_조회되지_않는다() throws Exception {
+        service.findDefaultUnitPrice(71L, 20L, 10L, LocalDate.of(2026, 12, 8));
+
+        verify(priceLookupService).findPrice(71L, "매출", 20L, 10L, LocalDate.of(2026, 12, 8));
+        verify(priceLookupService, org.mockito.Mockito.never())
+                .findPrice(org.mockito.ArgumentMatchers.anyLong(), eq("매입"), org.mockito.ArgumentMatchers.anyLong(),
+                        org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any(LocalDate.class));
+    }
+
+    @Test
+    void 기준일이_없으면_오늘로_조회한다() throws Exception {
+        service.findDefaultUnitPrice(71L, 20L, 10L, null);
+
+        verify(priceLookupService).findPrice(71L, "매출", 20L, 10L, LocalDate.now());
+    }
+
+    @Test
+    void 품목이나_거래처가_없으면_400() throws Exception {
+        assertThatThrownBy(() -> service.findDefaultUnitPrice(71L, null, 10L, null))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(error -> ((ResponseStatusException) error).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThatThrownBy(() -> service.findDefaultUnitPrice(71L, 20L, null, null))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(error -> ((ResponseStatusException) error).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+        verifyNoInteractions(priceLookupService);
     }
 
     @Test
@@ -652,8 +715,238 @@ class SalesOrderServiceImplTest {
         payload.setCustomerId(10L);
         payload.setSalesDestinationId(90L);
         payload.setBillingCustomerId(11L);
+        payload.setReceiptMethod("EMAIL");
+        payload.setOrderType("NORMAL");
         payload.setDetails(Collections.singletonList(detail(20L, "2", "2", "1.00")));
         return payload;
+    }
+
+    @Test
+    void 접수방법과_수주구분이_저장되고_조회된다() throws Exception {
+        SalesOrderVO reloaded = storedOrder("수주등록");
+        reloaded.setReceiptMethod("EMAIL");
+        reloaded.setOrderType("NORMAL");
+        when(salesOrderDAO.selectOrder(anyMap())).thenReturn(reloaded);
+
+        SalesOrderVO saved = service.createOrder(71L, "user01", validPayload());
+
+        ArgumentCaptor<Map<String, Object>> params = headerParamsCaptor();
+        verify(salesOrderDAO).insertOrderHeader(params.capture());
+        assertThat(params.getValue().get("receiptMethod")).isEqualTo("EMAIL");
+        assertThat(params.getValue().get("orderType")).isEqualTo("NORMAL");
+        assertThat(saved.getReceiptMethod()).isEqualTo("EMAIL");
+        assertThat(saved.getOrderType()).isEqualTo("NORMAL");
+        assertThat(service.getOrder(71L, "user01", 300L).getReceiptMethod()).isEqualTo("EMAIL");
+        assertThat(service.getOrder(71L, "user01", 300L).getOrderType()).isEqualTo("NORMAL");
+    }
+
+    @Test
+    void 수정에서도_접수방법과_수주구분이_저장된다() throws Exception {
+        when(salesOrderDAO.selectOrder(anyMap())).thenReturn(storedOrder("수주등록"));
+        when(salesOrderDAO.selectOrderDetails(anyMap())).thenReturn(Collections.<SalesOrderDetailVO>emptyList());
+        when(salesOrderDAO.updateOrderHeader(anyMap())).thenReturn(1);
+        SalesOrderCreateRequestVO payload = validPayload();
+        payload.setReceiptMethod("FAX");
+        payload.setOrderType("SAMPLE");
+
+        service.updateOrder(71L, "user01", 300L, payload);
+
+        ArgumentCaptor<Map<String, Object>> params = headerParamsCaptor();
+        verify(salesOrderDAO).updateOrderHeader(params.capture());
+        assertThat(params.getValue().get("receiptMethod")).isEqualTo("FAX");
+        assertThat(params.getValue().get("orderType")).isEqualTo("SAMPLE");
+    }
+
+    @Test
+    void 접수방법이_없으면_400() throws Exception {
+        SalesOrderCreateRequestVO payload = validPayload();
+        payload.setReceiptMethod("  ");
+
+        assertBadRequest(payload, "접수방법을 선택해 주세요.");
+        payload.setReceiptMethod(null);
+        assertBadRequest(payload, "접수방법을 선택해 주세요.");
+    }
+
+    @Test
+    void 수주구분이_없으면_400() throws Exception {
+        SalesOrderCreateRequestVO payload = validPayload();
+        payload.setOrderType(null);
+
+        assertBadRequest(payload, "수주구분을 선택해 주세요.");
+        payload.setOrderType("");
+        assertBadRequest(payload, "수주구분을 선택해 주세요.");
+    }
+
+    @Test
+    void 기존_수주를_값_없이_수정하면_400() throws Exception {
+        when(salesOrderDAO.selectOrder(anyMap())).thenReturn(storedOrder("수주등록"));
+        SalesOrderCreateRequestVO payload = validPayload();
+        payload.setReceiptMethod(null);
+
+        assertThatThrownBy(() -> service.updateOrder(71L, "user01", 300L, payload))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(error -> ((ResponseStatusException) error).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+        verify(salesOrderDAO, org.mockito.Mockito.never()).updateOrderHeader(anyMap());
+    }
+
+    @Test
+    void 없는_공통코드면_400() throws Exception {
+        when(salesOrderDAO.existsCommonCode(anyMap())).thenAnswer(inv -> {
+            Map<?, ?> m = (Map<?, ?>) inv.getArgument(0);
+            return !"NOPE".equals(m.get("code"));
+        });
+        SalesOrderCreateRequestVO payload = validPayload();
+        payload.setReceiptMethod("NOPE");
+
+        assertBadRequest(payload, "접수방법이 올바르지 않습니다.");
+
+        payload = validPayload();
+        payload.setOrderType("NOPE");
+        assertBadRequest(payload, "수주구분이 올바르지 않습니다.");
+    }
+
+    @Test
+    void 수주_부가세구분이_저장되고_조회된다() throws Exception {
+        SalesOrderVO reloaded = storedOrder("수주등록");
+        reloaded.setTaxType("TAXABLE");
+        reloaded.setVatIncludedAt("Y");
+        when(salesOrderDAO.selectOrder(anyMap())).thenReturn(reloaded);
+        SalesOrderCreateRequestVO payload = validPayload();
+        payload.setTaxType("TAXABLE");
+        payload.setVatIncludedAt("Y");
+        payload.setDetails(Collections.singletonList(detail(20L, "100", "10", null)));
+
+        SalesOrderVO saved = service.createOrder(71L, "user01", payload);
+
+        ArgumentCaptor<Map<String, Object>> params = headerParamsCaptor();
+        verify(salesOrderDAO).insertOrderHeader(params.capture());
+        assertThat(params.getValue().get("taxType")).isEqualTo("TAXABLE");
+        assertThat(params.getValue().get("vatIncludedAt")).isEqualTo("Y");
+        assertThat(params.getValue().get("totalAmt")).isEqualTo(new BigDecimal("1000.00"));
+        assertThat(saved.getTaxType()).isEqualTo("TAXABLE");
+        assertThat(saved.getVatIncludedAt()).isEqualTo("Y");
+        assertThat(saved.getDetails().get(0).getSupplyAmt()).isEqualByComparingTo("909.09");
+        assertThat(saved.getDetails().get(0).getVatAmt()).isEqualByComparingTo("90.91");
+        assertThat(service.getOrder(71L, "user01", 300L).getVatIncludedAt()).isEqualTo("Y");
+    }
+
+    @Test
+    void 영세_면세는_세액이_0으로_저장된다() throws Exception {
+        SalesOrderCreateRequestVO payload = validPayload();
+        payload.setTaxType("ZERO_RATED");
+        payload.setDetails(Collections.singletonList(detail(20L, "2", "500", null)));
+
+        SalesOrderVO saved = service.createOrder(71L, "user01", payload);
+
+        assertThat(saved.getDetails().get(0).getVatAmt()).isEqualByComparingTo("0.00");
+        assertThat(saved.getTotalAmt()).isEqualByComparingTo("1000.00");
+    }
+
+    @Test
+    void 알수없는_부가세구분은_400() throws Exception {
+        when(salesOrderDAO.existsCommonCode(anyMap())).thenAnswer(inv -> {
+            Map<?, ?> m = (Map<?, ?>) inv.getArgument(0);
+            return !"SALES_TAX_TYPE".equals(m.get("groupCode")) || !"NOPE".equals(m.get("code"));
+        });
+        SalesOrderCreateRequestVO payload = validPayload();
+        payload.setTaxType("NOPE");
+
+        assertBadRequest(payload, "사용할 수 없는 부가세구분입니다.");
+        payload.setTaxType("TAXABLE");
+        payload.setVatIncludedAt("X");
+        assertBadRequest(payload, "부가세 포함 여부는 Y 또는 N이어야 합니다.");
+    }
+
+    @Test
+    void 영세에_포함은_400() throws Exception {
+        SalesOrderCreateRequestVO payload = validPayload();
+        payload.setTaxType("ZERO_RATED");
+        payload.setVatIncludedAt("Y");
+
+        assertBadRequest(payload, "영세·면세는 부가세 포함을 선택할 수 없습니다.");
+    }
+
+    @Test
+    void 영세에_세액_입력은_400() throws Exception {
+        SalesOrderCreateRequestVO payload = validPayload();
+        payload.setTaxType("EXEMPT");
+        payload.setDetails(Collections.singletonList(detail(20L, "2", "2", "1.00")));
+
+        assertBadRequest(payload, "영세·면세는 세액을 입력할 수 없습니다.");
+    }
+
+    @Test
+    void 기본값은_과세_미포함() throws Exception {
+        SalesOrderCreateRequestVO payload = validPayload();
+        payload.setDetails(Collections.singletonList(detail(20L, "100", "10", null)));
+
+        SalesOrderVO saved = service.createOrder(71L, "user01", payload);
+
+        ArgumentCaptor<Map<String, Object>> params = headerParamsCaptor();
+        verify(salesOrderDAO).insertOrderHeader(params.capture());
+        assertThat(params.getValue().get("taxType")).isEqualTo("TAXABLE");
+        assertThat(params.getValue().get("vatIncludedAt")).isEqualTo("N");
+        assertThat(saved.getDetails().get(0).getVatAmt()).isEqualByComparingTo("100.00");
+        assertThat(saved.getTotalAmt()).isEqualByComparingTo("1100.00");
+    }
+
+    @Test
+    void 출하된_행이_있으면_부가세설정_변경_거부() throws Exception {
+        SalesOrderVO stored = storedOrder("수주등록");
+        stored.setTaxType("TAXABLE");
+        stored.setVatIncludedAt("N");
+        when(salesOrderDAO.selectOrder(anyMap())).thenReturn(stored);
+        SalesOrderDetailVO shipped = new SalesOrderDetailVO();
+        shipped.setSalesOrderDetailId(400L);
+        shipped.setLineNo(1);
+        shipped.setMaterialId(20L);
+        shipped.setShippedQty(new BigDecimal("1.00"));
+        when(salesOrderDAO.selectOrderDetails(anyMap())).thenReturn(Collections.singletonList(shipped));
+        SalesOrderCreateRequestVO payload = validPayload();
+        payload.setVatIncludedAt("Y");
+
+        assertThatThrownBy(() -> service.updateOrder(71L, "user01", 300L, payload))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(error -> {
+                    ResponseStatusException e = (ResponseStatusException) error;
+                    assertThat(e.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(e.getReason()).isEqualTo("출하·납품 이력이 있는 수주는 부가세 설정을 변경할 수 없습니다.");
+                });
+        verify(salesOrderDAO, org.mockito.Mockito.never()).updateOrderHeader(anyMap());
+    }
+
+    @Test
+    void 출하된_행이_있어도_부가세설정이_같으면_수정된다() throws Exception {
+        SalesOrderVO stored = storedOrder("수주등록");
+        when(salesOrderDAO.selectOrder(anyMap())).thenReturn(stored);
+        SalesOrderDetailVO shipped = new SalesOrderDetailVO();
+        shipped.setSalesOrderDetailId(400L);
+        shipped.setLineNo(1);
+        shipped.setMaterialId(20L);
+        shipped.setShippedQty(new BigDecimal("1.00"));
+        when(salesOrderDAO.selectOrderDetails(anyMap())).thenReturn(Collections.singletonList(shipped));
+        when(salesOrderDAO.updateOrderHeader(anyMap())).thenReturn(1);
+        when(salesOrderDAO.updateOrderDetail(anyMap())).thenReturn(1);
+
+        service.updateOrder(71L, "user01", 300L, validPayload());
+
+        verify(salesOrderDAO).updateOrderHeader(anyMap());
+    }
+
+    private void assertBadRequest(SalesOrderCreateRequestVO payload, String message) throws Exception {
+        assertThatThrownBy(() -> service.createOrder(71L, "user01", payload))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(error -> {
+                    ResponseStatusException e = (ResponseStatusException) error;
+                    assertThat(e.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(e.getReason()).isEqualTo(message);
+                });
+        verify(salesOrderDAO, org.mockito.Mockito.never()).insertOrderHeader(anyMap());
+    }
+
+    @SuppressWarnings("unchecked")
+    private ArgumentCaptor<Map<String, Object>> headerParamsCaptor() {
+        return ArgumentCaptor.forClass((Class<Map<String, Object>>) (Class<?>) Map.class);
     }
 
     private SalesOrderDetailCreateRequestVO detail(

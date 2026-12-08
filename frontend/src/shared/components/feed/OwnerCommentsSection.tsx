@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Alert, Box, Divider, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useNotification } from '../../context/notification';
 import { AppLoadingSpinner } from '../AppLoadingSpinner';
+import { ImageViewerDialog } from '../ImageViewerDialog';
 import { CommentThread } from './CommentThread';
 import type { CommentMentionOption, FeedCommentItem } from './CommentThread';
 import { FEED_COMMENT_LIST_SX } from './FeedEngagementSection';
@@ -14,6 +15,7 @@ import { useOwnerComments } from '../../comments/useOwnerComments';
 import type { OwnerCommentHost } from '../../comments/useOwnerComments';
 import {
   fetchCommonComments,
+  fetchCommonFileBlob,
   fetchCommonMentionUsers,
 } from '../../services/commonContentApi';
 import type {
@@ -33,7 +35,45 @@ type OwnerCommentsSectionProps = {
   reloadKey?: number | string;
 };
 
-const countComments = (comments: OwnerCommentItem[]): number =>
+type ImagePreview = { previewUrl?: string; previewError?: string };
+
+const IMAGE_PREVIEW_ERROR = '이미지 미리보기를 불러오지 못했습니다.';
+
+const imagePreviewKey = (commentId: number | string, attachmentId: string) =>
+  `${commentId}:${attachmentId}`;
+
+const isImageAttachment = (attachment: { mimeType?: string }) =>
+  Boolean(attachment.mimeType?.startsWith('image/'));
+
+/** 답글을 포함한 댓글 트리에서 이미지 첨부를 모은다. */
+const collectImageTargets = (
+  comments: OwnerCommentItem[],
+): Array<{ key: string; commentId: number; attachmentId: string }> =>
+  comments.flatMap((comment) => [
+    ...(comment.attachments ?? []).filter(isImageAttachment).map((attachment) => ({
+      key: imagePreviewKey(comment.id, attachment.id),
+      commentId: comment.id,
+      attachmentId: attachment.id,
+    })),
+    ...collectImageTargets(comment.replies ?? []),
+  ]);
+
+const withImagePreviews = (
+  comments: OwnerCommentItem[],
+  previews: Map<string, ImagePreview>,
+): OwnerCommentItem[] =>
+  comments.map((comment) => ({
+    ...comment,
+    attachments: comment.attachments?.map((attachment) => {
+      const preview = isImageAttachment(attachment)
+        ? previews.get(imagePreviewKey(comment.id, attachment.id))
+        : undefined;
+      return preview ? { ...attachment, ...preview } : attachment;
+    }),
+    replies: comment.replies ? withImagePreviews(comment.replies, previews) : comment.replies,
+  }));
+
+const countComments =(comments: OwnerCommentItem[]): number =>
   comments.reduce(
     (sum, comment) =>
       sum + (comment.isDeleted ? 0 : 1) + countComments(comment.replies ?? []),
@@ -62,6 +102,15 @@ export function OwnerCommentsSection({
     cursor?: number | string | null;
     loading: boolean;
   }>({ hasPrevious: false, loading: false });
+
+  const imagePreviews = useRef(new Map<string, ImagePreview>());
+  const requestedImages = useRef(new Set<string>());
+  const mountedRef = useRef(true);
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const [viewerImage, setViewerImage] = useState<{
+    src: string;
+    alt: string;
+  } | null>(null);
 
   const onSettledRef = useRef(onSettled);
   onSettledRef.current = onSettled;
@@ -176,7 +225,61 @@ export function OwnerCommentsSection({
   });
 
   const item = items[0];
-  const comments = item?.comments ?? [];
+  const loadedComments = item?.comments;
+  const comments = useMemo(
+    () => withImagePreviews(loadedComments ?? [], imagePreviews.current),
+    // previewVersion은 blob 받기 결과(ref)가 바뀌었음을 알린다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [loadedComments, previewVersion],
+  );
+
+  // 이미지 첨부는 인증이 필요한 내려받기 API로 blob을 받아 미리보기 주소를 만든다(공지 댓글과 같은 방식).
+  useEffect(() => {
+    const targets = collectImageTargets(loadedComments ?? []);
+    const keys = new Set(targets.map((target) => target.key));
+    let released = false;
+    imagePreviews.current.forEach((preview, key) => {
+      if (keys.has(key)) return;
+      if (preview.previewUrl) URL.revokeObjectURL(preview.previewUrl);
+      imagePreviews.current.delete(key);
+      released = true;
+    });
+    requestedImages.current.forEach((key) => {
+      if (!keys.has(key)) requestedImages.current.delete(key);
+    });
+    if (released) setPreviewVersion((current) => current + 1);
+
+    targets.forEach(({ key, commentId, attachmentId }) => {
+      if (requestedImages.current.has(key)) return;
+      requestedImages.current.add(key);
+      fetchCommonFileBlob(`${ownerType}_COMMENT`, commentId, attachmentId)
+        .then((blob) => {
+          if (!mountedRef.current || !requestedImages.current.has(key)) return;
+          imagePreviews.current.set(key, { previewUrl: URL.createObjectURL(blob) });
+        })
+        .catch(() => {
+          if (!mountedRef.current || !requestedImages.current.has(key)) return;
+          imagePreviews.current.set(key, { previewError: IMAGE_PREVIEW_ERROR });
+        })
+        .then(() => {
+          if (mountedRef.current) setPreviewVersion((current) => current + 1);
+        });
+    });
+  }, [loadedComments, ownerType]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const previews = imagePreviews.current;
+    const requested = requestedImages.current;
+    return () => {
+      mountedRef.current = false;
+      previews.forEach((preview) => {
+        if (preview.previewUrl) URL.revokeObjectURL(preview.previewUrl);
+      });
+      previews.clear();
+      requested.clear();
+    };
+  }, []);
   const commentCount = item?.commentCount ?? 0;
 
   // resultCnt는 삭제되지 않은 루트 댓글 총수다. 로드된 루트(삭제 표시 제외)만 빼서 남은 수를 구한다.
@@ -298,10 +401,18 @@ export function OwnerCommentsSection({
               mentionOptions={mentionOptions}
               enableMentions
               renderContentPreview={renderContentPreview}
+              onOpenAttachmentImage={setViewerImage}
             />
           </FeedCommentsSection>
         </>
       )}
+      <ImageViewerDialog
+        open={viewerImage != null}
+        src={viewerImage?.src ?? ''}
+        alt={viewerImage?.alt || '원본 이미지'}
+        onClose={() => setViewerImage(null)}
+      />
+
     </Box>
   );
 }

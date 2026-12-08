@@ -196,6 +196,8 @@ describe('sales order create API', () => {
       deliveryDt: '',
       deliveryPlace: '  1층 ',
       deliveryMethod: '택배',
+      receiptMethod: ' EMAIL ',
+      orderType: 'NORMAL',
       remark: ' 확인 ',
       details: [detailRow()],
     });
@@ -209,6 +211,10 @@ describe('sales order create API', () => {
       deliveryDt: null,
       deliveryPlace: '1층',
       deliveryMethod: '택배',
+      receiptMethod: 'EMAIL',
+      orderType: 'NORMAL',
+      taxType: 'TAXABLE',
+      vatIncludedAt: 'N',
       remark: '확인',
       details: [{
         materialId: 20,
@@ -296,6 +302,10 @@ describe('sales order create API', () => {
       deliveryDt: '',
       deliveryPlace: '',
       deliveryMethod: '택배',
+      receiptMethod: '',
+      orderType: '',
+      taxType: 'TAXABLE',
+      vatIncludedAt: 'N',
       remark: '',
     });
     expect(form.rows).toEqual([
@@ -400,3 +410,65 @@ function detailRow(
     ...overrides,
   };
 }
+
+describe('sales order tax type and VAT-included contract', () => {
+  const policy = {
+    number: { places: 0, trailingZeros: 'FIXED' as const, rounding: 'HALF_UP' as const },
+    decimal: { places: 2, trailingZeros: 'FIXED' as const, rounding: 'HALF_UP' as const },
+    currency: { places: 2, trailingZeros: 'FIXED' as const, rounding: 'HALF_UP' as const },
+  };
+  const base = {
+    orderDt: '2026-10-27', deliveryDt: '2026-11-27', customerId: 10, salesDestinationId: 90, billingCustomerId: 11,
+    quotNo: null, deliveryPlace: null, deliveryMethod: null, remark: null,
+  };
+
+  it('includes taxType and vatIncludedAt in the payload with TAXABLE / N defaults', () => {
+    const input = { ...base, details: [detailRow()] };
+    expect(buildSalesOrderCreatePayload(input as never)).toMatchObject({ taxType: 'TAXABLE', vatIncludedAt: 'N' });
+    expect(buildSalesOrderCreatePayload({ ...input, taxType: 'ZERO_RATED', vatIncludedAt: 'N' } as never))
+      .toMatchObject({ taxType: 'ZERO_RATED', vatIncludedAt: 'N' });
+    expect(buildSalesOrderCreatePayload({ ...input, taxType: 'TAXABLE', vatIncludedAt: 'Y' } as never))
+      .toMatchObject({ taxType: 'TAXABLE', vatIncludedAt: 'Y' });
+  });
+
+  it('maps the loaded order tax settings into the form and defaults old orders to TAXABLE / N', () => {
+    const order = { salesOrderId: 1, orderNo: 'SO-1', orderDt: '2026-10-27', customerId: 10, status: '수주등록',
+      details: [] } as unknown as SalesOrderItem;
+    expect(toSalesOrderForm(order).header).toMatchObject({ taxType: 'TAXABLE', vatIncludedAt: 'N' });
+    expect(toSalesOrderForm({ ...order, taxType: 'EXEMPT', vatIncludedAt: 'N' }).header)
+      .toMatchObject({ taxType: 'EXEMPT', vatIncludedAt: 'N' });
+    expect(toSalesOrderForm({ ...order, taxType: 'TAXABLE', vatIncludedAt: 'Y' }).header)
+      .toMatchObject({ taxType: 'TAXABLE', vatIncludedAt: 'Y' });
+  });
+
+  it('accepts amounts calculated for VAT-included taxable rows and rejects the VAT-excluded numbers', () => {
+    const included = detailRow({ orderQty: 100, unitPrice: 10, supplyAmount: 909.09, vatAmount: 90.91, totalAmount: 1000 });
+    expect(validateSalesOrderInput({ ...base, taxType: 'TAXABLE', vatIncludedAt: 'Y', details: [included] }, policy)
+      .detailMessages).toEqual([]);
+    expect(validateSalesOrderInput({ ...base, taxType: 'TAXABLE', vatIncludedAt: 'N', details: [included] }, policy)
+      .detailMessages.join()).toContain('재계산');
+  });
+
+  it('accepts zero-rated and exempt rows with zero VAT', () => {
+    const row = detailRow({ orderQty: 100, unitPrice: 10, supplyAmount: 1000, vatAmount: 0, totalAmount: 1000 });
+    for (const taxType of ['ZERO_RATED', 'EXEMPT'] as const) {
+      expect(validateSalesOrderInput({ ...base, taxType, vatIncludedAt: 'N', details: [row] }, policy)
+        .detailMessages).toEqual([]);
+    }
+  });
+
+  it('rejects zero-rated and exempt orders with VAT included', () => {
+    const row = detailRow({ orderQty: 100, unitPrice: 10, supplyAmount: 1000, vatAmount: 0, totalAmount: 1000 });
+    for (const taxType of ['ZERO_RATED', 'EXEMPT'] as const) {
+      expect(validateSalesOrderInput({ ...base, taxType, vatIncludedAt: 'Y', details: [row] }, policy).vatIncludedAt)
+        .toBe('영세·면세는 부가세 포함을 선택할 수 없습니다.');
+    }
+  });
+
+  it('keeps default validation identical when the tax fields are omitted', () => {
+    const row = detailRow({ orderQty: 100, unitPrice: 10, supplyAmount: 1000, vatAmount: 100, totalAmount: 1100 });
+    const errors = validateSalesOrderInput({ ...base, details: [row] }, policy);
+    expect(errors.detailMessages).toEqual([]);
+    expect(errors.vatIncludedAt).toBeUndefined();
+  });
+});

@@ -74,7 +74,31 @@ describe('sales order common codes', () => {
       orderStatusOptions: [],
       progressStatusOptions: [],
       deliveryMethodOptions: [],
+      taxTypeOptions: [
+        { value: 'TAXABLE', label: '과세' },
+        { value: 'ZERO_RATED', label: '영세' },
+        { value: 'EXEMPT', label: '면세' },
+      ],
+      receiptMethodOptions: [],
+      orderTypeOptions: [],
     });
     expect(fetchItemsMock).not.toHaveBeenCalled();
+  });
+
+  it('loads SALES_TAX_TYPE items and falls back to the three fixed options when the group is empty', async () => {
+    fetchGroupsMock.mockResolvedValue([
+      { id: '40', groupCode: 'SALES_TAX_TYPE', groupNm: '부가세구분', moduleCd: null, parentGroupId: null, groupDc: '', sortOrder: 1, useAt: 'Y' },
+    ]);
+    fetchItemsMock.mockResolvedValue([
+      { id: '2', groupId: '40', itemCode: 'ZERO_RATED', itemNm: '영세율', parentItemId: null, parentItemNm: '', sortOrder: 20, useAt: 'Y', itemDc: '' },
+      { id: '1', groupId: '40', itemCode: 'TAXABLE', itemNm: '과세', parentItemId: null, parentItemNm: '', sortOrder: 10, useAt: 'Y', itemDc: '' },
+    ]);
+    expect((await fetchSalesOrderCommonCodes()).taxTypeOptions).toEqual([
+      { value: 'TAXABLE', label: '과세' },
+      { value: 'ZERO_RATED', label: '영세율' },
+    ]);
+    fetchItemsMock.mockResolvedValue([]);
+    expect((await fetchSalesOrderCommonCodes()).taxTypeOptions.map((option) => option.value))
+      .toEqual(['TAXABLE', 'ZERO_RATED', 'EXEMPT']);
   });
 });

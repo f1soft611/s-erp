@@ -26,7 +26,7 @@ export type QuotationStatusRow = {
   materialSpec: string | null;
   unit: string | null;
   quotationQty: number | string;
-  unitPrice: number | string;
+  unitPrice: number | string | null;
   lineAmt: number | string;
   detailRemark: string | null;
 };

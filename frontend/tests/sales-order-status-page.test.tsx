@@ -16,6 +16,7 @@ import type { SalesOrderStatusFilters, SalesOrderStatusRow } from '../src/pages/
 import type { SalesOrderItem } from '../src/pages/sales/order/create/types/salesOrder.types';
 import type { MenuPermission, ModuleItem } from '../src/pages/dashboard/types/dashboard';
 import { ApiResponseError } from '../src/shared/services/apiErrors';
+import { downloadCommonFile, fetchCommonFiles } from '../src/shared/services/commonContentApi';
 import { createShortLink } from '../src/shared/services/shortLink.service';
 
 vi.mock('../src/shared/services/shortLink.service', () => ({ createShortLink: vi.fn() }));
@@ -45,10 +46,16 @@ vi.mock('../src/shared/components/feed/OwnerCommentsSection', async () => {
   },
   };
 });
-vi.mock('../src/pages/sales/order/services/salesOrderCommonCode.service', () => ({
+vi.mock('../src/pages/sales/order/services/salesOrderCommonCode.service', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/pages/sales/order/services/salesOrderCommonCode.service')>()),
   fetchSalesOrderCommonCodes: vi.fn(),
   getSalesOrderCodeLabel: (options: Array<{ value: string; label: string }>, value?: string | null) =>
     options.find((option) => option.value === value)?.label ?? value ?? '',
+}));
+
+vi.mock('../src/shared/services/commonContentApi', () => ({
+  fetchCommonFiles: vi.fn(async () => []),
+  downloadCommonFile: vi.fn(async () => undefined),
 }));
 
 const apiGetMock = vi.mocked(apiGet);
@@ -104,6 +111,8 @@ function createOrderItem(overrides: Partial<SalesOrderItem> = {}): SalesOrderIte
     billingCustomerId: 10,
     billingCustomerCode: 'C-10',
     billingCustomerName: '거래처 10',
+    receiptMethod: 'EMAIL',
+    orderType: 'NORMAL',
     quotNo: 'Q-1',
     deliveryDt: '2026-11-01',
     deliveryPlace: '본사 창고',
@@ -216,6 +225,47 @@ async function openOrderDetailPanel() {
 }
 
 describe('sales order status page', () => {
+  const attachmentPanelProps = { loading: false, error: '', canEdit: false, orderStatusOptions: [], progressStatusOptions: [],
+    deliveryMethodOptions: [], onClose: () => undefined, onView: () => undefined, onEdit: () => undefined };
+
+  it('detailPanel_showsReadOnlyAttachmentsAndDownloads', async () => {
+    vi.mocked(fetchCommonFiles).mockClear();
+    vi.mocked(fetchCommonFiles).mockResolvedValue([{ fileId: 11, fileName: 'receipt.pdf', fileSize: 20 }]);
+    render(<SalesOrderStatusDetailPanel order={createOrderItem()} {...attachmentPanelProps} />);
+    expect(await screen.findByText('receipt.pdf')).toBeInTheDocument();
+    expect(fetchCommonFiles).toHaveBeenCalledWith('SALES_ORDER', 300);
+    expect(screen.queryByRole('button', { name: '첨부 파일 삭제' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '파일 추가' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '첨부 파일 다운로드' }));
+    expect(downloadCommonFile).toHaveBeenCalledWith('SALES_ORDER', 300, '11', 'receipt.pdf');
+  });
+
+  it('detailPanel_showsEmptyAttachmentMessage', async () => {
+    vi.mocked(fetchCommonFiles).mockResolvedValue([]);
+    render(<SalesOrderStatusDetailPanel order={createOrderItem()} {...attachmentPanelProps} />);
+    expect(await screen.findByText('첨부파일이 없습니다')).toBeInTheDocument();
+  });
+
+  it('detailPanel_refetchesAttachments_whenOrderDetailIsRefreshed', async () => {
+    const fetchFiles = vi.mocked(fetchCommonFiles);
+    fetchFiles.mockClear();
+    fetchFiles.mockResolvedValue([{ fileId: 11, fileName: 'receipt.pdf', fileSize: 20 }]);
+    const base = createOrderItem();
+    const { rerender } = render(<SalesOrderStatusDetailPanel order={base} {...attachmentPanelProps} />);
+    expect(await screen.findByText('receipt.pdf')).toBeInTheDocument();
+    // 패널은 로딩 중 숨겨 둔 자식을 본문으로 옮겨 다시 마운트하므로 초기 조회 횟수는 고정하지 않고 이후 증가분만 확인한다.
+    const callsBeforeRefresh = fetchFiles.mock.calls.length;
+
+    // 수정 저장 후 refreshDetail이 새 상세 객체를 내려보내면 첨부도 다시 조회한다.
+    fetchFiles.mockResolvedValue([
+      { fileId: 11, fileName: 'receipt.pdf', fileSize: 20 },
+      { fileId: 12, fileName: 'added.pdf', fileSize: 30 },
+    ]);
+    rerender(<SalesOrderStatusDetailPanel order={{ ...base }} {...attachmentPanelProps} />);
+    expect(await screen.findByText('added.pdf')).toBeInTheDocument();
+    expect(fetchFiles).toHaveBeenCalledTimes(callsBeforeRefresh + 1);
+  });
+
   it('detailPanel_commentsReloadKey_staysOnFirstLoad_incrementsWhenOrderRefetched', () => {
     const props = { loading: false, error: '', canEdit: false, orderStatusOptions: [], progressStatusOptions: [],
       deliveryMethodOptions: [], onClose: () => undefined, onView: () => undefined, onEdit: () => undefined };

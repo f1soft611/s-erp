@@ -15,10 +15,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import egovframework.let.sales.common.service.SalesAmountCalculator;
 import egovframework.let.sales.order.create.domain.model.SalesOrderCreateRequestVO;
 import egovframework.let.sales.order.create.domain.model.SalesOrderDetailCreateRequestVO;
 import egovframework.let.sales.order.create.domain.model.SalesOrderDetailVO;
 import egovframework.let.sales.order.create.domain.model.SalesOrderVO;
+import egovframework.let.sales.order.create.domain.model.SalesUnitPriceVO;
+import egovframework.let.co.master.itempartnerprice.domain.model.ItemPriceLookupVO;
+import egovframework.let.co.master.itempartnerprice.service.ItemPriceLookupService;
 import egovframework.let.sales.order.create.domain.repository.SalesOrderDAO;
 import egovframework.let.sales.order.create.service.SalesOrderService;
 import egovframework.let.common.idsequence.service.IdSequenceService;
@@ -43,7 +47,6 @@ import egovframework.com.cmm.DecimalColumnContract;
 public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements SalesOrderService {
     private static final String ORDER_NO_GENERATOR_KEY = "SALES_ORDER_NO";
     private static final String EDITABLE_STATUS = "수주등록";
-    private static final BigDecimal VAT_RATE = new BigDecimal("0.10");
     private static final BigDecimal ZERO = new BigDecimal("0.00");
     private static final int ORDER_NO_MAX_LENGTH = 30;
 
@@ -53,16 +56,19 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
     private final SystemPolicyService systemPolicyService;
     private final SystemChangeHistoryService changeHistory;
     private final SalesLineStatusService lineStatus;
+    private final ItemPriceLookupService priceLookupService;
 
     public SalesOrderServiceImpl(SalesOrderDAO salesOrderDAO, IdSequenceService idSequenceService,
             SalesDeliveryPlanService salesDeliveryPlanService, SystemPolicyService systemPolicyService,
-            SystemChangeHistoryService changeHistory, SalesLineStatusService lineStatus) {
+            SystemChangeHistoryService changeHistory, SalesLineStatusService lineStatus,
+            ItemPriceLookupService priceLookupService) {
         this.salesOrderDAO = salesOrderDAO;
         this.idSequenceService = idSequenceService;
         this.salesDeliveryPlanService = salesDeliveryPlanService;
         this.systemPolicyService = systemPolicyService;
         this.changeHistory = changeHistory;
         this.lineStatus = lineStatus;
+        this.priceLookupService = priceLookupService;
     }
 
     /**
@@ -82,13 +88,15 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
         validatePayload(payload);
         validateCustomer(tenantId, payload.getCustomerId());
         validateDestinationAndBilling(tenantId, payload);
+        TaxSettings tax = resolveTaxSettings(tenantId, payload);
+        validateHeaderCodes(tenantId, payload);
         String deliveryPlanMode = salesDeliveryPlanService.lockModeForPlanCreation(tenantId);
 
         DecimalPolicy decimalPolicy = DecimalPolicy.forModule("SALES", systemPolicyService.getGridDecimals(tenantId),
                 DecimalColumnContract.forDocument("sales.order"));
         decimalPolicy.verifySnapshot(payload.getDecimalPolicy());
         decimalPolicy.verifyColumnContract(payload.getDecimalColumns());
-        List<PreparedDetail> preparedDetails = prepareDetails(tenantId, payload, decimalPolicy);
+        List<PreparedDetail> preparedDetails = prepareDetails(tenantId, payload, decimalPolicy, tax);
         BigDecimal headerTotal = sumTotals(preparedDetails, decimalPolicy);
 
         String orderNo = generateOrderNo(tenantId, payload.getOrderDt());
@@ -103,6 +111,10 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
         headerParams.put("deliveryDt", payload.getDeliveryDt());
         headerParams.put("deliveryPlace", normalize(payload.getDeliveryPlace()));
         headerParams.put("deliveryMethod", normalize(payload.getDeliveryMethod()));
+        headerParams.put("receiptMethod", normalize(payload.getReceiptMethod()));
+        headerParams.put("orderType", normalize(payload.getOrderType()));
+        headerParams.put("taxType", tax.taxType);
+        headerParams.put("vatIncludedAt", tax.vatIncludedAt());
         headerParams.put("status", "수주등록");
         headerParams.put("totalAmt", headerTotal);
         headerParams.put("remark", normalize(payload.getRemark()));
@@ -150,6 +162,10 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
         saved.setDeliveryDt(payload.getDeliveryDt());
         saved.setDeliveryPlace(normalize(payload.getDeliveryPlace()));
         saved.setDeliveryMethod(normalize(payload.getDeliveryMethod()));
+        saved.setReceiptMethod(normalize(payload.getReceiptMethod()));
+        saved.setOrderType(normalize(payload.getOrderType()));
+        saved.setTaxType(tax.taxType);
+        saved.setVatIncludedAt(tax.vatIncludedAt());
         saved.setStatus("수주등록");
         saved.setTotalAmt(headerTotal);
         saved.setRemark(normalize(payload.getRemark()));
@@ -197,12 +213,13 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
         requireEditable(tenantId, salesOrderId);
         validateCustomer(tenantId, payload.getCustomerId());
         validateDestinationAndBilling(tenantId, payload);
+        TaxSettings tax = resolveTaxSettings(tenantId, payload);
 
         DecimalPolicy decimalPolicy = DecimalPolicy.forModule("SALES", systemPolicyService.getGridDecimals(tenantId),
                 DecimalColumnContract.forDocument("sales.order"));
         decimalPolicy.verifySnapshot(payload.getDecimalPolicy());
         decimalPolicy.verifyColumnContract(payload.getDecimalColumns());
-        List<PreparedDetail> preparedDetails = prepareDetails(tenantId, payload, decimalPolicy);
+        List<PreparedDetail> preparedDetails = prepareDetails(tenantId, payload, decimalPolicy, tax);
         List<SalesOrderDetailVO> existingDetails =
                 salesOrderDAO.selectOrderDetails(orderParams(tenantId, salesOrderId));
         // 변경 이력의 변경 전 스냅샷: 쓰기 전에, 재조회 결과(getOrder)와 같은 모양(헤더+상세)으로 읽어 둔다.
@@ -212,6 +229,7 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
         }
         String planMode = salesDeliveryPlanService.getMode(tenantId);
         boolean allowExcess = "WARN".equals(salesDeliveryPlanService.getOverDeliveryPolicy(tenantId));
+        requireTaxSettingUnchanged(tenantId, salesOrderId, tax, beforeSnapshot, existingDetails, planMode);
         Map<Integer, SalesOrderDetailVO> existingByLine = new HashMap<Integer, SalesOrderDetailVO>();
         for (SalesOrderDetailVO detail : existingDetails) {
             existingByLine.put(detail.getLineNo(), detail);
@@ -278,6 +296,10 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
         headerParams.put("deliveryDt", payload.getDeliveryDt());
         headerParams.put("deliveryPlace", normalize(payload.getDeliveryPlace()));
         headerParams.put("deliveryMethod", normalize(payload.getDeliveryMethod()));
+        headerParams.put("receiptMethod", normalize(payload.getReceiptMethod()));
+        headerParams.put("orderType", normalize(payload.getOrderType()));
+        headerParams.put("taxType", tax.taxType);
+        headerParams.put("vatIncludedAt", tax.vatIncludedAt());
         headerParams.put("totalAmt", headerTotal);
         headerParams.put("remark", normalize(payload.getRemark()));
         headerParams.put("updatedBy", userId);
@@ -402,6 +424,14 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
         if (payload.getBillingCustomerId() == null || payload.getBillingCustomerId() < 1L) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "매출처를 선택해 주세요.");
         }
+        if (!StringUtils.hasText(payload.getReceiptMethod())) {
+            throw badRequest("접수방법을 선택해 주세요.");
+        }
+        if (!StringUtils.hasText(payload.getOrderType())) {
+            throw badRequest("수주구분을 선택해 주세요.");
+        }
+        validateText(payload.getReceiptMethod(), 30, "접수방법");
+        validateText(payload.getOrderType(), 30, "수주구분");
         validateText(payload.getQuotNo(), 30, "견적번호");
         validateText(payload.getDeliveryPlace(), 200, "출하장소");
         validateText(payload.getDeliveryMethod(), 50, "배송방법");
@@ -412,6 +442,63 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
         if (!salesOrderDAO.existsCustomer(referenceParams(tenantId, customerId))) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "거래처를 찾을 수 없습니다.");
         }
+    }
+
+    private void validateHeaderCodes(Long tenantId, SalesOrderCreateRequestVO payload) throws Exception {
+        if (!existsCommonCode(tenantId, "SALES_RECEIPT_METHOD", payload.getReceiptMethod())) {
+            throw badRequest("접수방법이 올바르지 않습니다.");
+        }
+        if (!existsCommonCode(tenantId, "SALES_ORDER_TYPE", payload.getOrderType())) {
+            throw badRequest("수주구분이 올바르지 않습니다.");
+        }
+    }
+
+    /** 요청의 부가세구분·포함 여부를 기본값(과세·미포함) 적용 후 검증한다. */
+    private TaxSettings resolveTaxSettings(Long tenantId, SalesOrderCreateRequestVO payload) throws Exception {
+        String taxType = normalize(payload.getTaxType());
+        taxType = taxType == null ? SalesAmountCalculator.TAXABLE : taxType;
+        if (!existsCommonCode(tenantId, "SALES_TAX_TYPE", taxType)) {
+            throw badRequest("사용할 수 없는 부가세구분입니다.");
+        }
+        String vatIncludedAt = normalize(payload.getVatIncludedAt());
+        vatIncludedAt = vatIncludedAt == null ? "N" : vatIncludedAt;
+        if (!"Y".equals(vatIncludedAt) && !"N".equals(vatIncludedAt)) {
+            throw badRequest("부가세 포함 여부는 Y 또는 N이어야 합니다.");
+        }
+        boolean vatIncluded = "Y".equals(vatIncludedAt);
+        if (vatIncluded && !SalesAmountCalculator.TAXABLE.equals(taxType)) {
+            throw badRequest("영세·면세는 부가세 포함을 선택할 수 없습니다.");
+        }
+        return new TaxSettings(taxType, vatIncluded);
+    }
+
+    /** 출하·납품 이력이 있는 수주는 부가세구분·포함 여부를 바꿀 수 없다. */
+    private void requireTaxSettingUnchanged(Long tenantId, Long salesOrderId, TaxSettings tax,
+            SalesOrderVO stored, List<SalesOrderDetailVO> existingDetails, String planMode) throws Exception {
+        if (stored == null) {
+            return;
+        }
+        String storedTaxType = stored.getTaxType() == null ? SalesAmountCalculator.TAXABLE : stored.getTaxType();
+        String storedIncluded = stored.getVatIncludedAt() == null ? "N" : stored.getVatIncludedAt();
+        if (storedTaxType.equals(tax.taxType) && storedIncluded.equals(tax.vatIncludedAt())) {
+            return;
+        }
+        for (SalesOrderDetailVO detail : existingDetails) {
+            Map<String, Object> params = orderDetailParams(tenantId, salesOrderId, detail.getSalesOrderDetailId());
+            boolean shipped = detail.getShippedQty() != null && detail.getShippedQty().signum() > 0;
+            if (shipped || salesOrderDAO.countOrderDeliveryReferences(params) > 0
+                    || "MANUAL".equals(planMode) && salesOrderDAO.countOrderDetailReferences(params) > 0) {
+                throw badRequest("출하·납품 이력이 있는 수주는 부가세 설정을 변경할 수 없습니다.");
+            }
+        }
+    }
+
+    private boolean existsCommonCode(Long tenantId, String groupCode, String code) throws Exception {
+        Map<String, Object> params = new HashMap<String, Object>();
+        params.put("tenantId", tenantId);
+        params.put("groupCode", groupCode);
+        params.put("code", normalize(code));
+        return salesOrderDAO.existsCommonCode(params);
     }
 
     private void validateDestinationAndBilling(Long tenantId, SalesOrderCreateRequestVO payload) throws Exception {
@@ -427,11 +514,12 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
         }
     }
 
-    private List<PreparedDetail> prepareDetails(Long tenantId, SalesOrderCreateRequestVO payload, DecimalPolicy decimalPolicy)
+    private List<PreparedDetail> prepareDetails(Long tenantId, SalesOrderCreateRequestVO payload, DecimalPolicy decimalPolicy,
+            TaxSettings tax)
             throws Exception {
         List<PreparedDetail> preparedDetails = new ArrayList<>();
         for (SalesOrderDetailCreateRequestVO detail : payload.getDetails()) {
-            preparedDetails.add(prepareDetail(tenantId, detail, decimalPolicy));
+            preparedDetails.add(prepareDetail(tenantId, detail, decimalPolicy, tax));
         }
         return preparedDetails;
     }
@@ -476,6 +564,32 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "수주를 찾을 수 없습니다.");
     }
 
+    /**
+     * 단가관리에서 품목·거래처·기준일에 유효한 매출 단가 1건을 조회한다.
+     */
+    @Override
+    public SalesUnitPriceVO findDefaultUnitPrice(Long tenantId, Long materialId, Long customerId, LocalDate baseDt)
+            throws Exception {
+        if (tenantId == null || tenantId < 1L) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "인증 정보가 없습니다.");
+        }
+        if (materialId == null || materialId < 1L || customerId == null || customerId < 1L) {
+            throw badRequest("품목과 거래처를 입력해 주세요.");
+        }
+        LocalDate effectiveDt = baseDt == null ? LocalDate.now() : baseDt;
+        ItemPriceLookupVO found = priceLookupService.findPrice(tenantId, "매출", materialId, customerId, effectiveDt);
+        if (found == null) {
+            return null;
+        }
+        SalesUnitPriceVO price = new SalesUnitPriceVO();
+        price.setUnitPrice(found.getUnitPrice());
+        price.setCurrency(found.getCurrency());
+        price.setForeignUnitPrice(found.getForeignUnitPrice());
+        price.setTaxType(found.getTaxType());
+        price.setVatIncludedAt(found.getVatIncludedAt());
+        return price;
+    }
+
     private void validatePrincipal(Long tenantId, String userId) {
         if (tenantId == null || tenantId < 1L || !StringUtils.hasText(userId)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "인증 정보가 없습니다.");
@@ -490,7 +604,8 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
         }
     }
 
-    private PreparedDetail prepareDetail(Long tenantId, SalesOrderDetailCreateRequestVO detail, DecimalPolicy decimalPolicy)
+    private PreparedDetail prepareDetail(Long tenantId, SalesOrderDetailCreateRequestVO detail, DecimalPolicy decimalPolicy,
+            TaxSettings tax)
             throws Exception {
         if (detail == null || detail.getMaterialId() == null || detail.getMaterialId() < 1L) {
             throw badRequest("상세 품목을 선택해 주세요.");
@@ -510,12 +625,16 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
 
         BigDecimal quantity = decimalPolicy.input("orderQty", detail.getOrderQty(), "주문수량");
         BigDecimal unitPrice = decimalPolicy.input("unitPrice", detail.getUnitPrice(), "단가");
-        BigDecimal supplyAmt = decimalPolicy.amount("supplyAmount", quantity.multiply(unitPrice), "공급가액");
-
-        BigDecimal vatAmt = detail.getVatAmt() == null
-                ? decimalPolicy.amount("vatAmount", supplyAmt.multiply(VAT_RATE), "부가세")
-                : decimalPolicy.input("vatAmount", detail.getVatAmt(), "부가세");
-        BigDecimal totalAmt = decimalPolicy.amount("totalAmount", supplyAmt.add(vatAmt), "라인 합계");
+        SalesAmountCalculator.Amounts amounts;
+        try {
+            amounts = SalesAmountCalculator.calculate(decimalPolicy, quantity, unitPrice, tax.taxType,
+                    tax.vatIncluded, detail.getVatAmt());
+        } catch (IllegalArgumentException exception) {
+            throw badRequest(exception.getMessage());
+        }
+        BigDecimal supplyAmt = amounts.getSupplyAmt();
+        BigDecimal vatAmt = amounts.getVatAmt();
+        BigDecimal totalAmt = amounts.getTotalAmt();
 
         return new PreparedDetail(
                 detail.getMaterialId(),
@@ -603,6 +722,20 @@ public class SalesOrderServiceImpl extends EgovAbstractServiceImpl implements Sa
 
     private ResponseStatusException badRequest(String message) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    }
+
+    private static final class TaxSettings {
+        private final String taxType;
+        private final boolean vatIncluded;
+
+        private TaxSettings(String taxType, boolean vatIncluded) {
+            this.taxType = taxType;
+            this.vatIncluded = vatIncluded;
+        }
+
+        private String vatIncludedAt() {
+            return vatIncluded ? "Y" : "N";
+        }
     }
 
     private static final class PreparedDetail {

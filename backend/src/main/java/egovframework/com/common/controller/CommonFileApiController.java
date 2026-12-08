@@ -28,6 +28,7 @@ import egovframework.com.common.service.CommentOwnerAccessService;
 import egovframework.com.common.service.CommentOwnerRef;
 import egovframework.com.common.service.CommentOwner;
 import egovframework.com.common.service.CommonFileService;
+import egovframework.com.common.service.DocumentFileAccessService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -46,17 +47,25 @@ public class CommonFileApiController {
     private static final String COMMENT_SUFFIX = "_COMMENT";
 
     private final CommentOwnerAccessService commentOwnerAccessService;
+    private final DocumentFileAccessService documentFileAccessService;
 
     public CommonFileApiController(ResultVoHelper resultVoHelper, CommonFileService commonFileService) {
-        this(resultVoHelper, commonFileService, null);
+        this(resultVoHelper, commonFileService, null, null);
+    }
+
+    public CommonFileApiController(ResultVoHelper resultVoHelper, CommonFileService commonFileService,
+            CommentOwnerAccessService commentOwnerAccessService) {
+        this(resultVoHelper, commonFileService, commentOwnerAccessService, null);
     }
 
     @Autowired
     public CommonFileApiController(ResultVoHelper resultVoHelper, CommonFileService commonFileService,
-            CommentOwnerAccessService commentOwnerAccessService) {
+            CommentOwnerAccessService commentOwnerAccessService,
+            DocumentFileAccessService documentFileAccessService) {
         this.resultVoHelper = resultVoHelper;
         this.commonFileService = commonFileService;
         this.commentOwnerAccessService = commentOwnerAccessService;
+        this.documentFileAccessService = documentFileAccessService;
     }
 
     @Operation(summary = "공통 파일 목록 조회", security = @SecurityRequirement(name = "Authorization"))
@@ -68,6 +77,7 @@ public class CommonFileApiController {
         requireAuthenticated(user);
         requireNonApprovalOwnerType(ownerType);
         requireSalesCommentAccess(user, ownerType, ownerId, false);
+        requireDocumentFileAccess(user, ownerType, ownerId, false);
         HashMap<String, Object> resultMap = new HashMap<>();
         resultMap.put("resultList", commonFileService.listFiles(user.getTenantId(), ownerType, ownerId));
         return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
@@ -84,6 +94,7 @@ public class CommonFileApiController {
         requireAuthenticated(user);
         requireNonApprovalOwnerType(ownerType);
         requireSalesCommentAccess(user, ownerType, ownerId, false);
+        requireDocumentFileAccess(user, ownerType, ownerId, true);
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "업로드할 파일이 없습니다.");
         }
@@ -109,6 +120,7 @@ public class CommonFileApiController {
         }
         requireNonApprovalOwnerType(ownerType);
         requireSalesCommentAccess(user, fileId, ownerType, ownerId, true);
+        requireDocumentFileAccess(user, fileId, ownerType, ownerId, true);
         if (StringUtils.hasText(ownerType) && ownerId != null) {
             commonFileService.deleteFile(user.getTenantId(), ownerType, ownerId, fileId);
         } else {
@@ -133,6 +145,7 @@ public class CommonFileApiController {
         }
         requireNonApprovalOwnerType(ownerType);
         requireSalesCommentAccess(user, fileId, ownerType, ownerId, false);
+        requireDocumentFileAccess(user, fileId, ownerType, ownerId, false);
         if (StringUtils.hasText(ownerType) && ownerId != null) {
             commonFileService.downloadFile(user.getTenantId(), ownerType, ownerId, fileId, response);
         } else {
@@ -185,6 +198,29 @@ public class CommonFileApiController {
         CommonFileVO stored = commonFileService.findFile(user.getTenantId(), fileId);
         if (stored != null) {
             requireSalesCommentAccess(user, stored.getOwnerType(), stored.getOwnerId(), authorOnly);
+        }
+    }
+
+    /** 수주(SALES_ORDER) 등 업무 문서 첨부는 문서 존재·상태를 확인한다. 다른 소유 유형은 검사하지 않는다. */
+    private void requireDocumentFileAccess(LoginVO user, String ownerType, Long ownerId, boolean write) throws Exception {
+        if (documentFileAccessService == null || !StringUtils.hasText(ownerType)) {
+            return;
+        }
+        documentFileAccessService.requireFileAccess(user.getTenantId(), ownerType, ownerId, write);
+    }
+
+    private void requireDocumentFileAccess(LoginVO user, Long fileId, String ownerType, Long ownerId, boolean write)
+            throws Exception {
+        if (documentFileAccessService == null) {
+            return;
+        }
+        if (StringUtils.hasText(ownerType) && ownerId != null) {
+            requireDocumentFileAccess(user, ownerType, ownerId, write);
+            return;
+        }
+        CommonFileVO stored = commonFileService.findFile(user.getTenantId(), fileId);
+        if (stored != null) {
+            requireDocumentFileAccess(user, stored.getOwnerType(), stored.getOwnerId(), write);
         }
     }
 

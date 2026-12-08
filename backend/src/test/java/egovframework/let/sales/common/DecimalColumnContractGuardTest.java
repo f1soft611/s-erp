@@ -43,7 +43,9 @@ class DecimalColumnContractGuardTest {
             "co.itemPartnerPriceSummary", "co.classification", "co.commonCode", "co.workStandard",
             "groupware.archivePost", "groupware.file", "quality.inspectionStatus", "materials.stockStatus"));
     private static final Pattern SERVER_FIELD = Pattern.compile(
-            "\\.(?:input|amount|places)\\(\"(\\w+)\"|policyAmount\\(\\s*\\w+,\\s*\"(\\w+)\"|validAmount\\([^\"]*\"(\\w+)\",\\s*decimalPolicy");
+            "\\.(?:input|amount|places)\\(\"(\\w+)\"|policyAmount\\(\\s*\\w+,\\s*\"(\\w+)\"|validAmount\\([^\"]*\"(\\w+)\",\\s*decimalPolicy"
+                    // SalesAmountCalculator 기본 컬럼 키(공급가액·세액·합계)는 변수로 전달되어 위 패턴에 잡히지 않는다.
+                    + "|\"(supplyAmount)\",\\s*\"(vatAmount)\",\\s*\"(totalAmount)\"");
 
     private static Map<String, Map<String, Object>> contracts() throws IOException {
         try (InputStream input = DecimalColumnContractGuardTest.class.getResourceAsStream("/decimal-column-contract.json")) {

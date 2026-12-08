@@ -93,8 +93,9 @@ export function SalesOrderStatusPage({
     (row: SalesOrderStatusRow) => openDetail(row.salesOrderId),
     [openDetail],
   );
-  const handleOrderSaved = useCallback(() => {
-    closeEditor();
+  const handleOrderSaved = useCallback((_order: unknown, info?: { failedUploads: number }) => {
+    // 첨부 업로드가 일부 실패하면 수정 창을 열어 둬 실패 파일과 재시도를 유지한다.
+    if (!info || info.failedUploads <= 0) closeEditor();
     refreshDetail();
     refreshListQuietly();
   }, [closeEditor, refreshDetail, refreshListQuietly]);

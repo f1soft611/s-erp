@@ -29,6 +29,21 @@
         )
     </select>
 
+    <select id="existsCommonCode" parameterType="map" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM tb_common_code_item i
+            JOIN tb_common_code_group g
+              ON g.common_code_group_id = i.group_id
+              AND i.tenant_id = g.tenant_id
+            WHERE g.tenant_id = #{tenantId, jdbcType=BIGINT}
+              AND g.group_code = #{groupCode}
+              AND g.use_at = 'Y'
+              AND i.item_code = #{code}
+              AND i.use_at = 'Y'
+        )
+    </select>
+
     <select id="insertOrderHeader" parameterType="map" resultType="long">
         INSERT INTO tb_sales_order_hd (
             tenant_id,
@@ -41,6 +56,10 @@
             delivery_dt,
             delivery_place,
             delivery_method,
+            receipt_method,
+            order_type,
+            tax_type,
+            vat_included_at,
             status,
             total_amt,
             remark,
@@ -56,6 +75,10 @@
             CAST(#{deliveryDt} AS date),
             #{deliveryPlace},
             #{deliveryMethod},
+            #{receiptMethod},
+            #{orderType},
+            #{taxType},
+            #{vatIncludedAt},
             #{status},
             #{totalAmt},
             #{remark},
@@ -113,6 +136,10 @@
                h.delivery_dt AS deliveryDt,
                h.delivery_place AS deliveryPlace,
                h.delivery_method AS deliveryMethod,
+               h.receipt_method AS receiptMethod,
+               h.order_type AS orderType,
+               h.tax_type AS taxType,
+               h.vat_included_at AS vatIncludedAt,
                h.status AS status,
                h.total_amt AS totalAmt,
                h.remark AS remark,
@@ -300,6 +327,10 @@
             delivery_dt = CAST(#{deliveryDt} AS date),
             delivery_place = #{deliveryPlace},
             delivery_method = #{deliveryMethod},
+            receipt_method = #{receiptMethod},
+            order_type = #{orderType},
+            tax_type = #{taxType},
+            vat_included_at = #{vatIncludedAt},
             total_amt = #{totalAmt},
             remark = #{remark},
             updated_by = #{updatedBy},

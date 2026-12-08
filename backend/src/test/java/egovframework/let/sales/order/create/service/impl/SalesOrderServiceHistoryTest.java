@@ -57,7 +57,8 @@ class SalesOrderServiceHistoryTest {
     @BeforeEach
     void setUp() throws Exception {
         service = new SalesOrderServiceImpl(dao, idSequenceService, planService, policyService, history,
-                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class));
+                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class),
+                org.mockito.Mockito.mock(egovframework.let.co.master.itempartnerprice.service.ItemPriceLookupService.class));
         Map<String, Object> rule = new HashMap<String, Object>();
         rule.put("places", 2);
         rule.put("rounding", "HALF_UP");
@@ -67,6 +68,7 @@ class SalesOrderServiceHistoryTest {
         when(dao.existsCustomer(anyMap())).thenReturn(true);
         when(dao.existsDestination(anyMap())).thenReturn(true);
         when(dao.existsMaterial(anyMap())).thenReturn(true);
+        when(dao.existsCommonCode(anyMap())).thenReturn(true);
         when(dao.insertOrderHeader(anyMap())).thenReturn(300L);
         when(dao.insertOrderDetail(anyMap())).thenReturn(400L);
         when(dao.selectOrderForUpdate(anyMap())).thenReturn(stored());
@@ -93,7 +95,8 @@ class SalesOrderServiceHistoryTest {
         SystemChangeHistoryService realHistory = new SystemChangeHistoryServiceImpl(
                 historyDao, mock(PlatformTransactionManager.class));
         service = new SalesOrderServiceImpl(dao, idSequenceService, planService, policyService, realHistory,
-                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class));
+                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class),
+                org.mockito.Mockito.mock(egovframework.let.co.master.itempartnerprice.service.ItemPriceLookupService.class));
         SalesOrderVO reloaded = stored();
         reloaded.setCustomerCode("C-10");
         reloaded.setCustomerName("Customer");
@@ -126,6 +129,52 @@ class SalesOrderServiceHistoryTest {
         assertThat(snapshot.path("createdAt").asText()).isEqualTo("2026-10-27 12:00");
         assertThat(snapshot.path("details").get(0).path("materialCode").asText()).isEqualTo("M-20");
         assertThat(snapshot.path("details").get(0).path("materialName").asText()).isEqualTo("Material");
+    }
+
+    @Test
+    void 변경이력에_접수방법_수주구분이_기록된다() throws Exception {
+        SystemChangeHistoryDAO historyDao = mock(SystemChangeHistoryDAO.class);
+        SystemChangeHistoryService realHistory = new SystemChangeHistoryServiceImpl(
+                historyDao, mock(PlatformTransactionManager.class));
+        service = new SalesOrderServiceImpl(dao, idSequenceService, planService, policyService, realHistory,
+                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class),
+                org.mockito.Mockito.mock(egovframework.let.co.master.itempartnerprice.service.ItemPriceLookupService.class));
+        SalesOrderVO reloaded = stored();
+        reloaded.setReceiptMethod("EMAIL");
+        reloaded.setOrderType("SAMPLE");
+        when(dao.selectOrder(anyMap())).thenReturn(reloaded);
+        when(dao.selectOrderDetails(anyMap())).thenReturn(Collections.singletonList(detail(400L, 1, 20L)));
+
+        service.createOrder(71L, "user01", payload());
+
+        ArgumentCaptor<SystemChangeHistoryVO> captured = ArgumentCaptor.forClass(SystemChangeHistoryVO.class);
+        verify(historyDao).insert(captured.capture());
+        JsonNode snapshot = new ObjectMapper().readTree(captured.getValue().getAfterSnapshot());
+        assertThat(snapshot.path("receiptMethod").asText()).isEqualTo("EMAIL");
+        assertThat(snapshot.path("orderType").asText()).isEqualTo("SAMPLE");
+    }
+
+    @Test
+    void 변경이력에_부가세구분_부가세포함이_기록된다() throws Exception {
+        SystemChangeHistoryDAO historyDao = mock(SystemChangeHistoryDAO.class);
+        SystemChangeHistoryService realHistory = new SystemChangeHistoryServiceImpl(
+                historyDao, mock(PlatformTransactionManager.class));
+        service = new SalesOrderServiceImpl(dao, idSequenceService, planService, policyService, realHistory,
+                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class),
+                org.mockito.Mockito.mock(egovframework.let.co.master.itempartnerprice.service.ItemPriceLookupService.class));
+        SalesOrderVO reloaded = stored();
+        reloaded.setTaxType("TAXABLE");
+        reloaded.setVatIncludedAt("Y");
+        when(dao.selectOrder(anyMap())).thenReturn(reloaded);
+        when(dao.selectOrderDetails(anyMap())).thenReturn(Collections.singletonList(detail(400L, 1, 20L)));
+
+        service.createOrder(71L, "user01", payload());
+
+        ArgumentCaptor<SystemChangeHistoryVO> captured = ArgumentCaptor.forClass(SystemChangeHistoryVO.class);
+        verify(historyDao).insert(captured.capture());
+        JsonNode snapshot = new ObjectMapper().readTree(captured.getValue().getAfterSnapshot());
+        assertThat(snapshot.path("taxType").asText()).isEqualTo("TAXABLE");
+        assertThat(snapshot.path("vatIncludedAt").asText()).isEqualTo("Y");
     }
 
     @Test
@@ -230,6 +279,8 @@ class SalesOrderServiceHistoryTest {
         payload.setCustomerId(10L);
         payload.setSalesDestinationId(90L);
         payload.setBillingCustomerId(11L);
+        payload.setReceiptMethod("EMAIL");
+        payload.setOrderType("SAMPLE");
         SalesOrderDetailCreateRequestVO line = new SalesOrderDetailCreateRequestVO();
         line.setMaterialId(20L);
         line.setOrderQty(new BigDecimal("2"));

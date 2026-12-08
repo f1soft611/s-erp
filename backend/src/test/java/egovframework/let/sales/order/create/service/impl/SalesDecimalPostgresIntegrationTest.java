@@ -56,13 +56,13 @@ class SalesDecimalPostgresIntegrationTest {
             for (String table : new String[] { "tb_customer_info", "tb_material_info", "tb_sales_destination",
                     "tb_sales_order_hd", "tb_sales_order_dt", "tb_sales_quotation_hd", "tb_sales_quotation_dt",
                     "tb_sales_delivery_hd", "tb_sales_delivery_dt", "tb_sales_delivery_plan_dt",
-                    "tb_sales_statement_hd", "tb_sales_statement_dt" }) {
+                    "tb_sales_statement_hd", "tb_sales_statement_dt", "tb_common_code_item", "tb_common_code_group" }) {
                 jdbc.execute("DROP TABLE IF EXISTS " + table + " CASCADE");
             }
             jdbc.execute("CREATE TABLE tb_customer_info (customer_id bigint, tenant_id bigint)");
             jdbc.execute("CREATE TABLE tb_material_info (material_id bigint, tenant_id bigint, material_code text, material_name text)");
             jdbc.execute("CREATE TABLE tb_sales_destination (sales_destination_id bigint, tenant_id bigint, customer_id bigint)");
-            jdbc.execute("CREATE TABLE tb_sales_order_hd (sales_order_id bigserial PRIMARY KEY, total_amt numeric(15,2), tenant_id bigint, order_no text, order_dt date, customer_id bigint, sales_destination_id bigint, billing_customer_id bigint, quot_no text, delivery_dt date, delivery_place text, delivery_method text, status text, remark text, created_by text)");
+            jdbc.execute("CREATE TABLE tb_sales_order_hd (sales_order_id bigserial PRIMARY KEY, total_amt numeric(15,2), tenant_id bigint, order_no text, order_dt date, customer_id bigint, sales_destination_id bigint, billing_customer_id bigint, quot_no text, delivery_dt date, delivery_place text, delivery_method text, status text, remark text, created_by text, receipt_method varchar(30), order_type varchar(30), tax_type varchar(20) NOT NULL DEFAULT 'TAXABLE', vat_included_at char(1) NOT NULL DEFAULT 'N')");
             jdbc.execute("CREATE TABLE tb_sales_order_dt (sales_order_detail_id bigserial PRIMARY KEY, sales_order_id bigint, tenant_id bigint, line_no int, material_id bigint, order_qty numeric(15,2), unit_price numeric(15,2), supply_amt numeric(15,2), vat_amt numeric(15,2), total_amt numeric(15,2), shipped_qty numeric(15,2), delivery_dt date, line_status text)");
             jdbc.execute("CREATE TABLE tb_sales_quotation_hd (supply_amt numeric(15,2), vat_amt numeric(15,2), total_amt numeric(15,2))");
             jdbc.execute("CREATE TABLE tb_sales_quotation_dt (quotation_qty numeric(15,2), unit_price numeric(15,2), line_amt numeric(15,2))");
@@ -73,6 +73,14 @@ class SalesDecimalPostgresIntegrationTest {
             jdbc.execute("CREATE TABLE tb_sales_statement_dt (delivery_qty numeric(15,2), unit_price numeric(15,2), supply_amt numeric(15,2), vat_amt numeric(15,2), total_amt numeric(15,2))");
             jdbc.execute(new String(Files.readAllBytes(Paths.get(
                     "DATABASE/20261124/20261124_004_expand_sales_decimals.sql")), StandardCharsets.UTF_8));
+            // 수주 저장은 접수방법·수주구분·부가세구분을 공통코드로 검증한다(existsCommonCode가 쓰는 컬럼만 둔다).
+            jdbc.execute("CREATE TABLE tb_common_code_group (common_code_group_id bigserial PRIMARY KEY, tenant_id bigint, group_code text, use_at char(1))");
+            jdbc.execute("CREATE TABLE tb_common_code_item (tenant_id bigint, group_id bigint, item_code text, use_at char(1))");
+            jdbc.update("INSERT INTO tb_common_code_group(tenant_id, group_code, use_at) VALUES (71, 'SALES_RECEIPT_METHOD', 'Y'), (71, 'SALES_ORDER_TYPE', 'Y'), (71, 'SALES_TAX_TYPE', 'Y')");
+            jdbc.update("INSERT INTO tb_common_code_item(tenant_id, group_id, item_code, use_at) "
+                    + "SELECT 71, common_code_group_id, v.code, 'Y' FROM tb_common_code_group g JOIN (VALUES "
+                    + "('SALES_RECEIPT_METHOD', 'EMAIL'), ('SALES_ORDER_TYPE', 'NORMAL'), ('SALES_TAX_TYPE', 'TAXABLE'), "
+                    + "('SALES_TAX_TYPE', 'ZERO_RATED'), ('SALES_TAX_TYPE', 'EXEMPT')) v(grp, code) ON v.grp = g.group_code");
             jdbc.update("INSERT INTO tb_customer_info VALUES (10, 71), (11, 71)");
             jdbc.update("INSERT INTO tb_material_info VALUES (20, 71, 'M20', 'test')");
             jdbc.update("INSERT INTO tb_sales_destination VALUES (90, 71, 10)");
@@ -116,14 +124,15 @@ class SalesDecimalPostgresIntegrationTest {
         when(policies.getGridDecimals(71L)).thenReturn(Collections.singletonMap("SALES", rule));
 
         String json = "{\"orderDt\":\"2026-11-24\",\"customerId\":10,\"salesDestinationId\":90,"
-                + "\"billingCustomerId\":11,\"details\":[{\"materialId\":20,\"orderQty\":\"1\","
+                + "\"billingCustomerId\":11,\"receiptMethod\":\"EMAIL\",\"orderType\":\"NORMAL\",\"details\":[{\"materialId\":20,\"orderQty\":\"1\","
                 + "\"unitPrice\":\"1.235\",\"vatAmt\":\"0.1\"}]}";
         SalesOrderCreateRequestVO payload = new ObjectMapper().findAndRegisterModules()
                 .readValue(json, SalesOrderCreateRequestVO.class);
         payload.setDecimalColumns(contract);
         SalesOrderVO saved = new SalesOrderServiceImpl(dao, sequence, plans, policies,
                         org.mockito.Mockito.mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class),
-                        org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class))
+                        org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class),
+                        org.mockito.Mockito.mock(egovframework.let.co.master.itempartnerprice.service.ItemPriceLookupService.class))
                 .createOrder(71L, "test", payload);
         Map<String, Object> params = new HashMap<>();
         params.put("tenantId", 71L);
@@ -151,13 +160,14 @@ class SalesDecimalPostgresIntegrationTest {
         when(policies.getGridDecimals(71L)).thenReturn(Collections.singletonMap("SALES", rule));
 
         String json = "{\"orderDt\":\"2026-11-24\",\"customerId\":10,\"salesDestinationId\":90,"
-                + "\"billingCustomerId\":11,\"details\":[{\"materialId\":20,\"orderQty\":\"1\","
+                + "\"billingCustomerId\":11,\"receiptMethod\":\"EMAIL\",\"orderType\":\"NORMAL\",\"details\":[{\"materialId\":20,\"orderQty\":\"1\","
                 + "\"unitPrice\":\"1234567890123.100001\",\"vatAmt\":\"0.000001\"}]}";
         SalesOrderCreateRequestVO payload = new ObjectMapper().findAndRegisterModules()
                 .readValue(json, SalesOrderCreateRequestVO.class);
         SalesOrderVO saved = new SalesOrderServiceImpl(dao, sequence, plans, policies,
                         org.mockito.Mockito.mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class),
-                        org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class))
+                        org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class),
+                        org.mockito.Mockito.mock(egovframework.let.co.master.itempartnerprice.service.ItemPriceLookupService.class))
                 .createOrder(71L, "test", payload);
 
         Map<String, Object> params = new HashMap<>();
@@ -205,13 +215,14 @@ class SalesDecimalPostgresIntegrationTest {
             typed.put("currency", amount);
             when(policies.getGridDecimals(71L)).thenReturn(Collections.singletonMap("SALES", typed));
             String json = "{\"orderDt\":\"2026-11-24\",\"customerId\":10,\"salesDestinationId\":90,"
-                    + "\"billingCustomerId\":11,\"details\":[{\"materialId\":20,\"orderQty\":\""
+                    + "\"billingCustomerId\":11,\"receiptMethod\":\"EMAIL\",\"orderType\":\"NORMAL\",\"details\":[{\"materialId\":20,\"orderQty\":\""
                     + scenario[2] + "\",\"unitPrice\":\"" + scenario[3] + "\",\"vatAmt\":\"0\"}]}";
             SalesOrderCreateRequestVO payload = new ObjectMapper().findAndRegisterModules()
                     .readValue(json, SalesOrderCreateRequestVO.class);
             SalesOrderVO saved = new SalesOrderServiceImpl(dao, sequence, plans, policies,
                         org.mockito.Mockito.mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class),
-                        org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class))
+                        org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class),
+                        org.mockito.Mockito.mock(egovframework.let.co.master.itempartnerprice.service.ItemPriceLookupService.class))
                     .createOrder(71L, "test", payload);
             Map<String, Object> params = new HashMap<>();
             params.put("tenantId", 71L);

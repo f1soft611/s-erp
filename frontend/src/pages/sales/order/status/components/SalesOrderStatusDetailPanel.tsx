@@ -25,6 +25,7 @@ import { usePolicyDecimalRule } from '../../../../../shared/components/f1-grid/c
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../shared/services/decimalColumnContract';
 import { formatSalesOrderAmount, type SalesAmountRule } from '../../create/data/salesOrderAmounts';
 import type { SalesOrderItem } from '../../create/types/salesOrder.types';
+import { SalesOrderAttachmentsReadOnly } from '../../create/components/SalesOrderAttachments';
 import { SalesStatusBadge } from '../../../shared/SalesStatusBadge';
 import { SalesOrderActionsMenu } from './SalesOrderActionsMenu';
 import {
@@ -318,6 +319,7 @@ export function SalesOrderStatusDetailPanel({
                 </Table>
               </TableContainer>
             </Box>
+            <SalesOrderAttachmentsReadOnly orderId={order.salesOrderId} refreshKey={commentsReloadKey} />
             <OwnerCommentsSection ownerType="SALES_ORDER" ownerId={order.salesOrderId} renderContentPreview={renderGroupwareLinkPreview} onSettled={setSettledOwnerId} reloadKey={commentsReloadKey} />
           </Stack>
         ) : null}

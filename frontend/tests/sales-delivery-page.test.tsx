@@ -511,7 +511,7 @@ it('creates direct delivery from shared customer/material pickers with edited qu
   await waitFor(() => expect(createDelivery).toHaveBeenCalledWith(expect.objectContaining({
     deliveryType: 'DIRECT', customerId: 10, salesOrderId: null,
     details: [{ materialId: 20, salesOrderId: null, salesOrderDetailId: null, salesDeliveryPlanDetailId: null,
-      deliveryQty: 2, unitPrice: 100, vatAmt: 20 }],
+      deliveryQty: 2, unitPrice: 100 }],
   })));
 }, 15000);
 it('shows the automatic statement limit error when delivery creation fails', async () => {
@@ -571,7 +571,34 @@ it('selects one order, populates remaining lines and prevents source identity ed
   await waitFor(() => expect(createDelivery).toHaveBeenCalledWith(expect.objectContaining({
     salesOrderId: 7, deliveryType: 'ORDER',
     details: [{ materialId: 20, salesOrderId: 7, salesOrderDetailId: 70, salesDeliveryPlanDetailId: 700,
-      deliveryQty: 6, unitPrice: 100, vatAmt: 60 }],
+      deliveryQty: 6, unitPrice: 100 }],
+  })));
+}, 15000);
+it('shows the order tax setting and keeps the VAT cell read-only for a zero-rated row', async () => {
+  vi.mocked(getDelivery).mockResolvedValue({ ...item, writer: true, deliveryType: 'ORDER', salesOrderId: 7, orderNo: 'SO-7',
+    details: [{ ...item.details[0], salesOrderId: 7, orderNo: 'SO-7', salesOrderDetailId: 70, salesDeliveryPlanDetailId: 700,
+      vatAmt: 0, totalAmt: 200, taxType: 'ZERO_RATED', vatIncludedAt: 'N' }] } as Awaited<ReturnType<typeof getDelivery>>);
+  mount(<SalesDeliveryCreatePage {...props} salesDeliveryId={1} />);
+  await screen.findByDisplayValue('SD-1');
+  const row = screen.getByRole('row', { name: /delivery-2 행 선택/ });
+  expect(within(row).getByText('영세')).toBeInTheDocument();
+  fireEvent.doubleClick(within(row).getAllByRole('gridcell')[8]);
+  expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+}, 15000);
+it('sends vatAmt for a taxable row only after the VAT cell is edited by hand', async () => {
+  vi.mocked(getDelivery).mockResolvedValue({ ...item, writer: true } as Awaited<ReturnType<typeof getDelivery>>);
+  vi.mocked(updateDelivery).mockResolvedValue(item as Awaited<ReturnType<typeof updateDelivery>>);
+  mount(<SalesDeliveryCreatePage {...props} salesDeliveryId={1} />);
+  await screen.findByDisplayValue('SD-1');
+  const row = screen.getByRole('row', { name: /delivery-2 행 선택/ });
+  expect(within(row).getByText('과세 미포함')).toBeInTheDocument();
+  fireEvent.doubleClick(within(row).getAllByRole('gridcell')[8]);
+  const editor = screen.getByRole('spinbutton');
+  fireEvent.change(editor, { target: { value: '15' } });
+  fireEvent.keyDown(editor, { key: 'Enter', code: 'Enter' });
+  fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
+  await waitFor(() => expect(updateDelivery).toHaveBeenCalledWith(1, expect.objectContaining({
+    details: [expect.objectContaining({ vatAmt: 15 })],
   })));
 }, 15000);
 it('uses a full-width status-style keyword search without a submit button', async () => {

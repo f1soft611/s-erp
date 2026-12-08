@@ -1,7 +1,10 @@
 package egovframework.let.sales.order.create.service;
 
+import java.time.LocalDate;
+
 import egovframework.let.sales.order.create.domain.model.SalesOrderCreateRequestVO;
 import egovframework.let.sales.order.create.domain.model.SalesOrderVO;
+import egovframework.let.sales.order.create.domain.model.SalesUnitPriceVO;
 
 /**
  * 수주 업무 처리를 위한 서비스 인터페이스.
@@ -56,4 +59,17 @@ public interface SalesOrderService {
      * @throws Exception 삭제 중 발생한 예외 (출하 진행/상태 변경 시 409)
      */
     void deleteOrder(Long tenantId, String userId, Long salesOrderId) throws Exception;
+
+    /**
+     * 단가관리에서 품목·거래처·기준일에 유효한 매출 단가 1건을 조회한다. 거래구분은 매출로 고정한다.
+     *
+     * @param tenantId 인증된 사용자의 테넌트 ID
+     * @param materialId 품목 ID
+     * @param customerId 거래처 ID
+     * @param baseDt 기준일(null이면 오늘)
+     * @return 유효한 매출 단가, 없으면 null
+     * @throws Exception 품목 또는 거래처가 없으면 400
+     */
+    SalesUnitPriceVO findDefaultUnitPrice(Long tenantId, Long materialId, Long customerId, LocalDate baseDt)
+            throws Exception;
 }

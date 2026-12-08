@@ -14,4 +14,8 @@ public class SalesDeliverySourceOrderHeaderVO implements Serializable {
     private String status;
     private String deliveryPlace;
     private String deliveryMethod;
+    /** 수주 부가세구분(TAXABLE, ZERO_RATED, EXEMPT). 값이 없으면 과세로 본다. */
+    private String taxType;
+    /** 수주 부가세 포함 여부(Y, N). 값이 없으면 N으로 본다. */
+    private String vatIncludedAt;
 }

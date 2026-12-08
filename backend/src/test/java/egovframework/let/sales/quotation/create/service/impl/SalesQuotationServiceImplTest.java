@@ -299,6 +299,39 @@ class SalesQuotationServiceImplTest {
     }
 
     @Test
+    void 단가가_없어도_견적상세가_저장되고_금액은_0이다() throws Exception {
+        SalesQuotationCreateRequestVO r = request();
+        SalesQuotationDetailCreateRequestVO d = line(null, "no price", "3", "1");
+        d.setUnitPrice(null);
+        r.setDetails(Collections.singletonList(d));
+        SalesQuotationVO result = service.createQuotation(71L, "writer", r);
+
+        assertThat(result.getSupplyAmt()).isEqualByComparingTo("0");
+        assertThat(result.getTotalAmt()).isEqualByComparingTo("0");
+        ArgumentCaptor<Map<String, Object>> lines = ArgumentCaptor.forClass(Map.class);
+        verify(dao).insertDetail(lines.capture());
+        assertThat(lines.getValue()).containsEntry("unitPrice", null);
+        assertThat((BigDecimal) lines.getValue().get("lineAmt")).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void 단가가_음수면_400() throws Exception {
+        SalesQuotationCreateRequestVO r = request();
+        r.setDetails(Collections.singletonList(line(null, "x", "1", "-0.01")));
+        assertStatus(() -> service.createQuotation(71L, "writer", r), HttpStatus.BAD_REQUEST);
+        verify(dao, never()).insertDetail(anyMap());
+    }
+
+    @Test
+    void 수량이_없으면_400() throws Exception {
+        SalesQuotationCreateRequestVO r = request();
+        SalesQuotationDetailCreateRequestVO d = line(null, "x", "1", "1");
+        d.setQuotationQty(null);
+        r.setDetails(Collections.singletonList(d));
+        assertStatus(() -> service.createQuotation(71L, "writer", r), HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     void rejectsBlankNameNegativePriceForeignCustomerAndExcessPrecision() throws Exception {
         SalesQuotationCreateRequestVO r = request();
         r.setDetails(Collections.singletonList(line(null, " ", "1", "1")));

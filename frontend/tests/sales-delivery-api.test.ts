@@ -125,7 +125,7 @@ describe('sales delivery contract', () => {
     const payload = buildDeliveryPayload({ ...form(), deliveryType: 'DIRECT' });
     expect(payload.salesOrderId).toBeNull();
     expect(payload.details).toEqual([{ materialId: 20, salesOrderId: null, salesOrderDetailId: null, salesDeliveryPlanDetailId: null,
-      deliveryQty: 6, unitPrice: 100, vatAmt: 60 }]);
+      deliveryQty: 6, unitPrice: 100 }]);
   });
   it('rejects missing headers, source references, duplicate source lines and invalid amounts', () => {
     expect(validateDelivery({ ...form(), deliveryDt: '', customerId: null })).toContain('출하일자');

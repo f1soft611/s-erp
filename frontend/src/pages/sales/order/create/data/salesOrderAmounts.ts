@@ -118,18 +118,63 @@ export function sumExactSalesDecimals(values: string[], rule: SalesAmountRule): 
   return exactResult(applyRule(total, scale, rule), rule.places);
 }
 
+export type SalesTaxType = 'TAXABLE' | 'ZERO_RATED' | 'EXEMPT';
+
+export const SALES_TAX_TYPES: readonly SalesTaxType[] = ['TAXABLE', 'ZERO_RATED', 'EXEMPT'];
+
+/** 영세·면세는 부가세가 없으므로 포함 여부와 세액 입력을 쓰지 않는다. */
+export function isSalesTaxable(taxType: SalesTaxType): boolean {
+  return taxType === 'TAXABLE';
+}
+
+/** 총액(gross)을 1.1로 나눈 값을 소수 10자리 HALF_UP으로 맞춘 뒤 공급가 규칙을 적용한다(서버 계산기와 같다). */
+function divideByVatDivisor(gross: string, rule: SalesAmountRule): string {
+  const parts = exactParts(gross);
+  const scaled = (parts.digits * 10n * 10n ** 10n) / (11n * 10n ** BigInt(parts.scale));
+  const remainder = (parts.digits * 10n * 10n ** 10n) % (11n * 10n ** BigInt(parts.scale));
+  const rounded = scaled + (remainder * 2n >= 11n * 10n ** BigInt(parts.scale) ? 1n : 0n);
+  return exactResult(applyRule(rounded, 10, rule), rule.places);
+}
+
+/**
+ * 수주 행 금액(정밀 문자열). 서버 SalesAmountCalculator와 같은 규칙이다.
+ * 과세·미포함: 공급가=수량×단가, 세액=공급가×10%, 합계=공급가+세액
+ * 과세·포함: 총액=수량×단가(합계 규칙), 공급가=총액÷1.1, 세액=총액−공급가, 합계=총액
+ * 영세·면세: 세액 0(포함 불가). vatOverride가 있으면 과세일 때 세액을 대체하고 합계=공급가+세액.
+ */
 export function calculateExactSalesAmounts(
   quantity: string,
   unitPrice: string,
   rule: SalesAmountRule,
   columns?: SalesAmountColumnRules,
+  taxType: SalesTaxType = 'TAXABLE',
+  vatIncluded = false,
+  vatOverride?: string | null,
 ): { supplyAmount: string; vatAmount: string; totalAmount: string } {
-  const supply = multiplyExactSalesDecimals(quantity, unitPrice, columns?.supplyAmount ?? rule);
-  const vat = multiplyExactSalesDecimals(supply, '0.1', columns?.vatAmount ?? rule);
+  const taxable = isSalesTaxable(taxType);
+  if (vatIncluded && !taxable) throw new Error('영세·면세는 부가세 포함을 선택할 수 없습니다.');
+  const supplyRule = columns?.supplyAmount ?? rule;
+  const vatRule = columns?.vatAmount ?? rule;
+  const totalRule = columns?.totalAmount ?? rule;
+  const override = taxable && vatOverride != null && vatOverride !== '' ? vatOverride : null;
+  let supply: string;
+  let vat: string;
+  let gross: string | null = null;
+  if (taxable && vatIncluded) {
+    gross = multiplyExactSalesDecimals(quantity, unitPrice, totalRule);
+    supply = divideByVatDivisor(gross, supplyRule);
+    const diffRule: SalesAmountRule = { places: Math.max(totalRule.places, supplyRule.places), rounding: 'HALF_UP' };
+    vat = subtractExactSalesDecimals(gross, supply, diffRule);
+  } else {
+    supply = multiplyExactSalesDecimals(quantity, unitPrice, supplyRule);
+    vat = multiplyExactSalesDecimals(supply, taxable ? '0.1' : '0', vatRule);
+  }
+  if (override !== null) vat = override;
   return {
     supplyAmount: supply,
     vatAmount: vat,
-    totalAmount: addExactSalesDecimals(supply, vat, columns?.totalAmount ?? rule),
+    totalAmount: gross !== null && override === null ? multiplyExactSalesDecimals(gross, '1', totalRule)
+      : addExactSalesDecimals(supply, vat, totalRule),
   };
 }
 
@@ -222,12 +267,28 @@ export function roundSalesOrderAmount(value: number, label = '금액', rule?: Sa
   return policyResult(applyRule(parsed.digits, parsed.scale, rule), rule, label);
 }
 
+function supplyMinorUnitsOf(gross: bigint, vatIncluded: boolean): bigint {
+  return vatIncluded ? roundMinorUnits(gross * 10n, 11n) : gross;
+}
+
+function numberToDecimalText(value: number): string {
+  const { digits, scale } = decimalParts(value);
+  if (scale <= 0) return (digits * 10n ** BigInt(-scale)).toString();
+  const text = digits.toString().padStart(scale + 1, '0');
+  return `${text.slice(0, -scale)}.${text.slice(-scale)}`;
+}
+
 export function calculateSalesOrderAmounts(
   quantity: number,
   unitPrice: number,
   rule?: SalesAmountRule,
   columns?: SalesAmountColumnRules,
+  taxType: SalesTaxType = 'TAXABLE',
+  vatIncluded = false,
 ): SalesOrderAmounts {
+  if (vatIncluded && !isSalesTaxable(taxType)) {
+    throw new Error('영세·면세는 부가세 포함을 선택할 수 없습니다.');
+  }
   if (
     !Number.isFinite(quantity) ||
     !Number.isFinite(unitPrice) ||
@@ -235,6 +296,11 @@ export function calculateSalesOrderAmounts(
     unitPrice < 0
   ) {
     throw new Error('주문수량과 단가는 0 이상의 유한한 숫자여야 합니다.');
+  }
+  if (rule && (vatIncluded || !isSalesTaxable(taxType))) {
+    const exact = calculateExactSalesAmounts(
+      numberToDecimalText(quantity), numberToDecimalText(unitPrice), rule, columns, taxType, vatIncluded);
+    return { supplyAmount: Number(exact.supplyAmount), vatAmount: Number(exact.vatAmount), totalAmount: Number(exact.totalAmount) };
   }
   if (rule) {
     if (columns) {
@@ -253,12 +319,15 @@ export function calculateSalesOrderAmounts(
       totalAmount: policyResult(supply + vat, rule, '계산된 합계'),
     };
   }
-  const supplyMinorUnits = roundMinorUnits(
+  const grossMinorUnits = roundMinorUnits(
     toMinorUnits(quantity) * toMinorUnits(unitPrice),
     100n,
   );
-  const vatMinorUnits = roundMinorUnits(supplyMinorUnits, 10n);
-  const totalMinorUnits = supplyMinorUnits + vatMinorUnits;
+  const supplyMinorUnits = supplyMinorUnitsOf(grossMinorUnits, vatIncluded);
+  const vatMinorUnits = !isSalesTaxable(taxType)
+    ? 0n
+    : vatIncluded ? grossMinorUnits - supplyMinorUnits : roundMinorUnits(supplyMinorUnits, 10n);
+  const totalMinorUnits = vatIncluded ? grossMinorUnits : supplyMinorUnits + vatMinorUnits;
   return {
     supplyAmount: fromMinorUnits(supplyMinorUnits, '계산된 공급가'),
     vatAmount: fromMinorUnits(vatMinorUnits, '계산된 부가세'),

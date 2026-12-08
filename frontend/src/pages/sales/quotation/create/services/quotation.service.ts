@@ -19,6 +19,11 @@ const QUOTATION_PATH = '/api/v1/sales/quotations';
 const QUOTATION_DECIMAL_FIELDS = ['quotationQty', 'unitPrice', 'lineAmt', 'supplyAmt', 'vatAmt', 'totalAmt'] as const;
 const MAX_NUMERIC_15_2 = 9_999_999_999_999.99;
 
+/** 견적단가는 선택 입력이다. null·빈 문자열은 단가 없음으로 본다. */
+function isEmptyUnitPrice(value: SalesOrderDecimalValue | null | undefined): boolean {
+  return value == null || (typeof value === 'string' && value.trim() === '');
+}
+
 export function validateQuotationInput(input: QuotationCreateInput, policy?: GridDecimalModuleRule): QuotationValidationErrors {
   const errors: QuotationValidationErrors = { detailRows: {}, detailMessages: [] };
   const contract = getDecimalColumnContract('sales.quotation');
@@ -36,17 +41,18 @@ export function validateQuotationInput(input: QuotationCreateInput, policy?: Gri
 
   input.details.forEach((row) => {
     const messages: string[] = [];
+    const priceEmpty = isEmptyUnitPrice(row.unitPrice);
     if (!row.materialName.trim()) messages.push('품목명을 입력해 주세요.');
     if (!quantityValid(row.quotationQty) || Number(row.quotationQty) <= 0) {
       messages.push('견적수량은 0보다 큰 유효한 값이어야 합니다.');
     }
-    if (!priceValid(row.unitPrice) || Number(row.unitPrice) < 0) {
+    if (!priceEmpty && (!priceValid(row.unitPrice as SalesOrderDecimalValue) || Number(row.unitPrice) < 0)) {
       messages.push('견적단가는 0 이상의 유효한 값이어야 합니다.');
     }
     if (!amountValid(row.lineAmt) || Number(row.lineAmt) < 0) {
       messages.push('계산된 견적금액이 허용 범위를 초과했습니다.');
     }
-    if (amountRule && quantityValid(row.quotationQty) && priceValid(row.unitPrice)) {
+    if (amountRule && !priceEmpty && quantityValid(row.quotationQty) && priceValid(row.unitPrice as SalesOrderDecimalValue)) {
       try {
         const amount = multiplyExactSalesDecimals(String(row.quotationQty), String(row.unitPrice), amountRule);
         if (compareGridExactDecimals(row.lineAmt, amount) !== 0) messages.push('현재 정책에 맞게 금액을 재계산해 주세요.');
@@ -92,7 +98,7 @@ export function buildQuotationPayload(input: QuotationCreateInput, decimalPolicy
       materialSpec: toNullableText(row.materialSpec),
       unit: toNullableText(row.unit),
       quotationQty: row.quotationQty,
-      unitPrice: row.unitPrice,
+      unitPrice: isEmptyUnitPrice(row.unitPrice) ? null : row.unitPrice,
       remark: toNullableText(row.remark),
     })),
   };

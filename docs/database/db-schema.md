@@ -1097,6 +1097,10 @@
 |  | `status` | `varchar(20)` | NOT NULL, `수주등록` | 수주상태 |
 |  | `total_amt` | `numeric(19,6)` | NULL, `0` | 수주 총금액 |
 |  | `remark` | `varchar(500)` | NULL | 비고 |
+|  | `receipt_method` | `varchar(30)` | NULL (이력 `20261208_002` = migrations 1101 적용 후) | 접수방법. 공통코드 `SALES_RECEIPT_METHOD`의 item_code. 필수 검증은 서비스, 기존 행은 NULL |
+|  | `order_type` | `varchar(30)` | NULL (이력 `20261208_002` = migrations 1101 적용 후) | 수주구분. 공통코드 `SALES_ORDER_TYPE`의 item_code. 필수 검증은 서비스, 기존 행은 NULL |
+|  | `tax_type` | `varchar(20)` | NOT NULL, `TAXABLE` (이력 `20261208_004` = migrations 1103 적용 후) | 부가세구분. 공통코드 `SALES_TAX_TYPE`의 item_code(TAXABLE 과세, ZERO_RATED 영세, EXEMPT 면세) |
+|  | `vat_included_at` | `char(1)` | NOT NULL, `N`, CHECK `Y`/`N` (이력 `20261208_004` = migrations 1103 적용 후) | 부가세 포함 여부. 영세·면세는 서비스에서 Y 불가 |
 |  | `use_at` | `char(1)` | NOT NULL, `Y` | 사용 여부 (`Y`/`N`) |
 |  | `created_by`, `updated_by` | `varchar(100)` (변경 적용 후) | NULL | 생성/수정 로그인 코드; 원본 `tb_login_account.login_code`와 길이 일치 |
 |  | `created_at` | `timestamp without time zone` | NOT NULL, `CURRENT_TIMESTAMP` | 생성 일시 |
@@ -1145,7 +1149,8 @@
 |  | `material_name` | `varchar(200)` | NOT NULL | 품목명 스냅샷 |
 |  | `material_spec` | `varchar(100)` | NULL | 품목규격 스냅샷 |
 |  | `unit` | `varchar(6)` | NULL | 단위 스냅샷 |
-|  | `quotation_qty`, `unit_price`, `line_amt` | `numeric(19,6)` | NOT NULL | 수량·단가·상세 금액 |
+|  | `quotation_qty`, `line_amt` | `numeric(19,6)` | NOT NULL | 수량·상세 금액 |
+|  | `unit_price` | `numeric(19,6)` | NULL (이력 `20261208_001` = migrations 1100 적용 후, 적용 전 NOT NULL) | 견적단가. 선택 입력이며 없으면 NULL, 이때 `line_amt`는 0. CHECK `unit_price >= 0`은 유지 |
 |  | `remark` | `varchar(500)` | NULL | 상세 비고 |
 
 - 헤더의 `(tenant_id, quotation_no)`와 상세의 `(quotation_id, line_no)`는 unique이며, 헤더-상세 및 선택 품목 FK는 tenant 일치 범위를 포함한다.
@@ -1790,3 +1795,10 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 | `tb_stock_closing` | `closing_id`(PK), `tenant_id`, `action_type`(CLOSE/RELEASE), `closing_type`(day/month/year), `closing_value`, `closing_dt`(제한 기준일, 포함), `remark`, `created_by`, `created_at` | CHECK `action_type`·`closing_type`·행 모양(CLOSE는 값 필수, RELEASE는 모두 NULL), FK `tb_tenant`, 인덱스 `(tenant_id, closing_id DESC)` |
 
 - 2026-12-07: 재고 입출고 마감일 이력 `tb_stock_closing`과 메뉴 `MATERIALS_STOCK_CLOSING`을 정의했다. 현재 마감 = 테넌트의 최신 행. 개발 DB에는 오너 확인 후 적용한다. [docs/database/20261207](20261207) 참고.
+
+- 2026-12-08: 견적 상세 단가 필수 해제 이력 `20261208_001`(db/migrations 1100)을 정의했다. `tb_sales_quotation_dt.unit_price`의 NOT NULL을 해제하며(CHECK `>= 0` 유지), 개발 DB에는 오너 확인 후 적용한다. [변경 이력](20261208/20261208_001_change_sales_quotation_unit_price_optional.md)
+
+- 2026-12-08: 수주 헤더 접수방법·수주구분 컬럼 이력 `20261208_002`(db/migrations 1101, `tb_sales_order_hd.receipt_method`, `order_type`, 각 `varchar(30)` NULL)와 공통코드 그룹 `SALES_RECEIPT_METHOD`(sort 290)·`SALES_ORDER_TYPE`(sort 300) seed 이력 `20261208_003`(db/migrations 1102)을 정의했다. 개발 DB에는 오너 확인 후 적용한다. [변경 이력](20261208/20261208_002_change_sales_order_receipt_method_order_type.md), [공통코드](20261208/20261208_003_change_sales_order_receipt_order_type_codes.md)
+
+- 2026-12-08: 수주 헤더 부가세구분·부가세포함 컬럼 이력 `20261208_004`(db/migrations 1103, `tb_sales_order_hd.tax_type varchar(20) NOT NULL DEFAULT 'TAXABLE'`, `vat_included_at char(1) NOT NULL DEFAULT 'N'` + CHECK)와 공통코드 그룹 `SALES_TAX_TYPE`(sort 310) seed 이력 `20261208_005`(db/migrations 1104)를 정의했다. 개발 DB에는 오너 확인 후 적용한다. [변경 이력](20261208/20261208_004_change_sales_order_tax_type_vat_included.md), [공통코드](20261208/20261208_005_change_sales_tax_type_codes.md)
+- 2026-12-08: 위 다섯 건의 적용 순서는 db/migrations 1100 → 1101 → 1102 → 1103 → 1104(이력 번호 001 → 005)이며, 번호 대응과 확인 쿼리는 [적용 가이드](20261208/20261208_000_apply_guide.md)에 있다.
