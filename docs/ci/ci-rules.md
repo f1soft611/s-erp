@@ -56,6 +56,7 @@
 | UI-007 | 우측 상세 패널(`PostDetailPanel`)을 쓰는 파일은 공통 댓글 섹션(`OwnerCommentsSection`)을 사용(`src/pages/groupware/` 제외). 신규 화면은 Blocking, 기존 구매자재·품질 6개 파일은 기준선에 동결하고 Warning으로 보고 | ci-rules |
 | UI-008 | 우측 상세 패널(`PostDetailPanel`)을 쓰는 파일은 `ChangeHistoryPanel`을 `docType` 문자열 리터럴로 연결하고, 그 값이 백엔드 `ChangeDoc` 상수이며 다른 Java 파일에서 `ChangeDoc.<이름>`으로 참조(이력 기록)되어야 함(`src/pages/groupware/` 제외). 신규 화면은 Blocking, 기존 영업(견적·출하계획·출하·거래명세서)·구매자재·품질 10개 파일은 기준선에 동결하고 Warning으로 보고 | ci-rules |
 | UI-009 | 화면 이동 주소(`/`로 시작하는 경로)에 `?<이름>Id=` 형태로 대상 ID를 싣지 않음. 주소창에는 경로만 두고 ID는 라우터 state로 전달(서버 API 주소 `/api/`와 `pushNotificationId` 제외). 신규 코드는 Blocking, 서버 `destination` 검증용 상수를 쓰는 `InternalShortLinkPage.tsx` 1개 파일은 기준선에 동결하고 Warning으로 보고. 주소창 노출을 줄이는 규칙이며 권한 검증을 대체하지 않음 | ci-rules |
+| UI-010 | 저장·조회 후 편집 그리드를 다시 만드는 키(`setLoadKey`를 쓰는 `src/pages` 파일의 `item-…`/`new-…` 키)는 `Date.now()` 또는 증가 카운터(`.current`)를 포함해 매번 달라야 함. F1Grid는 내부에 변경 행이 있으면 rows prop이 바뀌어도 데이터를 갈아끼우지 않아, 같은 키로 저장 응답을 다시 적용하면 그리드가 재마운트되지 않고 dirty가 잔존함(작업표준서 공정절차 탭, 2026-12-08). Blocking | ci-rules |
 | UX-001 | 서버 연결 실패라고 메시지 저장을 건너뛰지 않음 | ci-rules |
 | ARCH-001 | 출하관리 소스 구조(`sales/shipment/...`) 준수(프론트, 백엔드 main source, Mapper, 테스트 경로) | ci-rules |
 | LIB-001 | 금지 라이브러리(**목록 현재 비어 있음, 팀 확정 필요**) | ci-rules |

@@ -661,6 +661,33 @@ describe('work standard create page', () => {
     expect(saveWorkStandard).not.toHaveBeenCalled();
   }, PAGE_TEST_TIMEOUT);
 
+  it('resets the grid after saving so the same tab does not keep stale changes', async () => {
+    mockWorkStandardApis();
+    const base = SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!;
+    const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard').mockResolvedValue({
+      ...base,
+      subMaterialRows: [],
+      setProductRows: [],
+      updatedAt: '2026-12-07T10:00:00',
+    });
+    const onDirtyChange = vi.fn();
+    await openLoadedMilkStandard(vi.fn(), onDirtyChange);
+
+    fireEvent.click(screen.getByRole('tab', { name: /부재료/ }));
+    // 같은 작업표준서를 연속 저장한다. 두 번째 저장부터는 불러오기 키와 달라지지 않으면 그리드가 재마운트되지 않는다.
+    for (const saves of [1, 2]) {
+      fireEvent.click(await screen.findByRole('button', { name: '부재료 추가' }));
+      await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(saveWorkStandard).toHaveBeenCalledTimes(saves));
+      await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
+    }
+
+    // 저장 응답(0행) 기준으로 그리드가 다시 만들어져야 한다. 이전 추가 행이 남으면 다시 추가했을 때 2행이 된다.
+    fireEvent.click(await screen.findByRole('button', { name: '부재료 추가' }));
+    expect(await screen.findByRole('tab', { name: '부재료/셋트제품 1' })).toBeInTheDocument();
+  }, PAGE_TEST_TIMEOUT);
+
   it('reloads the saved standard with 조회 and discards unsaved input', async () => {
     mockWorkStandardApis();
     const getWorkStandard = vi.spyOn(workStandardService, 'getWorkStandard');
