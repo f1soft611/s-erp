@@ -152,148 +152,138 @@ export function WorkStandardBasicInfo({
           </Button>
         </Box>
       </Box>
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-        <Box role="group" aria-label="기본정보 행 1" sx={fieldRowSx}>
-          <TextField
-            label="작업표준서 번호"
-            value={header.workStandardNo || '저장 시 자동 발급'}
-            {...readOnlyProps}
-          />
-          <TextField
-            label="관리번호"
-            size="small"
-            required
-            value={header.managementNo}
-            disabled={disabled}
-            error={Boolean(managementNoError)}
-            helperText={managementNoError}
-            slotProps={{ htmlInput: { maxLength: MANAGEMENT_NO_MAX_LENGTH } }}
-            onChange={(event) => onChange({ managementNo: event.target.value })}
-          />
-          <TextField label="Revision No" value={`Rev. ${header.revision}`} {...readOnlyProps} />
-          <TextField
-            label="변경구분"
-            required
-            value={commonCodeLoading ? header.changeType : changeTypeLabel}
-            error={Boolean(changeTypeError)}
-            helperText={changeTypeError}
-            {...readOnlyProps}
-          />
-        </Box>
-        <Box role="group" aria-label="기본정보 행 2" sx={fieldRowSx}>
-          <TextField
-            label="품목코드"
-            value={header.materialCode || '품목 선택 시 자동 입력'}
-            {...readOnlyProps}
-          />
-          <TextField
-            label="품목"
-            size="small"
-            fullWidth
-            required
-            error={Boolean(materialError)}
-            helperText={materialError}
-            value={header.materialCode ? `${header.materialCode} · ${header.materialName}` : ''}
-            slotProps={{
-              input: {
-                readOnly: true,
-                className: disabled || materialLocked ? undefined : 'app-selectable-readonly',
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <Tooltip title="품목 선택">
-                      <span>
-                        <IconButton
-                          aria-label="품목 선택"
-                          disabled={disabled || materialLocked}
-                          edge="end"
-                          onClick={() => setMaterialPickerOpen(true)}
-                          size="small"
-                        >
-                          <SearchIcon fontSize="small" />
-                        </IconButton>
-                      </span>
-                    </Tooltip>
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
-          <TextField label="규격" value={header.spec} {...readOnlyProps} />
-          <TextField label="품목계정" value={header.itemAccount} {...readOnlyProps} />
-        </Box>
-        <Box role="group" aria-label="기본정보 행 3" sx={fieldRowSx}>
-          <FormDateField
-            label="적용시작일"
-            required
-            value={header.applyStartDt}
-            error={applyStartDateError}
-            disabled={disabled}
-            onChange={(value) => onChange({ applyStartDt: value })}
-          />
-          <FormDateField
-            label="적용종료일"
-            required={false}
-            value={header.applyEndDt}
-            disabled={disabled}
-            onChange={(value) => onChange({ applyEndDt: value })}
-          />
-          <FormDateField
-            label="제정일자"
-            required={false}
-            value={header.establishedDt}
-            disabled={disabled || revising}
-            onChange={(value) => onChange({ establishedDt: value })}
-          />
-          <FormDateField
-            label="개정일자"
-            required={false}
-            value={header.revisedDt}
-            disabled={disabled}
-            onChange={(value) => onChange({ revisedDt: value })}
-          />
-        </Box>
-        <Box role="group" aria-label="기본정보 행 4" sx={fieldRowSx}>
-          {(Object.keys(employeeRoles) as (keyof typeof employeeRoles)[]).map((role) => {
-            const field = employeeRoles[role];
-            return (
-              <TextField
-                key={role}
-                label={field.label}
-                size="small"
-                value={header[field.nameField] ?? ''}
-                disabled={disabled}
-                slotProps={{
-                  input: {
-                    readOnly: true,
-                    className: disabled ? undefined : 'app-selectable-readonly',
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <Tooltip title={`${field.label} 선택`}>
-                          <span>
-                            <IconButton
-                              aria-label={`${field.label} 선택`}
-                              disabled={disabled}
-                              edge="end"
-                              onClick={() => setEmployeePickerRole(role)}
-                              size="small"
-                            >
-                              <PersonSearchOutlinedIcon fontSize="small" />
-                            </IconButton>
-                          </span>
-                        </Tooltip>
-                      </InputAdornment>
-                    ),
-                  },
-                }}
-              />
-            );
-          })}
-        </Box>
-        <Box role="group" aria-label="기본정보 추가 정보" sx={fieldRowSx}>
-          {itemKind === 'child' ? (
-            <TextField label="상위 품군" value={groupLabel ?? ''} {...readOnlyProps} />
-          ) : null}
-        </Box>
+      <Box role="group" aria-label="기본정보" sx={fieldGridSx}>
+        <TextField
+          label="작업표준서 번호"
+          value={header.workStandardNo || '저장 시 자동 발급'}
+          {...readOnlyProps}
+        />
+        <TextField
+          label="관리번호"
+          size="small"
+          required
+          value={header.managementNo}
+          disabled={disabled}
+          error={Boolean(managementNoError)}
+          helperText={managementNoError}
+          slotProps={{ htmlInput: { maxLength: MANAGEMENT_NO_MAX_LENGTH } }}
+          onChange={(event) => onChange({ managementNo: event.target.value })}
+        />
+        <TextField label="Revision No" value={`Rev. ${header.revision}`} {...readOnlyProps} />
+        <TextField
+          label="변경구분"
+          required
+          value={commonCodeLoading ? header.changeType : changeTypeLabel}
+          error={Boolean(changeTypeError)}
+          helperText={changeTypeError}
+          {...readOnlyProps}
+        />
+        <TextField
+          label="품목코드"
+          value={header.materialCode || '품목 선택 시 자동 입력'}
+          {...readOnlyProps}
+        />
+        <TextField
+          label="품목"
+          size="small"
+          fullWidth
+          required
+          error={Boolean(materialError)}
+          helperText={materialError}
+          value={header.materialCode ? `${header.materialCode} · ${header.materialName}` : ''}
+          slotProps={{
+            input: {
+              readOnly: true,
+              className: disabled || materialLocked ? undefined : 'app-selectable-readonly',
+              endAdornment: (
+                <InputAdornment position="end">
+                  <Tooltip title="품목 선택">
+                    <span>
+                      <IconButton
+                        aria-label="품목 선택"
+                        disabled={disabled || materialLocked}
+                        edge="end"
+                        onClick={() => setMaterialPickerOpen(true)}
+                        size="small"
+                      >
+                        <SearchIcon fontSize="small" />
+                      </IconButton>
+                    </span>
+                  </Tooltip>
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
+        <TextField label="규격" value={header.spec} {...readOnlyProps} />
+        <TextField label="품목계정" value={header.itemAccount} {...readOnlyProps} />
+        <FormDateField
+          label="적용시작일"
+          required
+          value={header.applyStartDt}
+          error={applyStartDateError}
+          disabled={disabled}
+          onChange={(value) => onChange({ applyStartDt: value })}
+        />
+        <FormDateField
+          label="적용종료일"
+          required={false}
+          value={header.applyEndDt}
+          disabled={disabled}
+          onChange={(value) => onChange({ applyEndDt: value })}
+        />
+        <FormDateField
+          label="제정일자"
+          required={false}
+          value={header.establishedDt}
+          disabled={disabled || revising}
+          onChange={(value) => onChange({ establishedDt: value })}
+        />
+        <FormDateField
+          label="개정일자"
+          required={false}
+          value={header.revisedDt}
+          disabled={disabled}
+          onChange={(value) => onChange({ revisedDt: value })}
+        />
+        {(Object.keys(employeeRoles) as (keyof typeof employeeRoles)[]).map((role) => {
+          const field = employeeRoles[role];
+          return (
+            <TextField
+              key={role}
+              label={field.label}
+              size="small"
+              value={header[field.nameField] ?? ''}
+              disabled={disabled}
+              slotProps={{
+                input: {
+                  readOnly: true,
+                  className: disabled ? undefined : 'app-selectable-readonly',
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <Tooltip title={`${field.label} 선택`}>
+                        <span>
+                          <IconButton
+                            aria-label={`${field.label} 선택`}
+                            disabled={disabled}
+                            edge="end"
+                            onClick={() => setEmployeePickerRole(role)}
+                            size="small"
+                          >
+                            <PersonSearchOutlinedIcon fontSize="small" />
+                          </IconButton>
+                        </span>
+                      </Tooltip>
+                    </InputAdornment>
+                  ),
+                },
+              }}
+            />
+          );
+        })}
+        {itemKind === 'child' ? (
+          <TextField label="상위 품군" value={groupLabel ?? ''} {...readOnlyProps} />
+        ) : null}
       </Box>
       <MaterialSelectDialog
         open={materialPickerOpen}
@@ -317,12 +307,12 @@ export function WorkStandardBasicInfo({
   );
 }
 
-const fieldRowSx = {
+const fieldGridSx = {
   display: 'grid',
   gridTemplateColumns: {
     xs: 'minmax(0, 1fr)',
     sm: 'repeat(2, minmax(0, 1fr))',
-    lg: 'repeat(5, minmax(0, 1fr))',
+    lg: 'repeat(4, minmax(0, 1fr))',
   },
   columnGap: 2,
   rowGap: 1,

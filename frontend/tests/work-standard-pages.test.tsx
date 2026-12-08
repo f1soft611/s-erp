@@ -429,23 +429,28 @@ describe('work standard create page', () => {
     }
   });
 
-  it('keeps the requested fields together in their four visual rows', () => {
+  it('lays out the basic info fields in one flowing grid like the sales order form', () => {
     renderBasicInfo();
     const basicInfo = screen.getByRole('region', { name: '작업표준서 기본정보' });
-    const expectedRows = [
-      ['작업표준서 번호', '관리번호', 'Revision No', '변경구분'],
-      ['품목코드', '품목', '규격', '품목계정'],
-      ['적용시작일', '적용종료일', '제정일자', '개정일자'],
-      ['생산책임자', '담당연구원', '영업담당자'],
+    const grid = within(basicInfo).getByRole('group', { name: '기본정보' });
+    const labels = [
+      '작업표준서 번호', '관리번호', 'Revision No', '변경구분',
+      '품목코드', '품목', '규격', '품목계정',
+      '적용시작일', '적용종료일', '제정일자', '개정일자',
+      '생산책임자', '담당연구원', '영업담당자',
     ];
 
-    for (let index = 0; index < expectedRows.length; index += 1) {
-      const row = within(basicInfo).getByRole('group', { name: `기본정보 행 ${index + 1}` });
-      for (const label of expectedRows[index]!) {
-        const control = within(row).getByRole('textbox', { name: label === '품목' ? /^품목$/ : label });
-        expect(control).toBeInTheDocument();
-      }
+    const controls = labels.map((label) =>
+      within(grid).getByRole('textbox', { name: label === '품목' ? /^품목$/ : label }),
+    );
+    controls.forEach((control) => expect(control).toBeInTheDocument());
+    // 필드는 하나의 그리드에서 순서대로 흐르고, 고정된 행 묶음은 없다.
+    for (let index = 1; index < controls.length; index += 1) {
+      expect(
+        controls[index - 1]!.compareDocumentPosition(controls[index]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     }
+    expect(within(basicInfo).queryByRole('group', { name: /기본정보 행/ })).not.toBeInTheDocument();
     expect(within(basicInfo).queryByLabelText('구분')).not.toBeInTheDocument();
   });
 
