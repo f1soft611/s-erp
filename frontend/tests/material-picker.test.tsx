@@ -257,6 +257,30 @@ describe('품목 선택 도움창', () => {
     expect(await cell('밀가루')).toBeInTheDocument();
   });
 
+  it('두 조회의 오류 문구가 같으면 한 번만 보여 준다', async () => {
+    const errorMessage = '서버에 연결하지 못했습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요.';
+    let rejectMaterials: (error: Error) => void = () => undefined;
+    mocks.fetchPickerMaterialOptions.mockRejectedValueOnce(new Error(errorMessage));
+    mocks.fetchPickerMaterials.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectMaterials = reject; }));
+    render(<MaterialSelectDialog open onClose={onClose} onChange={onChange} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(errorMessage);
+    rejectMaterials(new Error(errorMessage));
+    await waitFor(() => expect(screen.getByRole('grid', { name: '품목 목록' })).not.toHaveAttribute('aria-busy', 'true'));
+    expect(dialog().getAllByRole('alert')).toHaveLength(1);
+    expect(dialog().getAllByText(errorMessage)).toHaveLength(1);
+  });
+
+  it('두 조회의 오류 문구가 다르면 각각 보여 준다', async () => {
+    mocks.fetchPickerMaterialOptions.mockRejectedValueOnce(new Error('코드 실패'));
+    mocks.fetchPickerMaterials.mockRejectedValueOnce(new Error('조회 실패'));
+    render(<MaterialSelectDialog open onClose={onClose} onChange={onChange} />);
+
+    expect(await screen.findByText('코드 실패')).toBeInTheDocument();
+    expect(await screen.findByText('조회 실패')).toBeInTheDocument();
+    expect(dialog().getAllByRole('alert')).toHaveLength(2);
+  });
+
   it('결과가 없으면 빈 안내를 보여 준다', async () => {
     mocks.fetchPickerMaterials.mockResolvedValue([]);
     render(<MaterialSelectDialog open onClose={onClose} onChange={onChange} />);

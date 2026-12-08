@@ -173,6 +173,7 @@ function MaterialSelectBody({
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
+  const displayedErrors = [...new Set([optionError, error].filter((value) => value.length > 0))];
   const customerId = customer?.customerId ?? null;
   const allowedKey = allowedCodes.join(',');
   const effectiveCodes = typeCodes.length > 0 ? typeCodes : allowedCodes;
@@ -386,8 +387,7 @@ function MaterialSelectBody({
           </>
         ) : null}
       </Box>
-      {optionError ? <Alert severity="error">{optionError}</Alert> : null}
-      {error ? <Alert severity="error">{error}</Alert> : null}
+      {displayedErrors.map((displayedError) => <Alert key={displayedError} severity="error">{displayedError}</Alert>)}
       <Box
         sx={{ height: { xs: 320, md: 'auto' }, flex: { md: 1 }, minHeight: { md: 0 }, minWidth: 0 }}
         onDoubleClick={multiple ? undefined : (event) => pick(rowOfEvent(event))}
