@@ -336,7 +336,7 @@ describe('work standard create page', () => {
 
     await waitFor(() => {
       expect(apiGet).toHaveBeenCalledWith(
-        '/api/v1/co/master/materials/picker?materialTypeCodes=PRODUCT%2CSEMI',
+        '/api/v1/co/master/materials/picker?materialTypeCodes=PRODUCT%2CSEMI&hierarchyOnly=true&includeWorkStandard=true',
         expect.anything(),
       );
     });

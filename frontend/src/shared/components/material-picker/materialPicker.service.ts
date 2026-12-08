@@ -63,6 +63,8 @@ export function normalizePickerMaterial(source: Record<string, unknown>): Materi
     imageCount: Number.isSafeInteger(imageCount) && imageCount > 0 ? imageCount : 0,
     mapped: yesNo(source.mapped),
     relatedOnly: yesNo(source.relatedOnly),
+    workStandardRegistered:
+      source.workStandardRegistered === 'Y' || source.workStandardRegistered === 'N' ? source.workStandardRegistered : '',
     unitPrice: optionalNumber(source.unitPrice),
     currency: text(source.currency),
     foreignUnitPrice: optionalNumber(source.foreignUnitPrice),
@@ -83,6 +85,8 @@ export function buildPickerQuery(filters: MaterialPickerFilters): string {
     if (filters.includeAll) query.set('includeAll', 'true');
   }
   if (filters.baseDate) query.set('baseDate', filters.baseDate);
+  if (filters.hierarchyOnly) query.set('hierarchyOnly', 'true');
+  if (filters.includeWorkStandard) query.set('includeWorkStandard', 'true');
   const value = query.toString();
   return value ? `?${value}` : '';
 }

@@ -14,4 +14,8 @@ public class MaterialPickerDAO extends EgovAbstractMapper {
     public List<MaterialPickerVO> selectPickerChildren(Map<String, Object> params) throws Exception {
         return selectList("MaterialPickerDAO.selectPickerChildren", params);
     }
+
+    public List<MaterialPickerVO> selectPickerByIds(Map<String, Object> params) throws Exception {
+        return selectList("MaterialPickerDAO.selectPickerByIds", params);
+    }
 }

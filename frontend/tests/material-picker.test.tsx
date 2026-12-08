@@ -71,7 +71,7 @@ describe('품목 선택 도움창', () => {
   }
 
   const list = () => within(screen.getByRole('grid', { name: '품목 목록' }));
-  const cell = (name: string) => list().findByRole('gridcell', { name }, { timeout: 4000 });
+  const cell = (name: string | RegExp) => list().findByRole('gridcell', { name }, { timeout: 4000 });
   const typeSelect = () => screen.getByRole('combobox', { name: '품목계정' });
   const lastFilters = () => mocks.fetchPickerMaterials.mock.calls.at(-1)?.[0] as MaterialPickerFilters;
   const dialog = () => within(screen.getByRole('dialog'));
@@ -178,6 +178,37 @@ describe('품목 선택 도움창', () => {
     expect(typeSelect()).toHaveTextContent('전체');
     fireEvent.mouseDown(typeSelect());
     expect(await screen.findByRole('option', { name: '제품' })).toBeInTheDocument();
+  });
+
+  describe('품군·품규 트리 옵션', () => {
+    const TREE_ROWS = [
+      material({ materialId: 3, materialCode: '000003', materialName: '반제품 A', materialTypeCode: 'SEMI', parentAt: 'Y', workStandardRegistered: 'Y' }),
+      material({ materialId: 4, materialCode: '000004', materialName: '완제품 A-1', materialTypeCode: 'PRODUCT', parentMaterialId: 3, parentMaterialName: '반제품 A', workStandardRegistered: 'N' }),
+    ];
+
+    it('hierarchyOnly·작업표준서 등록 여부를 서버 조건으로 보내고 기본 조회에는 보내지 않는다', async () => {
+      await open({ hierarchyOnly: true, treeView: true, showWorkStandardStatus: true });
+      expect(lastFilters()).toMatchObject({ hierarchyOnly: true, includeWorkStandard: true });
+    });
+
+    it('옵션을 주지 않으면 필터 키를 보내지 않고 작업표준서 열도 없다', async () => {
+      await open();
+      expect(lastFilters()).not.toHaveProperty('hierarchyOnly');
+      expect(lastFilters()).not.toHaveProperty('includeWorkStandard');
+      expect(list().queryByRole('columnheader', { name: '작업표준서' })).toBeNull();
+    });
+
+    it('품군 아래에 품규를 펼친 트리로 보여 주고 등록·미등록을 표시하며 품규를 더블클릭해 고를 수 있다', async () => {
+      mocks.fetchPickerMaterials.mockResolvedValue(TREE_ROWS);
+      await open({ hierarchyOnly: true, treeView: true, showWorkStandardStatus: true });
+      expect(await list().findByRole('columnheader', { name: '작업표준서' })).toBeInTheDocument();
+      expect(await cell(/반제품 A/)).toBeInTheDocument();
+      expect(await list().findAllByRole('gridcell', { name: '등록' })).toHaveLength(1);
+      expect(await list().findAllByRole('gridcell', { name: '미등록' })).toHaveLength(1);
+      fireEvent.doubleClick(await cell(/완제품 A-1/));
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith(TREE_ROWS[1]);
+    });
   });
 
   it('단건: 행을 더블클릭하면 품목 정보를 한 번 돌려주고 닫는다', async () => {

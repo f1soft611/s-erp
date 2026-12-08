@@ -70,6 +70,8 @@ public class MaterialPickerServiceImpl implements MaterialPickerService {
         params.put("mappedOnly", mappedOnly);
         params.put("mappedIdCsv", csv(mappedIds));
         params.put("limit", MAX_ROWS);
+        params.put("hierarchyOnly", condition.isHierarchyOnly());
+        params.put("includeWorkStandard", condition.isIncludeWorkStandard());
         List<MaterialPickerVO> rows = new ArrayList<MaterialPickerVO>();
         List<MaterialPickerVO> found = dao.selectPickerMaterials(params);
         if (found != null) rows.addAll(found);
@@ -88,6 +90,7 @@ public class MaterialPickerServiceImpl implements MaterialPickerService {
             Map<String, Object> childParams = tenantParams(tenantId);
             childParams.put("materialTypeCodes", typeCodes);
             childParams.put("parentIds", new ArrayList<Long>(parentIds));
+            childParams.put("includeWorkStandard", condition.isIncludeWorkStandard());
             List<MaterialPickerVO> children = dao.selectPickerChildren(childParams);
             if (children != null) {
                 for (MaterialPickerVO child : children) {
@@ -97,6 +100,10 @@ public class MaterialPickerServiceImpl implements MaterialPickerService {
                     }
                 }
             }
+        }
+
+        if (condition.isHierarchyOnly()) {
+            addMissingParents(tenantId, condition.isIncludeWorkStandard(), present, rows);
         }
 
         for (MaterialPickerVO row : rows) {
@@ -111,6 +118,28 @@ public class MaterialPickerServiceImpl implements MaterialPickerService {
             fillPrices(tenantId, tradeType, customerId, baseDate, rows);
         }
         return rows;
+    }
+
+    /** 트리가 끊기지 않도록 조회된 품규의 품군 중 목록에 없는 것을 relatedOnly로 덧붙인다. */
+    private void addMissingParents(Long tenantId, boolean includeWorkStandard, Set<Long> present,
+            List<MaterialPickerVO> rows) throws Exception {
+        Set<Long> missing = new LinkedHashSet<Long>();
+        for (MaterialPickerVO row : rows) {
+            Long parentId = row.getParentMaterialId();
+            if (parentId != null && !present.contains(parentId)) missing.add(parentId);
+        }
+        if (missing.isEmpty()) return;
+        Map<String, Object> parentParams = tenantParams(tenantId);
+        parentParams.put("ids", new ArrayList<Long>(missing));
+        parentParams.put("includeWorkStandard", includeWorkStandard);
+        List<MaterialPickerVO> parents = dao.selectPickerByIds(parentParams);
+        if (parents == null) return;
+        for (MaterialPickerVO parent : parents) {
+            if (present.add(parent.getMaterialId())) {
+                parent.setRelatedOnly("Y");
+                rows.add(parent);
+            }
+        }
     }
 
     private void fillPrices(Long tenantId, String tradeType, Long customerId, LocalDate baseDate,

@@ -289,6 +289,9 @@ export function WorkStandardBasicInfo({
         open={materialPickerOpen}
         onClose={() => setMaterialPickerOpen(false)}
         materialTypeCodes={['PRODUCT', 'SEMI']}
+        hierarchyOnly
+        treeView
+        showWorkStandardStatus
         onChange={(option) => {
           setMaterialPickerOpen(false);
           onSelectMaterial(option);

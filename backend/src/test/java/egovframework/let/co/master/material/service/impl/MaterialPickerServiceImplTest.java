@@ -281,4 +281,38 @@ class MaterialPickerServiceImplTest {
         verify(dao, never()).selectPickerChildren(anyMap());
         verify(prices, never()).findPrices(any(), any(), any(), anyCollection(), any());
     }
+
+    @Test
+    void hierarchyOnlyPassesFlagsAndAddsTheMissingParentAsRelatedOnly() throws Exception {
+        MaterialPickerVO child = row(104L, "000104", "SEMI", "N", 7L);
+        when(dao.selectPickerMaterials(anyMap())).thenReturn(new ArrayList<MaterialPickerVO>(Arrays.asList(child)));
+        MaterialPickerVO parent = row(7L, "000007", "SEMI", "Y", null);
+        when(dao.selectPickerByIds(anyMap())).thenReturn(new ArrayList<MaterialPickerVO>(Arrays.asList(parent)));
+        MaterialPickerSearchCondition condition = condition();
+        condition.setHierarchyOnly(true);
+        condition.setIncludeWorkStandard(true);
+
+        List<MaterialPickerVO> result = service.listPickerMaterials(TENANT, condition);
+
+        assertThat(result).extracting(MaterialPickerVO::getMaterialId).containsExactly(7L, 104L);
+        assertThat(result.get(0).getRelatedOnly()).isEqualTo("Y");
+        assertThat(result.get(1).getRelatedOnly()).isEqualTo("N");
+        ArgumentCaptor<Map<String, Object>> main = ArgumentCaptor.forClass((Class) Map.class);
+        verify(dao).selectPickerMaterials(main.capture());
+        assertThat(main.getValue()).containsEntry("hierarchyOnly", true).containsEntry("includeWorkStandard", true);
+        ArgumentCaptor<Map<String, Object>> byIds = ArgumentCaptor.forClass((Class) Map.class);
+        verify(dao).selectPickerByIds(byIds.capture());
+        assertThat(byIds.getValue()).containsEntry("ids", Arrays.asList(7L)).containsEntry("includeWorkStandard", true);
+    }
+
+    @Test
+    void parentsAreNotLookedUpWithoutHierarchyOnly() throws Exception {
+        MaterialPickerVO child = row(104L, "000104", "SEMI", "N", 7L);
+        when(dao.selectPickerMaterials(anyMap())).thenReturn(new ArrayList<MaterialPickerVO>(Arrays.asList(child)));
+
+        List<MaterialPickerVO> result = service.listPickerMaterials(TENANT, condition());
+
+        assertThat(result).hasSize(1);
+        verify(dao, never()).selectPickerByIds(anyMap());
+    }
 }

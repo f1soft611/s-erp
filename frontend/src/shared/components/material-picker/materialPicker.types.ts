@@ -47,6 +47,8 @@ export type MaterialPickerOption = {
   mapped: 'Y' | 'N';
   /** 품군이 조회되어 함께 포함된 품규이면 Y. */
   relatedOnly: 'Y' | 'N';
+  /** 작업표준서 등록 여부. `showWorkStandardStatus`를 켠 도움창에서만 Y/N, 그 밖에는 빈 문자열. */
+  workStandardRegistered: 'Y' | 'N' | '';
   unitPrice: number | null;
   currency: string;
   foreignUnitPrice: number | null;
@@ -74,6 +76,10 @@ export type MaterialPickerFilters = {
   includeAll: boolean;
   /** 단가 기준일 yyyy-MM-dd. 없으면 서버 오늘. */
   baseDate?: string;
+  /** 품군과 품군에 속한 품규만 조회한다(서버 필터). */
+  hierarchyOnly?: boolean;
+  /** 작업표준서 등록 여부를 함께 조회한다. */
+  includeWorkStandard?: boolean;
 };
 
 /** 한 번에 보여 주는 최대 건수(서버 한도와 같다). */
@@ -93,6 +99,12 @@ type MaterialSelectDialogBaseProps = {
   keyword?: string;
   /** 단가 기준일 yyyy-MM-dd. 없으면 서버 오늘. */
   baseDate?: string;
+  /** 품군과 품군에 속한 품규만 보여 준다. 단독 품목은 숨긴다(서버에서 걸러 낸다). */
+  hierarchyOnly?: boolean;
+  /** 품군 아래에 품규를 펼치는 트리로 보여 준다. 품군에 속하지 않은 품목은 최상위에 나온다. */
+  treeView?: boolean;
+  /** 작업표준서 등록 여부 열을 보여 준다. */
+  showWorkStandardStatus?: boolean;
 };
 
 /** 한 건을 고르는 도움창(기본). */

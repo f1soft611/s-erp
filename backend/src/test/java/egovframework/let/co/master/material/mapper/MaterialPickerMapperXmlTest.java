@@ -78,4 +78,29 @@ class MaterialPickerMapperXmlTest {
                 .endsWith("LIMIT ?");
         assertThat(text).contains("m.material_eng_name ILIKE").contains("m.search_item_name ILIKE");
     }
+
+    @Test
+    void hierarchyAndWorkStandardOptionsOnlyApplyWhenRequested() throws Exception {
+        Configuration configuration = parse();
+        Map<String, Object> plain = new HashMap<String, Object>();
+        plain.put("tenantId", 1L);
+        plain.put("mappedOnly", false);
+        plain.put("limit", 1000);
+        String plainSql = sql(configuration, "selectPickerMaterials", plain);
+        assertThat(plainSql).doesNotContain("hp.parent_at").doesNotContain("tb_co_work_standard_hd");
+
+        Map<String, Object> tree = new HashMap<String, Object>(plain);
+        tree.put("hierarchyOnly", true);
+        tree.put("includeWorkStandard", true);
+        String treeSql = sql(configuration, "selectPickerMaterials", tree);
+        assertThat(treeSql).contains("m.parent_at = 'Y'").contains("hp.parent_at = 'Y'")
+                .contains("tb_co_work_standard_hd ws").contains("ws.tenant_id = m.tenant_id")
+                .contains("AS work_standard_registered");
+
+        Map<String, Object> byIds = new HashMap<String, Object>();
+        byIds.put("tenantId", 1L);
+        byIds.put("ids", Arrays.asList(7L));
+        assertThat(sql(configuration, "selectPickerByIds", byIds)).contains("m.tenant_id = ?").contains("m.use_at = 'Y'")
+                .contains("m.material_id IN");
+    }
 }
