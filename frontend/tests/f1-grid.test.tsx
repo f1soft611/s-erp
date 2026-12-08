@@ -2061,7 +2061,7 @@ describe('F1-GRID column management', () => {
     ).toBe(true);
   });
 
-  it('reorders columns according to the given field order, keeping unknown fields at the end', () => {
+  it('reorders columns according to the given field order, placing unknown fields after their configured predecessor', () => {
     const configuredColumns = [
       { field: 'code', headerName: '코드' },
       { field: 'order', headerName: '정렬' },
@@ -2073,6 +2073,27 @@ describe('F1-GRID column management', () => {
         (column) => column.field,
       ),
     ).toEqual(['status', 'code', 'order']);
+  });
+
+  it('inserts a column added later right after its configured predecessor instead of at the end', () => {
+    // 처음 그릴 때(또는 저장된 배치)에 없던 컬럼(예: WMS 설정을 읽은 뒤 추가되는 Location)은
+    // 정의상 바로 앞 컬럼 뒤에 들어가야 한다. 사용자가 바꾼 순서는 유지한다.
+    const configuredColumns = [
+      { field: 'code', headerName: '코드' },
+      { field: 'name', headerName: '이름' },
+      { field: 'order', headerName: '정렬' },
+      { field: 'status', headerName: '상태' },
+    ] satisfies F1GridColumn<MenuRow>[];
+
+    expect(
+      reorderGridColumns(configuredColumns, ['code', 'order', 'status']).map((column) => column.field),
+    ).toEqual(['code', 'name', 'order', 'status']);
+    expect(
+      reorderGridColumns(configuredColumns, ['status', 'code', 'order']).map((column) => column.field),
+    ).toEqual(['status', 'code', 'name', 'order']);
+    expect(
+      reorderGridColumns(configuredColumns, ['order', 'status']).map((column) => column.field),
+    ).toEqual(['code', 'name', 'order', 'status']);
   });
 
   it('moves a field before the target field position', () => {

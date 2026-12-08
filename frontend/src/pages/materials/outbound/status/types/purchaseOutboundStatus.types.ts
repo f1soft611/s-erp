@@ -37,6 +37,12 @@ export type PurchaseOutboundHistoryRow = {
   materialName: string | null;
   outboundQty: number;
   warehouseName: string | null;
+  /** 재고 연결 이전 행은 null */
+  lotNo?: string | null;
+  locationCode?: string | null;
+  /** LOT 소비기한·제조일(yyyy-MM-dd). 재고 연결 이전 행은 null */
+  expireDt?: string | null;
+  manufactureDt?: string | null;
   remark: string | null;
 };
 

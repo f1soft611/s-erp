@@ -2,6 +2,7 @@ package egovframework.let.materials.receipt.create.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -29,6 +30,7 @@ import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.materials.arrival.create.domain.model.PurchaseArrivalDetailVO;
 import egovframework.let.materials.arrival.create.domain.model.PurchaseArrivalVO;
 import egovframework.let.materials.arrival.create.domain.repository.PurchaseArrivalDAO;
+import egovframework.let.materials.lot.domain.model.MaterialLotVO;
 import egovframework.let.materials.order.create.domain.repository.PurchaseOrderDAO;
 import egovframework.let.materials.receipt.create.domain.model.PurchaseReceiptDetailSaveRequestVO;
 import egovframework.let.materials.receipt.create.domain.model.PurchaseReceiptDetailVO;
@@ -60,17 +62,23 @@ class PurchaseReceiptServiceImplTest {
     private PurchaseRequestDAO requestDAO;
     @Mock
     private IdSequenceService idSequenceService;
+    @Mock
+    private PurchaseReceiptStockRecorder stockRecorder;
 
     private PurchaseReceiptServiceImpl service;
 
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
+        MaterialLotVO issuedLot = new MaterialLotVO();
+        issuedLot.setLotId(77L);
+        issuedLot.setLotNo("X000001");
+        when(stockRecorder.issueLot(any(), any(), any(), any(), any(), any())).thenReturn(issuedLot);
         service = new PurchaseReceiptServiceImpl(receiptDAO, arrivalDAO, orderDAO, confirmDAO, requestDAO, idSequenceService, DecimalPolicyTestSupport.policyService(),
-                mock(SystemChangeHistoryService.class));
+                mock(SystemChangeHistoryService.class), stockRecorder, new egovframework.let.co.master.location.service.impl.LocationServiceImpl(org.mockito.Mockito.mock(egovframework.let.co.master.location.domain.repository.LocationDAO.class), DecimalPolicyTestSupport.policyService(), org.mockito.Mockito.mock(SystemChangeHistoryService.class)));
         when(confirmDAO.existsWarehouse(anyMap())).thenReturn(true);
         when(orderDAO.existsTaxType(anyMap())).thenReturn(true);
-        when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);
+        when(idSequenceService.nextValueInNewTransaction(anyString(), anyString(), anyString())).thenReturn(1L);
         when(receiptDAO.insertReceiptHeader(anyMap())).thenReturn(RECEIPT_ID);
         when(receiptDAO.insertReceiptDetail(anyMap())).thenReturn(901L);
         when(receiptDAO.selectReceiptForUpdate(anyMap())).thenReturn(lockedReceipt("Y"));
@@ -105,7 +113,7 @@ class PurchaseReceiptServiceImplTest {
         PurchaseReceiptVO result = service.createFromArrival(TENANT, USER, 5L, 7L, created);
 
         assertThat(result).isNotNull();
-        verify(idSequenceService).nextValue("MATERIAL_RECEIPT_NO", "1", "20261116");
+        verify(idSequenceService).nextValueInNewTransaction("MATERIAL_RECEIPT_NO", "1", "20261116");
         ArgumentCaptor<Map<String, Object>> header = mapCaptor();
         verify(receiptDAO).insertReceiptHeader(header.capture());
         assertThat(header.getValue()).containsEntry("receiptNo", "MI-20261116-0001")
@@ -125,6 +133,15 @@ class PurchaseReceiptServiceImplTest {
                 .containsEntry("warehouseId", 30L).containsEntry("remark", "행1 비고");
         assertThat((BigDecimal) detail.getAllValues().get(0).get("receiptQty")).isEqualByComparingTo("5");
         assertThat(detail.getAllValues().get(1)).containsEntry("lineNo", 2).containsEntry("purchaseArrivalDetailId", 22L);
+        // 무검사 자동 입고도 행마다 LOT를 발급하고 재고에 더한다(사양서 20261204_012 2절).
+        assertThat(detail.getAllValues().get(0)).containsEntry("lotNo", "X000001");
+        verify(stockRecorder, times(2)).issueLot(org.mockito.ArgumentMatchers.eq(TENANT), org.mockito.ArgumentMatchers.eq(USER),
+                any(), any(), any(), org.mockito.ArgumentMatchers.eq(LocalDate.of(2026, 11, 16)));
+        verify(stockRecorder, times(2)).recordReceipt(org.mockito.ArgumentMatchers.eq(TENANT),
+                org.mockito.ArgumentMatchers.eq(USER), org.mockito.ArgumentMatchers.eq(RECEIPT_ID),
+                org.mockito.ArgumentMatchers.eq("MI-20261116-0001"), org.mockito.ArgumentMatchers.eq(LocalDate.of(2026, 11, 16)),
+                any(), any(), org.mockito.ArgumentMatchers.eq(30L), org.mockito.ArgumentMatchers.eq(""), any(),
+                org.mockito.ArgumentMatchers.eq(77L));
     }
 
     @Test
@@ -163,6 +180,32 @@ class PurchaseReceiptServiceImplTest {
         verify(receiptDAO).updateReceiptHeader(receiptHeader.capture());
         assertThat((BigDecimal) receiptHeader.getValue().get("supplyAmt")).isEqualByComparingTo("10600");
         verify(arrivalDAO, never()).deleteArrivalDetail(anyMap());
+    }
+
+    @Test
+    void updatingDatesSyncsThemToTheRowsLotButSameDatesDoNotTouchTheLot() throws Exception {
+        PurchaseReceiptDetailSaveRequestVO first = update(71L, "5", "1000");
+        first.setManufactureDt(LocalDate.of(2026, 11, 1));
+        first.setExpireDt(LocalDate.of(2026, 12, 30));
+
+        service.updateReceipt(TENANT, USER, RECEIPT_ID, payload(first, update(72L, "2", "2000")));
+
+        verify(stockRecorder).syncLotDates(org.mockito.ArgumentMatchers.eq(TENANT), org.mockito.ArgumentMatchers.eq(USER),
+                any(), org.mockito.ArgumentMatchers.eq(LocalDate.of(2026, 11, 1)),
+                org.mockito.ArgumentMatchers.eq(LocalDate.of(2026, 12, 30)));
+        // 날짜를 바꾸지 않은 행(72)은 LOT를 건드리지 않는다.
+        verify(stockRecorder, times(1)).syncLotDates(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void updateRejectsAManufactureDateAfterTheReceiptDateWithoutTouchingTheLot() throws Exception {
+        PurchaseReceiptSaveRequestVO payload = payload(update(71L, "5", "1000"), update(72L, "2", "2000"));
+        payload.getDetails().get(0).setManufactureDt(payload.getReceiptDt().plusDays(1));
+
+        assertThatThrownBy(() -> service.updateReceipt(TENANT, USER, RECEIPT_ID, payload))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("제조일자는 입고일자보다 늦을 수 없습니다");
+        verify(stockRecorder, never()).syncLotDates(any(), any(), any(), any(), any());
     }
 
     @Test

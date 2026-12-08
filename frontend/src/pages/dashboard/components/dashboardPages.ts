@@ -54,6 +54,7 @@ export const CommonCodeManagementPage = lazyPage(() => import('../../co/master/c
 export const CustomerManagementPage = lazyPage(() => import('../../co/master/customers/CustomerManagementPage'), 'CustomerManagementPage');
 export const CompanyInfoPage = lazyPage(() => import('../../co/master/company/CompanyInfoPage'), 'CompanyInfoPage');
 export const WarehouseManagementPage = lazyPage(() => import('../../co/master/warehouse/WarehouseManagementPage'), 'WarehouseManagementPage');
+export const LocationManagementPage = lazyPage(() => import('../../co/master/location/LocationManagementPage'), 'LocationManagementPage');
 export const MaterialManagementPage = lazyPage(() => import('../../co/master/materials/MaterialManagementPage'), 'MaterialManagementPage');
 export const ItemPartnerPriceManagementPage = lazyPage(() => import('../../co/master/item-partner-prices/ItemPartnerPriceManagementPage'), 'ItemPartnerPriceManagementPage');
 export const WorkStandardCreatePage = lazyPage(() => import('../../co/work-standard/create/WorkStandardCreatePage'), 'WorkStandardCreatePage');
@@ -78,6 +79,10 @@ export const PurchaseRequestStatusPage = lazyPage(() => import('../../materials/
 export const PurchaseOutboundRequestCreatePage = lazyPage(() => import('../../materials/outbound/request/PurchaseOutboundRequestCreatePage'), 'PurchaseOutboundRequestCreatePage');
 export const PurchaseOutboundCreatePage = lazyPage(() => import('../../materials/outbound/create/PurchaseOutboundCreatePage'), 'PurchaseOutboundCreatePage');
 export const PurchaseOutboundStatusPage = lazyPage(() => import('../../materials/outbound/status/PurchaseOutboundStatusPage'), 'PurchaseOutboundStatusPage');
+export const StockClosingPage = lazyPage(() => import('../../materials/stock/closing/StockClosingPage'), 'StockClosingPage');
+export const StockOpeningCreatePage = lazyPage(() => import('../../materials/stock/opening/create/StockOpeningCreatePage'), 'StockOpeningCreatePage');
+export const StockOpeningStatusPage = lazyPage(() => import('../../materials/stock/opening/status/StockOpeningStatusPage'), 'StockOpeningStatusPage');
+export const StockStatusPage = lazyPage(() => import('../../materials/stock/status/StockStatusPage'), 'StockStatusPage');
 export const PurchaseOrderCreatePage = lazyPage(() => import('../../materials/order/create/PurchaseOrderCreatePage'), 'PurchaseOrderCreatePage');
 export const PurchaseOrderStatusPage = lazyPage(() => import('../../materials/order/status/PurchaseOrderStatusPage'), 'PurchaseOrderStatusPage');
 export const PurchaseArrivalCreatePage = lazyPage(() => import('../../materials/arrival/create/PurchaseArrivalCreatePage'), 'PurchaseArrivalCreatePage');

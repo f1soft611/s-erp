@@ -41,6 +41,8 @@ export const PURCHASE_ARRIVAL_LABELS: Record<string, FieldEntry> = {
   'details[].totalAmt': '합계',
   'details[].warehouseId': HIDDEN('입고창고 ID'),
   'details[].warehouseName': '입고창고',
+  'details[].locationCode': 'Location',
+  'details[].locationName': 'Location명',
   'details[].manufactureDt': '제조일',
   'details[].expireDt': '소비기한',
   'details[].lotNo': 'LOT번호',

@@ -2,6 +2,14 @@ import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
 import { calculateOrderAmounts, isTaxable, type PurchaseAmountRules } from '../../../order/create/data/purchaseOrderAmounts';
 import type { PurchaseOrderSelectOption, PurchaseOrderTaxType } from '../../../order/create/types/purchaseOrder.types';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
+import type { LocationDefault } from '../../../../../shared/components/location-picker';
+import {
+  createLocationGridColumn,
+  insertLocationColumn,
+  warehouseChangePatch,
+} from '../../../../../shared/components/location-picker/locationGridColumn';
+
+export { differsFromDefaultLocation } from '../../../../../shared/components/location-picker/locationGridColumn';
 
 const DECIMAL_COLUMNS = getDecimalColumnContract('materials.receipt');
 
@@ -20,6 +28,8 @@ export type PurchaseReceiptRow = {
   receivableQty: number | null;
   arrivalNo: string;
   orderNo: string;
+  /** 품목 ID. 기본 위치 조회·위치 선택 도움창에 쓴다(없으면 null). */
+  materialId: number | null;
   materialCode: string;
   materialName: string;
   materialSpec: string;
@@ -29,6 +39,10 @@ export type PurchaseReceiptRow = {
   receiptQty: number | null;
   unitPrice: number | null;
   warehouseId: string;
+  /** 보관위치(Location) 코드. 미지정이면 빈 문자열. WMS를 쓰지 않으면 항상 빈 문자열로 저장된다. */
+  locationCode: string;
+  /** 보관위치 이름(표시용). 미지정이면 "미지정". */
+  locationName: string;
   manufactureDt: string;
   expireDt: string;
   lotNo: string;
@@ -62,6 +76,14 @@ type ColumnOptions = {
   warehouseOptions: PurchaseOrderSelectOption[];
   /** 정책 금액 규칙. 정책을 읽기 전에는 없다. */
   amountRules?: PurchaseAmountRules;
+  /** WMS(Location) 사용 여부. true일 때만 Location 칸을 창고 칸 뒤에 보여 준다. */
+  wmsEnabled?: boolean;
+  /** 품목+창고별 기본 위치. 창고를 바꾸면 새 창고의 기본 위치로 다시 채우고, 기본과 다른 값은 굵게 표시한다. */
+  locationDefaults?: LocationDefault[];
+  /** 저장된 입고 조회(읽기 전용)면 위치 이름만 보여 준다. */
+  locationNameOnly?: boolean;
+  /** 편집할 수 있는 행의 Location 칸에서 위치 선택 도움창을 연다(셀 더블클릭·Enter 후 코드 선택 버튼). */
+  onOpenLocationPicker?: (row: PurchaseReceiptRow, applyPatch: (patch: Partial<PurchaseReceiptRow>) => void) => void;
 };
 
 export function createPurchaseReceiptColumns({
@@ -70,13 +92,17 @@ export function createPurchaseReceiptColumns({
   vatIncluded,
   warehouseOptions,
   amountRules,
+  wmsEnabled = false,
+  locationDefaults = [],
+  locationNameOnly = false,
+  onOpenLocationPicker,
 }: ColumnOptions): F1GridColumn<PurchaseReceiptRow>[] {
   const readOnly = { editable: false } as const;
   const patch = (row: PurchaseReceiptRow, changes: Partial<PurchaseReceiptRow>): Partial<PurchaseReceiptRow> => {
     const merged = { ...row, ...changes };
     return { ...changes, ...calculateOrderAmounts(merged.receiptQty, merged.unitPrice, taxType, vatIncluded, null, amountRules) };
   };
-  return [
+  const columns: F1GridColumn<PurchaseReceiptRow>[] = [
     { field: 'inspectionNo', headerName: '검사번호', type: 'text', width: 150, align: 'center', pinned: 'left', ...readOnly },
     { field: 'arrivalNo', headerName: '가입고번호', type: 'text', width: 150, align: 'center', ...readOnly },
     { field: 'orderNo', headerName: '발주번호', type: 'text', width: 150, align: 'center', ...readOnly },
@@ -147,7 +173,8 @@ export function createPurchaseReceiptColumns({
       editable,
       required: true,
       validate: (value) => (value ? true : '입고창고를 선택해 주세요.'),
-      onValueChange: (_row, value) => ({ warehouseId: String(value ?? '') }),
+      // 창고를 바꾸면 새 창고 기준 기본 위치로 다시 채운다(없으면 미지정).
+      onValueChange: (row, value) => warehouseChangePatch(row, value, wmsEnabled, locationDefaults),
     },
     { field: 'manufactureDt', headerName: '제조일', type: 'date', width: 120, editable },
     {
@@ -173,4 +200,11 @@ export function createPurchaseReceiptColumns({
       validate: (value) => (String(value ?? '').trim().length <= 500 ? true : '비고는 500자 이내로 입력해 주세요.'),
     },
   ];
+  // Location 칸은 입고창고 칸 바로 뒤에 둔다. WMS를 쓰지 않으면 보여 주지 않는다.
+  return insertLocationColumn(columns, wmsEnabled, () => createLocationGridColumn<PurchaseReceiptRow>({
+    editable,
+    defaults: locationDefaults,
+    nameOnly: () => locationNameOnly,
+    onOpenLocationPicker,
+  }));
 }

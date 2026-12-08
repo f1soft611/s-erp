@@ -71,6 +71,9 @@ public class PurchaseReceiptCandidateVO implements Serializable {
     @Schema(description = "품목 코드", example = "000012")
     private String materialCode;
 
+    @Schema(description = "LOT 관리 여부(Y면 입고 저장 시 약어+일자+순번 LOT 생성, 그 외는 X+품목코드)", example = "N")
+    private String lotManagementAt;
+
     @Schema(description = "품목명", example = "샘플 품목 009")
     private String materialName;
 
@@ -97,6 +100,12 @@ public class PurchaseReceiptCandidateVO implements Serializable {
 
     @Schema(description = "입고창고명", example = "자재창고")
     private String warehouseName;
+
+    @Schema(description = "가입고 행의 입고 예정 Location 코드(입고 초기값). 미지정은 빈 문자열", example = "A-01")
+    private String locationCode;
+
+    @Schema(description = "가입고 행의 입고 예정 Location 이름. 미지정이면 미지정", example = "A구역 1열")
+    private String locationName;
 
     @Schema(description = "제조일", example = "2026-11-10")
     private LocalDate manufactureDt;

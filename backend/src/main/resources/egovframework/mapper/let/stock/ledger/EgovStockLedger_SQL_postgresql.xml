@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 재고 수불 이력·현재고. 사양서 docs/spec/20261204/20261204_012_입고재고연결_상세사양서.md -->
+<mapper namespace="StockLedgerDAO">
+
+    <!-- 현재 재고마감일: 테넌트의 최신 마감 이력 행. 해제 행이면 NULL -->
+    <select id="selectClosedUntil" parameterType="long" resultType="java.time.LocalDate">
+        SELECT c.closing_dt
+          FROM tb_stock_closing c
+         WHERE c.tenant_id = #{value}
+         ORDER BY c.closing_id DESC
+         LIMIT 1
+    </select>
+
+    <sql id="ledgerColumns">
+        l.stock_ledger_id AS stockLedgerId,
+        l.tenant_id AS tenantId,
+        l.posting_dt AS postingDt,
+        l.io_type AS ioType,
+        l.io_sign AS ioSign,
+        l.io_qty AS ioQty,
+        l.warehouse_id AS warehouseId,
+        l.location_code AS locationCode,
+        l.material_id AS materialId,
+        l.lot_id AS lotId,
+        l.source_type AS sourceType,
+        l.source_id AS sourceId,
+        l.source_detail_id AS sourceDetailId,
+        l.source_no AS sourceNo,
+        l.reverse_ledger_id AS reverseLedgerId,
+        l.remark AS remark,
+        l.created_by AS createdBy
+    </sql>
+
+    <select id="insertLedger" parameterType="egovframework.let.stock.ledger.domain.model.StockLedgerVO" resultType="long"
+            flushCache="true" useCache="false">
+        INSERT INTO tb_stock_ledger (
+            tenant_id, posting_dt, io_type, io_sign, io_qty, warehouse_id, location_code, material_id, lot_id,
+            source_type, source_id, source_detail_id, source_no, reverse_ledger_id, remark, created_by, created_at
+        ) VALUES (
+            #{tenantId}, #{postingDt, jdbcType=DATE}, #{ioType}, #{ioSign}, #{ioQty}, #{warehouseId}, #{locationCode},
+            #{materialId}, #{lotId}, #{sourceType, jdbcType=VARCHAR}, #{sourceId, jdbcType=BIGINT},
+            #{sourceDetailId, jdbcType=BIGINT}, #{sourceNo, jdbcType=VARCHAR}, #{reverseLedgerId, jdbcType=BIGINT},
+            #{remark, jdbcType=VARCHAR}, #{createdBy}, CURRENT_TIMESTAMP
+        )
+        RETURNING stock_ledger_id
+    </select>
+
+    <!-- 교착 방지: 문서가 건드린 현재고 키 목록(정렬은 서비스에서). 상세 지정 시 그 상세만. -->
+    <select id="selectOnhandKeysBySource" parameterType="map"
+            resultType="egovframework.let.stock.ledger.domain.model.StockUnitKeyVO">
+        SELECT DISTINCT l.warehouse_id AS warehouseId, l.location_code AS locationCode,
+               l.material_id AS materialId, l.lot_id AS lotId
+        FROM tb_stock_ledger l
+        WHERE l.tenant_id = #{tenantId}
+          AND l.source_type = #{sourceType}
+          <if test="sourceId != null">AND l.source_id = #{sourceId}</if>
+          <if test="sourceDetailId != null">AND l.source_detail_id = #{sourceDetailId}</if>
+    </select>
+
+    <select id="lockOnhandRow" parameterType="map" resultType="long" flushCache="true" useCache="false">
+        SELECT o.lot_id
+        FROM tb_stock_onhand o
+        WHERE o.tenant_id = #{tenantId}
+          AND o.warehouse_id = #{warehouseId}
+          AND o.location_code = #{locationCode}
+          AND o.material_id = #{materialId}
+          AND o.lot_id = #{lotId}
+        FOR UPDATE
+    </select>
+
+    <!-- 재고 단위 행이 없으면 만들고, 있으면 수량을 더한다. -->
+    <update id="addOnhand" parameterType="map">
+        INSERT INTO tb_stock_onhand (
+            tenant_id, warehouse_id, location_code, material_id, lot_id, stock_qty, created_by, created_at
+        ) VALUES (
+            #{tenantId}, #{warehouseId}, #{locationCode}, #{materialId}, #{lotId}, #{qty}, #{actorId}, CURRENT_TIMESTAMP
+        )
+        ON CONFLICT (tenant_id, warehouse_id, location_code, material_id, lot_id) DO UPDATE
+        SET stock_qty = tb_stock_onhand.stock_qty + EXCLUDED.stock_qty,
+            updated_by = #{actorId},
+            updated_at = CURRENT_TIMESTAMP
+    </update>
+
+    <!-- 조건부 감소: 재고가 부족하면 0행. 검사와 차감이 한 문장이라 동시 출고에도 마이너스가 되지 않는다. -->
+    <update id="subtractOnhand" parameterType="map">
+        UPDATE tb_stock_onhand
+        SET stock_qty = stock_qty - #{qty},
+            updated_by = #{actorId},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId}
+          AND warehouse_id = #{warehouseId}
+          AND location_code = #{locationCode}
+          AND material_id = #{materialId}
+          AND lot_id = #{lotId}
+          AND stock_qty &gt;= #{qty}
+    </update>
+
+    <select id="selectActiveBySource" parameterType="map" resultType="egovframework.let.stock.ledger.domain.model.StockLedgerVO"
+            flushCache="true" useCache="false">
+        SELECT <include refid="ledgerColumns"/>
+        FROM tb_stock_ledger l
+        WHERE l.tenant_id = #{tenantId}
+          AND l.source_type = #{sourceType}
+          AND l.source_detail_id = #{sourceDetailId}
+          AND l.reverse_ledger_id IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM tb_stock_ledger r
+              WHERE r.reverse_ledger_id = l.stock_ledger_id
+          )
+        ORDER BY l.stock_ledger_id
+        FOR UPDATE OF l
+    </select>
+
+    <select id="selectLedgerForUpdate" parameterType="map" resultType="egovframework.let.stock.ledger.domain.model.StockLedgerVO"
+            flushCache="true" useCache="false">
+        SELECT <include refid="ledgerColumns"/>
+        FROM tb_stock_ledger l
+        WHERE l.tenant_id = #{tenantId}
+          AND l.stock_ledger_id = #{stockLedgerId}
+        FOR UPDATE
+    </select>
+
+    <select id="existsReversal" parameterType="map" resultType="boolean" flushCache="true" useCache="false">
+        SELECT EXISTS (
+            SELECT 1 FROM tb_stock_ledger r
+            WHERE r.tenant_id = #{tenantId}
+              AND r.reverse_ledger_id = #{stockLedgerId}
+        )
+    </select>
+
+</mapper>

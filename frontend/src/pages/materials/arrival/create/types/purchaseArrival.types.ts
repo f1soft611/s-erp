@@ -43,6 +43,8 @@ export type PurchaseArrivalPayload = {
     arrivalQty: number;
     unitPrice: number;
     warehouseId: number;
+    /** 보관위치(Location) 코드. 미지정이면 빈 문자열. */
+    locationCode: string;
     vatAmt: number;
     manufactureDt: string | null;
     expireDt: string | null;
@@ -72,6 +74,10 @@ export type PurchaseArrivalDetailItem = {
   totalAmt: number;
   warehouseId: number;
   warehouseName: string | null;
+  /** 보관위치(Location) 코드. 미지정이면 빈 문자열. */
+  locationCode?: string | null;
+  /** 보관위치 이름. 미지정이면 "미지정". */
+  locationName?: string | null;
   manufactureDt: string | null;
   expireDt: string | null;
   lotNo: string | null;

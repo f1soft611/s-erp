@@ -107,6 +107,15 @@
     "vatAmt": { "type": "currency" },
     "totalAmt": { "type": "currency" }
   },
+  "materials.stockOpening": {
+    "openingQty": { "type": "number" }
+  },
+  "materials.stockStatus": {
+    "carryQty": { "type": "number" },
+    "inQty": { "type": "number" },
+    "outQty": { "type": "number" },
+    "stockQty": { "type": "number" }
+  },
   "materials.outbound": {
     "requestQty": { "type": "number" },
     "outboundQty": { "type": "number" }

@@ -107,6 +107,10 @@
                m.material_name AS materialName,
                o.outbound_qty AS outboundQty,
                w.warehouse_name AS warehouseName,
+               o.lot_no AS lotNo,
+               o.location_code AS locationCode,
+               to_char(lt.expire_dt, 'YYYY-MM-DD') AS expireDt,
+               to_char(lt.manufacture_dt, 'YYYY-MM-DD') AS manufactureDt,
                o.remark AS remark
         FROM tb_purchase_outbound_dt o
         JOIN tb_purchase_outbound_hd oh
@@ -120,6 +124,9 @@
         LEFT JOIN tb_material_info m
           ON m.material_id = d.material_id
          AND m.tenant_id = d.tenant_id
+        LEFT JOIN tb_material_lot lt
+          ON lt.lot_id = o.lot_id
+         AND lt.tenant_id = o.tenant_id
         LEFT JOIN tb_warehouse w
           ON w.warehouse_id = o.warehouse_id
         WHERE o.tenant_id = #{tenantId, jdbcType=BIGINT}

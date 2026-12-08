@@ -79,6 +79,15 @@ public class PurchaseOutboundDetailVO implements Serializable {
     @Schema(description = "출고 창고 이름")
     private String warehouseName;
 
+    @Schema(description = "출고 Location 코드(미지정은 빈 문자열, 재고 연결 이전 행은 null)")
+    private String locationCode;
+
+    @Schema(description = "출고 LOT ID(재고 연결 이전 행은 null)", example = "900")
+    private Long lotId;
+
+    @Schema(description = "출고 LOT 번호(화면 표시용)")
+    private String lotNo;
+
     @Schema(description = "사용용도 이름")
     private String useTypeName;
 

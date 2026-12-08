@@ -3,6 +3,11 @@ import { calculateOrderAmounts, isTaxable, type PurchaseAmountRules } from '../.
 import { DEFAULT_CURRENCY } from '../../../order/create/services/purchaseOrder.service';
 import type { PurchaseOrderTaxType } from '../../../order/create/types/purchaseOrder.types';
 import type { PurchaseArrivalRow } from '../data/purchaseArrivalColumns';
+import {
+  UNASSIGNED_LOCATION_NAME,
+  findDefaultLocation,
+  type LocationDefault,
+} from '../../../../../shared/components/location-picker';
 import type {
   PurchaseArrivalCandidate,
   PurchaseArrivalDetailItem,
@@ -58,13 +63,18 @@ export async function cancelPurchaseArrival(purchaseArrivalId: number): Promise<
   );
 }
 
-/** 발주 불러오기 행 → 그리드 행. 수량은 발주 잔량, 단가·창고는 발주값을 기본값으로 쓴다. */
+/**
+ * 발주 불러오기 행 → 그리드 행. 수량은 발주 잔량, 단가·창고는 발주값을 기본값으로 쓴다.
+ * Location은 (행 창고, 품목)의 기본 위치로 채우고 없으면 미지정이다(`locationDefaults`, 사양서 20261204_014).
+ */
 export function candidateToRow(
   candidate: PurchaseArrivalCandidate,
   taxType: PurchaseOrderTaxType,
   vatIncluded: boolean,
   amountRules?: PurchaseAmountRules,
+  locationDefaults: LocationDefault[] = [],
 ): PurchaseArrivalRow {
+  const warehouseId = candidate.warehouseId == null ? '' : String(candidate.warehouseId);
   const unitPrice = candidate.unitPrice == null ? null : Number(candidate.unitPrice);
   const remainQty = Number(candidate.remainQty);
   return {
@@ -81,7 +91,8 @@ export function candidateToRow(
     remainQty,
     arrivalQty: remainQty,
     unitPrice,
-    warehouseId: candidate.warehouseId == null ? '' : String(candidate.warehouseId),
+    warehouseId,
+    ...findDefaultLocation(locationDefaults, warehouseId, candidate.materialId),
     manufactureDt: '',
     expireDt: '',
     lotNo: '',
@@ -110,6 +121,8 @@ export function detailToRow(detail: PurchaseArrivalDetailItem): PurchaseArrivalR
     arrivalQty: Number(detail.arrivalQty),
     unitPrice: Number(detail.unitPrice),
     warehouseId: String(detail.warehouseId),
+    locationCode: (detail.locationCode ?? '').trim(),
+    locationName: (detail.locationCode ?? '').trim() ? (detail.locationName ?? '') : UNASSIGNED_LOCATION_NAME,
     manufactureDt: detail.manufactureDt ?? '',
     expireDt: detail.expireDt ?? '',
     lotNo: detail.lotNo ?? '',
@@ -160,6 +173,10 @@ export function validateArrivalInput(
   return messages;
 }
 
+/**
+ * 저장 요청을 만든다. `wmsEnabled`가 false(WMS 미사용으로 확인됨)이면 Location은 항상 빈 문자열(미지정)로 보낸다.
+ * 사용 여부를 아직 모르면(undefined) 행 값을 그대로 보낸다. 서버도 WMS 미사용이면 값을 무시하고 빈 문자열로 저장한다.
+ */
 export function buildArrivalPayload(
   input: {
     arrivalDt: string;
@@ -167,6 +184,7 @@ export function buildArrivalPayload(
     taxType: PurchaseOrderTaxType;
     vatIncluded: boolean;
     remark: string;
+    wmsEnabled?: boolean;
   },
   rows: PurchaseArrivalRow[],
 ): PurchaseArrivalPayload {
@@ -182,6 +200,7 @@ export function buildArrivalPayload(
       arrivalQty: Number(row.arrivalQty),
       unitPrice: Number(row.unitPrice),
       warehouseId: Number(row.warehouseId),
+      locationCode: input.wmsEnabled === false ? '' : (row.locationCode ?? '').trim(),
       vatAmt: row.vatAmt,
       manufactureDt: row.manufactureDt ? row.manufactureDt : null,
       expireDt: row.expireDt ? row.expireDt : null,

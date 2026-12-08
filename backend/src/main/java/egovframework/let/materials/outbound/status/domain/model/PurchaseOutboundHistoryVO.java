@@ -51,6 +51,18 @@ public class PurchaseOutboundHistoryVO implements Serializable {
     @Schema(description = "출고창고명")
     private String warehouseName;
 
+    @Schema(description = "LOT 번호(재고 연결 이전 행은 null)")
+    private String lotNo;
+
+    @Schema(description = "Location 코드(미지정은 빈 문자열, 재고 연결 이전 행은 null)")
+    private String locationCode;
+
+    @Schema(description = "LOT 소비기한(yyyy-MM-dd, LOT 없으면 null)")
+    private String expireDt;
+
+    @Schema(description = "LOT 제조일(yyyy-MM-dd, LOT 없으면 null)")
+    private String manufactureDt;
+
     @Schema(description = "행 비고")
     private String remark;
 }

@@ -158,3 +158,7 @@ mvn spring-boot:run
 
 - 소수점 계산·저장은 `DecimalColumnContract`와 모듈 정책 진입점(예: `DecimalPolicy`, 영업은 `DecimalPolicy.forModule("SALES", …)`)을 거칩니다. 컬럼별 자릿수·반올림을 서버 코드에 직접 쓰지 않습니다.
 - 계약 JSON은 프론트 `src/shared/config/decimal-column-contract.json` 한 파일을 Maven이 복사해 사용합니다. 예외 컬럼 설정 방법과 JSON 예시, 신규 모듈 적용 절차는 [공통 소수점 계약 가드레일 사양](../docs/spec/20261126/20261126_001_공통_소수점_계약_가드레일_상세사양서.md)을 따릅니다.
+
+## 재고 입출고 규칙
+
+재고를 변경하는 서비스는 `StockLedgerService`로만 수불을 기록하고, 현재고 행은 (창고, Location, 품목, LOT) 정렬 순서로 잠근다. 수정·취소는 역분개로 처리하고 LOT 채번은 독립 소형 풀을 쓴다. 상세와 필수 테스트는 [재고 입출고 업무화면 개발 지침](../docs/spec/20261207/20261207_007_재고입출고_업무화면_개발지침.md)을 따른다.

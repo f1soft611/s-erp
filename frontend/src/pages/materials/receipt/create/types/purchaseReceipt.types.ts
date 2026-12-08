@@ -29,6 +29,12 @@ export type PurchaseReceiptCandidate = {
   warehouseName: string | null;
   manufactureDt: string | null;
   expireDt: string | null;
+  /** LOT 관리 여부(Y면 저장 시 약어+일자+순번 LOT, 그 외는 X+품목코드). 저장 전 미리보기에 쓴다. */
+  lotManagementAt?: string | null;
+  /** 가입고 행에 저장된 보관위치(Location) 코드. 미지정이면 빈 문자열. 입고 행의 처음 값으로 쓴다. */
+  locationCode?: string | null;
+  /** 가입고 행에 저장된 보관위치 이름. 미지정이면 "미지정". */
+  locationName?: string | null;
 };
 
 export type PurchaseReceiptCandidateResult = {
@@ -50,6 +56,8 @@ export type PurchaseReceiptPayload = {
     receiptQty: number;
     unitPrice: number;
     warehouseId: number;
+    /** 보관위치(Location) 코드. 미지정이면 빈 문자열. */
+    locationCode: string;
     vatAmt: number;
     manufactureDt: string | null;
     expireDt: string | null;
@@ -91,6 +99,10 @@ export type PurchaseReceiptDetailItem = {
   totalAmt: number;
   warehouseId: number;
   warehouseName: string | null;
+  /** 보관위치(Location) 코드. 미지정이면 빈 문자열. */
+  locationCode?: string | null;
+  /** 보관위치 이름. 미지정이면 "미지정". */
+  locationName?: string | null;
   manufactureDt: string | null;
   expireDt: string | null;
   lotNo: string | null;

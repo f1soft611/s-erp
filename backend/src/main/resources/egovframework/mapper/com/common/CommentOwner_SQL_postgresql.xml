@@ -65,6 +65,11 @@
                 WHERE tenant_id = #{tenantId} AND work_standard_id = #{ownerId}
                 LIMIT 1
             </when>
+            <when test="ownerType == 'STOCK_OPENING'">
+                SELECT 1 FROM tb_stock_opening_hd
+                WHERE tenant_id = #{tenantId} AND stock_opening_id = #{ownerId}
+                LIMIT 1
+            </when>
             <otherwise>
                 SELECT 1 WHERE FALSE
             </otherwise>

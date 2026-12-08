@@ -157,14 +157,15 @@
     <select id="insertArrivalDetail" parameterType="map" resultType="long">
         INSERT INTO tb_purchase_arrival_dt (
             purchase_arrival_id, tenant_id, line_no, purchase_order_detail_id, material_id, arrival_qty,
-            unit_price, supply_amt, vat_amt, total_amt, warehouse_id, manufacture_dt, expire_dt, lot_no,
+            unit_price, supply_amt, vat_amt, total_amt, warehouse_id, location_code, manufacture_dt, expire_dt, lot_no,
             inspect_at, remark, created_by
         ) VALUES (
             #{purchaseArrivalId, jdbcType=BIGINT}, #{tenantId, jdbcType=BIGINT}, #{lineNo},
             #{purchaseOrderDetailId, jdbcType=BIGINT}, #{materialId, jdbcType=BIGINT},
             #{arrivalQty, jdbcType=NUMERIC}, #{unitPrice, jdbcType=NUMERIC},
             #{supplyAmt, jdbcType=NUMERIC}, #{vatAmt, jdbcType=NUMERIC}, #{totalAmt, jdbcType=NUMERIC},
-            #{warehouseId, jdbcType=BIGINT}, CAST(#{manufactureDt, jdbcType=VARCHAR} AS date),
+            #{warehouseId, jdbcType=BIGINT}, COALESCE(#{locationCode, jdbcType=VARCHAR}, ''),
+            CAST(#{manufactureDt, jdbcType=VARCHAR} AS date),
             CAST(#{expireDt, jdbcType=VARCHAR} AS date), #{lotNo, jdbcType=VARCHAR},
             #{inspectAt}, #{remark}, #{createdBy}
         )
@@ -213,6 +214,8 @@
             vat_amt = #{vatAmt, jdbcType=NUMERIC},
             total_amt = #{totalAmt, jdbcType=NUMERIC},
             warehouse_id = #{warehouseId, jdbcType=BIGINT},
+            <!-- 값을 넘기지 않는 호출은 기존 Location을 유지한다 -->
+            location_code = COALESCE(#{locationCode, jdbcType=VARCHAR}, location_code),
             manufacture_dt = CAST(#{manufactureDt, jdbcType=VARCHAR} AS date),
             expire_dt = CAST(#{expireDt, jdbcType=VARCHAR} AS date),
             remark = #{remark},
@@ -321,6 +324,8 @@
                ad.total_amt AS totalAmt,
                ad.warehouse_id AS warehouseId,
                w.warehouse_name AS warehouseName,
+               ad.location_code AS locationCode,
+               COALESCE(wl.location_name, '미지정') AS locationName,
                ad.manufacture_dt AS manufactureDt,
                ad.expire_dt AS expireDt,
                ad.lot_no AS lotNo,
@@ -371,6 +376,10 @@
          AND m.tenant_id = ad.tenant_id
         LEFT JOIN tb_warehouse w
           ON w.warehouse_id = ad.warehouse_id
+        LEFT JOIN tb_warehouse_location wl
+          ON wl.tenant_id = ad.tenant_id
+         AND wl.warehouse_id = ad.warehouse_id
+         AND wl.location_code = ad.location_code
         WHERE ad.purchase_arrival_id = #{purchaseArrivalId, jdbcType=BIGINT}
           AND ad.tenant_id = #{tenantId, jdbcType=BIGINT}
         ORDER BY ad.line_no

@@ -48,6 +48,13 @@ import { usePageMessages } from '../../../../shared/hooks/usePageMessages';
 import { useServerDateDefault } from '../../../../shared/hooks/useServerDateDefault';
 import { FormDateField } from '../../../../shared/components/FormDateField';
 import { normalizeFormDate } from '../../../../shared/components/formDateUtils';
+import {
+  LocationSelectDialog,
+  UNASSIGNED_LOCATION_NAME,
+  fetchLocationDefaults,
+  type LocationDefault,
+  type LocationDefaultsResult,
+} from '../../../../shared/components/location-picker';
 
 export type PurchaseArrivalPageMode = 'create' | 'edit' | 'view';
 
@@ -80,6 +87,17 @@ type Props = {
 };
 
 type Supplier = { id: number; code: string; name: string };
+
+/** WMS 사용 여부(null이면 아직 모르거나 조회 실패)와 품목+창고별 기본 위치. */
+type LocationSetting = { wmsEnabled: boolean | null; defaults: LocationDefault[] };
+
+/** 위치 선택 도움창을 연 행과 그 행에 값을 반영하는 함수. */
+type LocationTarget = {
+  row: PurchaseArrivalRow;
+  applyPatch: (patch: Partial<PurchaseArrivalRow>) => void;
+};
+
+const LOCATION_DEFAULTS_ERROR = '기본 보관위치(Location)를 불러오지 못했습니다. 위치를 확인한 뒤 저장해 주세요.';
 
 const DEFAULT_TAX_OPTIONS: PurchaseOrderSelectOption[] = [
   { value: 'TAXABLE', label: '과세' },
@@ -123,6 +141,9 @@ export function PurchaseArrivalCreatePage({
   const [warehouseOptions, setWarehouseOptions] = useState<PurchaseOrderSelectOption[]>([]);
   const [taxTypeOptions, setTaxTypeOptions] = useState<PurchaseOrderSelectOption[]>(DEFAULT_TAX_OPTIONS);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [locationSetting, setLocationSetting] = useState<LocationSetting>({ wmsEnabled: null, defaults: [] });
+  const [locationTarget, setLocationTarget] = useState<LocationTarget | null>(null);
+  const locationRequestRef = useRef(0);
   const [busy, setBusy] = useState(false);
   const {
     validationMessages, setValidationMessages, error, setError, clearMessages,
@@ -136,6 +157,8 @@ export function PurchaseArrivalCreatePage({
   const canUpdate = Boolean(selectedMenuPermissions?.update);
   const isReadOnly = mode === 'view' || loaded?.useAt === 'N';
   const editable = canUpdate && !busy && !isLoading && !isReadOnly;
+  /** WMS 사용 여부. 조회 전·조회 실패면 undefined(저장 시 행 값을 그대로 보낸다). */
+  const wmsEnabled = locationSetting.wmsEnabled ?? undefined;
   const hasRows = baselineRows.length > 0;
   const hasUnsavedChanges = loaded ? dirty : hasRows;
   useUnsavedChangesBeforeUnload(hasUnsavedChanges);
@@ -220,6 +243,39 @@ export function PurchaseArrivalCreatePage({
     return () => { active = false; };
   }, [applyLoaded, purchaseArrivalId, setError, trackLoad, loadVersion]);
 
+  /**
+   * WMS 사용 여부와 품목+창고별 기본 위치를 조회한다(사양서 20261204_014 3.6). 마지막 요청 결과만 화면 상태에 반영하고,
+   * 실패하면 null을 돌려준다(이전 상태 유지).
+   */
+  const loadLocationDefaults = useCallback(async (materialIds: Array<number | null>): Promise<LocationDefaultsResult | null> => {
+    const request = ++locationRequestRef.current;
+    try {
+      const result = await fetchLocationDefaults(materialIds);
+      if (request === locationRequestRef.current) setLocationSetting(result);
+      return result;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // 화면을 처음 열 때(신규) 또는 저장된 가입고를 불러왔을 때 그 품목들로 기본 위치를 조회한다.
+  const loadedMaterialKey = (loaded?.details ?? []).map((detail) => detail.materialId).join(',');
+  const waitingForLoaded = purchaseArrivalId != null && loaded === null;
+  useEffect(() => {
+    if (waitingForLoaded) return undefined;
+    const ids = loadedMaterialKey ? loadedMaterialKey.split(',').map(Number) : [];
+    const request = ++locationRequestRef.current;
+    let active = true;
+    fetchLocationDefaults(ids)
+      .then((result) => {
+        if (active && request === locationRequestRef.current) setLocationSetting(result);
+      })
+      .catch(() => {
+        if (active) setError(LOCATION_DEFAULTS_ERROR);
+      });
+    return () => { active = false; };
+  }, [loadedMaterialKey, setError, waitingForLoaded]);
+
   const { markTouched: markDateTouched, reload: reloadServerDate } = useServerDateDefault({
     tracker: initialLoad,
     enabled: purchaseArrivalId == null,
@@ -267,7 +323,7 @@ export function PurchaseArrivalCreatePage({
   }, [clearMessages, confirm, hasUnsavedChanges, resetToNew]);
 
   /** 발주 품목을 담는다. 같은 구매처·같은 통화만 한 가입고에 누적한다. 첫 품목의 발주 부가세 설정을 기본값으로 쓴다. */
-  const loadOrderRows = useCallback((candidates: PurchaseArrivalCandidate[]) => {
+  const loadOrderRows = useCallback(async (candidates: PurchaseArrivalCandidate[]) => {
     clearMessages();
     setPickerOpen(false);
     const first = candidates[0];
@@ -289,18 +345,28 @@ export function PurchaseArrivalCreatePage({
       : { id: first.supplierId, code: first.supplierCode ?? '', name: first.supplierName ?? '' };
     const nextTax: PurchaseOrderTaxType = hasRows ? taxType : (first.taxType ?? 'TAXABLE');
     const nextIncluded = hasRows ? vatIncluded : (isTaxable(nextTax) && first.vatIncludedAt === 'Y');
+    // 담긴 품목과 새 품목의 기본 위치를 함께 조회해 새 행의 Location을 (행 창고, 품목) 기본 위치로 채운다.
+    const location = await loadLocationDefaults([
+      ...currentRows().map((row) => row.materialId),
+      ...candidates.map((candidate) => candidate.materialId),
+    ]);
     const existing = currentRows();
     const existingIds = new Set(existing.map((row) => row.purchaseOrderDetailId));
     const added = candidates
       .filter((candidate) => !existingIds.has(candidate.purchaseOrderDetailId))
-      .map((candidate) => candidateToRow(candidate, nextTax, nextIncluded, amountRules));
+      .map((candidate) => candidateToRow(candidate, nextTax, nextIncluded, amountRules, location?.defaults ?? []));
     setSupplier(nextSupplier);
     setCurrencyCode(nextCurrency);
     setTaxType(nextTax);
     setVatIncluded(nextIncluded);
     resetGrid([...existing, ...added]);
     clearMessages();
-  }, [amountRules, clearMessages, currencyCode, currentRows, hasRows, resetGrid, setError, supplier, taxType, vatIncluded]);
+    if (!location) setError(LOCATION_DEFAULTS_ERROR);
+  }, [amountRules, clearMessages, currencyCode, currentRows, hasRows, loadLocationDefaults, resetGrid, setError, supplier, taxType, vatIncluded]);
+
+  const openLocationPicker = useCallback((row: PurchaseArrivalRow, applyPatch: LocationTarget['applyPatch']) => {
+    setLocationTarget({ row, applyPatch });
+  }, []);
 
   /** 체크한 품목 행만 뺀다. 입력한 값은 남은 행에 그대로 유지한다. */
   const removeSelectedRows = useCallback(() => {
@@ -368,7 +434,7 @@ export function PurchaseArrivalCreatePage({
     if (overCount > 0 && !(await confirm({
       description: `발주 잔량을 초과한 품목이 ${overCount}건 있습니다. 그대로 ${loaded ? '수정' : '등록'}하시겠습니까?`,
     }))) return;
-    const payload = buildArrivalPayload({ arrivalDt: dateCheck.date, supplierId: supplier.id, taxType, vatIncluded, remark }, rows);
+    const payload = buildArrivalPayload({ arrivalDt: dateCheck.date, supplierId: supplier.id, taxType, vatIncluded, remark, wmsEnabled }, rows);
     void runBusy(async () => {
       if (loaded) {
         const saved = await updatePurchaseArrival(loaded.purchaseArrivalId, payload);
@@ -385,7 +451,7 @@ export function PurchaseArrivalCreatePage({
       showSuccess(`가입고를 등록했습니다. 가입고번호: ${saved.arrivalNo}${autoReceipt}`);
       onSaved?.(saved);
     });
-  }, [applyLoaded, arrivalDt, clearMessages, confirm, currentRows, editable, loaded, onSaved, remark, runBusy, showSuccess, setValidationMessages, supplier, taxType, vatIncluded]);
+  }, [applyLoaded, arrivalDt, clearMessages, confirm, currentRows, editable, loaded, onSaved, remark, runBusy, showSuccess, setValidationMessages, supplier, taxType, vatIncluded, wmsEnabled]);
 
   /** 가입고 전체를 취소한다. 취소하면 발주 잔량이 복원되어 다시 가입고할 수 있다. */
   const handleCancelArrival = useCallback(async () => {
@@ -455,7 +521,14 @@ export function PurchaseArrivalCreatePage({
     vatIncluded,
     warehouseOptions,
     amountRules,
-  }), [amountRules, editable, taxType, vatIncluded, warehouseOptions]);
+    wmsEnabled: wmsEnabled === true,
+    locationDefaults: locationSetting.defaults,
+    // 저장된 가입고를 조회만 할 때는 위치 이름만 보여 준다.
+    locationNameOnly: isReadOnly || !canUpdate,
+    onOpenLocationPicker: openLocationPicker,
+  }), [amountRules, canUpdate, editable, isReadOnly, locationSetting.defaults, openLocationPicker, taxType, vatIncluded,
+    warehouseOptions, wmsEnabled]);
+  const locationTargetWarehouseId = locationTarget ? Number(locationTarget.row.warehouseId) : NaN;
 
   const readOnlyField = { input: { readOnly: true }, inputLabel: { shrink: true } };
   const taxable = isTaxable(taxType);
@@ -682,7 +755,18 @@ export function PurchaseArrivalCreatePage({
       <PurchaseArrivalOrderPicker
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
-        onSelect={loadOrderRows}
+        onSelect={(candidates) => { void loadOrderRows(candidates); }}
+      />
+      <LocationSelectDialog
+        open={locationTarget !== null}
+        onClose={() => setLocationTarget(null)}
+        warehouseId={Number.isSafeInteger(locationTargetWarehouseId) && locationTargetWarehouseId > 0 ? locationTargetWarehouseId : null}
+        warehouseName={warehouseOptions.find((option) => String(option.value) === locationTarget?.row.warehouseId)?.label ?? ''}
+        materialId={locationTarget?.row.materialId ?? null}
+        materialLabel={locationTarget ? `${locationTarget.row.materialCode} ${locationTarget.row.materialName}`.trim() : ''}
+        value={locationTarget?.row.locationCode ?? ''}
+        onChange={(option) => locationTarget?.applyPatch({ locationCode: option.locationCode, locationName: option.locationName })}
+        onClear={() => locationTarget?.applyPatch({ locationCode: '', locationName: UNASSIGNED_LOCATION_NAME })}
       />
       {embedded ? null : <ArrivalRouteLeaveGuard when={hasUnsavedChanges} />}
       {dialog}

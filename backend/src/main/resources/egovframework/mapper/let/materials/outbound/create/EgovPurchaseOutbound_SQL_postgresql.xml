@@ -120,6 +120,7 @@
     <select id="selectRequestRows" parameterType="map"
             resultType="egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundRequestRowVO">
         SELECT d.purchase_outbound_request_detail_id AS purchaseOutboundRequestDetailId,
+               d.material_id AS materialId,
                h.request_no AS requestNo,
                d.line_no AS lineNo,
                d.request_qty AS requestQty,
@@ -136,6 +137,17 @@
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id, jdbcType=BIGINT}</foreach>
     </select>
 
+    <!-- LOT 마스터 조회(출고 행의 LOT 검증용). 없으면 0행. -->
+    <select id="selectLotRef" parameterType="map"
+            resultType="egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundLotRefVO">
+        SELECT l.lot_id AS lotId,
+               l.material_id AS materialId,
+               l.lot_no AS lotNo
+        FROM tb_material_lot l
+        WHERE l.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND l.lot_id = #{lotId, jdbcType=BIGINT}
+    </select>
+
     <select id="insertOutboundHeader" parameterType="map" resultType="long">
         INSERT INTO tb_purchase_outbound_hd (
             tenant_id, outbound_no, outbound_dt, outbounder_id, remark, created_by
@@ -149,10 +161,11 @@
     <select id="insertOutboundDetail" parameterType="map" resultType="long">
         INSERT INTO tb_purchase_outbound_dt (
             purchase_outbound_id, tenant_id, line_no, purchase_outbound_request_detail_id,
-            outbound_qty, warehouse_id, remark, created_by
+            outbound_qty, warehouse_id, location_code, lot_id, lot_no, remark, created_by
         ) VALUES (
             #{purchaseOutboundId}, #{tenantId}, #{lineNo}, #{purchaseOutboundRequestDetailId},
-            #{outboundQty}, #{warehouseId, jdbcType=BIGINT}, #{remark, jdbcType=VARCHAR}, #{createdBy}
+            #{outboundQty}, #{warehouseId, jdbcType=BIGINT}, #{locationCode, jdbcType=VARCHAR},
+            #{lotId, jdbcType=BIGINT}, #{lotNo, jdbcType=VARCHAR}, #{remark, jdbcType=VARCHAR}, #{createdBy}
         )
         RETURNING purchase_outbound_detail_id
     </select>
@@ -223,6 +236,9 @@
                d.out_request_dt AS outRequestDt,
                o.warehouse_id AS warehouseId,
                w.warehouse_name AS warehouseName,
+               o.location_code AS locationCode,
+               o.lot_id AS lotId,
+               o.lot_no AS lotNo,
                ci.item_nm AS useTypeName,
                d.close_at AS closeAt,
                o.remark AS remark
@@ -283,9 +299,22 @@
         SET line_no = #{lineNo, jdbcType=INTEGER},
             outbound_qty = #{outboundQty},
             warehouse_id = #{warehouseId, jdbcType=BIGINT},
+            location_code = #{locationCode, jdbcType=VARCHAR},
+            lot_id = #{lotId, jdbcType=BIGINT},
+            lot_no = #{lotNo, jdbcType=VARCHAR},
             remark = #{remark, jdbcType=VARCHAR},
             updated_by = #{updatedBy},
             updated_at = now()
+        WHERE purchase_outbound_detail_id = #{purchaseOutboundDetailId, jdbcType=BIGINT}
+          AND purchase_outbound_id = #{purchaseOutboundId, jdbcType=BIGINT}
+          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+    </update>
+
+    <update id="clearDetailStockKey" parameterType="map">
+        UPDATE tb_purchase_outbound_dt
+        SET location_code = NULL,
+            lot_id = NULL,
+            lot_no = NULL
         WHERE purchase_outbound_detail_id = #{purchaseOutboundDetailId, jdbcType=BIGINT}
           AND purchase_outbound_id = #{purchaseOutboundId, jdbcType=BIGINT}
           AND tenant_id = #{tenantId, jdbcType=BIGINT}

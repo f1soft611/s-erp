@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import egovframework.let.co.master.location.service.LocationService;
 import egovframework.let.co.master.warehouse.domain.model.WarehouseSaveRequestVO;
 import egovframework.let.co.master.warehouse.domain.model.WarehouseSearchCondition;
 import egovframework.let.co.master.warehouse.domain.model.WarehouseUserOptionVO;
@@ -33,14 +34,18 @@ public class WarehouseServiceImpl extends EgovAbstractServiceImpl implements War
     private final WarehouseDAO warehouseDAO;
     private final EgovIdGnrService warehouseCodeIdGnrService;
     private final SystemChangeHistoryService changeHistory;
+    /** 창고 등록 시 미지정 Location 시스템 행을 함께 만든다(사양서 20261204_014 4절). */
+    private final LocationService locationService;
 
     public WarehouseServiceImpl(
             WarehouseDAO warehouseDAO,
             @Qualifier("warehouseCodeIdGnrService") EgovIdGnrService warehouseCodeIdGnrService,
-            SystemChangeHistoryService changeHistory) {
+            SystemChangeHistoryService changeHistory,
+            LocationService locationService) {
         this.warehouseDAO = warehouseDAO;
         this.warehouseCodeIdGnrService = warehouseCodeIdGnrService;
         this.changeHistory = changeHistory;
+        this.locationService = locationService;
     }
 
     @Override
@@ -93,6 +98,7 @@ public class WarehouseServiceImpl extends EgovAbstractServiceImpl implements War
         if (warehouseId == null) {
             throw new IllegalStateException("창고 등록 결과를 확인할 수 없습니다.");
         }
+        locationService.createUnassigned(tenantId, warehouseId, currentUserId);
         WarehouseVO created = findByIdOrThrow(tenantId, warehouseId);
         changeHistory.recordCreate(ChangeDoc.WAREHOUSE, tenantId, historyUser(tenantId, currentUserId),
                 warehouseId, created.getWarehouseCode(), created);

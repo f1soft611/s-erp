@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import egovframework.let.co.master.location.service.LocationService;
 import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.materials.arrival.create.domain.model.PurchaseArrivalCandidateVO;
 import egovframework.let.materials.arrival.create.domain.model.PurchaseArrivalDetailSaveRequestVO;
@@ -67,11 +68,14 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
     private final PurchaseReceiptService receiptService;
     private final SystemPolicyService systemPolicyService;
     private final SystemChangeHistoryService changeHistory;
+    /** 입고 예정 Location 확인·기본 위치(사양서 20261204_014 6절). */
+    private final LocationService locationService;
 
     public PurchaseArrivalServiceImpl(PurchaseArrivalDAO arrivalDAO, PurchaseOrderDAO orderDAO,
             PurchaseRequestConfirmDAO confirmDAO, PurchaseRequestDAO requestDAO,
             IdSequenceService idSequenceService, PurchaseReceiptService receiptService,
-            SystemPolicyService systemPolicyService, SystemChangeHistoryService changeHistory) {
+            SystemPolicyService systemPolicyService, SystemChangeHistoryService changeHistory,
+            LocationService locationService) {
         this.arrivalDAO = arrivalDAO;
         this.orderDAO = orderDAO;
         this.confirmDAO = confirmDAO;
@@ -80,6 +84,7 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
         this.receiptService = receiptService;
         this.systemPolicyService = systemPolicyService;
         this.changeHistory = changeHistory;
+        this.locationService = locationService;
     }
 
     @Override
@@ -140,6 +145,7 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
             dt.put("vatAmt", row.amounts.getVatAmt());
             dt.put("totalAmt", row.amounts.getTotalAmt());
             dt.put("warehouseId", row.warehouseId);
+            dt.put("locationCode", row.locationCode);
             dt.put("manufactureDt", row.manufactureDt);
             dt.put("expireDt", row.expireDt);
             dt.put("lotNo", null);
@@ -225,6 +231,7 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
         Header header = new Header(payload.getArrivalDt(), locked.getSupplierId(), locked.getCurrencyCode(),
                 taxType, vatIncluded, remark);
         header.decimalPolicy = decimalPolicy(tenantId);
+        header.wmsEnabled = locationService.isWmsEnabled(tenantId);
         List<PurchaseArrivalDetailVO> keptExisting = new ArrayList<PurchaseArrivalDetailVO>();
         List<PreparedRow> prepared = new ArrayList<PreparedRow>();
         for (PurchaseArrivalDetailVO existing : existingById.values()) {
@@ -236,7 +243,7 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
             if (orderRow == null) {
                 throw itemsChanged();
             }
-            PreparedRow row = prepareRow(tenantId, header, detail, orderRow);
+            PreparedRow row = prepareRow(tenantId, header, detail, orderRow, existing);
             prepared.add(row);
             keptExisting.add(existing);
         }
@@ -268,6 +275,7 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
             dt.put("vatAmt", row.amounts.getVatAmt());
             dt.put("totalAmt", row.amounts.getTotalAmt());
             dt.put("warehouseId", row.warehouseId);
+            dt.put("locationCode", row.locationCode);
             dt.put("manufactureDt", row.manufactureDt);
             dt.put("expireDt", row.expireDt);
             dt.put("remark", row.remark);
@@ -391,6 +399,7 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
                 && sameNumber(row.amounts.getVatAmt(), existing.getVatAmt())
                 && sameNumber(row.amounts.getTotalAmt(), existing.getTotalAmt())
                 && Objects.equals(row.warehouseId, existing.getWarehouseId())
+                && Objects.equals(row.locationCode, existing.getLocationCode() == null ? "" : existing.getLocationCode())
                 && Objects.equals(row.manufactureDt, existing.getManufactureDt())
                 && Objects.equals(row.expireDt, existing.getExpireDt())
                 && Objects.equals(row.remark, normalize(existing.getRemark()));
@@ -434,6 +443,7 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
         Header header = new Header(payload.getArrivalDt(), payload.getSupplierId(), null, taxType, vatIncluded,
                 remark);
         header.decimalPolicy = decimalPolicy(tenantId);
+        header.wmsEnabled = locationService.isWmsEnabled(tenantId);
         return header;
     }
 
@@ -492,7 +502,7 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
             } else if (!currencyCode.equals(rowCurrency)) {
                 throw badRequest("통화가 다른 발주 품목은 함께 가입고할 수 없습니다.");
             }
-            PreparedRow row = prepareRow(tenantId, header, detail, orderRow);
+            PreparedRow row = prepareRow(tenantId, header, detail, orderRow, null);
             prepared.add(row);
         }
         header.currencyCode = currencyCode == null ? DEFAULT_CURRENCY : currencyCode;
@@ -520,8 +530,9 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
         return byId;
     }
 
+    /** @param existing 수정 중인 기존 행(신규 행은 null). Location 결정에 쓴다. */
     private PreparedRow prepareRow(Long tenantId, Header header, PurchaseArrivalDetailSaveRequestVO detail,
-            PurchaseArrivalOrderRowVO orderRow) throws Exception {
+            PurchaseArrivalOrderRowVO orderRow, PurchaseArrivalDetailVO existing) throws Exception {
         if (detail.getArrivalQty() == null || detail.getArrivalQty().signum() <= 0) {
             throw badRequest("가입고수량은 0보다 커야 합니다.");
         }
@@ -545,6 +556,10 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
             throw badRequest("소비기한은 제조일 이후여야 합니다.");
         }
         String remark = validateRemark(detail.getRemark());
+        // 입고 예정 Location: 기본 위치 자동, 미지정은 '', 미사용 Location은 새로 고를 때만 거부(사양서 20261204_014 6.2)
+        String locationCode = locationService.resolveInboundLocation(tenantId, header.wmsEnabled, warehouseId,
+                orderRow.getMaterialId(), detail.getLocationCode(),
+                existing == null ? null : existing.getWarehouseId(), existing == null ? null : existing.getLocationCode());
         BigDecimal vatOverride = detail.getVatAmt() == null ? null : header.decimalPolicy.input("vatAmt", detail.getVatAmt(), "세액");
         PurchaseOrderAmountCalculator.Amounts amounts;
         try {
@@ -557,8 +572,8 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
             throw badRequest("금액이 허용 범위를 초과했습니다.");
         }
         return new PreparedRow(orderRow.getPurchaseOrderDetailId(), orderRow.getMaterialId(), arrivalQty, unitPrice,
-                warehouseId, detail.getManufactureDt(), detail.getExpireDt(), orderRow.getInspectAt(), remark,
-                amounts);
+                warehouseId, locationCode, detail.getManufactureDt(), detail.getExpireDt(), orderRow.getInspectAt(),
+                remark, amounts);
     }
 
     private Totals sum(Header header, List<PreparedRow> rows) {
@@ -656,6 +671,8 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
         private final boolean vatIncluded;
         private final String remark;
         private DecimalPolicy decimalPolicy;
+        /** WMS(창고 Location) 사용 여부. 요청마다 한 번 읽는다. */
+        private boolean wmsEnabled;
 
         private Header(LocalDate arrivalDt, Long supplierId, String currencyCode, String taxType,
                 boolean vatIncluded, String remark) {
@@ -674,6 +691,8 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
         private final BigDecimal arrivalQty;
         private final BigDecimal unitPrice;
         private final Long warehouseId;
+        /** 입고 예정 Location(미지정은 ''). */
+        private final String locationCode;
         private final LocalDate manufactureDt;
         private final LocalDate expireDt;
         private final String inspectAt;
@@ -681,13 +700,14 @@ public class PurchaseArrivalServiceImpl extends EgovAbstractServiceImpl implemen
         private final PurchaseOrderAmountCalculator.Amounts amounts;
 
         private PreparedRow(Long purchaseOrderDetailId, Long materialId, BigDecimal arrivalQty, BigDecimal unitPrice,
-                Long warehouseId, LocalDate manufactureDt, LocalDate expireDt, String inspectAt, String remark,
-                PurchaseOrderAmountCalculator.Amounts amounts) {
+                Long warehouseId, String locationCode, LocalDate manufactureDt, LocalDate expireDt, String inspectAt,
+                String remark, PurchaseOrderAmountCalculator.Amounts amounts) {
             this.purchaseOrderDetailId = purchaseOrderDetailId;
             this.materialId = materialId;
             this.arrivalQty = arrivalQty;
             this.unitPrice = unitPrice;
             this.warehouseId = warehouseId;
+            this.locationCode = locationCode;
             this.manufactureDt = manufactureDt;
             this.expireDt = expireDt;
             this.inspectAt = inspectAt;

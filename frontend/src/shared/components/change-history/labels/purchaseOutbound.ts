@@ -32,6 +32,9 @@ export const PURCHASE_OUTBOUND_LABELS: Record<string, FieldEntry> = {
   'details[].outRequestDt': '불출요청일',
   'details[].warehouseId': HIDDEN('출고창고 ID'),
   'details[].warehouseName': '출고창고',
+  'details[].locationCode': 'Location',
+  'details[].lotId': HIDDEN('LOT ID'),
+  'details[].lotNo': 'LOT번호',
   'details[].useTypeName': '사용용도',
   'details[].remark': '비고',
 };

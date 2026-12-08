@@ -1,5 +1,6 @@
 package egovframework.let.materials.outbound.create.controller;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
@@ -26,6 +27,7 @@ import egovframework.com.cmm.service.ResultVO;
 import egovframework.com.cmm.util.ResultVoHelper;
 import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundSaveRequestVO;
 import egovframework.let.materials.outbound.create.service.PurchaseOutboundService;
+import egovframework.let.materials.outbound.create.service.PurchaseOutboundStockService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -51,6 +53,7 @@ public class PurchaseOutboundApiController {
 
     private final ResultVoHelper resultVoHelper;
     private final PurchaseOutboundService purchaseOutboundService;
+    private final PurchaseOutboundStockService purchaseOutboundStockService;
 
     @Operation(summary = "출고 대상 의뢰 품목 목록",
             description = "의뢰가 정상이고 마감되지 않았으며 출고 잔량이 남은 의뢰 품목을 불출요청일 기간과 통합검색으로 조회한다",
@@ -64,6 +67,46 @@ public class PurchaseOutboundApiController {
         requireAuthenticated(user);
         Map<String, Object> values = new HashMap<String, Object>();
         values.put("resultList", purchaseOutboundService.listCandidates(user.getTenantId(), fromDt, toDt, keyword));
+        return resultVoHelper.buildFromMap(values, ResponseCode.SUCCESS);
+    }
+
+    @Operation(summary = "출고 가능 재고 LOT 목록",
+            description = "품목·창고(선택: Location)에서 재고 있는 LOT 행을 FEFO 순으로 조회한다. excludeOutboundId는 수정 중인 출고의 기존 수량을 현재고에 되돌려 계산한다",
+            security = { @SecurityRequirement(name = "Authorization") }, tags = { TAG })
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+            @ApiResponse(responseCode = "400", description = "품목 또는 창고 누락")
+    })
+    @GetMapping("/outbound-stock-lots")
+    public ResultVO listStockLots(@RequestParam Long materialId, @RequestParam Long warehouseId,
+            @RequestParam(required = false) String locationCode,
+            @RequestParam(required = false) Long excludeOutboundId,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        requireAuthenticated(user);
+        Map<String, Object> values = new HashMap<String, Object>();
+        values.put("resultList", purchaseOutboundStockService.listStockLots(
+                user.getTenantId(), materialId, warehouseId, locationCode, excludeOutboundId));
+        return resultVoHelper.buildFromMap(values, ResponseCode.SUCCESS);
+    }
+
+    @Operation(summary = "출고 LOT FEFO 분할 제안",
+            description = "의뢰 품목의 필요 수량(qty, 없으면 의뢰 잔량)을 FEFO로 채운 분할 제안을 조회한다. 재고가 모자라면 가능한 만큼만 채우고 shortageQty를 돌려준다. 조회 전용이며 저장 시 서버가 다시 검증한다",
+            security = { @SecurityRequirement(name = "Authorization") }, tags = { TAG })
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+            @ApiResponse(responseCode = "400", description = "값 오류"),
+            @ApiResponse(responseCode = "404", description = "의뢰 품목 또는 창고를 찾을 수 없음"),
+            @ApiResponse(responseCode = "409", description = "마감된 의뢰 품목")
+    })
+    @GetMapping("/outbound-lot-suggestions")
+    public ResultVO suggestLots(@RequestParam Long requestDetailId, @RequestParam Long warehouseId,
+            @RequestParam(required = false) BigDecimal qty,
+            @RequestParam(required = false) Long excludeOutboundId,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        requireAuthenticated(user);
+        Map<String, Object> values = new HashMap<String, Object>();
+        values.put("item", purchaseOutboundStockService.suggestLots(
+                user.getTenantId(), requestDetailId, warehouseId, qty, excludeOutboundId));
         return resultVoHelper.buildFromMap(values, ResponseCode.SUCCESS);
     }
 

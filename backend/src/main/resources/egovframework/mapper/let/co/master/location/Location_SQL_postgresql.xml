@@ -1,0 +1,317 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 창고 Location·품목 지정. 사양서 docs/spec/20261204/20261204_014_창고Location_품목기본위치_상세사양서.md -->
+<mapper namespace="LocationDAO">
+
+    <sql id="locationColumns">
+        l.location_id AS locationId,
+        l.warehouse_id AS warehouseId,
+        w.warehouse_code AS warehouseCode,
+        w.warehouse_name AS warehouseName,
+        l.location_code AS locationCode,
+        l.location_name AS locationName,
+        l.system_at AS systemAt,
+        l.use_at AS useAt,
+        l.sort_order AS sortOrder,
+        l.remark AS remark,
+        l.created_at AS createdAt,
+        l.updated_at AS updatedAt
+    </sql>
+
+    <select id="existsWarehouse" parameterType="map" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM tb_warehouse
+             WHERE tenant_id = #{tenantId, jdbcType=BIGINT}
+               AND warehouse_id = #{warehouseId, jdbcType=BIGINT})
+    </select>
+
+    <select id="existsMaterial" parameterType="map" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM tb_material_info
+             WHERE tenant_id = #{tenantId, jdbcType=BIGINT}
+               AND material_id = #{materialId, jdbcType=BIGINT})
+    </select>
+
+    <select id="selectLocationList" parameterType="map"
+            resultType="egovframework.let.co.master.location.domain.model.LocationVO" flushCache="true" useCache="false">
+        SELECT <include refid="locationColumns"/>,
+               (SELECT count(*)::integer
+                  FROM tb_warehouse_location_material m
+                 WHERE m.tenant_id = l.tenant_id
+                   AND m.warehouse_id = l.warehouse_id
+                   AND m.location_code = l.location_code) AS materialCount,
+               COALESCE((SELECT sum(o.stock_qty)
+                           FROM tb_stock_onhand o
+                          WHERE o.tenant_id = l.tenant_id
+                            AND o.warehouse_id = l.warehouse_id
+                            AND o.location_code = l.location_code), 0) AS stockQty
+        FROM tb_warehouse_location l
+        JOIN tb_warehouse w
+          ON w.warehouse_id = l.warehouse_id
+        WHERE l.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND l.warehouse_id = #{warehouseId, jdbcType=BIGINT}
+        <if test="keyword != null and keyword != ''">
+          AND (l.system_at = 'Y'
+               OR l.location_code ILIKE '%' || #{keyword} || '%'
+               OR l.location_name ILIKE '%' || #{keyword} || '%')
+        </if>
+        <if test="useAt != null and useAt != ''">
+          AND l.use_at = #{useAt}
+        </if>
+        ORDER BY CASE WHEN l.system_at = 'Y' THEN 0 ELSE 1 END, l.sort_order, l.location_code
+    </select>
+
+    <select id="selectLocation" parameterType="map"
+            resultType="egovframework.let.co.master.location.domain.model.LocationVO" flushCache="true" useCache="false">
+        SELECT <include refid="locationColumns"/>
+        FROM tb_warehouse_location l
+        JOIN tb_warehouse w
+          ON w.warehouse_id = l.warehouse_id
+        WHERE l.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND l.location_id = #{locationId, jdbcType=BIGINT}
+    </select>
+
+    <select id="selectLocationForUpdate" parameterType="map"
+            resultType="egovframework.let.co.master.location.domain.model.LocationVO" flushCache="true" useCache="false">
+        SELECT <include refid="locationColumns"/>
+        FROM tb_warehouse_location l
+        JOIN tb_warehouse w
+          ON w.warehouse_id = l.warehouse_id
+        WHERE l.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND l.location_id = #{locationId, jdbcType=BIGINT}
+        FOR UPDATE OF l
+    </select>
+
+    <select id="selectLocationByCode" parameterType="map"
+            resultType="egovframework.let.co.master.location.domain.model.LocationVO" flushCache="true" useCache="false">
+        SELECT <include refid="locationColumns"/>
+        FROM tb_warehouse_location l
+        JOIN tb_warehouse w
+          ON w.warehouse_id = l.warehouse_id
+        WHERE l.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND l.warehouse_id = #{warehouseId, jdbcType=BIGINT}
+          AND l.location_code = #{locationCode}
+    </select>
+
+    <select id="insertLocation" parameterType="map" resultType="long" flushCache="true" useCache="false">
+        INSERT INTO tb_warehouse_location (
+            tenant_id, warehouse_id, location_code, location_name, system_at, use_at, sort_order, remark,
+            created_by, created_at
+        ) VALUES (
+            #{tenantId, jdbcType=BIGINT}, #{warehouseId, jdbcType=BIGINT}, #{locationCode}, #{locationName},
+            'N', #{useAt}, #{sortOrder}, #{remark, jdbcType=VARCHAR},
+            #{userId, jdbcType=BIGINT}, CURRENT_TIMESTAMP
+        )
+        RETURNING location_id
+    </select>
+
+    <insert id="insertUnassigned" parameterType="map">
+        INSERT INTO tb_warehouse_location (
+            tenant_id, warehouse_id, location_code, location_name, system_at, use_at, sort_order,
+            created_by, created_at
+        ) VALUES (
+            #{tenantId, jdbcType=BIGINT}, #{warehouseId, jdbcType=BIGINT}, '', '미지정', 'Y', 'Y', 0,
+            #{userId, jdbcType=BIGINT}, CURRENT_TIMESTAMP
+        )
+        ON CONFLICT (tenant_id, warehouse_id, location_code) DO NOTHING
+    </insert>
+
+    <update id="updateLocation" parameterType="map">
+        UPDATE tb_warehouse_location
+           SET location_name = #{locationName},
+               use_at = #{useAt},
+               sort_order = #{sortOrder},
+               remark = #{remark, jdbcType=VARCHAR},
+               updated_by = #{userId, jdbcType=BIGINT},
+               updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = #{tenantId, jdbcType=BIGINT}
+           AND location_id = #{locationId, jdbcType=BIGINT}
+           AND system_at = 'N'
+    </update>
+
+    <update id="disableLocation" parameterType="map">
+        UPDATE tb_warehouse_location
+           SET use_at = 'N',
+               updated_by = #{userId, jdbcType=BIGINT},
+               updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = #{tenantId, jdbcType=BIGINT}
+           AND location_id = #{locationId, jdbcType=BIGINT}
+           AND system_at = 'N'
+    </update>
+
+    <delete id="deleteLocation" parameterType="map">
+        DELETE FROM tb_warehouse_location
+         WHERE tenant_id = #{tenantId, jdbcType=BIGINT}
+           AND location_id = #{locationId, jdbcType=BIGINT}
+           AND system_at = 'N'
+    </delete>
+
+    <select id="existsLocationReference" parameterType="map" resultType="boolean" flushCache="true" useCache="false">
+        SELECT EXISTS (SELECT 1 FROM tb_warehouse_location_material
+                        WHERE tenant_id = #{tenantId, jdbcType=BIGINT} AND warehouse_id = #{warehouseId, jdbcType=BIGINT}
+                          AND location_code = #{locationCode})
+            OR EXISTS (SELECT 1 FROM tb_stock_onhand
+                        WHERE tenant_id = #{tenantId, jdbcType=BIGINT} AND warehouse_id = #{warehouseId, jdbcType=BIGINT}
+                          AND location_code = #{locationCode})
+            OR EXISTS (SELECT 1 FROM tb_stock_ledger
+                        WHERE tenant_id = #{tenantId, jdbcType=BIGINT} AND warehouse_id = #{warehouseId, jdbcType=BIGINT}
+                          AND location_code = #{locationCode})
+            OR EXISTS (SELECT 1 FROM tb_stock_monthly
+                        WHERE tenant_id = #{tenantId, jdbcType=BIGINT} AND warehouse_id = #{warehouseId, jdbcType=BIGINT}
+                          AND location_code = #{locationCode})
+            OR EXISTS (SELECT 1 FROM tb_purchase_receipt_dt
+                        WHERE tenant_id = #{tenantId, jdbcType=BIGINT} AND warehouse_id = #{warehouseId, jdbcType=BIGINT}
+                          AND location_code = #{locationCode})
+            OR EXISTS (SELECT 1 FROM tb_purchase_arrival_dt
+                        WHERE tenant_id = #{tenantId, jdbcType=BIGINT} AND warehouse_id = #{warehouseId, jdbcType=BIGINT}
+                          AND location_code = #{locationCode})
+    </select>
+
+    <select id="selectLocationMaterials" parameterType="map"
+            resultType="egovframework.let.co.master.location.domain.model.LocationMaterialVO" flushCache="true" useCache="false">
+        SELECT lm.location_material_id AS locationMaterialId,
+               lm.material_id AS materialId,
+               mi.material_code AS materialCode,
+               mi.material_name AS materialName,
+               mi.material_spec AS materialSpec,
+               mi.unit AS unit,
+               lm.default_at AS defaultAt,
+               (SELECT string_agg(o.location_code, ', ' ORDER BY o.location_code)
+                  FROM tb_warehouse_location_material o
+                 WHERE o.tenant_id = lm.tenant_id
+                   AND o.warehouse_id = lm.warehouse_id
+                   AND o.material_id = lm.material_id
+                   AND o.location_code &lt;&gt; lm.location_code) AS otherLocations
+        FROM tb_warehouse_location_material lm
+        JOIN tb_material_info mi
+          ON mi.material_id = lm.material_id
+         AND mi.tenant_id = lm.tenant_id
+        WHERE lm.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND lm.warehouse_id = #{warehouseId, jdbcType=BIGINT}
+          AND lm.location_code = #{locationCode}
+        ORDER BY mi.material_code, lm.location_material_id
+    </select>
+
+    <select id="selectLocationMaterialForUpdate" parameterType="map"
+            resultType="egovframework.let.co.master.location.domain.model.LocationMaterialVO" flushCache="true" useCache="false">
+        <!-- 이 Location(창고+코드)에 속한 지정 행만 잠근다. 다른 Location의 ID면 null. -->
+        SELECT lm.location_material_id AS locationMaterialId,
+               lm.material_id AS materialId,
+               lm.default_at AS defaultAt
+        FROM tb_warehouse_location_material lm
+        WHERE lm.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND lm.location_material_id = #{locationMaterialId, jdbcType=BIGINT}
+          AND lm.warehouse_id = #{warehouseId, jdbcType=BIGINT}
+          AND lm.location_code = #{locationCode}
+        FOR UPDATE
+    </select>
+
+    <select id="insertLocationMaterial" parameterType="map" resultType="long" flushCache="true" useCache="false">
+        INSERT INTO tb_warehouse_location_material (
+            tenant_id, warehouse_id, location_code, material_id, default_at, created_by, created_at
+        ) VALUES (
+            #{tenantId, jdbcType=BIGINT}, #{warehouseId, jdbcType=BIGINT}, #{locationCode},
+            #{materialId, jdbcType=BIGINT}, #{defaultAt}, #{userId, jdbcType=BIGINT}, CURRENT_TIMESTAMP
+        )
+        RETURNING location_material_id
+    </select>
+
+    <update id="updateLocationMaterialDefault" parameterType="map">
+        UPDATE tb_warehouse_location_material
+           SET default_at = #{defaultAt},
+               updated_by = #{userId, jdbcType=BIGINT},
+               updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = #{tenantId, jdbcType=BIGINT}
+           AND location_material_id = #{locationMaterialId, jdbcType=BIGINT}
+    </update>
+
+    <update id="clearOtherDefaults" parameterType="map">
+        UPDATE tb_warehouse_location_material
+           SET default_at = 'N',
+               updated_by = #{userId, jdbcType=BIGINT},
+               updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = #{tenantId, jdbcType=BIGINT}
+           AND warehouse_id = #{warehouseId, jdbcType=BIGINT}
+           AND material_id = #{materialId, jdbcType=BIGINT}
+           AND location_code &lt;&gt; #{locationCode}
+           AND default_at = 'Y'
+    </update>
+
+    <delete id="deleteLocationMaterial" parameterType="map">
+        DELETE FROM tb_warehouse_location_material
+         WHERE tenant_id = #{tenantId, jdbcType=BIGINT}
+           AND location_material_id = #{locationMaterialId, jdbcType=BIGINT}
+    </delete>
+
+    <select id="selectDefaults" parameterType="map"
+            resultType="egovframework.let.co.master.location.domain.model.LocationDefaultVO" flushCache="true" useCache="false">
+        SELECT lm.warehouse_id AS warehouseId,
+               lm.material_id AS materialId,
+               lm.location_code AS locationCode,
+               l.location_name AS locationName
+        FROM tb_warehouse_location_material lm
+        JOIN tb_warehouse_location l
+          ON l.tenant_id = lm.tenant_id
+         AND l.warehouse_id = lm.warehouse_id
+         AND l.location_code = lm.location_code
+        WHERE lm.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND lm.default_at = 'Y'
+          AND l.use_at = 'Y'
+          AND lm.material_id IN
+          <foreach collection="materialIds" item="materialId" open="(" separator="," close=")">
+              #{materialId, jdbcType=BIGINT}
+          </foreach>
+        ORDER BY lm.material_id, lm.warehouse_id
+    </select>
+
+    <select id="selectDefaultLocationCode" parameterType="map" resultType="string" flushCache="true" useCache="false">
+        SELECT lm.location_code
+        FROM tb_warehouse_location_material lm
+        JOIN tb_warehouse_location l
+          ON l.tenant_id = lm.tenant_id
+         AND l.warehouse_id = lm.warehouse_id
+         AND l.location_code = lm.location_code
+        WHERE lm.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND lm.warehouse_id = #{warehouseId, jdbcType=BIGINT}
+          AND lm.material_id = #{materialId, jdbcType=BIGINT}
+          AND lm.default_at = 'Y'
+          AND l.use_at = 'Y'
+        LIMIT 1
+    </select>
+
+    <select id="selectPickerOptions" parameterType="map"
+            resultType="egovframework.let.co.master.location.domain.model.LocationPickerOptionVO" flushCache="true" useCache="false">
+        SELECT l.location_code AS locationCode,
+               l.location_name AS locationName,
+               CASE WHEN lm.location_material_id IS NULL THEN 'N' ELSE 'Y' END AS assignedAt,
+               COALESCE(lm.default_at, 'N') AS defaultAt
+        FROM tb_warehouse_location l
+        LEFT JOIN tb_warehouse_location_material lm
+          ON lm.tenant_id = l.tenant_id
+         AND lm.warehouse_id = l.warehouse_id
+         AND lm.location_code = l.location_code
+         AND lm.material_id = #{materialId, jdbcType=BIGINT}
+        WHERE l.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND l.warehouse_id = #{warehouseId, jdbcType=BIGINT}
+          AND l.system_at = 'N'
+          AND l.use_at = 'Y'
+        <if test="keyword != null and keyword != ''">
+          AND (l.location_code ILIKE '%' || #{keyword} || '%'
+               OR l.location_name ILIKE '%' || #{keyword} || '%')
+        </if>
+        ORDER BY CASE WHEN lm.default_at = 'Y' THEN 0
+                      WHEN lm.location_material_id IS NOT NULL THEN 1
+                      ELSE 2 END,
+                 l.sort_order, l.location_code
+        LIMIT 1000
+    </select>
+
+    <select id="selectLoginCodeByUserId" parameterType="map" resultType="string">
+        SELECT la.login_code
+        FROM tb_user u
+        JOIN tb_login_account la ON la.login_id = u.login_id AND la.tenant_id = u.tenant_id
+        WHERE u.tenant_id = #{tenantId, jdbcType=BIGINT} AND u.user_id = #{userId, jdbcType=BIGINT}
+        LIMIT 1
+    </select>
+
+</mapper>

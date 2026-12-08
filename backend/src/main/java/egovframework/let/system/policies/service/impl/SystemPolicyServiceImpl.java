@@ -58,6 +58,9 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
     static final String LOGIN_LOCK_ENABLED = "LOGIN_LOCK_ENABLED";
     static final String LOGIN_LOCK_MAX_ATTEMPTS = "LOGIN_LOCK_MAX_ATTEMPTS";
     static final String PROFILE_PHOTO_EDIT_MODE = "PROFILE_PHOTO_EDIT_MODE";
+    /** WMS(창고 Location) 사용 여부. BOOLEAN. 사양서 20261204_014 5절 */
+    static final String WAREHOUSE_MANAGE_LOCATION = "WAREHOUSE_MANAGE_LOCATION";
+    static final String STOCK_CLOSING_TYPE = "STOCK_CLOSING_TYPE";
     private static final String ACCOUNT_SECURITY_CATEGORY = "계정·보안";
     private static final int MAX_GRID_DECIMALS = 6;
     private static final Set<String> GRID_ZERO_MODES =
@@ -151,6 +154,36 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
     public String getProfilePhotoEditMode(Long tenantId) throws Exception {
         JsonNode mode = readPolicyValue(tenantId, PROFILE_PHOTO_EDIT_MODE);
         return mode != null && mode.isTextual() && "ADMIN_ONLY".equals(mode.textValue()) ? "ADMIN_ONLY" : "SELF";
+    }
+
+    @Override
+    public boolean isWarehouseLocationEnabled(Long tenantId) throws Exception {
+        return isTrue(readPolicyValue(tenantId, WAREHOUSE_MANAGE_LOCATION));
+    }
+
+    @Override
+    public String getStockClosingType(Long tenantId) throws Exception {
+        JsonNode type = readPolicyValue(tenantId, STOCK_CLOSING_TYPE);
+        String value = type != null && type.isTextual() ? type.textValue() : "";
+        return "day".equals(value) || "year".equals(value) ? value : "month";
+    }
+
+    private static boolean isTrue(JsonNode value) {
+        return value != null && value.isBoolean() && value.booleanValue();
+    }
+
+    /**
+     * WMS 사용(true)을 해제하거나 정책을 삭제할 때, Location이 지정된 현재고가 있으면 막는다.
+     * 현재고만 보고 판단하며 수불 이력·미사용 Location은 보지 않는다(사양서 20261204_014 5.2).
+     */
+    private void requireWmsReleasable(Long tenantId, SystemPolicyVO current, JsonNode newValue) throws Exception {
+        if (!WAREHOUSE_MANAGE_LOCATION.equals(current.getPolicyCode()) || !isTrue(current.getValue())
+                || isTrue(newValue)) {
+            return;
+        }
+        if (systemPolicyDAO.existsLocationStock(tenantId)) {
+            throw conflict("Location이 지정된 재고가 있어 WMS 사용을 해제할 수 없습니다.");
+        }
     }
 
     /** 저장된 정책 값을 JSON으로 읽는다. 행이 없거나 JSON이 아니면 null. */
@@ -383,6 +416,7 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
             definition = normalizeDefinition(tenantId, current.getValueType(), current.getPolicyCode(), request);
         }
 
+        requireWmsReleasable(tenantId, current, definition.value);
         definition.platformOnlyAt = platformOnlyAt;
         Map<String, Object> params = definition.toParams(tenantId, actorId);
         params.put("policyId", current.getPolicyId());
@@ -411,6 +445,7 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
         if (!version.equals(current.getVersion())) {
             throw conflict("다른 사용자가 먼저 정책을 변경했습니다. 다시 조회해 주세요.");
         }
+        requireWmsReleasable(tenantId, current, null);
         insertHistory(tenantId, actorId, current.getPolicyId(), current.getPolicyCode(), "DELETE",
                 writeJson(current.getValue()), null, current, null);
         Map<String, Object> params = idParams(tenantId, current.getPolicyId());

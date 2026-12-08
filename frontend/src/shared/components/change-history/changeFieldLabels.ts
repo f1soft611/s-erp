@@ -14,6 +14,7 @@ import { PURCHASE_ARRIVAL_LABELS } from './labels/purchaseArrival';
 import { PURCHASE_RECEIPT_LABELS } from './labels/purchaseReceipt';
 import { PURCHASE_OUTBOUND_REQUEST_LABELS } from './labels/purchaseOutboundRequest';
 import { PURCHASE_OUTBOUND_LABELS } from './labels/purchaseOutbound';
+import { STOCK_OPENING_LABELS } from './labels/stockOpening';
 import { QUALITY_INSPECTION_LABELS } from './labels/qualityInspection';
 import { MATERIAL_LABELS } from './labels/material';
 import { ITEM_PURCHASE_PRICE_LABELS } from './labels/itemPurchasePrice';
@@ -21,6 +22,7 @@ import { ITEM_SALES_PRICE_LABELS } from './labels/itemSalesPrice';
 import { EMPLOYEE_LABELS } from './labels/employee';
 import { CUSTOMER_LABELS } from './labels/customer';
 import { WAREHOUSE_LABELS } from './labels/warehouse';
+import { WAREHOUSE_LOCATION_LABELS } from './labels/warehouseLocation';
 import { DEPARTMENT_LABELS } from './labels/department';
 import { SALES_QUOTATION_LABELS } from './labels/salesQuotation';
 import { SALES_DELIVERY_PLAN_LABELS } from './labels/salesDeliveryPlan';
@@ -87,6 +89,7 @@ const FIELD_LABELS: Record<string, Record<string, FieldEntry>> = {
   PURCHASE_RECEIPT: PURCHASE_RECEIPT_LABELS,
   PURCHASE_OUTBOUND_REQUEST: PURCHASE_OUTBOUND_REQUEST_LABELS,
   PURCHASE_OUTBOUND: PURCHASE_OUTBOUND_LABELS,
+  STOCK_OPENING: STOCK_OPENING_LABELS,
   QUALITY_INSPECTION: QUALITY_INSPECTION_LABELS,
   MATERIAL: MATERIAL_LABELS,
   ITEM_PURCHASE_PRICE: ITEM_PURCHASE_PRICE_LABELS,
@@ -94,6 +97,7 @@ const FIELD_LABELS: Record<string, Record<string, FieldEntry>> = {
   EMPLOYEE: EMPLOYEE_LABELS,
   CUSTOMER: CUSTOMER_LABELS,
   WAREHOUSE: WAREHOUSE_LABELS,
+  WAREHOUSE_LOCATION: WAREHOUSE_LOCATION_LABELS,
   DEPARTMENT: DEPARTMENT_LABELS,
 };
 

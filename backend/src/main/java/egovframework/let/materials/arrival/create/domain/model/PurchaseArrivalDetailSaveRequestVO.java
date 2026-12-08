@@ -37,6 +37,9 @@ public class PurchaseArrivalDetailSaveRequestVO implements Serializable {
     @Schema(description = "입고창고 ID", example = "1")
     private Long warehouseId;
 
+    @Schema(description = "입고 예정 Location 코드. 빈 문자열은 미지정, 없으면 기본 위치(수정 시 창고가 같으면 기존 값)", example = "A-01")
+    private String locationCode;
+
     @Schema(description = "부가세액", example = "1000")
     private BigDecimal vatAmt;
 

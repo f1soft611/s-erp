@@ -35,6 +35,7 @@ import {
   CustomerManagementPage,
   CompanyInfoPage,
   WarehouseManagementPage,
+  LocationManagementPage,
   MaterialManagementPage,
   ItemPartnerPriceManagementPage,
   WorkStandardCreatePage,
@@ -59,6 +60,10 @@ import {
   PurchaseOutboundRequestCreatePage,
   PurchaseOutboundCreatePage,
   PurchaseOutboundStatusPage,
+  StockOpeningCreatePage,
+  StockClosingPage,
+  StockOpeningStatusPage,
+  StockStatusPage,
   PurchaseOrderCreatePage,
   PurchaseOrderStatusPage,
   PurchaseArrivalCreatePage,
@@ -365,6 +370,22 @@ function DashboardContentView({
       content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
   }
 
+  if (selectedModule.id === 'materials' && (currentPageKey === 'opening-create' || currentPageKey === 'opening-status')) {
+    const StockOpeningPage = currentPageKey === 'opening-create' ? StockOpeningCreatePage : StockOpeningStatusPage;
+    return <StockOpeningPage selectedModule={selectedModule} currentMenuName={currentMenuName}
+      content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
+  }
+
+  if (selectedModule.id === 'materials' && currentPageKey === 'closing') {
+    return <StockClosingPage selectedModule={selectedModule} currentMenuName={currentMenuName}
+      content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
+  }
+
+  if (selectedModule.id === 'materials' && currentPageKey === 'onhand-status') {
+    return <StockStatusPage selectedModule={selectedModule} currentMenuName={currentMenuName}
+      content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
+  }
+
   if (selectedModule.id === 'materials' && currentPageKey === 'outbound-request-status') {
     return <PurchaseOutboundStatusPage selectedModule={selectedModule} currentMenuName={currentMenuName}
       content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
@@ -575,6 +596,19 @@ function DashboardContentView({
   if (selectedModule.id === 'co' && currentPageKey === 'warehouse') {
     return (
       <WarehouseManagementPage
+        selectedModule={selectedModule}
+        currentMenuName={currentMenuName}
+        content={content}
+        breadcrumbItems={breadcrumbItems}
+        selectedMenuPermissions={selectedMenuPermissions}
+        isTenantAdmin={isTenantAdmin}
+      />
+    );
+  }
+
+  if (selectedModule.id === 'co' && currentPageKey === 'location') {
+    return (
+      <LocationManagementPage
         selectedModule={selectedModule}
         currentMenuName={currentMenuName}
         content={content}

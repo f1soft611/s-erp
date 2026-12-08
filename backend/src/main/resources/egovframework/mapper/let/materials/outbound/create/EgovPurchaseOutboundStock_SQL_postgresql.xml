@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 출고 LOT 도움창·FEFO 제안(읽기 전용). 사양서 docs/spec/20261205/20261205_002_출고재고연결_상세사양서.md 5절 -->
+<mapper namespace="PurchaseOutboundStockDAO">
+
+    <!--
+      재고 있는 LOT 행. excludeOutboundId가 있으면 그 출고의 유효 수불 이력(반대분개 전) 수량을 같은 재고 단위의 현재고에 되돌려 계산한다.
+      정렬은 FEFO: 소비기한(1순위) → 제조일(2순위) → 입고일(3순위) 오름차순(없는 값은 뒤), LOT ID, Location 코드.
+      소비기한이 없는 LOT는 소비기한이 있는 LOT 뒤에서 제조일, 제조일도 없으면 입고일 순으로 정렬된다.
+    -->
+    <select id="selectStockLots" parameterType="map"
+            resultType="egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundStockLotVO">
+        SELECT * FROM (
+            SELECT l.lot_id AS lotId,
+                   l.lot_no AS lotNo,
+                   s.material_id AS materialId,
+                   s.warehouse_id AS warehouseId,
+                   s.location_code AS locationCode,
+                   s.stock_qty
+                   <if test="excludeOutboundId != null">
+                   + COALESCE((
+                       SELECT SUM(g.io_qty)
+                       FROM tb_stock_ledger g
+                       WHERE g.tenant_id = s.tenant_id
+                         AND g.source_type = 'PURCHASE_OUTBOUND'
+                         AND g.source_id = #{excludeOutboundId, jdbcType=BIGINT}
+                         AND g.warehouse_id = s.warehouse_id
+                         AND g.location_code = s.location_code
+                         AND g.material_id = s.material_id
+                         AND g.lot_id = s.lot_id
+                         AND g.reverse_ledger_id IS NULL
+                         AND NOT EXISTS (
+                             SELECT 1 FROM tb_stock_ledger r
+                             WHERE r.reverse_ledger_id = g.stock_ledger_id
+                         )
+                   ), 0)
+                   </if>
+                   AS stockQty,
+                   l.manufacture_dt AS manufactureDt,
+                   l.expire_dt AS expireDt,
+                   l.receipt_dt AS receiptDt
+            FROM tb_stock_onhand s
+            JOIN tb_material_lot l
+              ON l.tenant_id = s.tenant_id
+             AND l.lot_id = s.lot_id
+            WHERE s.tenant_id = #{tenantId, jdbcType=BIGINT}
+              AND s.material_id = #{materialId, jdbcType=BIGINT}
+              AND s.warehouse_id = #{warehouseId, jdbcType=BIGINT}
+            <if test="locationCode != null">
+              AND s.location_code = #{locationCode, jdbcType=VARCHAR}
+            </if>
+        ) t
+        WHERE t.stockQty &gt; 0
+        ORDER BY t.expireDt ASC NULLS LAST, t.manufactureDt ASC NULLS LAST, t.receiptDt ASC NULLS LAST,
+                 t.lotId ASC, t.locationCode ASC
+    </select>
+</mapper>

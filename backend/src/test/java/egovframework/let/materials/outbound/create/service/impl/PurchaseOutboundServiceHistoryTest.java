@@ -19,10 +19,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 
+import egovframework.let.co.master.location.service.LocationService;
 import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.materials.common.DecimalPolicyTestSupport;
 import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundDetailSaveRequestVO;
 import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundDetailVO;
+import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundLotRefVO;
 import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundRequestRowVO;
 import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundSaveRequestVO;
 import egovframework.let.materials.outbound.create.domain.model.PurchaseOutboundVO;
@@ -45,8 +47,13 @@ class PurchaseOutboundServiceHistoryTest {
     @BeforeEach
     void setUp() throws Exception {
         service = new PurchaseOutboundServiceImpl(dao, idSequenceService, DecimalPolicyTestSupport.policyService(),
-                history);
+                history, mock(LocationService.class), mock(PurchaseOutboundStockRecorder.class));
         when(dao.selectOutbounderId(anyMap())).thenReturn(7L);
+        PurchaseOutboundLotRefVO lot = new PurchaseOutboundLotRefVO();
+        lot.setLotId(900L);
+        lot.setMaterialId(101L);
+        lot.setLotNo("L-900");
+        when(dao.selectLotRef(anyMap())).thenReturn(lot);
         when(dao.existsWarehouse(anyMap())).thenReturn(true);
         when(dao.lockRequestRows(anyMap())).thenReturn(Arrays.asList(400L));
         when(dao.selectRequestRows(anyMap())).thenReturn(Arrays.asList(requestRow(400L, "10", "4", "N")));
@@ -56,7 +63,7 @@ class PurchaseOutboundServiceHistoryTest {
         when(dao.updateOutboundHeader(anyMap())).thenReturn(1);
         when(dao.updateOutboundDetail(anyMap())).thenReturn(1);
         when(dao.cancelOutboundHeader(anyMap())).thenReturn(1);
-        when(idSequenceService.nextValue("MATERIAL_OUTBOUND_NO", "1", "20261125")).thenReturn(1L);
+        when(idSequenceService.nextValueInNewTransaction("MATERIAL_OUTBOUND_NO", "1", "20261125")).thenReturn(1L);
     }
 
     @Test
@@ -147,6 +154,7 @@ class PurchaseOutboundServiceHistoryTest {
         detail.setPurchaseOutboundRequestDetailId(requestDetailId);
         detail.setOutboundQty(new BigDecimal(qty));
         detail.setWarehouseId(5L);
+        detail.setLotId(900L);
         return detail;
     }
 
@@ -159,6 +167,7 @@ class PurchaseOutboundServiceHistoryTest {
     private static PurchaseOutboundRequestRowVO requestRow(Long id, String requestQty, String otherQty, String closeAt) {
         PurchaseOutboundRequestRowVO row = new PurchaseOutboundRequestRowVO();
         row.setPurchaseOutboundRequestDetailId(id);
+        row.setMaterialId(101L);
         row.setRequestNo("MQ-20261124-0001");
         row.setLineNo(1);
         row.setRequestQty(new BigDecimal(requestQty));
@@ -175,6 +184,8 @@ class PurchaseOutboundServiceHistoryTest {
         detail.setPurchaseOutboundRequestDetailId(requestDetailId);
         detail.setOutboundQty(new BigDecimal(qty));
         detail.setWarehouseId(5L);
+        detail.setLotId(900L);
+        detail.setLocationCode("");
         return detail;
     }
 }

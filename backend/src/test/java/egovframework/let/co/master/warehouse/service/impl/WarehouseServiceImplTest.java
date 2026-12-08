@@ -18,6 +18,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
+import egovframework.let.co.master.location.service.LocationService;
 import egovframework.let.co.master.warehouse.domain.model.WarehouseSaveRequestVO;
 import egovframework.let.co.master.warehouse.domain.model.WarehouseSearchCondition;
 import egovframework.let.co.master.warehouse.domain.model.WarehouseVO;
@@ -33,13 +34,16 @@ class WarehouseServiceImplTest {
     private WarehouseDAO warehouseDAO;
     @Mock
     private EgovIdGnrService idGnrService;
+    @Mock
+    private LocationService locationService;
 
     private WarehouseServiceImpl service;
 
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
-        service = new WarehouseServiceImpl(warehouseDAO, idGnrService, mock(SystemChangeHistoryService.class));
+        service = new WarehouseServiceImpl(warehouseDAO, idGnrService, mock(SystemChangeHistoryService.class),
+                locationService);
         when(idGnrService.getNextStringId()).thenReturn("008");
         when(warehouseDAO.selectWarehouseIdByCode(anyMap())).thenReturn(null);
         when(warehouseDAO.insertWarehouse(anyMap())).thenReturn(10L);
@@ -75,6 +79,22 @@ class WarehouseServiceImplTest {
         ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
         verify(warehouseDAO).updateWarehouse(captor.capture());
         return captor.getValue();
+    }
+
+    @Test
+    void createWarehouseAlsoCreatesTheUnassignedLocation() throws Exception {
+        service.createWarehouse(TENANT, USER, payload());
+
+        // 사양서 20261204_014 4절: 창고 등록 트랜잭션 안에서 미지정 Location 시스템 행을 만든다.
+        verify(locationService).createUnassigned(TENANT, 10L, USER);
+    }
+
+    @Test
+    void updateWarehouseDoesNotTouchLocations() throws Exception {
+        service.updateWarehouse(TENANT, USER, 10L, payload());
+
+        verify(locationService, never()).createUnassigned(org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test

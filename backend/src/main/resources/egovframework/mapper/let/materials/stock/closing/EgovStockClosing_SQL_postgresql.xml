@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 재고입출마감 이력. 사양서 docs/spec/20261207/20261207_008_재고입출마감_상세사양서.md -->
+<mapper namespace="StockClosingDAO">
+
+    <sql id="closingColumns">
+        c.closing_id AS closingId,
+        c.tenant_id AS tenantId,
+        c.action_type AS actionType,
+        c.closing_type AS closingType,
+        c.closing_value AS closingValue,
+        c.closing_dt AS closingDt,
+        c.remark AS remark,
+        c.created_by AS createdBy,
+        to_char(c.created_at, 'YYYY-MM-DD HH24:MI:SS') AS createdAt
+    </sql>
+
+    <select id="selectLatest" parameterType="long" resultType="egovframework.let.materials.stock.closing.domain.model.StockClosingVO">
+        SELECT <include refid="closingColumns"/>
+          FROM tb_stock_closing c
+         WHERE c.tenant_id = #{value}
+         ORDER BY c.closing_id DESC
+         LIMIT 1
+    </select>
+
+    <select id="selectHistory" parameterType="map" resultType="egovframework.let.materials.stock.closing.domain.model.StockClosingVO">
+        SELECT <include refid="closingColumns"/>
+          FROM tb_stock_closing c
+         WHERE c.tenant_id = #{tenantId}
+         ORDER BY c.closing_id DESC
+         LIMIT #{limit}
+    </select>
+
+    <select id="insertClosing" parameterType="map" resultType="long">
+        INSERT INTO tb_stock_closing (
+            tenant_id, action_type, closing_type, closing_value, closing_dt, remark, created_by
+        ) VALUES (
+            #{tenantId, jdbcType=BIGINT}, #{actionType, jdbcType=VARCHAR}, #{closingType, jdbcType=VARCHAR},
+            #{closingValue, jdbcType=VARCHAR}, #{closingDt, jdbcType=DATE}, #{remark, jdbcType=VARCHAR},
+            #{actorId, jdbcType=VARCHAR}
+        )
+        RETURNING closing_id
+    </select>
+</mapper>

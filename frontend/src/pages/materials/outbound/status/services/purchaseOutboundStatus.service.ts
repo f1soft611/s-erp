@@ -127,3 +127,23 @@ export async function fetchPurchaseOutboundHistory(
   const response = await apiGet<PurchaseOutboundHistoryResponse>(`${STATUS_PATH}/${purchaseOutboundRequestId}/history`);
   return response?.resultList ?? [];
 }
+
+export type OutboundItemTotal = { requestLineNo: number; materialName: string; qty: number; lotCount: number };
+
+/** 의뢰 품목(순번)별 정상 출고 합계. 취소된 출고는 제외하고 LOT 행 수를 함께 센다. */
+export function summarizeOutboundByItem(history: PurchaseOutboundHistoryRow[]): OutboundItemTotal[] {
+  const totals = new Map<number, OutboundItemTotal>();
+  history.forEach((row) => {
+    if (row.status !== 'ACTIVE') return;
+    const current = totals.get(row.requestLineNo) ?? {
+      requestLineNo: row.requestLineNo,
+      materialName: row.materialName ?? '',
+      qty: 0,
+      lotCount: 0,
+    };
+    current.qty += Number(row.outboundQty) || 0;
+    current.lotCount += 1;
+    totals.set(row.requestLineNo, current);
+  });
+  return Array.from(totals.values()).sort((a, b) => a.requestLineNo - b.requestLineNo);
+}
