@@ -61,6 +61,7 @@ class MaterialInfoPackagingTest {
         MaterialInfoSaveRequestVO p = new MaterialInfoSaveRequestVO();
         p.setMaterialName("생초콜릿");
         p.setMaterialTypeCode("PRODUCT");
+        p.setMaterialDivisionCode("ETC");
         if (unit != null) p.setMaterialWeight(d(unit));
         if (pkgWeight != null) p.setPkgWeight(d(pkgWeight));
         if (pkgQty != null) p.setPkgQty(d(pkgQty));

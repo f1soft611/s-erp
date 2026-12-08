@@ -29,7 +29,7 @@ vi.mock('../src/shared/services/apiClient', () => api);
 const base = { expiryedStatus: 'NONE', safeInvoice: 0, materialWeight: null, expiryedCount: null, matCataType: '' };
 const parentSource = {
   ...base, materialId: 1, tenantId: 9, materialCode: '000001', materialName: '생초콜릿 반제품',
-  materialTypeCode: 'SEMI', materialSpec: '20kg', itemBarcode: '8801', kfdaReportNo: 'R-1', storeMethod: 'COLD',
+  materialTypeCode: 'SEMI', materialDivisionCode: 'GROUP', materialSpec: '20kg', itemBarcode: '8801', kfdaReportNo: 'R-1', storeMethod: 'COLD',
   unit: 'KG', childCount: 1, useAt: 'Y',
 };
 const childSource = {
@@ -89,11 +89,11 @@ describe('material hierarchy data rules', () => {
     const parent = normalizeMaterialRow(parentSource);
     const draft = buildChildMaterialDraft(parent);
 
-    expect(CHILD_DRAFT_BLANK_FIELDS).toEqual(['materialCode', 'itemBarcode', 'kfdaReportNo', 'materialSpec']);
+    expect(CHILD_DRAFT_BLANK_FIELDS).toEqual(['materialCode', 'itemBarcode', 'kfdaReportNo', 'materialSpec', 'materialDivisionCode']);
     expect(CHILD_DEFAULT_MATERIAL_TYPE).toBe('PRODUCT');
     expect(draft).toMatchObject({
       materialName: '생초콜릿 반제품', storeMethod: 'COLD', unit: 'KG',
-      materialCode: '', materialTypeCode: 'PRODUCT', itemBarcode: '', kfdaReportNo: '', materialSpec: '',
+      materialCode: '', materialTypeCode: 'PRODUCT', itemBarcode: '', kfdaReportNo: '', materialSpec: '', materialDivisionCode: '',
       parentMaterialId: 1, parentMaterialCode: '000001', parentMaterialName: '생초콜릿 반제품',
       useAt: 'Y', childCount: 0, contextOnly: false,
     });

@@ -66,6 +66,8 @@ class MaterialInfoHierarchyTest {
         row.setMaterialId(id);
         row.setMaterialCode(code);
         row.setMaterialTypeCode(type);
+        // 반제품 고정값은 품군으로 둔다: 이 파일의 반제품 픽스처는 전부 상위 품목(품군) 후보로 쓰인다.
+        if ("SEMI".equals(type)) row.setMaterialDivisionCode("GROUP");
         if (parentId != null) row.setParentMaterialId(parentId);
         row.setUseAt(useAt);
         row.setChildCount(childCount);
@@ -87,6 +89,9 @@ class MaterialInfoHierarchyTest {
         MaterialInfoSaveRequestVO p = new MaterialInfoSaveRequestVO();
         p.setMaterialName("맛있는 생초콜릿");
         p.setMaterialTypeCode(type);
+        // 품목구분은 반제품·제품에서 필수라, 다른 걸 검증하는 테스트가 막히지 않도록 무난한 기본값을 채운다.
+        if ("SEMI".equals(type)) p.setMaterialDivisionCode("GROUP");
+        if ("PRODUCT".equals(type)) p.setMaterialDivisionCode("ETC");
         return p;
     }
 
@@ -327,6 +332,71 @@ class MaterialInfoHierarchyTest {
 
         assertThatThrownBy(() -> service.createMaterial(9L, "101", p))
                 .hasMessage("미사용 품군 아래에는 품규를 등록할 수 없습니다.");
+    }
+
+    // ---- 품목구분 ----
+
+    @Test
+    void requiresMaterialDivisionForSemiAndProductOnly() throws Exception {
+        stubLookup();
+        stubInsert();
+
+        MaterialInfoSaveRequestVO semiNoDivision = payload("SEMI");
+        semiNoDivision.setMaterialDivisionCode(null);
+        assertThatThrownBy(() -> service.createMaterial(9L, "101", semiNoDivision)).hasMessage("품목구분은 필수입니다.");
+
+        MaterialInfoSaveRequestVO semiWrongDivision = payload("SEMI");
+        semiWrongDivision.setMaterialDivisionCode("SPEC");
+        assertThatThrownBy(() -> service.createMaterial(9L, "101", semiWrongDivision))
+                .hasMessage("반제품의 품목구분은 품군 또는 기타만 가능합니다.");
+
+        MaterialInfoSaveRequestVO productNoDivision = payload("PRODUCT");
+        productNoDivision.setMaterialDivisionCode("");
+        assertThatThrownBy(() -> service.createMaterial(9L, "101", productNoDivision)).hasMessage("품목구분은 필수입니다.");
+
+        MaterialInfoSaveRequestVO productWrongDivision = payload("PRODUCT");
+        productWrongDivision.setMaterialDivisionCode("GROUP");
+        assertThatThrownBy(() -> service.createMaterial(9L, "101", productWrongDivision))
+                .hasMessage("제품의 품목구분은 품규·셋트·기타만 가능합니다.");
+
+        MaterialInfoSaveRequestVO rawWithDivision = payload("RAW");
+        rawWithDivision.setMaterialDivisionCode("SET");
+        assertThatThrownBy(() -> service.createMaterial(9L, "101", rawWithDivision))
+                .hasMessage("이 품목계정에는 기타 외의 품목구분을 지정할 수 없습니다.");
+
+        // 반제품·제품은 각각 품군/기타, 품규·셋트·기타가 통과하고, 그 외 계정은 비워 두거나 기타만 허용된다.
+        service.createMaterial(9L, "101", payload("SEMI"));
+        MaterialInfoSaveRequestVO product = payload("PRODUCT");
+        product.setMaterialDivisionCode("SPEC");
+        service.createMaterial(9L, "101", product);
+        MaterialInfoSaveRequestVO rawEtc = payload("RAW");
+        rawEtc.setMaterialDivisionCode("ETC");
+        service.createMaterial(9L, "101", rawEtc);
+    }
+
+    @Test
+    void acceptsAParentOnlyWhenItsMaterialDivisionIsGroup() throws Exception {
+        MaterialInfoVO semiEtc = material(1L, "000001", "SEMI", null, "Y", 0);
+        semiEtc.setMaterialDivisionCode("ETC");
+        stubLookup();
+        MaterialInfoSaveRequestVO child = payload("PRODUCT");
+        child.setParentMaterialId(1L);
+
+        assertThatThrownBy(() -> service.createMaterial(9L, "101", child))
+                .hasMessage("품목구분이 품군인 반제품만 상위 품목(품군)으로 지정할 수 있습니다.");
+        verify(dao, never()).insertMaterial(anyMap());
+    }
+
+    @Test
+    void refusesToChangeAParentsDivisionAwayFromGroupWhileItHasChildren() throws Exception {
+        material(1L, "000001", "SEMI", null, "Y", 2);
+        stubLookup();
+
+        MaterialInfoSaveRequestVO etc = payload("SEMI");
+        etc.setMaterialDivisionCode("ETC");
+        assertThatThrownBy(() -> service.updateMaterial(9L, "101", 1L, etc))
+                .hasMessage("품규가 있는 품군의 품목구분은 품군이어야 합니다.");
+        verify(dao, never()).updateMaterial(anyMap());
     }
 
     @Test

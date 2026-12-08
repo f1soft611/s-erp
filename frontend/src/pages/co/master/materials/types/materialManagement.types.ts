@@ -48,6 +48,15 @@ const materialTextFieldDefinitions = [
     visible: true,
     search: true,
   },
+  {
+    field: 'materialDivisionCode',
+    label: '품목구분',
+    max: 10,
+    group: '규격·분류',
+    visible: true,
+    codeGroup: 'MATERIAL_DIVISION',
+    align: 'center',
+  },
   { field: 'materialQuality', label: '품목재질', max: 6, group: '규격·분류' },
   {
     field: 'materialKind',
@@ -123,6 +132,8 @@ export type MaterialPayload = Record<MaterialTextField, string> & {
   pkgWeight: number | null;
   /** PKG수량: 한 포장에 든 낱개 수. PKG중량 ÷ 단위중량. */
   pkgQty: number | null;
+  /** 판당수량: 제품 1판에 구성되는 수량(생산 참고용). */
+  plateQty: number | null;
   safeInvoice: number | null;
   expiryedStatus: ExpiryStatus;
   expiryedCount: number | null;
@@ -144,6 +155,8 @@ export type MaterialRow = MaterialPayload & {
   contextOnly?: boolean;
   /** 등록된 이미지 장수(목록 응답). 이미지를 추가·삭제하면 화면이 따로 갱신한다. */
   imageCount?: number;
+  /** 셋트 구성 제품 수(품목구분=SET일 때만 의미 있음). 작업표준서의 셋트제품 구성에서 집계한다. */
+  setComponentCount?: number;
   materialId: string | number;
   tenantId?: number;
   createdBy?: string;
@@ -188,6 +201,7 @@ export function emptyMaterialPayload(): MaterialPayload {
     warehouseCode: '',
     etc: '',
     matCataType: '',
+    materialDivisionCode: '',
     itemClsId: null,
     location: '',
     materialQuality: '',
@@ -201,6 +215,7 @@ export function emptyMaterialPayload(): MaterialPayload {
     materialWeight: null,
     pkgWeight: null,
     pkgQty: null,
+    plateQty: null,
     safeInvoice: null,
     expiryedStatus: 'NONE',
     expiryedCount: null,

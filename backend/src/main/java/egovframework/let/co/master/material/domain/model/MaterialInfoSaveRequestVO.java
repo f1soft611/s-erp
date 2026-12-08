@@ -33,6 +33,8 @@ public class MaterialInfoSaveRequestVO implements Serializable {
     private BigDecimal pkgWeight;
     @Schema(description = "PKG수량(한 포장에 든 낱개 수). 선택, 0 이상. PKG중량 ÷ 단위중량. PKG중량과 함께 입력")
     private BigDecimal pkgQty;
+    @Schema(description = "판당수량(제품 1판에 구성되는 수량, 생산 참고용). 선택, 0 이상, 소수 2자리")
+    private BigDecimal plateQty;
     @Schema(description = "단위")
     private String unit;
     @Schema(description = "품목계정코드", required = true)
@@ -59,6 +61,9 @@ public class MaterialInfoSaveRequestVO implements Serializable {
     private String manufactory;
     @Schema(description = "품목분류. 빈 문자열 허용")
     private String matCataType;
+    @Schema(description = "품목구분(공통코드 MATERIAL_DIVISION: GROUP=품군/SPEC=품규/SET=셋트/ETC=기타). "
+            + "품목계정=SEMI면 GROUP·ETC만, PRODUCT면 SPEC·SET·ETC만 허용하며 둘 다 필수입니다.")
+    private String materialDivisionCode;
     @Schema(description = "품목분류 ID. null은 해제, 수정 시 미전송은 기존 값 유지")
     @JsonDeserialize(using = ClassificationIdDeserializer.class)
     private Long itemClsId;

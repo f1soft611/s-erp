@@ -1,5 +1,5 @@
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
-import { Box, Chip } from '@mui/material';
+import { Badge, Box, Chip } from '@mui/material';
 import { F1GridHighlightText, type F1GridColumn } from '../../../../../shared/components/f1-grid';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 import {
@@ -25,9 +25,14 @@ export const PARENT_BADGE_LABEL = '품군';
 
 /** 그리드 컬럼의 앞쪽 고정 순서(No 다음). 나머지 컬럼은 이 뒤에 기존 상대 순서로 둔다. */
 export const MATERIAL_GRID_LEAD_FIELDS = [
-  'materialTypeCode', 'materialCode', 'materialName', 'materialSpec', 'unit', 'materialKind',
+  'materialTypeCode', 'materialCode', 'materialName', 'materialSpec', 'unit', 'materialDivisionCode', 'materialKind',
   'storeMethod', 'expiryedCount', 'expiryedStatus', 'itemClsId', 'safeInvoice',
 ] as const;
+
+/** 고정 폭을 쓰는 컬럼(자릿수가 정해져 있어 넓을 필요가 없다). */
+const NARROW_COLUMN_WIDTHS: Record<string, number> = {
+  materialTypeCode: 90, materialCode: 90, unit: 70,
+};
 
 /** 조회조건에 보이는 항목과 순서. 나머지 컬럼의 조회조건은 숨긴다. */
 const SEARCH_ORDER: Record<string, number> = { materialTypeCode: 1, materialKind: 2, useAt: 3 };
@@ -40,9 +45,10 @@ const useAtOptions = [
 /** 행 폼에서 항목이 놓이는 순서(같은 그룹 안). 3칸 격자에서 한 줄에 3개씩 차례로 놓인다. */
 const FORM_ORDER: Record<string, number> = {
   materialTypeCode: 1, materialName: 2, useAt: 3, parentMaterialName: 4,
-  materialSpec: 10, materialSpec2: 11, materialQuality: 12, unit: 13, materialWeight: 14, pkgWeight: 15, pkgQty: 16,
-  materialKind: 17, itemClsId: 18,
-  warehouseCode: 20, location: 21, safeInvoice: 22, storeMethod: 23, customerCode: 24,
+  materialSpec: 10, materialSpec2: 11, materialQuality: 12, unit: 13, materialWeight: 14, materialDivisionCode: 15,
+  pkgWeight: 16, pkgQty: 17, plateQty: 18,
+  materialKind: 19, itemClsId: 20,
+  warehouseCode: 21, location: 22, safeInvoice: 23, storeMethod: 24, customerCode: 25,
   expiryedStatus: 30, expiryedCount: 31, kfdaReportNo: 32, itemBarcode: 33, materialNo: 34, etc: 100,
 };
 
@@ -125,7 +131,7 @@ export function createMaterialColumns(
     columns.push({
       field: definition.field,
       headerName: definition.label,
-      width: definition.field === 'materialName' ? 180 : 125,
+      width: definition.field === 'materialName' ? 180 : (NARROW_COLUMN_WIDTHS[definition.field] ?? 125),
       hidden: !('visible' in definition && definition.visible),
       editable: definition.field === 'materialCode' ? false : canEdit,
       ...(['materialTypeCode', 'materialCode', 'materialName'].includes(definition.field)
@@ -139,6 +145,39 @@ export function createMaterialColumns(
       ...(['materialCode', 'materialName']
         .includes(definition.field)
         ? { highlightSearch: true }
+        : {}),
+      ...(definition.field === 'materialTypeCode'
+        ? {
+            // 품목계정을 바꿔서 품목구분이 더 이상 맞지 않게 되면(예: 셋트 → 원재료) 선택값을 비운다.
+            // F1Grid의 options는 정적 목록이라 품목계정에 따라 품목구분 보기를 좁히지는 못한다.
+            onValueChange: (row: MaterialRow, value: unknown) => {
+              const nextType = value == null ? '' : String(value).trim();
+              const currentDivision = (row.materialDivisionCode ?? '').trim();
+              const allowedDivisions =
+                nextType === 'SEMI' ? ['GROUP', 'ETC']
+                : nextType === 'PRODUCT' ? ['SPEC', 'SET', 'ETC']
+                : [];
+              return currentDivision && !allowedDivisions.includes(currentDivision)
+                ? { materialTypeCode: value as MaterialRow['materialTypeCode'], materialDivisionCode: '' }
+                : { materialTypeCode: value as MaterialRow['materialTypeCode'] };
+            },
+          }
+        : {}),
+      ...(definition.field === 'materialDivisionCode'
+        ? {
+            validate: (value, row) => {
+              const type = (row.materialTypeCode ?? '').trim();
+              const division = value == null ? '' : String(value).trim();
+              if ((type === 'SEMI' || type === 'PRODUCT') && !division) return '품목구분은 필수입니다.';
+              if (type === 'SEMI' && division && !['GROUP', 'ETC'].includes(division)) {
+                return '반제품의 품목구분은 품군 또는 기타만 가능합니다.';
+              }
+              if (type === 'PRODUCT' && division && !['SPEC', 'SET', 'ETC'].includes(division)) {
+                return '제품의 품목구분은 품규·셋트·기타만 가능합니다.';
+              }
+              return true;
+            },
+          }
         : {}),
       ...(definition.field === 'materialName'
         ? {
@@ -158,6 +197,27 @@ export function createMaterialColumns(
                 ) : null}
               </>
             ),
+          }
+        : {}),
+      ...(definition.field === 'materialDivisionCode'
+        ? {
+            renderCell: (context) => {
+              const divisionValue = String(context.value ?? '').trim();
+              const label = divisionValue
+                ? (fieldOptions.find((option) => option.value === divisionValue)?.label ?? '')
+                : '';
+              const count =
+                context.row.materialDivisionCode === 'GROUP' ? context.row.childCount
+                : context.row.materialDivisionCode === 'SET' ? context.row.setComponentCount
+                : 0;
+              if (!count) return <>{label}</>;
+              return (
+                <Badge badgeContent={count} color="primary" overlap="rectangular"
+                  sx={{ '& .MuiBadge-badge': { position: 'static', transform: 'none', ml: 0.5, minWidth: 14, height: 14, fontSize: 9, px: 0.3 } }}>
+                  <span>{label}</span>
+                </Badge>
+              );
+            },
           }
         : {}),
       ...(codeGroup ? { options: fieldOptions } : {}),
@@ -247,6 +307,16 @@ export function createMaterialColumns(
         label: () => `${PACKAGING_QTY_LABEL}(EA/BOX)`,
         disabled: (row) => !isPackagingEditable(row),
       },
+      search: { hidden: true },
+    },
+    {
+      field: 'plateQty',
+      headerName: '판당수량',
+      ...decimalColumnOptions(contract, 'plateQty'),
+      hidden: true,
+      editable: canEdit,
+      min: 0,
+      form: { hidden: false, group: '규격·분류', order: FORM_ORDER.plateQty },
       search: { hidden: true },
     },
     {
