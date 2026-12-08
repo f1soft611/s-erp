@@ -182,6 +182,8 @@ export function useWorkStandardEditor({
     };
   }, []);
 
+  /** 그리드 재마운트 키를 매번 다르게 만드는 카운터(UI-010) */
+  const applySeq = useRef(0);
   const applyContent = useCallback(
     (nextHeader: WorkStandardHeader, kind: WorkStandardItemKind | null, rows: RowGroup, key: string) => {
       initialHeader.current = JSON.stringify(nextHeader);
@@ -242,7 +244,7 @@ export function useWorkStandardEditor({
             sub: item.subMaterialRows,
             set: item.setProductRows,
           },
-          `item-${item.workStandardId}`,
+          `item-${item.workStandardId}-a${++applySeq.current}`,
         );
       } catch (cause) {
         if (active) setLoadError(cause instanceof Error ? cause.message : '작업표준서를 불러오지 못했습니다.');
@@ -346,7 +348,7 @@ export function useWorkStandardEditor({
 
   /** 저장·버전 갱신 응답을 현재 작업표준서로 반영하고 변경 상태를 초기화한다. */
   const applySaved = useCallback(
-    (saved: WorkStandardItem, keySuffix = '') => {
+    (saved: WorkStandardItem) => {
       const savedRows: RowGroup = {
         process: buildProcessRows(groupSource, saved.processRows),
         formula: saved.itemKind === 'child' ? groupSource?.formulaRows ?? [] : saved.formulaRows,
@@ -359,7 +361,9 @@ export function useWorkStandardEditor({
       setLoadedIsLatest(true);
       setNotice('');
       setValidationMessages([]);
-      applyContent(toHeader(saved), saved.itemKind, savedRows, `item-${saved.workStandardId}${keySuffix}`);
+      // 같은 작업표준서를 연속 저장해도 키가 달라야 그리드가 재마운트되어 내부 변경 상태가 초기화된다.
+      applySeq.current += 1;
+      applyContent(toHeader(saved), saved.itemKind, savedRows, `item-${saved.workStandardId}-a${applySeq.current}`);
     },
     [applyContent, buildProcessRows, groupSource],
   );
@@ -607,7 +611,6 @@ export function useWorkStandardEditor({
     reset();
   }, [confirm, dirty, reset]);
 
-  const reloadSeq = useRef(0);
   /** 현재 열린 작업표준서의 저장본을 서버에서 다시 불러온다. 입력 중인 내용은 버린다. */
   const reload = useCallback(async () => {
     if (savingRef.current || loaded === null) return;
@@ -622,8 +625,7 @@ export function useWorkStandardEditor({
     try {
       const fresh = await getWorkStandard(loaded.workStandardId);
       const latest = fresh.materialId !== null ? await findLatestWorkStandardByMaterial(fresh.materialId) : null;
-      reloadSeq.current += 1;
-      applySaved(fresh, `-r${reloadSeq.current}`);
+      applySaved(fresh);
       setLoadedIsLatest(latest === null || latest.workStandardId === fresh.workStandardId);
       setError('');
     } catch (cause) {

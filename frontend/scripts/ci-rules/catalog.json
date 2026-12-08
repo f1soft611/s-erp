@@ -628,5 +628,19 @@
     "allowed": "navigate('/sales/order/status', { state: { shortLinkDetail: { paramName: 'salesOrderId', contentId: id } } }), 짧은 링크 /s/{code}",
     "exception": "기존 화면은 baseline.json 에 동결(Warning), 신규 코드는 Blocking. 알림 ID 자체(pushNotificationId)는 rules.config.json allowedParams",
     "fix": "주소에는 경로만 두고 대상 ID는 navigate(path, { state })로 전달하세요(notificationPath.ts resolveNotificationTarget 참고). 이 규칙은 주소창 노출을 줄이는 것이며 권한 검증은 서버가 계속 합니다."
+  },
+  {
+    "id": "UI-010",
+    "name": "저장 후 그리드 재마운트 키는 매번 고유",
+    "description": "setLoadKey 로 편집 그리드의 key 를 바꾸는 화면은 item-/new- 키에 Date.now() 또는 증가 카운터(.current)를 포함해야 한다. F1Grid 는 내부에 변경 행이 있으면 rows prop 이 바뀌어도 데이터를 갈아끼우지 않는다.",
+    "scope": "frontend/src/pages",
+    "level": "blocking",
+    "implemented": "runner",
+    "tool": "ci-rules(키 템플릿 검사)",
+    "source": "작업표준서 공정절차 탭 dirty 잔존 버그(2026-12-08)",
+    "violation": "setLoadKey 를 쓰는 파일에서 `item-${id}` 처럼 같은 항목이면 같은 값이 되는 키",
+    "allowed": "`item-${id}-a${applySeq.current}`, `item-${id}-${Date.now()}`, `new-${Date.now()}`",
+    "exception": "없음. 정말 필요하면 exceptions.json 에 사유와 함께 등록",
+    "fix": "저장·조회 응답을 적용할 때마다 useRef 카운터를 증가시켜 키에 붙이세요(useWorkStandardEditor.applySaved 참고)."
   }
 ]
