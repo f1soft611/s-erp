@@ -12,6 +12,7 @@
         <result property="materialWeight" column="material_weight"/>
         <result property="pkgWeight" column="pkg_weight"/>
         <result property="pkgQty" column="pkg_qty"/>
+        <result property="plateQty" column="plate_qty"/>
         <result property="unit" column="unit"/>
         <result property="materialTypeCode" column="material_type_code"/>
         <result property="customerCode" column="customer_code"/>
@@ -23,6 +24,7 @@
         <result property="partNo" column="part_no"/>
         <result property="manufactory" column="manufactory"/>
         <result property="matCataType" column="mat_cata_type"/>
+        <result property="materialDivisionCode" column="material_division_code"/>
         <result property="itemClsId" column="item_cls_id"/>
         <result property="itemClsPath" column="item_cls_path"/>
         <result property="location" column="location"/>
@@ -50,13 +52,14 @@
         <result property="parentMaterialName" column="parent_material_name"/>
         <result property="childCount" column="child_count"/>
         <result property="imageCount" column="image_count"/>
+        <result property="setComponentCount" column="set_component_count"/>
         <result property="customerName" column="customer_name"/>
     </resultMap>
     <sql id="columns">
         material_id, tenant_id, material_code, material_name, material_eng_name,
-        material_model_name, material_spec, material_weight, pkg_weight, pkg_qty, unit, material_type_code,
+        material_model_name, material_spec, material_weight, pkg_weight, pkg_qty, plate_qty, unit, material_type_code,
         customer_code, safe_invoice, accounting_code, warehouse_code, drawing, etc,
-        part_no, manufactory, mat_cata_type, location, material_spec2, item_type,
+        part_no, manufactory, mat_cata_type, material_division_code, location, material_spec2, item_type,
         search_item_name, material_quality, item_barcode, material_no, delete_status,
         deleted_at, created_by, created_at, updated_by, updated_at,
         material_kind, store_method, expiryed_status, expiryed_count, kfda_report_no, item_cls_id,
@@ -78,6 +81,11 @@
         (SELECT COUNT(*) FROM tb_material_images material_image
          WHERE material_image.tenant_id = tb_material_info.tenant_id
              AND material_image.material_id = tb_material_info.material_id) AS image_count,
+        (SELECT COUNT(*) FROM tb_co_work_standard_set_product_dt set_product
+         JOIN tb_co_work_standard_hd set_hd ON set_hd.work_standard_id = set_product.work_standard_id
+             AND set_hd.tenant_id = set_product.tenant_id
+         WHERE set_hd.tenant_id = tb_material_info.tenant_id
+             AND set_hd.material_id = tb_material_info.material_id) AS set_component_count,
         (SELECT concat_ws(' > ', grandparent.item_cls_nm, parent.item_cls_nm, selected.item_cls_nm)
          FROM tb_cls_item selected
          LEFT JOIN tb_cls_item parent ON parent.tenant_id = selected.tenant_id
@@ -164,18 +172,19 @@
     <select id="insertMaterial" parameterType="map" resultType="long">
         INSERT INTO tb_material_info (
             tenant_id, material_code, material_name,
-            material_spec, material_weight, pkg_weight, pkg_qty, unit, material_type_code, customer_code,
+            material_spec, material_weight, pkg_weight, pkg_qty, plate_qty, unit, material_type_code, customer_code,
             safe_invoice, warehouse_code, etc,
-            mat_cata_type, location, material_spec2, material_quality,
+            mat_cata_type, material_division_code, location, material_spec2, material_quality,
             item_barcode, material_no, material_kind, store_method, expiryed_status, expiryed_count,
             kfda_report_no, item_cls_id, parent_material_id, use_at, delete_status,
             created_by, created_at, updated_by, updated_at
         ) VALUES (
             #{tenantId}, #{materialCode}, #{materialName},
             #{materialSpec}, #{materialWeight,jdbcType=NUMERIC}, #{pkgWeight,jdbcType=NUMERIC}, #{pkgQty,jdbcType=NUMERIC},
+            #{plateQty,jdbcType=NUMERIC},
             #{unit}, #{materialTypeCode}, #{customerCode},
             #{safeInvoice,jdbcType=DOUBLE}, #{warehouseCode}, #{etc},
-            #{matCataType}, #{location}, #{materialSpec2}, #{materialQuality},
+            #{matCataType}, #{materialDivisionCode,jdbcType=VARCHAR}, #{location}, #{materialSpec2}, #{materialQuality},
             #{itemBarcode}, #{materialNo}, #{materialKind}, #{storeMethod}, #{expiryedStatus}, #{expiryedCount,jdbcType=INTEGER},
             #{kfdaReportNo}, #{itemClsId,jdbcType=BIGINT}, #{parentMaterialId,jdbcType=BIGINT}, #{useAt}, 'N',
             #{createdBy}, CURRENT_TIMESTAMP, #{updatedBy}, CURRENT_TIMESTAMP
@@ -186,10 +195,11 @@
             material_name = #{materialName},
             material_spec = #{materialSpec}, material_weight = #{materialWeight,jdbcType=NUMERIC},
             pkg_weight = #{pkgWeight,jdbcType=NUMERIC}, pkg_qty = #{pkgQty,jdbcType=NUMERIC},
+            plate_qty = #{plateQty,jdbcType=NUMERIC},
             unit = #{unit}, material_type_code = #{materialTypeCode}, customer_code = #{customerCode},
             safe_invoice = #{safeInvoice,jdbcType=DOUBLE},
             warehouse_code = #{warehouseCode}, etc = #{etc},
-            mat_cata_type = #{matCataType},
+            mat_cata_type = #{matCataType}, material_division_code = #{materialDivisionCode,jdbcType=VARCHAR},
             location = #{location}, material_spec2 = #{materialSpec2},
             material_quality = #{materialQuality},
             item_barcode = #{itemBarcode}, material_no = #{materialNo},
@@ -230,7 +240,7 @@
         FROM tb_common_code_group g
         JOIN tb_common_code_item i ON i.group_id = g.common_code_group_id AND i.tenant_id = g.tenant_id
         WHERE g.tenant_id = #{tenantId} AND g.use_at = 'Y' AND i.use_at = 'Y'
-          AND g.group_code IN ('ITEM_TYPE', 'ITEM_UNIT', 'MATERIAL_TYPE', 'STORE_METHOD', 'EXPIRY_STATUS')
+          AND g.group_code IN ('ITEM_TYPE', 'ITEM_UNIT', 'MATERIAL_TYPE', 'STORE_METHOD', 'EXPIRY_STATUS', 'MATERIAL_DIVISION')
         ORDER BY g.sort_order, g.group_code, i.sort_order, i.item_code
     </select>
 </mapper>

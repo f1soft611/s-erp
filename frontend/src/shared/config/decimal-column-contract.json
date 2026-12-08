@@ -45,6 +45,7 @@
     "materialWeight": { "type": "decimal" },
     "pkgWeight": { "type": "decimal" },
     "pkgQty": { "type": "decimal" },
+    "plateQty": { "type": "decimal" },
     "safeInvoice": { "type": "number" },
     "expiryedCount": { "type": "number" }
   },

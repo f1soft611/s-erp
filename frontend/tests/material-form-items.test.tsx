@@ -72,6 +72,18 @@ describe('material form items', () => {
     expect(column?.form).toMatchObject({ hidden: false, group: '재고·위치' });
   });
 
+  it('clears an incompatible 품목구분 when 품목계정 changes away from it', () => {
+    const column = createMaterialColumns(true).find((candidate) => candidate.field === 'materialTypeCode');
+    const row = normalizeMaterialRow({ ...source, materialDivisionCode: 'GROUP' });
+
+    expect(column?.onValueChange?.(row, 'RAW')).toEqual({ materialTypeCode: 'RAW', materialDivisionCode: '' });
+    expect(column?.onValueChange?.(row, 'SEMI')).toEqual({ materialTypeCode: 'SEMI' });
+    expect(column?.onValueChange?.({ ...row, materialDivisionCode: 'SPEC' }, 'PRODUCT'))
+      .toEqual({ materialTypeCode: 'PRODUCT' });
+    expect(column?.onValueChange?.({ ...row, materialDivisionCode: 'SET' }, 'SEMI'))
+      .toEqual({ materialTypeCode: 'SEMI', materialDivisionCode: '' });
+  });
+
   it('offers warehouses as a select with the saved value preserved', () => {
     const rows = [normalizeMaterialRow({ ...source, warehouseCode: 'OLD' })];
     const column = createMaterialColumns(true, warehouseOptions, rows).find((candidate) => candidate.field === 'warehouseCode');
@@ -96,8 +108,8 @@ describe('material form items', () => {
 
     expect(layout('기본정보')).toEqual(['materialTypeCode:1', 'materialName:1', 'useAt:1']);
     expect(layout('규격·분류')).toEqual([
-      'materialSpec:1', 'materialSpec2:1', 'materialQuality:1', 'unit:1', 'materialWeight:1',
-      'pkgWeight:1+', 'pkgQty:1', 'materialKind:1+', 'itemClsId:2',
+      'materialSpec:1', 'materialSpec2:1', 'materialQuality:1', 'unit:1', 'materialWeight:1', 'materialDivisionCode:1',
+      'pkgWeight:1+', 'pkgQty:1', 'plateQty:1', 'materialKind:1+', 'itemClsId:2',
     ]);
     expect(layout('재고·위치')).toEqual(['warehouseCode:1', 'location:1', 'safeInvoice:1', 'storeMethod:1', 'customerCode:1']);
     expect(layout('기타·소비기한')).toEqual([

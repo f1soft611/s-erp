@@ -59,7 +59,10 @@ export function toMaterialPayload(row: MaterialPayload, isNew: boolean): Materia
   payload.materialWeight = numeric(row.materialWeight, '단위중량');
   payload.pkgWeight = numeric(row.pkgWeight, 'PKG중량');
   payload.pkgQty = numeric(row.pkgQty, 'PKG수량');
-  for (const [label, value] of [['단위중량', payload.materialWeight], ['PKG중량', payload.pkgWeight], ['PKG수량', payload.pkgQty]] as const) {
+  payload.plateQty = numeric(row.plateQty, '판당수량');
+  for (const [label, value] of [
+    ['단위중량', payload.materialWeight], ['PKG중량', payload.pkgWeight], ['PKG수량', payload.pkgQty], ['판당수량', payload.plateQty],
+  ] as const) {
     if (value !== null && value < 0) throw new Error(`${label}은 0 이상이어야 합니다.`);
   }
   if ((payload.pkgWeight === null) !== (payload.pkgQty === null)) throw new Error('PKG중량과 PKG수량은 함께 입력해 주세요.');
@@ -103,6 +106,7 @@ export function normalizeMaterialRow(source: Record<string, unknown>): MaterialR
   row.materialWeight = numeric(source.materialWeight, '단위중량');
   row.pkgWeight = numeric(source.pkgWeight, 'PKG중량');
   row.pkgQty = numeric(source.pkgQty, 'PKG수량');
+  row.plateQty = numeric(source.plateQty, '판당수량');
   row.itemClsId = normalizeClassificationId(source.itemClsId);
   if (source.itemClsPath != null && typeof source.itemClsPath !== 'string') {
     throw new Error('품목분류 경로 응답을 확인할 수 없습니다.');
@@ -118,6 +122,7 @@ export function normalizeMaterialRow(source: Record<string, unknown>): MaterialR
   row.customerName = typeof source.customerName === 'string' ? source.customerName : '';
   row.materialModelName = typeof source.materialModelName === 'string' ? source.materialModelName : '';
   row.childCount = numeric(source.childCount, '품규 수', true) ?? 0;
+  row.setComponentCount = numeric(source.setComponentCount, '셋트 구성 제품 수', true) ?? 0;
   row.parentAt = source.parentAt === 'Y' ? 'Y' : 'N';
   row.contextOnly = source.contextOnly === true;
   const imageCount = Number(source.imageCount);

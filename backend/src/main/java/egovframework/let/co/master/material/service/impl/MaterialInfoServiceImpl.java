@@ -44,6 +44,18 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
             new HashSet<>(Arrays.asList("SEMI", "PRODUCT", "GOODS")));
     /** 상위 품목이 될 수 있는 계정: 반제품만. */
     private static final String PARENT_TYPE = "SEMI";
+    /** 품목구분(MATERIAL_DIVISION) 전체 값. */
+    private static final Set<String> MATERIAL_DIVISIONS = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList("GROUP", "SPEC", "SET", "ETC")));
+    /** 품목계정=SEMI(반제품)에서 허용하는 품목구분. */
+    private static final Set<String> SEMI_DIVISIONS = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList("GROUP", "ETC")));
+    /** 품목계정=PRODUCT(제품)에서 허용하는 품목구분. */
+    private static final Set<String> PRODUCT_DIVISIONS = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList("SPEC", "SET", "ETC")));
+    /** 품목구분 입력이 필수인 품목계정: 반제품, 제품. */
+    private static final Set<String> DIVISION_REQUIRED_TYPES = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList("SEMI", "PRODUCT")));
     private final MaterialInfoDAO dao;
     private final EgovIdGnrService generator;
     private final ClassificationSelectionValidator classifications;
@@ -204,7 +216,7 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
         params.put("itemClsId", itemClsId);
         params.put("materialId", id);
         params.put("useAt", validateHierarchyUpdate(tenantId, id, existing, payload,
-                (String) params.get("materialTypeCode")));
+                (String) params.get("materialTypeCode"), (String) params.get("materialDivisionCode")));
         validateCustomer(tenantId, (String) params.get("customerCode"), existing.getCustomerCode());
         try {
             if (dao.updateMaterial(params) == 0) throw notFound();
@@ -243,6 +255,27 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
         return materialTypeCode != null && PARENT_TYPE.equals(materialTypeCode.trim());
     }
 
+    /** 품목구분이 품목계정과 맞는지 검증하고 저장할 값을 돌려준다. */
+    private String validateMaterialDivision(String materialTypeCode, String rawDivision) {
+        String type = materialTypeCode == null ? "" : materialTypeCode.trim();
+        String division = StringUtils.hasText(rawDivision) ? rawDivision.trim() : "";
+        if (!division.isEmpty() && !MATERIAL_DIVISIONS.contains(division)) {
+            throw new IllegalArgumentException("품목구분은 GROUP/SPEC/SET/ETC 중 하나여야 합니다.");
+        }
+        if (DIVISION_REQUIRED_TYPES.contains(type)) {
+            if (division.isEmpty()) throw new IllegalArgumentException("품목구분은 필수입니다.");
+            if ("SEMI".equals(type) && !SEMI_DIVISIONS.contains(division)) {
+                throw new IllegalArgumentException("반제품의 품목구분은 품군 또는 기타만 가능합니다.");
+            }
+            if ("PRODUCT".equals(type) && !PRODUCT_DIVISIONS.contains(division)) {
+                throw new IllegalArgumentException("제품의 품목구분은 품규·셋트·기타만 가능합니다.");
+            }
+        } else if (!division.isEmpty() && !"ETC".equals(division)) {
+            throw new IllegalArgumentException("이 품목계정에는 기타 외의 품목구분을 지정할 수 없습니다.");
+        }
+        return division;
+    }
+
     private static boolean isUsed(MaterialInfoVO material) {
         return material.getUseAt() == null || "Y".equals(material.getUseAt());
     }
@@ -263,6 +296,9 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
         if (!isParentType(parent.getMaterialTypeCode())) {
             throw new IllegalArgumentException("품군은 반제품만 가능합니다.");
         }
+        if (!"GROUP".equals(parent.getMaterialDivisionCode())) {
+            throw new IllegalArgumentException("품목구분이 품군인 반제품만 상위 품목(품군)으로 지정할 수 있습니다.");
+        }
         if (!isHierarchyType(childType)) {
             throw new IllegalArgumentException("품규는 반제품·제품·상품만 가능합니다.");
         }
@@ -271,7 +307,7 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
 
     /** 수정 시 상위·하위 규칙을 검사하고 저장할 사용 여부를 돌려준다. */
     private String validateHierarchyUpdate(Long tenantId, Long id, MaterialInfoVO existing,
-            MaterialInfoSaveRequestVO payload, String materialTypeCode) throws Exception {
+            MaterialInfoSaveRequestVO payload, String materialTypeCode, String materialDivisionCode) throws Exception {
         if (payload.isParentMaterialIdProvided()
                 && !Objects.equals(payload.getParentMaterialId(), existing.getParentMaterialId())) {
             throw new IllegalArgumentException("품군은 변경할 수 없습니다.");
@@ -280,6 +316,9 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
         boolean hasChildren = existing.getChildCount() != null && existing.getChildCount() > 0;
         if (hasChildren && !isParentType(materialTypeCode)) {
             throw new IllegalArgumentException("품규가 있는 품군의 계정은 반제품이어야 합니다.");
+        }
+        if (hasChildren && !"GROUP".equals(materialDivisionCode)) {
+            throw new IllegalArgumentException("품규가 있는 품군의 품목구분은 품군이어야 합니다.");
         }
         if (hasParent && !isHierarchyType(materialTypeCode)) {
             throw new IllegalArgumentException("품규의 계정은 반제품·제품·상품만 선택할 수 있습니다.");
@@ -397,6 +436,8 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
         putText(params, "materialSpec2", "품목규격2", p.getMaterialSpec2(), 100, false);
         putText(params, "unit", "단위", p.getUnit(), 6, false);
         putText(params, "materialTypeCode", "품목계정코드", p.getMaterialTypeCode(), 14, true);
+        params.put("materialDivisionCode",
+                validateMaterialDivision(p.getMaterialTypeCode(), p.getMaterialDivisionCode()));
         putText(params, "customerCode", "제조사 코드", p.getCustomerCode(), 10, false);
         putText(params, "warehouseCode", "창고코드", p.getWarehouseCode(), 10, false);
         putText(params, "etc", "비고", p.getEtc(), 100, false);
@@ -418,6 +459,7 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
         requireNonNegative(p.getMaterialWeight(), "단위중량");
         requireNonNegative(p.getPkgWeight(), "PKG중량");
         requireNonNegative(p.getPkgQty(), "PKG수량");
+        requireNonNegative(p.getPlateQty(), "판당수량");
         Double safeInvoice = p.getSafeInvoice() == null ? null : Double.valueOf(decimalPolicy
                 .input("safeInvoice", new java.math.BigDecimal(p.getSafeInvoice().toString()), "안전재고").doubleValue());
         BigDecimal materialWeight = p.getMaterialWeight() == null ? null
@@ -426,6 +468,8 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
                 : decimalPolicy.input("pkgWeight", p.getPkgWeight(), "PKG중량");
         BigDecimal pkgQty = p.getPkgQty() == null ? null
                 : decimalPolicy.input("pkgQty", p.getPkgQty(), "PKG수량");
+        BigDecimal plateQty = p.getPlateQty() == null ? null
+                : decimalPolicy.input("plateQty", p.getPlateQty(), "판당수량");
         validatePackaging(decimalPolicy, materialWeight, pkgWeight, pkgQty);
         String expiryStatusValue = expiryStatus(p.getExpiryedStatus());
         Integer expiryCount = p.getExpiryedCount();
@@ -439,6 +483,7 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
         params.put("materialWeight", materialWeight);
         params.put("pkgWeight", pkgWeight);
         params.put("pkgQty", pkgQty);
+        params.put("plateQty", plateQty);
         params.put("safeInvoice", safeInvoice);
         params.put("expiryedStatus", expiryStatusValue);
         if (expiryCount != null) {

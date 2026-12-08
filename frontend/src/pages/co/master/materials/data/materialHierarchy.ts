@@ -22,7 +22,15 @@ export const PARENT_MATERIAL_TYPES: readonly string[] = ['SEMI'];
 export const CHILD_DEFAULT_MATERIAL_TYPE = 'PRODUCT';
 
 /** 하위 품목을 만들 때 상위 품목에서 복사하지 않고 비워 두는 항목. 품목계정은 비우지 않고 제품을 기본값으로 채운다. */
-export const CHILD_DRAFT_BLANK_FIELDS = ['materialCode', 'itemBarcode', 'kfdaReportNo', 'materialSpec'] as const;
+export const CHILD_DRAFT_BLANK_FIELDS = ['materialCode', 'itemBarcode', 'kfdaReportNo', 'materialSpec', 'materialDivisionCode'] as const;
+
+/** 상위 품목(품군)으로 지정할 수 있는 품목구분. 품목계정이 반제품이어도 품목구분이 품군이 아니면 상위가 될 수 없다. */
+export const PARENT_MATERIAL_DIVISION = 'GROUP';
+
+/** 품목구분이 품군인지. */
+export function isParentMaterialDivision(materialDivisionCode: string | undefined | null): boolean {
+  return (materialDivisionCode ?? '').trim() === PARENT_MATERIAL_DIVISION;
+}
 
 export function isParentMaterialType(materialTypeCode: string | undefined | null): boolean {
   return PARENT_MATERIAL_TYPES.includes((materialTypeCode ?? '').trim());
@@ -39,6 +47,7 @@ export function canAddChildMaterial(row: MaterialRow | undefined | null): boolea
   return isSavedMaterial(row)
     && row.parentMaterialId == null
     && isParentMaterialType(row.materialTypeCode)
+    && isParentMaterialDivision(row.materialDivisionCode)
     && row.useAt === 'Y';
 }
 
