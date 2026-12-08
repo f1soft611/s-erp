@@ -30,6 +30,7 @@
         <result property="materialNo" column="material_no"/>
         <result property="etc" column="etc"/>
         <result property="imageCount" column="image_count"/>
+        <result property="workStandardRegistered" column="work_standard_registered"/>
     </resultMap>
     <sql id="pickerColumns">
         m.material_id, m.material_code, m.material_name, m.material_spec, m.material_spec2, m.unit,
@@ -52,6 +53,11 @@
          LEFT JOIN tb_cls_item grandparent ON grandparent.tenant_id = parent.tenant_id
              AND grandparent.item_cls_id = parent.upper_item_cls_id
          WHERE selected.tenant_id = m.tenant_id AND selected.item_cls_id = m.item_cls_id) AS item_cls_path
+        <if test="includeWorkStandard">
+        , CASE WHEN EXISTS (SELECT 1 FROM tb_co_work_standard_hd ws
+                            WHERE ws.tenant_id = m.tenant_id AND ws.material_id = m.material_id)
+               THEN 'Y' ELSE 'N' END AS work_standard_registered
+        </if>
     </sql>
     <sql id="pickerActive">
         m.tenant_id = #{tenantId} AND m.delete_status = 'N' AND m.deleted_at IS NULL AND m.use_at = 'Y'
@@ -77,6 +83,12 @@
                 OR m.search_item_name ILIKE '%' || #{keyword} || '%')
         </if>
         <include refid="typeFilter"/>
+        <if test="hierarchyOnly">
+            AND (m.parent_at = 'Y' OR EXISTS (
+                SELECT 1 FROM tb_material_info hp
+                WHERE hp.tenant_id = m.tenant_id AND hp.material_id = m.parent_material_id
+                  AND hp.parent_at = 'Y' AND hp.delete_status = 'N' AND hp.deleted_at IS NULL AND hp.use_at = 'Y'))
+        </if>
         <if test="mappedOnly">
             AND m.material_id = ANY (string_to_array(#{mappedIdCsv}, ',')::bigint[])
         </if>
@@ -93,6 +105,13 @@
           AND m.parent_material_id IN
           <foreach collection="parentIds" item="parentId" open="(" separator="," close=")">#{parentId}</foreach>
         <include refid="typeFilter"/>
+        ORDER BY m.material_code ASC, m.material_id ASC
+    </select>
+    <select id="selectPickerByIds" parameterType="map" resultMap="pickerMap">
+        SELECT <include refid="pickerColumns"/> FROM tb_material_info m
+        WHERE <include refid="pickerActive"/>
+          AND m.material_id IN
+          <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
         ORDER BY m.material_code ASC, m.material_id ASC
     </select>
 </mapper>

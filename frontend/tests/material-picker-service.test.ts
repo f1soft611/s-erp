@@ -56,7 +56,7 @@ describe('품목 선택 응답 변환', () => {
       itemClsId: null, itemClsPath: '', parentAt: 'N', parentMaterialId: null, parentMaterialCode: '',
       parentMaterialName: '', warehouseCode: '', customerCode: '', customerName: '', safeInvoice: null,
       materialWeight: null, pkgWeight: null, pkgQty: null, itemBarcode: '', materialNo: '', etc: '',
-      imageCount: 0, mapped: 'N', relatedOnly: 'N', unitPrice: null, currency: '', foreignUnitPrice: null,
+      imageCount: 0, mapped: 'N', relatedOnly: 'N', workStandardRegistered: '', unitPrice: null, currency: '', foreignUnitPrice: null,
       taxType: '', vatIncludedAt: '',
     });
   });

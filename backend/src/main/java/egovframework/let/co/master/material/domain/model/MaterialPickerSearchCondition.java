@@ -20,4 +20,8 @@ public class MaterialPickerSearchCondition {
     private boolean includeAll;
     @Schema(description = "단가 기준일 yyyy-MM-dd. 없으면 서버 오늘")
     private String baseDate;
+    @Schema(description = "true이면 품군(parent_at=Y)과 품군에 속한 품규만 돌려주고, 조건에 맞는 품규의 품군은 relatedOnly=Y로 함께 돌려준다. 기본 false")
+    private boolean hierarchyOnly;
+    @Schema(description = "true이면 각 품목의 작업표준서 등록 여부(workStandardRegistered Y/N)를 함께 돌려준다. 기본 false")
+    private boolean includeWorkStandard;
 }

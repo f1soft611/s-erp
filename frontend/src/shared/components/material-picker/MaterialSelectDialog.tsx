@@ -4,7 +4,7 @@ import {
   Alert, Box, Button, Checkbox, Chip, InputAdornment, ListItemText, MenuItem, TextField, ToggleButton, Typography,
 } from '@mui/material';
 import { CommonDialog } from '../CommonDialog';
-import { F1Grid, type F1GridColumn } from '../f1-grid';
+import { F1Grid, F1Tree, type F1GridColumn } from '../f1-grid';
 import { fetchPickerMaterialOptions, fetchPickerMaterials } from './materialPicker.service';
 import {
   MATERIAL_PICKER_MAX_ROWS,
@@ -52,6 +52,7 @@ function buildColumns(
   selectedIds: ReadonlySet<number>,
   onToggle: (option: MaterialPickerOption, checked: boolean) => void,
   showPrice: boolean,
+  showWorkStandard: boolean,
 ): F1GridColumn<MaterialPickerRow>[] {
   const hidden = { search: { hidden: true } } as const;
   const columns: F1GridColumn<MaterialPickerRow>[] = [
@@ -102,6 +103,22 @@ function buildColumns(
         : `${row.expiryedCount}${labelOf(GROUP_EXPIRY, row.expiryedStatus)}`),
     },
   );
+  if (showWorkStandard) {
+    columns.push({
+      field: 'workStandardRegistered', headerName: '작업표준서', width: 100, align: 'center', editable: false, ...hidden,
+      renderCell: ({ row }) => (row.workStandardRegistered === ''
+        ? null
+        : (
+          <Chip
+            label={row.workStandardRegistered === 'Y' ? '등록' : '미등록'}
+            size="small"
+            color={row.workStandardRegistered === 'Y' ? 'success' : 'default'}
+            variant="outlined"
+            sx={{ height: 18, fontSize: 11 }}
+          />
+        )),
+    });
+  }
   if (showPrice) {
     columns.push(
       { field: 'unitPrice', headerName: '단가', width: 100, align: 'right', editable: false, ...hidden,
@@ -124,6 +141,9 @@ type BodyProps = {
   tradeType?: MaterialPickerTradeType;
   allowedCodes: string[];
   baseDate?: string;
+  hierarchyOnly: boolean;
+  treeView: boolean;
+  showWorkStandardStatus: boolean;
   initialKeyword: string;
   onChange: (value: MaterialPickerOption) => void;
   onPicked: () => void;
@@ -139,7 +159,7 @@ type BodyProps = {
 };
 
 function MaterialSelectBody({
-  customer, tradeType, allowedCodes, baseDate, initialKeyword, onChange, onPicked, doneRef, multiple, selected,
+  customer, tradeType, allowedCodes, baseDate, hierarchyOnly, treeView, showWorkStandardStatus, initialKeyword, onChange, onPicked, doneRef, multiple, selected,
   onToggle, onSelectMany, onClearSelection, limitMessage,
 }: BodyProps) {
   const [codeOptions, setCodeOptions] = useState<MaterialPickerCodeOption[] | null>(null);
@@ -175,7 +195,7 @@ function MaterialSelectBody({
   }, []);
 
   // 조건이 바뀌면 렌더 중에 로딩 상태로 되돌린다(효과 안에서 동기적으로 상태를 바꾸지 않기 위한 패턴).
-  const requestKey = `${keyword}|${effectiveKey}|${includeAll}|${customerId ?? ''}|${tradeType ?? ''}|${baseDate ?? ''}`;
+  const requestKey = `${keyword}|${effectiveKey}|${includeAll}|${customerId ?? ''}|${tradeType ?? ''}|${baseDate ?? ''}|${hierarchyOnly}|${showWorkStandardStatus}`;
   const [requested, setRequested] = useState<string | null>(null);
   if (requested !== requestKey) {
     setRequested(requestKey);
@@ -195,6 +215,8 @@ function MaterialSelectBody({
         tradeType: tradeType ?? null,
         includeAll,
         baseDate,
+        ...(hierarchyOnly ? { hierarchyOnly } : {}),
+        ...(showWorkStandardStatus ? { includeWorkStandard: true } : {}),
       },
       controller.signal,
     )
@@ -214,7 +236,7 @@ function MaterialSelectBody({
       cancelled = true;
       controller.abort();
     };
-  }, [keyword, effectiveKey, includeAll, customerId, tradeType, baseDate]);
+  }, [keyword, effectiveKey, includeAll, customerId, tradeType, baseDate, hierarchyOnly, showWorkStandardStatus]);
 
   const labelOf = useMemo<Labels>(() => {
     const names = new Map<string, string>();
@@ -234,8 +256,8 @@ function MaterialSelectBody({
   const hasCustomer = customerId !== null;
   const showPrice = hasCustomer && Boolean(tradeType);
   const columns = useMemo(
-    () => buildColumns(labelOf, multiple, selectedIds, onToggle, showPrice),
-    [labelOf, multiple, selectedIds, onToggle, showPrice],
+    () => buildColumns(labelOf, multiple, selectedIds, onToggle, showPrice, showWorkStandardStatus),
+    [labelOf, multiple, selectedIds, onToggle, showPrice, showWorkStandardStatus],
   );
 
   const pick = (row: MaterialPickerRow | undefined) => {
@@ -371,23 +393,47 @@ function MaterialSelectBody({
         onDoubleClick={multiple ? undefined : (event) => pick(rowOfEvent(event))}
         onKeyDown={onGridKeyDown}
       >
-        <F1Grid
-          ariaLabel="품목 목록"
-          storageKey={multiple ? 'material-picker-grid-multi-v1' : 'material-picker-grid-v1'}
-          rows={rows}
-          columns={columns}
-          rowKey="materialId"
-          height="100%"
-          loading={loading}
-          showCheckbox={false}
-          selectionMode="row"
-          multiSelect={false}
-          rowFormPlugin={{ enabled: false }}
-          allowAddRowInContextMenu={false}
-          allowDuplicateRowInContextMenu={false}
-          allowDeleteRowInContextMenu={false}
-          onSelectionChange={(ids) => setSelectedId(ids[0] === undefined ? null : Number(ids[0]))}
-        />
+        {treeView ? (
+          <F1Tree
+            ariaLabel="품목 목록"
+            storageKey={multiple ? 'material-picker-tree-multi-v1' : 'material-picker-tree-v1'}
+            rows={rows}
+            columns={columns}
+            rowKey="materialId"
+            parentKey="parentMaterialId"
+            treeColumn="materialName"
+            defaultExpandAll
+            height="100%"
+            loading={loading}
+            showCheckbox={false}
+            selectionMode="row"
+            multiSelect={false}
+            rowFormPlugin={{ enabled: false }}
+            allowAddRowInContextMenu={false}
+            allowDuplicateRowInContextMenu={false}
+            allowDeleteRowInContextMenu={false}
+            canExportExcel={false}
+            onSelectionChange={(ids) => setSelectedId(ids[0] === undefined ? null : Number(ids[0]))}
+          />
+        ) : (
+          <F1Grid
+            ariaLabel="품목 목록"
+            storageKey={multiple ? 'material-picker-grid-multi-v1' : 'material-picker-grid-v1'}
+            rows={rows}
+            columns={columns}
+            rowKey="materialId"
+            height="100%"
+            loading={loading}
+            showCheckbox={false}
+            selectionMode="row"
+            multiSelect={false}
+            rowFormPlugin={{ enabled: false }}
+            allowAddRowInContextMenu={false}
+            allowDuplicateRowInContextMenu={false}
+            allowDeleteRowInContextMenu={false}
+            onSelectionChange={(ids) => setSelectedId(ids[0] === undefined ? null : Number(ids[0]))}
+          />
+        )}
       </Box>
     </Box>
   );
@@ -401,7 +447,10 @@ function MaterialSelectBody({
  * 기본(단건)은 행을 더블클릭하면 `MaterialPickerOption`을 돌려주고 닫힌다. `selectionMode="multiple"`이면 체크박스로 여러 건을 고르고 "적용(N건)"을 누를 때 배열을 돌려준다.
  */
 export function MaterialSelectDialog(props: MaterialSelectDialogProps) {
-  const { open, onClose, title = '품목 선택', customer, tradeType, keyword = '', baseDate } = props;
+  const {
+    open, onClose, title = '품목 선택', customer, tradeType, keyword = '', baseDate,
+    hierarchyOnly = false, treeView = false, showWorkStandardStatus = false,
+  } = props;
   const multiple = props.selectionMode === 'multiple';
   const maxSelect = props.selectionMode === 'multiple' ? normalizeMaxSelect(props.maxSelect) : undefined;
   const allowedKey = normalizeCodes(props.materialTypeCodes).join(',');
@@ -496,6 +545,9 @@ export function MaterialSelectDialog(props: MaterialSelectDialogProps) {
         tradeType={tradeType}
         allowedCodes={allowedCodes}
         baseDate={baseDate}
+        hierarchyOnly={hierarchyOnly}
+        treeView={treeView}
+        showWorkStandardStatus={showWorkStandardStatus}
         initialKeyword={keyword}
         onChange={onChange}
         onPicked={onClose}

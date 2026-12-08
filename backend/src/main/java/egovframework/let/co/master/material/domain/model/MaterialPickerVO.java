@@ -45,6 +45,8 @@ public class MaterialPickerVO {
     private String mapped;
     @Schema(description = "품군이 조회되어 함께 포함된 품규이면 Y")
     private String relatedOnly;
+    @Schema(description = "작업표준서 등록 여부 Y/N. includeWorkStandard=true일 때만 채운다")
+    private String workStandardRegistered;
     @Schema(description = "기준일 유효 단가(거래처·거래구분이 있을 때만)")
     private BigDecimal unitPrice;
     private String currency;
