@@ -197,7 +197,7 @@ export function QuotationStatusDetailPanel({
                         <TableCell sx={{ minWidth: 140, overflowWrap: 'anywhere' }}>{detail.materialName}</TableCell>
                         <TableCell>{detail.materialSpec || '-'}</TableCell>
                         <TableCell align="right">{formatAmount(detail.quotationQty, quantityRule)}</TableCell>
-                        <TableCell align="right">{formatAmount(detail.unitPrice, priceRule)}</TableCell>
+                        <TableCell align="right">{detail.unitPrice == null ? '' : formatAmount(detail.unitPrice, priceRule)}</TableCell>
                         <TableCell align="right" sx={{ fontWeight: 700 }}>{formatAmount(detail.lineAmt, lineRule)}</TableCell>
                         <TableCell>{detail.unit || '-'}</TableCell>
                       </TableRow>

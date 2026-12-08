@@ -11,7 +11,7 @@ export type QuotationDetailPayload = {
   materialSpec: string | null;
   unit: string | null;
   quotationQty: SalesOrderDecimalValue;
-  unitPrice: SalesOrderDecimalValue;
+  unitPrice: SalesOrderDecimalValue | null;
   remark: string | null;
 };
 
@@ -55,7 +55,7 @@ export type QuotationDetailItem = {
   materialSpec: string | null;
   unit: string | null;
   quotationQty: SalesOrderDecimalValue;
-  unitPrice: SalesOrderDecimalValue;
+  unitPrice: SalesOrderDecimalValue | null;
   lineAmt: SalesOrderDecimalValue;
   remark: string | null;
 };

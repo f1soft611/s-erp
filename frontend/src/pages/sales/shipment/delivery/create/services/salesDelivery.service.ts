@@ -1,7 +1,7 @@
 import { apiDelete, apiGetWithExactDecimals, apiPostWithExactDecimals, apiPutWithExactDecimals } from '../../../../../../shared/services/apiClient';
 import { ApiResponseError } from '../../../../../../shared/services/apiErrors';
 import type { DeliveryFilters, DeliveryForm, DeliveryItem, DeliveryPayload, DeliveryRow, DeliveryStatusRow, SourceOrderRow, SourceOrderSearchFilters } from '../types/salesDelivery.types';
-import { addExactSalesDecimals, addSalesOrderAmounts, calculateExactSalesAmounts, calculateSalesOrderAmounts, isExactSalesPolicyNumber, type SalesAmountRule } from '../../../../order/create/data/salesOrderAmounts';
+import { addSalesOrderAmounts, calculateExactSalesAmounts, calculateSalesOrderAmounts, isExactSalesPolicyNumber, isSalesTaxable, type SalesAmountRule, type SalesTaxType } from '../../../../order/create/data/salesOrderAmounts';
 import { compareGridExactDecimals } from '../../../../../../shared/components/f1-grid/utils/gridExactDecimal';
 import type { GridDecimalModuleRule } from '../../../../../../shared/services/gridDecimalPolicy.service';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../../shared/services/decimalColumnContract';
@@ -15,7 +15,21 @@ export function emptyDelivery(deliveryDt = ''): DeliveryForm {
   return { deliveryDt, deliveryType: 'DIRECT', customerId: null, customerCode: '', customerName: '',
     salesOrderId: null, orderNo: '', deliveryPlace: '', deliveryMethod: '', remark: '', details: [] };
 }
-export function deliveryAmounts(qty: number | string, price: number | string, vat?: number | string, rule?: SalesAmountRule, policy?: GridDecimalModuleRule) {
+/** 원천 수주의 부가세 설정. 직납품·설정 없음은 과세·미포함이다(서버와 같다). */
+export type DeliveryTaxSetting = { taxType: SalesTaxType; vatIncluded: boolean };
+const DEFAULT_TAX: DeliveryTaxSetting = { taxType: 'TAXABLE', vatIncluded: false };
+export function deliveryTaxOf(row: { taxType?: string | null; vatIncludedAt?: string | null }): DeliveryTaxSetting {
+  const taxType: SalesTaxType = row.taxType === 'ZERO_RATED' || row.taxType === 'EXEMPT' ? row.taxType : 'TAXABLE';
+  return { taxType, vatIncluded: taxType === 'TAXABLE' && row.vatIncludedAt === 'Y' };
+}
+export function deliveryTaxLabel(taxType?: string | null, vatIncludedAt?: string | null): string {
+  const tax = deliveryTaxOf({ taxType, vatIncludedAt });
+  if (tax.taxType === 'ZERO_RATED') return '영세';
+  if (tax.taxType === 'EXEMPT') return '면세';
+  return tax.vatIncluded ? '과세 포함' : '과세 미포함';
+}
+export function deliveryAmounts(qty: number | string, price: number | string, vat?: number | string, rule?: SalesAmountRule, policy?: GridDecimalModuleRule,
+  tax: DeliveryTaxSetting = DEFAULT_TAX) {
   const contract = getDecimalColumnContract('sales.delivery');
   const source = policy ?? (rule && { ...rule, trailingZeros: rule.trailingZeros ?? 'FIXED' as const });
   const columns = source && {
@@ -23,15 +37,27 @@ export function deliveryAmounts(qty: number | string, price: number | string, va
     vatAmount: resolveDecimalColumn(contract.vatAmt, source),
     totalAmount: resolveDecimalColumn(contract.totalAmt, source),
   };
-  if (rule && (typeof qty === 'string' || typeof price === 'string' || typeof vat === 'string')) {
-    const calculated = calculateExactSalesAmounts(String(qty), String(price), rule, columns);
-    const vatAmt = vat === undefined ? calculated.vatAmount : String(vat);
-    return { supplyAmt: calculated.supplyAmount, vatAmt,
-      totalAmt: addExactSalesDecimals(calculated.supplyAmount, vatAmt, columns?.totalAmount ?? rule) };
+  const defaultTax = tax.taxType === 'TAXABLE' && !tax.vatIncluded;
+  if (rule && (!defaultTax || typeof qty === 'string' || typeof price === 'string' || typeof vat === 'string')) {
+    // 수주 화면과 같은 정밀 계산(영세·면세·포함 포함). 세액 직접 입력은 과세일 때만 대체한다.
+    const calculated = calculateExactSalesAmounts(String(qty), String(price), rule, columns, tax.taxType, tax.vatIncluded,
+      vat === undefined ? null : String(vat));
+    const exact = typeof qty === 'string' || typeof price === 'string' || typeof vat === 'string';
+    return exact
+      ? { supplyAmt: calculated.supplyAmount, vatAmt: calculated.vatAmount, totalAmt: calculated.totalAmount }
+      : { supplyAmt: Number(calculated.supplyAmount), vatAmt: Number(calculated.vatAmount), totalAmt: Number(calculated.totalAmount) };
   }
   const numericQty = Number(qty);
   const numericPrice = Number(price);
   const numericVat = vat === undefined ? undefined : Number(vat);
+  if (!rule && !defaultTax) {
+    const calculated = calculateSalesOrderAmounts(numericQty, numericPrice, undefined, undefined, tax.taxType, tax.vatIncluded);
+    if (numericVat === undefined || !isSalesTaxable(tax.taxType)) {
+      return { supplyAmt: calculated.supplyAmount, vatAmt: calculated.vatAmount, totalAmt: calculated.totalAmount };
+    }
+    return { supplyAmt: calculated.supplyAmount, vatAmt: numericVat,
+      totalAmt: addSalesOrderAmounts(calculated.supplyAmount, numericVat, { places: 2, rounding: 'HALF_UP' }, '출하 합계') };
+  }
   if (rule) {
     const calculated = calculateSalesOrderAmounts(numericQty, numericPrice, rule, columns);
     const vatAmt = numericVat ?? calculated.vatAmount;
@@ -61,15 +87,41 @@ export function sourceOrderForm(rows: SourceOrderRow[], deliveryDt: string, rule
       ...newDeliveryRow(), materialId: row.materialId, materialCode: row.materialCode, materialName: row.materialName,
       unit: row.unit, salesOrderId: row.salesOrderId, orderNo: row.orderNo, salesOrderDetailId: row.salesOrderDetailId,
       salesDeliveryPlanDetailId: row.salesDeliveryPlanDetailId, deliveryQty: quantity,
-      unitPrice: row.unitPrice, ...deliveryAmounts(quantity, row.unitPrice, undefined, rule, policy),
+      unitPrice: row.unitPrice, taxType: row.taxType ?? 'TAXABLE', vatIncludedAt: row.vatIncludedAt ?? 'N',
+      ...deliveryAmounts(quantity, row.unitPrice, undefined, rule, policy, deliveryTaxOf(row)),
     }); }) };
 }
-export function deliveryForm(item: DeliveryItem): DeliveryForm {
+/** 그리드 셀 수정 한 건을 행의 수주 부가세 설정으로 다시 계산한 patch. 세액 직접 수정은 과세 행만 인정한다. */
+export function recalculateDeliveryRow(row: DeliveryRow, change: { deliveryQty?: number | string; unitPrice?: number | string; vatAmt?: number | string },
+  rule?: SalesAmountRule, policy?: GridDecimalModuleRule): Partial<DeliveryRow> {
+  const tax = deliveryTaxOf(row);
+  const qty = change.deliveryQty ?? row.deliveryQty;
+  const price = change.unitPrice ?? row.unitPrice;
+  const manual = change.vatAmt !== undefined && tax.taxType === 'TAXABLE';
+  const amounts = deliveryAmounts(qty, price, manual ? change.vatAmt : undefined, rule, policy, tax);
+  return { ...(change.deliveryQty !== undefined ? { deliveryQty: change.deliveryQty } : {}),
+    ...(change.unitPrice !== undefined ? { unitPrice: change.unitPrice } : {}), ...amounts, vatManual: manual };
+}
+/**
+ * 불러온 납품 행의 세액이 현재 수주 설정·수량·단가로 계산한 값과 다르면 사용자가 직접 입력한 값으로 보고 vatManual을 켠다.
+ * 그래야 재저장할 때 저장된 세액이 서버에서 계산값으로 덮이지 않는다. 영세·면세는 항상 false.
+ */
+function loadedVatManual(row: ExactLoadedRow, rule?: SalesAmountRule, policy?: GridDecimalModuleRule): boolean {
+  if (deliveryTaxOf(row).taxType !== 'TAXABLE') return false;
+  try {
+    const calculated = deliveryAmounts(row.deliveryQty, row.unitPrice, undefined, rule, policy, deliveryTaxOf(row));
+    return compareGridExactDecimals(String(row.vatAmt), String(calculated.vatAmt)) !== 0;
+  } catch {
+    return true;
+  }
+}
+type ExactLoadedRow = DeliveryItem['details'][number];
+export function deliveryForm(item: DeliveryItem, rule?: SalesAmountRule, policy?: GridDecimalModuleRule): DeliveryForm {
   return { deliveryDt: item.deliveryDt, deliveryType: item.deliveryType, customerId: item.customerId,
     customerCode: item.customerCode ?? '', customerName: item.customerName ?? '', salesOrderId: item.salesOrderId,
     orderNo: item.orderNo ?? '', deliveryPlace: item.deliveryPlace ?? '', deliveryMethod: item.deliveryMethod ?? '',
     remark: item.remark ?? '', details: item.details.map((row) => ({
-      ...row, rowId: `delivery-${row.salesDeliveryDetailId}`,
+      ...row, rowId: `delivery-${row.salesDeliveryDetailId}`, vatManual: loadedVatManual(row, rule, policy),
     })) };
 }
 function validDate(value: string) {
@@ -105,7 +157,7 @@ export function validateDelivery(form: DeliveryForm, policy?: GridDecimalModuleR
     if (!amountNumeric(row.supplyAmt, supplyRule?.places) || !amountNumeric(row.totalAmt, totalRule?.places)) return '계산된 금액이 허용 범위를 초과했습니다.';
     if (amountRule) {
       try {
-        const amounts = deliveryAmounts(row.deliveryQty, row.unitPrice, row.vatAmt, amountRule, policy);
+        const amounts = deliveryAmounts(row.deliveryQty, row.unitPrice, row.vatAmt, amountRule, policy, deliveryTaxOf(row));
         if (compareGridExactDecimals(row.supplyAmt, amounts.supplyAmt) !== 0 || compareGridExactDecimals(row.totalAmt, amounts.totalAmt) !== 0) {
           return '현재 정책에 맞게 금액을 재계산해 주세요.';
         }
@@ -131,7 +183,9 @@ export function buildDeliveryPayload(form: DeliveryForm, decimalPolicy?: GridDec
     salesOrderId: form.deliveryType === 'ORDER' ? row.salesOrderId ?? form.salesOrderId : null,
       salesOrderDetailId: form.deliveryType === 'ORDER' ? row.salesOrderDetailId : null,
       salesDeliveryPlanDetailId: form.deliveryType === 'ORDER' ? row.salesDeliveryPlanDetailId : null,
-      deliveryQty: row.deliveryQty, unitPrice: row.unitPrice, vatAmt: row.vatAmt })) };
+      deliveryQty: row.deliveryQty, unitPrice: row.unitPrice,
+      // 세액은 서버가 원천 수주 설정으로 계산한다. 사용자가 직접 수정한 행만 보낸다(서버는 이를 직접 입력으로 본다).
+      ...(row.vatManual ? { vatAmt: row.vatAmt } : {}) })) };
 }
 function requireItem(response: { item?: DeliveryItem | null }) {
   if (!response.item) throw new Error('출하 응답에 문서 정보가 없습니다.');

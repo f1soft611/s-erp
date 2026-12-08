@@ -96,13 +96,16 @@ export function SalesDeliveryCreatePage({
   const blocker = useBlocker(!embedded && (dirty || pending));
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   useEffect(() => onPendingChange?.(pending), [pending, onPendingChange]);
+  const policyRef = useRef(policy);
+  const amountRuleRef = useRef(amountRule);
+  policyRef.current = policy; amountRuleRef.current = amountRule;
   const applyForm = useCallback((next: DeliveryForm) => {
     if (next.deliveryDt) deliveryDateTouchedRef.current = true;
     setForm(next); setRows(next.details); setGridKey((value) => value + 1);
     setBaseline(JSON.stringify(next)); setSelectedIds([]); setDateError('');
   }, []);
   const applyItem = useCallback((next: DeliveryItem) => {
-    setItem(next); setSavedId(next.salesDeliveryId); setLocked(false); applyForm(deliveryForm(next));
+    setItem(next); setSavedId(next.salesDeliveryId); setLocked(false); applyForm(deliveryForm(next, amountRuleRef.current, policyRef.current));
   }, [applyForm]);
   const load = useCallback(async (id: number) => {
     setLoading(true); setLoadError(null); setError('');

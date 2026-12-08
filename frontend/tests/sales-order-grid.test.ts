@@ -340,6 +340,6 @@ describe('sales order detail grid', () => {
 
     codeColumn?.onOpenCodePicker?.(row, applyPatch);
 
-    expect(onOpenMaterialPicker).toHaveBeenCalledWith(applyPatch);
+    expect(onOpenMaterialPicker).toHaveBeenCalledWith(applyPatch, row);
   });
 });

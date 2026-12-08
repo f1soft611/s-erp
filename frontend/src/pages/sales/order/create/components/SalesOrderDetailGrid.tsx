@@ -12,6 +12,7 @@ import {
   type SalesOrderDetailRow,
 } from '../data/salesOrderDetail';
 import type { SalesOrderCodeOption } from '../../services/salesOrderCommonCode.service';
+import type { SalesTaxType } from '../data/salesOrderAmounts';
 import { usePolicyDecimalRule } from '../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
 
 type Props = {
@@ -24,6 +25,8 @@ type Props = {
   progressStatusOptions: SalesOrderCodeOption[];
   onCalculationError: (error: Error) => void;
   disabled?: boolean;
+  taxType?: SalesTaxType;
+  vatIncluded?: boolean;
 };
 
 export function SalesOrderDetailGrid({
@@ -36,6 +39,8 @@ export function SalesOrderDetailGrid({
   progressStatusOptions,
   onCalculationError,
   disabled = false,
+  taxType = 'TAXABLE',
+  vatIncluded = false,
 }: Props) {
   const policy = usePolicyDecimalRule();
   const amountRule = policy && ('places' in policy ? policy : policy.currency);
@@ -48,8 +53,10 @@ export function SalesOrderDetailGrid({
         onCalculationError,
         amountRule,
         policy,
+        taxType,
+        vatIncluded,
       ),
-    [amountRule, disabled, onCalculationError, onOpenMaterialPicker, policy, progressStatusOptions],
+    [amountRule, disabled, onCalculationError, onOpenMaterialPicker, policy, progressStatusOptions, taxType, vatIncluded],
   );
 
   return (

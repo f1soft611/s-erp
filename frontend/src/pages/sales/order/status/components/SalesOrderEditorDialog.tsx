@@ -18,7 +18,7 @@ type SalesOrderEditorDialogProps = {
   selectedModule: ModuleItem;
   permissions?: MenuPermission;
   onClose: () => void;
-  onSaved: (order: SalesOrderItem) => void;
+  onSaved: (order: SalesOrderItem, info?: { failedUploads: number }) => void;
   onDeleted: () => void;
 };
 

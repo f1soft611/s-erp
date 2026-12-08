@@ -238,4 +238,59 @@ class CommonFileApiControllerTest {
             .isInstanceOfSatisfying(ResponseStatusException.class,
                 exception -> assertThat(exception.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
     }
+
+    @Test
+    void 수주_첨부는_모든_작업에서_문서_가드를_거친다() throws Exception {
+        CommonFileService files = mock(CommonFileService.class);
+        egovframework.com.common.service.DocumentFileAccessService guard =
+            mock(egovframework.com.common.service.DocumentFileAccessService.class);
+        CommonFileVO stored = new CommonFileVO();
+        stored.setOwnerType("SALES_ORDER");
+        stored.setOwnerId(5L);
+        when(files.findFile(1L, 20L)).thenReturn(stored);
+        CommonFileApiController controller = new CommonFileApiController(
+            mock(ResultVoHelper.class), files, mock(CommentOwnerAccessService.class), guard);
+        LoginVO user = tenantUser();
+
+        controller.listFiles("SALES_ORDER", 5L, user);
+        controller.uploadFile("SALES_ORDER", 5L, null, sampleFile(), user);
+        controller.deleteFile(20L, "SALES_ORDER", 5L, user);
+        controller.deleteFile(20L, null, null, user);
+        controller.downloadFile(20L, "SALES_ORDER", 5L, user, new MockHttpServletResponse());
+        controller.downloadFile(20L, null, null, user, new MockHttpServletResponse());
+
+        verify(guard, org.mockito.Mockito.times(3)).requireFileAccess(1L, "SALES_ORDER", 5L, true);
+        verify(guard, org.mockito.Mockito.times(3)).requireFileAccess(1L, "SALES_ORDER", 5L, false);
+    }
+
+    @Test
+    void 수주_가드가_거부하면_파일_서비스를_호출하지_않는다() throws Exception {
+        CommonFileService files = mock(CommonFileService.class);
+        egovframework.com.common.service.DocumentFileAccessService guard =
+            mock(egovframework.com.common.service.DocumentFileAccessService.class);
+        doThrow(new ResponseStatusException(HttpStatus.CONFLICT, "no"))
+            .when(guard).requireFileAccess(1L, "SALES_ORDER", 5L, true);
+        CommonFileApiController controller = new CommonFileApiController(
+            mock(ResultVoHelper.class), files, mock(CommentOwnerAccessService.class), guard);
+        LoginVO user = tenantUser();
+
+        assertStatus(HttpStatus.CONFLICT, () -> controller.uploadFile("SALES_ORDER", 5L, null, sampleFile(), user));
+        assertStatus(HttpStatus.CONFLICT, () -> controller.deleteFile(20L, "SALES_ORDER", 5L, user));
+        verify(files, never()).uploadFile(any(), any(), any(), any(), any());
+        verify(files, never()).deleteFile(any(), any(), any(), any());
+    }
+
+    @Test
+    void 다른_소유_유형은_문서_가드를_호출해도_기존_동작을_유지한다() throws Exception {
+        CommonFileService files = mock(CommonFileService.class);
+        egovframework.com.common.service.DocumentFileAccessService guard =
+            mock(egovframework.com.common.service.DocumentFileAccessService.class);
+        CommonFileApiController controller = new CommonFileApiController(
+            mock(ResultVoHelper.class), files, mock(CommentOwnerAccessService.class), guard);
+
+        controller.listFiles("NOTICE", 5L, tenantUser());
+
+        verify(files).listFiles(1L, "NOTICE", 5L);
+        verify(guard, never()).requireFileAccess(any(), eq("SALES_ORDER"), any(), org.mockito.ArgumentMatchers.anyBoolean());
+    }
 }

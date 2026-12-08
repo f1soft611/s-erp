@@ -56,6 +56,11 @@ final class SalesFlowPostgresTestSupport {
         private final AtomicLong sequence = new AtomicLong(1000L);
 
         @Bean
+        egovframework.let.co.master.itempartnerprice.service.ItemPriceLookupService itemPriceLookupService() {
+            return mock(egovframework.let.co.master.itempartnerprice.service.ItemPriceLookupService.class);
+        }
+
+        @Bean
         DataSource dataSource() {
             String url = System.getenv("SALES_FLOW_TEST_URL");
             if (url == null || !url.matches(URL_PATTERN)) {
@@ -183,8 +188,9 @@ final class SalesFlowPostgresTestSupport {
         @Bean
         SalesOrderServiceImpl salesOrderService(SalesOrderDAO dao, IdSequenceService sequences,
                 SalesDeliveryPlanServiceImpl plans, SystemPolicyService policy, SystemChangeHistoryService history,
-                SalesLineStatusService lineStatus) {
-            return new SalesOrderServiceImpl(dao, sequences, plans, policy, history, lineStatus);
+                SalesLineStatusService lineStatus,
+                egovframework.let.co.master.itempartnerprice.service.ItemPriceLookupService priceLookup) {
+            return new SalesOrderServiceImpl(dao, sequences, plans, policy, history, lineStatus, priceLookup);
         }
 
         @Bean

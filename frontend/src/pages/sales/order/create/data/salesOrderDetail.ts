@@ -8,6 +8,8 @@ import type { GridDecimalModuleRule } from '../../../../../shared/services/gridD
 import {
   calculateSalesOrderAmounts,
   calculateExactSalesAmounts,
+  isSalesTaxable,
+  type SalesTaxType,
   addExactSalesDecimals,
   addSalesOrderAmounts,
   roundSalesOrderAmount,
@@ -36,8 +38,10 @@ export type SalesOrderDetailRow = Omit<SalesOrderAmounts, 'supplyAmount' | 'vatA
   lineStatus: string;
 };
 
+/** row는 품목을 고르는 대상 행이다. 선택 직후 행 단가를 채울 때 대상 행을 식별하는 데 쓴다. */
 export type OpenMaterialPicker = (
   applyPatch: (changes: Partial<SalesOrderDetailRow>) => void,
+  row?: SalesOrderDetailRow,
 ) => void;
 
 export function createSalesOrderDetailRow(deliveryDt = ''): SalesOrderDetailRow {
@@ -89,6 +93,34 @@ export function resolveActiveSalesOrderRows(
   ];
 }
 
+/**
+ * 헤더의 부가세구분·부가세포함이 바뀌었을 때 행의 공급가·부가세·합계를 다시 계산한다.
+ * 서버 계산기와 같은 규칙이며, 직접 수정했던 세액은 새 설정 기준 계산값으로 대체된다.
+ */
+export function recalculateSalesOrderRow(
+  row: SalesOrderDetailRow,
+  taxType: SalesTaxType,
+  vatIncluded: boolean,
+  amountRule?: SalesAmountRule,
+  policy?: GridDecimalModuleRule,
+): SalesOrderDetailRow {
+  const included = isSalesTaxable(taxType) && vatIncluded;
+  if (amountRule) {
+    const contract = getDecimalColumnContract('sales.order');
+    const source = policy ?? { ...amountRule, trailingZeros: amountRule.trailingZeros ?? 'FIXED' };
+    const rules = {
+      supplyAmount: resolveDecimalColumn(contract.supplyAmount, source),
+      vatAmount: resolveDecimalColumn(contract.vatAmount, source),
+      totalAmount: resolveDecimalColumn(contract.totalAmount, source),
+    };
+    if (typeof row.orderQty === 'string' || typeof row.unitPrice === 'string') {
+      return { ...row, ...calculateExactSalesAmounts(String(row.orderQty), String(row.unitPrice), amountRule, rules, taxType, included) };
+    }
+    return { ...row, ...calculateSalesOrderAmounts(Number(row.orderQty), Number(row.unitPrice), amountRule, rules, taxType, included) };
+  }
+  return { ...row, ...calculateSalesOrderAmounts(Number(row.orderQty), Number(row.unitPrice), undefined, undefined, taxType, included) };
+}
+
 export function createSalesOrderDetailColumns(
   onOpenMaterialPicker: OpenMaterialPicker,
   disabled = false,
@@ -96,7 +128,11 @@ export function createSalesOrderDetailColumns(
   onCalculationError?: (error: Error) => void,
   amountRule?: SalesAmountRule,
   policy?: GridDecimalModuleRule,
+  taxType: SalesTaxType = 'TAXABLE',
+  vatIncluded = false,
 ): F1GridColumn<SalesOrderDetailRow>[] {
+  const taxable = isSalesTaxable(taxType);
+  const included = taxable && vatIncluded;
   const contract = getDecimalColumnContract('sales.order');
   const rules = amountRule && {
     supplyAmount: resolveDecimalColumn(contract.supplyAmount, policy ?? { ...amountRule, trailingZeros: amountRule.trailingZeros ?? 'FIXED' }),
@@ -113,8 +149,8 @@ export function createSalesOrderDetailColumns(
         orderQty: quantity,
         unitPrice,
         ...(amountRule && (typeof quantity === 'string' || typeof unitPrice === 'string')
-          ? calculateExactSalesAmounts(String(quantity), String(unitPrice), amountRule, rules)
-          : calculateSalesOrderAmounts(Number(quantity), Number(unitPrice), amountRule, rules)),
+          ? calculateExactSalesAmounts(String(quantity), String(unitPrice), amountRule, rules, taxType, included)
+          : calculateSalesOrderAmounts(Number(quantity), Number(unitPrice), amountRule, rules, taxType, included)),
       };
     } catch (cause) {
       if (!(cause instanceof Error)) throw cause;
@@ -157,9 +193,9 @@ export function createSalesOrderDetailColumns(
           materialName: value.name,
         };
       },
-      onOpenCodePicker: (_row, applyPatch) => {
+      onOpenCodePicker: (row, applyPatch) => {
         if (!disabled) {
-          onOpenMaterialPicker(applyPatch);
+          onOpenMaterialPicker(applyPatch, row);
         }
       },
     },
@@ -217,7 +253,7 @@ export function createSalesOrderDetailColumns(
       exactDecimal: Boolean(amountRule),
       width: 130,
       align: 'right',
-      editable: !disabled,
+      editable: !disabled && taxable,
       min: 0,
       onValueChange: (row, value) => {
         try {

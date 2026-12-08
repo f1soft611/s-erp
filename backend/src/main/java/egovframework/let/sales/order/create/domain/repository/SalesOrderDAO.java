@@ -48,6 +48,17 @@ public class SalesOrderDAO extends EgovAbstractMapper {
     }
 
     /**
+     * 테넌트의 사용 중인 공통코드 그룹에서 사용 중인 항목 코드가 있는지 확인한다.
+     *
+     * @param params 테넌트 ID(tenantId), 그룹 코드(groupCode), 항목 코드(code)
+     * @return 사용 중인 항목 존재 여부
+     * @throws Exception 조회 중 발생한 예외
+     */
+    public boolean existsCommonCode(Map<String, Object> params) throws Exception {
+        return Boolean.TRUE.equals(selectOne("SalesOrderDAO.existsCommonCode", params));
+    }
+
+    /**
      * 수주 헤더를 등록하고 생성된 기본 키를 반환한다.
      *
      * @param params 수주 헤더 저장 값

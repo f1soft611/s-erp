@@ -39,6 +39,7 @@ import egovframework.let.system.history.change.service.ChangeDoc;
 import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
 import egovframework.com.cmm.DecimalPolicy;
+import egovframework.let.sales.common.service.SalesAmountCalculator;
 import egovframework.com.cmm.DecimalColumnContract;
 
 @Service("salesDeliveryService")
@@ -46,7 +47,6 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
     private static final String DELIVERY_NO_GENERATOR_KEY = "SALES_DELIVERY_NO";
     private static final String DIRECT = "DIRECT";
     private static final String ORDER = "ORDER";
-    private static final BigDecimal VAT_RATE = new BigDecimal("0.10");
     private static final BigDecimal ZERO = new BigDecimal("0.00");
 
     private final SalesDeliveryDAO salesDeliveryDAO;
@@ -402,7 +402,7 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
             if (!salesDeliveryDAO.existsActiveMaterial(referenceParams(tenantId, request.getMaterialId()))) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "사용 가능한 품목을 찾을 수 없습니다.");
             }
-            PreparedDetail detail = prepareDetail(request, payload, decimalPolicy);
+            PreparedDetail detail = prepareDetail(request, payload, sourceOrderHeaders, decimalPolicy);
             if (ORDER.equals(payload.getDeliveryType())) {
                 SalesDeliverySourceOrderVO sourceLine =
                         validateSourceDetail(tenantId, payload, sourceOrderHeaders, request);
@@ -491,7 +491,8 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         return line;
     }
 
-    private PreparedDetail prepareDetail(SalesDeliveryDetailRequestVO request, SalesDeliveryRequestVO payload, DecimalPolicy decimalPolicy) {
+    private PreparedDetail prepareDetail(SalesDeliveryDetailRequestVO request, SalesDeliveryRequestVO payload,
+            Map<Long, SalesDeliverySourceOrderHeaderVO> sourceOrders, DecimalPolicy decimalPolicy) {
         if (request.getDeliveryQty() == null || request.getDeliveryQty().signum() <= 0) {
             throw badRequest("출하수량은 0보다 커야 합니다.");
         }
@@ -503,11 +504,28 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         }
         BigDecimal quantity = decimalPolicy.input("deliveryQty", request.getDeliveryQty(), "출하수량");
         BigDecimal unitPrice = decimalPolicy.input("unitPrice", request.getUnitPrice(), "단가");
-        BigDecimal supplyAmt = decimalPolicy.amount("supplyAmt", quantity.multiply(unitPrice), "공급가액");
-        BigDecimal vatAmt = request.getVatAmt() == null
-                ? decimalPolicy.amount("vatAmt", supplyAmt.multiply(VAT_RATE), "부가세")
-                : decimalPolicy.input("vatAmt", request.getVatAmt(), "부가세");
-        BigDecimal totalAmt = decimalPolicy.amount("totalAmt", supplyAmt.add(vatAmt), "라인 합계");
+        // 직납품은 과세·미포함, 수주출하는 행의 원천 수주 헤더 설정(없으면 과세·미포함)을 따른다.
+        String taxType = SalesAmountCalculator.TAXABLE;
+        boolean vatIncluded = false;
+        if (ORDER.equals(payload.getDeliveryType()) && sourceOrders != null) {
+            SalesDeliverySourceOrderHeaderVO order = sourceOrders.get(sourceOrderId(request, payload));
+            if (order != null) {
+                if (order.getTaxType() != null) {
+                    taxType = order.getTaxType();
+                }
+                vatIncluded = "Y".equals(order.getVatIncludedAt());
+            }
+        }
+        SalesAmountCalculator.Amounts amounts;
+        try {
+            amounts = SalesAmountCalculator.calculate(decimalPolicy, quantity, unitPrice, taxType, vatIncluded,
+                    request.getVatAmt(), "supplyAmt", "vatAmt", "totalAmt");
+        } catch (IllegalArgumentException exception) {
+            throw badRequest(exception.getMessage());
+        }
+        BigDecimal supplyAmt = amounts.getSupplyAmt();
+        BigDecimal vatAmt = amounts.getVatAmt();
+        BigDecimal totalAmt = amounts.getTotalAmt();
         return new PreparedDetail(request.getMaterialId(), ORDER.equals(payload.getDeliveryType())
                 ? sourceOrderId(request, payload) : null, request.getSalesOrderDetailId(),
                 request.getSalesDeliveryPlanDetailId(), quantity, unitPrice, supplyAmt, vatAmt, totalAmt);

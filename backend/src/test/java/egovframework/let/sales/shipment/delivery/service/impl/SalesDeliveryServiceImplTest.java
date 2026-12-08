@@ -744,6 +744,149 @@ class SalesDeliveryServiceImplTest {
         verifyNoInteractions(dao);
     }
 
+    // ---- 수주 부가세 설정에 따른 납품 금액 ----
+
+    private SalesDeliverySourceOrderHeaderVO taxedOrder(Long id, String taxType, String vatIncludedAt) {
+        SalesDeliverySourceOrderHeaderVO order = orderSnapshot();
+        order.setSalesOrderId(id);
+        order.setTaxType(taxType);
+        order.setVatIncludedAt(vatIncludedAt);
+        return order;
+    }
+
+    private SalesDeliveryDetailRequestVO pricedOrderDetail(String quantity, String unitPrice) {
+        SalesDeliveryDetailRequestVO detail = orderDetail(quantity);
+        detail.setUnitPrice(new BigDecimal(unitPrice));
+        detail.setVatAmt(null);
+        return detail;
+    }
+
+    private List<Map<String, Object>> createAndCaptureDetails(SalesDeliveryRequestVO payload, int expected)
+            throws Exception {
+        SalesDeliveryVO reloaded = new SalesDeliveryVO();
+        reloaded.setCreatedBy("user01");
+        when(dao.selectDelivery(anyMap())).thenReturn(reloaded);
+        when(dao.selectDeliveryDetails(anyMap())).thenReturn(Collections.<SalesDeliveryDetailVO>emptyList());
+        service.createDelivery(71L, "user01", payload);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, Object>> saved = ArgumentCaptor.forClass(Map.class);
+        verify(dao, org.mockito.Mockito.times(expected)).insertDeliveryDetail(saved.capture());
+        return saved.getAllValues();
+    }
+
+    @Test
+    void 영세_수주를_납품하면_세액이_0이다() throws Exception {
+        when(dao.lockSourceOrder(anyMap())).thenReturn(taxedOrder(300L, "ZERO_RATED", "N"));
+        when(dao.selectSourcePlanDetail(anyMap())).thenReturn(sourceLine("10", "10", "0"));
+        SalesDeliveryRequestVO payload = orderPayload("2");
+        payload.setDetails(Collections.singletonList(pricedOrderDetail("2", "10")));
+
+        Map<String, Object> line = createAndCaptureDetails(payload, 1).get(0);
+
+        assertThat((BigDecimal) line.get("supplyAmt")).isEqualByComparingTo("20.00");
+        assertThat((BigDecimal) line.get("vatAmt")).isEqualByComparingTo("0.00");
+        assertThat((BigDecimal) line.get("totalAmt")).isEqualByComparingTo("20.00");
+    }
+
+    @Test
+    void 포함_수주를_납품하면_공급가는_총액나누기_1점1이다() throws Exception {
+        when(dao.lockSourceOrder(anyMap())).thenReturn(taxedOrder(300L, "TAXABLE", "Y"));
+        when(dao.selectSourcePlanDetail(anyMap())).thenReturn(sourceLine("10", "10", "0"));
+        SalesDeliveryRequestVO payload = orderPayload("10");
+        payload.setDetails(Collections.singletonList(pricedOrderDetail("10", "10")));
+
+        Map<String, Object> line = createAndCaptureDetails(payload, 1).get(0);
+
+        assertThat((BigDecimal) line.get("supplyAmt")).isEqualByComparingTo("90.91");
+        assertThat((BigDecimal) line.get("vatAmt")).isEqualByComparingTo("9.09");
+        assertThat((BigDecimal) line.get("totalAmt")).isEqualByComparingTo("100.00");
+    }
+
+    @Test
+    void 여러_수주를_묶은_납품은_행별로_자기_수주_기준이다() throws Exception {
+        SalesDeliveryRequestVO payload = orderPayload("2");
+        SalesDeliveryDetailRequestVO first = pricedOrderDetail("2", "10");
+        first.setSalesOrderId(300L);
+        SalesDeliveryDetailRequestVO second = pricedOrderDetail("3", "10");
+        second.setSalesOrderId(301L);
+        second.setSalesOrderDetailId(401L);
+        second.setSalesDeliveryPlanDetailId(901L);
+        second.setMaterialId(21L);
+        payload.setDetails(Arrays.asList(first, second));
+        when(dao.lockSourceOrder(anyMap())).thenReturn(
+                taxedOrder(300L, "ZERO_RATED", "N"), taxedOrder(301L, "TAXABLE", "Y"));
+        SalesDeliverySourceOrderVO secondLine = sourceLine("10", "10", "0");
+        secondLine.setSalesOrderId(301L);
+        secondLine.setSalesOrderDetailId(401L);
+        secondLine.setSalesDeliveryPlanDetailId(901L);
+        secondLine.setMaterialId(21L);
+        when(dao.selectSourcePlanDetail(anyMap())).thenReturn(sourceLine("10", "10", "0"), secondLine);
+
+        List<Map<String, Object>> lines = createAndCaptureDetails(payload, 2);
+
+        assertThat((BigDecimal) lines.get(0).get("supplyAmt")).isEqualByComparingTo("20.00");
+        assertThat((BigDecimal) lines.get(0).get("vatAmt")).isEqualByComparingTo("0.00");
+        assertThat((BigDecimal) lines.get(0).get("totalAmt")).isEqualByComparingTo("20.00");
+        assertThat((BigDecimal) lines.get(1).get("supplyAmt")).isEqualByComparingTo("27.27");
+        assertThat((BigDecimal) lines.get(1).get("vatAmt")).isEqualByComparingTo("2.73");
+        assertThat((BigDecimal) lines.get(1).get("totalAmt")).isEqualByComparingTo("30.00");
+    }
+
+    @Test
+    void 직납품은_과세_미포함이다() throws Exception {
+        SalesDeliveryRequestVO payload = directPayload();
+        payload.getDetails().get(0).setUnitPrice(new BigDecimal("10"));
+        payload.getDetails().get(0).setVatAmt(null);
+
+        Map<String, Object> line = createAndCaptureDetails(payload, 1).get(0);
+
+        verify(dao, never()).lockSourceOrder(anyMap());
+        assertThat((BigDecimal) line.get("supplyAmt")).isEqualByComparingTo("20.00");
+        assertThat((BigDecimal) line.get("vatAmt")).isEqualByComparingTo("2.00");
+        assertThat((BigDecimal) line.get("totalAmt")).isEqualByComparingTo("22.00");
+    }
+
+    @Test
+    void 기존_과세_미포함_수주_납품_금액은_변하지_않는다() throws Exception {
+        // 헤더의 부가세 값이 없는 기존 수주(null)와 명시적 과세·미포함은 기존 계산식(공급가 x 10%)과 같다.
+        for (SalesDeliverySourceOrderHeaderVO header : Arrays.asList(
+                taxedOrder(300L, null, null), taxedOrder(300L, "TAXABLE", "N"))) {
+            org.mockito.Mockito.reset(dao);
+            when(dao.existsActiveCustomer(anyMap())).thenReturn(true);
+            when(dao.existsActiveMaterial(anyMap())).thenReturn(true);
+            when(dao.insertDeliveryHeader(anyMap())).thenReturn(501L);
+            when(dao.insertDeliveryDetail(anyMap())).thenReturn(601L);
+            when(dao.adjustShippedQty(anyMap())).thenReturn(1);
+            when(dao.adjustPlanDeliveredQty(anyMap())).thenReturn(1);
+            when(dao.lockSourceOrder(anyMap())).thenReturn(header);
+            when(dao.selectSourcePlanDetail(anyMap())).thenReturn(sourceLine("10", "10", "0"));
+            SalesDeliveryRequestVO payload = orderPayload("3");
+            payload.setDetails(Collections.singletonList(pricedOrderDetail("3", "1.25")));
+
+            Map<String, Object> line = createAndCaptureDetails(payload, 1).get(0);
+
+            assertThat((BigDecimal) line.get("supplyAmt")).isEqualTo(new BigDecimal("3.75"));
+            assertThat((BigDecimal) line.get("vatAmt")).isEqualTo(new BigDecimal("0.38"));
+            assertThat((BigDecimal) line.get("totalAmt")).isEqualTo(new BigDecimal("4.13"));
+        }
+    }
+
+    @Test
+    void 영세_수주에_세액_입력은_400() throws Exception {
+        when(dao.lockSourceOrder(anyMap())).thenReturn(taxedOrder(300L, "ZERO_RATED", "N"));
+        when(dao.selectSourcePlanDetail(anyMap())).thenReturn(sourceLine("10", "10", "0"));
+        SalesDeliveryRequestVO payload = orderPayload("2");
+        SalesDeliveryDetailRequestVO detail = pricedOrderDetail("2", "10");
+        detail.setVatAmt(new BigDecimal("1"));
+        payload.setDetails(Collections.singletonList(detail));
+
+        assertThatThrownBy(() -> service.createDelivery(71L, "user01", payload))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("영세·면세는 세액을 입력할 수 없습니다.")
+                .extracting(error -> ((ResponseStatusException) error).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+        verify(dao, never()).insertDeliveryHeader(anyMap());
+    }
+
     private void stubOrderAndLine(String orderQty, String lineQty, String deliveredQty) throws Exception {
         when(dao.lockSourceOrder(anyMap())).thenReturn(orderSnapshot());
         when(dao.selectSourcePlanDetail(anyMap())).thenReturn(sourceLine(orderQty, lineQty, deliveredQty));

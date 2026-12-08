@@ -14,7 +14,7 @@ import type {
   QuotationItem,
 } from '../src/pages/sales/quotation/create/types/quotation.types';
 import type { QuotationDetailRow } from '../src/pages/sales/quotation/create/data/quotationDetail';
-import { createQuotationDetailColumns } from '../src/pages/sales/quotation/create/data/quotationDetail';
+import { createQuotationDetailColumns, createQuotationDetailRow } from '../src/pages/sales/quotation/create/data/quotationDetail';
 import {
   searchQuotationCustomers,
   searchQuotationMaterials,
@@ -203,6 +203,35 @@ describe('quotation create API', () => {
     expect(payload).not.toHaveProperty('tenantId');
     expect(payload.customerReference).toBe('담당자');
     expect(payload.submitDt).toBeNull();
+  });
+
+  it("견적단가가 비어 있어도 검증을 통과하고 payload는 unitPrice null을 보낸다", () => {
+    const policy = {
+      number: { places: 0, trailingZeros: "FIXED" as const, rounding: "HALF_UP" as const },
+      decimal: { places: 3, trailingZeros: "FIXED" as const, rounding: "HALF_UP" as const },
+      currency: { places: 3, trailingZeros: "FIXED" as const, rounding: "HALF_UP" as const },
+    };
+    for (const empty of [null, ""] as const) {
+      const input = { quotationDt: "2026-11-16", customerId: 10,
+        details: [detailRow({ quotationQty: 2, unitPrice: empty, lineAmt: 0 })] };
+      expect(validateQuotationInput(input)).toEqual({ detailRows: {}, detailMessages: [] });
+      expect(validateQuotationInput(input, policy).detailMessages).toEqual([]);
+      expect(buildQuotationPayload(input, policy).details[0].unitPrice).toBeNull();
+    }
+    const negative = validateQuotationInput({ quotationDt: "2026-11-16", customerId: 10,
+      details: [detailRow({ unitPrice: -1, lineAmt: 0 })] });
+    expect(negative.detailRows["line-1"]).toContain("단가");
+  });
+
+  it("견적단가 컬럼은 필수가 아니고 비우면 금액 0과 null 단가로 바뀐다", () => {
+    const column = createQuotationDetailColumns(vi.fn())
+      .find((item) => item.field === "unitPrice")!;
+    expect(column.required).toBeFalsy();
+    expect(column.validate?.(null)).toBe(true);
+    expect(column.validate?.("")).toBe(true);
+    expect(column.validate?.(-1)).not.toBe(true);
+    expect(column.onValueChange?.(detailRow(), "")).toEqual({ unitPrice: null, lineAmt: 0 });
+    expect(createQuotationDetailRow().unitPrice).toBeNull();
   });
 
   it('requires master selection for item codes and allows manual item-name entry', () => {

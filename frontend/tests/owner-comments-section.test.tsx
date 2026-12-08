@@ -6,6 +6,7 @@ const apiMocks = vi.hoisted(() => ({
   fetchCommonMentionUsers: vi.fn(),
   createCommonComment: vi.fn(),
   deleteCommonComment: vi.fn(),
+  fetchCommonFileBlob: vi.fn(),
 }));
 const notify = vi.hoisted(() => ({ showSuccess: vi.fn() }));
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -19,6 +20,7 @@ vi.mock('../src/shared/services/commonContentApi', async (importOriginal) => ({
   fetchCommonMentionUsers: apiMocks.fetchCommonMentionUsers,
   createCommonComment: apiMocks.createCommonComment,
   deleteCommonComment: apiMocks.deleteCommonComment,
+  fetchCommonFileBlob: apiMocks.fetchCommonFileBlob,
 }));
 const authMocks = vi.hoisted(() => ({ getStoredAuth: vi.fn() }));
 vi.mock('../src/shared/services/authService', async (importOriginal) => ({
@@ -72,6 +74,101 @@ describe('OwnerCommentsSection', () => {
     apiMocks.fetchCommonMentionUsers.mockResolvedValue([
       { userId: 3, name: '홍길동' },
     ]);
+    apiMocks.fetchCommonFileBlob.mockResolvedValue(new Blob(['img']));
+    URL.createObjectURL = vi.fn(() => 'blob:comment-preview');
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  const withAttachment = (
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    attachments: any[],
+    extra: Record<string, unknown> = {},
+  ) =>
+    page([
+      {
+        commentId: 1,
+        content: '<p>사진 첨부</p>',
+        writerName: '김',
+        attachments,
+        ...extra,
+      },
+    ]);
+
+  it('section_imageAttachment_fetchesBlobAndShowsPreview_clickOpensViewer', async () => {
+    apiMocks.fetchCommonComments.mockResolvedValue(
+      withAttachment([{ fileId: 7, fileName: 'site.png', mimeType: 'image/png' }]),
+    );
+    render(<OwnerCommentsSection ownerType="SALES_ORDER" ownerId={5} />);
+    const open = await screen.findByRole('button', {
+      name: '댓글 이미지 미리보기 1: site.png',
+    });
+    expect(apiMocks.fetchCommonFileBlob).toHaveBeenCalledTimes(1);
+    expect(apiMocks.fetchCommonFileBlob).toHaveBeenCalledWith(
+      'SALES_ORDER_COMMENT',
+      1,
+      '7',
+    );
+    expect(screen.getByTestId('comment-image-previews-1')).toBeTruthy();
+    fireEvent.click(open);
+    const canvas = await screen.findByTestId('image-viewer-canvas');
+    expect(canvas.querySelector('img')?.getAttribute('src')).toBe(
+      'blob:comment-preview',
+    );
+    expect(canvas.querySelector('img')?.getAttribute('alt')).toBe('site.png');
+  });
+
+  it('section_imageBlobFailure_showsPreviewErrorText', async () => {
+    apiMocks.fetchCommonFileBlob.mockRejectedValue(new Error('x'));
+    apiMocks.fetchCommonComments.mockResolvedValue(
+      withAttachment([{ fileId: 7, fileName: 'site.png', mimeType: 'image/png' }]),
+    );
+    render(<OwnerCommentsSection ownerType="SALES_ORDER" ownerId={5} />);
+    expect(
+      await screen.findByText('이미지 미리보기를 불러오지 못했습니다.'),
+    ).toBeTruthy();
+  });
+
+  it('section_nonImageAttachment_isNotFetched', async () => {
+    apiMocks.fetchCommonComments.mockResolvedValue(
+      withAttachment([
+        { fileId: 8, fileName: 'a.pdf', mimeType: 'application/pdf' },
+      ]),
+    );
+    render(<OwnerCommentsSection ownerType="SALES_ORDER" ownerId={5} />);
+    expect(await screen.findByText('a.pdf')).toBeTruthy();
+    expect(apiMocks.fetchCommonFileBlob).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('comment-image-previews-1')).toBeNull();
+  });
+
+  it('section_sameImage_isFetchedOnce_acrossQuietReload', async () => {
+    const withImage = withAttachment([
+      { fileId: 7, fileName: 'site.png', mimeType: 'image/png' },
+    ]);
+    apiMocks.fetchCommonComments.mockResolvedValue(withImage);
+    const { rerender } = render(
+      <OwnerCommentsSection ownerType="SALES_ORDER" ownerId={5} reloadKey={0} />,
+    );
+    await screen.findByRole('button', { name: /댓글 이미지 미리보기 1/ });
+    rerender(
+      <OwnerCommentsSection ownerType="SALES_ORDER" ownerId={5} reloadKey={1} />,
+    );
+    await waitFor(() =>
+      expect(apiMocks.fetchCommonComments).toHaveBeenCalledTimes(2),
+    );
+    await screen.findByRole('button', { name: /댓글 이미지 미리보기 1/ });
+    expect(apiMocks.fetchCommonFileBlob).toHaveBeenCalledTimes(1);
+  });
+
+  it('section_unmount_revokesPreviewUrl', async () => {
+    apiMocks.fetchCommonComments.mockResolvedValue(
+      withAttachment([{ fileId: 7, fileName: 'site.png', mimeType: 'image/png' }]),
+    );
+    const { unmount } = render(
+      <OwnerCommentsSection ownerType="SALES_ORDER" ownerId={5} />,
+    );
+    await screen.findByRole('button', { name: /댓글 이미지 미리보기 1/ });
+    unmount();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:comment-preview');
   });
 
   it('section_loadsCommentsAndMentionCandidates', async () => {

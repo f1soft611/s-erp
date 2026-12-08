@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  DEFAULT_SALES_TAX_TYPE_OPTIONS,
   fetchSalesOrderCommonCodes,
   type SalesOrderCommonCodes,
 } from '../services/salesOrderCommonCode.service';
@@ -8,6 +9,9 @@ const EMPTY_CODES: SalesOrderCommonCodes = {
   orderStatusOptions: [],
   progressStatusOptions: [],
   deliveryMethodOptions: [],
+  taxTypeOptions: DEFAULT_SALES_TAX_TYPE_OPTIONS,
+  receiptMethodOptions: [],
+  orderTypeOptions: [],
 };
 
 export function useSalesOrderCommonCodes() {

@@ -86,6 +86,49 @@ class SalesOrderApiControllerTest {
     }
 
     @Test
+    void 매출단가_조회는_unit_price_경로로_품목과_거래처를_받는다() throws Exception {
+        egovframework.let.sales.order.create.domain.model.SalesUnitPriceVO price =
+                new egovframework.let.sales.order.create.domain.model.SalesUnitPriceVO();
+        price.setUnitPrice(new java.math.BigDecimal("1250"));
+        price.setCurrency("KRW");
+        price.setTaxType("TAXABLE");
+        price.setVatIncludedAt("N");
+        when(service.findDefaultUnitPrice(71L, 20L, 10L, LocalDate.of(2026, 12, 8))).thenReturn(price);
+
+        mvc.perform(get(ROOT + "/unit-price").param("materialId", "20").param("customerId", "10")
+                        .param("baseDt", "2026-12-08"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.item.unitPrice").value(1250))
+                .andExpect(jsonPath("$.result.item.currency").value("KRW"))
+                .andExpect(jsonPath("$.result.item.taxType").value("TAXABLE"))
+                .andExpect(jsonPath("$.result.item.vatIncludedAt").value("N"));
+        verify(service, org.mockito.Mockito.never()).getOrder(any(), any(), any());
+    }
+
+    @Test
+    void 매출단가가_없으면_item은_null이다() throws Exception {
+        mvc.perform(get(ROOT + "/unit-price").param("materialId", "20").param("customerId", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.item").doesNotExist());
+        verify(service).findDefaultUnitPrice(71L, 20L, 10L, null);
+    }
+
+    @Test
+    void 매출단가_조회는_품목이나_거래처가_없으면_400이다() throws Exception {
+        mvc.perform(get(ROOT + "/unit-price").param("customerId", "10")).andExpect(status().isBadRequest());
+        mvc.perform(get(ROOT + "/unit-price").param("materialId", "20")).andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void 매출단가_조회는_인증이_없으면_401이다() throws Exception {
+        user = null;
+        mvc.perform(get(ROOT + "/unit-price").param("materialId", "20").param("customerId", "10"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(service);
+    }
+
+    @Test
     void rejectsMissingAuthenticationWithoutCallingService() throws Exception {
         user = null;
 

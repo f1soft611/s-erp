@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createSalesOrder,
   deleteSalesOrder,
+  fetchSalesUnitPrice,
   getSalesOrder,
   updateSalesOrder,
 } from '../src/pages/sales/order/create/services/salesOrder.service';
@@ -23,8 +24,15 @@ import type { MenuPermission } from '../src/pages/dashboard/types/dashboard';
 import { getSystemDate } from '../src/shared/services/systemDateService';
 import { fetchSalesOrderCommonCodes } from '../src/pages/sales/order/services/salesOrderCommonCode.service';
 import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
+import { uploadCommonFile } from '../src/shared/services/commonContentApi';
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 
+vi.mock('../src/shared/services/commonContentApi', () => ({
+  fetchCommonFiles: vi.fn(async () => []),
+  uploadCommonFile: vi.fn(),
+  deleteCommonFile: vi.fn(),
+  downloadCommonFile: vi.fn(),
+}));
 vi.mock('../src/shared/services/systemDateService', () => ({
   getSystemDate: vi.fn(),
 }));
@@ -38,6 +46,7 @@ vi.mock('../src/pages/sales/order/create/services/salesOrder.service', async (im
     ...actual,
     createSalesOrder: vi.fn(),
     deleteSalesOrder: vi.fn(),
+    fetchSalesUnitPrice: vi.fn(),
     getSalesOrder: vi.fn(),
     updateSalesOrder: vi.fn(),
   };
@@ -64,6 +73,7 @@ const searchOrderQuotationsMock = vi.mocked(searchOrderQuotations);
 const getSalesOrderMock = vi.mocked(getSalesOrder);
 const updateSalesOrderMock = vi.mocked(updateSalesOrder);
 const deleteSalesOrderMock = vi.mocked(deleteSalesOrder);
+const fetchSalesUnitPriceMock = vi.mocked(fetchSalesUnitPrice);
 const getSystemDateMock = vi.mocked(getSystemDate);
 const fetchSalesOrderCommonCodesMock = vi.mocked(fetchSalesOrderCommonCodes);
 
@@ -71,6 +81,7 @@ describe('sales order entry page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getSystemDateMock.mockResolvedValue('2000-02-03');
+    fetchSalesUnitPriceMock.mockResolvedValue(null);
     fetchSalesOrderCommonCodesMock.mockResolvedValue({
       orderStatusOptions: [
         { value: '수주등록', label: '신규 접수' },
@@ -84,6 +95,8 @@ describe('sales order entry page', () => {
         { value: 'PARCEL', label: '택배 배송' },
         { value: 'CARGO', label: '화물 배송' },
       ],
+      receiptMethodOptions: [{ value: 'EMAIL', label: '이메일' }, { value: 'FAX', label: '팩스' }],
+      orderTypeOptions: [{ value: 'NORMAL', label: '일반' }, { value: 'SAMPLE', label: '샘플' }],
     });
     getSalesOrderMock.mockResolvedValue(loadedOrder());
     searchOrderCustomersMock.mockResolvedValue([
@@ -305,6 +318,8 @@ describe('sales order entry page', () => {
         orderStatusOptions: [{ value: '수주등록', label: '신규 접수' }],
         progressStatusOptions: [{ value: '수주등록', label: '신규 접수' }],
         deliveryMethodOptions: [{ value: 'PARCEL', label: '택배 배송' }],
+        receiptMethodOptions: [{ value: 'EMAIL', label: '이메일' }],
+        orderTypeOptions: [{ value: 'NORMAL', label: '일반' }],
       });
     renderSalesOrderPage();
 
@@ -331,6 +346,8 @@ describe('sales order entry page', () => {
       orderStatusOptions: [],
       progressStatusOptions: [],
       deliveryMethodOptions: [],
+      receiptMethodOptions: [],
+      orderTypeOptions: [],
     });
     renderSalesOrderPage();
 
@@ -501,6 +518,55 @@ describe('sales order entry page', () => {
       screen.queryByRole('row', { name: /order-line-.*행 선택/ }),
     ).not.toBeInTheDocument();
   });
+
+  it('requires 접수방법 and 수주구분 before a legacy order with null values can be saved', async () => {
+    getSalesOrderMock.mockResolvedValue({ ...loadedOrder(), receiptMethod: null, orderType: null });
+    renderSalesOrderPage(undefined, { mode: 'edit', salesOrderId: 300 });
+    await screen.findByDisplayValue('SO-20261027-0001');
+    const receipt = screen.getByRole('combobox', { name: /^접수방법/ });
+    const type = screen.getByRole('combobox', { name: /^수주구분/ });
+    expect(receipt).toHaveTextContent(/^​?$/);
+    expect(screen.getByRole('button', { name: '저장', exact: true })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('비고'), { target: { value: '메모' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
+    expect(await screen.findByText('접수방법을 선택해 주세요.')).toBeInTheDocument();
+    expect(screen.getByText('수주구분을 선택해 주세요.')).toBeInTheDocument();
+    expect(updateSalesOrderMock).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(receipt);
+    fireEvent.click(await screen.findByRole('option', { name: '팩스' }));
+    fireEvent.mouseDown(type);
+    fireEvent.click(await screen.findByRole('option', { name: '샘플' }));
+    expect(screen.queryByText('접수방법을 선택해 주세요.')).not.toBeInTheDocument();
+  }, 15000);
+
+  it('fills the sales unit price on item add and re-fetches every row when the customer changes', async () => {
+    fetchSalesUnitPriceMock.mockResolvedValue({ unitPrice: 1500, currency: 'KRW', taxType: 'ZERO_RATED', vatIncludedAt: 'N' });
+    renderSalesOrderPage();
+    await screen.findByDisplayValue('2000-02-03');
+    await selectCustomer();
+    fireEvent.click(screen.getByRole('button', { name: '상세 행 추가' }));
+    const row = screen.getByRole('row', { name: /order-line-.*행 선택/ });
+    fireEvent.doubleClick(within(row).getAllByRole('gridcell')[1]);
+    fireEvent.click(within(row).getByRole('button', { name: '코드 선택' }));
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'M-20 품목 20 선택' }));
+
+    await waitFor(() => expect(fetchSalesUnitPriceMock).toHaveBeenCalledWith(20, 10, '2000-02-03'));
+    await waitFor(() => expect(within(screen.getByRole('row', { name: /order-line-.*행 선택/ }))
+      .getAllByRole('gridcell')[4]).toHaveTextContent(/1,?500/));
+    // 행이 없던 상태의 첫 단가가 헤더 부가세구분 기본값을 정한다.
+    expect(screen.getByRole('combobox', { name: '부가세구분' })).toHaveTextContent('영세');
+
+    fetchSalesUnitPriceMock.mockClear();
+    searchOrderCustomersMock.mockResolvedValue([{ id: 11, code: 'C-11', name: '거래처 11' }]);
+    fireEvent.click(screen.getByRole('button', { name: '거래처 선택' }));
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'C-11 거래처 11 선택' }));
+    await waitFor(() => expect(fetchSalesUnitPriceMock).toHaveBeenCalledWith(20, 11, '2000-02-03'));
+    expect(await screen.findByText(/거래처 변경으로 단가를 다시 불러왔습니다/)).toBeInTheDocument();
+  }, 20000);
 
   it('duplicates a detail row from the context menu with a new row id', async () => {
     renderSalesOrderPage();
@@ -793,6 +859,31 @@ describe('sales order entry page', () => {
     confirm.mockRestore();
   }, 10000);
 
+  it('수주 저장 뒤 첨부파일을 업로드하고 업로드 실패가 있어도 수주는 저장된 상태로 남는다', async () => {
+    vi.mocked(uploadCommonFile).mockRejectedValue(new Error('용량 초과'));
+    createSalesOrderMock.mockResolvedValue(createdOrder());
+    renderSalesOrderPage();
+    await selectCustomer();
+    await addAndCompleteDetail();
+    fireEvent.change(screen.getByTestId('sales-order-attachment-input'), {
+      target: { files: [new File(['x'], 'receipt.pdf', { type: 'application/pdf' })] },
+    });
+    expect(screen.getByText('저장 대기')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() => expect(uploadCommonFile).toHaveBeenCalledWith(
+      'SALES_ORDER', 300, expect.objectContaining({ name: 'receipt.pdf' }),
+    ));
+    expect(createSalesOrderMock.mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(uploadCommonFile).mock.invocationCallOrder[0]);
+    expect(await screen.findByText('수주는 저장되었으나 첨부파일 1건 업로드에 실패했습니다')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('SO-20261027-0001')).toBeInTheDocument();
+    expect(screen.getByText('업로드 실패')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '재시도' })).toBeInTheDocument();
+    expect(screen.queryByText('저장 대기')).not.toBeInTheDocument();
+  }, 20000);
+
   it('keeps entered data and prevents duplicate submits while the save is pending', async () => {
     let resolveSave: (order: SalesOrderCreated) => void = () => undefined;
     createSalesOrderMock.mockImplementation(
@@ -926,6 +1017,97 @@ describe('sales order entry page', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  describe('tax type and VAT-included selects', () => {
+    const taxRules = { SALES: {
+      number: { places: 0, trailingZeros: 'FIXED' as const, rounding: 'HALF_UP' as const },
+      decimal: { places: 2, trailingZeros: 'FIXED' as const, rounding: 'HALF_UP' as const },
+      currency: { places: 2, trailingZeros: 'FIXED' as const, rounding: 'HALF_UP' as const },
+    } };
+
+    const taxSpies: { mockRestore: () => void }[] = [];
+    afterEach(() => { taxSpies.splice(0).forEach((spy) => spy.mockRestore()); });
+
+    async function renderLoadedOrderForTax(mode: 'edit' | 'view' = 'edit') {
+      taxSpies.push(
+        vi.spyOn(decimalPolicyService, 'fetchGridDecimalPolicyStrict').mockResolvedValue(taxRules),
+        vi.spyOn(decimalPolicyService, 'fetchGridDecimalPolicy').mockResolvedValue(taxRules),
+      );
+      const loaded = loadedOrder();
+      loaded.deliveryDt = '2026-11-30';
+      loaded.details[0].supplyAmt = '200.00';
+      loaded.details[0].vatAmt = '20.00';
+      loaded.details[0].totalAmt = '220.00';
+      loaded.details[0].orderQty = '2.00';
+      loaded.details[0].unitPrice = '100.00';
+      getSalesOrderMock.mockResolvedValue(loaded);
+      updateSalesOrderMock.mockResolvedValue(loaded);
+      const router = createMemoryRouter([{ path: '/', element: <GridDecimalModuleProvider moduleCode="SALES">
+        <SalesOrderCreatePage {...salesOrderPageProps} mode={mode} salesOrderId={300}
+          selectedMenuPermissions={{ read: true, update: true }} />
+      </GridDecimalModuleProvider> }]);
+      render(<NotificationProvider><RouterProvider router={router} /></NotificationProvider>);
+      await screen.findByDisplayValue('SO-20261027-0001');
+      await waitFor(() => expect(screen.getByRole('button', { name: '상세 행 추가' })).toBeEnabled());
+    }
+
+    function chooseOption(label: string, option: string) {
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: label }));
+      fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: option }));
+    }
+
+    it('shows 과세 / 미포함 by default and offers the three tax types and two inclusion options', async () => {
+      renderSalesOrderPage();
+      const taxType = screen.getByRole('combobox', { name: '부가세구분' });
+      expect(taxType).toHaveTextContent('과세');
+      expect(screen.getByRole('combobox', { name: '부가세포함' })).toHaveTextContent('미포함');
+      fireEvent.mouseDown(taxType);
+      expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent))
+        .toEqual(['과세', '영세', '면세']);
+    });
+
+    it('recalculates every row when 부가세포함 is changed and marks the form dirty', async () => {
+      await renderLoadedOrderForTax();
+      expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+      chooseOption('부가세포함', '포함');
+      const row = screen.getByRole('row', { name: /order-line-450 행 선택/ });
+      await waitFor(() => expect(within(row).getByRole('gridcell', { name: '181.82' })).toBeInTheDocument());
+      expect(within(row).getByRole('gridcell', { name: '18.18' })).toBeInTheDocument();
+      expect(within(row).getAllByRole('gridcell', { name: '200.00' }).length).toBeGreaterThan(0);
+      await waitFor(() => expect(screen.getByLabelText('수주 금액 합계')).toHaveTextContent(
+        /공급가 합계s*181.82s*부가세 합계s*18.18s*총 합계s*200.00/));
+      expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
+      chooseOption('부가세포함', '미포함');
+      await waitFor(() => expect(screen.getByLabelText('수주 금액 합계')).toHaveTextContent(
+        /공급가 합계s*200.00s*부가세 합계s*20.00s*총 합계s*220.00/));
+      expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+    });
+
+    it('forces 미포함 and disables 부가세포함 for 영세 and sends it on save', async () => {
+      await renderLoadedOrderForTax();
+      chooseOption('부가세포함', '포함');
+      chooseOption('부가세구분', '영세');
+      expect(screen.getByRole('combobox', { name: '부가세포함' })).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByRole('combobox', { name: '부가세포함' })).toHaveTextContent('미포함');
+      await waitFor(() => expect(screen.getByLabelText('수주 금액 합계')).toHaveTextContent(
+        /공급가 합계s*200.00s*부가세 합계s*0.00s*총 합계s*200.00/));
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(updateSalesOrderMock).toHaveBeenCalledWith(300, expect.objectContaining({
+        taxType: 'ZERO_RATED', vatIncludedAt: 'N',
+        details: [expect.objectContaining({ vatAmt: '0.00' })],
+      })));
+    });
+
+    it('loads the saved tax settings and keeps both selects read-only in view mode', async () => {
+      const loaded = loadedOrder();
+      getSalesOrderMock.mockResolvedValue({ ...loaded, taxType: 'TAXABLE', vatIncludedAt: 'Y' });
+      renderSalesOrderPage({ read: true }, { mode: 'view', salesOrderId: 300 });
+      await screen.findByDisplayValue('SO-20261027-0001');
+      expect(screen.getByRole('combobox', { name: '부가세구분' })).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByRole('combobox', { name: '부가세포함' })).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByRole('combobox', { name: '부가세포함' })).toHaveTextContent('포함');
+    });
+  });
+
   it('reloads the saved order into the header and grid and updates it with PUT', async () => {
     createSalesOrderMock.mockResolvedValue(createdOrder());
     getSalesOrderMock.mockResolvedValue({
@@ -972,7 +1154,7 @@ describe('sales order entry page', () => {
       const [mode, setMode] = useState<'edit' | null>('edit');
       return <SalesOrderEditorDialog mode={mode} salesOrderId={300} selectedModule={salesOrderPageProps.selectedModule}
         permissions={{ read: true, update: true, delete: true }}
-        onClose={() => setMode(null)} onSaved={() => setMode(null)} onDeleted={() => setMode(null)} />;
+        onClose={() => setMode(null)} onSaved={(_order, info) => { if (!info || info.failedUploads <= 0) setMode(null); }} onDeleted={() => setMode(null)} />;
     }
     render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <NotificationProvider><Host /></NotificationProvider> }])} />);
   }
@@ -991,6 +1173,59 @@ describe('sales order entry page', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '수주 수정' })).not.toBeInTheDocument());
     expect(await screen.findByRole('alert')).toHaveTextContent('수주가 수정되었습니다. 수주번호: SO-20261027-0001');
   }, 15000);
+
+  it('업로드 실패 시 편집 다이얼로그가 닫히지 않고 실패 파일과 재시도가 남는다', async () => {
+    vi.mocked(uploadCommonFile).mockRejectedValue(new Error('용량 초과'));
+    getSalesOrderMock.mockResolvedValue({ ...loadedOrder(), deliveryDt: '2026-11-30' });
+    updateSalesOrderMock.mockResolvedValue({ ...loadedOrder(), deliveryDt: '2026-11-30', quotNo: 'Q-EDIT' });
+    renderOrderEditorDialog();
+    await screen.findByDisplayValue('SO-20261027-0001');
+    fireEvent.change(screen.getByLabelText('견적번호'), { target: { value: 'Q-EDIT' } });
+    fireEvent.change(screen.getByTestId('sales-order-attachment-input'), {
+      target: { files: [new File(['x'], 'receipt.pdf', { type: 'application/pdf' })] },
+    });
+    const save = screen.getByRole('button', { name: '저장', exact: true });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+
+    await waitFor(() => expect(uploadCommonFile).toHaveBeenCalledWith('SALES_ORDER', 300, expect.objectContaining({ name: 'receipt.pdf' })));
+    expect(await screen.findByText('업로드 실패')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '재시도' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: '수주 수정' })).toBeInTheDocument();
+  }, 20000);
+
+  it('첨부 업로드가 전부 성공하면 편집 다이얼로그가 기존대로 닫힌다', async () => {
+    vi.mocked(uploadCommonFile).mockResolvedValue({});
+    getSalesOrderMock.mockResolvedValue({ ...loadedOrder(), deliveryDt: '2026-11-30' });
+    updateSalesOrderMock.mockResolvedValue({ ...loadedOrder(), deliveryDt: '2026-11-30', quotNo: 'Q-EDIT' });
+    renderOrderEditorDialog();
+    await screen.findByDisplayValue('SO-20261027-0001');
+    fireEvent.change(screen.getByTestId('sales-order-attachment-input'), {
+      target: { files: [new File(['x'], 'receipt.pdf', { type: 'application/pdf' })] },
+    });
+    const save = screen.getByRole('button', { name: '저장', exact: true });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+
+    await waitFor(() => expect(uploadCommonFile).toHaveBeenCalledWith('SALES_ORDER', 300, expect.objectContaining({ name: 'receipt.pdf' })));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '수주 수정' })).not.toBeInTheDocument());
+  }, 20000);
+
+  it('수주 저장 API가 실패하면 대기 파일이 유지되고 업로드를 호출하지 않는다', async () => {
+    createSalesOrderMock.mockRejectedValue(new Error('저장 실패'));
+    renderSalesOrderPage();
+    await selectCustomer();
+    await addAndCompleteDetail();
+    fireEvent.change(screen.getByTestId('sales-order-attachment-input'), {
+      target: { files: [new File(['x'], 'keep.pdf', { type: 'application/pdf' })] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+
+    expect(await screen.findByText('저장 실패')).toBeInTheDocument();
+    expect(uploadCommonFile).not.toHaveBeenCalled();
+    expect(screen.getByText('keep.pdf')).toBeInTheDocument();
+    expect(screen.getByText('저장 대기')).toBeInTheDocument();
+  }, 20000);
 
   it('shows the order delete success as a toast after the editor dialog closes', async () => {
     deleteSalesOrderMock.mockResolvedValue(undefined);
@@ -1156,6 +1391,14 @@ async function addAndCompleteDetail(selectRequired = true) {
   if (!deliveryDate.value) {
     fireEvent.change(deliveryDate, { target: { value: '2026-11-30' } });
   }
+  for (const [name, option] of [[/^접수방법/, '이메일'], [/^수주구분/, '일반']] as const) {
+    const combo = screen.getByRole('combobox', { name });
+    await waitFor(() => expect(combo).not.toHaveAttribute('aria-disabled', 'true'));
+    if (!combo.textContent?.replace(/​/g, '').trim()) {
+      fireEvent.mouseDown(combo);
+      fireEvent.click(await screen.findByRole('option', { name: option }));
+    }
+  }
   fireEvent.click(screen.getByRole('button', { name: '상세 행 추가' }));
   const row = screen.getByRole('row', { name: /order-line-.*행 선택/ });
   fireEvent.doubleClick(within(row).getAllByRole('gridcell')[1]);
@@ -1210,6 +1453,8 @@ function loadedOrder(): SalesOrderItem {
     deliveryDt: null,
     deliveryPlace: null,
     deliveryMethod: null,
+    receiptMethod: 'EMAIL',
+    orderType: 'NORMAL',
     status: '수주등록',
     totalAmt: 220,
     remark: null,

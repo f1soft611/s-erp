@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  calculateExactSalesAmounts,
   calculateSalesOrderAmounts,
   formatSalesOrderAmount,
   sumSalesOrderAmounts,
@@ -66,5 +67,53 @@ describe('sales order amount calculations', () => {
     expect(() => calculateSalesOrderAmounts(Number.MAX_VALUE, 2)).toThrow(
       '계산된 공급가 계산 결과가 지원 범위를 초과했습니다.',
     );
+  });
+});
+
+describe('sales order tax type and VAT-included amounts', () => {
+  const rule = { places: 2, rounding: 'HALF_UP', trailingZeros: 'FIXED' } as const;
+
+  it('keeps the default parameters identical to the previous fixed 10 percent calculation', () => {
+    expect(calculateSalesOrderAmounts(3, 10.25, undefined, undefined, 'TAXABLE', false))
+      .toEqual(calculateSalesOrderAmounts(3, 10.25));
+    expect(calculateExactSalesAmounts('3', '10.25', rule))
+      .toEqual(calculateExactSalesAmounts('3', '10.25', rule, undefined, 'TAXABLE', false));
+    expect(calculateExactSalesAmounts('100', '10', rule))
+      .toEqual({ supplyAmount: '1000.00', vatAmount: '100.00', totalAmount: '1100.00' });
+  });
+
+  it('taxable and VAT-excluded: supply, 10 percent VAT, total', () => {
+    expect(calculateSalesOrderAmounts(100, 10, undefined, undefined, 'TAXABLE', false))
+      .toEqual({ supplyAmount: 1000, vatAmount: 100, totalAmount: 1100 });
+    expect(calculateSalesOrderAmounts(100, 10, rule, undefined, 'TAXABLE', false))
+      .toEqual({ supplyAmount: 1000, vatAmount: 100, totalAmount: 1100 });
+  });
+
+  it('taxable and VAT-included: splits the gross amount under the currency rule', () => {
+    const expected = { supplyAmount: 909.09, vatAmount: 90.91, totalAmount: 1000 };
+    expect(calculateSalesOrderAmounts(100, 10, undefined, undefined, 'TAXABLE', true)).toEqual(expected);
+    expect(calculateSalesOrderAmounts(100, 10, rule, undefined, 'TAXABLE', true)).toEqual(expected);
+    expect(calculateExactSalesAmounts('100', '10', rule, undefined, 'TAXABLE', true))
+      .toEqual({ supplyAmount: '909.09', vatAmount: '90.91', totalAmount: '1000.00' });
+    expect(calculateExactSalesAmounts('3', '10.25', rule, undefined, 'TAXABLE', true))
+      .toEqual({ supplyAmount: '27.95', vatAmount: '2.80', totalAmount: '30.75' });
+  });
+
+  it('zero-rated and exempt have no VAT and cannot be VAT-included', () => {
+    for (const taxType of ['ZERO_RATED', 'EXEMPT'] as const) {
+      expect(calculateSalesOrderAmounts(100, 10, undefined, undefined, taxType, false))
+        .toEqual({ supplyAmount: 1000, vatAmount: 0, totalAmount: 1000 });
+      expect(calculateSalesOrderAmounts(100, 10, rule, undefined, taxType, false))
+        .toEqual({ supplyAmount: 1000, vatAmount: 0, totalAmount: 1000 });
+      expect(calculateExactSalesAmounts('100', '10', rule, undefined, taxType, false))
+        .toEqual({ supplyAmount: '1000.00', vatAmount: '0.00', totalAmount: '1000.00' });
+      expect(() => calculateSalesOrderAmounts(100, 10, rule, undefined, taxType, true)).toThrow();
+      expect(() => calculateExactSalesAmounts('100', '10', rule, undefined, taxType, true)).toThrow();
+    }
+  });
+
+  it('uses a manual VAT override for taxable rows and recomputes the total', () => {
+    expect(calculateExactSalesAmounts('100', '10', rule, undefined, 'TAXABLE', true, '80.00'))
+      .toEqual({ supplyAmount: '909.09', vatAmount: '80.00', totalAmount: '989.09' });
   });
 });

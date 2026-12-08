@@ -25,6 +25,8 @@ import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary
 import { useInitialLoadState } from '../../../../shared/hooks/useInitialLoadState';
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
+import { SalesOrderAttachments } from './components/SalesOrderAttachments';
+import { useSalesOrderAttachments } from './hooks/useSalesOrderAttachments';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import { DateEditor } from '../../../../shared/components/f1-grid/editing/DateEditor';
 import { normalizeDateInput } from '../../../../shared/components/f1-grid/editing/dateInput';
@@ -45,16 +47,18 @@ import type {
 } from '../../../dashboard/types/dashboard';
 import { getSystemDate } from '../../../../shared/services/systemDateService';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../shared/services/decimalColumnContract';
-import { formatSalesOrderAmount, sumExactSalesAmounts, type SalesAmountRule } from './data/salesOrderAmounts';
+import { formatSalesOrderAmount, isSalesTaxable, sumExactSalesAmounts, type SalesAmountRule, type SalesTaxType } from './data/salesOrderAmounts';
 import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
 import { SalesDecimalPolicyError } from '../../shared/SalesDecimalPolicyError';
 import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
-import { getSalesOrderCodeLabel } from '../services/salesOrderCommonCode.service';
+import { DEFAULT_SALES_TAX_TYPE_OPTIONS, getSalesOrderCodeLabel } from '../services/salesOrderCommonCode.service';
 import { useSalesOrderCommonCodes } from '../hooks/useSalesOrderCommonCodes';
 import {
   SalesOrderDetailGrid,
 } from './components/SalesOrderDetailGrid';
+import { useSalesOrderUnitPrice } from './hooks/useSalesOrderUnitPrice';
 import {
+  recalculateSalesOrderRow,
   resolveActiveSalesOrderRows,
   type SalesOrderDetailRow,
 } from './data/salesOrderDetail';
@@ -93,7 +97,8 @@ type Props = {
   salesOrderId?: number;
   /** 다이얼로그 등 다른 화면 안에서 재사용할 때 페이지 헤더·신규 버튼·라우트 이탈 가드를 숨김 */
   embedded?: boolean;
-  onSaved?: (order: SalesOrderItem) => void;
+  /** failedUploads가 1 이상이면 수주는 저장됐지만 첨부 업로드가 일부 실패한 것이므로 상위는 화면을 닫지 않는다. */
+  onSaved?: (order: SalesOrderItem, info?: { failedUploads: number }) => void;
   onDeleted?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
   /** embedded 모드에서 저장·삭제 버튼을 상위(모달 하단 등)에 배치할 수 있도록 액션 상태를 전달 */
@@ -126,6 +131,10 @@ function createEmptyHeader(orderDt = ''): SalesOrderHeaderValues {
     deliveryDt: '',
     deliveryPlace: '',
     deliveryMethod: '',
+    receiptMethod: '',
+    orderType: '',
+    taxType: 'TAXABLE',
+    vatIncludedAt: 'N',
     remark: '',
   };
 }
@@ -191,6 +200,11 @@ export function SalesOrderCreatePage({
   const [deliveryDateError, setDeliveryDateError] = useState('');
   const [deliveryPlace, setDeliveryPlace] = useState('');
   const [deliveryMethod, setDeliveryMethod] = useState('');
+  const [receiptMethod, setReceiptMethod] = useState('');
+  const [orderType, setOrderType] = useState('');
+  const materialPickerRowRef = useRef<SalesOrderDetailRow | null>(null);
+  const [taxType, setTaxType] = useState<SalesTaxType>('TAXABLE');
+  const [vatIncludedAt, setVatIncludedAt] = useState<'Y' | 'N'>('N');
   const [remark, setRemark] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [quotationPickerOpen, setQuotationPickerOpen] = useState(false);
@@ -201,7 +215,8 @@ export function SalesOrderCreatePage({
   const [gridRows, setGridRows] = useState<SalesOrderDetailRow[]>([]);
   const [gridKey, setGridKey] = useState(0);
   const [isLocked, setIsLocked] = useState(false);
-  const { showSuccess } = useNotification();
+  const { showSuccess, showWarning } = useNotification();
+  const attachments = useSalesOrderAttachments(loadedOrder?.salesOrderId ?? null);
   const [hasDetailChanges, setHasDetailChanges] = useState(false);
   const [validationErrors, setValidationErrors] =
     useState<SalesOrderValidationErrors | null>(null);
@@ -214,7 +229,27 @@ export function SalesOrderCreatePage({
     !commonCodesError &&
     (!commonCodes.orderStatusOptions.length ||
       !commonCodes.progressStatusOptions.length ||
-      !commonCodes.deliveryMethodOptions.length);
+      !commonCodes.deliveryMethodOptions.length ||
+      !commonCodes.receiptMethodOptions?.length ||
+      !commonCodes.orderTypeOptions?.length);
+
+  /** 재계산된 행으로 그리드를 다시 그린다(부가세 설정 변경·단가 채움 공통). */
+  const commitRecalculatedRows = useCallback((nextRows: SalesOrderDetailRow[], forceDirty = false) => {
+    setGridRows(nextRows);
+    setGridKey((key) => key + 1);
+    setSelectedRowIds([]);
+    setHasDetailChanges((previous) => previous || forceDirty || (loadedOrder === null && nextRows.length > 0));
+  }, [loadedOrder]);
+  const handleHeaderTaxChange = useCallback((nextTaxType: SalesTaxType, nextVatIncludedAt: 'Y' | 'N') => {
+    setTaxType(nextTaxType);
+    setVatIncludedAt(nextVatIncludedAt);
+  }, []);
+  const { priceBusy, fillUnitPriceForMaterial, refreshUnitPricesForCustomer } = useSalesOrderUnitPrice({
+    gridRef, gridRows, orderDate, customer, taxType, vatIncludedAt,
+    orderKey: loadedOrder?.salesOrderId ?? null,
+    amountRule, policy, commitRecalculatedRows,
+    onHeaderTaxChange: handleHeaderTaxChange, setError, showWarning,
+  });
 
   const canCreate = Boolean(selectedMenuPermissions?.create);
   const canUpdate = Boolean(selectedMenuPermissions?.update);
@@ -232,6 +267,7 @@ export function SalesOrderCreatePage({
     !isLoadingOrder &&
     !isSaving &&
     !isLocked &&
+    !priceBusy &&
     (policyState.status === 'ready' || policyState.status === 'unmanaged') &&
     isOrderEditableState &&
     hasPermissionForMode;
@@ -251,9 +287,13 @@ export function SalesOrderCreatePage({
     deliveryDate !== baseline.deliveryDt ||
     deliveryPlace.trim() !== baseline.deliveryPlace.trim() ||
     deliveryMethod.trim() !== baseline.deliveryMethod.trim() ||
+    receiptMethod.trim() !== baseline.receiptMethod.trim() ||
+    orderType.trim() !== baseline.orderType.trim() ||
+    taxType !== baseline.taxType ||
+    vatIncludedAt !== baseline.vatIncludedAt ||
     remark.trim() !== baseline.remark.trim();
-  const hasUnsavedChanges =
-    !isLocked && (hasHeaderChanges || hasDetailChanges);
+  const hasOrderChanges = !isLocked && (hasHeaderChanges || hasDetailChanges);
+  const hasUnsavedChanges = hasOrderChanges || (!isLocked && attachments.pending.length > 0);
   useUnsavedChangesBeforeUnload(hasUnsavedChanges);
   const { start: startLoad, succeed: succeedLoad, fail: failLoad, ...initialLoad } = useInitialLoadState({ networkOnly: true });
   const [loadRetry, setLoadRetry] = useState(0);
@@ -286,6 +326,10 @@ export function SalesOrderCreatePage({
       setDeliveryDateError('');
       setDeliveryPlace(header.deliveryPlace);
       setDeliveryMethod(header.deliveryMethod);
+      setReceiptMethod(header.receiptMethod);
+      setOrderType(header.orderType);
+      setTaxType(header.taxType);
+      setVatIncludedAt(header.vatIncludedAt);
       setRemark(header.remark);
       setBaseline({ ...header, customerId: nextCustomer?.id ?? null,
         salesDestinationId: nextDestination?.id ?? null,
@@ -415,13 +459,41 @@ export function SalesOrderCreatePage({
     }
   }, [amountRule, gridRows, summaryRules]);
 
+  /** 부가세구분·포함이 바뀌면 현재 모든 행을 새 설정으로 다시 계산해 그리드를 갱신한다. */
+  const recalculateAllRows = useCallback((nextTaxType: SalesTaxType, nextVatIncludedAt: 'Y' | 'N') => {
+    const rows = gridRef.current?.getActiveRows() ?? gridRows;
+    try {
+      const included = isSalesTaxable(nextTaxType) && nextVatIncludedAt === 'Y';
+      const nextRows = rows.map((row) => recalculateSalesOrderRow(row, nextTaxType, included, amountRule, policy));
+      commitRecalculatedRows(nextRows);
+      setError('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '금액을 다시 계산할 수 없습니다.');
+    }
+  }, [amountRule, commitRecalculatedRows, gridRows, policy]);
+
+  const handleTaxTypeChange = useCallback((next: SalesTaxType) => {
+    const nextIncluded = isSalesTaxable(next) ? vatIncludedAt : 'N';
+    setTaxType(next);
+    setVatIncludedAt(nextIncluded);
+    clearValidationErrors();
+    recalculateAllRows(next, nextIncluded);
+  }, [clearValidationErrors, recalculateAllRows, vatIncludedAt]);
+
+  const handleVatIncludedChange = useCallback((next: 'Y' | 'N') => {
+    setVatIncludedAt(next);
+    clearValidationErrors();
+    recalculateAllRows(taxType, next);
+  }, [clearValidationErrors, recalculateAllRows, taxType]);
+
   const handleCalculationError = useCallback((cause: Error) => {
     setError(cause.message);
   }, []);
 
   const openMaterialPicker = useCallback(
-    (applyPatch: (changes: Partial<SalesOrderDetailRow>) => void) => {
+    (applyPatch: (changes: Partial<SalesOrderDetailRow>) => void, row?: SalesOrderDetailRow) => {
       selectedMaterialRowIdRef.current = null;
+      materialPickerRowRef.current = row ?? null;
       materialApplyPatchRef.current = applyPatch;
       setPickerOpen(true);
     },
@@ -430,6 +502,7 @@ export function SalesOrderCreatePage({
 
   const closeMaterialPicker = useCallback(() => {
     selectedMaterialRowIdRef.current = null;
+    materialPickerRowRef.current = null;
     materialApplyPatchRef.current = null;
     setPickerOpen(false);
   }, []);
@@ -441,11 +514,15 @@ export function SalesOrderCreatePage({
     }
 
     selectedMaterialRowIdRef.current = selectedRow.rowId;
+    materialPickerRowRef.current = null;
     setPickerOpen(true);
   }, []);
 
   const selectMaterial = useCallback((option: MasterPickerOption) => {
     const selectedRowId = selectedMaterialRowIdRef.current;
+    const targetRowId = selectedRowId ?? materialPickerRowRef.current?.rowId ?? null;
+    const replacingMaterial = targetRowId !== null &&
+      (gridRef.current?.getActiveRows() ?? []).some((row) => row.rowId === targetRowId && row.materialId != null);
     if (selectedRowId !== null) {
       gridRef.current?.setCellValue(selectedRowId, 'materialCode', option);
     } else {
@@ -457,7 +534,16 @@ export function SalesOrderCreatePage({
     }
     closeMaterialPicker();
     clearValidationErrors();
-  }, [clearValidationErrors, closeMaterialPicker]);
+    if (targetRowId !== null) fillUnitPriceForMaterial(targetRowId, option.id, { replacingMaterial });
+  }, [clearValidationErrors, closeMaterialPicker, fillUnitPriceForMaterial]);
+
+  const notifySaved = useCallback((message: string, failedUploads: number) => {
+    if (failedUploads > 0) {
+      showWarning(`수주는 저장되었으나 첨부파일 ${failedUploads}건 업로드에 실패했습니다`);
+    } else {
+      showSuccess(message);
+    }
+  }, [showSuccess, showWarning]);
 
   const handleSave = useCallback(async () => {
     if (savingRef.current || !isEditable) {
@@ -488,6 +574,10 @@ export function SalesOrderCreatePage({
       deliveryDt: normalizedDeliveryDate,
       deliveryPlace,
       deliveryMethod,
+      receiptMethod,
+      orderType,
+      taxType,
+      vatIncludedAt: isSalesTaxable(taxType) ? vatIncludedAt : 'N' as const,
       remark,
       details: gridRef.current?.getActiveRows() ?? [],
     };
@@ -502,6 +592,9 @@ export function SalesOrderCreatePage({
       errors.customerId,
       errors.salesDestinationId,
       errors.billingCustomerId,
+      errors.receiptMethod,
+      errors.orderType,
+      errors.vatIncludedAt,
       errors.details,
       ...errors.detailMessages,
     ].filter((message): message is string => Boolean(message));
@@ -517,22 +610,25 @@ export function SalesOrderCreatePage({
     const payload = buildSalesOrderCreatePayload(input, policy);
     try {
       if (loadedOrder) {
-        const updated = await updateSalesOrder(
-          loadedOrder.salesOrderId,
-          payload,
-        );
-        applyLoadedOrder(updated);
-        showSuccess(`수주가 수정되었습니다. 수주번호: ${updated.orderNo}`);
-        onSaved?.(updated);
+        // 첨부파일만 추가한 경우에는 수주 본문을 다시 저장하지 않는다.
+        const updated = hasOrderChanges
+          ? await updateSalesOrder(loadedOrder.salesOrderId, payload)
+          : loadedOrder;
+        if (hasOrderChanges) applyLoadedOrder(updated);
+        const upload = await attachments.uploadPending(updated.salesOrderId);
+        notifySaved(`수주가 수정되었습니다. 수주번호: ${updated.orderNo}`, upload.failed);
+        onSaved?.(updated, { failedUploads: upload.failed });
         return;
       }
 
       const saved = await createSalesOrder(payload);
+      // 수주는 이미 저장되었으므로 업로드 실패는 저장 실패로 취급하지 않는다.
+      const upload = await attachments.uploadPending(saved.salesOrderId);
       try {
         const reloaded = await getSalesOrder(saved.salesOrderId);
         applyLoadedOrder(reloaded);
-        showSuccess(`수주가 저장되었습니다. 수주번호: ${reloaded.orderNo}`);
-        onSaved?.(reloaded);
+        notifySaved(`수주가 저장되었습니다. 수주번호: ${reloaded.orderNo}`, upload.failed);
+        onSaved?.(reloaded, { failedUploads: upload.failed });
       } catch {
         setIsLocked(true);
         setError(
@@ -549,7 +645,7 @@ export function SalesOrderCreatePage({
       savingRef.current = false;
       setIsSaving(false);
     }
-  }, [showSuccess, 
+  }, [attachments, hasOrderChanges, notifySaved,
     applyLoadedOrder,
     customer,
     destination,
@@ -557,6 +653,10 @@ export function SalesOrderCreatePage({
     deliveryDate,
     deliveryMethod,
     deliveryPlace,
+    orderType,
+    receiptMethod,
+    taxType,
+    vatIncludedAt,
     hasUnsavedChanges,
     isEditable,
     loadedOrder,
@@ -709,6 +809,7 @@ export function SalesOrderCreatePage({
 
   const validationMessages = validationErrors
     ? [
+        validationErrors.vatIncludedAt,
         validationErrors.details,
         ...validationErrors.detailMessages,
       ].filter((message): message is string => Boolean(message))
@@ -740,7 +841,7 @@ export function SalesOrderCreatePage({
       <Box
         role="region"
         aria-label="수주 입력 내용"
-        aria-busy={isSaving || isLoadingOrder}
+        aria-busy={isSaving || isLoadingOrder || priceBusy}
         sx={{
           display: 'flex',
           flex: 1,
@@ -885,13 +986,15 @@ export function SalesOrderCreatePage({
                 search={searchOrderCustomers}
                 triggerMode="icon"
                 onChange={(value) => {
-                  if (value.id !== customer?.id) setDestination(null);
+                  const customerChanged = value.id !== customer?.id;
+                  if (customerChanged) setDestination(null);
                   setCustomer(value);
                   if (selectedQuotationCustomerId !== null && value.id !== selectedQuotationCustomerId) {
                     setQuotationNumber('');
                     setSelectedQuotationCustomerId(null);
                   }
                   clearValidationErrors();
+                  if (customerChanged) refreshUnitPricesForCustomer(value);
                 }}
                 disabled={!isEditable}
                 required
@@ -962,6 +1065,78 @@ export function SalesOrderCreatePage({
                   {option.label}
                 </MenuItem>
               ))}
+            </TextField>
+            <TextField
+              label="접수방법"
+              size="small"
+              select
+              required
+              value={receiptMethod}
+              onChange={(event) => {
+                setReceiptMethod(event.target.value);
+                clearValidationErrors();
+              }}
+              disabled={!isEditable || commonCodesLoading || Boolean(commonCodesError) || !commonCodes.receiptMethodOptions?.length}
+              error={Boolean(validationErrors?.receiptMethod)}
+              helperText={validationErrors?.receiptMethod}
+            >
+              {receiptMethod &&
+              !commonCodes.receiptMethodOptions?.some(({ value }) => value === receiptMethod) ? (
+                <MenuItem value={receiptMethod}>{receiptMethod}</MenuItem>
+              ) : null}
+              {commonCodes.receiptMethodOptions?.map((option) => (
+                <MenuItem key={option.value} value={option.value}>
+                  {option.label}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              label="수주구분"
+              size="small"
+              select
+              required
+              value={orderType}
+              onChange={(event) => {
+                setOrderType(event.target.value);
+                clearValidationErrors();
+              }}
+              disabled={!isEditable || commonCodesLoading || Boolean(commonCodesError) || !commonCodes.orderTypeOptions?.length}
+              error={Boolean(validationErrors?.orderType)}
+              helperText={validationErrors?.orderType}
+            >
+              {orderType &&
+              !commonCodes.orderTypeOptions?.some(({ value }) => value === orderType) ? (
+                <MenuItem value={orderType}>{orderType}</MenuItem>
+              ) : null}
+              {commonCodes.orderTypeOptions?.map((option) => (
+                <MenuItem key={option.value} value={option.value}>
+                  {option.label}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              label="부가세구분"
+              size="small"
+              select
+              value={taxType}
+              onChange={(event) => handleTaxTypeChange(event.target.value as SalesTaxType)}
+              disabled={!isEditable}
+            >
+              {(commonCodes.taxTypeOptions?.length ? commonCodes.taxTypeOptions : DEFAULT_SALES_TAX_TYPE_OPTIONS)
+                .map((option) => (
+                  <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
+                ))}
+            </TextField>
+            <TextField
+              label="부가세포함"
+              size="small"
+              select
+              value={isSalesTaxable(taxType) ? vatIncludedAt : 'N'}
+              onChange={(event) => handleVatIncludedChange(event.target.value as 'Y' | 'N')}
+              disabled={!isEditable || !isSalesTaxable(taxType)}
+            >
+              <MenuItem value="N">미포함</MenuItem>
+              <MenuItem value="Y">포함</MenuItem>
             </TextField>
             <TextField
               label="비고"
@@ -1051,6 +1226,8 @@ export function SalesOrderCreatePage({
               progressStatusOptions={commonCodes.progressStatusOptions}
               onCalculationError={handleCalculationError}
               disabled={!isEditable}
+              taxType={taxType}
+              vatIncluded={isSalesTaxable(taxType) && vatIncludedAt === 'Y'}
             />
           </Box>
           <Box
@@ -1070,6 +1247,12 @@ export function SalesOrderCreatePage({
             <AmountSummary label="총 합계" amount={amounts.totalAmount} rule={summaryRules?.totalAmount ?? amountRule} />
           </Box>
         </Paper>
+        <SalesOrderAttachments
+          attachments={attachments}
+          orderId={loadedOrder?.salesOrderId ?? null}
+          mode={!isReadOnly && !isLocked && isOrderEditableState && hasPermissionForMode ? 'edit' : 'view'}
+          busy={isSaving}
+        />
       </Box>
       <MaterialPickerDialog
         open={pickerOpen && isEditable}

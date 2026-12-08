@@ -14,7 +14,7 @@ import type {
   SalesOrderResponse,
   SalesOrderValidationErrors,
 } from '../types/salesOrder.types';
-import { addExactSalesDecimals, isExactSalesPolicyNumber, multiplyExactSalesDecimals } from '../data/salesOrderAmounts';
+import { calculateExactSalesAmounts, isExactSalesPolicyNumber, isSalesTaxable, SALES_TAX_TYPES, type SalesTaxType } from '../data/salesOrderAmounts';
 import { compareGridExactDecimals } from '../../../../../shared/components/f1-grid/utils/gridExactDecimal';
 import type { SalesOrderDecimalValue } from '../data/salesOrderDetail';
 import type { GridDecimalModuleRule } from '../../../../../shared/services/gridDecimalPolicy.service';
@@ -23,13 +23,29 @@ import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../s
 const SALES_ORDER_PATH = '/api/v1/sales/orders';
 const ORDER_DECIMAL_FIELDS = ['orderQty', 'unitPrice', 'supplyAmt', 'vatAmt', 'totalAmt', 'shippedQty'] as const;
 
+export type SalesUnitPrice = {
+  unitPrice: number | string;
+  currency?: string | null;
+  foreignUnitPrice?: number | string | null;
+  taxType?: string | null;
+  vatIncludedAt?: string | null;
+};
+
 const MAX_NUMERIC_15_2 = 9_999_999_999_999.99;
 
 export function validateSalesOrderInput(
-  input: Pick<SalesOrderCreateInput, 'orderDt' | 'deliveryDt' | 'customerId' | 'salesDestinationId' | 'billingCustomerId' | 'details'>,
+  input: Pick<SalesOrderCreateInput, 'orderDt' | 'deliveryDt' | 'customerId' | 'salesDestinationId' | 'billingCustomerId' | 'details'>
+    & Partial<Pick<SalesOrderCreateInput, 'taxType' | 'vatIncludedAt' | 'receiptMethod' | 'orderType'>>,
   policy?: GridDecimalModuleRule,
 ): SalesOrderValidationErrors {
   const errors: SalesOrderValidationErrors = { detailRows: {}, detailMessages: [] };
+  const taxType: SalesTaxType = input.taxType ?? 'TAXABLE';
+  const vatIncluded = (input.vatIncludedAt ?? 'N') === 'Y';
+  if (!SALES_TAX_TYPES.includes(taxType)) {
+    errors.vatIncludedAt = '부가세구분이 올바르지 않습니다.';
+  } else if (vatIncluded && !isSalesTaxable(taxType)) {
+    errors.vatIncludedAt = '영세·면세는 부가세 포함을 선택할 수 없습니다.';
+  }
   const contract = getDecimalColumnContract('sales.order');
   const quantityRule = policy && resolveDecimalColumn(contract.orderQty, policy);
   const priceRule = policy && resolveDecimalColumn(contract.unitPrice, policy);
@@ -43,6 +59,12 @@ export function validateSalesOrderInput(
   const priceValid = (value: SalesOrderDecimalValue) => priceRule
     ? isExactSalesPolicyNumber(String(value), priceRule.places) : isNumeric15_2(Number(value));
 
+  if (!input.receiptMethod?.trim()) {
+    errors.receiptMethod = '접수방법을 선택해 주세요.';
+  }
+  if (!input.orderType?.trim()) {
+    errors.orderType = '수주구분을 선택해 주세요.';
+  }
   if (!input.orderDt.trim()) {
     errors.orderDt = '수주일자를 입력해 주세요.';
   }
@@ -90,12 +112,16 @@ export function validateSalesOrderInput(
     ) {
       messages.push('계산된 금액이 허용 범위를 초과했습니다.');
     }
-    if (supplyRule && totalRule && quantityValid(row.orderQty) && priceValid(row.unitPrice) && amountValid(row.vatAmount, vatRule?.places)) {
+    if (!errors.vatIncludedAt && supplyRule && totalRule && vatRule && quantityValid(row.orderQty) && priceValid(row.unitPrice) && amountValid(row.vatAmount, vatRule?.places)) {
       try {
-        const supply = multiplyExactSalesDecimals(String(row.orderQty), String(row.unitPrice), supplyRule);
-        const total = addExactSalesDecimals(supply, String(row.vatAmount), totalRule);
-        if (compareGridExactDecimals(row.supplyAmount, supply) !== 0 ||
-          compareGridExactDecimals(row.totalAmount, total) !== 0) {
+        const expected = calculateExactSalesAmounts(String(row.orderQty), String(row.unitPrice), supplyRule,
+          { supplyAmount: supplyRule, vatAmount: vatRule, totalAmount: totalRule }, taxType, vatIncluded,
+          String(row.vatAmount));
+        if (!isSalesTaxable(taxType) && Number(row.vatAmount) !== 0) {
+          messages.push('영세·면세는 부가세를 입력할 수 없습니다.');
+        }
+        if (compareGridExactDecimals(row.supplyAmount, expected.supplyAmount) !== 0 ||
+          compareGridExactDecimals(row.totalAmount, expected.totalAmount) !== 0) {
           messages.push('현재 정책에 맞게 금액을 재계산해 주세요.');
         }
       } catch {
@@ -147,6 +173,10 @@ export function buildSalesOrderCreatePayload(
     deliveryDt: input.deliveryDt || null,
     deliveryPlace: toNullableText(input.deliveryPlace),
     deliveryMethod: toNullableText(input.deliveryMethod),
+    receiptMethod: toNullableText(input.receiptMethod),
+    orderType: toNullableText(input.orderType),
+    taxType: input.taxType ?? 'TAXABLE',
+    vatIncludedAt: input.vatIncludedAt ?? 'N',
     remark: toNullableText(input.remark),
     details,
   };
@@ -192,6 +222,24 @@ export async function updateSalesOrder(
   return response.item;
 }
 
+/** 단가관리의 거래구분 매출 유효 단가. 없으면 null. 발주 fetchDefaultUnitPrice와 같은 방식. */
+export async function fetchSalesUnitPrice(
+  materialId: number,
+  customerId: number,
+  baseDt: string,
+): Promise<SalesUnitPrice | null> {
+  const query = new URLSearchParams({
+    materialId: String(materialId),
+    customerId: String(customerId),
+    baseDt,
+  });
+  const result = await apiGetWithExactDecimals<{ item?: SalesUnitPrice | null }>(
+    `${SALES_ORDER_PATH}/unit-price?${query}`,
+    ['unitPrice', 'foreignUnitPrice'],
+  );
+  return result.item ?? null;
+}
+
 export async function deleteSalesOrder(salesOrderId: number): Promise<void> {
   await apiDelete<unknown>(`${SALES_ORDER_PATH}/${salesOrderId}`);
 }
@@ -219,6 +267,10 @@ export function toSalesOrderForm(order: SalesOrderItem): SalesOrderForm {
       deliveryDt: order.deliveryDt ?? '',
       deliveryPlace: order.deliveryPlace ?? '',
       deliveryMethod: order.deliveryMethod ?? '',
+      receiptMethod: order.receiptMethod ?? '',
+      orderType: order.orderType ?? '',
+      taxType: order.taxType ?? 'TAXABLE',
+      vatIncludedAt: order.vatIncludedAt === 'Y' ? 'Y' : 'N',
       remark: order.remark ?? '',
     },
     rows: order.details.map((detail) => ({

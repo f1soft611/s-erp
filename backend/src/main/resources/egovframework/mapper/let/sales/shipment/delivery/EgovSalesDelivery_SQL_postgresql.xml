@@ -29,7 +29,9 @@
                h.customer_id AS customerId,
                h.status AS status,
                h.delivery_place AS deliveryPlace,
-               h.delivery_method AS deliveryMethod
+               h.delivery_method AS deliveryMethod,
+               h.tax_type AS taxType,
+               h.vat_included_at AS vatIncludedAt
         FROM tb_sales_order_hd h
         WHERE h.sales_order_id = #{salesOrderId, jdbcType=BIGINT}
           AND h.tenant_id = #{tenantId, jdbcType=BIGINT}
@@ -113,7 +115,9 @@
                pd.planned_qty AS plannedQty,
                pd.delivered_qty AS deliveredQty,
                pd.planned_qty - pd.delivered_qty AS remainingQty,
-               d.unit_price AS unitPrice
+               d.unit_price AS unitPrice,
+               COALESCE(h.tax_type, 'TAXABLE') AS taxType,
+               COALESCE(h.vat_included_at, 'N') AS vatIncludedAt
         FROM tb_sales_delivery_plan_dt pd
         JOIN tb_sales_delivery_plan_hd ph
           ON ph.sales_delivery_plan_id = pd.sales_delivery_plan_id
@@ -296,6 +300,8 @@
                d.supply_amt AS supplyAmt,
                d.vat_amt AS vatAmt,
                d.total_amt AS totalAmt,
+               COALESCE(o.tax_type, 'TAXABLE') AS taxType,
+               COALESCE(o.vat_included_at, 'N') AS vatIncludedAt,
                CASE WHEN d.revenue_closed_at IS NOT NULL THEN '매출마감'
                     WHEN EXISTS (
                         SELECT 1 FROM tb_sales_statement_dt sdx

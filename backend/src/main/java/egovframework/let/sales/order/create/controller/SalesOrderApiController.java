@@ -3,7 +3,10 @@ package egovframework.let.sales.order.create.controller;
 import java.util.HashMap;
 import java.util.Map;
 
+import java.time.LocalDate;
+
 import org.springframework.http.HttpStatus;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -13,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -78,6 +82,37 @@ public class SalesOrderApiController {
         Map<String, Object> values = new HashMap<>();
         values.put("item", saved);
         values.put("message", "수주가 성공적으로 등록되었습니다.");
+        return resultVoHelper.buildFromMap(values, ResponseCode.SUCCESS);
+    }
+
+    /**
+     * 단가관리에서 품목·거래처·기준일에 유효한 매출 단가 1건을 조회한다.
+     *
+     * @param materialId 품목 ID
+     * @param customerId 거래처 ID
+     * @param baseDt 기준일(없으면 오늘)
+     * @param user 인증된 로그인 사용자
+     * @return 단가를 포함하는 공통 응답(유효 단가가 없으면 item은 null)
+     * @throws Exception 조회 중 발생한 예외
+     */
+    @Operation(summary = "기본 매출 단가 조회",
+            description = "단가관리에서 품목·거래처·기준일에 유효한 매출 단가 1건을 조회한다",
+            security = { @SecurityRequirement(name = "Authorization") },
+            tags = { "SalesOrderApiController" })
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "조회 성공(유효 단가가 없으면 item은 null)"),
+            @ApiResponse(responseCode = "400", description = "품목 또는 거래처가 없음"),
+            @ApiResponse(responseCode = "401", description = "인증된 사용자가 아님")
+    })
+    @GetMapping("/unit-price")
+    public ResultVO findDefaultUnitPrice(
+            @RequestParam Long materialId,
+            @RequestParam Long customerId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate baseDt,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        requireAuthenticated(user);
+        Map<String, Object> values = new HashMap<>();
+        values.put("item", salesOrderService.findDefaultUnitPrice(user.getTenantId(), materialId, customerId, baseDt));
         return resultVoHelper.buildFromMap(values, ResponseCode.SUCCESS);
     }
 

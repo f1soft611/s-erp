@@ -2,7 +2,7 @@ import { useMemo, type RefObject } from 'react';
 import { F1Grid, type F1GridChanges, type F1GridColumn, type F1GridRef } from '../../../../../../shared/components/f1-grid';
 import type { DeliveryRow } from '../types/salesDelivery.types';
 import type { MasterPickerOption } from '../../../../../../shared/components/master-picker/masterPicker.types';
-import { deliveryAmounts, newDeliveryRow } from '../services/salesDelivery.service';
+import { deliveryTaxLabel, deliveryTaxOf, newDeliveryRow, recalculateDeliveryRow } from '../services/salesDelivery.service';
 import { usePolicyDecimalRule } from '../../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
 import { getDecimalColumnContract } from '../../../../../../shared/services/decimalColumnContract';
 type Props = {
@@ -24,8 +24,8 @@ export function DeliveryDetailGrid({ rows, gridRef, disabled, source, onChanges,
       const { type, ...decimal } = contract[field];
       return { type, decimal };
     };
-    const calculate = (qty: number | string, price: number | string, vat?: number | string) => {
-      try { return deliveryAmounts(qty, price, vat, rule, policy); }
+    const calculate = (row: DeliveryRow, change: { deliveryQty?: number | string; unitPrice?: number | string; vatAmt?: number | string }) => {
+      try { return recalculateDeliveryRow(row, change, rule, policy); }
       catch (error) {
         if (!(error instanceof Error)) throw error;
         onCalculationError?.(error);
@@ -48,20 +48,22 @@ export function DeliveryDetailGrid({ rows, gridRef, disabled, source, onChanges,
       editable: !disabled, required: true, min: 0, validate: (value) => Number(value) > 0 || '수량은 0보다 커야 합니다.',
       onValueChange: (row, value) => {
         const quantity = rule && (typeof value === 'string' || value == null) ? String(value ?? '') : Number(value);
-        const amounts = calculate(quantity, row.unitPrice);
-        return amounts ? { deliveryQty: quantity, ...amounts } : typeof quantity === 'string' ? { deliveryQty: quantity } : {};
+        const amounts = calculate(row, { deliveryQty: quantity });
+        return amounts ? amounts : typeof quantity === 'string' ? { deliveryQty: quantity } : {};
       } },
     { field: 'unitPrice', headerName: '단가', ...columnOptions('unitPrice'), exactDecimal: Boolean(rule), width: 120, align: 'right', min: 0,
       editable: !disabled, required: true, onValueChange: (row, value) => {
         const price = rule && (typeof value === 'string' || value == null) ? String(value ?? '') : Number(value);
-        const amounts = calculate(row.deliveryQty, price);
-        return amounts ? { unitPrice: price, ...amounts } : typeof price === 'string' ? { unitPrice: price } : {};
+        const amounts = calculate(row, { unitPrice: price });
+        return amounts ? amounts : typeof price === 'string' ? { unitPrice: price } : {};
       } },
+    { field: 'taxType', headerName: '부가세', width: 110, align: 'center', editable: false,
+      renderCell: ({ row }) => deliveryTaxLabel(row.taxType, row.vatIncludedAt) },
     { field: 'supplyAmt', headerName: '공급가', summaryType: 'sum', ...columnOptions('supplyAmt'), exactDecimal: Boolean(rule), width: 130, align: 'right', editable: false },
-    { field: 'vatAmt', headerName: 'VAT', summaryType: 'sum', ...columnOptions('vatAmt'), exactDecimal: Boolean(rule), width: 120, align: 'right', editable: !disabled, min: 0,
+    { field: 'vatAmt', headerName: 'VAT', summaryType: 'sum', ...columnOptions('vatAmt'), exactDecimal: Boolean(rule), width: 120, align: 'right', editable: (row) => !disabled && deliveryTaxOf(row).taxType === 'TAXABLE', min: 0,
       onValueChange: (row, value) => {
         const vat = rule && (typeof value === 'string' || value == null) ? String(value ?? '') : Number(value);
-        return calculate(row.deliveryQty, row.unitPrice, vat) ?? (typeof vat === 'string' ? { vatAmt: vat } : {});
+        return calculate(row, { vatAmt: vat }) ?? (typeof vat === 'string' ? { vatAmt: vat } : {});
       } },
     { field: 'totalAmt', headerName: '합계', summaryType: 'sum', ...columnOptions('totalAmt'), exactDecimal: Boolean(rule), width: 140, align: 'right', editable: false },
     ];

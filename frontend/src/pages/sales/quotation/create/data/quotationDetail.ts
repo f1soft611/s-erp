@@ -17,7 +17,7 @@ export type QuotationDetailRow = {
   materialSpec: string;
   unit: string;
   quotationQty: SalesOrderDecimalValue;
-  unitPrice: SalesOrderDecimalValue;
+  unitPrice: SalesOrderDecimalValue | null;
   lineAmt: SalesOrderDecimalValue;
   remark: string;
 };
@@ -61,7 +61,7 @@ export function createQuotationDetailRow(): QuotationDetailRow {
     materialSpec: '',
     unit: '',
     quotationQty: 0,
-    unitPrice: 0,
+    unitPrice: null,
     lineAmt: 0,
     remark: '',
   };
@@ -120,7 +120,9 @@ export function createQuotationDetailColumns(
     const { type, ...decimal } = contract[field];
     return { type, decimal };
   };
-  const calculate = (quantity: SalesOrderDecimalValue, unitPrice: SalesOrderDecimalValue) => {
+  const calculate = (quantity: SalesOrderDecimalValue, unitPrice: SalesOrderDecimalValue | null) => {
+    // 단가가 없으면 견적금액은 0이다.
+    if (unitPrice == null || (typeof unitPrice === 'string' && unitPrice.trim() === '')) return { lineAmt: 0 };
     try {
       return { lineAmt: amountRule && (typeof quantity === 'string' || typeof unitPrice === 'string')
         ? multiplyExactSalesDecimals(String(quantity), String(unitPrice), lineRule ?? amountRule)
@@ -219,11 +221,12 @@ export function createQuotationDetailColumns(
       width: 130,
       align: 'right',
       editable: !disabled,
-      required: true,
+      required: false,
       min: 0,
-      validate: (value) => Number(value) >= 0 ? true : '견적단가는 0 이상이어야 합니다.',
+      validate: (value) => value == null || value === '' || Number(value) >= 0 ? true : '견적단가는 0 이상이어야 합니다.',
       onValueChange: (row, value) => {
-        const unitPrice = amountRule && (typeof value === 'string' || value == null) ? String(value ?? '') : numericValue(value);
+        if (value == null || (typeof value === 'string' && value.trim() === '')) return { unitPrice: null, lineAmt: 0 };
+        const unitPrice = amountRule && typeof value === 'string' ? value : numericValue(value);
         const amounts = calculate(row.quotationQty, unitPrice);
         return amounts ? { unitPrice, ...amounts } : typeof unitPrice === 'string' ? { unitPrice } : {};
       },
