@@ -63,8 +63,8 @@
 | JAVA8-001 | Java 9+ API·문법 금지(백엔드, 대표 패턴만) | ci-rules |
 | ARCH-002 | 백엔드 계층 의존 방향(Controller가 Mapper 직접 사용 금지, Service가 Controller import 금지) | ci-rules |
 | SEC-005 | Mapper XML `${}` 문자열 치환 금지(`#{}` 사용) | ci-rules |
-| STOCK-001 | 재고 테이블(`tb_stock_onhand/ledger/monthly`) 쓰기는 재고 엔진(`mapper/let/stock/ledger`)에서만(SQL 본문 동사 기준) | ci-rules(Mapper XML) |
-| STOCK-002 | 창고+LOT 컬럼을 쓰는 INSERT/UPDATE/DELETE 가 있는 업무 폴더는 같은 폴더 `service/**`가 `StockLedgerService`를 참조해야 함. 재고를 움직이지 않는 단계는 `exceptions.json`에 사유 등록(가입고 1건) | ci-rules(Mapper XML·Java 교차) |
+| STOCK-001 | 재고 테이블(`tb_stock_onhand/ledger/monthly`) 쓰기는 재고 엔진(`mapper/let/stock/ledger`)에서만 허용. 분석 실패도 차단 | ci-rules(Mapper XML) |
+| STOCK-002 | 창고+LOT 쓰기가 있는 업무 폴더는 같은 폴더 `service/**`에 `StockLedgerService.post/reverse` 호출이 있어야 함. 재고를 움직이지 않는 단계는 `exceptions.json`에 사유 등록(가입고 1건) | ci-rules(Mapper XML·Java 교차) |
 | REPO-001 | 빌드 산출물·비밀 파일 커밋 금지(`node_modules`, `target`, `dist`, `.env` 등). 기존 1건은 2026-11-30 추적 해제로 정리 완료(기준선 없음) | ci-rules(git ls-files) |
 | DOC-001 | `docs/result` 하위 폴더·스크린샷 파일 이름에 한글 금지. 기존 13건은 기준선에 동결 | ci-rules(git ls-files) |
 | TS-001 | `any` 금지(`src`) | oxlint |
@@ -188,7 +188,8 @@ AI 코드 리뷰는 코드를 외부 서비스로 보내는 결정이므로 팀 
 
 ## 재고 연계 규칙(STOCK-001·002)의 한계
 
-- 판별은 XML 태그가 아니라 **SQL 본문의 동사**로 합니다(`INSERT ... RETURNING`이 `<select>` 안에 있는 코드가 있음). XML 주석 안의 SQL은 무시합니다.
-- STOCK-002는 `warehouse_id`+(`lot_id`|`lot_no`) 컬럼명을 쓰는 문장만 후보로 잡습니다. 컬럼명을 달리하면 우회되므로 STOCK-001(재고 테이블 직접 쓰기 금지)이 마지막 방어선입니다.
-- `StockLedgerService`를 참조하는지만 확인합니다. 값이 틀린 호출(잘못된 구분·부호)은 코드 리뷰와 테스트가 확인합니다.
+- XML 구조를 해석해 CDATA, `choose` 분기와 같은·다른 Mapper의 `include`를 확인합니다. SQL 주석·문자열은 실행 구문에서 제외하고 스키마 접두어, CTE, `INSERT`·`UPDATE`·`DELETE`·`MERGE`를 검사합니다. 엔진 경로는 `stock/ledger`와 그 하위만 인정합니다.
+- XML 오류, 지원하지 않는 동적 태그, 미해결·순환 include, 분기 조합 128개 초과, 미지원 명령 등 **인지한** 분석 실패는 Blocking입니다. 꼭 필요한 예외만 `exceptions.json`에 파일·사유와 함께 등록합니다. SQL 전체 문법 검증기가 아니므로 모든 미지원 SQL을 탐지한다고 보장하지 않습니다.
+- STOCK-002는 `warehouse_id`+(`lot_id`|`lot_no`)가 있는 쓰기만 후보로 잡습니다. 컬럼명을 달리하거나 저장 프로시저·함수·트리거가 재고를 바꾸는 경우, 동적 SQL의 모든 실행 결과는 정적 검사만으로 보장할 수 없습니다. 호출 경로와 DB 권한·업무 테스트도 확인합니다.
+- 같은 업무 `service/**` 파일에 `StockLedgerService` 변수의 `post` 또는 `reverse` 호출이 있는지 확인합니다. 실제 해당 Mapper 쓰기에서 그 호출이 실행되는지, 같은 트랜잭션인지, 인수·부호가 올바른지는 확인하지 않습니다.
 - 업무 폴더 짝짓기: Mapper `mapper/let/<biz>/` ↔ Java `let/<biz>/service/**`.

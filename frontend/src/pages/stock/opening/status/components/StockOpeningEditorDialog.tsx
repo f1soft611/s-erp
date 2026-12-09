@@ -4,7 +4,7 @@ import UndoRoundedIcon from '@mui/icons-material/UndoRounded';
 import { AppSaveButton } from '../../../../../shared/components/AppSaveButton';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { useCommonConfirmDialog } from '../../../../../shared/hooks/useCommonConfirmDialog';
-import type { MenuPermission, ModuleItem, PageContent } from '../../../../dashboard/types/dashboard';
+import type { MenuPermission, ModuleItem, PageContent } from '../../../../../shared/types/dashboard';
 import {
   StockOpeningCreatePage,
   type StockOpeningEmbeddedActionState,

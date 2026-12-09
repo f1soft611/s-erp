@@ -1,7 +1,7 @@
 import { formatLocationLabel } from '../../../../shared/components/location-picker';
 import type { PageSearchFieldValue } from '../../../../shared/components/page-search/searchFields';
 import { apiGet } from '../../../../shared/services/apiClient';
-import { fetchWarehouses } from '../../../co/master/warehouse/services/warehouseManagement.service';
+import { fetchWarehouseOptions } from '../../../../shared/services/warehouseOptions.service';
 import type {
   StockExpireStatus,
   StockLedgerResult,
@@ -218,8 +218,7 @@ export async function fetchStockLedger(query: StockLedgerQuery): Promise<StockLe
 }
 
 export async function fetchStockWarehouseOptions(): Promise<{ value: string; label: string }[]> {
-  const warehouses = await fetchWarehouses({ disuseAt: 'N', useAt: 'Y' });
-  return warehouses.map((warehouse) => ({ value: String(warehouse.warehouseId), label: warehouse.warehouseName }));
+  return fetchWarehouseOptions();
 }
 
 const LINK_TARGETS = {

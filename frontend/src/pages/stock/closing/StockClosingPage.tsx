@@ -11,7 +11,7 @@ import { useNotification } from '../../../shared/context/notification';
 import { useCommonConfirmDialog } from '../../../shared/hooks/useCommonConfirmDialog';
 import { usePageMessages } from '../../../shared/hooks/usePageMessages';
 import { getSystemDate } from '../../../shared/services/systemDateService';
-import type { MenuPermission, ModuleItem, PageContent } from '../../dashboard/types/dashboard';
+import type { MenuPermission, ModuleItem, PageContent } from '../../../shared/types/dashboard';
 import { StockClosingHistoryTable } from './components/StockClosingHistoryTable';
 import { useStockClosing } from './hooks/useStockClosing';
 import {

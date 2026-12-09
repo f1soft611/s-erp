@@ -34,8 +34,8 @@ import {
   type LocationDefault,
   type LocationDefaultsResult,
 } from '../../../../shared/components/location-picker';
-import type { MenuPermission, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
-import type { PurchaseOrderSelectOption } from '../../../materials/order/create/types/purchaseOrder.types';
+import type { MenuPermission, ModuleItem, PageContent } from '../../../../shared/types/dashboard';
+import type { SelectOption as PurchaseOrderSelectOption } from '../../../../shared/types/selectOption';
 import { StockOpeningImportDialog } from './components/StockOpeningImportDialog';
 import {
   createStockOpeningColumns,

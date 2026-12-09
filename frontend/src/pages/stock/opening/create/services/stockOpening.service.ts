@@ -9,8 +9,7 @@ import type {
   StockOpeningPayload,
 } from '../types/stockOpening.types';
 
-// 창고 옵션은 구매요청 확정 화면의 조회 함수를 그대로 쓴다(입고·출고 등록과 같음).
-export { fetchWarehouseOptions } from '../../../../materials/request/confirm/services/purchaseRequestConfirm.service';
+export { fetchWarehouseOptions } from '../../../../../shared/services/warehouseOptions.service';
 
 const OPENING_PATH = '/api/v1/stock/openings';
 export const STOCK_OPENING_MAX_ROWS = 1000;
