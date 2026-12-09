@@ -68,6 +68,10 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
     private static final Set<String> GRID_ROUNDING_MODES =
             Collections.unmodifiableSet(new HashSet<String>(Arrays.asList("HALF_UP", "UP", "DOWN")));
     private static final List<String> GRID_NUMERIC_TYPES = Arrays.asList("number", "decimal", "currency");
+    /** 재고관리 소수점 정책 모듈 코드(GRID_DECIMAL_STOCK). */
+    private static final String STOCK_DECIMAL_MODULE = "STOCK";
+    /** 재고를 움직이는 업무 모듈과 안내 메시지용 이름. 재고 수량 자릿수는 이 모듈들의 수량 자릿수 이상이어야 한다. */
+    private static final Map<String, String> STOCK_LINKED_MODULES = stockLinkedModules();
 
     private static final Set<String> BUILT_IN_CODES =
             Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(DELIVERY_PLAN_MODE, OVER_DELIVERY_POLICY)));
@@ -294,6 +298,72 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
         return result;
     }
 
+    private static Map<String, String> stockLinkedModules() {
+        Map<String, String> modules = new LinkedHashMap<String, String>();
+        modules.put("MATERIALS", "구매자재");
+        modules.put("SALES", "영업관리");
+        modules.put("PRODUCTION", "생산관리");
+        return Collections.unmodifiableMap(modules);
+    }
+
+    /**
+     * 재고관리 수량(number) 자릿수는 재고를 움직이는 업무 모듈(구매자재·영업관리·생산관리)의 수량 자릿수 이상이어야 한다.
+     * 재고는 업무에서 계산된 값을 그대로 받으므로, 어느 쪽을 바꾸든 재고 쪽이 더 작아지면 거부한다(양방향).
+     * 재고 정책이 아직 없으면 검사하지 않는다. 단가·금액(decimal, currency)은 재고가 쓰지 않아 비교하지 않는다.
+     */
+    private void requireStockDecimalCompatible(Long tenantId, String code, JsonNode newValue) throws Exception {
+        if (code == null || !code.startsWith(GRID_DECIMAL_PREFIX)) {
+            return;
+        }
+        String module = code.substring(GRID_DECIMAL_PREFIX.length());
+        boolean editingStock = STOCK_DECIMAL_MODULE.equals(module);
+        if (!editingStock && !STOCK_LINKED_MODULES.containsKey(module)) {
+            return;
+        }
+        Integer edited = quantityPlaces(newValue);
+        if (edited == null) {
+            return;
+        }
+        Map<String, Map<String, Object>> all = getGridDecimals(tenantId);
+        if (editingStock) {
+            for (Map.Entry<String, String> linked : STOCK_LINKED_MODULES.entrySet()) {
+                Integer places = quantityPlaces(all.get(linked.getKey()));
+                if (places != null && edited.intValue() < places.intValue()) {
+                    throw badRequest("재고관리 수량 자릿수(" + edited + ")는 " + linked.getValue() + " 수량 자릿수("
+                            + places + ")보다 작을 수 없습니다. 해당 업무 정책을 먼저 낮추세요.");
+                }
+            }
+            return;
+        }
+        Integer stock = quantityPlaces(all.get(STOCK_DECIMAL_MODULE));
+        if (stock != null && edited.intValue() > stock.intValue()) {
+            throw badRequest(STOCK_LINKED_MODULES.get(module) + " 수량 자릿수(" + edited
+                    + ")를 재고관리 수량 자릿수(" + stock + ")보다 크게 올릴 수 없습니다. 재고관리 정책을 먼저 올리세요.");
+        }
+    }
+
+    /** 정책 값(JSON)의 수량(number) 자릿수. 유형별 객체가 아니면 단일 값을 모든 유형에 적용된 것으로 본다. */
+    private static Integer quantityPlaces(JsonNode value) {
+        if (value == null || value.isNull() || value.isMissingNode()) {
+            return null;
+        }
+        JsonNode rule = value.isObject() && value.has("number") ? value.get("number") : value;
+        JsonNode places = rule.isObject() ? rule.get("places") : rule;
+        return places != null && places.isIntegralNumber() ? Integer.valueOf(places.intValue()) : null;
+    }
+
+    /** getGridDecimals 결과 항목(모듈 하나)의 수량(number) 자릿수. */
+    private static Integer quantityPlaces(Map<String, Object> module) {
+        if (module == null) {
+            return null;
+        }
+        Object rule = module.containsKey("number") ? module.get("number") : module;
+        if (rule instanceof Map) {
+            rule = ((Map<?, ?>) rule).get("places");
+        }
+        return rule instanceof Number ? Integer.valueOf(((Number) rule).intValue()) : null;
+    }
+
     private Map<String, Object> gridDecimalEntry(JsonNode node) {
         if (node == null) {
             return null;
@@ -333,6 +403,7 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
             throw badRequest("지원하지 않는 값 유형입니다.");
         }
         Definition definition = normalizeDefinition(tenantId, type, code, request);
+        requireStockDecimalCompatible(tenantId, code, definition.value);
         definition.platformOnlyAt = StringUtils.hasText(request.getPlatformOnlyAt())
                 ? requireYesNo(request.getPlatformOnlyAt()) : "N";
 
@@ -417,6 +488,7 @@ public class SystemPolicyServiceImpl extends EgovAbstractServiceImpl implements 
         }
 
         requireWmsReleasable(tenantId, current, definition.value);
+        requireStockDecimalCompatible(tenantId, current.getPolicyCode(), definition.value);
         definition.platformOnlyAt = platformOnlyAt;
         Map<String, Object> params = definition.toParams(tenantId, actorId);
         params.put("policyId", current.getPolicyId());

@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="StockStatusDAO">
+
+    <select id="existsWarehouse" parameterType="map" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM tb_warehouse
+            WHERE warehouse_id = #{id, jdbcType=BIGINT}
+              AND tenant_id = #{tenantId, jdbcType=BIGINT}
+        )
+    </select>
+
+    <select id="existsMaterial" parameterType="map" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM tb_material_info
+            WHERE material_id = #{id, jdbcType=BIGINT}
+              AND tenant_id = #{tenantId, jdbcType=BIGINT}
+        )
+    </select>
+
+    <!--
+      재고현황 목록(기간 조회). 수불 이력(tb_stock_ledger)을 (창고, Location, 품목, LOT)별로 집계한다.
+      이월 = periodFrom 이전 누계, 입고 = 기간 내 증가 유형 부호 합, 출고 = 기간 내 감소 유형 부호 합의 부호 반전, 재고 = periodTo까지 누계.
+      groupBy: LOT(재고 단위), WAREHOUSE_ITEM(창고·품목 합산), ITEM(품목 합산). 사양서 20261207_006 2절.
+    -->
+    <select id="selectStatusRows" parameterType="map"
+            resultType="egovframework.let.stock.status.domain.model.StockStatusRowVO">
+        WITH per_lot AS (
+            SELECT s.warehouse_id, s.location_code, s.material_id, s.lot_id,
+        <choose>
+            <when test="periodFrom != null">
+                   COALESCE(SUM(CASE WHEN s.posting_dt &lt; CAST(#{periodFrom} AS date) THEN s.io_sign * s.io_qty END), 0) AS carry_qty,
+                   COALESCE(SUM(CASE WHEN s.posting_dt &gt;= CAST(#{periodFrom} AS date)
+                                      AND s.io_type IN ('OPENING', 'PURCHASE_RECEIPT', 'TRANSFER_IN', 'ADJUST_IN')
+                                     THEN s.io_sign * s.io_qty END), 0) AS in_qty,
+                   COALESCE(-SUM(CASE WHEN s.posting_dt &gt;= CAST(#{periodFrom} AS date)
+                                       AND s.io_type IN ('PURCHASE_OUTBOUND', 'TRANSFER_OUT', 'ADJUST_OUT', 'RETURN_OUT')
+                                      THEN s.io_sign * s.io_qty END), 0) AS out_qty,
+            </when>
+            <otherwise>
+                   0 AS carry_qty,
+                   COALESCE(SUM(CASE WHEN s.io_type IN ('OPENING', 'PURCHASE_RECEIPT', 'TRANSFER_IN', 'ADJUST_IN')
+                                     THEN s.io_sign * s.io_qty END), 0) AS in_qty,
+                   COALESCE(-SUM(CASE WHEN s.io_type IN ('PURCHASE_OUTBOUND', 'TRANSFER_OUT', 'ADJUST_OUT', 'RETURN_OUT')
+                                      THEN s.io_sign * s.io_qty END), 0) AS out_qty,
+            </otherwise>
+        </choose>
+                   COALESCE(SUM(s.io_sign * s.io_qty), 0) AS stock_qty
+            FROM tb_stock_ledger s
+            WHERE s.tenant_id = #{tenantId, jdbcType=BIGINT}
+        <if test="periodTo != null">
+              AND s.posting_dt &lt;= CAST(#{periodTo} AS date)
+        </if>
+        <if test="warehouseId != null">
+              AND s.warehouse_id = #{warehouseId, jdbcType=BIGINT}
+        </if>
+        <if test="locationCode != null">
+              AND s.location_code = #{locationCode, jdbcType=VARCHAR}
+        </if>
+            GROUP BY s.warehouse_id, s.location_code, s.material_id, s.lot_id
+        )
+        <choose>
+            <when test="groupBy == 'LOT'">
+        SELECT p.warehouse_id AS warehouseId,
+               w.warehouse_name AS warehouseName,
+               p.location_code AS locationCode,
+               wl.location_name AS locationName,
+               m.material_id AS materialId,
+               m.material_code AS materialCode,
+               m.material_name AS materialName,
+               m.material_spec AS materialSpec,
+               m.unit AS unit,
+               p.lot_id AS lotId,
+               l.lot_no AS lotNo,
+               l.manufacture_dt AS manufactureDt,
+               l.expire_dt AS expireDt,
+               p.carry_qty AS carryQty,
+               p.in_qty AS inQty,
+               p.out_qty AS outQty,
+               p.stock_qty AS stockQty,
+               1 AS lotCount
+            </when>
+            <when test="groupBy == 'WAREHOUSE_ITEM'">
+        SELECT p.warehouse_id AS warehouseId,
+               w.warehouse_name AS warehouseName,
+               m.material_id AS materialId,
+               m.material_code AS materialCode,
+               m.material_name AS materialName,
+               m.material_spec AS materialSpec,
+               m.unit AS unit,
+               MIN(CASE WHEN p.stock_qty > 0 THEN l.expire_dt END) AS expireDt,
+               SUM(p.carry_qty) AS carryQty,
+               SUM(p.in_qty) AS inQty,
+               SUM(p.out_qty) AS outQty,
+               SUM(p.stock_qty) AS stockQty,
+               COUNT(DISTINCT p.lot_id) AS lotCount
+            </when>
+            <otherwise>
+        SELECT m.material_id AS materialId,
+               m.material_code AS materialCode,
+               m.material_name AS materialName,
+               m.material_spec AS materialSpec,
+               m.unit AS unit,
+               MIN(CASE WHEN p.stock_qty > 0 THEN l.expire_dt END) AS expireDt,
+               SUM(p.carry_qty) AS carryQty,
+               SUM(p.in_qty) AS inQty,
+               SUM(p.out_qty) AS outQty,
+               SUM(p.stock_qty) AS stockQty,
+               COUNT(DISTINCT p.lot_id) AS lotCount
+            </otherwise>
+        </choose>
+        FROM per_lot p
+        JOIN tb_material_info m
+          ON m.material_id = p.material_id
+         AND m.tenant_id = #{tenantId, jdbcType=BIGINT}
+        JOIN tb_warehouse w
+          ON w.warehouse_id = p.warehouse_id
+        JOIN tb_material_lot l
+          ON l.lot_id = p.lot_id
+         AND l.tenant_id = #{tenantId, jdbcType=BIGINT}
+        <if test="groupBy == 'LOT'">
+        LEFT JOIN tb_warehouse_location wl
+          ON wl.tenant_id = #{tenantId, jdbcType=BIGINT}
+         AND wl.warehouse_id = p.warehouse_id
+         AND wl.location_code = p.location_code
+        </if>
+        WHERE 1 = 1
+        <if test="materialKeyword != null">
+          AND (m.material_code ILIKE '%' || #{materialKeyword} || '%'
+               OR m.material_name ILIKE '%' || #{materialKeyword} || '%')
+        </if>
+        <if test="lotNo != null">
+          AND l.lot_no ILIKE '%' || #{lotNo} || '%'
+        </if>
+        <if test="expireFrom != null">
+          AND l.expire_dt &gt;= CAST(#{expireFrom} AS date)
+        </if>
+        <if test="expireTo != null">
+          AND l.expire_dt &lt;= CAST(#{expireTo} AS date)
+        </if>
+        <choose>
+            <when test="groupBy == 'LOT'">
+        <if test="!includeZero">
+            <choose>
+                <when test="periodSpecified">
+          AND NOT (p.carry_qty = 0 AND p.in_qty = 0 AND p.out_qty = 0 AND p.stock_qty = 0)
+                </when>
+                <otherwise>
+          AND p.stock_qty &lt;&gt; 0
+                </otherwise>
+            </choose>
+        </if>
+        ORDER BY w.warehouse_name, m.material_code, l.expire_dt ASC NULLS LAST, l.lot_no, p.location_code
+            </when>
+            <when test="groupBy == 'WAREHOUSE_ITEM'">
+        GROUP BY p.warehouse_id, w.warehouse_name, m.material_id, m.material_code, m.material_name, m.material_spec, m.unit
+        <if test="!includeZero">
+            <choose>
+                <when test="periodSpecified">
+        HAVING NOT (SUM(p.carry_qty) = 0 AND SUM(p.in_qty) = 0 AND SUM(p.out_qty) = 0 AND SUM(p.stock_qty) = 0)
+                </when>
+                <otherwise>
+        HAVING SUM(p.stock_qty) &lt;&gt; 0
+                </otherwise>
+            </choose>
+        </if>
+        ORDER BY w.warehouse_name, m.material_code
+            </when>
+            <otherwise>
+        GROUP BY m.material_id, m.material_code, m.material_name, m.material_spec, m.unit
+        <if test="!includeZero">
+            <choose>
+                <when test="periodSpecified">
+        HAVING NOT (SUM(p.carry_qty) = 0 AND SUM(p.in_qty) = 0 AND SUM(p.out_qty) = 0 AND SUM(p.stock_qty) = 0)
+                </when>
+                <otherwise>
+        HAVING SUM(p.stock_qty) &lt;&gt; 0
+                </otherwise>
+            </choose>
+        </if>
+        ORDER BY m.material_code
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="selectLedgerBalance" parameterType="map" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(s.io_sign * s.io_qty), 0)
+        FROM tb_stock_ledger s
+        WHERE s.tenant_id = #{tenantId, jdbcType=BIGINT}
+        <if test="warehouseId != null">
+          AND s.warehouse_id = #{warehouseId, jdbcType=BIGINT}
+        </if>
+          AND s.material_id = #{materialId, jdbcType=BIGINT}
+        <if test="lotId != null">
+          AND s.lot_id = #{lotId, jdbcType=BIGINT}
+          AND s.location_code = #{locationCode, jdbcType=VARCHAR}
+        </if>
+    </select>
+
+    <!-- 최신순으로 limitRows건. 서비스가 뒤집어 과거→최신으로 누적을 계산한다. -->
+    <select id="selectLedgerRows" parameterType="map"
+            resultType="egovframework.let.stock.status.domain.model.StockLedgerRowVO">
+        SELECT s.stock_ledger_id AS ledgerId,
+               s.posting_dt AS postingDt,
+               s.io_type AS ioType,
+               s.io_sign AS ioSign,
+               s.io_qty AS ioQty,
+               s.location_code AS locationCode,
+               l.lot_no AS lotNo,
+               s.source_type AS sourceType,
+               s.source_no AS sourceNo,
+               s.reverse_ledger_id AS reverseOf,
+               CASE s.source_type
+                    WHEN 'PURCHASE_RECEIPT' THEN 'RECEIPT'
+                    WHEN 'STOCK_OPENING' THEN 'OPENING'
+                    WHEN 'PURCHASE_OUTBOUND' THEN CASE WHEN rd.purchase_outbound_request_id IS NULL THEN NULL
+                                                       ELSE 'OUTBOUND_REQUEST' END
+               END AS linkType,
+               CASE s.source_type
+                    WHEN 'PURCHASE_OUTBOUND' THEN rd.purchase_outbound_request_id
+                    WHEN 'PURCHASE_RECEIPT' THEN s.source_id
+                    WHEN 'STOCK_OPENING' THEN s.source_id
+               END AS linkId,
+               CASE WHEN s.source_type = 'PURCHASE_OUTBOUND' THEN od.purchase_outbound_id END AS linkOutboundId,
+               s.remark AS remark,
+               to_char(s.created_at, 'YYYY-MM-DD HH24:MI') AS createdAt
+        FROM tb_stock_ledger s
+        JOIN tb_material_lot l
+          ON l.lot_id = s.lot_id
+         AND l.tenant_id = s.tenant_id
+        LEFT JOIN tb_purchase_outbound_dt od
+          ON s.source_type = 'PURCHASE_OUTBOUND'
+         AND od.purchase_outbound_detail_id = s.source_detail_id
+         AND od.tenant_id = s.tenant_id
+        LEFT JOIN tb_purchase_outbound_request_dt rd
+          ON rd.purchase_outbound_request_detail_id = od.purchase_outbound_request_detail_id
+         AND rd.tenant_id = od.tenant_id
+        WHERE s.tenant_id = #{tenantId, jdbcType=BIGINT}
+        <if test="warehouseId != null">
+          AND s.warehouse_id = #{warehouseId, jdbcType=BIGINT}
+        </if>
+          AND s.material_id = #{materialId, jdbcType=BIGINT}
+        <if test="lotId != null">
+          AND s.lot_id = #{lotId, jdbcType=BIGINT}
+          AND s.location_code = #{locationCode, jdbcType=VARCHAR}
+        </if>
+        ORDER BY s.posting_dt DESC, s.stock_ledger_id DESC
+        LIMIT #{limitRows, jdbcType=INTEGER}
+    </select>
+</mapper>

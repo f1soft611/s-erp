@@ -98,7 +98,7 @@ class DecimalColumnContractGuardTest {
 
     private static Set<String> serverUsedFields() throws IOException {
         List<Path> files = new java.util.ArrayList<Path>();
-        for (String module : new String[] { "sales", "co", "materials", "quality" }) {
+        for (String module : new String[] { "sales", "co", "materials", "quality", "stock" }) {
             Path root = Paths.get("src", "main", "java", "egovframework", "let", module);
             try (Stream<Path> walk = Files.walk(root)) {
                 files.addAll(walk.filter(path -> path.toString().endsWith(".java")).collect(Collectors.toList()));

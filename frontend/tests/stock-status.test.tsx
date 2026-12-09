@@ -1,20 +1,20 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { StockLedgerPanel } from '../src/pages/materials/stock/status/components/StockLedgerPanel';
-import { createStockStatusColumns, StockExpireCell } from '../src/pages/materials/stock/status/data/stockStatusColumns';
+import { StockLedgerPanel } from '../src/pages/stock/status/components/StockLedgerPanel';
+import { createStockStatusColumns, StockExpireCell } from '../src/pages/stock/status/data/stockStatusColumns';
 import {
   fetchStockLedger,
   normalizeStockStatusRow,
   searchStockStatus,
-  readLinkedId,
   stockLedgerLink,
   toStockStatusFilters,
-} from '../src/pages/materials/stock/status/services/stockStatus.service';
-import { StockStatusPage } from '../src/pages/materials/stock/status/StockStatusPage';
-import type { StockLedgerResult, StockLedgerRow, StockStatusRow } from '../src/pages/materials/stock/status/types/stockStatus.types';
+} from '../src/pages/stock/status/services/stockStatus.service';
+import { StockStatusPage } from '../src/pages/stock/status/StockStatusPage';
+import type { StockLedgerResult, StockLedgerRow, StockStatusRow } from '../src/pages/stock/status/types/stockStatus.types';
 import { toPageSearchFields } from '../src/shared/components/page-search/searchFields';
 import { apiGet } from '../src/shared/services/apiClient';
+import { readLinkedId } from '../src/shared/utils/linkedId';
 
 vi.mock('../src/shared/services/apiClient', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/shared/services/apiClient')>();
@@ -89,7 +89,7 @@ describe('재고현황 서비스', () => {
     apiGetMock.mockResolvedValue({ item: { rows: [rawRow()], totalQty: '120.5' } });
     const result = await searchStockStatus({ groupBy: 'LOT', warehouseId: '1', includeZero: true, nearDays: 30 });
     const url = apiGetMock.mock.calls[0][0];
-    expect(url).toContain('/api/v1/materials/stock-status?');
+    expect(url).toContain('/api/v1/stock/status?');
     expect(url).toContain('groupBy=LOT');
     expect(url).toContain('warehouseId=1');
     expect(url).toContain('includeZero=true');
@@ -101,10 +101,10 @@ describe('재고현황 서비스', () => {
     apiGetMock.mockResolvedValue({ item: { rows: [], balanceQty: '0', truncated: false } });
     await fetchStockLedger({ warehouseId: 1, materialId: 101, lotId: 7, locationCode: '' });
     expect(apiGetMock.mock.calls[0][0]).toBe(
-      '/api/v1/materials/stock-status/ledger?materialId=101&warehouseId=1&lotId=7&locationCode=',
+      '/api/v1/stock/status/ledger?materialId=101&warehouseId=1&lotId=7&locationCode=',
     );
     await fetchStockLedger({ materialId: 101 });
-    expect(apiGetMock.mock.calls[1][0]).toBe('/api/v1/materials/stock-status/ledger?materialId=101');
+    expect(apiGetMock.mock.calls[1][0]).toBe('/api/v1/stock/status/ledger?materialId=101');
   });
 
   it('근거 문서 이동 주소를 종류별로 만든다', () => {
@@ -115,7 +115,7 @@ describe('재고현황 서비스', () => {
       path: '/materials/outbound/outbound-request-status', state: { requestId: 3 },
     });
     expect(stockLedgerLink({ linkType: 'OPENING', linkId: 55 })).toEqual({
-      path: '/materials/stock/opening-status', state: { openingId: 55 },
+      path: '/stock/opening-status', state: { openingId: 55 },
     });
     expect(stockLedgerLink({ linkType: 'OUTBOUND_REQUEST', linkId: 3, linkOutboundId: 7 })).toEqual({
       path: '/materials/outbound/outbound-request-status', state: { requestId: 3, outboundId: 7 },
@@ -214,7 +214,7 @@ describe('수불 이력 창', () => {
       ledgerRow({ ledgerId: 2, sourceNo: 'MO-1', linkType: null, linkId: null }),
     ], 20));
     fireEvent.click(screen.getByRole('button', { name: 'SB-20261205-0001 문서 보기' }));
-    expect(onNavigate).toHaveBeenCalledWith({ path: '/materials/stock/opening-status', state: { openingId: 55 } });
+    expect(onNavigate).toHaveBeenCalledWith({ path: '/stock/opening-status', state: { openingId: 55 } });
     expect(screen.getByText('MO-1')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'MO-1 문서 보기' })).not.toBeInTheDocument();
   });
@@ -251,7 +251,7 @@ describe('재고현황 화면', () => {
     vi.clearAllMocks();
     window.sessionStorage.clear();
     apiGetMock.mockImplementation(async (url: string) => {
-      if (url.includes('/stock-status/ledger')) {
+      if (url.includes('/stock/status/ledger')) {
         return { item: { rows: [ledgerRow({ signedQty: 120.5, ioQty: 120.5, runningQty: 120.5 })], balanceQty: '120.5', truncated: false } };
       }
       return { item: { rows: [rawRow()], totalQty: '120.5' } };
@@ -265,7 +265,7 @@ describe('재고현황 화면', () => {
           path: '/',
           element: (
             <StockStatusPage
-              selectedModule={{ id: 'materials', name: '구매자재', icon: null, tree: [], menus: [] }}
+              selectedModule={{ id: 'stock', name: '재고관리', icon: null, tree: [], menus: [] }}
               currentMenuName="재고현황"
               breadcrumbItems={['구매자재', '재고관리', '재고현황']}
               content={{ title: '재고현황', description: '', cards: [], items: [] }}
@@ -273,7 +273,7 @@ describe('재고현황 화면', () => {
             />
           ),
         },
-        { path: '/materials/stock/opening-status', element: <LedgerLocation /> },
+        { path: '/stock/opening-status', element: <LedgerLocation /> },
       ],
       { initialEntries: ['/'] },
     );
@@ -303,7 +303,7 @@ describe('재고현황 화면', () => {
     expect(screen.queryByText(/다릅니다/)).not.toBeInTheDocument();
     fireEvent.click(within(table).getByRole('button', { name: 'SB-20261205-0001 문서 보기' }));
     await waitFor(() =>
-      expect(screen.getByTestId('moved')).toHaveTextContent('/materials/stock/opening-status {"openingId":55}'),
+      expect(screen.getByTestId('moved')).toHaveTextContent('/stock/opening-status {"openingId":55}'),
     );
   });
 

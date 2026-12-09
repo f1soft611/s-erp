@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { StockClosingPage } from '../src/pages/materials/stock/closing/StockClosingPage';
-import { computeClosingDate } from '../src/pages/materials/stock/closing/services/stockClosing.service';
+import { StockClosingPage } from '../src/pages/stock/closing/StockClosingPage';
+import { computeClosingDate } from '../src/pages/stock/closing/services/stockClosing.service';
 import { NotificationProvider } from '../src/shared/context/NotificationContext';
 import { apiDelete, apiGet, apiPost } from '../src/shared/services/apiClient';
 
@@ -28,7 +28,7 @@ function renderPage(permissions = { read: true, create: true, delete: true }) {
     <MemoryRouter>
       <NotificationProvider>
         <StockClosingPage
-          selectedModule={{ id: 'materials', name: '구매자재', icon: null, tree: [], menus: [] }}
+          selectedModule={{ id: 'stock', name: '재고관리', icon: null, tree: [], menus: [] }}
           currentMenuName="재고입출마감"
           breadcrumbItems={['구매자재', '재고관리', '재고입출마감']}
           content={{ title: '재고입출마감', description: '', cards: [], items: [] }}
@@ -92,7 +92,7 @@ describe('재고입출마감 화면', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('2026-11-30(포함) 이전');
     fireEvent.click(within(dialog).getByRole('button', { name: '마감' }));
-    await waitFor(() => expect(apiPostMock).toHaveBeenCalledWith('/api/v1/materials/stock-closings',
+    await waitFor(() => expect(apiPostMock).toHaveBeenCalledWith('/api/v1/stock/closings',
       { closingValue: '2026-11', remark: '11월 마감' }));
     await waitFor(() => expect(apiGetMock.mock.calls.length).toBeGreaterThan(callsBefore));
   });
@@ -127,7 +127,7 @@ describe('재고입출마감 화면', () => {
     fireEvent.click(screen.getByRole('button', { name: '마감 해제' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: '해제' }));
-    await waitFor(() => expect(apiDeleteMock).toHaveBeenCalledWith('/api/v1/materials/stock-closings'));
+    await waitFor(() => expect(apiDeleteMock).toHaveBeenCalledWith('/api/v1/stock/closings'));
   });
 
   it('서버 거부 메시지를 화면에 표시한다', async () => {

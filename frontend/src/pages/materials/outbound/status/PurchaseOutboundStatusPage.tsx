@@ -25,7 +25,7 @@ import {
   usePurchaseOutboundStatusSearch,
 } from './hooks/usePurchaseOutboundStatus';
 import type { PurchaseOutboundStatusRow } from './types/purchaseOutboundStatus.types';
-import { readLinkedId } from '../../stock/status/services/stockStatus.service';
+import { readLinkedId } from '../../../../shared/utils/linkedId';
 
 const REQUEST_CREATE_PAGE_KEY = 'outbound-request-create';
 const OUTBOUND_CREATE_PAGE_KEY = 'outbound-create';

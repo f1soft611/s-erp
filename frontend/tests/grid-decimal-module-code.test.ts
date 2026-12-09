@@ -8,7 +8,7 @@ describe('resolveGridDecimalModuleCode', () => {
   });
 
   it('uppercases module ids that already match the policy module code', () => {
-    ['groupware', 'sales', 'materials', 'quality', 'hr', 'settings'].forEach((id) => {
+    ['groupware', 'sales', 'materials', 'quality', 'hr', 'settings', 'stock'].forEach((id) => {
       expect(resolveGridDecimalModuleCode(id)).toBe(id.toUpperCase());
     });
   });

@@ -370,18 +370,18 @@ function DashboardContentView({
       content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
   }
 
-  if (selectedModule.id === 'materials' && (currentPageKey === 'opening-create' || currentPageKey === 'opening-status')) {
+  if (selectedModule.id === 'stock' && (currentPageKey === 'opening-create' || currentPageKey === 'opening-status')) {
     const StockOpeningPage = currentPageKey === 'opening-create' ? StockOpeningCreatePage : StockOpeningStatusPage;
     return <StockOpeningPage selectedModule={selectedModule} currentMenuName={currentMenuName}
       content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
   }
 
-  if (selectedModule.id === 'materials' && currentPageKey === 'closing') {
+  if (selectedModule.id === 'stock' && currentPageKey === 'closing') {
     return <StockClosingPage selectedModule={selectedModule} currentMenuName={currentMenuName}
       content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
   }
 
-  if (selectedModule.id === 'materials' && currentPageKey === 'onhand-status') {
+  if (selectedModule.id === 'stock' && currentPageKey === 'onhand-status') {
     return <StockStatusPage selectedModule={selectedModule} currentMenuName={currentMenuName}
       content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
   }

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { StockOpeningStatusPage } from '../src/pages/materials/stock/opening/status/StockOpeningStatusPage';
+import { StockOpeningStatusPage } from '../src/pages/stock/opening/status/StockOpeningStatusPage';
 import { apiGet } from '../src/shared/services/apiClient';
 
 vi.mock('../src/shared/services/apiClient', async (importOriginal) => {
@@ -30,7 +30,7 @@ function renderPage(state: unknown) {
       path: '/',
       element: (
         <StockOpeningStatusPage
-          selectedModule={{ id: 'materials', name: '구매자재', icon: null, tree: [], menus: [] }}
+          selectedModule={{ id: 'stock', name: '재고관리', icon: null, tree: [], menus: [] }}
           currentMenuName="기초재고현황"
           breadcrumbItems={['구매자재', '재고관리', '기초재고현황']}
           content={{ title: '기초재고현황', description: '', cards: [], items: [] }}
@@ -48,7 +48,7 @@ describe('기초재고현황 근거 문서 링크 수신', () => {
     vi.clearAllMocks();
     window.sessionStorage.clear();
     apiGetMock.mockImplementation(async (url: string) =>
-      url.includes('/stock-openings/55')
+      url.includes('/stock/openings/55')
         ? { item: { stockOpeningId: 55, openingNo: 'SB-20261205-0001', openingDt: '2026-12-05', useAt: 'Y', remark: null,
             createdByName: null, createdAt: null, details: [] } }
         : { resultList: [] });

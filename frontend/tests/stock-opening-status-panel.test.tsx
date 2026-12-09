@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { StockOpeningStatusDetailPanel } from '../src/pages/materials/stock/opening/status/components/StockOpeningStatusDetailPanel';
-import { createStockOpeningStatusColumns } from '../src/pages/materials/stock/opening/status/data/stockOpeningStatusColumns';
-import type { StockOpeningItem } from '../src/pages/materials/stock/opening/create/types/stockOpening.types';
+import { StockOpeningStatusDetailPanel } from '../src/pages/stock/opening/status/components/StockOpeningStatusDetailPanel';
+import { createStockOpeningStatusColumns } from '../src/pages/stock/opening/status/data/stockOpeningStatusColumns';
+import type { StockOpeningItem } from '../src/pages/stock/opening/create/types/stockOpening.types';
 import { getDocumentChangeHistory } from '../src/shared/services/changeHistory.service';
 
 vi.mock('../src/shared/services/changeHistory.service', () => ({

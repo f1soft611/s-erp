@@ -24,7 +24,7 @@ public enum ChangeDoc {
     PURCHASE_RECEIPT("MATERIALS", "입고", "/materials/receipt/receipt-status"),
     PURCHASE_OUTBOUND_REQUEST("MATERIALS", "출고의뢰", "/materials/outbound/outbound-request-status"),
     PURCHASE_OUTBOUND("MATERIALS", "출고", "/materials/outbound/outbound-request-status"),
-    STOCK_OPENING("MATERIALS", "기초재고", "/materials/stock/opening-status"),
+    STOCK_OPENING("STOCK", "기초재고", "/stock/opening-status"),
     QUALITY_INSPECTION("QUALITY", "수입검사", "/quality/inspect/inspect-status"),
     MATERIAL("COMMON", "품목", "/co/master/materials"),
     WORK_STANDARD("COMMON", "작업표준서", "/co/work-standard/work-standard-recipe"),

@@ -23,7 +23,7 @@ import {
   usePurchaseReceiptStatusSearch,
 } from './hooks/usePurchaseReceiptStatus';
 import type { PurchaseReceiptStatusRow } from './types/purchaseReceiptStatus.types';
-import { readLinkedId } from '../../stock/status/services/stockStatus.service';
+import { readLinkedId } from '../../../../shared/utils/linkedId';
 
 const CREATE_PAGE_KEY = 'receipt-create';
 /** 가입고현황 화면 경로. 쿼리 arrivalId로 해당 가입고 상세를 바로 연다. */
