@@ -35,7 +35,7 @@ vi.mock('../src/shared/services/apiClient', async (importOriginal) => {
   return { ...actual, apiGet: vi.fn(), apiPost: vi.fn() };
 });
 
-vi.mock('../src/pages/co/master/warehouse/services/warehouseManagement.service', () => ({
+vi.mock('../src/shared/services/warehouseQuery.service', () => ({
   fetchWarehouses: vi.fn(async () => [{ warehouseId: 1, warehouseName: '자재창고' }]),
 }));
 

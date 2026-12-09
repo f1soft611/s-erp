@@ -44,7 +44,7 @@ vi.mock('../src/shared/services/apiClient', async (importOriginal) => {
   return { ...actual, apiGet: vi.fn(), apiPost: vi.fn(), apiPut: vi.fn() };
 });
 
-vi.mock('../src/pages/co/master/warehouse/services/warehouseManagement.service', () => ({
+vi.mock('../src/shared/services/warehouseQuery.service', () => ({
   fetchWarehouses: vi.fn(async () => [{ warehouseId: 1, warehouseName: '자재창고' }]),
 }));
 
@@ -302,6 +302,7 @@ describe('purchase request confirm page (batch)', () => {
     fireEvent.click(await screen.findByRole('button', { name: '확정 불러오기' }));
     const dialog = await screen.findByRole('dialog', { name: '구매요청확정 선택' });
     fireEvent.click(await within(dialog).findByRole('button', { name: 'MC-20261112-0001 선택' }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByLabelText('확정번호')).toHaveValue('MC-20261112-0001'));
     expect(screen.getByLabelText('상태')).toHaveValue('확정');
     expect(screen.getByLabelText('요청 건수 / 품목 수')).toHaveValue('2 / 2');
@@ -325,6 +326,7 @@ describe('purchase request confirm page (batch)', () => {
     fireEvent.click(await screen.findByRole('button', { name: '확정 불러오기' }));
     const confirmDialog = await screen.findByRole('dialog', { name: '구매요청확정 선택' });
     fireEvent.click(await within(confirmDialog).findByRole('button', { name: 'MC-20261112-0001 선택' }));
+    await waitFor(() => expect(confirmDialog).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByLabelText('확정번호')).toHaveValue('MC-20261112-0001'));
 
     const pick = async (requestId: number) => {
@@ -335,8 +337,8 @@ describe('purchase request confirm page (batch)', () => {
       await within(grid).findByText(`품목 ${requestId * 10 + 1}`);
       fireEvent.click(within(grid).getByLabelText(`${requestId * 10 + 1} 행 선택`));
       fireEvent.click(within(dialog).getByRole('button', { name: /선택 불러오기/ }));
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
       await waitFor(() => expect(screen.getByLabelText('상태')).toHaveValue('신규 작성'));
-      await waitFor(() => expect(screen.queryByRole('dialog', { name: '구매요청 선택' })).not.toBeInTheDocument());
     };
 
     await pick(5);

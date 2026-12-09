@@ -11,7 +11,7 @@ import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import { SearchResultMessage } from '../../../../shared/components/SearchResultMessage';
-import type { MenuPermission, MenuTreeNode, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
+import type { MenuPermission, MenuTreeNode, ModuleItem, PageContent } from '../../../../shared/types/dashboard';
 import { StockOpeningEditorDialog } from './components/StockOpeningEditorDialog';
 import { StockOpeningStatusDetailPanel } from './components/StockOpeningStatusDetailPanel';
 import { createStockOpeningStatusColumns } from './data/stockOpeningStatusColumns';

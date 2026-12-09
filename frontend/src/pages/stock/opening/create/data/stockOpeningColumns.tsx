@@ -7,7 +7,7 @@ import {
   warehouseChangePatch,
 } from '../../../../../shared/components/location-picker/locationGridColumn';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
-import type { PurchaseOrderSelectOption } from '../../../../materials/order/create/types/purchaseOrder.types';
+import type { SelectOption as PurchaseOrderSelectOption } from '../../../../../shared/types/selectOption';
 
 const DECIMAL_COLUMNS = getDecimalColumnContract('materials.stockOpening');
 

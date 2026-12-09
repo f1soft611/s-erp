@@ -5,7 +5,7 @@ import {
   fetchCommonCodeGroups,
   fetchCommonCodeItems,
 } from '../../../../co/master/common-code/services/commonCodeManagement.service';
-import { fetchWarehouses } from '../../../../co/master/warehouse/services/warehouseManagement.service';
+export { fetchWarehouseOptions } from '../../../../../shared/services/warehouseOptions.service';
 import { calculateAmount, type PurchaseRequestConfirmRow } from '../data/purchaseRequestConfirmColumns';
 import type {
   ConfirmSelectOption,
@@ -108,14 +108,6 @@ export async function fetchDefaultUnitPrice(
   });
   const result = await apiGet<{ item?: PurchaseUnitPrice | null }>(`${CONFIRM_PATH}/unit-price?${query}`);
   return result.item ?? null;
-}
-
-export async function fetchWarehouseOptions(): Promise<ConfirmSelectOption[]> {
-  const warehouses = await fetchWarehouses({ disuseAt: 'N', useAt: 'Y' });
-  return warehouses.map((warehouse) => ({
-    value: String(warehouse.warehouseId),
-    label: warehouse.warehouseName,
-  }));
 }
 
 async function fetchCodeOptions(groupCode: string): Promise<ConfirmSelectOption[]> {
