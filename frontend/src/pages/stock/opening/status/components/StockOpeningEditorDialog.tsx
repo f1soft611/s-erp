@@ -96,7 +96,7 @@ export function StockOpeningEditorDialog({
         open={open}
         onClose={handleClose}
         title={isEditMode ? '기초재고 수정' : '기초재고 상세보기'}
-        size="lg"
+        size="xxl"
         bodyMode="fill"
         disableBodyGutters
         paperHeight="min(900px, 92vh)"

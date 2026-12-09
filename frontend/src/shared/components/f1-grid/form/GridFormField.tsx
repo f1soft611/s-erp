@@ -439,6 +439,8 @@ export function GridFormField<T extends object>({
     <TextField
       {...sharedTextFieldProps}
       type={inputType}
+      multiline={column.type === 'textarea'}
+      minRows={column.type === 'textarea' ? 3 : undefined}
       inputRef={inputRef}
       onBlur={isNumber ? numberDraft.clearDraft : undefined}
       value={

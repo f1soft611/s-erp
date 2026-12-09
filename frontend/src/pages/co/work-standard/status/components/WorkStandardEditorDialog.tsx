@@ -130,7 +130,7 @@ export function WorkStandardEditorDialog({
             ? '내용과 관리번호를 수정한 뒤 기본정보의 [버전 갱신]을 누르면 새 Revision이 만들어집니다.'
             : undefined
         }
-        size="lg"
+        size="xxl"
         bodyMode="fill"
         disableBodyGutters
         paperHeight="min(900px, 92vh)"

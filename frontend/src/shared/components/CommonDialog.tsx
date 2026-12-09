@@ -1,5 +1,7 @@
 import { COMMON_DIALOG_BODY_PADDING } from './commonDialogLayout';
 import CloseIcon from '@mui/icons-material/Close';
+import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
+import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import {
   Box,
   Dialog,
@@ -14,10 +16,10 @@ import {
 } from '@mui/material';
 import type { DialogProps } from '@mui/material/Dialog';
 import { useTheme } from '@mui/material/styles';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 
-export type CommonDialogSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+export type CommonDialogSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl';
 export type CommonDialogBodyMode = 'content' | 'fill';
 
 export type CommonDialogProps = {
@@ -70,7 +72,18 @@ export function CommonDialog({
 }: CommonDialogProps) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const fullScreen = fullScreenOnMobile && isMobile;
+  const [maximizeState, setMaximizeState] = useState(() => ({
+    open,
+    size,
+    maximized: false,
+  }));
+  if (maximizeState.open !== open || maximizeState.size !== size) {
+    setMaximizeState({ open, size, maximized: false });
+  }
+  const maximized = maximizeState.maximized;
+  const mobileFullScreen = fullScreenOnMobile && isMobile;
+  const fullScreen = mobileFullScreen || (size === 'xxl' && maximized);
+  const showMaximize = size === 'xxl' && !mobileFullScreen;
   const generatedTitleId = useId();
   const titleId = titleIdProp ?? generatedTitleId;
   const descriptionId = useId();
@@ -83,7 +96,9 @@ export function CommonDialog({
           ? 990
           : size === 'xl'
             ? 1200
-            : 820;
+            : size === 'xxl'
+              ? 1440
+              : 820;
   const hasFooter = Boolean(footerStart || actions);
   const surfaceBackground =
     surfaceBackgroundColor ??
@@ -183,6 +198,27 @@ export function CommonDialog({
             </Typography>
           )}
         </Box>
+        {showMaximize && (
+          <Tooltip title={maximized ? '원래 크기로 복원' : '최대화'}>
+            <IconButton
+              aria-label={maximized ? '원래 크기로 복원' : '최대화'}
+              onClick={() =>
+                setMaximizeState((current) => ({
+                  ...current,
+                  maximized: !current.maximized,
+                }))
+              }
+              size="small"
+              sx={{ flexShrink: 0, mt: -0.25 }}
+            >
+              {maximized ? (
+                <FullscreenExitIcon fontSize="small" />
+              ) : (
+                <FullscreenIcon fontSize="small" />
+              )}
+            </IconButton>
+          </Tooltip>
+        )}
         <Tooltip title={closeButtonLabel}>
           <IconButton
             aria-label={closeButtonLabel}

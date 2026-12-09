@@ -69,7 +69,7 @@ export function QuotationEditorDialog({
         open={open}
         onClose={handleClose}
         title={isEditMode ? '견적 수정' : '견적 상세보기'}
-        size="lg"
+        size="xxl"
         bodyMode="fill"
         disableBodyGutters
         paperHeight="min(900px, 92vh)"

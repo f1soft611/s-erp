@@ -96,7 +96,7 @@ export function PurchaseReceiptEditorDialog({
         open={open}
         onClose={handleClose}
         title={isEditMode ? '입고 수정' : '입고 상세보기'}
-        size="lg"
+        size="xxl"
         bodyMode="fill"
         disableBodyGutters
         paperHeight="min(900px, 92vh)"

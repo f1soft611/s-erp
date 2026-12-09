@@ -301,6 +301,68 @@ export function updateGridRow<T extends object>(
   };
 }
 
+export function updateGridRows<T extends object>(
+  data: F1GridData<T>,
+  _rowKey: keyof T,
+  updates: Array<{ id: F1GridRowId; changes: Partial<T> }>,
+): F1GridData<T> {
+  let next: F1GridData<T> | undefined;
+  for (const { id, changes } of updates) {
+    const stateKey = getStateKey(id);
+    const current = next ?? data;
+    const currentState = current.stateById[stateKey];
+    const rowIndex = current.rowIndexById.get(stateKey);
+    const currentRow = current.rowById.get(stateKey);
+    if (!currentState || currentState === 'deleted' || rowIndex === undefined || !currentRow) continue;
+
+    if (!next) {
+      next = {
+        ...data,
+        rows: [...data.rows],
+        rowById: new Map(data.rowById),
+        stateById: { ...data.stateById },
+        dirtyFieldsById: { ...data.dirtyFieldsById },
+        originalValuesById: { ...data.originalValuesById },
+        patchesById: { ...data.patchesById },
+        changedIds: new Set(data.changedIds),
+      };
+    }
+    const dirty = { ...(next.dirtyFieldsById[stateKey] ?? {}) };
+    const originals = { ...(next.originalValuesById[stateKey] ?? {}) };
+    const patch = { ...(next.patchesById[stateKey] ?? {}) };
+    Object.keys(changes).forEach((field) => {
+      const typedField = field as keyof T;
+      const value = changes[typedField];
+      if (!(field in originals)) originals[typedField] = currentRow[typedField];
+      if (areGridValuesEqual(originals[typedField], value)) {
+        delete dirty[field];
+        delete originals[typedField];
+        delete patch[typedField];
+      } else {
+        dirty[field] = true;
+        patch[typedField] = value;
+      }
+    });
+    const clean = Object.keys(dirty).length === 0;
+    if (clean) {
+      delete next.dirtyFieldsById[stateKey];
+      delete next.originalValuesById[stateKey];
+    } else {
+      next.dirtyFieldsById[stateKey] = dirty;
+      next.originalValuesById[stateKey] = originals;
+    }
+    if (Object.keys(patch).length) next.patchesById[stateKey] = patch;
+    else delete next.patchesById[stateKey];
+    const row = { ...currentRow, ...changes };
+    next.rows[rowIndex] = row;
+    next.rowById.set(stateKey, row);
+    next.stateById[stateKey] = currentState === 'inserted' ? 'inserted' : clean ? 'normal' : 'updated';
+    if (currentState === 'inserted' || !clean) next.changedIds.add(stateKey);
+    else next.changedIds.delete(stateKey);
+  }
+  return next ?? data;
+}
+
 export function markRowsDeleted<T extends object>(
   data: F1GridData<T>,
   rowKey: keyof T,

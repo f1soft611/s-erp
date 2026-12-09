@@ -37,7 +37,7 @@ export function DeliveryEditorDialog({ id, mode, page, permissions, onClose, onS
         open
         title={editing ? '출하 수정' : '출하 상세보기'}
         onClose={close}
-        size="lg"
+        size="xxl"
         bodyMode="fill"
         disableBodyGutters
         paperHeight="min(900px, 92vh)"

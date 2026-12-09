@@ -96,7 +96,7 @@ export function PurchaseArrivalEditorDialog({
         open={open}
         onClose={handleClose}
         title={isEditMode ? '가입고 수정' : '가입고 상세보기'}
-        size="lg"
+        size="xxl"
         bodyMode="fill"
         disableBodyGutters
         paperHeight="min(900px, 92vh)"

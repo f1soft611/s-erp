@@ -23,6 +23,7 @@ import { usePolicyDecimalRule } from './gridDecimalPolicyContext';
 import { GridBody } from './GridBody';
 import { GridSummary } from './GridSummary';
 import { F1GridFormModal } from '../form/F1GridFormModal';
+import { F1GridBulkEditDialog } from '../form/F1GridBulkEditDialog';
 import { exportGridRowsToExcel } from '../export/GridExcelExport';
 import {
   addGridRow,
@@ -37,6 +38,7 @@ import {
   rebaseGridData,
   restoreGridRows,
   updateGridRow,
+  updateGridRows,
   type F1GridData,
 } from '../state/GridState';
 import type {
@@ -764,6 +766,33 @@ function F1GridInner<T extends object>(
     () => materializeGridRowSelection(rowSelection, visibleRowIds),
     [rowSelection, visibleRowIds],
   );
+  const [bulkEditSession, setBulkEditSession] = useState<{
+    column: F1GridColumn<T>;
+    sourceRowId: F1GridRowId;
+    sourceRow: T;
+    rowIds: F1GridRowId[];
+  }>();
+  const canBulkEditRow = useCallback((column: F1GridColumn<T>, row: T) => {
+    if (!isCellEditable(column, row)) return false;
+    const rowId = getGridRowId(row, rowKey);
+    const context: F1GridEditContext<T> = {
+      row, rowId, column, field: column.field, value: row[column.field],
+      defaultValue: String(row[column.field] ?? ''),
+    };
+    return activeEditorPlugins.every((plugin) => !plugin.canEdit || plugin.canEdit(context));
+  }, [activeEditorPlugins, rowKey]);
+  const bulkEditableFields = useMemo(() => {
+    const fields = new Set<string>();
+    if (!showCheckbox) return fields;
+    for (const column of visibleColumns) {
+      if (!column.bulkEdit || column.type === 'rownumber') continue;
+      if (selectedIds.some((id) => {
+        const row = getGridRowById(data, id);
+        return row && data.stateById[getStateKey(id)] !== 'deleted' && canBulkEditRow(column, row);
+      })) fields.add(String(column.field));
+    }
+    return fields;
+  }, [canBulkEditRow, data, selectedIds, showCheckbox, visibleColumns]);
   const selectedCount = rowSelection.allSelected
     ? Math.max(0, visibleRows.length - rowSelection.excludedIds.size)
     : rowSelection.includedIds.size;
@@ -1906,6 +1935,69 @@ function F1GridInner<T extends object>(
 
     stopEdit();
     if (nextCell) setFocusedCell(nextCell);
+  }
+
+  function openBulkEdit(column: F1GridColumn<T>) {
+    const rowIds = selectedIds.filter((id) => {
+      const row = getGridRowById(data, id);
+      return row && data.stateById[getStateKey(id)] !== 'deleted' && canBulkEditRow(column, row);
+    });
+    if (!column.bulkEdit || rowIds.length === 0) return;
+    const sourceRow = getGridRowById(data, rowIds[0]);
+    if (!sourceRow) return;
+    setBulkEditSession({ column, sourceRowId: rowIds[0], sourceRow: { ...sourceRow }, rowIds });
+  }
+
+  function applyBulkEdit(value: unknown, patch: Partial<T>) {
+    if (!bulkEditSession) return;
+    const { sourceRowId, rowIds } = bulkEditSession;
+    const sourceRow = getGridRowById(data, sourceRowId);
+    const columnIndex = visibleColumns.findIndex((item) => item.field === bulkEditSession.column.field);
+    const column = visibleColumns[columnIndex];
+    if (!sourceRow || !column || !column.bulkEdit || !canBulkEditRow(column, sourceRow)) {
+      throw new Error('일괄 입력 대상이 변경되었습니다.');
+    }
+    if (column.type === 'code' && !areGridValuesEqual(sourceRow, bulkEditSession.sourceRow)) {
+      throw new Error('일괄 입력 대상이 변경되었습니다. 창을 닫고 다시 선택해 주세요.');
+    }
+    const selectedIdSet = new Set(selectedIds);
+    const updates = rowIds.flatMap((id) => {
+      const row = getGridRowById(data, id);
+      if (!row || !selectedIdSet.has(id) ||
+          data.stateById[getStateKey(id)] === 'deleted' ||
+          !isCellEditable(column, row) ||
+          (typeof column.bulkEdit === 'function' && !column.bulkEdit(row, sourceRow)) ||
+          !canStartEditor(id, columnIndex)) return [];
+      const changes = column.type === 'code'
+        ? patch
+        : column.onValueChange?.(row, value) ?? { [column.field]: value } as Partial<T>;
+      const context = resolveEditContext(id, columnIndex);
+      if (context) {
+        finishEditLifecycle(context);
+        activeEditorPlugins.forEach((plugin) => plugin.endEdit?.(context));
+      }
+      return [{ id, changes }];
+    });
+    setData((current) => updateGridRows(current, rowKey, updates.flatMap((update) => {
+      const currentRow = getGridRowById(current, update.id);
+      if (!currentRow) return [];
+      const originals = current.originalValuesById[getStateKey(update.id)] ?? {};
+      const normalizedChanges = Object.fromEntries(
+        Object.entries(update.changes).map(([field, nextValue]) => {
+          const changedColumn = columns.find((item) => String(item.field) === field);
+          const originalValue = field in originals
+            ? originals[field as keyof T]
+            : currentRow[field as keyof T];
+          return changedColumn?.exactDecimal &&
+            (changedColumn.type === 'number' || changedColumn.type === 'decimal' || changedColumn.type === 'currency') &&
+            compareGridExactDecimals(originalValue, nextValue) === 0
+            ? [field, originalValue]
+            : [field, nextValue];
+        }),
+      ) as Partial<T>;
+      return [{ id: update.id, changes: normalizedChanges }];
+    })));
+    setBulkEditSession(undefined);
   }
 
   function getColumnCheckboxState(column: F1GridColumn<T>) {
@@ -3199,6 +3291,8 @@ function F1GridInner<T extends object>(
           leftOffsets={leftOffsets}
           rightOffsets={rightOffsets}
           editableColumnFields={editableColumnFields}
+          bulkEditableFields={bulkEditableFields}
+          onBulkEdit={openBulkEdit}
           showFormAction={rowFormActive}
           formActionWidth={
             GRID_ROW_FORM_ACTION_COLUMN_WIDTH +
@@ -3502,6 +3596,21 @@ function F1GridInner<T extends object>(
           설정을 기본값으로 복원
         </MenuItem>
       </Menu>
+      {bulkEditSession && getGridRowById(data, bulkEditSession.sourceRowId) ? (
+        <F1GridBulkEditDialog
+          column={bulkEditSession.column}
+          row={getGridRowById(data, bulkEditSession.sourceRowId)!}
+          count={bulkEditSession.rowIds.filter((id) => {
+            const row = getGridRowById(data, id);
+            const source = getGridRowById(data, bulkEditSession.sourceRowId);
+            return row && source && canBulkEditRow(bulkEditSession.column, row) &&
+              (typeof bulkEditSession.column.bulkEdit !== 'function' ||
+              bulkEditSession.column.bulkEdit(row, source));
+          }).length}
+          onCancel={() => setBulkEditSession(undefined)}
+          onApply={applyBulkEdit}
+        />
+      ) : null}
       {rowFormActive && resolvedRowFormPlugin && rowFormSession ? (
         <F1GridFormModal
           open
