@@ -96,7 +96,7 @@ export function QualityInspectionEditorDialog({
         open={open}
         onClose={handleClose}
         title={isEditMode ? '검사 수정' : '검사 상세보기'}
-        size="lg"
+        size="xxl"
         bodyMode="fill"
         disableBodyGutters
         paperHeight="min(900px, 92vh)"

@@ -37,7 +37,7 @@ export function StatementEditorDialog({ id, mode, page, permissions, onClose, on
         open
         title={editing ? '거래명세서 수정' : '거래명세서 상세보기'}
         onClose={close}
-        size="lg"
+        size="xxl"
         bodyMode="fill"
         disableBodyGutters
         paperHeight="min(900px, 92vh)"
