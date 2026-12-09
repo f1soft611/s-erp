@@ -145,6 +145,7 @@ describe('validateWorkStandard', () => {
     materialCode: '100',
     materialName: '품목',
     changeType: 'NEW',
+    establishedDt: '2026-01-01',
     managementNo: 'A-1',
     applyStartDt: '2026-12-02',
   };
@@ -172,7 +173,16 @@ describe('validateWorkStandard', () => {
       '품목을 선택해 주세요.',
       '관리번호를 입력해 주세요.',
       '적용시작일을 입력해 주세요.',
+      '제정일자를 입력해 주세요.',
     ]);
+  });
+
+  it('requires 제정일자 only for a new standard; a saved one (with a number) is not asked again', () => {
+    const input = { kind: 'single' as const, processRows: [], formulaRows: [hundredPercentRow] };
+    expect(validateWorkStandard({ ...input, header: { ...baseHeader, establishedDt: '' } }))
+      .toEqual(['제정일자를 입력해 주세요.']);
+    expect(validateWorkStandard({ ...input, header: { ...baseHeader, establishedDt: '', workStandardNo: 'WS-1' } }))
+      .toEqual([]);
   });
 
   it('treats a whitespace-only 관리번호 as missing and still requires a change type', () => {
@@ -341,7 +351,7 @@ describe('input order rules', () => {
   });
 
   it('validateWorkStandard blocks a forbidden or overlong 투입순서', () => {
-    const header = { ...createEmptyWorkStandardHeader(), materialId: 1, managementNo: 'M', changeType: 'X', applyStartDt: '2026-01-01' };
+    const header = { ...createEmptyWorkStandardHeader(), materialId: 1, managementNo: 'M', changeType: 'X', applyStartDt: '2026-01-01', establishedDt: '2026-01-01' };
     const messages = validateWorkStandard({
       header,
       kind: 'single',
