@@ -391,7 +391,7 @@ export function SalesDeliveryPlanStatusPage({
         </Stack> : null}
       </PostDetailPanel></PageAreaOverlay> : null}
     {selected && dialogMode ? <CommonDialog open title={dialogMode === 'edit' ? '출하계획 수정' : '출하계획 상세보기'}
-      onClose={closeDialog} size="lg" bodyMode="fill" disableBodyGutters paperHeight="min(900px, 92vh)" fullScreenOnMobile
+      onClose={closeDialog} size="xxl" bodyMode="fill" disableBodyGutters paperHeight="min(900px, 92vh)" fullScreenOnMobile
       actions={dialogMode === 'edit' ? <><Button variant="contained" disabled={saving || !policyReady || (!hasPlanChanges && !gridDraftDirty)} onClick={() => void save()}>저장</Button>
         <Button disabled={saving} onClick={closeDialog}>취소</Button></> : <Button onClick={closeDialog}>닫기</Button>}>
       <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>

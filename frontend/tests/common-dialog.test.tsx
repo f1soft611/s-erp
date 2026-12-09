@@ -274,6 +274,16 @@ describe('CommonDialog', () => {
       height: '90vh',
       maxHeight: '880px',
     });
+
+    rerender(
+      <CommonDialog open title="가로형 모달" onClose={vi.fn()} size="xxl">
+        <p>본문</p>
+      </CommonDialog>,
+    );
+
+    expect(screen.getByRole('dialog')).toHaveStyle({
+      maxWidth: '1440px',
+    });
   });
 
   it('uses a supplied title id and close button label', () => {
@@ -350,6 +360,77 @@ describe('CommonDialog', () => {
       expect(screen.getByRole('dialog')).not.toHaveClass(
         'MuiDialog-paperFullScreen',
       );
+    } finally {
+      restoreMatchMedia();
+    }
+  });
+
+  it('allows xxl dialogs to maximize and restore', () => {
+    render(
+      <CommonDialog open title="가로형 모달" onClose={vi.fn()} size="xxl">
+        <p>본문</p>
+      </CommonDialog>,
+    );
+    const dialog = screen.getByRole('dialog');
+
+    fireEvent.click(screen.getByRole('button', { name: '최대화' }));
+    expect(dialog).toHaveClass('MuiDialog-paperFullScreen');
+    expect(
+      screen.getByRole('button', { name: '원래 크기로 복원' }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '원래 크기로 복원' }));
+    expect(dialog).not.toHaveClass('MuiDialog-paperFullScreen');
+    expect(dialog).toHaveStyle({ maxWidth: '1440px' });
+  });
+
+  it('resets xxl maximization when the dialog closes', () => {
+    const { rerender } = render(
+      <CommonDialog open title="가로형 모달" onClose={vi.fn()} size="xxl">
+        <p>본문</p>
+      </CommonDialog>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '최대화' }));
+
+    rerender(
+      <CommonDialog open={false} title="가로형 모달" onClose={vi.fn()} size="xxl">
+        <p>본문</p>
+      </CommonDialog>,
+    );
+    rerender(
+      <CommonDialog open title="가로형 모달" onClose={vi.fn()} size="xxl">
+        <p>본문</p>
+      </CommonDialog>,
+    );
+
+    expect(screen.getByRole('dialog')).not.toHaveClass(
+      'MuiDialog-paperFullScreen',
+    );
+    expect(screen.getByRole('button', { name: '최대화' })).toBeInTheDocument();
+  });
+
+  it('hides the maximize control when xxl is already full-screen on mobile', () => {
+    const restoreMatchMedia = matchMobile(true);
+
+    try {
+      render(
+        <CommonDialog
+          open
+          title="모바일 가로형 모달"
+          onClose={vi.fn()}
+          size="xxl"
+          fullScreenOnMobile
+        >
+          <p>본문</p>
+        </CommonDialog>,
+      );
+
+      expect(screen.getByRole('dialog')).toHaveClass(
+        'MuiDialog-paperFullScreen',
+      );
+      expect(
+        screen.queryByRole('button', { name: '최대화' }),
+      ).not.toBeInTheDocument();
     } finally {
       restoreMatchMedia();
     }

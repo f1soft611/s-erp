@@ -134,7 +134,7 @@ export function PurchaseOutboundEditorDialog({
         open={open}
         onClose={handleClose}
         title={title}
-        size="lg"
+        size="xxl"
         bodyMode="fill"
         disableBodyGutters
         paperHeight="min(900px, 92vh)"
