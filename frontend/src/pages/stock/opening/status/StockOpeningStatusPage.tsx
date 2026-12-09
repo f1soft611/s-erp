@@ -1,7 +1,7 @@
 import ClearIcon from '@mui/icons-material/Clear';
 import SearchIcon from '@mui/icons-material/Search';
 import { Box, IconButton, TextField } from '@mui/material';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { F1Grid } from '../../../../shared/components/f1-grid';
 import { PageHeader } from '../../../../shared/components/PageHeader';
@@ -54,11 +54,27 @@ export function StockOpeningStatusPage({
   const search = useStockOpeningStatusSearch();
   const list = useStockOpeningStatusList(search.appliedFilters);
   const detail = useStockOpeningStatusDetail();
+  const [searchResultMessageDismissed, setSearchResultMessageDismissed] = useState(false);
   // 수정·취소 권한은 기초재고등록 메뉴의 UPDATE·DELETE 권한을 쓴다(출고현황과 같은 방식).
   const createPermissions = findMenuPermissions(selectedModule.tree, CREATE_PAGE_KEY);
 
   const { openDetail, closeDetail, closeEditor, refreshDetail } = detail;
-  const { refreshQuietly } = list;
+  const { refreshQuietly, retry: retryListRequest } = list;
+  const refreshListQuietly = useCallback(() => {
+    setSearchResultMessageDismissed(false);
+    refreshQuietly();
+  }, [refreshQuietly]);
+  const retryList = useCallback(() => {
+    setSearchResultMessageDismissed(false);
+    retryListRequest();
+  }, [retryListRequest]);
+  const applySearch = useCallback(
+    (values: Parameters<typeof search.applySearch>[0]) => {
+      setSearchResultMessageDismissed(false);
+      search.applySearch(values);
+    },
+    [search.applySearch],
+  );
   const handleOpenOpening = useCallback(
     (row: StockOpeningStatusRow) => openDetail(row.stockOpeningId),
     [openDetail],
@@ -72,13 +88,13 @@ export function StockOpeningStatusPage({
   }, [location.pathname, navigate, openDetail, requestedOpeningId]);
   const handleSaved = useCallback(() => {
     refreshDetail();
-    refreshQuietly();
-  }, [refreshDetail, refreshQuietly]);
+    refreshListQuietly();
+  }, [refreshDetail, refreshListQuietly]);
   const handleCanceled = useCallback(() => {
     closeEditor();
     refreshDetail();
-    refreshQuietly();
-  }, [closeEditor, refreshDetail, refreshQuietly]);
+    refreshListQuietly();
+  }, [closeEditor, refreshDetail, refreshListQuietly]);
   const handleDetailClose = useCallback(() => {
     if (detail.editorMode === null) closeDetail();
   }, [closeDetail, detail.editorMode]);
@@ -90,7 +106,12 @@ export function StockOpeningStatusPage({
 
   const canEdit = Boolean(detail.item && createPermissions?.update && detail.item.useAt !== 'N');
   const showSearchResultMessage =
-    list.hasLoaded && !list.loading && !list.initialLoad.loading && !search.defaultsError && !list.error;
+    list.hasLoaded &&
+    !list.loading &&
+    !list.initialLoad.loading &&
+    !search.defaultsError &&
+    !list.error &&
+    !searchResultMessageDismissed;
   const pageActionGroups: PermissionActionGroupDefinition[] = [
     {
       key: 'read',
@@ -100,7 +121,7 @@ export function StockOpeningStatusPage({
           icon: SearchIcon,
           visible: selectedMenuPermissions?.read ?? false,
           disabled: !search.defaultsInitialized || list.loading,
-          onClick: () => search.applySearch(search.appliedDetailValues),
+          onClick: () => applySearch(search.appliedDetailValues),
         },
       ],
     },
@@ -124,7 +145,7 @@ export function StockOpeningStatusPage({
         actionGroups={pageActionGroups}
       />
       <PageLoadBoundary {...search.defaultsInitialLoad} label="검색 기본값" onRetry={search.retryDefaults}>
-        <PageLoadBoundary {...list.initialLoad} label="기초재고현황" onRetry={list.retry}>
+        <PageLoadBoundary {...list.initialLoad} label="기초재고현황" onRetry={retryList}>
           <PageSearchArea
             searchField={
               <TextField
@@ -136,7 +157,7 @@ export function StockOpeningStatusPage({
                 onChange={(event) => search.setKeyword(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && search.defaultsInitialized) {
-                    search.applySearch(search.appliedDetailValues);
+                    applySearch(search.appliedDetailValues);
                   }
                 }}
                 slotProps={{
@@ -168,14 +189,14 @@ export function StockOpeningStatusPage({
               />
             }
             onDefaultSearch={() => {
-              if (search.defaultsInitialized) search.applySearch(search.appliedDetailValues);
+              if (search.defaultsInitialized) applySearch(search.appliedDetailValues);
             }}
             detailFields={search.detailFields}
             detailValues={search.detailValues}
             appliedDetailValues={search.appliedDetailValues}
             defaultValues={search.searchAreaDefaultValues}
             onDetailValuesChange={search.setDetailValues}
-            onDetailSearch={search.applySearch}
+            onDetailSearch={applySearch}
             onDetailReset={(values) => {
               search.setDetailValues(values);
               search.resetSearch();
@@ -192,7 +213,12 @@ export function StockOpeningStatusPage({
               />
             ) : null}
             {showSearchResultMessage ? (
-              <SearchResultMessage resultCount={list.rows.length} horizontalPadding="grid" pageSpacing="outer" />
+              <SearchResultMessage
+                resultCount={list.rows.length}
+                horizontalPadding="grid"
+                pageSpacing="outer"
+                onDismiss={() => setSearchResultMessageDismissed(true)}
+              />
             ) : null}
           </PageMessageSlot>
           <Box

@@ -24,6 +24,7 @@ const LABELS: Record<ShortLinkContentType, string> = {
   PURCHASE_OUTBOUND_REQUEST: '출고의뢰 문서',
   QUALITY_INSPECTION: '수입검사 문서',
   WORK_STANDARD: '작업표준서 문서',
+  STOCK_OPENING: '기초재고 문서',
 };
 
 export async function loadShortLinkPreview(code: string): Promise<ShortLinkPreview> {
@@ -104,6 +105,11 @@ export async function loadShortLinkPreview(code: string): Promise<ShortLinkPrevi
     const { getPurchaseOutboundRequest } = await import('../../../pages/materials/outbound/request/services/purchaseOutboundRequest.service');
     const item = await getPurchaseOutboundRequest(contentId);
     return { label, title: item.requestNo, subtitle: item.requesterName ?? '', description: item.remark ?? '' };
+  }
+  if (contentType === 'STOCK_OPENING') {
+    const { getStockOpening } = await import('../../../pages/stock/opening/create/services/stockOpening.service');
+    const item = await getStockOpening(contentId);
+    return { label, title: item.openingNo, subtitle: item.createdByName ?? '', description: item.remark ?? '' };
   }
   const { getQualityInspection } = await import('../../../pages/quality/inspect/create/services/qualityInspection.service');
   const item = await getQualityInspection(contentId);

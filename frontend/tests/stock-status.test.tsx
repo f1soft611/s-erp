@@ -200,12 +200,30 @@ describe('수불 이력 창', () => {
       ledgerRow({ ledgerId: 2, postingDt: '2026-12-06', ioType: 'PURCHASE_OUTBOUND', ioTypeName: '구매출고', ioSign: -1, ioQty: 3, signedQty: -3, runningQty: 7, sourceNo: 'MO-1', linkType: 'OUTBOUND_REQUEST', linkId: 3 }),
       ledgerRow({ ledgerId: 3, postingDt: '2026-12-07', ioTypeName: '구매출고', ioSign: 1, ioQty: 3, signedQty: 3, runningQty: 10, reverseOf: 2, sourceNo: 'MO-1', linkType: null, linkId: null }),
     ], 10));
-    const table = screen.getByRole('table', { name: '수불 이력 목록' });
+    const table = screen.getByLabelText('수불 이력 목록');
     const bodyRows = within(table).getAllByRole('row').slice(1);
     expect(bodyRows[0]).toHaveTextContent('2026-12-07');
     expect(bodyRows[0]).toHaveTextContent('취소');
     expect(bodyRows[1]).toHaveTextContent('-3');
     expect(bodyRows[2]).toHaveTextContent('+10');
+  });
+
+  it('유형·근거 번호 셀과 모든 열 제목을 가운데 정렬한다', () => {
+    renderPanel(result([ledgerRow()], 7));
+    const table = screen.getByLabelText('수불 이력 목록');
+    const headers = within(table).getAllByRole('columnheader');
+    expect(headers.every((header) => getComputedStyle(header).textAlign === 'center')).toBe(true);
+    expect(within(table).getByText('기초재고').closest('[role="gridcell"]'))
+      .toHaveStyle({ justifyContent: 'center' });
+    expect(within(table).getByText('SB-20261205-0001').closest('[role="gridcell"]'))
+      .toHaveStyle({ justifyContent: 'center' });
+  });
+
+  it('수불 이력 그리드가 모달의 남은 높이를 채운다', () => {
+    renderPanel(result([ledgerRow()], 7));
+    const grid = screen.getByRole('grid', { name: '수불 이력 목록' });
+    expect(grid).toHaveStyle({ height: '100%' });
+    expect(grid.parentElement).toHaveStyle({ flexGrow: '1' });
   });
 
   it('근거 번호 링크로 현황 화면 주소를 연다. 이동 키가 없으면 텍스트만 보인다', () => {
@@ -291,10 +309,24 @@ describe('재고현황 화면', () => {
     expect(apiGetMock.mock.calls[0][0]).not.toContain('includeZero');
   });
 
+  it('닫은 조회 결과 메시지의 여백을 복원하고 다시 조회하면 메시지를 다시 표시한다', async () => {
+    renderPage();
+    const message = await screen.findByRole('status');
+    const content = screen.getByRole('grid', { name: '재고현황 목록' }).parentElement?.parentElement;
+
+    fireEvent.click(within(message).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(content).toHaveStyle({ paddingTop: '16px' });
+
+    fireEvent.keyDown(screen.getByLabelText('재고현황 빠른 검색'), { key: 'Enter', code: 'Enter' });
+    expect(await screen.findByRole('status')).toHaveTextContent('조회 결과 총 1건입니다.');
+    expect(content).toHaveStyle({ paddingTop: '0px' });
+  });
+
   it('품목코드를 누르면 수불 이력 패널이 열리고 근거 번호로 기초재고현황에 이동한다', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'M-101 수불 이력 보기' }));
-    const table = await screen.findByRole('table', { name: '수불 이력 목록' });
+    const table = await screen.findByLabelText('수불 이력 목록');
     expect(table).toHaveTextContent('기초재고');
     const ledgerUrl = apiGetMock.mock.calls.map(([url]) => url as string).find((url) => url.includes('/ledger'));
     expect(ledgerUrl).toContain('materialId=101');

@@ -34,6 +34,35 @@ describe('internal short-link destination', () => {
     expect(screen.getByTestId('state')).toHaveTextContent('"contentId":42');
   });
 
+  it('opens stock opening status with the linked document id', async () => {
+    vi.mocked(apiGet).mockResolvedValue({ item: {
+      contentType: 'STOCK_OPENING', contentId: 42, destination: '/stock/opening-status?openingId=42',
+    } });
+    function Destination() {
+      const location = useLocation();
+      return <div data-testid="target">{JSON.stringify({
+        path: location.pathname,
+        search: location.search,
+        state: location.state,
+      })}</div>;
+    }
+    render(<MemoryRouter initialEntries={['/s/AAAAAAAAAAAAAAAAAAAAAA']}>
+      <Routes>
+        <Route path="/s/:token" element={<InternalShortLinkPage />} />
+        <Route path="/stock/opening-status" element={<Destination />} />
+      </Routes>
+    </MemoryRouter>);
+    const target = JSON.parse((await screen.findByTestId('target')).textContent || '{}');
+    expect(target).toEqual({
+      path: '/stock/opening-status',
+      search: '',
+      state: {
+        shortLinkDetail: { contentType: 'STOCK_OPENING', contentId: 42, paramName: 'openingId' },
+        openingId: 42,
+      },
+    });
+  });
+
   it.each([
     ['DOCUMENT', '/groupware/doc/write?documentId=', '/groupware/doc/write', 'documentId'],
     ['NOTICE', '/groupware/community/notice?dashboardPostId=', '/groupware/community/notice', 'dashboardPostId'],

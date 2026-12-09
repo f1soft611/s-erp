@@ -1,5 +1,6 @@
 // 기초재고 화면 캡처(20261205_001). capture-warehouse-location.mjs와 같이 API는 가짜 응답(fixture)으로 대신한다.
 // 실행: 4173에서 이 워크트리 dev 서버(`npm run dev -- --strictPort`)를 띄운 뒤 `node scripts/capture-stock-opening.mjs [--probe]`
+// 상세만 확인할 때는 `--detail-only`와 `SCREENSHOT_DIR`로 범위·출력 경로를 지정한다.
 // 결과: docs/result/20261205/opening-stock/screenshots/*.png, 표준출력에 치수·넘침 측정 JSON
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -7,8 +8,13 @@ import ExcelJS from 'exceljs';
 import { chromium } from 'playwright';
 
 const baseUrl = 'http://127.0.0.1:4173';
-const screenshotDir = path.resolve(import.meta.dirname, '../../docs/result/20261205/opening-stock/screenshots');
+const openingShareCode = 'A'.repeat(22);
+const openingShareHref = `${baseUrl}/s/${openingShareCode}`;
+const screenshotDir = process.env.SCREENSHOT_DIR
+  ? path.resolve(process.env.SCREENSHOT_DIR)
+  : path.resolve(import.meta.dirname, '../../docs/result/20261205/opening-stock/screenshots');
 const PROBE = process.argv.includes('--probe');
+const DETAIL_ONLY = process.argv.includes('--detail-only');
 const WIDTHS = [375, 768, 1280];
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -44,7 +50,9 @@ const detail = (id, openingId, lineNo, materialCode, warehouseId, locationCode, 
 });
 const openings = {
   701: { stockOpeningId: 701, openingNo: 'SB-20261205-0001', openingDt: '2026-12-05', useAt: 'Y', remark: '도입 시점 실사 재고',
-    createdByName: '화면 검증', createdAt: '2026-12-05 09:10:11', updatedByName: null, updatedAt: null,
+    createdByName: '화면 검증',
+    createdByProfileImage: "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2040%2040'%3E%3Crect%20width='40'%20height='40'%20rx='20'%20fill='%234f46e5'/%3E%3Ccircle%20cx='20'%20cy='15'%20r='7'%20fill='white'/%3E%3Cpath%20d='M7%2039c0-8%206-14%2013-14s13%206%2013%2014'%20fill='white'/%3E%3C/svg%3E",
+    createdAt: '2026-12-05 09:10:11', updatedByName: null, updatedAt: null,
     details: [
       detail(7011, 701, 1, '000012', 1, 'A-01', 120, '2026-10-01', '2027-10-01', 'L-20261205-0001'),
       detail(7012, 701, 2, '000024', 1, 'B-02', 50.5, null, null, 'XT000024', '실사'),
@@ -178,8 +186,37 @@ async function route(page) {
       result = { resultList: list.flatMap(statusRows) };
     } else if (/^\/api\/v1\/stock\/openings\/\d+$/.test(p) && method === 'GET') {
       result = { item: openings[Number(p.split('/').pop())] };
+    } else if (p === `/api/v1/common/short-links/${openingShareCode}`) {
+      result = { item: {
+        contentType: 'STOCK_OPENING',
+        contentId: 701,
+        destination: '/stock/opening-status?openingId=701',
+      } };
     } else if (p === '/api/v1/common/comments') {
-      result = { comments: [], hasPrevious: false, resultCnt: 0 };
+      const ownerType = url.searchParams.get('ownerType');
+      const beforeCommentId = Number(url.searchParams.get('beforeCommentId'));
+      if (ownerType === 'STOCK_OPENING') {
+        commentRequests.push(url.search);
+        const openingComments = [
+          { commentId: 704, content: '<p>최근 댓글 3</p>', writerName: '화면 검증', createdAt: '2026-12-05 09:23:00' },
+          { commentId: 703, content: '<p>최근 댓글 2</p>', writerName: '화면 검증', createdAt: '2026-12-05 09:22:00' },
+          { commentId: 702, content: '<p>최근 댓글 1</p>', writerName: '화면 검증', createdAt: '2026-12-05 09:21:00' },
+          { commentId: 701, content: `<p>${openingShareHref}</p>`, writerName: '화면 검증', createdAt: '2026-12-05 09:20:00' },
+        ];
+        const comments = beforeCommentId
+          ? openingComments.filter((comment) => comment.commentId < beforeCommentId).slice(0, 3)
+          : openingComments.slice(0, 3);
+        result = {
+          comments,
+          hasPrevious: beforeCommentId === 0,
+          nextBeforeCommentId: beforeCommentId === 0 ? 702 : null,
+          resultCnt: openingComments.length,
+        };
+      } else {
+        result = { comments: [], hasPrevious: false, resultCnt: 0 };
+      }
+    } else if (p === '/api/v1/common/comments/mention-users') {
+      result = { resultList: [] };
     } else if (/\/api\/v1\/system\/history\/change\/documents\//.test(p)) {
       result = { resultList: [], resultCnt: 0 };
     } else {
@@ -203,6 +240,7 @@ async function buildWorkbook() {
 
 const metrics = [];
 const layout = [];
+const commentRequests = [];
 const shot = async (page, name, width, full = false) => {
   await page.screenshot({ path: path.join(screenshotDir, `${name}-${width}.png`), fullPage: full && width < 1280 });
 };
@@ -397,6 +435,64 @@ async function statusFlow(page, width) {
   metrics.push({ screen: 'status-edit-hint', width, editHint });
 }
 
+async function detailFlow(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  const commentRequestStart = commentRequests.length;
+  await page.goto(`${baseUrl}/stock/opening-status`);
+  await page.getByText('SB-20261205-0001', { exact: true }).first().waitFor();
+  await page.getByRole('button', { name: 'SB-20261205-0001 상세 보기' }).first().click();
+  const table = page.getByRole('table', { name: '기초재고 품목 목록' });
+  await table.waitFor();
+  await page.waitForTimeout(500);
+  await shot(page, 'status-detail', width);
+  await overflow(page, 'status-detail', width);
+  const layout = await table.evaluate((element) => {
+    const container = element.parentElement;
+    const headers = [...element.querySelectorAll('thead th')];
+    const firstRow = element.querySelector('tbody tr');
+    const cells = firstRow ? [...firstRow.querySelectorAll('td')] : [];
+    return {
+      width: element.clientWidth,
+      containerWidth: container?.clientWidth ?? 0,
+      containerScrollWidth: container?.scrollWidth ?? 0,
+      height: element.clientHeight,
+      bodyRowCount: element.querySelectorAll('tbody tr').length,
+      headerAlignments: headers.map((cell) => getComputedStyle(cell).textAlign),
+      firstRowAlignments: cells.map((cell) => getComputedStyle(cell).textAlign),
+    };
+  });
+  const profileImage = page.locator('img[alt="화면 검증"]').first();
+  const profileImageCount = await page.locator('img[alt="화면 검증"]').count();
+  const profileImageLoaded = profileImageCount > 0
+    ? await profileImage.evaluate((image) => image.complete && image.naturalWidth > 0)
+    : false;
+  metrics.push({ screen: 'status-detail-table', width, profileImageCount, profileImageLoaded, ...layout });
+  const previousCommentsButton = page.getByRole('button', { name: '이전 댓글 보기 (1)' });
+  await previousCommentsButton.waitFor();
+  await shot(page, 'status-detail-comments-before', width);
+  metrics.push({
+    screen: 'status-detail-previous-comments-button',
+    width,
+    visible: await previousCommentsButton.isVisible(),
+  });
+  await previousCommentsButton.click();
+  await page.getByText(openingShareHref, { exact: true }).waitFor();
+  metrics.push({
+    screen: 'status-detail-previous-comments-loaded',
+    width,
+    requests: commentRequests.slice(commentRequestStart)
+      .filter((request) => request.includes('beforeCommentId=')).length,
+    buttonHidden: await page.getByRole('button', { name: /이전 댓글 보기/ }).count() === 0,
+  });
+  const previewCard = page.getByRole('link', { name: /SB-20261205-0001/ });
+  await previewCard.waitFor();
+  await previewCard.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  metrics.push({ screen: 'status-detail-comment-preview', width, cardCount: await previewCard.count() });
+  await shot(page, 'status-detail-comments', width);
+  await overflow(page, 'status-detail-comments', width);
+}
+
 async function referenceFlow(page, width) {
   await page.setViewportSize({ width, height: 900 });
   await page.goto(`${baseUrl}/materials/receipt/receipt-create`);
@@ -438,7 +534,10 @@ try {
   await route(page);
 
   for (const width of WIDTHS) {
-    for (const [label, flow] of [['create', createFlow], ['status', statusFlow], ['reference', referenceFlow]]) {
+    const flows = DETAIL_ONLY
+      ? [['detail', detailFlow]]
+      : [['create', createFlow], ['status', statusFlow], ['reference', referenceFlow]];
+    for (const [label, flow] of flows) {
       try {
         await flow(page, width);
       } catch (error) {
@@ -448,8 +547,9 @@ try {
     }
   }
 
-  // 필수 조건 칩(기준일·상태)은 해제할 수 없어야 한다
-  try {
+  if (!DETAIL_ONLY) {
+    // 필수 조건 칩(기준일·상태)은 해제할 수 없어야 한다
+    try {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`${baseUrl}/stock/opening-status`);
     await page.getByText('SB-20261205-0001', { exact: true }).first().waitFor();
@@ -467,13 +567,13 @@ try {
     await page.waitForTimeout(300);
     const afterStatusClick = await read();
     metrics.push({ screen: 'status-required-chips', before, deleteIcons, deleteIconDisabled, afterDateClick, afterStatusClick });
-  } catch (error) {
-    errors.push(`chips: ${error.message.split(String.fromCharCode(10))[0]}`);
-    await probe(page, 'chips');
-  }
+    } catch (error) {
+      errors.push(`chips: ${error.message.split(String.fromCharCode(10))[0]}`);
+      await probe(page, 'chips');
+    }
 
-  // WMS 꺼짐: Location 열 숨김
-  try {
+    // WMS 꺼짐: Location 열 숨김
+    try {
     state.wmsEnabled = false;
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`${baseUrl}/stock/opening-create`);
@@ -497,15 +597,16 @@ try {
     const headers = await page.evaluate(() => [...document.querySelectorAll('[role="columnheader"]')].map((el) => el.textContent?.trim()));
     metrics.push({ screen: 'wms-off', locationHeaderPresent: headers.some((h) => h?.includes('Location')), headers });
     await shot(page, 'create-wms-off', 1280);
-  } catch (error) {
-    errors.push(`wms-off: ${error.message.split('\n')[0]}`);
-    await probe(page, 'wms-off');
+    } catch (error) {
+      errors.push(`wms-off: ${error.message.split('\n')[0]}`);
+      await probe(page, 'wms-off');
+    }
   }
 } catch (error) {
   failure = error;
 } finally {
   await browser.close();
 }
-console.log(JSON.stringify({ metrics, layout, requests, unhandled: [...unhandled], errors }, null, 2));
+console.log(JSON.stringify({ metrics, layout, requests, commentRequests, unhandled: [...unhandled], errors }, null, 2));
 if (failure) console.error(failure);
 if (errors.length || failure) process.exitCode = 1;
