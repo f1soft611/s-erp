@@ -188,6 +188,7 @@ export function StockLedgerPanel({ row, view, asOf, result, loading, error, onCl
               <F1Grid
                 rows={rows}
                 columns={columns}
+                storageKey="stock-ledger-history-grid-v1"
                 rowKey="ledgerId"
                 ariaLabel="수불 이력 목록"
                 height="100%"

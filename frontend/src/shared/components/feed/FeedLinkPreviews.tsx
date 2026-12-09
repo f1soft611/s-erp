@@ -27,8 +27,8 @@ export type InternalContentPreview = {
 type FeedLinkPreviewsProps = {
   html: string;
   testId?: string;
-  resolveDocument: (reference: DocumentShareReference) => Promise<InternalContentPreview | null>;
-  resolveNotice: (token: string) => Promise<InternalContentPreview | null>;
+  resolveDocument?: (reference: DocumentShareReference) => Promise<InternalContentPreview | null>;
+  resolveNotice?: (token: string) => Promise<InternalContentPreview | null>;
   resolveExternal?: (url: string) => Promise<ExternalLinkPreview>;
   onOpenDocument?: (documentId: number) => void;
   onOpenNotice?: (noticeId: number) => void;
@@ -41,8 +41,8 @@ function InternalLinkPreview({
   onOpen,
 }: {
   link: Extract<ContentShareLink, { kind: 'document' | 'notice' }>;
-  resolveDocument: FeedLinkPreviewsProps['resolveDocument'];
-  resolveNotice: FeedLinkPreviewsProps['resolveNotice'];
+  resolveDocument: NonNullable<FeedLinkPreviewsProps['resolveDocument']>;
+  resolveNotice: NonNullable<FeedLinkPreviewsProps['resolveNotice']>;
   onOpen: (id: number) => void;
 }) {
   const [record, setRecord] = useState<InternalContentPreview | null>(null);
@@ -331,6 +331,7 @@ export function FeedLinkPreviews({
             return <ShortLinkCard key={`short:${link.href}`} code={link.code} href={link.href} />;
           }
           if (link.kind === 'document') {
+            if (!resolveDocument || !resolveNotice) return null;
             return (
               <InternalLinkPreview
                 key={`document:${link.href}`}
@@ -346,6 +347,7 @@ export function FeedLinkPreviews({
             );
           }
           if (link.kind === 'notice') {
+            if (!resolveDocument || !resolveNotice) return null;
             return (
               <InternalLinkPreview
                 key={`notice:${link.href}`}

@@ -5,7 +5,7 @@ import {
 } from '@mui/material';
 import { useState, type ReactNode } from 'react';
 import { OwnerCommentsSection } from '../../../../../shared/components/feed/OwnerCommentsSection';
-import { renderGroupwareLinkPreview } from '../../../../../pages/groupware/shared/components/renderGroupwareLinkPreview';
+import { FeedLinkPreviews } from '../../../../../shared/components/feed/FeedLinkPreviews';
 import { useReloadKey } from '../../../../../shared/comments/useReloadKey';
 import { ChangeHistoryPanel } from '../../../../../shared/components/change-history/ChangeHistoryPanel';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
@@ -26,6 +26,10 @@ type Props = {
   onView: () => void;
   onEdit: () => void;
 };
+
+function renderStockOpeningLinkPreview(html: string) {
+  return <FeedLinkPreviews html={html} testId="owner-comment-link-previews" />;
+}
 
 function formatNumber(value: number | string | null | undefined) {
   return value == null ? '-' : Number(value).toLocaleString('ko-KR', { maximumFractionDigits: 6 });
@@ -281,7 +285,7 @@ export function StockOpeningStatusDetailPanel({ item, loading, error, canEdit, o
             <OwnerCommentsSection
               ownerType="STOCK_OPENING"
               ownerId={item.stockOpeningId}
-              renderContentPreview={renderGroupwareLinkPreview}
+              renderContentPreview={renderStockOpeningLinkPreview}
               onSettled={setSettledOwnerId}
               reloadKey={commentsReloadKey}
             />

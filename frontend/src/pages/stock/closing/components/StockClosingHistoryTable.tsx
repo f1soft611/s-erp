@@ -53,6 +53,7 @@ export function StockClosingHistoryTable({ rows }: Props) {
         <F1Grid
           rows={rows}
           columns={columns}
+          storageKey="stock-closing-history-grid-v1"
           rowKey="closingId"
           ariaLabel="재고마감 이력"
           height="100%"
