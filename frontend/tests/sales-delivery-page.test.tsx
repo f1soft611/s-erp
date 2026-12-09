@@ -41,6 +41,16 @@ vi.mock('../src/pages/sales/shipment/delivery/create/services/salesDelivery.serv
   ...await original<object>(), createDelivery: vi.fn(), getDelivery: vi.fn(), updateDelivery: vi.fn(),
   getDeliveryStatus: vi.fn(), searchSourceOrders: vi.fn(), deleteDelivery: vi.fn(),
 }));
+// 재고 연동: 출고창고 1곳, LOT 1개(가용 500). FEFO 제안은 요청 수량을 그 LOT로 모두 채운다.
+vi.mock('../src/shared/services/warehouseQuery.service', async (original) => ({
+  ...await original<object>(),
+  fetchWarehouses: vi.fn(async () => [{ warehouseId: 1, warehouseName: '본사 완제품창고', warehouseType: 'PRODUCTS' }]),
+}));
+vi.mock('../src/shared/components/stock-pick/stockPick.service', () => ({
+  fetchStockLots: vi.fn(async () => [{ lotId: 11, lotNo: 'LOT-11', locationCode: 'A-01', availableQty: '500',
+    expireDt: '2027-01-01', manufactureDt: null, receiptDt: '2026-11-01' }]),
+  fetchStockSuggestion: vi.fn(async ({ qty }: { qty: string }) => ({ allocations: [{ locationCode: 'A-01', lotId: 11, qty }], shortageQty: '0' })),
+}));
 vi.mock('../src/pages/sales/order/create/services/salesOrderMaster.service', () => ({
   searchOrderCustomers: vi.fn(async () => [{ id: 10, code: 'C10', name: '거래처' }]),
   searchOrderMaterials: vi.fn(async () => [{ id: 20, code: 'M20', name: '품목' }]),
@@ -509,9 +519,9 @@ it('creates direct delivery from shared customer/material pickers with edited qu
   edit(4, '2'); edit(5, '100');
   fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
   await waitFor(() => expect(createDelivery).toHaveBeenCalledWith(expect.objectContaining({
-    deliveryType: 'DIRECT', customerId: 10, salesOrderId: null,
+    deliveryType: 'DIRECT', customerId: 10, salesOrderId: null, allowStockPending: false,
     details: [{ materialId: 20, salesOrderId: null, salesOrderDetailId: null, salesDeliveryPlanDetailId: null,
-      deliveryQty: 2, unitPrice: 100 }],
+      deliveryQty: 2, unitPrice: 100, warehouseId: 1, lots: [{ locationCode: 'A-01', lotId: 11, qty: '2' }] }],
   })));
 }, 15000);
 it('shows the automatic statement limit error when delivery creation fails', async () => {
@@ -569,9 +579,9 @@ it('selects one order, populates remaining lines and prevents source identity ed
   expect(screen.queryByRole('button', { name: '품목 선택', exact: true })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
   await waitFor(() => expect(createDelivery).toHaveBeenCalledWith(expect.objectContaining({
-    salesOrderId: 7, deliveryType: 'ORDER',
+    salesOrderId: 7, deliveryType: 'ORDER', allowStockPending: false,
     details: [{ materialId: 20, salesOrderId: 7, salesOrderDetailId: 70, salesDeliveryPlanDetailId: 700,
-      deliveryQty: 6, unitPrice: 100 }],
+      deliveryQty: 6, unitPrice: 100, warehouseId: 1, lots: [{ locationCode: 'A-01', lotId: 11, qty: '6' }] }],
   })));
 }, 15000);
 it('shows the order tax setting and keeps the VAT cell read-only for a zero-rated row', async () => {

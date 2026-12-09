@@ -9,6 +9,7 @@ import {
 } from '../../../../../shared/components/f1-grid';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 import type { MenuPermission } from '../../../../dashboard/types/dashboard';
+import { StockPendingIncludedAlert, StockStatusChip } from '../../../../../shared/components/stock-pick';
 import { SalesStatusBadge } from '../../../shared/SalesStatusBadge';
 import type { RevenueClosingDetailRow } from '../types/revenueClosing.types';
 
@@ -52,6 +53,8 @@ export function createRevenueClosingColumns(
     { field: 'materialName', headerName: '품목명', width: 180, align: 'left', highlightSearch: true },
     { field: 'detailStatus', headerName: '진행상태', width: 110, align: 'center',
       renderCell: ({ row }) => <SalesStatusBadge status={row.detailStatus} /> },
+    { field: 'stockPending', headerName: '재고', width: 110, align: 'center',
+      renderCell: ({ row }) => row.stockPending === true ? <StockStatusChip status="PENDING" /> : null },
     // 수량은 품목마다 단위가 달라 합계를 내면 의미가 없으므로 요약 대상에서 제외한다.
     { field: 'quantity', headerName: '수량', ...decimalColumnOptions(contract, 'deliveryQty'), exactDecimal: true, width: 120, align: 'right' },
     { field: 'salesAmount', headerName: '매출금액', ...decimalColumnOptions(contract, 'supplyAmt'), exactDecimal: true, width: 140, align: 'right', summaryType: 'sum' },
@@ -75,10 +78,12 @@ export function RevenueClosingDetailGrid({
     [onOpenDelivery, onOpenOrder],
   );
   return (
-    <Box sx={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+    <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
+      <StockPendingIncludedAlert scope="closing" count={rows.filter((row) => row.stockPending === true).length} />
+      <Box sx={{ flex: 1, minWidth: 0, minHeight: 0 }}>
       <F1Grid
         ref={gridRef}
-        storageKey="sales-revenue-closing-detail-grid-v1"
+        storageKey="sales-revenue-closing-detail-grid-v2"
         ariaLabel="매출대상 상세 목록"
         rows={rows}
         columns={columns}
@@ -96,6 +101,7 @@ export function RevenueClosingDetailGrid({
         allowDuplicateRowInContextMenu={false}
         allowDeleteRowInContextMenu={false}
       />
+      </Box>
     </Box>
   );
 }

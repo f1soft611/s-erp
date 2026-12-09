@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 범용 재고 LOT 조회(읽기 전용). 사양서 docs/spec/20261209/20261209_004_납품등록재고연계_상세사양서.md 3.1절 -->
+<mapper namespace="StockLotDAO">
+
+    <!-- 현재고 행. 수량 0 행도 돌려준다(수정 화면이 자기 문서 수량을 되돌려 가용이 되는 경우가 있음). 양수 필터·FEFO 정렬은 서비스가 한다. -->
+    <select id="selectStockLots" parameterType="map"
+            resultType="egovframework.let.stock.lot.domain.model.StockLotVO">
+        SELECT l.lot_id AS lotId,
+               l.lot_no AS lotNo,
+               s.location_code AS locationCode,
+               s.stock_qty AS availableQty,
+               l.expire_dt AS expireDt,
+               l.manufacture_dt AS manufactureDt,
+               l.receipt_dt AS receiptDt
+        FROM tb_stock_onhand s
+        JOIN tb_material_lot l
+          ON l.tenant_id = s.tenant_id
+         AND l.lot_id = s.lot_id
+        WHERE s.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND s.material_id = #{materialId, jdbcType=BIGINT}
+          AND s.warehouse_id = #{warehouseId, jdbcType=BIGINT}
+        <if test="locationCode != null">
+          AND s.location_code = #{locationCode, jdbcType=VARCHAR}
+        </if>
+        ORDER BY l.expire_dt ASC NULLS LAST, l.receipt_dt ASC NULLS LAST, l.lot_id ASC, s.location_code ASC
+    </select>
+
+    <!-- 원천 문서가 아직 유효하게 출고한(io_sign = -1, 역분개 행 아님, 역분개되지 않은) 수량의 Location·LOT별 합계 -->
+    <select id="selectSourceOutboundQty" parameterType="map"
+            resultType="egovframework.let.stock.lot.domain.model.StockLotVO">
+        SELECT g.lot_id AS lotId,
+               g.location_code AS locationCode,
+               SUM(g.io_qty) AS availableQty
+        FROM tb_stock_ledger g
+        WHERE g.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND g.source_type = #{excludeSourceType, jdbcType=VARCHAR}
+          AND g.source_id = #{excludeSourceId, jdbcType=BIGINT}
+          AND g.material_id = #{materialId, jdbcType=BIGINT}
+          AND g.warehouse_id = #{warehouseId, jdbcType=BIGINT}
+          AND g.io_sign = -1
+          AND g.reverse_ledger_id IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM tb_stock_ledger r
+              WHERE r.tenant_id = g.tenant_id
+                AND r.reverse_ledger_id = g.stock_ledger_id
+          )
+        <if test="locationCode != null">
+          AND g.location_code = #{locationCode, jdbcType=VARCHAR}
+        </if>
+        GROUP BY g.lot_id, g.location_code
+    </select>
+</mapper>

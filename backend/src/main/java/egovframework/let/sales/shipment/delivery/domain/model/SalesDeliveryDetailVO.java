@@ -2,6 +2,7 @@ package egovframework.let.sales.shipment.delivery.domain.model;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.util.List;
 
 import egovframework.let.system.history.change.service.HistoryIgnore;
 import lombok.Getter;
@@ -29,6 +30,12 @@ public class SalesDeliveryDetailVO implements Serializable {
     private BigDecimal totalAmt;
     /** 출하완료 / 명세서발행 / 매출마감 (공통코드 SALES_LINE_STATUS 값). */
     private String detailStatus;
+    private Long warehouseId;
+    private String warehouseName;
+    private String stockStatus;
+    private java.time.LocalDateTime stockProcessedAt;
+    private String stockProcessedBy;
+    private List<SalesDeliveryLotVO> lots;
 
     /** 원천 수주 부가세구분(TAXABLE, ZERO_RATED, EXEMPT). 화면 표시 전용이며 값이 없으면 과세로 본다. */
     @HistoryIgnore

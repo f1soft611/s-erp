@@ -27,7 +27,8 @@
                d.delivery_qty AS "quantity",
                d.supply_amt AS "salesAmount",
                d.vat_amt AS "vatAmount",
-               d.total_amt AS "totalAmount"
+               d.total_amt AS "totalAmount",
+               COALESCE(d.stock_status = 'PENDING', FALSE) AS "stockPending"
         FROM tb_sales_delivery_hd h
         JOIN tb_sales_delivery_dt d
           ON d.sales_delivery_id = h.sales_delivery_id

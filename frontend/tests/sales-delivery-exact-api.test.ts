@@ -38,3 +38,16 @@ it('preserves exact decimal amounts in the delivery status response', async () =
 it('uses exact decimal rendering for delivery values in the statement creation grid', () => {
   expect(statementDetailColumns.find((column) => column.field === 'unitPrice')?.exactDecimal).toBe(true);
 });
+
+it('preserves exact LOT quantities and stock fields of a saved delivery', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
+    '{"resultCode":"200","result":{"item":{"salesDeliveryId":3,"details":[{"salesDeliveryDetailId":1,"deliveryQty":1.100000,"unitPrice":1,"supplyAmt":1,"vatAmt":0,"totalAmt":1,'
+      + '"warehouseId":2,"warehouseName":"제2창고","stockStatus":"APPLIED","lots":[{"salesDeliveryLotId":9,"lotSeq":1,"locationCode":"","lotId":11,"lotNo":"L","expireDt":null,"deliveryQty":0.100000},'
+      + '{"salesDeliveryLotId":10,"lotSeq":2,"locationCode":"A","lotId":12,"lotNo":"M","expireDt":null,"deliveryQty":1.000000}]}]}}}',
+  )));
+  const item = await getDelivery(3);
+  expect(item.details[0]).toMatchObject({ warehouseId: 2, stockStatus: 'APPLIED', lots: [expect.objectContaining({ deliveryQty: '0.100000' }), expect.objectContaining({ deliveryQty: '1.000000' })] });
+  expect(deliveryForm(item).details[0].allocations).toEqual([
+    { locationCode: '', lotId: 11, qty: '0.100000' }, { locationCode: 'A', lotId: 12, qty: '1.000000' },
+  ]);
+});

@@ -32,6 +32,35 @@ class SalesStatementMapperTest {
     }
 
     @Test
+    void statementDetail_exposesStockPending() throws Exception {
+        Configuration configuration = new Configuration();
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream(RESOURCE)) {
+            new XMLMapperBuilder(input, configuration, RESOURCE, configuration.getSqlFragments()).parse();
+        }
+        Map<String, Object> params = new HashMap<String, Object>();
+        params.put("tenantId", 71L);
+        params.put("salesStatementId", 100L);
+        params.put("salesDeliveryId", 15L);
+        params.put("salesDeliveryDetailIds", Arrays.asList(21L, 22L));
+        params.put("from", java.time.LocalDate.of(2026, 11, 1));
+        params.put("to", java.time.LocalDate.of(2026, 11, 30));
+        params.put("keyword", "");
+        for (String id : new String[] { "selectDetails", "selectStatus" }) {
+            String sql = configuration.getMappedStatement("SalesStatementDAO." + id)
+                    .getBoundSql(params).getSql();
+            assertThat(sql).as(id).contains("AS \"stockPending\"", "dd.stock_status = 'PENDING'");
+            // 1:1 LEFT JOIN(테넌트 범위) 위에서만 계산해 행이 늘지 않는다.
+            assertThat(sql).as(id).containsPattern(
+                    "LEFT JOIN tb_sales_delivery_dt dd ON dd\\.sales_delivery_detail_id = (sd|d)\\.sales_delivery_detail_id\\s+AND dd\\.tenant_id = (sd|d)\\.tenant_id");
+        }
+        // 발행 대상 선정은 재고 미처리 여부와 무관해야 한다(경고만, 차단 아님).
+        for (String id : new String[] { "selectSources", "selectAvailableDetailIdsByDelivery", "lockDeliveryDetails" }) {
+            assertThat(configuration.getMappedStatement("SalesStatementDAO." + id)
+                    .getBoundSql(params).getSql()).as(id).doesNotContain("stock_status");
+        }
+    }
+
+    @Test
     void statementMapperScopesGroupedLineSnapshotsAndExcludesIssuedTargets() throws Exception {
         Configuration configuration = new Configuration();
         try (InputStream input = getClass().getClassLoader().getResourceAsStream(RESOURCE)) {

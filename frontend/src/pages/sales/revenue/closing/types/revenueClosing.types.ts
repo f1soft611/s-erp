@@ -19,6 +19,8 @@ export type RevenueClosingDetailRow = {
   salesAmount: number | string;
   vatAmount: number | string;
   totalAmount: number | string;
+  /** 출하 품목이 재고 미처리(PENDING)인지. 구버전 응답은 없다. */
+  stockPending?: boolean;
 };
 
 export type RevenueClosingCustomerSummaryRow = {

@@ -1,6 +1,6 @@
 import { COMMON_DIALOG_BODY_PADDING } from '../../../../../shared/components/commonDialogLayout';
 import { useNotification } from '../../../../../shared/context/notification';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 import { Alert, Box, Button, IconButton, InputAdornment, MenuItem, Paper, TextField, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -22,6 +22,8 @@ import { normalizeDateInput } from '../../../../../shared/components/f1-grid/edi
 import { getSystemDate } from '../../../../../shared/services/systemDateService';
 import { CustomerPicker, MaterialPickerDialog } from '../../../../../shared/components/master-picker/MasterPickers';
 import type { F1GridChanges, F1GridRef } from '../../../../../shared/components/f1-grid';
+import { StockLotAssignDialog, StockPendingBanner, StockWarehouseField, type StockAllocation, useStockDecimalRule } from '../../../../../shared/components/stock-pick';
+import { formatStockQty, isPositiveStockQty } from '../../../../../shared/components/stock-pick/stockDecimal';
 import { searchOrderCustomers, searchOrderMaterials } from '../../../order/create/services/salesOrderMaster.service';
 import { formatSalesOrderAmount, sumExactSalesAmounts } from '../../../order/create/data/salesOrderAmounts';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../shared/services/decimalColumnContract';
@@ -29,12 +31,20 @@ import { usePolicyDecimalStatus } from '../../../../../shared/components/f1-grid
 import { useSalesOrderCommonCodes } from '../../../order/hooks/useSalesOrderCommonCodes';
 import { SalesDecimalPolicyError } from '../../../shared/SalesDecimalPolicyError';
 import { PageMessageSlot } from '../../../../../shared/components/PageMessageSlot';
-import { DeliveryDetailGrid } from './components/DeliveryDetailGrid';
+import { DeliveryDetailGrid, type DeliveryStockColumns } from './components/DeliveryDetailGrid';
+import { DeliveryStockShortageMessage } from './components/DeliveryStockShortageMessage';
+import { DeliveryOtherWarehouseStock } from './components/DeliveryOtherWarehouseStock';
+import { useOtherWarehouseStock } from './hooks/useOtherWarehouseStock';
 import { activeDeliveryRows } from './data/deliveryDetailRows';
+import {
+  isFullyAllocated, isLegacyStockDelivery, normalizeStockQty, SALES_DELIVERY_STOCK_SOURCE, silentlyPendingDetails, stockQtyOf, toLotPayload,
+} from './data/deliveryStock';
+import { useDeliveryStockAllocation } from './hooks/useDeliveryStockAllocation';
+import { useDeliveryWarehouses } from './hooks/useDeliveryWarehouses';
 import { SourceOrderPicker } from './components/SourceOrderPicker';
 import {
-  buildDeliveryPayload, createDelivery, deleteDelivery, deliveryForm, emptyDelivery, getDelivery,
-  OverDeliveryConfirmationRequired, sourceOrderForm, updateDelivery, validateDelivery,
+  buildDeliveryPayload, createDelivery, deleteDelivery, deliveryForm, emptyDelivery, getDelivery, newDeliveryRow,
+  OverDeliveryConfirmationRequired, processDeliveryStock, sourceOrderForm, StockShortageConflict, updateDelivery, validateDelivery,
 } from './services/salesDelivery.service';
 import type { DeliveryForm, DeliveryItem, DeliveryPageProps, DeliveryPayload, DeliveryRow, SourceOrderRow } from './types/salesDelivery.types';
 
@@ -52,6 +62,7 @@ type Props = DeliveryPageProps & {
   onPendingChange?: (pending: boolean) => void;
   onEmbeddedActionsChange?: (actions: DeliveryEmbeddedActionState | null) => void;
 };
+const STOCK_CONFLICT_MESSAGE = '재고가 부족해 저장하지 못했습니다. 다른 사용자가 먼저 출고했을 수 있습니다. 가용재고를 다시 불러왔으니 확인한 뒤 다시 저장해 주세요.';
 export function SalesDeliveryCreatePage({
   currentMenuName, content, breadcrumbItems, selectedMenuPermissions: permissions, salesDeliveryId,
   embedded = false, mode = 'edit', onSaved, onDeleted, onDirtyChange, onPendingChange, onEmbeddedActionsChange,
@@ -73,12 +84,16 @@ export function SalesDeliveryCreatePage({
   const [locked, setLocked] = useState(false);
   const [error, setError] = useState('');
   const [dateError, setDateError] = useState('');
-  const { showSuccess } = useNotification();
+  const { showSuccess, showWarning } = useNotification();
   const [sourceOpen, setSourceOpen] = useState(false);
   const [materialOpen, setMaterialOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<(string | number)[]>([]);
   const [confirm, setConfirm] = useState<'new' | 'delete' | null>(null);
   const [overDelivery, setOverDelivery] = useState<{ payload: DeliveryPayload; message: string } | null>(null);
+  const [lotDialog, setLotDialog] = useState<DeliveryRow | null>(null);
+  const [lotDialogError, setLotDialogError] = useState('');
+  // LOT 창에서 다른 창고로 바꾼 직후인지. 새 창고의 FEFO 배정이 도착하면 창의 입력을 다시 채운다.
+  const [lotSwitched, setLotSwitched] = useState(false);
   const { confirm: requestConfirmation, dialog } = useCommonConfirmDialog();
   const grid = useRef<F1GridRef<DeliveryRow>>(null);
   const busy = useRef(false);
@@ -91,7 +106,24 @@ export function SalesDeliveryCreatePage({
   // 명세서가 발행되었거나 매출마감된 출하는 서버도 수정/삭제를 막는다(409). 화면도 미리 막고 이유를 보여 준다.
   const downstreamLocked = Boolean(item?.details?.some((detail) => detail.detailStatus === '명세서발행' || detail.detailStatus === '매출마감'));
   const editable = canSave && !pending && !loading && !locked && !downstreamLocked && !overDelivery && policyReady;
-  const dirty = JSON.stringify(form) !== baseline;
+  // 재고 연동 이전 납품(상세가 모두 NA)은 재고 UI·경고를 보이지 않고 창고·LOT도 보내지 않는다. 신규 납품은 항상 연동한다.
+  const stockLinked = !isLegacyStockDelivery(item);
+  // 재고 미처리 행의 재고 처리는 명세서·매출마감이 있어도 수정 화면에서 할 수 있다(수량·단가는 그대로 잠김).
+  const stockProcessAllowed = stockLinked && mode === 'edit' && canSave && Boolean(savedId) && !pending && !loading
+    && !locked && !overDelivery && policyReady;
+  const warehouses = useDeliveryWarehouses(canRead && mode !== 'view');
+  // 출하수량은 영업 정책(GRID_DECIMAL_SALES)을, 재고 연계 수량(가용·LOT 배정·부족)은 재고관리 정책(GRID_DECIMAL_STOCK)을 따른다.
+  // 두 정책 자릿수가 달라도 배정 합계 일치 판정은 정확한 십진 문자열로 한다.
+  const stockDecimalRule = useStockDecimalRule();
+  const headerWarehouseRef = useRef(warehouses.headerWarehouseId);
+  useEffect(() => { headerWarehouseRef.current = warehouses.headerWarehouseId; }, [warehouses.headerWarehouseId]);
+  const stock = useDeliveryStockAllocation({
+    enabled: stockLinked,
+    excludeSource: savedId ? { sourceType: SALES_DELIVERY_STOCK_SOURCE, sourceId: savedId } : undefined,
+    onError: setError,
+  });
+  const resetStock = stock.reset;
+  const dirty = JSON.stringify(form) !== baseline || stock.dirty;
   useUnsavedChangesBeforeUnload(dirty);
   const blocker = useBlocker(!embedded && (dirty || pending));
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
@@ -99,13 +131,17 @@ export function SalesDeliveryCreatePage({
   const policyRef = useRef(policy);
   const amountRuleRef = useRef(amountRule);
   policyRef.current = policy; amountRuleRef.current = amountRule;
-  const applyForm = useCallback((next: DeliveryForm) => {
+  const applyForm = useCallback((next: DeliveryForm, linked = true, deliveryId?: number) => {
     if (next.deliveryDt) deliveryDateTouchedRef.current = true;
     setForm(next); setRows(next.details); setGridKey((value) => value + 1);
     setBaseline(JSON.stringify(next)); setSelectedIds([]); setDateError('');
-  }, []);
+    setLotDialog(null);
+    resetStock(next.details, linked, mode !== 'view',
+      deliveryId ? { sourceType: SALES_DELIVERY_STOCK_SOURCE, sourceId: deliveryId } : undefined);
+  }, [resetStock, mode]);
   const applyItem = useCallback((next: DeliveryItem) => {
-    setItem(next); setSavedId(next.salesDeliveryId); setLocked(false); applyForm(deliveryForm(next, amountRuleRef.current, policyRef.current));
+    setItem(next); setSavedId(next.salesDeliveryId); setLocked(false);
+    applyForm(deliveryForm(next, amountRuleRef.current, policyRef.current), !isLegacyStockDelivery(next), next.salesDeliveryId);
   }, [applyForm]);
   const load = useCallback(async (id: number) => {
     setLoading(true); setLoadError(null); setError('');
@@ -144,10 +180,27 @@ export function SalesDeliveryCreatePage({
     if (key === 'deliveryDt') deliveryDateTouchedRef.current = true;
     setForm((current) => ({ ...current, [key]: value })); setError('');
   };
+  const syncStock = stock.sync;
   const handleChanges = useCallback((changes: F1GridChanges<DeliveryRow>) => {
     const active = activeDeliveryRows(rows, changes);
     setForm((current) => ({ ...current, details: active }));
-  }, [rows]);
+    // 품목·창고·수량이 바뀐 행은 FEFO로 다시 배정한다(직접 지정 LOT는 차이만 조정).
+    syncStock(active);
+  }, [rows, syncStock]);
+  /** 새 행은 헤더 출고창고(입력 편의 기본값)를 물려받는다. */
+  const createRow = useCallback((): DeliveryRow => ({
+    ...newDeliveryRow(), warehouseId: stockLinked ? headerWarehouseRef.current : '',
+  }), [stockLinked]);
+  /** 헤더 출고창고를 바꾸면 이 행만 창고를 바꾼 행을 빼고 모든 행에 다시 적용한다. */
+  const changeHeaderWarehouse = (value: string) => {
+    warehouses.setHeaderWarehouseId(value);
+    const current = grid.current?.getActiveRows() ?? form.details;
+    if (!current.some((row) => !row.warehouseManual && row.warehouseId !== value)) return;
+    const next = current.map((row) => (row.warehouseManual ? row
+      : { ...row, warehouseId: value, warehouseName: warehouses.labelOf(value) || null }));
+    setRows(next); setForm((value2) => ({ ...value2, details: next })); setGridKey((key) => key + 1);
+    syncStock(next);
+  };
   const openMaterial = useCallback((patch: (changes: Partial<DeliveryRow>) => void) => {
     materialPatch.current = patch; setMaterialOpen(true);
   }, []);
@@ -167,6 +220,8 @@ export function SalesDeliveryCreatePage({
       setPending(false);
     }
   };
+  const refreshAllStock = stock.refreshAll;
+  const rememberWarehouse = warehouses.remember;
   const savePayload = useCallback(async (payload: DeliveryPayload) => {
     if (busy.current || !canSave || !policyReady) return;
     busy.current = true; setPending(true); setError('');
@@ -177,21 +232,37 @@ export function SalesDeliveryCreatePage({
       setSavedId(saved.salesDeliveryId);
       setItem(saved);
       setLocked(true);
+      if (payload.allowStockPending !== undefined) rememberWarehouse(headerWarehouseRef.current);
       try {
         const detail = await getDelivery(saved.salesDeliveryId);
-        applyItem(detail); showSuccess(`출하가 저장되었습니다. 출하번호: ${detail.deliveryNo}`); onSaved?.(detail);
+        applyItem(detail);
+        // LOT를 배정해 보낸 행이 서버에서 재고 미처리로 저장되면(그 사이 재고 부족) 성공으로 넘기지 않고 알린다.
+        const silent = payload.allowStockPending ? silentlyPendingDetails(payload, detail) : [];
+        if (silent.length > 0) {
+          const names = silent.map((row) => `${row.materialCode ?? ''} ${row.materialName ?? ''}`.trim() || `${row.lineNo}행`).join(', ');
+          showWarning(`출하가 저장되었습니다. 출하번호: ${detail.deliveryNo}. 다음 품목은 저장 중 재고가 부족해 재고 미처리로 저장되었습니다: ${names}`);
+        } else {
+          showSuccess(`출하가 저장되었습니다. 출하번호: ${detail.deliveryNo}`);
+        }
+        onSaved?.(detail);
       } catch {
         setError(`출하는 저장되었지만 다시 불러오지 못했습니다. 출하번호: ${saved.deliveryNo}. 재조회를 눌러 주세요.`);
       }
     } catch (cause) {
       if (cause instanceof OverDeliveryConfirmationRequired) {
         setOverDelivery({ payload, message: cause.message });
+      } else if (cause instanceof StockShortageConflict) {
+        // 입력은 그대로 두고 가용재고·제안을 다시 받아 부족 행을 다시 보여 준다.
+        setError(`${STOCK_CONFLICT_MESSAGE} ${cause.message}`.trim());
+        refreshAllStock(grid.current?.getActiveRows() ?? []);
       } else {
         setError(cause instanceof Error ? cause.message : '출하 저장에 실패했습니다.');
       }
     }
     finally { busy.current = false; setPending(false); }
-  }, [showSuccess, canSave, policyReady, savedId, applyItem, onSaved]);
+  }, [showSuccess, showWarning, canSave, policyReady, savedId, applyItem, onSaved, refreshAllStock, rememberWarehouse]);
+  const settleStock = stock.settle;
+  const mergeStock = stock.merge;
   const save = useCallback(async () => {
     if (!editable || (savedId !== undefined && !dirty) || busy.current) return;
     const deliveryDt = normalizeDateInput(form.deliveryDt);
@@ -202,8 +273,60 @@ export function SalesDeliveryCreatePage({
     const message = validateDelivery(current, policy);
     const gridValid = grid.current?.validate() ?? true;
     if (message || !gridValid) { if (message) setError(message); return; }
-    await savePayload(buildDeliveryPayload(current, policy));
-  }, [editable, form, savePayload, policy, savedId, dirty]);
+    let allowPending = false;
+    if (stockLinked) {
+      // 마지막 셀 변경의 배정 조회까지 끝난 값으로 판단한다.
+      syncStock(current.details);
+      await settleStock();
+      current.details = mergeStock(current.details);
+      const shortages = current.details.filter((row) => row.stockStatus !== 'PENDING' && !isFullyAllocated(row));
+      if (shortages.length > 0) {
+        const confirmed = await requestConfirmation({
+          title: '⚠ 재고가 부족한 품목이 있습니다',
+          description: <DeliveryStockShortageMessage rows={shortages} decimalRule={stockDecimalRule} />,
+          confirmLabel: '경고 확인, 재고 미처리로 저장',
+          cancelLabel: '돌아가서 수정',
+        });
+        if (!confirmed) return;
+        allowPending = true;
+      }
+    }
+    await savePayload(buildDeliveryPayload(current, policy, { linked: stockLinked, allowPending }));
+  }, [editable, form, savePayload, policy, savedId, dirty, stockLinked, syncStock, settleStock, mergeStock, requestConfirmation, stockDecimalRule]);
+  /** 재고 미처리 행에 배정한 LOT로 바로 재고 처리(오늘 날짜 출고)한다. 일반 저장과 별도 경로다. */
+  const processPendingRow = useCallback(async (row: DeliveryRow, allocations: StockAllocation[]) => {
+    if (!stockProcessAllowed || !savedId || busy.current) return;
+    if (!row.salesDeliveryDetailId || !row.warehouseId) {
+      setLotDialogError('출고창고를 선택하고 LOT를 배정해 주세요.');
+      return;
+    }
+    const label = `${row.materialCode ?? ''} ${row.materialName ?? ''}`.trim();
+    const confirmed = await requestConfirmation({
+      title: '재고 처리',
+      description: `${label} ${formatStockQty(stockQtyOf(row.deliveryQty), stockDecimalRule)}을(를) 오늘 날짜로 재고에서 출고합니다.`
+        + (dirty ? ' 저장하지 않은 다른 변경 내용은 반영되지 않고 다시 불러옵니다.' : '') + ' 재고 처리하시겠습니까?',
+      confirmLabel: '재고 처리하기',
+    });
+    if (!confirmed) return;
+    busy.current = true; setPending(true); setError(''); setLotDialogError('');
+    try {
+      const processed = await processDeliveryStock(savedId, { details: [{
+        salesDeliveryDetailId: row.salesDeliveryDetailId, warehouseId: Number(row.warehouseId), lots: toLotPayload(allocations),
+      }] });
+      let detail = processed;
+      try { detail = await getDelivery(savedId); } catch { /* 처리 응답의 납품으로 보여 준다. */ }
+      applyItem(detail);
+      showSuccess(`재고 처리되었습니다. 출하번호: ${detail.deliveryNo}`);
+      onSaved?.(detail);
+    } catch (cause) {
+      if (cause instanceof StockShortageConflict) {
+        setLotDialogError(`${STOCK_CONFLICT_MESSAGE} ${cause.message}`.trim());
+        refreshAllStock([row]);
+      } else {
+        setLotDialogError(cause instanceof Error ? cause.message : '재고 처리에 실패했습니다.');
+      }
+    } finally { busy.current = false; setPending(false); }
+  }, [stockProcessAllowed, savedId, requestConfirmation, dirty, applyItem, showSuccess, onSaved, refreshAllStock, stockDecimalRule]);
   const requestDelete = useCallback(() => setConfirm('delete'), []);
   const deleteDisabled = pending || loading || locked || downstreamLocked || Boolean(overDelivery);
   useEffect(() => {
@@ -224,13 +347,34 @@ export function SalesDeliveryCreatePage({
   const selectSource = useCallback((source: SourceOrderRow[]) => {
     try {
       const next = sourceOrderForm(source, form.deliveryDt, amountRule, policy);
-      setForm(next); setRows(next.details); setGridKey((value) => value + 1);
+      const header = headerWarehouseRef.current;
+      const withWarehouse = { ...next, details: next.details.map((row) => ({ ...row, warehouseId: header })) };
+      setForm(withWarehouse); setRows(withWarehouse.details); setGridKey((value) => value + 1);
       setSelectedIds([]); setSourceOpen(false); setError('');
+      syncStock(withWarehouse.details);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '출하 금액을 계산할 수 없습니다.');
     }
-  }, [amountRule, policy, form.deliveryDt]);
+  }, [amountRule, policy, form.deliveryDt, syncStock]);
   const handleCalculationError = useCallback((cause: Error) => setError(cause.message), []);
+  const lotEditable = useCallback((row: DeliveryRow) => editable || (stockProcessAllowed && row.stockStatus === 'PENDING'),
+    [editable, stockProcessAllowed]);
+  const ensureLots = stock.ensureLots;
+  const openLot = useCallback((row: DeliveryRow) => {
+    setLotDialogError('');
+    setLotDialog(row); setLotSwitched(false);
+    if (mode !== 'view' && lotEditable(row)) ensureLots(row);
+  }, [mode, lotEditable, ensureLots]);
+  const stockColumns = useMemo<DeliveryStockColumns | undefined>(() => (stockLinked ? {
+    entries: stock.entries,
+    warehouseOptions: warehouses.options,
+    showAvailable: mode !== 'view',
+    canEditWarehouse: lotEditable,
+    chipReadOnly: (row) => mode === 'view' || !lotEditable(row),
+    onOpenLot: openLot,
+    decimalRule: stockDecimalRule,
+  } : undefined), [stockLinked, stock.entries, warehouses.options, mode, lotEditable, openLot, stockDecimalRule]);
+  const pendingRows = stockLinked ? form.details.filter((row) => row.stockStatus === 'PENDING') : [];
   const actions: PermissionActionGroupDefinition[] = [
     { key: 'write', actions: [
       { label: '신규', icon: NoteAddOutlinedIcon, visible: Boolean(permissions?.create) && mode !== 'view',
@@ -257,6 +401,32 @@ export function SalesDeliveryCreatePage({
   } catch {
     totals = null;
   }
+  // 출하 LOT 수량은 서버가 출하수량(deliveryQty, 영업 정책) 규칙으로 검증하므로 입력 자릿수는 그 자릿수를 넘지 않는다.
+  const deliveryQtyPlaces = policy ? resolveDecimalColumn(contract.deliveryQty, policy).places : undefined;
+  const lotRow = lotDialog;
+  const lotEntry = lotRow ? stock.entries[lotRow.rowId] : undefined;
+  const lotReadOnly = !lotRow || mode === 'view' || !lotEditable(lotRow);
+  // 재고가 부족한 행이면 다른 창고별 가용재고를 보여 주고 눌러서 그 행의 출고창고를 바꿀 수 있게 한다(설계 5.3).
+  const otherWarehouses = useOtherWarehouseStock({
+    enabled: Boolean(stockLinked && mode !== 'view' && lotRow?.warehouseId && lotEntry && !lotEntry.loading
+      && isPositiveStockQty(lotEntry.shortageQty)),
+    materialId: lotRow?.materialId,
+    warehouseId: lotRow?.warehouseId ?? '',
+    warehouseOptions: warehouses.options,
+    // 미처리 행은 재고 처리 API가 제외 원천 없이 판단하므로 이 납품의 출고분을 되돌려 보여 주지 않는다.
+    excludeSource: savedId && lotRow?.stockStatus !== 'PENDING'
+      ? { sourceType: SALES_DELIVERY_STOCK_SOURCE, sourceId: savedId } : undefined,
+  });
+  /** 다른 창고 안내에서 고른 창고로 이 행만 바꾸고(헤더 기본값을 따라가지 않게) FEFO를 다시 받는다. 창은 열어 둔 채 새 배정을 보여 준다. */
+  const selectLotWarehouse = (row: DeliveryRow, warehouseId: string) => {
+    if (mode === 'view' || !lotEditable(row)) return;
+    const current = grid.current?.getActiveRows() ?? form.details;
+    const next = current.map((item) => (item.rowId === row.rowId
+      ? { ...item, warehouseId, warehouseManual: true, warehouseName: warehouses.labelOf(warehouseId) || null } : item));
+    setRows(next); setForm((value) => ({ ...value, details: next })); setGridKey((key) => key + 1);
+    setLotDialog(next.find((item) => item.rowId === row.rowId) ?? null); setLotDialogError(''); setLotSwitched(true);
+    syncStock(next);
+  };
   if (!canRead) return <Alert severity="warning">출하등록 조회 권한이 없습니다.</Alert>;
   return <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
     {!embedded ? <PageHeader breadcrumbItems={breadcrumbItems.length ? breadcrumbItems : [currentMenuName]} description={content.description} actionGroups={actions} /> : null}
@@ -271,7 +441,13 @@ export function SalesDeliveryCreatePage({
           ? <SalesDecimalPolicyError status={policyState.status} network={policyState.network} /> : null}
         {error ? <Alert severity="error" onClose={() => setError('')}>{error}</Alert> : null}
       </PageMessageSlot>
-      {downstreamLocked ? <Alert severity="info">거래명세서가 발행되었거나 매출마감된 출하는 수정/삭제할 수 없습니다. 명세서(또는 마감)를 먼저 취소해 주세요.</Alert> : null}
+      {downstreamLocked ? <Alert severity="info">거래명세서가 발행되었거나 매출마감된 출하는 수정/삭제할 수 없습니다. 명세서(또는 마감)를 먼저 취소해 주세요.
+        {pendingRows.length > 0 ? ' 재고 미처리 품목의 재고 처리는 할 수 있습니다.' : ''}</Alert> : null}
+      {pendingRows.length > 0 ? <StockPendingBanner count={pendingRows.length}
+        onProcess={stockProcessAllowed ? () => {
+          const target = (grid.current?.getActiveRows() ?? form.details).find((row) => row.stockStatus === 'PENDING');
+          if (target) openLot(target);
+        } : undefined} /> : null}
       {locked && savedId ? <Button startIcon={<SearchIcon />} disabled={pending || loading} onClick={() => void load(savedId)}>재조회</Button> : null}
       {loading ? <Typography role="status">출하를 불러오는 중입니다.</Typography> : null}
         <Paper variant="outlined" sx={{ p: 2, minWidth: 0, borderRadius: 1 }}>
@@ -315,6 +491,9 @@ export function SalesDeliveryCreatePage({
                 <Tooltip title="수주 선택"><span><IconButton size="small" aria-label="수주 선택" disabled={!editable || Boolean(savedId)}
                   onClick={() => setSourceOpen(true)}><SearchIcon fontSize="small" /></IconButton></span></Tooltip>
               </InputAdornment> : null } }} />
+            {stockLinked && mode !== 'view' ? <StockWarehouseField value={warehouses.headerWarehouseId} options={warehouses.options}
+              onChange={changeHeaderWarehouse} disabled={!editable} error={Boolean(warehouses.error)}
+              helperText={warehouses.error || '전체 행 기본값(저장 안 함)'} /> : null}
             <TextField size="small" label="출하장소" value={form.deliveryPlace} disabled={!editable} onChange={(event) => change('deliveryPlace', event.target.value)} slotProps={{ htmlInput: { maxLength: 200 } }} />
             <TextField select size="small" label="배송방법" value={form.deliveryMethod}
               error={Boolean(commonCodesError)} helperText={commonCodesError || undefined}
@@ -352,7 +531,8 @@ export function SalesDeliveryCreatePage({
         </Box>
         <Box sx={{ flex: '1 0 260px', minHeight: 260, minWidth: 0, overflow: 'hidden', px: 2 }}>
           <DeliveryDetailGrid key={gridKey} gridRef={grid} rows={rows} disabled={!editable} source={form.deliveryType === 'ORDER'}
-            onChanges={handleChanges} onSelection={setSelectedIds} onMaterial={openMaterial} onCalculationError={handleCalculationError} />
+            onChanges={handleChanges} onSelection={setSelectedIds} onMaterial={openMaterial} onCalculationError={handleCalculationError}
+            stock={stockColumns} createRow={createRow} />
         </Box>
         <Box aria-label="출하 금액 합계" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' }, gap: 1, p: 2 }}>
           {([['공급가 합계', totals?.supplyAmount, summaryRules?.supplyAmount], ['부가세 합계', totals?.vatAmount, summaryRules?.vatAmount], ['총 합계', totals?.totalAmount, summaryRules?.totalAmount]] as const).map(([label, amount, displayRule]) => (
@@ -371,6 +551,22 @@ export function SalesDeliveryCreatePage({
         materialPatch.current?.({ materialId: material.id, materialCode: material.code, materialName: material.name });
         setMaterialOpen(false); materialPatch.current = null;
       }} />
+    {lotRow ? <StockLotAssignDialog open onClose={() => { setLotDialog(null); setLotSwitched(false); }}
+      inputPlaces={deliveryQtyPlaces}
+      resetKey={lotSwitched ? `${lotRow.warehouseId}|${lotEntry?.loading ? 'loading' : 'ready'}` : lotRow.rowId}
+      materialLabel={`${lotRow.materialCode ?? ''} ${lotRow.materialName ?? ''}`.trim()}
+      warehouseName={warehouses.labelOf(lotRow.warehouseId) || lotRow.warehouseName || ''}
+      requiredQty={normalizeStockQty(stockQtyOf(lotRow.deliveryQty))}
+      lots={lotReadOnly ? (lotRow.savedLots ?? []) : lotEntry?.lots ?? []}
+      value={lotEntry?.allocations ?? lotRow.allocations}
+      readOnly={lotReadOnly} loading={Boolean(lotEntry?.loading)} decimalRule={stockDecimalRule}
+      notice={<DeliveryOtherWarehouseStock {...otherWarehouses} readOnly={lotReadOnly} decimalRule={stockDecimalRule}
+        onSelect={(warehouseId) => selectLotWarehouse(lotRow, warehouseId)} />}
+      error={lotDialogError || (!lotReadOnly && !lotRow.warehouseId ? '출고창고를 먼저 선택해 주세요.' : '')}
+      onApply={(allocations) => {
+        if (lotRow.stockStatus === 'PENDING') { void processPendingRow(lotRow, allocations); return; }
+        stock.applyManual(lotRow.rowId, allocations); setLotDialog(null);
+      }} /> : null}
     <UnsavedChangesConfirmDialog open={confirm !== null} title={confirm === 'delete' ? '출하 삭제' : '저장하지 않은 변경사항'}
       description={confirm === 'delete' ? '이 출하를 삭제하시겠습니까?' : '입력 내용을 버리고 신규 문서를 작성하시겠습니까?'}
       onCancel={() => setConfirm(null)} onContinue={() => confirm === 'delete' ? void remove() : reset()} />

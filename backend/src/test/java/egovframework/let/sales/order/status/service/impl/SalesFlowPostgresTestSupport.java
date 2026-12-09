@@ -204,7 +204,9 @@ final class SalesFlowPostgresTestSupport {
         SalesDeliveryServiceImpl salesDeliveryService(SalesDeliveryDAO dao, IdSequenceService sequences,
                 SalesDeliveryPlanServiceImpl plans, SystemPolicyService policy, SalesStatementServiceImpl statements,
                 SystemChangeHistoryService history, SalesLineStatusService lineStatus) {
-            return new SalesDeliveryServiceImpl(dao, sequences, plans, policy, statements, history, lineStatus);
+            // 영업 흐름 검증용: 납품은 재고 미처리(동의)로 저장하므로 재고 기록기는 호출되지 않는다.
+            return new SalesDeliveryServiceImpl(dao, sequences, plans, policy, statements, history, lineStatus,
+                    mock(egovframework.let.sales.shipment.delivery.service.impl.SalesDeliveryStockRecorder.class));
         }
 
         @Bean

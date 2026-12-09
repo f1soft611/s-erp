@@ -1802,3 +1802,15 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 
 - 2026-12-08: 수주 헤더 부가세구분·부가세포함 컬럼 이력 `20261208_004`(db/migrations 1103, `tb_sales_order_hd.tax_type varchar(20) NOT NULL DEFAULT 'TAXABLE'`, `vat_included_at char(1) NOT NULL DEFAULT 'N'` + CHECK)와 공통코드 그룹 `SALES_TAX_TYPE`(sort 310) seed 이력 `20261208_005`(db/migrations 1104)를 정의했다. 개발 DB에는 오너 확인 후 적용한다. [변경 이력](20261208/20261208_004_change_sales_order_tax_type_vat_included.md), [공통코드](20261208/20261208_005_change_sales_tax_type_codes.md)
 - 2026-12-08: 위 다섯 건의 적용 순서는 db/migrations 1100 → 1101 → 1102 → 1103 → 1104(이력 번호 001 → 005)이며, 번호 대응과 확인 쿼리는 [적용 가이드](20261208/20261208_000_apply_guide.md)에 있다.
+
+### 납품 재고 연계: tb_sales_delivery_dt 컬럼, tb_sales_delivery_lot_dt (2026-12-09, 적용 완료)
+
+상태: **적용 완료** (2026-12-09, 대상 `s-erp_central`, db/migrations 1100 / 이력 `20261209_002`). 읽기 전용 MCP로 확인했다.
+
+| 테이블 | 컬럼 | 제약·인덱스 |
+|---|---|---|
+| `tb_sales_delivery_dt` (추가) | `warehouse_id bigint NULL`, `stock_status varchar(10) NOT NULL DEFAULT 'NA'`, `stock_processed_at timestamp NULL`, `stock_processed_by varchar(100) NULL` | FK `fk_sales_delivery_dt_warehouse`, CHECK `ck_sales_delivery_dt_stock_status`(NA/APPLIED/PENDING), UNIQUE `uq_sales_delivery_dt_stock_ref (상세ID, 헤더ID, tenant_id, warehouse_id)`, 인덱스 `idx_sales_delivery_dt_warehouse` |
+| `tb_sales_delivery_lot_dt` (신규) | `sales_delivery_lot_id`(PK), `sales_delivery_detail_id`, `sales_delivery_id`, `tenant_id`, `warehouse_id`, `lot_seq`, `location_code ''`, `lot_id NOT NULL`, `delivery_qty numeric(19,6) > 0`, `created_at` | `uq_sales_delivery_lot_dt_seq (상세ID, lot_seq)`, FK 상세(상세·헤더·tenant·창고), FK `tb_material_lot (tenant_id, lot_id)`, FK `tb_warehouse_location (tenant_id, warehouse_id, location_code)` |
+| `tb_stock_ledger` (변경) | | `ck_stock_ledger_io_type`에 `SALES_DELIVERY` 추가(출고 부호 −1은 기존 규칙 ELSE) |
+
+- 기존 납품 상세는 `stock_status='NA'`로 남는다. LOT 미관리 품목은 공용 고정 LOT 행을 `lot_id`로 쓴다. 롤백은 SALES_DELIVERY 수불·LOT 상세·재고 처리 행이 있으면 중단한다. [변경 이력](20261209/20261209_002_change_sales_delivery_stock_link.md)

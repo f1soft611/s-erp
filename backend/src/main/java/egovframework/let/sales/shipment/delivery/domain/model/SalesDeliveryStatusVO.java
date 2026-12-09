@@ -38,4 +38,9 @@ public class SalesDeliveryStatusVO implements Serializable {
     private BigDecimal unitPrice;
     private BigDecimal supplyAmt;
     private BigDecimal vatAmt;
+    private Long warehouseId;
+    private String warehouseName;
+    private String stockStatus;
+    private java.time.LocalDateTime stockProcessedAt;
+    private String stockProcessedBy;
 }

@@ -55,4 +55,5 @@ export const SALES_STATEMENT_LABELS: Record<string, FieldEntry> = {
   'details[].supplyAmt': '공급가',
   'details[].vatAmt': '부가세',
   'details[].totalAmt': '금액',
+  'details[].stockPending': HIDDEN('재고 미처리 여부'),
 };

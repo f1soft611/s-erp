@@ -316,6 +316,45 @@ class SalesStatementServiceTest {
         return result;
     }
 
+    @Test
+    void autoIssue_withPendingLine_stillIssues() throws Exception {
+        Map<String, Object> pending = line(21L, 15L, 31L, false, false);
+        pending.put("stockStatus", "PENDING");
+        when(dao.lockDelivery(anyMap())).thenReturn(15L);
+        when(dao.selectAvailableDetailIdsByDelivery(anyMap())).thenReturn(Arrays.asList(21L));
+        when(dao.lockDeliveryDetails(anyMap())).thenReturn(Collections.singletonList(pending));
+        when(sequence.nextValue("SALES_STATEMENT_NO", "71", "20261109")).thenReturn(1L);
+        when(dao.insertHeader(anyMap())).thenReturn(100L);
+        when(dao.insertDetails(anyMap())).thenReturn(1);
+        Map<String, Object> persisted = statement();
+        persisted.put("salesStatementId", 100L);
+        when(dao.selectHeader(anyMap())).thenReturn(persisted);
+        when(dao.selectDetails(anyMap())).thenReturn(Collections.<Map<String, Object>>emptyList());
+
+        Map<String, Object> result = service.create(71L, "user01", 15L, "2026-11-09", "출하등록 자동 발행");
+
+        assertThat(result).containsEntry("salesStatementId", 100L);
+        verify(dao).insertHeader(anyMap());
+        verify(dao).insertDetails(anyMap());
+    }
+
+    @Test
+    void statementDetail_exposesStockPending() throws Exception {
+        Map<String, Object> header = statement();
+        header.put("salesStatementId", 100L);
+        Map<String, Object> detail = new HashMap<String, Object>();
+        detail.put("salesDeliveryDetailId", 21L);
+        detail.put("stockPending", Boolean.TRUE);
+        when(dao.selectHeader(anyMap())).thenReturn(header);
+        when(dao.selectDetails(anyMap())).thenReturn(Collections.singletonList(detail));
+
+        Map<String, Object> result = service.get(71L, "user01", 100L);
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> details = (List<Map<String, Object>>) result.get("details");
+        assertThat(details.get(0)).containsEntry("stockPending", Boolean.TRUE);
+    }
+
     private Map<String, Object> statement() {
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("statementNo", "TS-20261109-0001");

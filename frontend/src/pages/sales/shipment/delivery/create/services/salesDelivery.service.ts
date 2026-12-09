@@ -1,6 +1,7 @@
 import { apiDelete, apiGetWithExactDecimals, apiPostWithExactDecimals, apiPutWithExactDecimals } from '../../../../../../shared/services/apiClient';
 import { ApiResponseError } from '../../../../../../shared/services/apiErrors';
-import type { DeliveryFilters, DeliveryForm, DeliveryItem, DeliveryPayload, DeliveryRow, DeliveryStatusRow, SourceOrderRow, SourceOrderSearchFilters } from '../types/salesDelivery.types';
+import type { DeliveryFilters, DeliveryForm, DeliveryItem, DeliveryPayload, DeliveryRow, DeliveryStatusRow, DeliveryStockProcessPayload, SourceOrderRow, SourceOrderSearchFilters } from '../types/salesDelivery.types';
+import { isFullyAllocated, rowStockFromDetail, toLotPayload } from '../data/deliveryStock';
 import { addSalesOrderAmounts, calculateExactSalesAmounts, calculateSalesOrderAmounts, isExactSalesPolicyNumber, isSalesTaxable, type SalesAmountRule, type SalesTaxType } from '../../../../order/create/data/salesOrderAmounts';
 import { compareGridExactDecimals } from '../../../../../../shared/components/f1-grid/utils/gridExactDecimal';
 import type { GridDecimalModuleRule } from '../../../../../../shared/services/gridDecimalPolicy.service';
@@ -72,7 +73,8 @@ export function deliveryAmounts(qty: number | string, price: number | string, va
 export function newDeliveryRow(): DeliveryRow {
   return { rowId: `delivery-${crypto.randomUUID()}`, materialId: null, materialCode: '', materialName: '', unit: '',
     salesOrderId: null, orderNo: '', salesOrderDetailId: null, salesDeliveryPlanDetailId: null,
-    deliveryQty: 0, unitPrice: 0, ...deliveryAmounts(0, 0) };
+    deliveryQty: 0, unitPrice: 0, ...deliveryAmounts(0, 0),
+    warehouseId: '', allocations: [], shortageQty: '0', manualLot: false };
 }
 export function sourceOrderForm(rows: SourceOrderRow[], deliveryDt: string, rule?: SalesAmountRule, policy?: GridDecimalModuleRule): DeliveryForm {
   if (!rows.length) throw new Error('수주를 선택해 주세요.');
@@ -121,7 +123,8 @@ export function deliveryForm(item: DeliveryItem, rule?: SalesAmountRule, policy?
     customerCode: item.customerCode ?? '', customerName: item.customerName ?? '', salesOrderId: item.salesOrderId,
     orderNo: item.orderNo ?? '', deliveryPlace: item.deliveryPlace ?? '', deliveryMethod: item.deliveryMethod ?? '',
     remark: item.remark ?? '', details: item.details.map((row) => ({
-      ...row, rowId: `delivery-${row.salesDeliveryDetailId}`, vatManual: loadedVatManual(row, rule, policy),
+      ...row, ...rowStockFromDetail(row), rowId: `delivery-${row.salesDeliveryDetailId}`,
+      vatManual: loadedVatManual(row, rule, policy),
     })) };
 }
 function validDate(value: string) {
@@ -175,17 +178,33 @@ export function validateDelivery(form: DeliveryForm, policy?: GridDecimalModuleR
   }
   return '';
 }
-export function buildDeliveryPayload(form: DeliveryForm, decimalPolicy?: GridDecimalModuleRule): DeliveryPayload {
+/**
+ * 재고 연동 저장 옵션. linked=false(연동 이전 납품·생략)이면 창고·LOT·동의 값을 보내지 않는다.
+ * allowPending은 부족·미배정 행을 재고 미처리로 저장하는 데 사용자가 동의했을 때만 true다.
+ */
+export type DeliveryStockSaveOptions = { linked: boolean; allowPending?: boolean };
+export function buildDeliveryPayload(form: DeliveryForm, decimalPolicy?: GridDecimalModuleRule,
+  stock: DeliveryStockSaveOptions = { linked: false }): DeliveryPayload {
+  // 이미 재고 미처리인 행은 일반 저장에서 계속 미처리로 둔다(재고 처리는 별도 경로). 그래서 동의 값을 함께 보낸다.
+  const keepsPending = form.details.some((row) => row.stockStatus === 'PENDING');
   return { ...(decimalPolicy ? { decimalPolicy, decimalColumns: getDecimalColumnContract('sales.delivery') } : {}), deliveryDt: form.deliveryDt, deliveryType: form.deliveryType, customerId: Number(form.customerId),
     salesOrderId: form.deliveryType === 'ORDER' ? form.salesOrderId : null,
     deliveryPlace: form.deliveryPlace.trim(), deliveryMethod: form.deliveryMethod.trim(), remark: form.remark.trim(),
+    ...(stock.linked ? { allowStockPending: Boolean(stock.allowPending) || keepsPending } : {}),
     details: form.details.map((row) => ({ materialId: Number(row.materialId),
     salesOrderId: form.deliveryType === 'ORDER' ? row.salesOrderId ?? form.salesOrderId : null,
       salesOrderDetailId: form.deliveryType === 'ORDER' ? row.salesOrderDetailId : null,
       salesDeliveryPlanDetailId: form.deliveryType === 'ORDER' ? row.salesDeliveryPlanDetailId : null,
       deliveryQty: row.deliveryQty, unitPrice: row.unitPrice,
       // 세액은 서버가 원천 수주 설정으로 계산한다. 사용자가 직접 수정한 행만 보낸다(서버는 이를 직접 입력으로 본다).
-      ...(row.vatManual ? { vatAmt: row.vatAmt } : {}) })) };
+      ...(row.vatManual ? { vatAmt: row.vatAmt } : {}),
+      ...(stock.linked ? deliveryStockPayload(row) : {}) })) };
+}
+/** 행의 창고·LOT. 미처리 행과 배정이 출하수량에 못 미치는 행은 LOT 없이(재고 미처리) 보낸다. */
+function deliveryStockPayload(row: DeliveryRow) {
+  const warehouseId = row.warehouseId ? Number(row.warehouseId) : null;
+  const pending = row.stockStatus === 'PENDING' || !isFullyAllocated(row);
+  return { warehouseId, lots: pending ? [] : toLotPayload(row.allocations) };
 }
 function requireItem(response: { item?: DeliveryItem | null }) {
   if (!response.item) throw new Error('출하 응답에 문서 정보가 없습니다.');
@@ -206,6 +225,16 @@ export class OverDeliveryConfirmationRequired extends Error {
     this.name = 'OverDeliveryConfirmationRequired';
   }
 }
+/**
+ * 서버가 잠근 뒤 재고가 부족하다고 판단했다(화면의 가용재고 확인 이후 다른 출고가 먼저 처리된 경우 등).
+ * 입력은 그대로 두고 가용재고를 다시 불러와 사용자가 다시 저장하게 한다.
+ */
+export class StockShortageConflict extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'StockShortageConflict';
+  }
+}
 async function saveDelivery(request: () => Promise<{ item?: DeliveryItem }>) {
   try {
     return requireItem(await request());
@@ -214,8 +243,16 @@ async function saveDelivery(request: () => Promise<{ item?: DeliveryItem }>) {
     if (cause instanceof ApiResponseError && cause.status === 409 && cause.message.startsWith(prefix)) {
       throw new OverDeliveryConfirmationRequired(cause.message.slice(prefix.length).trim());
     }
+    const stockPrefix = '[STOCK_PENDING_CONFIRM_REQUIRED]';
+    if (cause instanceof ApiResponseError && cause.status === 409 && cause.message.startsWith(stockPrefix)) {
+      throw new StockShortageConflict(cause.message.slice(stockPrefix.length).trim());
+    }
     throw cause;
   }
+}
+/** 재고 미처리 상세에 창고·LOT를 배정해 오늘 날짜로 출고한다. 명세서·매출마감 이후에도 허용된다. */
+export async function processDeliveryStock(id: number, payload: DeliveryStockProcessPayload) {
+  return saveDelivery(() => apiPostWithExactDecimals<{ item?: DeliveryItem }>(`${PATH}/${id}/stock-process`, payload, DELIVERY_DECIMAL_FIELDS));
 }
 export async function deleteDelivery(id: number) {
   await apiDelete(`${PATH}/${id}`);
@@ -234,7 +271,7 @@ export async function searchSourceOrders(filters: SourceOrderSearchFilters) {
 export function defaultDeliveryFilters(date = new Date()): DeliveryFilters {
   return { deliveryDtFrom: localDate(new Date(date.getFullYear(), date.getMonth(), 1)),
     deliveryDtTo: localDate(new Date(date.getFullYear(), date.getMonth() + 1, 0)), keyword: '', deliveryType: '',
-    customerKeyword: '', materialKeyword: '', deliveryNo: '' };
+    customerKeyword: '', materialKeyword: '', deliveryNo: '', stockStatus: '' };
 }
 export function validDeliveryPeriod(filters: Pick<DeliveryFilters, 'deliveryDtFrom' | 'deliveryDtTo'>) {
   return validDate(filters.deliveryDtFrom) && validDate(filters.deliveryDtTo) && filters.deliveryDtFrom <= filters.deliveryDtTo;
@@ -244,7 +281,8 @@ export function restoreDeliveryFilters(value: unknown, fallback: DeliveryFilters
   const candidate = value as Record<string, unknown>;
   if (!Object.keys(fallback).every((key) => typeof candidate[key] === 'string')) return fallback;
   const filters = candidate as DeliveryFilters;
-  return validDeliveryPeriod(filters) && ['', 'DIRECT', 'ORDER'].includes(filters.deliveryType) ? filters : fallback;
+  return validDeliveryPeriod(filters) && ['', 'DIRECT', 'ORDER'].includes(filters.deliveryType)
+    && ['', 'PENDING', 'APPLIED'].includes(filters.stockStatus) ? filters : fallback;
 }
 export async function getDeliveryStatus(filters: DeliveryFilters): Promise<DeliveryStatusRow[]> {
   if (!validDeliveryPeriod(filters)) throw new Error('출하일 기간의 시작일과 종료일을 확인해 주세요.');
