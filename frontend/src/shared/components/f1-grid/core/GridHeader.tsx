@@ -85,6 +85,8 @@ type GridHeaderProps<T extends object> = {
   leftOffsets: Record<string, number>;
   rightOffsets: Record<string, number>;
   editableColumnFields?: Set<string>;
+  bulkEditableFields?: Set<string>;
+  onBulkEdit: (column: F1GridColumn<T>) => void;
   showFormAction?: boolean;
   formActionWidth?: number;
   formActionRightOffset?: number;
@@ -127,6 +129,8 @@ function GridHeaderInner<T extends object>({
   leftOffsets,
   rightOffsets,
   editableColumnFields,
+  bulkEditableFields,
+  onBulkEdit,
   showFormAction = false,
   formActionWidth = 48,
   formActionRightOffset = 0,
@@ -746,6 +750,17 @@ function GridHeaderInner<T extends object>({
         >
           컬럼 목록
         </MenuItem>
+        {menuColumn?.bulkEdit && menuColumn.type !== 'rownumber' ? (
+          <MenuItem
+            disabled={!bulkEditableFields?.has(String(menuColumn.field))}
+            onClick={() => {
+              onBulkEdit(menuColumn);
+              closeMenus();
+            }}
+          >
+            일괄 입력
+          </MenuItem>
+        ) : null}
         {!disableFiltering ? (
           <>
             <Divider />
@@ -955,6 +970,7 @@ export function GridHeader<T extends object>(props: GridHeaderProps<T>) {
     onApplyFilter: (...args: Parameters<GridHeaderProps<T>['onApplyFilter']>) => latestProps.current.onApplyFilter(...args),
     onPinColumn: (...args: Parameters<GridHeaderProps<T>['onPinColumn']>) => latestProps.current.onPinColumn(...args),
     onReorderColumn: (source: string, target: string, position?: 'before' | 'after') => latestProps.current.onReorderColumn?.(source, target, position),
+    onBulkEdit: (...args: Parameters<GridHeaderProps<T>['onBulkEdit']>) => latestProps.current.onBulkEdit(...args),
   }), []);
   return <MemoizedGridHeader {...props} {...handlers}
     onReorderColumn={props.onReorderColumn ? handlers.onReorderColumn : undefined} />;

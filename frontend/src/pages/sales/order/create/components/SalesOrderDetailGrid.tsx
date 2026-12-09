@@ -73,6 +73,7 @@ export function SalesOrderDetailGrid({
       onChangesChange={onChangesChange}
       onSelectionChange={onSelectionChange}
       showCheckbox
+      multiSelect
       height="100%"
       minHeight={260}
       allowAddRowInContextMenu={!disabled}

@@ -202,6 +202,8 @@ export type F1GridColumn<T extends object> = {
   flex?: number;
   maxWidth?: number;
   editable?: boolean | ((row: T) => boolean);
+  /** 일괄 입력 opt-in. 함수는 기준 행과 대상 행의 업무 호환성을 판정한다. */
+  bulkEdit?: boolean | ((row: T, sourceRow: T) => boolean);
   type?: F1GridEditorType;
   format?: string;
   decimalPlaces?: number;
