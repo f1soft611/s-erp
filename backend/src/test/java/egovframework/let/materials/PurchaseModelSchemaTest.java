@@ -24,7 +24,10 @@ class PurchaseModelSchemaTest {
 
     private static final String[] ROOTS = {
         "src/main/java/egovframework/let/materials",
-        "src/main/java/egovframework/let/quality"
+        "src/main/java/egovframework/let/quality",
+        "src/main/java/egovframework/let/stock/closing",
+        "src/main/java/egovframework/let/stock/opening",
+        "src/main/java/egovframework/let/stock/status"
     };
 
     @Test

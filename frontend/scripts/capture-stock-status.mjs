@@ -76,11 +76,11 @@ function menusFor() {
   const leaf = (id, parent, name, p) => ({ menuId: id, parentMenuId: parent, name, path: p, permissions: allPermissions });
   return {
     user: { userId: 'fixture', name: '화면 검증', roles: ['TENANT_ADMIN'], roleName: 'TENANT_ADMIN' },
-    menus: [{ menuId: 10, name: '구매자재', path: '/materials', icon: 'Inventory', children: [
-      { menuId: 30, parentMenuId: 10, name: '재고관리', path: '/materials/stock', children: [
-        leaf(31, 30, '기초재고등록', '/materials/stock/opening-create'),
-        leaf(32, 30, '기초재고현황', '/materials/stock/opening-status'),
-        leaf(33, 30, '재고현황', '/materials/stock/onhand-status'),
+    menus: [{ menuId: 10, name: '재고관리', path: '/stock', icon: 'Inventory', children: [
+      { menuId: 30, parentMenuId: 10, name: '재고관리', path: '/stock/stock', children: [
+        leaf(31, 30, '기초재고등록', '/stock/opening-create'),
+        leaf(32, 30, '기초재고현황', '/stock/opening-status'),
+        leaf(33, 30, '재고현황', '/stock/onhand-status'),
       ] },
     ] }],
   };
@@ -92,11 +92,11 @@ async function route(page) {
     const url = new URL(request.url());
     const p = url.pathname;
     let result;
-    if (p.startsWith('/api/v1/materials/stock')) requests.push(`${request.method()} ${p}${url.search}`);
+    if (p.startsWith('/api/v1/stock')) requests.push(`${request.method()} ${p}${url.search}`);
     if (p === '/api/v1/menus/my') {
       result = menusFor();
     } else if (p === '/api/v1/system/modules') {
-      result = { resultList: [{ moduleId: 2, moduleCode: 'MATERIALS', moduleNm: '구매자재', iconNm: 'Inventory', moduleUrl: '/materials', sortOrder: 2, useAt: 'Y' }] };
+      result = { resultList: [{ moduleId: 2, moduleCode: 'STOCK', moduleNm: '재고관리', iconNm: 'Inventory', moduleUrl: '/stock', sortOrder: 2, useAt: 'Y' }] };
     } else if (p === '/api/v1/groupware/boards/notice/login-popups') {
       result = { resultList: [] };
     } else if (p === '/api/v1/groupware/realtime') {
@@ -115,7 +115,7 @@ async function route(page) {
       result = { item: { COMMON: module, MATERIALS: module, QUALITY: module } };
     } else if (p === '/api/v1/co/master/warehouses') {
       result = { resultList: warehouses };
-    } else if (p === '/api/v1/materials/stock-status') {
+    } else if (p === '/api/v1/stock/status') {
       const groupBy = url.searchParams.get('groupBy');
       const includeZero = url.searchParams.get('includeZero') === 'true';
       let rows = groupBy === 'ITEM' ? groupRows(false) : groupBy === 'WAREHOUSE_ITEM' ? groupRows(true) : lotRows;
@@ -123,15 +123,15 @@ async function route(page) {
         rows = [...rows, lotRow(1, '자재창고', 'B-02', 148, '000048', '부재료 Q', 'KG', 9110, 'L-20261001-0009', null, '2027-02-01', 0, 'NORMAL')];
       }
       result = { item: { rows, totalQty: sum(rows) } };
-    } else if (p === '/api/v1/materials/stock-status/ledger') {
+    } else if (p === '/api/v1/stock/status/ledger') {
       const rows = ledgerRows();
       result = { item: { rows, balanceQty: state.ledgerMode === 'mismatch' ? 49 : 50, truncated: false } };
       if (!url.searchParams.get('warehouseId')) {
         result.item.rows = ledgerRows().map((row, index) => ({ ...row, lotNo: index % 2 ? 'L-20261110-0003' : 'L-20261105-0002' }));
       }
-    } else if (p === '/api/v1/materials/stock-openings/55') {
+    } else if (p === '/api/v1/stock/openings/55') {
       result = { item: openingItem };
-    } else if (p === '/api/v1/materials/stock-openings') {
+    } else if (p === '/api/v1/stock/openings') {
       result = { resultList: [] };
     } else if (p === '/api/v1/common/comments') {
       result = { comments: [], hasPrevious: false, resultCnt: 0 };
@@ -162,7 +162,7 @@ async function overflow(page, screen, width) {
 }
 const GRID = '재고현황 목록';
 async function openStatus(page) {
-  await page.goto(`${baseUrl}/materials/stock/onhand-status`);
+  await page.goto(`${baseUrl}/stock/onhand-status`);
   await page.getByRole('grid', { name: GRID }).waitFor();
   await page.getByRole('grid', { name: GRID }).getByText('원재료 L').first().waitFor();
   await page.waitForTimeout(500);

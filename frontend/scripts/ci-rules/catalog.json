@@ -642,5 +642,33 @@
     "allowed": "`item-${id}-a${applySeq.current}`, `item-${id}-${Date.now()}`, `new-${Date.now()}`",
     "exception": "없음. 정말 필요하면 exceptions.json 에 사유와 함께 등록",
     "fix": "저장·조회 응답을 적용할 때마다 useRef 카운터를 증가시켜 키에 붙이세요(useWorkStandardEditor.applySaved 참고)."
+  },
+  {
+    "id": "STOCK-001",
+    "name": "재고 테이블 직접 쓰기 금지",
+    "description": "tb_stock_onhand·tb_stock_ledger·tb_stock_monthly 에 쓰는 INSERT/UPDATE/DELETE 는 재고 엔진(mapper/let/stock/ledger)에서만 한다.",
+    "scope": "backend/src/main/resources/egovframework/mapper",
+    "level": "blocking",
+    "implemented": "runner",
+    "tool": "ci-rules(Mapper XML·Java 교차 분석)",
+    "source": "재고 입출고 업무화면 개발 지침(현재고 직접 수정 금지)",
+    "violation": "입고 Mapper 에서 UPDATE tb_stock_onhand SET stock_qty = ...",
+    "allowed": "StockLedgerService.record(...) 호출(엔진이 기록)",
+    "exception": "없음(재고 엔진 폴더만 허용)",
+    "fix": "Mapper 직접 쓰기를 지우고 service 에서 StockLedgerService 를 호출하세요."
+  },
+  {
+    "id": "STOCK-002",
+    "name": "재고 이동 가능 쓰기의 재고시스템 연계",
+    "description": "창고(warehouse_id)와 LOT(lot_id|lot_no)를 함께 쓰는 INSERT/UPDATE/DELETE 가 있는 업무 폴더는 같은 폴더 service 에서 StockLedgerService 를 참조해야 한다.",
+    "scope": "backend/src/main/resources/egovframework/mapper",
+    "level": "blocking",
+    "implemented": "runner",
+    "tool": "ci-rules(Mapper XML·Java 교차 분석)",
+    "source": "재고 입출고 업무화면 개발 지침(수불부 기록 필수)",
+    "violation": "신규 Mapper INSERT 에 warehouse_id, lot_no 가 있는데 service 가 StockLedgerService 를 쓰지 않음",
+    "allowed": "같은 업무 service/** 가 StockLedgerService 로 수불부를 기록",
+    "exception": "재고를 움직이지 않는 단계(예: 가입고)는 exceptions.json 에 파일+사유로 등록",
+    "fix": "StockLedgerService 를 연계하거나, 재고를 움직이지 않는다면 exceptions.json 에 사유를 등록하세요."
   }
 ]

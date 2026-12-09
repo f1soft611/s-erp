@@ -4,5 +4,10 @@
     "file": "backend/src/main/resources/application.properties",
     "line": 100,
     "reason": "Globals.jwt.secret 의 기본값은 로컬 개발 편의용이다. 운영은 JWT_SECRET 환경변수·운영 프로필 설정으로 덮어쓴다(2026-11-30 사용자 확인). 기본값 제거(미설정 시 기동 실패)는 별도 검토 항목"
+  },
+  {
+    "rule": "STOCK-002",
+    "file": "backend/src/main/resources/egovframework/mapper/let/materials/arrival/create/EgovPurchaseArrivalCreate_SQL_postgresql.xml",
+    "reason": "가입고는 검사 전 단계라 재고(수불부·현재고)에 반영하지 않는다. 재고 반영은 입고 등록(PurchaseReceipt)에서 한다"
   }
 ]

@@ -199,6 +199,14 @@ function AppRouter() {
             }
           />
           <Route
+            path="/stock/*"
+            element={
+              <ProtectedRoute>
+                <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/quality/*"
             element={
               <ProtectedRoute>

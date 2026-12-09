@@ -72,7 +72,7 @@ function menusFor() {
   const leaf = (id, parent, name, p) => ({ menuId: id, parentMenuId: parent, name, path: p, permissions: allPermissions });
   return {
     user: { userId: 'fixture', name: '화면 검증', roles: ['TENANT_ADMIN'], roleName: 'TENANT_ADMIN' },
-    menus: [{ menuId: 10, name: '구매자재', path: '/materials', icon: 'Inventory', children: [
+    menus: [{ menuId: 10, name: '재고관리', path: '/stock', icon: 'Inventory', children: [
       { menuId: 13, parentMenuId: 10, name: '입고관리', path: '/materials/receipt', children: [
         leaf(14, 13, '입고등록', '/materials/receipt/receipt-create'),
         leaf(15, 13, '입고현황', '/materials/receipt/receipt-status'),
@@ -81,9 +81,9 @@ function menusFor() {
         leaf(21, 20, '출고등록', '/materials/outbound/outbound-create'),
         leaf(22, 20, '출고현황', '/materials/outbound/outbound-request-status'),
       ] },
-      { menuId: 30, parentMenuId: 10, name: '재고관리', path: '/materials/stock', children: [
-        leaf(31, 30, '기초재고등록', '/materials/stock/opening-create'),
-        leaf(32, 30, '기초재고현황', '/materials/stock/opening-status'),
+      { menuId: 30, parentMenuId: 10, name: '재고관리', path: '/stock/stock', children: [
+        leaf(31, 30, '기초재고등록', '/stock/opening-create'),
+        leaf(32, 30, '기초재고현황', '/stock/opening-status'),
       ] },
     ] }],
   };
@@ -119,12 +119,12 @@ async function route(page) {
     const p = url.pathname;
     const method = request.method();
     let result;
-    if (p.startsWith('/api/v1/materials/stock-openings')) requests.push(`${method} ${p}${url.search}`);
+    if (p.startsWith('/api/v1/stock/openings')) requests.push(`${method} ${p}${url.search}`);
     if (p === '/api/v1/menus/my') {
       result = menusFor();
     } else if (p === '/api/v1/system/modules') {
       result = { resultList: [
-        { moduleId: 2, moduleCode: 'MATERIALS', moduleNm: '구매자재', iconNm: 'Inventory', moduleUrl: '/materials', sortOrder: 2, useAt: 'Y' },
+        { moduleId: 2, moduleCode: 'STOCK', moduleNm: '재고관리', iconNm: 'Inventory', moduleUrl: '/stock', sortOrder: 2, useAt: 'Y' },
       ] };
     } else if (p === '/api/v1/groupware/boards/notice/login-popups') {
       result = { resultList: [] };
@@ -150,9 +150,9 @@ async function route(page) {
         { warehouseId: 1, materialId: 112, locationCode: 'A-01', locationName: zoneName('A-01') },
         { warehouseId: 1, materialId: 124, locationCode: 'B-02', locationName: zoneName('B-02') },
       ] : [] };
-    } else if (p === '/api/v1/materials/stock-openings/validate-import' && method === 'POST') {
+    } else if (p === '/api/v1/stock/openings/validate-import' && method === 'POST') {
       result = { resultList: JSON.parse(request.postData() || '[]').map(validateImportRow) };
-    } else if (p === '/api/v1/materials/stock-openings' && method === 'POST') {
+    } else if (p === '/api/v1/stock/openings' && method === 'POST') {
       if (state.saveMode === 'conflict') {
         await routeRef.fulfill({ status: 409, headers: cors,
           json: { resultCode: '409', resultMessage: 'LOT 약어가 설정되지 않은 품목입니다. 품목 LOT 설정을 확인해 주세요: 000012' } });
@@ -172,11 +172,11 @@ async function route(page) {
             remark: d.remark };
         }) };
       result = { item };
-    } else if (p === '/api/v1/materials/stock-openings' && method === 'GET') {
+    } else if (p === '/api/v1/stock/openings' && method === 'GET') {
       const status = url.searchParams.get('status') || 'ACTIVE';
       const list = Object.values(openings).filter((o) => status === 'ALL' || (status === 'CANCELED' ? o.useAt === 'N' : o.useAt === 'Y'));
       result = { resultList: list.flatMap(statusRows) };
-    } else if (/^\/api\/v1\/materials\/stock-openings\/\d+$/.test(p) && method === 'GET') {
+    } else if (/^\/api\/v1\/stock\/openings\/\d+$/.test(p) && method === 'GET') {
       result = { item: openings[Number(p.split('/').pop())] };
     } else if (p === '/api/v1/common/comments') {
       result = { comments: [], hasPrevious: false, resultCnt: 0 };
@@ -263,7 +263,7 @@ async function createFlow(page, width) {
   await page.setViewportSize({ width, height: 900 });
   state.wmsEnabled = true;
   state.saveMode = 'ok';
-  await page.goto(`${baseUrl}/materials/stock/opening-create`);
+  await page.goto(`${baseUrl}/stock/opening-create`);
   await page.getByText('기초재고 기본정보').waitFor();
   await page.waitForFunction(() => [...document.querySelectorAll('input')].some((i) => i.value === '2026-12-05'));
   await page.waitForTimeout(300);
@@ -282,7 +282,7 @@ async function createFlow(page, width) {
   layout.push({ screen: 'opening-create 입력검증', width, ...(await rects(page)) });
 
   // 엑셀 가져오기: 로컬 오류 → 서버 오류 혼합 → 정상
-  await page.goto(`${baseUrl}/materials/stock/opening-create`);
+  await page.goto(`${baseUrl}/stock/opening-create`);
   await page.getByText('기초재고 기본정보').waitFor();
   await page.getByRole('button', { name: '엑셀 업로드' }).click();
   const dialog = page.getByRole('dialog');
@@ -338,7 +338,7 @@ async function createFlow(page, width) {
 
 async function statusFlow(page, width) {
   await page.setViewportSize({ width, height: 900 });
-  await page.goto(`${baseUrl}/materials/stock/opening-status`);
+  await page.goto(`${baseUrl}/stock/opening-status`);
   await page.getByText('SB-20261205-0001', { exact: true }).first().waitFor();
   await page.waitForTimeout(400);
   await shot(page, 'status-list', width, true);
@@ -451,7 +451,7 @@ try {
   // 필수 조건 칩(기준일·상태)은 해제할 수 없어야 한다
   try {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto(`${baseUrl}/materials/stock/opening-status`);
+    await page.goto(`${baseUrl}/stock/opening-status`);
     await page.getByText('SB-20261205-0001', { exact: true }).first().waitFor();
     await page.getByRole('button', { name: '상세 검색 열기' }).click();
     const chipsBox = page.locator('[aria-label="적용된 상세 검색 조건"]');
@@ -476,7 +476,7 @@ try {
   try {
     state.wmsEnabled = false;
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto(`${baseUrl}/materials/stock/opening-create`);
+    await page.goto(`${baseUrl}/stock/opening-create`);
     await page.getByText('기초재고 기본정보').waitFor();
     await page.getByRole('button', { name: '엑셀 업로드' }).click();
     const dialog = page.getByRole('dialog');

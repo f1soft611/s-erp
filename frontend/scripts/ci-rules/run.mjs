@@ -110,6 +110,18 @@ export function buildChangeDocContext(files) {
   return { changeDocNames, changeDocReferenced };
 }
 
+// 서비스 계층에서 StockLedgerService 를 참조하는 업무 폴더(<biz>)를 모은다(STOCK-002).
+// Mapper `mapper/let/<biz>/` 는 Java `let/<biz>/service/` 와 짝이다. 엔진(stock/ledger) 자신은 제외한다.
+export function buildStockContext(files) {
+  const stockLinkedBizDirs = new Set();
+  for (const f of files.filter((x) => x.code !== null && x.path.endsWith(".java"))) {
+    const m = f.path.match(/\/egovframework\/let\/(.+?)\/service\//);
+    if (!m || m[1].startsWith("stock/ledger")) continue;
+    if (/\bStockLedgerService\b/.test(f.code)) stockLinkedBizDirs.add(m[1]);
+  }
+  return { stockLinkedBizDirs };
+}
+
 // 규칙을 모든 파일에 적용하고 설정(수준 변경)·중앙 예외를 반영한 위반 목록을 돌려준다.
 // Violation = { rule, level('blocking'|'warning'), file, line, message, fix, tool }
 // - 규칙의 appliesTo 가 'paths' 이면 git 추적 경로 항목(pathOnly)만, 아니면 소스 파일만 받는다. 경로 규칙은 3번째 인자 ctx.allPaths 로 전체 경로를 볼 수 있다.
@@ -126,6 +138,7 @@ export function runRules({ files, rules, config, catalog, exceptions, baseline =
       files.filter((f) => f.code !== null && f.path.includes('/controller/') && f.path.endsWith('.java')).flatMap((f) => f.code.match(/\b[A-Z][A-Za-z0-9_]*\b/g) ?? []),
     ),
     ...buildChangeDocContext(files),
+    ...buildStockContext(files),
   };
   for (const rule of rules) {
     const entry = byId.get(rule.id) ?? {};

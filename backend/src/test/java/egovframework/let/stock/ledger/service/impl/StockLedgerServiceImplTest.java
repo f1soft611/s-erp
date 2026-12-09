@@ -44,6 +44,16 @@ class StockLedgerServiceImplTest {
     }
 
     @Test
+    void recordsTheQuantityFromTheBusinessScreenAsIsWithoutRounding() throws Exception {
+        // 재고관리에는 소수점 정책이 없다(연계 값은 업무에서 계산된 그대로). 엔진은 반올림·자릿수 제한을 하지 않는다.
+        StockLedgerVO saved = service.post(request("PURCHASE_RECEIPT", "0.123456"));
+
+        assertThat(saved.getIoQty()).isEqualByComparingTo("0.123456");
+        verify(dao).addOnhand(argThat(p -> new BigDecimal("0.123456").equals(p.get("qty"))));
+        verify(dao).insertLedger(argThat(l -> new BigDecimal("0.123456").equals(l.getIoQty())));
+    }
+
+    @Test
     void receiptIncreasesOnhandAndWritesAPositiveLedgerRow() throws Exception {
         StockLedgerVO saved = service.post(request("PURCHASE_RECEIPT", "10"));
 

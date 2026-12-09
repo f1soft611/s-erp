@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiDelete, apiGet, apiPost, apiPut } from '../src/shared/services/apiClient';
-import { createStockOpeningRow } from '../src/pages/materials/stock/opening/create/data/stockOpeningColumns';
+import { createStockOpeningRow } from '../src/pages/stock/opening/create/data/stockOpeningColumns';
 import {
   buildOpeningPayload,
   cancelStockOpening,
@@ -13,13 +13,13 @@ import {
   updateStockOpening,
   validateOpeningInput,
   validateStockOpeningImport,
-} from '../src/pages/materials/stock/opening/create/services/stockOpening.service';
-import type { StockOpeningDetailItem } from '../src/pages/materials/stock/opening/create/types/stockOpening.types';
+} from '../src/pages/stock/opening/create/services/stockOpening.service';
+import type { StockOpeningDetailItem } from '../src/pages/stock/opening/create/types/stockOpening.types';
 import {
   normalizeStatusRow,
   searchStockOpeningStatus,
   toStockOpeningStatusFilters,
-} from '../src/pages/materials/stock/opening/status/services/stockOpeningStatus.service';
+} from '../src/pages/stock/opening/status/services/stockOpeningStatus.service';
 
 vi.mock('../src/shared/services/apiClient', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/shared/services/apiClient')>();
@@ -113,17 +113,17 @@ describe('기초재고 API 호출', () => {
   it('조회·등록·수정·취소 경로', async () => {
     apiGetMock.mockResolvedValue({ item: { stockOpeningId: 900 } });
     await getStockOpening(900);
-    expect(apiGetMock).toHaveBeenLastCalledWith('/api/v1/materials/stock-openings/900');
+    expect(apiGetMock).toHaveBeenLastCalledWith('/api/v1/stock/openings/900');
     const payload = { openingDt: '2026-12-05', remark: null, details: [] };
     apiPostMock.mockResolvedValue({ item: { stockOpeningId: 900 } });
     await createStockOpening(payload);
-    expect(apiPostMock).toHaveBeenLastCalledWith('/api/v1/materials/stock-openings', payload);
+    expect(apiPostMock).toHaveBeenLastCalledWith('/api/v1/stock/openings', payload);
     apiPutMock.mockResolvedValue({ item: { stockOpeningId: 900 } });
     await updateStockOpening(900, payload);
-    expect(apiPutMock).toHaveBeenLastCalledWith('/api/v1/materials/stock-openings/900', payload);
+    expect(apiPutMock).toHaveBeenLastCalledWith('/api/v1/stock/openings/900', payload);
     apiDeleteMock.mockResolvedValue({});
     await cancelStockOpening(900);
-    expect(apiDeleteMock).toHaveBeenLastCalledWith('/api/v1/materials/stock-openings/900');
+    expect(apiDeleteMock).toHaveBeenLastCalledWith('/api/v1/stock/openings/900');
     apiPostMock.mockResolvedValue({ item: null });
     await expect(createStockOpening(payload)).rejects.toThrow('기초재고 등록 응답에 기초재고 정보가 없습니다.');
   });
@@ -140,7 +140,7 @@ describe('기초재고 API 호출', () => {
       ],
     });
     const result = await validateStockOpeningImport(rows);
-    expect(apiPostMock).toHaveBeenLastCalledWith('/api/v1/materials/stock-openings/validate-import', rows);
+    expect(apiPostMock).toHaveBeenLastCalledWith('/api/v1/stock/openings/validate-import', rows);
     expect(result[0]).toMatchObject({ materialId: 1, warehouseId: 5, locationCode: 'A-01', lotManagementAt: 'Y', errors: [] });
     expect(result[1]).toMatchObject({ materialId: null, warehouseId: null, errors: ['창고를 찾을 수 없습니다.'] });
     apiPostMock.mockResolvedValue({ resultList: [] });
@@ -175,7 +175,7 @@ describe('기초재고현황 조회', () => {
     apiGetMock.mockResolvedValue({ resultList: [] });
     await searchStockOpeningStatus(filters);
     expect(apiGetMock).toHaveBeenLastCalledWith(
-      `/api/v1/materials/stock-openings?keyword=${encodeURIComponent('맥주')}&openingDtFrom=2026-11-05&openingDtTo=2026-12-05&status=ACTIVE`,
+      `/api/v1/stock/openings?keyword=${encodeURIComponent('맥주')}&openingDtFrom=2026-11-05&openingDtTo=2026-12-05&status=ACTIVE`,
     );
   });
 

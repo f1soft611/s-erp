@@ -3,8 +3,8 @@ import {
   createStockOpeningTemplateBlob,
   parseStockOpeningWorkbook,
   validateStockOpeningImportRows,
-} from '../src/pages/materials/stock/opening/create/services/stockOpeningExcel.service';
-import type { StockOpeningImportRow } from '../src/pages/materials/stock/opening/create/types/stockOpening.types';
+} from '../src/pages/stock/opening/create/services/stockOpeningExcel.service';
+import type { StockOpeningImportRow } from '../src/pages/stock/opening/create/types/stockOpening.types';
 
 const headers = ['창고코드', 'Location코드', '품목코드', '수량', '제조일', '비고'];
 

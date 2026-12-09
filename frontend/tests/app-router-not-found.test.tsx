@@ -127,6 +127,43 @@ describe('AppRouter not found fallback', () => {
     await waitFor(() => expect(screen.queryByText('요청하신 페이지를 찾을 수 없습니다')).not.toBeInTheDocument(), { timeout: 5000 });
   }, 40000);
 
+  it('opens the authorized stock module route (재고현황) instead of the NotFound page', async () => {
+    window.localStorage.setItem('s-erp-auth', JSON.stringify({
+      tenantCode: 'TEST', userId: 'test', accessToken: 'token', refreshToken: '',
+      expiresAt: new Date(Date.now() + 300000).toISOString(),
+    }));
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/v1/menus/my')) {
+        return new Response(JSON.stringify({ resultCode: '200', result: {
+          user: { userId: 'test', roles: [] },
+          menus: [{
+            menuId: 1, name: '재고관리', path: '/stock', icon: 'Inventory',
+            children: [{ menuId: 2, name: '재고관리', path: '/stock/stock', children: [{
+              menuId: 3, name: '재고현황', path: '/stock/onhand-status', children: [],
+              permissions: { read: true, create: false, update: false, delete: false, excel: true },
+            }] }],
+          }],
+        } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        resultCode: '200', result: { resultList: [] },
+      }), { status: 200 });
+    }));
+    render(
+      <AppSettingsProvider>
+        <MemoryRouter initialEntries={['/stock/onhand-status']}>
+          <AppRouter />
+        </MemoryRouter>
+      </AppSettingsProvider>,
+    );
+    await waitFor(
+      () => expect(screen.getByRole('grid', { name: '재고현황 목록' })).toBeInTheDocument(),
+      { timeout: 25000 },
+    );
+    await waitFor(() => expect(screen.queryByText('요청하신 페이지를 찾을 수 없습니다')).not.toBeInTheDocument(), { timeout: 5000 });
+  }, 40000);
+
   it('redirects an unauthenticated process route to login', async () => {
     render(
       <AppSettingsProvider>

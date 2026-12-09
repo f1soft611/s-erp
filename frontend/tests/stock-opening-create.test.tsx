@@ -2,9 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiGet, apiPost, apiPut } from '../src/shared/services/apiClient';
-import { StockOpeningCreatePage } from '../src/pages/materials/stock/opening/create/StockOpeningCreatePage';
-import { createStockOpeningColumns, createStockOpeningRow } from '../src/pages/materials/stock/opening/create/data/stockOpeningColumns';
-import type { StockOpeningItem } from '../src/pages/materials/stock/opening/create/types/stockOpening.types';
+import { StockOpeningCreatePage } from '../src/pages/stock/opening/create/StockOpeningCreatePage';
+import { createStockOpeningColumns, createStockOpeningRow } from '../src/pages/stock/opening/create/data/stockOpeningColumns';
+import type { StockOpeningItem } from '../src/pages/stock/opening/create/types/stockOpening.types';
 import { getSystemDate } from '../src/shared/services/systemDateService';
 import { NotificationProvider } from '../src/shared/context/NotificationContext';
 
@@ -57,7 +57,7 @@ function renderPage({
     path: '/',
     element: (
       <StockOpeningCreatePage
-        selectedModule={{ id: 'materials', name: '구매자재', icon: null, tree: [], menus: [] }}
+        selectedModule={{ id: 'stock', name: '재고관리', icon: null, tree: [], menus: [] }}
         currentMenuName="기초재고등록"
         breadcrumbItems={['구매자재', '재고관리', '기초재고등록']}
         content={{ title: '기초재고등록', description: '', cards: [], items: [] }}
@@ -78,7 +78,7 @@ describe('StockOpeningCreatePage', () => {
     vi.mocked(getSystemDate).mockResolvedValue('2026-12-05');
     current = openingItem();
     apiGetMock.mockImplementation(async (path: string) => {
-      if (path === '/api/v1/materials/stock-openings/900') return { item: current };
+      if (path === '/api/v1/stock/openings/900') return { item: current };
       return { resultList: [] };
     });
     apiPutMock.mockImplementation(async () => ({ item: current }));
@@ -126,7 +126,7 @@ describe('StockOpeningCreatePage', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(apiPutMock).toHaveBeenCalledTimes(1));
-    expect(apiPutMock).toHaveBeenCalledWith('/api/v1/materials/stock-openings/900', {
+    expect(apiPutMock).toHaveBeenCalledWith('/api/v1/stock/openings/900', {
       openingDt: '2026-12-01',
       remark: '실사 재고',
       details: [{
