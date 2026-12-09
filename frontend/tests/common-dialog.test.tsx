@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { describe, expect, it, vi } from 'vitest';
 import { CommonDialog } from '../src/shared/components/CommonDialog';
@@ -25,6 +25,59 @@ const matchMobile = (matches: boolean) => {
       configurable: true,
       value: originalMatchMedia,
     });
+  };
+};
+
+const matchMobileWithChange = (initialMatches: boolean) => {
+  const originalMatchMedia = window.matchMedia;
+  let matches = initialMatches;
+  const listeners = new Set<EventListener>();
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (query: string) => ({
+      get matches() {
+        return matches && query.includes('max-width:599.95px');
+      },
+      media: query,
+      onchange: null,
+      addEventListener: (
+        _type: string,
+        listener: EventListenerOrEventListenerObject | null,
+      ) => {
+        if (typeof listener === 'function') {
+          listeners.add(listener);
+        }
+      },
+      removeEventListener: (
+        _type: string,
+        listener: EventListenerOrEventListenerObject | null,
+      ) => {
+        if (typeof listener === 'function') {
+          listeners.delete(listener);
+        }
+      },
+      addListener: (listener: EventListener) => listeners.add(listener),
+      removeListener: (listener: EventListener) => listeners.delete(listener),
+      dispatchEvent: (event: Event) => {
+        listeners.forEach((listener) => listener(event));
+        return true;
+      },
+    }),
+  });
+
+  return {
+    setMobile: (nextMatches: boolean) => {
+      matches = nextMatches;
+      const event = new Event('change') as MediaQueryListEvent;
+      Object.defineProperty(event, 'matches', { value: matches });
+      listeners.forEach((listener) => listener(event));
+    },
+    restore: () => {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        value: originalMatchMedia,
+      });
+    },
   };
 };
 
@@ -433,6 +486,40 @@ describe('CommonDialog', () => {
       ).not.toBeInTheDocument();
     } finally {
       restoreMatchMedia();
+    }
+  });
+
+  it('hides the restore control when mobile forces fullscreen after maximizing', () => {
+    const media = matchMobileWithChange(false);
+
+    try {
+      render(
+        <CommonDialog
+          open
+          title="모바일 가로형 모달"
+          onClose={vi.fn()}
+          size="xxl"
+          fullScreenOnMobile
+        >
+          <p>본문</p>
+        </CommonDialog>,
+      );
+      const dialog = screen.getByRole('dialog');
+
+      fireEvent.click(screen.getByRole('button', { name: '최대화' }));
+      expect(dialog).toHaveClass('MuiDialog-paperFullScreen');
+
+      act(() => media.setMobile(true));
+
+      expect(dialog).toHaveClass('MuiDialog-paperFullScreen');
+      expect(
+        screen.queryByRole('button', { name: '원래 크기로 복원' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: '최대화' }),
+      ).not.toBeInTheDocument();
+    } finally {
+      media.restore();
     }
   });
 });

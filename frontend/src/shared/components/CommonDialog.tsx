@@ -83,7 +83,7 @@ export function CommonDialog({
   const maximized = maximizeState.maximized;
   const mobileFullScreen = fullScreenOnMobile && isMobile;
   const fullScreen = mobileFullScreen || (size === 'xxl' && maximized);
-  const showMaximize = size === 'xxl' && (!mobileFullScreen || maximized);
+  const showMaximize = size === 'xxl' && !mobileFullScreen;
   const generatedTitleId = useId();
   const titleId = titleIdProp ?? generatedTitleId;
   const descriptionId = useId();
