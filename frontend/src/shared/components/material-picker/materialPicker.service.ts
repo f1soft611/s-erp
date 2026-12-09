@@ -41,6 +41,7 @@ export function normalizePickerMaterial(source: Record<string, unknown>): Materi
     unit: text(source.unit),
     materialTypeCode: text(source.materialTypeCode),
     materialKind: text(source.materialKind),
+    materialDivisionCode: text(source.materialDivisionCode),
     storeMethod: text(source.storeMethod),
     expiryedStatus: text(source.expiryedStatus),
     expiryedCount: optionalNumber(source.expiryedCount),

@@ -53,6 +53,7 @@ export function createEmptyWorkStandardHeader(): WorkStandardHeader {
     materialName: '',
     spec: '',
     itemAccount: '',
+    materialDivisionCode: '',
     revision: 1,
     changeType: NEW_CHANGE_TYPE_LABEL,
     changeTypeCode: NEW_CHANGE_TYPE_CODE,

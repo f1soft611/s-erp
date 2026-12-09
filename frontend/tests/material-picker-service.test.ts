@@ -52,7 +52,7 @@ describe('품목 선택 응답 변환', () => {
   it('서버 항목을 행으로 바꾸고 없는 값은 빈 값·null·0·N으로 채운다', () => {
     expect(normalizePickerMaterial({ materialId: '5', materialCode: '000005', materialName: '밀가루' })).toEqual({
       materialId: 5, materialCode: '000005', materialName: '밀가루', materialSpec: '', materialSpec2: '', unit: '',
-      materialTypeCode: '', materialKind: '', storeMethod: '', expiryedStatus: '', expiryedCount: null,
+      materialTypeCode: '', materialKind: '', materialDivisionCode: '', storeMethod: '', expiryedStatus: '', expiryedCount: null,
       itemClsId: null, itemClsPath: '', parentAt: 'N', parentMaterialId: null, parentMaterialCode: '',
       parentMaterialName: '', warehouseCode: '', customerCode: '', customerName: '', safeInvoice: null,
       materialWeight: null, pkgWeight: null, pkgQty: null, itemBarcode: '', materialNo: '', etc: '',

@@ -22,6 +22,7 @@ const GROUP_KIND = 'MATERIAL_TYPE';
 const GROUP_STORE = 'STORE_METHOD';
 const GROUP_EXPIRY = 'EXPIRY_STATUS';
 const EXPIRY_FALLBACK: Record<string, string> = { NONE: '없음', DAY: '일', MONTH: '개월', YEAR: '년' };
+const DIVISION_LABELS: Record<string, string> = { GROUP: '품군', SPEC: '품규', SET: '셋트', ETC: '기타' };
 const EMPTY_CODES: string[] = [];
 
 function toOption(row: MaterialPickerRow): MaterialPickerOption {
@@ -55,9 +56,26 @@ function buildColumns(
   showWorkStandard: boolean,
 ): F1GridColumn<MaterialPickerRow>[] {
   const hidden = { search: { hidden: true } } as const;
-  const columns: F1GridColumn<MaterialPickerRow>[] = [
+  const columns: F1GridColumn<MaterialPickerRow>[] = [];
+  if (showWorkStandard) {
+    columns.push({
+      field: 'workStandardRegistered', headerName: '작업표준서', width: 100, align: 'center', editable: false, ...hidden,
+      renderCell: ({ row }) => (row.workStandardRegistered === ''
+        ? null
+        : (
+          <Chip
+            label={row.workStandardRegistered === 'Y' ? '등록' : '미등록'}
+            size="small"
+            color={row.workStandardRegistered === 'Y' ? 'success' : 'default'}
+            variant="outlined"
+            sx={{ height: 18, fontSize: 11 }}
+          />
+        )),
+    });
+  }
+  columns.push(
     { field: 'materialId', headerName: 'No', type: 'rownumber', width: 56, align: 'center', editable: false, ...hidden },
-  ];
+  );
   if (multiple) {
     // 열 키가 겹치지 않도록 이 목록에서 보여 주지 않는 필드(materialSpec2)를 체크 열의 키로 쓴다.
     columns.push({
@@ -76,6 +94,8 @@ function buildColumns(
   columns.push(
     { field: 'materialTypeCode', headerName: '품목계정', width: 90, align: 'center', editable: false, ...hidden,
       getValue: (row) => labelOf(GROUP_ACCOUNT, row.materialTypeCode) },
+    { field: 'materialDivisionCode', headerName: '품목구분', width: 80, align: 'center', editable: false, ...hidden,
+      getValue: (row) => DIVISION_LABELS[row.materialDivisionCode] ?? row.materialDivisionCode },
     { field: 'materialCode', headerName: '품목코드', width: 100, align: 'center', editable: false, ...hidden },
     {
       field: 'materialName', headerName: '품목명', flex: 1, width: 220, editable: false, ...hidden,
@@ -103,22 +123,6 @@ function buildColumns(
         : `${row.expiryedCount}${labelOf(GROUP_EXPIRY, row.expiryedStatus)}`),
     },
   );
-  if (showWorkStandard) {
-    columns.push({
-      field: 'workStandardRegistered', headerName: '작업표준서', width: 100, align: 'center', editable: false, ...hidden,
-      renderCell: ({ row }) => (row.workStandardRegistered === ''
-        ? null
-        : (
-          <Chip
-            label={row.workStandardRegistered === 'Y' ? '등록' : '미등록'}
-            size="small"
-            color={row.workStandardRegistered === 'Y' ? 'success' : 'default'}
-            variant="outlined"
-            sx={{ height: 18, fontSize: 11 }}
-          />
-        )),
-    });
-  }
   if (showPrice) {
     columns.push(
       { field: 'unitPrice', headerName: '단가', width: 100, align: 'right', editable: false, ...hidden,

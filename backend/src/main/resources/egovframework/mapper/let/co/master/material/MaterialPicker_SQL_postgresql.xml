@@ -10,6 +10,7 @@
         <result property="unit" column="unit"/>
         <result property="materialTypeCode" column="material_type_code"/>
         <result property="materialKind" column="material_kind"/>
+        <result property="materialDivisionCode" column="material_division_code"/>
         <result property="storeMethod" column="store_method"/>
         <result property="expiryedStatus" column="expiryed_status"/>
         <result property="expiryedCount" column="expiryed_count"/>
@@ -34,7 +35,7 @@
     </resultMap>
     <sql id="pickerColumns">
         m.material_id, m.material_code, m.material_name, m.material_spec, m.material_spec2, m.unit,
-        m.material_type_code, m.material_kind, m.store_method, m.expiryed_status, m.expiryed_count,
+        m.material_type_code, m.material_kind, m.material_division_code, m.store_method, m.expiryed_status, m.expiryed_count,
         m.item_cls_id, m.parent_at, m.parent_material_id, m.warehouse_code, m.customer_code,
         m.safe_invoice, m.material_weight, m.pkg_weight, m.pkg_qty, m.item_barcode, m.material_no, m.etc,
         (SELECT parent.material_code FROM tb_material_info parent

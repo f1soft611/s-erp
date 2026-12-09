@@ -48,6 +48,8 @@ import egovframework.let.system.history.change.service.SystemChangeHistoryServic
 public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements WorkStandardService {
     private static final String CHANGE_TYPE_GROUP = "WORK_STANDARD_CHANGE_TYPE";
     private static final String BOM_TYPE_GROUP = "WORK_STANDARD_BOM_TYPE";
+    private static final String SET_MATERIAL_DIVISION = "SET";
+    private static final String SET_PRODUCT_DIVISION_MESSAGE = "셋트제품은 품목구분이 셋트인 품목에서만 입력할 수 있습니다.";
     private static final String BOM_TYPE_PURCHASE = "PURCHASE";
     private static final String BOM_TYPE_SEMI = "SEMI";
     private static final String BOM_TYPE_MESSAGE = "배합비 BOM구분을 확인해 주세요.";
@@ -98,6 +100,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         scoped.setTenantId(tenantId);
         if (condition != null) {
             scoped.setKeyword(condition.getKeyword());
+            scoped.setIngredientName(condition.getIngredientName());
             scoped.setChangeType(condition.getChangeType());
             scoped.setItemKind(condition.getItemKind());
             scoped.setPeriodFrom(condition.getPeriodFrom());
@@ -136,7 +139,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
 
         MaterialInfoVO material = requireActiveMaterial(tenantId, request.getMaterialId());
         ItemHierarchy hierarchy = resolveHierarchy(tenantId, material);
-        validateRequest(tenantId, request, hierarchy.itemKind);
+        validateRequest(tenantId, request, hierarchy.itemKind, material.getMaterialDivisionCode());
         validateDetailIds(request, null);
 
         WorkStandardHeaderVO header = createHeader(
@@ -178,8 +181,8 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             throw new IllegalArgumentException("수정 시 품목은 변경할 수 없습니다.");
         }
 
-        requireActiveMaterial(tenantId, existing.getMaterialId());
-        validateRequest(tenantId, request, existing.getItemKind());
+        MaterialInfoVO existingMaterial = requireActiveMaterial(tenantId, existing.getMaterialId());
+        validateRequest(tenantId, request, existing.getItemKind(), existingMaterial.getMaterialDivisionCode());
         WorkStandardAggregateVO before = loadAggregate(tenantId, workStandardId);
         validateDetailIds(request, before);
         requireInputKeysForLinkedRows(request, before);
@@ -236,8 +239,8 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
                     + base.getApplyStartDt() + ")보다 이후여야 합니다.");
         }
 
-        requireActiveMaterial(tenantId, base.getMaterialId());
-        validateRequest(tenantId, request, base.getItemKind());
+        MaterialInfoVO baseMaterial = requireActiveMaterial(tenantId, base.getMaterialId());
+        validateRequest(tenantId, request, base.getItemKind(), baseMaterial.getMaterialDivisionCode());
         WorkStandardAggregateVO baseBefore = loadAggregate(tenantId, baseWorkStandardId);
         validateDetailIds(request, baseBefore);
         clearDetailIds(request);
@@ -521,6 +524,9 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         if (request.getApplyStartDt() == null) {
             throw new IllegalArgumentException("적용시작일은 필수입니다.");
         }
+        if (!update && request.getEstablishedDt() == null) {
+            throw new IllegalArgumentException("제정일자는 필수입니다.");
+        }
         if (request.getApplyEndDt() != null && request.getApplyEndDt().isBefore(request.getApplyStartDt())) {
             throw new IllegalArgumentException("적용종료일은 적용시작일보다 빠를 수 없습니다.");
         }
@@ -533,7 +539,8 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         }
     }
 
-    private void validateRequest(Long tenantId, WorkStandardRequestVO request, String itemKind) throws Exception {
+    private void validateRequest(
+            Long tenantId, WorkStandardRequestVO request, String itemKind, String materialDivisionCode) throws Exception {
         if (!activeCommonCode(tenantId, CHANGE_TYPE_GROUP, request.getChangeType().trim())) {
             throw new IllegalArgumentException("사용할 수 없는 변경구분입니다.");
         }
@@ -541,7 +548,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         Set<String> clientKeys = validateFormulas(tenantId, request.getFormulaRows(), itemKind, request.getMaterialId());
         validateProcesses(tenantId, request.getProcessRows(), clientKeys);
         validateSubMaterials(tenantId, request.getSubMaterialRows());
-        validateSetProducts(tenantId, request.getSetProductRows());
+        validateSetProducts(tenantId, request.getSetProductRows(), materialDivisionCode);
     }
 
     private void validateUsers(Long tenantId, WorkStandardRequestVO request) throws Exception {
@@ -690,7 +697,8 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         }
     }
 
-    private void validateSetProducts(Long tenantId, List<WorkStandardRequestVO.SetProductRow> rows)
+    private void validateSetProducts(
+            Long tenantId, List<WorkStandardRequestVO.SetProductRow> rows, String materialDivisionCode)
             throws Exception {
         for (WorkStandardRequestVO.SetProductRow row : rows) {
             if (row == null) {
@@ -698,6 +706,9 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             }
             if (isEmpty(row)) {
                 continue;
+            }
+            if (!SET_MATERIAL_DIVISION.equals(materialDivisionCode)) {
+                throw new IllegalArgumentException(SET_PRODUCT_DIVISION_MESSAGE);
             }
             if (row.getMaterialId() == null || row.getMaterialId() <= 0) {
                 throw new IllegalArgumentException("입력한 셋트제품 행에 품목을 지정해 주세요.");

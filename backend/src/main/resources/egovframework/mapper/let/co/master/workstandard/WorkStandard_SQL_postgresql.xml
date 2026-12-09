@@ -28,6 +28,7 @@
         <result property="materialCode" column="material_code"/>
         <result property="materialName" column="material_name"/>
         <result property="materialSpec" column="material_spec"/>
+        <result property="materialDivisionCode" column="material_division_code"/>
         <result property="unit" column="unit"/>
         <result property="changeTypeName" column="change_type_name"/>
         <result property="groupMaterialCode" column="group_material_code"/>
@@ -183,6 +184,7 @@
         m.material_code,
         m.material_name,
         m.material_spec,
+        m.material_division_code,
         m.unit,
         ct.item_nm AS change_type_name,
         gm.material_code AS group_material_code,
@@ -248,6 +250,18 @@
                 OR h.management_no ILIKE '%' || #{keyword} || '%'
                 OR m.material_code ILIKE '%' || #{keyword} || '%'
                 OR m.material_name ILIKE '%' || #{keyword} || '%'
+            )
+        </if>
+        <if test="ingredientName != null and ingredientName != ''">
+            AND EXISTS (
+                SELECT 1
+                FROM tb_co_work_standard_formula_dt fd
+                JOIN tb_material_info fm
+                  ON fm.material_id = fd.material_id
+                 AND fm.tenant_id = fd.tenant_id
+                WHERE fd.tenant_id = h.tenant_id
+                  AND fd.work_standard_id = h.work_standard_id
+                  AND fm.material_name ILIKE '%' || #{ingredientName} || '%'
             )
         </if>
         <if test="changeType != null and changeType != ''">
