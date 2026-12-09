@@ -6,6 +6,7 @@ import {
   toWarehouseSearchFilters,
 } from '../src/pages/co/master/warehouse/data/warehouseSearch';
 import { fetchWarehouses, normalizeWarehouseRow } from '../src/pages/co/master/warehouse/services/warehouseManagement.service';
+import { fetchWarehouseOptions } from '../src/shared/services/warehouseOptions.service';
 
 const mocks = vi.hoisted(() => ({ apiGet: vi.fn() }));
 vi.mock('../src/shared/services/apiClient', () => ({ apiGet: mocks.apiGet, apiPost: vi.fn(), apiPut: vi.fn() }));
@@ -52,6 +53,12 @@ describe('창고 미사용(사용여부)', () => {
     expect(() => normalizeWarehouseRow({ ...apiRow, useAt: undefined })).toThrow('사용여부');
     mocks.apiGet.mockResolvedValue({ resultList: [apiRow] });
     await fetchWarehouses({ disuseAt: 'N', useAt: 'Y' });
+    expect(mocks.apiGet).toHaveBeenCalledWith('/api/v1/co/master/warehouses?disuseAt=N&useAt=Y');
+  });
+
+  it('공통 창고 옵션은 사용 중인 창고의 ID와 이름을 반환한다', async () => {
+    mocks.apiGet.mockResolvedValue({ resultList: [apiRow] });
+    await expect(fetchWarehouseOptions()).resolves.toEqual([{ value: '1', label: '자재창고' }]);
     expect(mocks.apiGet).toHaveBeenCalledWith('/api/v1/co/master/warehouses?disuseAt=N&useAt=Y');
   });
 });

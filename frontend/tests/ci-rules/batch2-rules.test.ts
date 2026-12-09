@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { run } from './helpers';
 // @ts-expect-error .mjs 모듈
 import * as arch002 from '../../scripts/ci-rules/rules/ARCH-002.mjs';
@@ -68,6 +70,16 @@ describe('ARCH-004 도메인 간 pages import', () => {
   it('allows the same domain and shared', () => {
     expect(run(arch004, 'src/pages/sales/order/A.tsx', "import { X } from '../shared/x';")).toEqual([]);
     expect(run(arch004, 'src/pages/sales/order/A.tsx', "import { X } from '../../../shared/x';")).toEqual([]);
+  });
+  it('keeps stock sources independent of other page domains', () => {
+    const root = join(process.cwd(), 'src', 'pages', 'stock');
+    const sourceFiles = (dir: string): string[] => readdirSync(dir, { withFileTypes: true })
+      .flatMap((entry) => entry.isDirectory() ? sourceFiles(join(dir, entry.name)) : /\.(ts|tsx)$/.test(entry.name) ? [join(dir, entry.name)] : []);
+    const violations = sourceFiles(root).flatMap((file) => {
+      const path = relative(process.cwd(), file).replace(/\\/g, '/');
+      return run(arch004, path, readFileSync(file, 'utf8')).map((hit) => `${path}:${hit.line}`);
+    });
+    expect(violations).toEqual([]);
   });
 });
 

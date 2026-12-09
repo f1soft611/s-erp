@@ -7,6 +7,7 @@ import { appendFileSync, existsSync, lstatSync, readdirSync, readFileSync, write
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseSource } from './lib/ast.mjs';
+import { isEngineBiz, isMapperXml } from './lib/stockSql.mjs';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 
@@ -110,16 +111,20 @@ export function buildChangeDocContext(files) {
   return { changeDocNames, changeDocReferenced };
 }
 
-// 서비스 계층에서 StockLedgerService 를 참조하는 업무 폴더(<biz>)를 모은다(STOCK-002).
+// 서비스 계층에서 StockLedgerService의 post/reverse 호출이 있는 업무 폴더를 모은다(STOCK-002).
 // Mapper `mapper/let/<biz>/` 는 Java `let/<biz>/service/` 와 짝이다. 엔진(stock/ledger) 자신은 제외한다.
 export function buildStockContext(files) {
   const stockLinkedBizDirs = new Set();
   for (const f of files.filter((x) => x.code !== null && x.path.endsWith(".java"))) {
     const m = f.path.match(/\/egovframework\/let\/(.+?)\/service\//);
-    if (!m || m[1].startsWith("stock/ledger")) continue;
-    if (/\bStockLedgerService\b/.test(f.code)) stockLinkedBizDirs.add(m[1]);
+    if (!m || isEngineBiz(m[1])) continue;
+    const names = [...f.code.matchAll(/\bStockLedgerService\s+([A-Za-z_$][\w$]*)\b/g)].map((hit) => hit[1]);
+    if (names.some((name) => {
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`\\b${escaped}\\s*\\.\\s*(?:post|reverse)\\s*\\(`).test(f.code);
+    })) stockLinkedBizDirs.add(m[1]);
   }
-  return { stockLinkedBizDirs };
+  return { stockLinkedBizDirs, stockMapperFiles: files.filter((f) => !f.pathOnly && isMapperXml(f.path)) };
 }
 
 // 규칙을 모든 파일에 적용하고 설정(수준 변경)·중앙 예외를 반영한 위반 목록을 돌려준다.

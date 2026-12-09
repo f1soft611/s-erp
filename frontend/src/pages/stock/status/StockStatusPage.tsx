@@ -11,7 +11,7 @@ import { PageMessageSlot } from '../../../shared/components/PageMessageSlot';
 import { PageSearchArea } from '../../../shared/components/PageSearchArea';
 import type { PermissionActionGroupDefinition } from '../../../shared/components/PermissionGroup';
 import { SearchResultMessage } from '../../../shared/components/SearchResultMessage';
-import type { MenuPermission, ModuleItem, PageContent } from '../../dashboard/types/dashboard';
+import type { MenuPermission, ModuleItem, PageContent } from '../../../shared/types/dashboard';
 import { StockLedgerPanel } from './components/StockLedgerPanel';
 import { createStockStatusColumns } from './data/stockStatusColumns';
 import type { StockLedgerLink } from './services/stockStatus.service';

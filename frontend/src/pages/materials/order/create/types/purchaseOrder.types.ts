@@ -1,8 +1,10 @@
+import type { SelectOption } from '../../../../../shared/types/selectOption';
+
 export type PurchaseOrderSourceType = 'CONFIRM' | 'DIRECT';
 
 export type PurchaseOrderTaxType = 'TAXABLE' | 'ZERO_RATED' | 'EXEMPT';
 
-export type PurchaseOrderSelectOption = { value: string; label: string };
+export type PurchaseOrderSelectOption = SelectOption;
 
 /** 발주 대상 확정 품목 행(잔량 포함). 재고량은 재고 설계 후 연결하므로 지금은 null이다. */
 export type PurchaseOrderCandidate = {
