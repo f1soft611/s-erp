@@ -293,6 +293,7 @@ export function createSalesOrderDetailColumns(
       align: 'center',
       width: 130,
       editable: !disabled,
+      bulkEdit: true,
     },
     {
       field: 'shippedQty',
