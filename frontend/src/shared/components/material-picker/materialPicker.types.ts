@@ -21,6 +21,8 @@ export type MaterialPickerOption = {
   unit: string;
   materialTypeCode: string;
   materialKind: string;
+  /** 품목구분 코드(GROUP/SPEC/SET/ETC). 없으면 빈 문자열. */
+  materialDivisionCode: string;
   storeMethod: string;
   expiryedStatus: string;
   expiryedCount: number | null;

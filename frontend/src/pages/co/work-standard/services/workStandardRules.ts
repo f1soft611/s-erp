@@ -274,6 +274,7 @@ export type WorkStandardValidationInput = {
   formulaRows: WorkStandardFormulaRow[];
 };
 
+export const ESTABLISHED_DATE_REQUIRED_MESSAGE = '제정일자를 입력해 주세요.';
 export const MANAGEMENT_NO_REQUIRED_MESSAGE = '관리번호를 입력해 주세요.';
 /** 서버 관리번호 최대 길이와 같다. */
 export const MANAGEMENT_NO_MAX_LENGTH = 100;
@@ -313,6 +314,8 @@ export function validateWorkStandard({
   if (!header.managementNo.trim()) messages.push(MANAGEMENT_NO_REQUIRED_MESSAGE);
   if (!header.changeType) messages.push('변경구분을 선택해 주세요.');
   if (!header.applyStartDt) messages.push('적용시작일을 입력해 주세요.');
+  // 제정일자는 신규 등록(아직 번호가 발급되지 않은 작업표준서)에서만 필수다. 저장된 기존 건은 고정이라 다시 묻지 않는다.
+  if (!header.workStandardNo && !header.establishedDt) messages.push(ESTABLISHED_DATE_REQUIRED_MESSAGE);
   if (header.applyStartDt && header.applyEndDt && header.applyEndDt < header.applyStartDt) {
     messages.push('적용종료일은 적용시작일 이후여야 합니다.');
   }

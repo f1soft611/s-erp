@@ -75,6 +75,7 @@ class WorkStandardServiceImplTest {
             MaterialInfoVO material = new MaterialInfoVO();
             material.setParentAt("N");
             material.setUnit("kg");
+            material.setMaterialDivisionCode("SET");
             return material;
         });
         when(dao.selectWorkStandardHeaderByMaterialId(any(WorkStandardReferenceCondition.class)))
@@ -147,6 +148,37 @@ class WorkStandardServiceImplTest {
                         && "".equals(value.getChangeReason())));
         verify(idSequenceService).nextValue("WORK_STANDARD_NO", TENANT_ID.toString(),
                 LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE));
+    }
+
+    @Test
+    void createWorkStandard_rejectsSetProductRowsWhenMaterialDivisionIsNotSet() throws Exception {
+        when(materialDAO.selectMaterialById(anyMap())).thenAnswer(invocation -> {
+            MaterialInfoVO material = new MaterialInfoVO();
+            material.setParentAt("N");
+            material.setUnit("kg");
+            material.setMaterialDivisionCode("ETC");
+            return material;
+        });
+
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, request()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("셋트제품은 품목구분이 셋트인 품목에서만 입력할 수 있습니다.");
+
+        verify(dao, never()).insertWorkStandardHeader(any());
+        verifyNoInteractions(history);
+    }
+
+    @Test
+    void createWorkStandard_rejectsMissingEstablishedDate() throws Exception {
+        WorkStandardRequestVO payload = request();
+        payload.setEstablishedDt(null);
+
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("제정일자는 필수입니다.");
+
+        verify(dao, never()).insertWorkStandardHeader(any());
+        verifyNoInteractions(history);
     }
 
     @Test
@@ -1816,6 +1848,8 @@ class WorkStandardServiceImplTest {
                 material.setParentAt("Y");
             }
             material.setUnit("kg");
+            // 요청 fixture에 셋트제품 행이 있으므로 셋트 구분으로 둔다(구분 검증은 별도 테스트).
+            material.setMaterialDivisionCode("SET");
             return material;
         });
         when(dao.selectWorkStandardHeaderByMaterialId(any(WorkStandardReferenceCondition.class)))

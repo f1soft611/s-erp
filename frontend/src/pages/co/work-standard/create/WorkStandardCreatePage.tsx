@@ -17,7 +17,7 @@ import { WorkStandardBasicInfo } from '../components/WorkStandardBasicInfo';
 import { WorkStandardFormulaTab } from '../components/WorkStandardFormulaTab';
 import { WorkStandardProcessTab } from '../components/WorkStandardProcessTab';
 import { WorkStandardReviseDialog } from '../components/WorkStandardReviseDialog';
-import { WorkStandardSubMaterialTab } from '../components/WorkStandardSubMaterialTab';
+import { WorkStandardSetProductTab, WorkStandardSubMaterialTab } from '../components/WorkStandardSubMaterialTab';
 import { FORMULA_BOM_TYPE_CODES, SUB_MATERIAL_BOM_TYPE_CODES } from '../data/workStandard.data';
 import { useWorkStandardEditor } from '../hooks/useWorkStandardEditor';
 import type { WorkStandardEditorMode, WorkStandardItem } from '../types/workStandard.types';
@@ -56,7 +56,7 @@ type Props = {
   onEmbeddedActionsChange?: (state: WorkStandardEmbeddedActionState | null) => void;
 };
 
-const TAB_IDS = ['process', 'formula', 'sub'] as const;
+const TAB_IDS = ['process', 'formula', 'sub', 'set'] as const;
 
 /** 등록·변경자는 `이름(로그인코드)`로 보여 주고, 이름을 찾지 못하면 저장된 값을 그대로 보여 준다. */
 function auditActor(name: string | undefined, loginCode: string | undefined, fallback: string): string {
@@ -219,9 +219,10 @@ export function WorkStandardCreatePage({
     [editor.bomTypeOptions],
   );
   const tabLabels = [
-    `공정절차 ${editor.counts.process}`,
-    `배합비 ${editor.counts.formula}`,
-    `부재료/셋트제품 ${editor.counts.sub + editor.counts.set}`,
+    `공정절차 (${editor.counts.process})`,
+    `배합비 (${editor.counts.formula})`,
+    `부재료 (${editor.counts.sub})`,
+    `셋트제품 (${editor.counts.set})`,
   ];
   const auditText = editor.loaded
     ? `등록: ${auditActor(editor.loaded.createdByName, editor.loaded.createdByLoginCode, editor.loaded.createdBy)} ${formatOccurredAt(editor.loaded.createdAt)} · 변경: ${auditActor(editor.loaded.updatedByName, editor.loaded.updatedByLoginCode, editor.loaded.updatedBy)} ${formatOccurredAt(editor.loaded.updatedAt)}`
@@ -372,11 +373,20 @@ export function WorkStandardCreatePage({
                 <WorkStandardSubMaterialTab
                   key={`sub-${editor.loadKey}`}
                   subMaterialRows={editor.baseRows.sub}
-                  setProductRows={editor.baseRows.set}
                   processRows={editor.processRows}
                   bomTypeOptions={subBomTypeOptions}
                   disabled={disabled}
                   onSubMaterialRowsChange={editor.trackSub}
+                />
+              ) : null}
+              {index === 3 ? (
+                <WorkStandardSetProductTab
+                  key={`set-${editor.loadKey}`}
+                  setProductRows={editor.baseRows.set}
+                  processRows={editor.processRows}
+                  bomTypeOptions={subBomTypeOptions}
+                  disabled={disabled}
+                  materialDivisionCode={editor.header.materialDivisionCode}
                   onSetProductRowsChange={editor.trackSet}
                 />
               ) : null}

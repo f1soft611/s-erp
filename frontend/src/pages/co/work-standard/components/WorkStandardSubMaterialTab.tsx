@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
-import { Box, Button, Typography } from '@mui/material';
+import { Alert, Box, Button, Typography } from '@mui/material';
 import {
   F1Grid,
   type F1GridChanges,
@@ -27,18 +27,6 @@ import type {
   WorkStandardSetProductRow,
   WorkStandardSubMaterialRow,
 } from '../types/workStandard.types';
-
-type Props = {
-  subMaterialRows: WorkStandardSubMaterialRow[];
-  setProductRows: WorkStandardSetProductRow[];
-  /** 공정절차 탭에 입력된 공정 행. 소모공정 선택지로 쓴다. */
-  processRows: WorkStandardProcessRow[];
-  /** 공통코드 WORK_STANDARD_BOM_TYPE 중 부재료·셋트제품 항목. */
-  bomTypeOptions: F1GridOption[];
-  disabled?: boolean;
-  onSubMaterialRowsChange?: (rows: WorkStandardSubMaterialRow[], dirty: boolean) => void;
-  onSetProductRowsChange?: (rows: WorkStandardSetProductRow[], dirty: boolean) => void;
-};
 
 type SectionProps<T extends { rowId: string; materialCode: string }> = {
   title: string;
@@ -156,28 +144,38 @@ function toProcessOptions(processRows: WorkStandardProcessRow[]): F1GridOption[]
   return Array.from(names, (name) => ({ value: name, label: name }));
 }
 
+type TabProps = {
+  /** 공정절차 탭에 입력된 공정 행. 소모공정 선택지로 쓴다. */
+  processRows: WorkStandardProcessRow[];
+  /** 공통코드 WORK_STANDARD_BOM_TYPE 중 해당 탭의 항목. */
+  bomTypeOptions: F1GridOption[];
+  disabled?: boolean;
+};
+
+const TAB_BODY_SX = { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0, gap: 1, pb: 1 } as const;
+
+/** 셋트제품은 품목구분이 셋트인 품목에서만 입력한다. */
+export const SET_MATERIAL_DIVISION = 'SET';
+export const SET_PRODUCT_DIVISION_NOTICE = "셋트제품은 품목구분이 '셋트'인 품목에서만 입력할 수 있습니다.";
+
 export function WorkStandardSubMaterialTab({
   subMaterialRows,
-  setProductRows,
   processRows,
   bomTypeOptions,
   disabled = false,
   onSubMaterialRowsChange,
-  onSetProductRowsChange,
-}: Props) {
+}: TabProps & {
+  subMaterialRows: WorkStandardSubMaterialRow[];
+  onSubMaterialRowsChange?: (rows: WorkStandardSubMaterialRow[], dirty: boolean) => void;
+}) {
   const processOptions = useMemo(() => toProcessOptions(processRows), [processRows]);
-  const buildSetProductColumns = useCallback(
-    (options: { disabled: boolean; onOpenMaterialPicker: OpenRowMaterialPicker<WorkStandardSetProductRow> }) =>
-      createSetProductColumns({ ...options, processOptions, bomTypeOptions }),
-    [processOptions, bomTypeOptions],
-  );
   const buildSubMaterialColumns = useCallback(
     (options: { disabled: boolean; onOpenMaterialPicker: OpenRowMaterialPicker<WorkStandardSubMaterialRow> }) =>
       createSubMaterialColumns({ ...options, processOptions, bomTypeOptions }),
     [processOptions, bomTypeOptions],
   );
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0, gap: 1, pb: 1 }}>
+    <Box sx={TAB_BODY_SX}>
       <MaterialGridSection
         title="부재료"
         addLabel="부재료 추가"
@@ -189,13 +187,44 @@ export function WorkStandardSubMaterialTab({
         buildColumns={buildSubMaterialColumns}
         onRowsChange={onSubMaterialRowsChange}
       />
+    </Box>
+  );
+}
+
+export function WorkStandardSetProductTab({
+  setProductRows,
+  processRows,
+  bomTypeOptions,
+  disabled = false,
+  materialDivisionCode,
+  onSetProductRowsChange,
+}: TabProps & {
+  setProductRows: WorkStandardSetProductRow[];
+  /** 작업표준서 품목의 품목구분. 셋트(SET)가 아니면 입력이 잠긴다. */
+  materialDivisionCode?: string;
+  onSetProductRowsChange?: (rows: WorkStandardSetProductRow[], dirty: boolean) => void;
+}) {
+  const setAllowed = materialDivisionCode === SET_MATERIAL_DIVISION;
+  const processOptions = useMemo(() => toProcessOptions(processRows), [processRows]);
+  const buildSetProductColumns = useCallback(
+    (options: { disabled: boolean; onOpenMaterialPicker: OpenRowMaterialPicker<WorkStandardSetProductRow> }) =>
+      createSetProductColumns({ ...options, processOptions, bomTypeOptions }),
+    [processOptions, bomTypeOptions],
+  );
+  return (
+    <Box sx={TAB_BODY_SX}>
+      {setAllowed ? null : (
+        <Alert severity="info" sx={{ mx: { xs: 1.5, sm: 2 }, mt: 1 }}>
+          {SET_PRODUCT_DIVISION_NOTICE}
+        </Alert>
+      )}
       <MaterialGridSection
         title="셋트제품"
         addLabel="셋트제품 추가"
         ariaLabel="셋트제품 목록"
         storageKey="work-standard-set-product-grid-v1"
         rows={setProductRows}
-        disabled={disabled}
+        disabled={disabled || !setAllowed}
         createRow={createSetProductRow}
         buildColumns={buildSetProductColumns}
         onRowsChange={onSetProductRowsChange}

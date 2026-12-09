@@ -10,6 +10,8 @@ import lombok.Setter;
 public class WorkStandardSearchCondition {
     private Long tenantId;
     private String keyword;
+    /** 배합비에 등록된 원료 품목명 부분 일치 */
+    private String ingredientName;
     private String changeType;
     private String itemKind;
     private LocalDate periodFrom;

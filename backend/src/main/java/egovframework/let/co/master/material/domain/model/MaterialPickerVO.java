@@ -17,6 +17,8 @@ public class MaterialPickerVO {
     private String unit;
     private String materialTypeCode;
     private String materialKind;
+    @Schema(description = "품목구분 코드(GROUP/SPEC/SET/ETC). 없으면 빈 값")
+    private String materialDivisionCode;
     private String storeMethod;
     private String expiryedStatus;
     private Integer expiryedCount;

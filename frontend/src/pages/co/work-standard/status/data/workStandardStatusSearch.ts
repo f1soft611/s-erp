@@ -33,6 +33,7 @@ export const WORK_STANDARD_STATUS_SEARCH_FIELDS: PageSearchField[] = [
       to: { type: 'systemDate' },
     },
   },
+  { field: 'ingredientName', label: '배합 원료명', type: 'text', searchSpan: 1 },
   { field: 'itemKind', label: '구분', type: 'select', searchSpan: 1, options: ITEM_KIND_OPTIONS },
   { field: 'changeType', label: '변경구분', type: 'select', searchSpan: 1, options: CHANGE_TYPE_OPTIONS },
   {
@@ -58,6 +59,7 @@ export function toWorkStandardFilters(
   const range = period && typeof period === 'object' ? period : {};
   return {
     keyword: keyword.trim(),
+    ingredientName: readText(values.ingredientName),
     changeType: readText(values.changeType),
     itemKind: readText(values.itemKind),
     periodFrom: range.from?.trim() || undefined,

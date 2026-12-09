@@ -65,7 +65,7 @@ function today(): string {
 }
 
 function createNewWorkStandardHeader(): WorkStandardHeader {
-  return { ...createEmptyWorkStandardHeader(), applyStartDt: today() };
+  return { ...createEmptyWorkStandardHeader(), applyStartDt: today(), establishedDt: today() };
 }
 
 function toHeader(item: WorkStandardItem): WorkStandardHeader {
@@ -290,6 +290,7 @@ export function useWorkStandardEditor({
           materialName: info.materialName,
           spec: info.spec,
           itemAccount: info.itemAccount,
+          materialDivisionCode: info.materialDivisionCode ?? '',
         };
         if (latest && copyRef.current) {
           // 복사 대상은 작업표준서가 없는 품목이어야 한다. 복사 내용은 유지한다.

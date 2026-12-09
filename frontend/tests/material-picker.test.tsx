@@ -26,7 +26,7 @@ afterAll(() => {
 function material(overrides: Partial<MaterialPickerRow> = {}): MaterialPickerRow {
   return {
     materialId: 1, materialCode: '000001', materialName: '밀가루', materialSpec: '20KG', materialSpec2: '', unit: 'KG',
-    materialTypeCode: 'RAW', materialKind: 'FOOD', storeMethod: 'AMBIENT', expiryedStatus: 'MONTH', expiryedCount: 6,
+    materialTypeCode: 'RAW', materialKind: 'FOOD', materialDivisionCode: '', storeMethod: 'AMBIENT', expiryedStatus: 'MONTH', expiryedCount: 6,
     itemClsId: null, itemClsPath: '', parentAt: 'N', parentMaterialId: null, parentMaterialCode: '', parentMaterialName: '',
     warehouseCode: '', customerCode: '', customerName: '', safeInvoice: null, materialWeight: null, pkgWeight: null, pkgQty: null,
     itemBarcode: '', materialNo: '', etc: '', imageCount: 0, mapped: 'N', relatedOnly: 'N', unitPrice: null, currency: '',
@@ -209,6 +209,19 @@ describe('품목 선택 도움창', () => {
       expect(onChange).toHaveBeenCalledTimes(1);
       expect(onChange).toHaveBeenCalledWith(TREE_ROWS[1]);
     });
+  });
+
+  it('품목구분 이름을 보여 주고 작업표준서 열은 맨 앞에 둔다', async () => {
+    mocks.fetchPickerMaterials.mockResolvedValue([
+      material({ materialId: 5, materialCode: '000005', materialName: '선물 셋트', materialTypeCode: 'PRODUCT', materialDivisionCode: 'SET', workStandardRegistered: 'N' }),
+    ]);
+    await open({ treeView: true, showWorkStandardStatus: true });
+    await cell('선물 셋트');
+    expect(await list().findByRole('gridcell', { name: '셋트' })).toBeInTheDocument();
+    const headers = list().getAllByRole('columnheader').map((header) => header.textContent?.trim());
+    expect(headers.indexOf('작업표준서')).toBe(0);
+    expect(headers.indexOf('품목구분')).toBeGreaterThan(headers.indexOf('품목계정'));
+    expect(headers.indexOf('품목구분')).toBeLessThan(headers.indexOf('품목코드'));
   });
 
   it('단건: 행을 더블클릭하면 품목 정보를 한 번 돌려주고 닫는다', async () => {

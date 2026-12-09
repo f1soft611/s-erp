@@ -24,7 +24,7 @@ function requireList<T>(rows: T[] | undefined, label: string): T[] {
 
 function listPath(filters: WorkStandardSearchFilters): string {
   const query = new URLSearchParams();
-  for (const key of ['keyword', 'changeType', 'itemKind', 'periodFrom', 'periodTo'] as const) {
+  for (const key of ['keyword', 'ingredientName', 'changeType', 'itemKind', 'periodFrom', 'periodTo'] as const) {
     const value = filters[key];
     if (value) query.set(key, value);
   }

@@ -36,6 +36,7 @@ public class WorkStandardHeaderVO {
     private String materialCode;
     private String materialName;
     private String materialSpec;
+    private String materialDivisionCode;
     private String unit;
     private String changeTypeName;
     private String groupMaterialCode;

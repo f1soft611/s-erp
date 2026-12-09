@@ -64,6 +64,7 @@ function toMaterialInfo(material: Awaited<ReturnType<typeof fetchMaterials>>[num
     itemAccount,
     parentAt: material.parentAt === 'Y',
     parentMaterialId: material.parentMaterialId == null ? null : Number(material.parentMaterialId),
+    materialDivisionCode: material.materialDivisionCode ?? '',
   };
 }
 
@@ -74,6 +75,7 @@ function mapHeader(header: WorkStandardHeaderRecord): WorkStandardHeader {
     materialName: header.materialName,
     spec: header.materialSpec ?? '',
     itemAccount: '',
+    materialDivisionCode: header.materialDivisionCode ?? '',
     revision: header.revision,
     changeType: header.changeTypeName ?? header.changeTypeCode,
     changeTypeCode: header.changeTypeCode,
@@ -253,6 +255,8 @@ export function filterWorkStandards(
     if (filters.itemKind && item.itemKind !== filters.itemKind) return false;
     if (filters.periodFrom && item.applyStartDt < filters.periodFrom) return false;
     if (filters.periodTo && item.applyStartDt > filters.periodTo) return false;
+    const ingredient = filters.ingredientName?.trim().toLowerCase();
+    if (ingredient && !item.formulaRows.some((row) => row.materialName.toLowerCase().includes(ingredient))) return false;
     if (!keyword) return true;
     return [item.materialCode, item.materialName, item.workStandardNo, item.managementNo]
       .some((value) => value.toLowerCase().includes(keyword));

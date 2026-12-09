@@ -57,6 +57,7 @@ public class WorkStandardController {
     @GetMapping
     public ResultVO listWorkStandards(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String ingredientName,
             @RequestParam(required = false) String changeType,
             @RequestParam(required = false) String itemKind,
             @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate periodFrom,
@@ -66,6 +67,7 @@ public class WorkStandardController {
         requirePermission(user, MenuPermissionGuard.Action.READ);
         WorkStandardSearchCondition condition = new WorkStandardSearchCondition();
         condition.setKeyword(keyword);
+        condition.setIngredientName(ingredientName);
         condition.setChangeType(changeType);
         condition.setItemKind(itemKind);
         condition.setPeriodFrom(periodFrom);

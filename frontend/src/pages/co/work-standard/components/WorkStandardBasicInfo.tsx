@@ -8,7 +8,7 @@ import type { F1GridOption } from '../../../../shared/components/f1-grid';
 import { EmployeePickerDialog, type EmployeePickerOption } from '../../../../shared/components/employee-picker';
 import { FormDateField } from '../../../../shared/components/FormDateField';
 import { MaterialSelectDialog, type MaterialPickerOption } from '../../../../shared/components/material-picker';
-import { MANAGEMENT_NO_MAX_LENGTH, MANAGEMENT_NO_REQUIRED_MESSAGE } from '../services/workStandardRules';
+import { ESTABLISHED_DATE_REQUIRED_MESSAGE, MANAGEMENT_NO_MAX_LENGTH, MANAGEMENT_NO_REQUIRED_MESSAGE } from '../services/workStandardRules';
 import type { WorkStandardHeader, WorkStandardItemKind } from '../types/workStandard.types';
 
 type Props = {
@@ -78,6 +78,9 @@ export function WorkStandardBasicInfo({
     changeTypeOptions.find((option) => String(option.value) === header.changeTypeCode)?.label ?? header.changeType;
   const applyStartDateError = validationMessages.includes('적용시작일을 입력해 주세요.')
     ? '적용시작일을 입력해 주세요.'
+    : undefined;
+  const establishedDateError = validationMessages.includes(ESTABLISHED_DATE_REQUIRED_MESSAGE)
+    ? ESTABLISHED_DATE_REQUIRED_MESSAGE
     : undefined;
   const handleEmployeeChange = (employee: EmployeePickerOption) => {
     if (!activeEmployee) return;
@@ -234,8 +237,9 @@ export function WorkStandardBasicInfo({
         />
         <FormDateField
           label="제정일자"
-          required={false}
+          required={!revising}
           value={header.establishedDt}
+          error={establishedDateError}
           disabled={disabled || revising}
           onChange={(value) => onChange({ establishedDt: value })}
         />
@@ -289,7 +293,6 @@ export function WorkStandardBasicInfo({
         open={materialPickerOpen}
         onClose={() => setMaterialPickerOpen(false)}
         materialTypeCodes={['PRODUCT', 'SEMI']}
-        hierarchyOnly
         treeView
         showWorkStandardStatus
         onChange={(option) => {

@@ -273,6 +273,8 @@ describe('work standard create page', () => {
     });
 
     expect(within(basicInfo).getByRole('textbox', { name: '적용시작일' })).toHaveValue(today);
+    expect(within(basicInfo).getByRole('textbox', { name: '제정일자' })).toHaveValue(today);
+    expect(within(basicInfo).getByRole('textbox', { name: '제정일자' })).toBeRequired();
     expect(within(basicInfo).queryByLabelText('품목유형')).not.toBeInTheDocument();
     expect(within(basicInfo).queryByLabelText('제품구분')).not.toBeInTheDocument();
     const workStandardNo = within(basicInfo).getByRole('textbox', { name: '작업표준서 번호' });
@@ -289,11 +291,24 @@ describe('work standard create page', () => {
     expect(within(basicInfo).getByRole('button', { name: '버전 갱신' })).toBeDisabled();
     expect(within(basicInfo).getByLabelText('Revision No')).toHaveValue('Rev. 1');
     expect(screen.queryByRole('grid', { name: '작업표준서 목록' })).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: '공정절차 0' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: '배합비 0' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: '부재료/셋트제품 0' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '공정절차 (0)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '배합비 (0)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '부재료 (0)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '셋트제품 (0)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
     expect(screen.getByRole('button', { name: '신규' })).toBeEnabled();
+  }, PAGE_TEST_TIMEOUT);
+
+  it('locks the 셋트제품 tab with a notice until a 셋트 item is selected', async () => {
+    mockBasicInfoPickerApis();
+    renderCreate();
+    await screen.findByRole('region', { name: '작업표준서 기본정보' });
+    fireEvent.click(screen.getByRole('tab', { name: /셋트제품/ }));
+
+    expect(await screen.findByText(/셋트제품은 품목구분이 '셋트'인 품목에서만/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '셋트제품 추가' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('tab', { name: /부재료/ }));
+    expect(await screen.findByRole('button', { name: '부재료 추가' })).toBeEnabled();
   }, PAGE_TEST_TIMEOUT);
 
   it('shows required header validation beside each field after a failed save', async () => {
@@ -305,6 +320,16 @@ describe('work standard create page', () => {
     expect(within(basicInfo).getByText('관리번호를 입력해 주세요.')).toBeInTheDocument();
     expect(within(basicInfo).queryByText('변경구분을 선택해 주세요.')).not.toBeInTheDocument();
     expect(within(basicInfo).queryByText('적용시작일을 입력해 주세요.')).not.toBeInTheDocument();
+  }, PAGE_TEST_TIMEOUT);
+
+  it('requires 제정일자 for a new standard and clears the error once it is entered', async () => {
+    renderCreate();
+    const basicInfo = await screen.findByRole('region', { name: '작업표준서 기본정보' });
+    const established = within(basicInfo).getByRole('textbox', { name: '제정일자' });
+    fireEvent.change(established, { target: { value: '' } });
+    fireEvent.blur(established);
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await within(basicInfo).findByText('제정일자를 입력해 주세요.')).toBeInTheDocument();
   }, PAGE_TEST_TIMEOUT);
 
   it('blocks saving a selected item until 관리번호 is entered and then until the formula totals 100%', async () => {
@@ -336,7 +361,7 @@ describe('work standard create page', () => {
 
     await waitFor(() => {
       expect(apiGet).toHaveBeenCalledWith(
-        '/api/v1/co/master/materials/picker?materialTypeCodes=PRODUCT%2CSEMI&hierarchyOnly=true&includeWorkStandard=true',
+        '/api/v1/co/master/materials/picker?materialTypeCodes=PRODUCT%2CSEMI&includeWorkStandard=true',
         expect.anything(),
       );
     });
@@ -515,13 +540,13 @@ describe('work standard create page', () => {
     const basicInfo = screen.getByRole('region', { name: '작업표준서 기본정보' });
     await waitFor(() => expect(within(basicInfo).queryByLabelText('구분')).not.toBeInTheDocument());
     expect(within(basicInfo).getByLabelText('상위 품군')).toHaveValue('(반)카카올라 다크 생초콜릿 [판] (Rev 3)');
-    expect(screen.getByRole('tab', { name: '공정절차 6' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: '배합비 6' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '공정절차 (6)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '배합비 (6)' })).toBeInTheDocument();
     expect(
       screen.getByText(/상위 품군 "\(반\)카카올라 다크 생초콜릿 \[판\]" Rev 3의 공정 6건은 읽기 전용입니다\. 수정은 품군에서 합니다\./),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('tab', { name: '배합비 6' }));
+    fireEvent.click(screen.getByRole('tab', { name: '배합비 (6)' }));
     expect(
       screen.getByText(/Rev 3의 배합비입니다\. 수정·추가는 품군에서 합니다\./),
     ).toBeInTheDocument();
@@ -535,8 +560,8 @@ describe('work standard create page', () => {
     await chooseMaterial('카카올라 다크 생초콜릿 24입');
     const basicInfo = screen.getByRole('region', { name: '작업표준서 기본정보' });
     await waitFor(() => expect(within(basicInfo).queryByLabelText('구분')).not.toBeInTheDocument());
-    expect(screen.getByRole('tab', { name: '공정절차 6' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: '배합비 6' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '공정절차 (6)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '배합비 (6)' })).toBeInTheDocument();
   }, PAGE_TEST_TIMEOUT);
 
   it('keeps every tab editable for a group item', async () => {
@@ -575,7 +600,7 @@ describe('work standard create page', () => {
     const basicInfo = screen.getByRole('region', { name: '작업표준서 기본정보' });
     expect(within(basicInfo).getByLabelText('Revision No')).toHaveValue('Rev. 2');
     expect(within(basicInfo).getByLabelText('제정일자')).toBeDisabled();
-    expect(screen.getByRole('tab', { name: '배합비 4' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '배합비 (4)' })).toBeInTheDocument();
 
     fireEvent.click(within(basicInfo).getByRole('button', { name: '영업담당자 선택' }));
     const dialog = await screen.findByRole('dialog', { name: '영업담당자 선택' });
@@ -596,7 +621,7 @@ describe('work standard create page', () => {
     const sample = SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!;
     expect(within(basicInfo).getByLabelText('작업표준서 번호')).toHaveValue(sample.workStandardNo);
     expect(within(basicInfo).getByRole('textbox', { name: '관리번호' })).toHaveValue(sample.managementNo);
-    expect(screen.getByRole('tab', { name: '배합비 4' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '배합비 (4)' })).toBeInTheDocument();
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
 
     fireEvent.change(within(basicInfo).getByRole('textbox', { name: '관리번호' }), { target: { value: 'MGT-EDITED' } });
@@ -685,7 +710,7 @@ describe('work standard create page', () => {
 
     // 저장 응답(0행) 기준으로 그리드가 다시 만들어져야 한다. 이전 추가 행이 남으면 다시 추가했을 때 2행이 된다.
     fireEvent.click(await screen.findByRole('button', { name: '부재료 추가' }));
-    expect(await screen.findByRole('tab', { name: '부재료/셋트제품 1' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: '부재료 (1)' })).toBeInTheDocument();
   }, PAGE_TEST_TIMEOUT);
 
   it('reloads the saved standard with 조회 and discards unsaved input', async () => {
@@ -851,7 +876,7 @@ describe('work standard copy and revise buttons', () => {
     expect(await screen.findByText(/기본정보·공정절차·배합비·부재료·셋트제품을 복사했습니다/)).toBeInTheDocument();
     expect(within(basicInfo).getByLabelText('품목코드')).toHaveValue('품목 선택 시 자동 입력');
     expect(within(basicInfo).getByLabelText('Revision No')).toHaveValue('Rev. 1');
-    expect(screen.getByRole('tab', { name: '배합비 4' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '배합비 (4)' })).toBeInTheDocument();
 
     // 작업표준서가 이미 있는 품목으로는 복사할 수 없다.
     await chooseMaterial('카카올라 다크 생초콜릿 \\[판\\]');
@@ -860,7 +885,7 @@ describe('work standard copy and revise buttons', () => {
     await chooseMaterial('신규 샘플 생초콜릿');
     expect(await screen.findByText(/저장하면 선택한 품목의 작업표준서로 저장됩니다/)).toBeInTheDocument();
     expect(within(basicInfo).getByLabelText('Revision No')).toHaveValue('Rev. 1');
-    expect(screen.getByRole('tab', { name: '배합비 4' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '배합비 (4)' })).toBeInTheDocument();
   }, PAGE_TEST_TIMEOUT);
 
   it('asks the parent to switch to copy or revise from a saved work standard', async () => {

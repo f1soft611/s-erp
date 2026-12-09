@@ -21,6 +21,8 @@ export type WorkStandardMaterialInfo = {
   parentAt: boolean;
   /** 상위 품목(품군) id */
   parentMaterialId: number | null;
+  /** 품목구분 코드(GROUP/SPEC/SET/ETC). 셋트제품 탭 입력 가능 여부 판단에 쓴다. */
+  materialDivisionCode?: string;
 };
 
 export type WorkStandardProcessRow = {
@@ -110,6 +112,8 @@ export type WorkStandardHeader = {
   materialName: string;
   spec: string;
   itemAccount: WorkStandardItemAccount | '';
+  /** 품목구분 코드. 서버가 품목에서 읽어 주며 화면에서는 바꾸지 않는다. */
+  materialDivisionCode?: string;
   revision: number;
   changeType: string;
   changeTypeCode?: string;
@@ -311,6 +315,7 @@ export type WorkStandardHeaderRecord = {
   materialCode: string;
   materialName: string;
   materialSpec: string | null;
+  materialDivisionCode?: string | null;
   unit: string | null;
   changeTypeName: string | null;
   groupMaterialCode: string | null;
@@ -426,6 +431,8 @@ export type WorkStandardSearchValues = Record<string, PageSearchFieldValue>;
 
 export type WorkStandardSearchFilters = {
   keyword: string;
+  /** 배합비에 등록된 원료 품목명 */
+  ingredientName?: string;
   changeType?: string;
   itemKind?: string;
   periodFrom?: string;
