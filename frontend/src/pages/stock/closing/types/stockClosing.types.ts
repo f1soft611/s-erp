@@ -11,6 +11,7 @@ export type StockClosingRow = {
   closingDt: string | null;
   remark: string | null;
   createdBy: string;
+  createdByName?: string | null;
   createdAt: string;
 };
 

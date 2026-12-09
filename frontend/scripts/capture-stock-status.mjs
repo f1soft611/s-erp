@@ -1,12 +1,15 @@
 // 재고현황 화면 캡처(20261205_003). 다른 capture-*.mjs와 같이 API는 가짜 응답(fixture)으로 대신한다.
 // 실행: 4173에서 이 워크트리 dev 서버(`npm run dev -- --strictPort`)를 띄운 뒤 `node scripts/capture-stock-status.mjs [--probe]`
+// 선택 캡처: `FLOWS=status,closing WIDTHS=375,768,1280`
 // 결과: docs/result/20261205/stock-status/screenshots/*.png, 표준출력에 측정 JSON
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
 
 const baseUrl = 'http://127.0.0.1:4173';
-const screenshotDir = path.resolve(import.meta.dirname, '../../docs/result/20261205/stock-status/screenshots');
+const screenshotDir = process.env.SCREENSHOT_DIR
+  ? path.resolve(process.env.SCREENSHOT_DIR)
+  : path.resolve(import.meta.dirname, '../../docs/result/20261205/stock-status/screenshots');
 const PROBE = process.argv.includes('--probe');
 const WIDTHS = process.env.WIDTHS ? process.env.WIDTHS.split(',').map(Number) : [375, 768, 1280];
 const cors = {
@@ -81,6 +84,7 @@ function menusFor() {
         leaf(31, 30, '기초재고등록', '/stock/opening-create'),
         leaf(32, 30, '기초재고현황', '/stock/opening-status'),
         leaf(33, 30, '재고현황', '/stock/onhand-status'),
+        leaf(34, 30, '재고입출마감', '/stock/closing'),
       ] },
     ] }],
   };
@@ -129,6 +133,27 @@ async function route(page) {
       if (!url.searchParams.get('warehouseId')) {
         result.item.rows = ledgerRows().map((row, index) => ({ ...row, lotNo: index % 2 ? 'L-20261110-0003' : 'L-20261105-0002' }));
       }
+    } else if (p === '/api/v1/stock/closings') {
+      result = {
+        closingType: 'month',
+        current: {
+          closingId: 7, closingType: 'month', closingValue: '2026-11', closingDt: '2026-11-30',
+          createdAt: '2026-12-01 09:00:00', createdBy: 'fixture', createdByName: '화면 검증',
+          actionType: 'SET', remark: '월마감 fixture',
+        },
+        resultList: [
+          {
+            closingId: 7, closingType: 'month', closingValue: '2026-11', closingDt: '2026-11-30',
+            createdAt: '2026-12-01 09:00:00', createdBy: 'fixture', createdByName: '화면 검증',
+            actionType: 'SET', remark: '월마감 fixture',
+          },
+          {
+            closingId: 6, closingType: 'month', closingValue: '2026-10', closingDt: '2026-10-31',
+            createdAt: '2026-11-01 09:00:00', createdBy: 'fixture', createdByName: '화면 검증',
+            actionType: 'RELEASE', remark: '월마감 해제 fixture',
+          },
+        ],
+      };
     } else if (p === '/api/v1/stock/openings/55') {
       result = { item: openingItem };
     } else if (p === '/api/v1/stock/openings') {
@@ -181,17 +206,22 @@ async function statusFlow(page, width) {
   await openStatus(page);
   const grid = page.getByRole('grid', { name: GRID });
   metrics.push({ screen: 'list-lot', width, headers: await gridTexts(page), expireCells: await grid.locator('[data-expire-status]').allTextContents(),
-    total: await page.getByLabel('총수량').textContent() });
+    total: await page.getByRole('group', { name: '수량 합계 표시' }).getByLabel('수량 합계').textContent() });
   await shot(page, 'list-lot', width);
   await overflow(page, 'list-lot', width);
 
   // 수불 이력 창: 반대분개·이동 링크
   await grid.getByRole('button', { name: '000012 수불 이력 보기' }).nth(1).click();
   const dialog = page.getByRole('dialog', { name: '재고 수불 이력' });
-  await dialog.getByRole('table', { name: '수불 이력 목록' }).waitFor();
+  await dialog.getByRole('grid', { name: '수불 이력 목록' }).waitFor();
   await page.waitForTimeout(400);
-  metrics.push({ screen: 'ledger', width, rows: await dialog.getByRole('table', { name: '수불 이력 목록' }).getByRole('row').count() - 1,
-    warning: await dialog.getByText(/다릅니다/).count() });
+  metrics.push({ screen: 'ledger', width, rows: await dialog.getByRole('grid', { name: '수불 이력 목록' }).getByRole('row').count() - 1,
+    warning: await dialog.getByText(/다릅니다/).count(),
+    layout: await dialog.getByRole('grid', { name: '수불 이력 목록' }).evaluate((grid) => {
+      const rect = grid.getBoundingClientRect();
+      const paper = grid.closest('.MuiDialog-paper')?.getBoundingClientRect();
+      return { gridWidth: rect.width, gridHeight: rect.height, dialogHeight: paper?.height ?? 0 };
+    }) });
   await shot(page, 'ledger', width);
   await overflow(page, 'ledger', width);
 
@@ -209,7 +239,7 @@ async function statusFlow(page, width) {
 
   // 근거 번호 → 기초재고현황 이동(입고 링크 대신 기초재고 fixture 사용)
   await grid.getByRole('button', { name: '000012 수불 이력 보기' }).nth(1).click();
-  await dialog.getByRole('table', { name: '수불 이력 목록' }).waitFor();
+  await dialog.getByRole('grid', { name: '수불 이력 목록' }).waitFor();
   const links = await dialog.getByRole('button', { name: /문서 보기/ }).allTextContents();
   metrics.push({ screen: 'ledger-links', width, links });
 }
@@ -237,16 +267,18 @@ async function viewFlow(page, width) {
   // 창고·품목별 합산
   await applyDetail(page, [['보기', '창고·품목별 합산']]);
   const grid = page.getByRole('grid', { name: GRID });
-  metrics.push({ screen: 'list-warehouse-item', width, headers: await gridTexts(page), total: await page.getByLabel('총수량').textContent() });
+  metrics.push({ screen: 'list-warehouse-item', width, headers: await gridTexts(page),
+    total: await page.getByRole('group', { name: '수량 합계 표시' }).getByLabel('수량 합계').textContent() });
   await shot(page, 'list-warehouse-item', width);
 
   // 품목별 합산과 전 창고 수불 이력
   await applyDetail(page, [['보기', '품목별 합산']]);
-  metrics.push({ screen: 'list-item', width, headers: await gridTexts(page), total: await page.getByLabel('총수량').textContent() });
+  metrics.push({ screen: 'list-item', width, headers: await gridTexts(page),
+    total: await page.getByRole('group', { name: '수량 합계 표시' }).getByLabel('수량 합계').textContent() });
   await shot(page, 'list-item', width);
   await grid.getByRole('button', { name: '000012 수불 이력 보기' }).click();
   const dialog = page.getByRole('dialog', { name: '재고 수불 이력' });
-  await dialog.getByRole('table', { name: '수불 이력 목록' }).waitFor();
+  await dialog.getByRole('grid', { name: '수불 이력 목록' }).waitFor();
   await page.waitForTimeout(300);
   metrics.push({ screen: 'ledger-item', width, lotHeader: await dialog.getByRole('columnheader', { name: 'LOT번호' }).count() });
   await shot(page, 'ledger-item', width);
@@ -265,12 +297,38 @@ async function linkFlow(page, width) {
   await openStatus(page);
   await page.getByRole('grid', { name: GRID }).getByRole('button', { name: '000012 수불 이력 보기' }).nth(1).click();
   const dialog = page.getByRole('dialog', { name: '재고 수불 이력' });
-  await dialog.getByRole('table', { name: '수불 이력 목록' }).waitFor();
+  await dialog.getByRole('grid', { name: '수불 이력 목록' }).waitFor();
   // 입고 번호는 이 fixture에서 입고현황이 없으므로 기초재고 이동은 별도 이력으로 확인한다: 첫 링크를 눌러 이동 여부만 기록한다.
   await dialog.getByRole('button', { name: 'MI-20261105-0001 문서 보기' }).click();
   await page.waitForTimeout(800);
   metrics.push({ screen: 'link-moved', width, url: page.url() });
   await shot(page, 'link-moved', width);
+}
+async function closingFlow(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.evaluate(() => sessionStorage.clear()).catch(() => undefined);
+  currentStep = `closing-${width}`;
+  await page.goto(`${baseUrl}/stock/closing`);
+  const grid = page.getByRole('grid', { name: '재고마감 이력' });
+  await grid.waitFor();
+  await grid.getByText('화면 검증').first().waitFor();
+  if (process.env.CLOSING_WARNING === '1') {
+    await page.getByLabel('마감월').fill('2026-12');
+    await page.getByRole('alert').waitFor();
+  }
+  await page.waitForTimeout(300);
+  metrics.push({
+    screen: 'closing-history',
+    width,
+    headers: await grid.locator('[role="columnheader"]').allTextContents(),
+    rows: await grid.getByRole('row').count(),
+    layout: await grid.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      return { gridWidth: rect.width, gridHeight: rect.height, scrollWidth: element.scrollWidth };
+    }),
+  });
+  await shot(page, 'closing-history', width);
+  await overflow(page, 'closing-history', width);
 }
 
 await fs.mkdir(screenshotDir, { recursive: true });
@@ -294,8 +352,20 @@ try {
     }));
   });
   await route(page);
+  const flows = [
+    ['status', statusFlow],
+    ['view', viewFlow],
+    ['link', linkFlow],
+    ['closing', closingFlow],
+  ];
+  const requestedFlows = process.env.FLOWS?.split(',').map((name) => name.trim()).filter(Boolean);
+  const selectedFlows = requestedFlows
+    ? flows.filter(([name]) => requestedFlows.includes(name))
+    : flows;
+  const unknownFlows = requestedFlows?.filter((name) => !flows.some(([flowName]) => flowName === name)) ?? [];
+  if (unknownFlows.length) throw new Error(`Unknown capture flow(s): ${unknownFlows.join(', ')}`);
   for (const width of WIDTHS) {
-    for (const [label, flow] of [['status', statusFlow], ['view', viewFlow], ['link', linkFlow]]) {
+    for (const [label, flow] of selectedFlows) {
       try {
         await flow(page, width);
       } catch (error) {

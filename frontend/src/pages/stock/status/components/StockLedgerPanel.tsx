@@ -1,8 +1,9 @@
 import {
-  Alert, Box, Chip, Link, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
+  Alert, Box, Chip, Link, Stack, Typography,
 } from '@mui/material';
 import { useMemo, type ReactNode } from 'react';
 import { CommonDialog } from '../../../../shared/components/CommonDialog';
+import { F1Grid, type F1GridColumn } from '../../../../shared/components/f1-grid';
 import { defaultStockStatusPeriod, stockLedgerLink, type StockLedgerLink } from '../services/stockStatus.service';
 import type { StockLedgerResult, StockStatusRow, StockStatusView } from '../types/stockStatus.types';
 
@@ -39,10 +40,98 @@ function InfoItem({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+type StockLedgerRow = NonNullable<StockLedgerResult['rows']>[number];
+
 /** 재고 행의 수불 이력 창(읽기 전용 조회라 댓글·변경 이력이 없다). 이력은 최신순, 누적은 과거부터 계산한 값이다. */
 export function StockLedgerPanel({ row, view, asOf, result, loading, error, onClose, onNavigate }: Props) {
   const lotView = view === 'LOT';
   const rows = useMemo(() => [...(result?.rows ?? [])].reverse(), [result]);
+  const columns = useMemo<F1GridColumn<StockLedgerRow>[]>(() => {
+    const definitions: F1GridColumn<StockLedgerRow>[] = [
+      { field: 'postingDt', headerName: '일자', editable: false, flex: 1, align: 'center', headerAlign: 'center' },
+      {
+        field: 'ioTypeName',
+        headerName: '유형',
+        editable: false,
+        flex: 1.3,
+        align: 'center',
+        headerAlign: 'center',
+        renderCell: ({ row: ledger }) => (
+          <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', whiteSpace: 'nowrap' }}>
+            <span>{ledger.ioTypeName}</span>
+            {ledger.reverseOf != null ? (
+              <Chip size="small" label="취소" color="default" title={`원 이력 #${ledger.reverseOf}`} />
+            ) : null}
+          </Stack>
+        ),
+      },
+    ];
+    if (!lotView) {
+      definitions.push({ field: 'lotNo', headerName: 'LOT번호', editable: false, flex: 1.3, headerAlign: 'center' });
+    }
+    definitions.push(
+      {
+        field: 'signedQty',
+        headerName: '증감',
+        type: 'number',
+        editable: false,
+        flex: 0.9,
+        align: 'right',
+        headerAlign: 'center',
+        renderCell: ({ row: ledger }) => (
+          <Typography
+            variant="body2"
+            sx={{
+              fontWeight: 700,
+              color: ledger.signedQty > 0
+                ? 'success.main'
+                : ledger.signedQty < 0
+                  ? 'error.main'
+                  : 'text.secondary',
+            }}
+          >
+            {formatSigned(ledger.signedQty)}
+          </Typography>
+        ),
+      },
+      {
+        field: 'runningQty',
+        headerName: '누적',
+        type: 'number',
+        editable: false,
+        flex: 0.9,
+        align: 'right',
+        headerAlign: 'center',
+        getValue: (ledger) => formatNumber(ledger.runningQty),
+      },
+      {
+        field: 'sourceNo',
+        headerName: '근거 번호',
+        editable: false,
+        flex: 1.4,
+        align: 'center',
+        headerAlign: 'center',
+        renderCell: ({ row: ledger }) => {
+          const link = stockLedgerLink(ledger);
+          return link && ledger.sourceNo ? (
+            <Link
+              component="button"
+              type="button"
+              underline="hover"
+              aria-label={`${ledger.sourceNo} 문서 보기`}
+              onClick={() => onNavigate(link)}
+            >
+              {ledger.sourceNo}
+            </Link>
+          ) : (
+            (ledger.sourceNo ?? '-')
+          );
+        },
+      },
+      { field: 'remark', headerName: '비고', editable: false, flex: 1.4, headerAlign: 'center' },
+    );
+    return definitions;
+  }, [lotView, onNavigate]);
   // 합산 보기에서는 재고 0인 LOT 이력까지 합쳐도 현재고와 같아야 한다(0인 재고 단위의 합은 0).
   const pastAsOf = asOf !== undefined && asOf < defaultStockStatusPeriod().to;
   const mismatch = !pastAsOf && result !== null && Math.abs(result.balanceQty - row.stockQty) > 1e-9;
@@ -52,13 +141,15 @@ export function StockLedgerPanel({ row, view, asOf, result, loading, error, onCl
       onClose={onClose}
       title="재고 수불 이력"
       description={`품목: ${row.materialCode ?? '-'} ${row.materialName ?? ''}`.trim()}
-      size="lg"
+      size="xl"
+      bodyMode="fill"
+      paperHeight="90vh"
       fullScreenOnMobile
     >
       <>
         {loading && result === null ? <Typography variant="body2" color="text.secondary">수불 이력을 불러오는 중입니다.</Typography> : null}
         {error ? <Alert severity="error">{error}</Alert> : null}
-        <Stack spacing={2} sx={{ minWidth: 0 }}>
+        <Stack spacing={2} sx={{ height: '100%', minHeight: 0, minWidth: 0 }}>
           <Box
             aria-label="재고 요약"
             sx={{
@@ -88,65 +179,32 @@ export function StockLedgerPanel({ row, view, asOf, result, loading, error, onCl
           {result?.truncated ? (
             <Alert severity="info">이력이 많아 최신 1000건만 보여 줍니다. 누적 수량은 전체 합계 기준입니다.</Alert>
           ) : null}
-          <TableContainer sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, overflowX: 'auto' }}>
-            <Table size="small" aria-label="수불 이력 목록" sx={{ minWidth: 480, '& .MuiTableCell-head': { whiteSpace: 'nowrap' }, '& .MuiTableCell-root': { px: { xs: 0.75, sm: 2 } } }}>
-              <TableHead>
-                <TableRow>
-                  <TableCell align="center">일자</TableCell>
-                  <TableCell>유형</TableCell>
-                  {!lotView ? <TableCell>LOT번호</TableCell> : null}
-                  <TableCell align="right">증감</TableCell>
-                  <TableCell align="right">누적</TableCell>
-                  <TableCell>근거 번호</TableCell>
-                  <TableCell>비고</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {rows.length === 0 && !loading ? (
-                  <TableRow>
-                    <TableCell colSpan={lotView ? 6 : 7} align="center">
-                      수불 이력이 없습니다.
-                    </TableCell>
-                  </TableRow>
-                ) : null}
-                {rows.map((ledger) => {
-                  const link = stockLedgerLink(ledger);
-                  return (
-                    <TableRow key={ledger.ledgerId}>
-                      <TableCell align="center">{ledger.postingDt}</TableCell>
-                      <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                        {ledger.ioTypeName}
-                        {ledger.reverseOf != null ? (
-                          <Chip size="small" label="취소" color="default" sx={{ ml: 0.75 }} title={`원 이력 #${ledger.reverseOf}`} />
-                        ) : null}
-                      </TableCell>
-                      {!lotView ? <TableCell>{ledger.lotNo ?? '-'}</TableCell> : null}
-                      <TableCell align="right" sx={{ fontWeight: 600 }}>
-                        {formatSigned(ledger.signedQty)}
-                      </TableCell>
-                      <TableCell align="right">{formatNumber(ledger.runningQty)}</TableCell>
-                      <TableCell>
-                        {link && ledger.sourceNo ? (
-                          <Link
-                            component="button"
-                            type="button"
-                            underline="hover"
-                            aria-label={`${ledger.sourceNo} 문서 보기`}
-                            onClick={() => onNavigate(link)}
-                          >
-                            {ledger.sourceNo}
-                          </Link>
-                        ) : (
-                          (ledger.sourceNo ?? '-')
-                        )}
-                      </TableCell>
-                      <TableCell>{ledger.remark ?? '-'}</TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          {rows.length === 0 && !loading ? (
+            <Typography variant="body2" color="text.secondary" align="center">
+              수불 이력이 없습니다.
+            </Typography>
+          ) : (
+            <Box sx={{ flex: '1 1 0%', height: '100%', minHeight: 240, minWidth: 0, overflow: 'hidden' }}>
+              <F1Grid
+                rows={rows}
+                columns={columns}
+                storageKey="stock-ledger-history-grid-v1"
+                rowKey="ledgerId"
+                ariaLabel="수불 이력 목록"
+                height="100%"
+                minHeight={240}
+                showCheckbox={false}
+                rowFormPlugin={{ enabled: false }}
+                disableContextMenu
+                disableSorting
+                disableFiltering
+                allowAddRootInContextMenu={false}
+                allowAddRowInContextMenu={false}
+                allowDuplicateRowInContextMenu={false}
+                allowDeleteRowInContextMenu={false}
+              />
+            </Box>
+          )}
         </Stack>
       </>
     </CommonDialog>

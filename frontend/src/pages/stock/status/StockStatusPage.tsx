@@ -1,7 +1,7 @@
 import ClearIcon from '@mui/icons-material/Clear';
 import SearchIcon from '@mui/icons-material/Search';
 import { Box, IconButton, TextField, Typography } from '@mui/material';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { F1Grid } from '../../../shared/components/f1-grid';
 import { PageHeader } from '../../../shared/components/PageHeader';
@@ -36,8 +36,20 @@ export function StockStatusPage({ currentMenuName, content, breadcrumbItems, sel
   const search = useStockStatusSearch();
   const list = useStockStatusList(search.appliedFilters);
   const ledger = useStockLedger();
+  const [searchResultMessageDismissed, setSearchResultMessageDismissed] = useState(false);
   const { open: openLedger, close: closeLedger } = ledger;
   const view = search.appliedFilters?.groupBy ?? 'LOT';
+  const retryList = useCallback(() => {
+    setSearchResultMessageDismissed(false);
+    list.retry();
+  }, [list]);
+  const applySearch = useCallback(
+    (values: Parameters<typeof search.applySearch>[0]) => {
+      setSearchResultMessageDismissed(false);
+      search.applySearch(values);
+    },
+    [search.applySearch],
+  );
 
   const handleOpenLedger = useCallback(
     (row: StockStatusRow) => {
@@ -69,7 +81,12 @@ export function StockStatusPage({ currentMenuName, content, breadcrumbItems, sel
     [handleOpenLedger, search.warehouseOptions, view],
   );
   const showSearchResultMessage =
-    list.hasLoaded && !list.loading && !list.initialLoad.loading && !search.defaultsError && !list.error;
+    list.hasLoaded &&
+    !list.loading &&
+    !list.initialLoad.loading &&
+    !search.defaultsError &&
+    !list.error &&
+    !searchResultMessageDismissed;
   const pageActionGroups: PermissionActionGroupDefinition[] = [
     {
       key: 'read',
@@ -79,7 +96,7 @@ export function StockStatusPage({ currentMenuName, content, breadcrumbItems, sel
           icon: SearchIcon,
           visible: selectedMenuPermissions?.read ?? false,
           disabled: !search.defaultsInitialized || list.loading,
-          onClick: () => search.applySearch(search.appliedDetailValues),
+          onClick: () => applySearch(search.appliedDetailValues),
         },
       ],
     },
@@ -103,7 +120,7 @@ export function StockStatusPage({ currentMenuName, content, breadcrumbItems, sel
         actionGroups={pageActionGroups}
       />
       <PageLoadBoundary {...search.defaultsInitialLoad} label="검색 기본값" onRetry={search.retryDefaults}>
-        <PageLoadBoundary {...list.initialLoad} label="재고현황" onRetry={list.retry}>
+        <PageLoadBoundary {...list.initialLoad} label="재고현황" onRetry={retryList}>
           <PageSearchArea
             searchField={
               <TextField
@@ -115,7 +132,7 @@ export function StockStatusPage({ currentMenuName, content, breadcrumbItems, sel
                 onChange={(event) => search.setKeyword(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && search.defaultsInitialized) {
-                    search.applySearch(search.appliedDetailValues);
+                    applySearch(search.appliedDetailValues);
                   }
                 }}
                 slotProps={{
@@ -147,14 +164,14 @@ export function StockStatusPage({ currentMenuName, content, breadcrumbItems, sel
               />
             }
             onDefaultSearch={() => {
-              if (search.defaultsInitialized) search.applySearch(search.appliedDetailValues);
+              if (search.defaultsInitialized) applySearch(search.appliedDetailValues);
             }}
             detailFields={search.detailFields}
             detailValues={search.detailValues}
             appliedDetailValues={search.appliedDetailValues}
             defaultValues={search.searchAreaDefaultValues}
             onDetailValuesChange={search.setDetailValues}
-            onDetailSearch={search.applySearch}
+            onDetailSearch={applySearch}
             onDetailReset={(values) => {
               search.setDetailValues(values);
               search.resetSearch();
@@ -171,7 +188,12 @@ export function StockStatusPage({ currentMenuName, content, breadcrumbItems, sel
               />
             ) : null}
             {showSearchResultMessage ? (
-              <SearchResultMessage resultCount={list.rows.length} horizontalPadding="grid" pageSpacing="outer" />
+              <SearchResultMessage
+                resultCount={list.rows.length}
+                horizontalPadding="grid"
+                pageSpacing="outer"
+                onDismiss={() => setSearchResultMessageDismissed(true)}
+              />
             ) : null}
           </PageMessageSlot>
           <Box
@@ -209,10 +231,75 @@ export function StockStatusPage({ currentMenuName, content, breadcrumbItems, sel
               />
             </Box>
             {list.hasLoaded ? (
-              <Typography variant="body2" sx={{ mt: 1, textAlign: 'right', fontWeight: 600 }} aria-label="수량 합계">
-                합계 · 이월 {formatNumber(list.totals.totalCarryQty)} · 입고 {formatNumber(list.totals.totalInQty)} · 출고{' '}
-                {formatNumber(list.totals.totalOutQty)} · 재고 {formatNumber(list.totals.totalQty)}
-              </Typography>
+              <Box
+                role="group"
+                aria-label="수량 합계 표시"
+                sx={{
+                  mt: 1.5,
+                  p: { xs: 1.25, sm: 1.5 },
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  borderRadius: 1.5,
+                  bgcolor: 'background.paper',
+                }}
+              >
+                <Typography
+                  variant="body2"
+                  aria-label="수량 합계"
+                  sx={{
+                    position: 'absolute',
+                    width: 1,
+                    height: 1,
+                    p: 0,
+                    overflow: 'hidden',
+                    clip: 'rect(0, 0, 0, 0)',
+                    whiteSpace: 'nowrap',
+                    border: 0,
+                  }}
+                >
+                  합계 · 이월 {formatNumber(list.totals.totalCarryQty)} · 입고 {formatNumber(list.totals.totalInQty)} · 출고{' '}
+                  {formatNumber(list.totals.totalOutQty)} · 재고 {formatNumber(list.totals.totalQty)}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                  조회 결과 수량 합계
+                </Typography>
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' },
+                    gap: 1,
+                  }}
+                >
+                  {[
+                    { label: '이월', value: list.totals.totalCarryQty },
+                    { label: '입고', value: list.totals.totalInQty },
+                    { label: '출고', value: list.totals.totalOutQty },
+                    { label: '재고', value: list.totals.totalQty, emphasize: true },
+                  ].map((total) => (
+                    <Box
+                      key={total.label}
+                      sx={{
+                        minWidth: 0,
+                        px: 1.5,
+                        py: 1,
+                        borderRadius: 1,
+                        bgcolor: total.emphasize ? 'action.selected' : 'action.hover',
+                      }}
+                    >
+                      <Typography variant="caption" color="text.secondary" component="div">
+                        {total.label}
+                      </Typography>
+                      <Typography
+                        variant="subtitle1"
+                        component="div"
+                        sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}
+                      >
+                        {formatNumber(total.value)}
+                      </Typography>
+                    </Box>
+                  ))}
+                </Box>
+              </Box>
             ) : null}
           </Box>
         </PageLoadBoundary>

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StockOpeningStatusPage } from '../src/pages/stock/opening/status/StockOpeningStatusPage';
@@ -63,5 +63,19 @@ describe('기초재고현황 근거 문서 링크 수신', () => {
     renderPage({ openingId: 'abc' });
     await screen.findByRole('grid', { name: '기초재고현황 목록' });
     expect(screen.queryByText(/^문서번호: /)).not.toBeInTheDocument();
+  });
+
+  it('닫은 조회 결과 메시지의 여백을 복원하고 다시 조회하면 메시지를 다시 표시한다', async () => {
+    renderPage(null);
+    const message = await screen.findByRole('status');
+    const content = screen.getByRole('grid', { name: '기초재고현황 목록' }).parentElement?.parentElement;
+
+    fireEvent.click(within(message).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(content).toHaveStyle({ paddingTop: '16px' });
+
+    fireEvent.keyDown(screen.getByLabelText('기초재고현황 빠른 검색'), { key: 'Enter', code: 'Enter' });
+    expect(await screen.findByRole('status')).toHaveTextContent('조회 결과가 없습니다.');
+    expect(content).toHaveStyle({ paddingTop: '0px' });
   });
 });

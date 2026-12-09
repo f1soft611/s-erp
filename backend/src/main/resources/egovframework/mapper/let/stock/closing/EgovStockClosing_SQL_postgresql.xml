@@ -12,12 +12,19 @@
         c.closing_dt AS closingDt,
         c.remark AS remark,
         c.created_by AS createdBy,
+        u.user_nm AS createdByName,
         to_char(c.created_at, 'YYYY-MM-DD HH24:MI:SS') AS createdAt
     </sql>
 
     <select id="selectLatest" parameterType="long" resultType="egovframework.let.stock.closing.domain.model.StockClosingVO">
         SELECT <include refid="closingColumns"/>
           FROM tb_stock_closing c
+          LEFT JOIN tb_login_account la
+            ON la.tenant_id = c.tenant_id
+           AND la.login_code = c.created_by
+          LEFT JOIN tb_user u
+            ON u.tenant_id = c.tenant_id
+           AND u.login_id = la.login_id
          WHERE c.tenant_id = #{value}
          ORDER BY c.closing_id DESC
          LIMIT 1
@@ -26,6 +33,12 @@
     <select id="selectHistory" parameterType="map" resultType="egovframework.let.stock.closing.domain.model.StockClosingVO">
         SELECT <include refid="closingColumns"/>
           FROM tb_stock_closing c
+          LEFT JOIN tb_login_account la
+            ON la.tenant_id = c.tenant_id
+           AND la.login_code = c.created_by
+          LEFT JOIN tb_user u
+            ON u.tenant_id = c.tenant_id
+           AND u.login_id = la.login_id
          WHERE c.tenant_id = #{tenantId}
          ORDER BY c.closing_id DESC
          LIMIT #{limit}

@@ -83,6 +83,7 @@
                h.remark AS remark,
                h.created_by AS createdBy,
                cu.user_nm AS createdByName,
+               cla.profile_image AS createdByProfileImage,
                to_char(h.created_at, 'YYYY-MM-DD HH24:MI') AS createdAt,
                h.updated_by AS updatedBy,
                uu.user_nm AS updatedByName,

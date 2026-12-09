@@ -45,6 +45,9 @@ public class StockClosingVO implements Serializable {
     @Schema(description = "처리자 로그인 ID", example = "admin")
     private String createdBy;
 
+    @Schema(description = "처리자 사용자명", example = "홍길동")
+    private String createdByName;
+
     @Schema(description = "처리일시", example = "2026-12-07 17:30:00")
     private String createdAt;
 }

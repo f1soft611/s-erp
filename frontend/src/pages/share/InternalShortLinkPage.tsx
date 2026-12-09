@@ -21,6 +21,7 @@ const DESTINATIONS: Record<ShortLinkContentType, string> = {
   PURCHASE_OUTBOUND_REQUEST: '/materials/outbound/outbound-request-status?purchaseOutboundRequestId=',
   QUALITY_INSPECTION: '/quality/inspect/inspect-status?qualityInspectionId=',
   WORK_STANDARD: '/co/work-standard/work-standard-status?workStandardId=',
+  STOCK_OPENING: '/stock/opening-status?openingId=',
 };
 
 export default function InternalShortLinkPage() {
@@ -41,6 +42,7 @@ export default function InternalShortLinkPage() {
           const paramName = new URLSearchParams(query).keys().next().value;
           navigate(pathname, { replace: true, state: {
             shortLinkDetail: { contentType: item.contentType, contentId: item.contentId, paramName },
+            ...(item.contentType === 'STOCK_OPENING' ? { openingId: item.contentId } : {}),
           } });
         } else if (active) {
           setError(true);

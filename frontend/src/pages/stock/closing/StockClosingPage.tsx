@@ -163,36 +163,50 @@ export function StockClosingPage({
         actionGroups={actions}
       />
       <PageLoadBoundary {...initialLoad} label="재고입출마감" onRetry={reload}>
-        <PageMessageSlot>
-          {error ? <Alert severity="error" role="alert">{error}</Alert> : null}
-        </PageMessageSlot>
         <Box
           role="region"
           aria-label="재고입출마감 내용"
           aria-busy={busy}
           sx={{ display: 'flex', flex: 1, flexDirection: 'column', gap: 2, minHeight: 0, overflowY: 'auto', px: 2, pt: 2, pb: 2 }}
         >
-          <Paper variant="outlined" sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-              <Box>
-                <Typography variant="caption" color="text.secondary">마감 기준(정책)</Typography>
-                <Typography variant="subtitle1" data-testid="stock-closing-type">
-                  {STOCK_CLOSING_TYPE_LABELS[closingType]}
-                </Typography>
-              </Box>
-              <Box>
-                <Typography variant="caption" color="text.secondary">현재 마감일</Typography>
-                <Typography variant="subtitle1" data-testid="stock-closing-current">
-                  {state.current?.closingDt ? `${state.current.closingDt} (포함 이전 제한)` : '마감 없음'}
-                </Typography>
-              </Box>
-            </Box>
-
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'flex-start' }}>
+          <PageMessageSlot>
+            {error ? <Alert severity="error" role="alert">{error}</Alert> : null}
+            {futureWarning ? (
+              <Alert severity="warning">오늘({serverToday}) 이후 일자까지 마감하면 오늘 이후의 입출고도 제한됩니다.</Alert>
+            ) : null}
+          </PageMessageSlot>
+          <Paper variant="outlined" sx={{ p: 2 }}>
+            <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 700, mb: 2 }}>
+              마감정보
+            </Typography>
+            <Box sx={{
+              display: 'grid',
+              gridTemplateColumns: {
+                xs: 'minmax(0, 1fr)',
+                sm: 'repeat(2, minmax(0, 1fr))',
+                lg: 'repeat(4, minmax(0, 1fr))',
+              },
+              columnGap: 2,
+              rowGap: 1,
+              '& > .MuiFormControl-root': { m: 0 },
+              '& > .MuiStack-root': { mt: 0 },
+            }}>
+              <TextField
+                label="마감 기준(정책)"
+                size="small"
+                margin="none"
+                value={STOCK_CLOSING_TYPE_LABELS[closingType]}
+                slotProps={{ input: { readOnly: true } }}
+              />
+              <TextField
+                label="현재 마감일"
+                size="small"
+                margin="none"
+                value={state.current?.closingDt ? `${state.current.closingDt} (포함 이전 제한)` : '마감 없음'}
+                slotProps={{ input: { readOnly: true } }}
+              />
               {closingType === 'day' ? (
-                <Box sx={{ width: 220 }}>
-                  <FormDateField label={inputLabel} value={value} onChange={setValue} disabled={inputDisabled} required={false} />
-                </Box>
+                <FormDateField label={inputLabel} value={value} onChange={setValue} disabled={inputDisabled} required={false} />
               ) : null}
               {closingType === 'month' ? (
                 <TextField
@@ -203,7 +217,6 @@ export function StockClosingPage({
                   disabled={inputDisabled}
                   onChange={(event) => setValue(event.target.value)}
                   slotProps={{ inputLabel: { shrink: true } }}
-                  sx={{ width: 220 }}
                 />
               ) : null}
               {closingType === 'year' ? (
@@ -214,7 +227,6 @@ export function StockClosingPage({
                   value={value}
                   disabled={inputDisabled}
                   onChange={(event) => setValue(event.target.value)}
-                  sx={{ width: 220 }}
                 >
                   {yearOptions.map((year) => (
                     <MenuItem key={year} value={year}>{`${year}년`}</MenuItem>
@@ -224,24 +236,28 @@ export function StockClosingPage({
               <TextField
                 label="비고"
                 size="small"
+                multiline
+                minRows={2}
                 value={remark}
                 disabled={inputDisabled}
                 onChange={(event) => setRemark(event.target.value)}
                 slotProps={{ htmlInput: { maxLength: 500 } }}
-                sx={{ flex: 1, minWidth: 240 }}
+                sx={{ gridColumn: '1 / -1' }}
               />
             </Box>
 
-            <Typography variant="body2" color="text.secondary" data-testid="stock-closing-preview">
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }} data-testid="stock-closing-preview">
               {closingDt ? `제한 기준일: ${closingDt} (포함 이전의 입출고 제한)` : `${inputLabel}을(를) 입력하면 제한 기준일이 표시됩니다.`}
             </Typography>
-            {futureWarning ? (
-              <Alert severity="warning">오늘({serverToday}) 이후 일자까지 마감하면 오늘 이후의 입출고도 제한됩니다.</Alert>
-            ) : null}
           </Paper>
 
-          <Paper variant="outlined" sx={{ p: 2 }}>
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>마감 이력</Typography>
+          <Paper
+            variant="outlined"
+            sx={{ display: 'flex', flex: '1 1 0%', flexDirection: 'column', minHeight: 320, minWidth: 0, overflow: 'hidden' }}
+          >
+            <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 700, p: 2, pb: 1 }}>
+              마감이력 내역
+            </Typography>
             <StockClosingHistoryTable rows={state.history} />
           </Paper>
         </Box>
