@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
-import { Alert, Box, Button, Typography } from '@mui/material';
+import { Alert, Box, Button } from '@mui/material';
 import {
   F1Grid,
   type F1GridChanges,
@@ -10,6 +10,7 @@ import {
   type F1GridRowId,
 } from '../../../../shared/components/f1-grid';
 import { MaterialPickerDialog } from '../../../../shared/components/master-picker/MasterPickers';
+import { WorkStandardGridHeader } from './WorkStandardGridHeader';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
 import { hasGridChanges, resolveActiveRows } from '../data/workStandardRows';
 import {
@@ -30,6 +31,7 @@ import type {
 
 type SectionProps<T extends { rowId: string; materialCode: string }> = {
   title: string;
+  description: string;
   addLabel: string;
   ariaLabel: string;
   storageKey: string;
@@ -45,6 +47,7 @@ type SectionProps<T extends { rowId: string; materialCode: string }> = {
 
 function MaterialGridSection<T extends { rowId: string; materialCode: string }>({
   title,
+  description,
   addLabel,
   ariaLabel,
   storageKey,
@@ -78,11 +81,8 @@ function MaterialGridSection<T extends { rowId: string; materialCode: string }>(
   );
 
   return (
-    <Box component="section" aria-label={title} sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 1, px: { xs: 1.5, sm: 2 }, py: 1 }}>
-        <Typography variant="subtitle2" sx={{ fontWeight: 700, mr: 'auto' }}>
-          {title}
-        </Typography>
+    <Box component="section" aria-label={title} sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: 0, minWidth: 0 }}>
+      <WorkStandardGridHeader title={title} description={description}>
         <Button
           size="small"
           variant="outlined"
@@ -102,8 +102,8 @@ function MaterialGridSection<T extends { rowId: string; materialCode: string }>(
         >
           삭제
         </Button>
-      </Box>
-      <Box sx={{ height: 240, minWidth: 0, overflow: 'hidden', px: 1, pb: 1 }}>
+      </WorkStandardGridHeader>
+      <Box sx={{ flex: '1 0 320px', minHeight: 320, minWidth: 0, overflow: 'hidden' }}>
         <F1Grid
           ref={gridRef}
           ariaLabel={ariaLabel}
@@ -116,7 +116,7 @@ function MaterialGridSection<T extends { rowId: string; materialCode: string }>(
           onSelectionChange={setSelectedRowIds}
           showCheckbox={!disabled}
           height="100%"
-          minHeight={200}
+          minHeight={320}
           allowAddRowInContextMenu={!disabled}
           allowDuplicateRowInContextMenu={false}
           allowDeleteRowInContextMenu={!disabled}
@@ -152,7 +152,7 @@ type TabProps = {
   disabled?: boolean;
 };
 
-const TAB_BODY_SX = { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0, gap: 1, pb: 1 } as const;
+const TAB_BODY_SX = { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0 } as const;
 
 /** 셋트제품은 품목구분이 셋트인 품목에서만 입력한다. */
 export const SET_MATERIAL_DIVISION = 'SET';
@@ -178,6 +178,7 @@ export function WorkStandardSubMaterialTab({
     <Box sx={TAB_BODY_SX}>
       <MaterialGridSection
         title="부재료"
+        description="부재료를 추가하고 소요량과 소모공정을 입력하세요."
         addLabel="부재료 추가"
         ariaLabel="부재료 목록"
         storageKey="work-standard-sub-material-grid-v1"
@@ -214,12 +215,13 @@ export function WorkStandardSetProductTab({
   return (
     <Box sx={TAB_BODY_SX}>
       {setAllowed ? null : (
-        <Alert severity="info" sx={{ mx: { xs: 1.5, sm: 2 }, mt: 1 }}>
+        <Alert severity="info" sx={{ mb: 1 }}>
           {SET_PRODUCT_DIVISION_NOTICE}
         </Alert>
       )}
       <MaterialGridSection
         title="셋트제품"
+        description="셋트제품 구성품을 추가하고 소요량과 소모공정을 입력하세요."
         addLabel="셋트제품 추가"
         ariaLabel="셋트제품 목록"
         storageKey="work-standard-set-product-grid-v1"
