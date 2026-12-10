@@ -41,6 +41,16 @@ vi.mock('../src/pages/sales/shipment/delivery/create/services/salesDelivery.serv
   ...await original<object>(), createDelivery: vi.fn(), getDelivery: vi.fn(), updateDelivery: vi.fn(),
   getDeliveryStatus: vi.fn(), searchSourceOrders: vi.fn(), deleteDelivery: vi.fn(),
 }));
+// 재고 연동: 출고창고 1곳, LOT 1개(가용 500). FEFO 제안은 요청 수량을 그 LOT로 모두 채운다.
+vi.mock('../src/shared/services/warehouseQuery.service', async (original) => ({
+  ...await original<object>(),
+  fetchWarehouses: vi.fn(async () => [{ warehouseId: 1, warehouseName: '본사 완제품창고', warehouseType: 'PRODUCTS' }]),
+}));
+vi.mock('../src/shared/components/stock-pick/stockPick.service', () => ({
+  fetchStockLots: vi.fn(async () => [{ lotId: 11, lotNo: 'LOT-11', locationCode: 'A-01', availableQty: '500',
+    expireDt: '2027-01-01', manufactureDt: null, receiptDt: '2026-11-01' }]),
+  fetchStockSuggestion: vi.fn(async ({ qty }: { qty: string }) => ({ allocations: [{ locationCode: 'A-01', lotId: 11, qty }], shortageQty: '0' })),
+}));
 vi.mock('../src/pages/sales/order/create/services/salesOrderMaster.service', () => ({
   searchOrderCustomers: vi.fn(async () => [{ id: 10, code: 'C10', name: '거래처' }]),
   searchOrderMaterials: vi.fn(async () => [{ id: 20, code: 'M20', name: '품목' }]),
@@ -509,9 +519,37 @@ it('creates direct delivery from shared customer/material pickers with edited qu
   edit(4, '2'); edit(5, '100');
   fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
   await waitFor(() => expect(createDelivery).toHaveBeenCalledWith(expect.objectContaining({
-    deliveryType: 'DIRECT', customerId: 10, salesOrderId: null,
+    deliveryType: 'DIRECT', customerId: 10, salesOrderId: null, allowStockPending: false,
     details: [{ materialId: 20, salesOrderId: null, salesOrderDetailId: null, salesDeliveryPlanDetailId: null,
-      deliveryQty: 2, unitPrice: 100 }],
+      deliveryQty: 2, unitPrice: 100, warehouseId: 1, lots: [{ locationCode: 'A-01', lotId: 11, qty: '2' }] }],
+  })));
+}, 15000);
+it('blocks saving a new row with an empty unit price and saves a typed 0', async () => {
+  vi.mocked(createDelivery).mockResolvedValue(item as Awaited<ReturnType<typeof createDelivery>>);
+  mount(<SalesDeliveryCreatePage {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: '거래처 선택' }));
+  fireEvent.click(screen.getByRole('button', { name: '검색', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'C10 거래처 선택' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: '상세 행 추가' }));
+  fireEvent.click(screen.getByRole('button', { name: '품목 선택', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: '검색', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'M20 품목 선택' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const row = screen.getByRole('row', { name: /delivery-.*행 선택/ });
+  const edit = (index: number, value: string) => {
+    fireEvent.doubleClick(within(row).getAllByRole('gridcell')[index]);
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value } });
+    fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter', code: 'Enter' });
+  };
+  edit(4, '2');
+  fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
+  expect(await screen.findByText('단가를 입력해 주세요.')).toBeInTheDocument();
+  expect(createDelivery).not.toHaveBeenCalled();
+  edit(5, '0');
+  fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
+  await waitFor(() => expect(createDelivery).toHaveBeenCalledWith(expect.objectContaining({
+    details: [expect.objectContaining({ deliveryQty: 2, unitPrice: 0 })],
   })));
 }, 15000);
 it('shows the automatic statement limit error when delivery creation fails', async () => {
@@ -530,6 +568,9 @@ it('shows the automatic statement limit error when delivery creation fails', asy
   const row = screen.getByRole('row', { name: /delivery-.*행 선택/ });
   fireEvent.doubleClick(within(row).getAllByRole('gridcell')[4]);
   fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '2' } });
+  fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter', code: 'Enter' });
+  fireEvent.doubleClick(within(row).getAllByRole('gridcell')[5]);
+  fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '100' } });
   fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter', code: 'Enter' });
   fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
   expect(await screen.findByText(message)).toBeInTheDocument();
@@ -569,9 +610,9 @@ it('selects one order, populates remaining lines and prevents source identity ed
   expect(screen.queryByRole('button', { name: '품목 선택', exact: true })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
   await waitFor(() => expect(createDelivery).toHaveBeenCalledWith(expect.objectContaining({
-    salesOrderId: 7, deliveryType: 'ORDER',
+    salesOrderId: 7, deliveryType: 'ORDER', allowStockPending: false,
     details: [{ materialId: 20, salesOrderId: 7, salesOrderDetailId: 70, salesDeliveryPlanDetailId: 700,
-      deliveryQty: 6, unitPrice: 100 }],
+      deliveryQty: 6, unitPrice: 100, warehouseId: 1, lots: [{ locationCode: 'A-01', lotId: 11, qty: '6' }] }],
   })));
 }, 15000);
 it('shows the order tax setting and keeps the VAT cell read-only for a zero-rated row', async () => {

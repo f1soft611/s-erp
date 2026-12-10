@@ -19,6 +19,8 @@ export type StatementDetail = {
   totalAmt: number | string;
   /** 명세서발행 / 매출마감 (공통코드 SALES_LINE_STATUS 값) */
   detailStatus?: string | null;
+  /** 연결된 납품 품목이 재고 미처리(PENDING)인지. 구버전 응답은 없다. */
+  stockPending?: boolean;
 };
 
 export type StatementItem = {

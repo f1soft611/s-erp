@@ -23,6 +23,17 @@
         )
     </select>
 
+    <select id="existsActiveWarehouse" parameterType="map" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM tb_warehouse
+            WHERE warehouse_id = #{id, jdbcType=BIGINT}
+              AND tenant_id = #{tenantId, jdbcType=BIGINT}
+              AND disuse_at = 'N'
+              AND use_at = 'Y'
+        )
+    </select>
+
     <select id="lockSourceOrder" parameterType="map"
             resultType="egovframework.let.sales.shipment.delivery.domain.model.SalesDeliverySourceOrderHeaderVO">
         SELECT h.sales_order_id AS salesOrderId,
@@ -195,7 +206,7 @@
             sales_delivery_id, tenant_id, delivery_type, line_no, material_id,
             sales_order_id, sales_order_detail_id, sales_delivery_plan_detail_id,
             delivery_qty, unit_price,
-            supply_amt, vat_amt, total_amt
+            supply_amt, vat_amt, total_amt, warehouse_id, stock_status
         ) VALUES (
             #{salesDeliveryId, jdbcType=BIGINT}, #{tenantId, jdbcType=BIGINT},
             #{deliveryType, jdbcType=VARCHAR}, #{lineNo}, #{materialId, jdbcType=BIGINT},
@@ -203,7 +214,8 @@
             #{salesDeliveryPlanDetailId, jdbcType=BIGINT},
             #{deliveryQty, jdbcType=NUMERIC}, #{unitPrice, jdbcType=NUMERIC},
             #{supplyAmt, jdbcType=NUMERIC}, #{vatAmt, jdbcType=NUMERIC},
-            #{totalAmt, jdbcType=NUMERIC}
+            #{totalAmt, jdbcType=NUMERIC}, #{warehouseId, jdbcType=BIGINT},
+            COALESCE(#{stockStatus, jdbcType=VARCHAR}, 'NA')
         )
         RETURNING sales_delivery_detail_id
     </select>
@@ -300,6 +312,11 @@
                d.supply_amt AS supplyAmt,
                d.vat_amt AS vatAmt,
                d.total_amt AS totalAmt,
+               d.warehouse_id AS warehouseId,
+               w.warehouse_name AS warehouseName,
+               d.stock_status AS stockStatus,
+               d.stock_processed_at AS stockProcessedAt,
+               d.stock_processed_by AS stockProcessedBy,
                COALESCE(o.tax_type, 'TAXABLE') AS taxType,
                COALESCE(o.vat_included_at, 'N') AS vatIncludedAt,
                CASE WHEN d.revenue_closed_at IS NOT NULL THEN '매출마감'
@@ -318,6 +335,9 @@
         LEFT JOIN tb_sales_order_hd o
           ON o.sales_order_id = d.sales_order_id
          AND o.tenant_id = d.tenant_id
+        LEFT JOIN tb_warehouse w
+          ON w.warehouse_id = d.warehouse_id
+         AND w.tenant_id = d.tenant_id
         WHERE d.sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
           AND d.tenant_id = #{tenantId, jdbcType=BIGINT}
         ORDER BY d.line_no
@@ -415,6 +435,11 @@
                d.supply_amt AS supplyAmt,
                d.vat_amt AS vatAmt,
                d.total_amt AS totalAmt,
+               d.warehouse_id AS warehouseId,
+               w.warehouse_name AS warehouseName,
+               d.stock_status AS stockStatus,
+               d.stock_processed_at AS stockProcessedAt,
+               d.stock_processed_by AS stockProcessedBy,
                CASE WHEN d.revenue_closed_at IS NOT NULL THEN '매출마감'
                     WHEN EXISTS (
                         SELECT 1 FROM tb_sales_statement_dt sdx
@@ -434,6 +459,9 @@
         LEFT JOIN tb_sales_order_hd o
           ON o.sales_order_id = d.sales_order_id
          AND o.tenant_id = d.tenant_id
+        LEFT JOIN tb_warehouse w
+          ON w.warehouse_id = d.warehouse_id
+         AND w.tenant_id = d.tenant_id
         JOIN tb_material_info m
           ON m.material_id = d.material_id
          AND m.tenant_id = d.tenant_id
@@ -461,6 +489,59 @@
                OR m.material_code ILIKE '%' || #{keyword} || '%'
                OR m.material_name ILIKE '%' || #{keyword} || '%')
         </if>
+        <if test="stockStatus != null and (stockStatus == 'PENDING' or stockStatus == 'APPLIED')">
+          AND d.stock_status = #{stockStatus}
+        </if>
         ORDER BY h.delivery_dt DESC, h.sales_delivery_id DESC, d.line_no
     </select>
+
+    <update id="updateDetailStock" parameterType="map">
+        UPDATE tb_sales_delivery_dt
+        SET warehouse_id = #{warehouseId, jdbcType=BIGINT},
+            stock_status = #{stockStatus, jdbcType=VARCHAR},
+            stock_processed_at = #{processedAt, jdbcType=TIMESTAMP},
+            stock_processed_by = #{processedBy, jdbcType=VARCHAR}
+        WHERE sales_delivery_detail_id = #{salesDeliveryDetailId, jdbcType=BIGINT}
+          AND sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
+          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+    </update>
+
+    <!-- 복합 FK(상세, 납품, 테넌트, 창고): lot 행의 warehouse_id는 상세 행과 같아야 하며 상세 행이 먼저 insert되어야 한다. -->
+    <select id="insertDeliveryLot" parameterType="map" resultType="long">
+        INSERT INTO tb_sales_delivery_lot_dt (
+            sales_delivery_detail_id, sales_delivery_id, tenant_id, warehouse_id,
+            lot_seq, location_code, lot_id, delivery_qty
+        ) VALUES (
+            #{salesDeliveryDetailId, jdbcType=BIGINT}, #{salesDeliveryId, jdbcType=BIGINT},
+            #{tenantId, jdbcType=BIGINT}, #{warehouseId, jdbcType=BIGINT},
+            #{lotSeq, jdbcType=INTEGER}, COALESCE(#{locationCode, jdbcType=VARCHAR}, ''),
+            #{lotId, jdbcType=BIGINT}, #{deliveryQty, jdbcType=NUMERIC}
+        )
+        RETURNING sales_delivery_lot_id
+    </select>
+
+    <select id="selectDeliveryLots" parameterType="map"
+            resultType="egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotVO">
+        SELECT lt.sales_delivery_lot_id AS salesDeliveryLotId,
+               lt.sales_delivery_detail_id AS salesDeliveryDetailId,
+               lt.lot_seq AS lotSeq,
+               lt.location_code AS locationCode,
+               lt.lot_id AS lotId,
+               ml.lot_no AS lotNo,
+               ml.expire_dt AS expireDt,
+               lt.delivery_qty AS deliveryQty
+        FROM tb_sales_delivery_lot_dt lt
+        LEFT JOIN tb_material_lot ml
+          ON ml.lot_id = lt.lot_id
+         AND ml.tenant_id = lt.tenant_id
+        WHERE lt.sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
+          AND lt.tenant_id = #{tenantId, jdbcType=BIGINT}
+        ORDER BY lt.sales_delivery_detail_id, lt.lot_seq
+    </select>
+
+    <delete id="deleteDeliveryLots" parameterType="map">
+        DELETE FROM tb_sales_delivery_lot_dt
+        WHERE sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
+          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+    </delete>
 </mapper>

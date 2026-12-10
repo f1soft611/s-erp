@@ -44,6 +44,17 @@ class StockLedgerServiceImplTest {
     }
 
     @Test
+    void salesDeliveryDecreasesOnhandAndWritesANegativeLedgerRow() throws Exception {
+        assertThat(StockLedgerServiceImpl.DECREASE_TYPES).contains("SALES_DELIVERY");
+
+        StockLedgerVO saved = service.post(request("SALES_DELIVERY", "3"));
+
+        assertThat(saved.getIoSign()).isEqualTo(-1);
+        verify(dao).subtractOnhand(argThat(p -> new BigDecimal("3").equals(p.get("qty"))));
+        verify(dao, never()).addOnhand(anyMap());
+    }
+
+    @Test
     void recordsTheQuantityFromTheBusinessScreenAsIsWithoutRounding() throws Exception {
         // 재고관리에는 소수점 정책이 없다(연계 값은 업무에서 계산된 그대로). 엔진은 반올림·자릿수 제한을 하지 않는다.
         StockLedgerVO saved = service.post(request("PURCHASE_RECEIPT", "0.123456"));

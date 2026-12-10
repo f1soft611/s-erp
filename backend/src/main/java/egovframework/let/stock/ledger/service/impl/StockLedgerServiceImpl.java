@@ -41,7 +41,7 @@ public class StockLedgerServiceImpl extends EgovAbstractServiceImpl implements S
     static final Set<String> INCREASE_TYPES = Collections.unmodifiableSet(new HashSet<String>(
             Arrays.asList("OPENING", "PURCHASE_RECEIPT", "TRANSFER_IN", "ADJUST_IN")));
     static final Set<String> DECREASE_TYPES = Collections.unmodifiableSet(new HashSet<String>(
-            Arrays.asList("PURCHASE_OUTBOUND", "TRANSFER_OUT", "ADJUST_OUT", "RETURN_OUT")));
+            Arrays.asList("PURCHASE_OUTBOUND", "TRANSFER_OUT", "ADJUST_OUT", "RETURN_OUT", "SALES_DELIVERY")));
     private static final int MAX_ACTOR_LENGTH = 100;
     private static final int MAX_LOCATION_LENGTH = 50;
 

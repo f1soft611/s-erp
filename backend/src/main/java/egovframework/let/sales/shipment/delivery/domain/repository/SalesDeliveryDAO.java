@@ -7,6 +7,7 @@ import org.egovframe.rte.psl.dataaccess.EgovAbstractMapper;
 import org.springframework.stereotype.Repository;
 
 import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryDetailVO;
+import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotVO;
 import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliverySourceOrderHeaderVO;
 import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliverySourceOrderVO;
 import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStatusVO;
@@ -20,6 +21,11 @@ public class SalesDeliveryDAO extends EgovAbstractMapper {
 
     public boolean existsActiveMaterial(Map<String, Object> params) throws Exception {
         return Boolean.TRUE.equals(selectOne("SalesDeliveryDAO.existsActiveMaterial", params));
+    }
+
+    /** 같은 테넌트의 사용 중(미폐기) 창고인지 확인한다. */
+    public boolean existsActiveWarehouse(Map<String, Object> params) throws Exception {
+        return Boolean.TRUE.equals(selectOne("SalesDeliveryDAO.existsActiveWarehouse", params));
     }
 
     public SalesDeliverySourceOrderHeaderVO lockSourceOrder(Map<String, Object> params) throws Exception {
@@ -89,5 +95,22 @@ public class SalesDeliveryDAO extends EgovAbstractMapper {
     public List<SalesDeliveryStatusVO> selectDeliveryStatus(Map<String, Object> params)
             throws Exception {
         return selectList("SalesDeliveryDAO.selectDeliveryStatus", params);
+    }
+
+    public Long insertDeliveryLot(Map<String, Object> params) throws Exception {
+        return selectOne("SalesDeliveryDAO.insertDeliveryLot", params);
+    }
+
+    /** 납품 ID 기준 전체 상세의 LOT 배분(상세 ID, lot_seq 순). */
+    public List<SalesDeliveryLotVO> selectDeliveryLots(Map<String, Object> params) throws Exception {
+        return selectList("SalesDeliveryDAO.selectDeliveryLots", params);
+    }
+
+    public int deleteDeliveryLots(Map<String, Object> params) throws Exception {
+        return delete("SalesDeliveryDAO.deleteDeliveryLots", params);
+    }
+
+    public int updateDetailStock(Map<String, Object> params) throws Exception {
+        return update("SalesDeliveryDAO.updateDetailStock", params);
     }
 }

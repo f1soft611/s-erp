@@ -73,10 +73,12 @@ function formatNumber(value: number): string {
 }
 
 /** 비교 표에 보여 줄 값 문자열. ISO 날짜시간은 초 단위로, 숫자는 천단위 콤마로 표시한다. */
-export function formatDiffValue(value: unknown): string {
+export function formatDiffValue(value: unknown, valueLabels?: Record<string, string>): string {
   if (value === undefined) return '';
   if (value === null) return '(없음)';
+  if (Array.isArray(value) ? value.length === 0 : isPlainObject(value) && Object.keys(value).length === 0) return '(없음)';
   if (typeof value === 'string') {
+    if (valueLabels && Object.prototype.hasOwnProperty.call(valueLabels, value)) return valueLabels[value];
     const dateTime = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(?:\.\d+)?$/.exec(value);
     return dateTime ? `${dateTime[1]} ${dateTime[2]}` : value;
   }

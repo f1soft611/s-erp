@@ -2,7 +2,10 @@ package egovframework.let.sales.shipment.delivery.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
@@ -68,6 +71,9 @@ class SalesDeliveryServiceImplTest {
     private SalesStatementServiceImpl statementService;
     @Mock
     private SystemChangeHistoryService history;
+    @Mock
+    private SalesDeliveryStockRecorder recorder;
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 10);
     private SalesDeliveryServiceImpl service;
 
     @BeforeEach
@@ -75,13 +81,21 @@ class SalesDeliveryServiceImplTest {
         MockitoAnnotations.openMocks(this);
         service = new SalesDeliveryServiceImpl(dao, sequenceService, planService, systemPolicyService,
                 statementService, history,
-                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class));
+                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class),
+                recorder) {
+            @Override
+            LocalDate today() {
+                return TODAY;
+            }
+        };
+        when(recorder.hasEnough(any(), any(), any(), any(), any())).thenReturn(true);
         Map<String, Object> legacy = new java.util.HashMap<>();
         legacy.put("places", 2);
         when(systemPolicyService.getGridDecimals(71L)).thenReturn(Collections.singletonMap("SALES", legacy));
         when(planService.getOverDeliveryPolicy(71L)).thenReturn("BLOCK");
         when(dao.existsActiveCustomer(anyMap())).thenReturn(true);
         when(dao.existsActiveMaterial(anyMap())).thenReturn(true);
+        when(dao.existsActiveWarehouse(anyMap())).thenReturn(true);
         when(dao.insertDeliveryHeader(anyMap())).thenReturn(501L);
         when(dao.insertDeliveryDetail(anyMap())).thenReturn(601L, 602L);
         when(dao.adjustShippedQty(anyMap())).thenReturn(1);
@@ -238,7 +252,8 @@ class SalesDeliveryServiceImplTest {
                 org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class));
         SalesDeliveryServiceImpl target = new SalesDeliveryServiceImpl(dao, sequenceService, planService,
                 systemPolicyService, realStatements, history,
-                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class));
+                org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class),
+                recorder);
         PlatformTransactionManager transactions = org.mockito.Mockito.mock(PlatformTransactionManager.class);
         SimpleTransactionStatus status = new SimpleTransactionStatus();
         when(transactions.getTransaction(org.mockito.ArgumentMatchers.any())).thenReturn(status);
@@ -887,6 +902,548 @@ class SalesDeliveryServiceImplTest {
         verify(dao, never()).insertDeliveryHeader(anyMap());
     }
 
+    // ---- 재고 연계 (사양서 20261209_004 3.3·3.4절) ----
+
+    @Test
+    void create_postsLedgerPerLotAfterLockInOrder() throws Exception {
+        SalesDeliveryRequestVO payload = stockPayload(stockDetail(20L, "2", lot(900L, "1.5"), lot(901L, "0.5")));
+        when(dao.insertDeliveryLot(anyMap())).thenReturn(7001L, 7002L);
+        stubReload();
+
+        service.createDelivery(71L, "user01", payload);
+
+        org.mockito.InOrder order = inOrder(recorder, dao, history);
+        order.verify(recorder).lockStock(eq(71L), isNull(), argThat(keys -> keys.size() == 2
+                && Long.valueOf(30L).equals(keys.get(0).getWarehouseId())
+                && Long.valueOf(20L).equals(keys.get(0).getMaterialId())));
+        order.verify(recorder).hasEnough(eq(71L), eq(20L), eq(30L), any(), isNull());
+        order.verify(dao).insertDeliveryHeader(anyMap());
+        order.verify(dao).insertDeliveryDetail(argThat(p -> "APPLIED".equals(p.get("stockStatus"))
+                && Long.valueOf(30L).equals(p.get("warehouseId"))));
+        order.verify(dao).insertDeliveryLot(argThat(p -> Long.valueOf(601L).equals(p.get("salesDeliveryDetailId"))
+                && Integer.valueOf(1).equals(p.get("lotSeq")) && Long.valueOf(30L).equals(p.get("warehouseId"))));
+        order.verify(recorder).recordOutbound(eq(71L), eq("user01"), eq(501L), eq("SD-20261104-0001"),
+                eq(LocalDate.of(2026, 11, 4)), eq(7001L), eq(20L), eq(30L), eq(""), eq(900L),
+                argThat(q -> q.compareTo(new BigDecimal("1.5")) == 0));
+        order.verify(dao).insertDeliveryLot(argThat(p -> Integer.valueOf(2).equals(p.get("lotSeq"))));
+        order.verify(recorder).recordOutbound(eq(71L), eq("user01"), eq(501L), eq("SD-20261104-0001"),
+                eq(LocalDate.of(2026, 11, 4)), eq(7002L), eq(20L), eq(30L), eq(""), eq(901L),
+                argThat(q -> q.compareTo(new BigDecimal("0.5")) == 0));
+        order.verify(history).recordCreateWithSnapshot(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void create_shortageWithoutConsent_throws409_andNoLedger() throws Exception {
+        when(recorder.hasEnough(any(), any(), any(), any(), any())).thenReturn(false);
+        SalesDeliveryRequestVO payload = stockPayload(stockDetail(20L, "2", lot(900L, "2")));
+
+        assertStatus(HttpStatus.CONFLICT, () -> service.createDelivery(71L, "user01", payload));
+
+        verify(dao, never()).insertDeliveryHeader(anyMap());
+        verify(dao, never()).insertDeliveryDetail(anyMap());
+        verify(recorder, never()).recordOutbound(any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any());
+        verify(history, never()).recordCreateWithSnapshot(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void create_shortageWithConsent_lotsPresent_stillThrows409() throws Exception {
+        // 동의는 납품 단위 플래그다. LOT를 보낸(정상 배정) 상세가 부족하면 동의가 있어도 조용히 미처리로 바꾸지 않는다.
+        when(recorder.hasEnough(any(), any(), any(), any(), any())).thenReturn(false);
+        SalesDeliveryRequestVO payload = stockPayload(stockDetail(20L, "2", lot(900L, "2")));
+        payload.setAllowStockPending(Boolean.TRUE);
+
+        assertStatus(HttpStatus.CONFLICT, () -> service.createDelivery(71L, "user01", payload));
+
+        verify(dao, never()).insertDeliveryHeader(anyMap());
+        verify(dao, never()).insertDeliveryDetail(anyMap());
+        verify(recorder, never()).recordOutbound(any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any());
+    }
+
+    @Test
+    void create_shortageWithConsent_lotsEmpty_marksPending_andNoLedger() throws Exception {
+        stubOrderAndLine("10", "10", "0");
+        SalesDeliveryRequestVO payload = orderPayload("2");
+        SalesDeliveryDetailRequestVO detail = payload.getDetails().get(0);
+        detail.setWarehouseId(30L);
+        detail.setLots(Collections.<egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotRequestVO>emptyList());
+        payload.setAllowStockPending(Boolean.TRUE);
+        stubReload();
+
+        service.createDelivery(71L, "user01", payload);
+
+        verify(dao).insertDeliveryDetail(argThat(p -> "PENDING".equals(p.get("stockStatus"))
+                && Long.valueOf(30L).equals(p.get("warehouseId"))));
+        verify(dao, never()).insertDeliveryLot(anyMap());
+        verify(recorder, never()).recordOutbound(any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any());
+        verify(dao).adjustShippedQty(argThat(p -> new BigDecimal("2.00").equals(p.get("deltaQty"))));
+        verify(dao).adjustPlanDeliveredQty(argThat(p -> new BigDecimal("2.00").equals(p.get("deltaQty"))));
+    }
+
+    @Test
+    void create_mixedLines_onlyShortageLinePending() throws Exception {
+        // 부족해서 사용자가 미처리에 동의한 상세는 LOT 없이 온다(프론트 deliveryStockPayload).
+        SalesDeliveryRequestVO payload = stockPayload(stockDetail(20L, "2", lot(900L, "2")),
+                stockDetail(21L, "3"));
+        payload.setAllowStockPending(Boolean.TRUE);
+        when(dao.insertDeliveryLot(anyMap())).thenReturn(7001L);
+        stubReload();
+
+        service.createDelivery(71L, "user01", payload);
+
+        ArgumentCaptor<Map<String, Object>> details = ArgumentCaptor.forClass(Map.class);
+        verify(dao, org.mockito.Mockito.times(2)).insertDeliveryDetail(details.capture());
+        assertThat(details.getAllValues().get(0)).containsEntry("stockStatus", "APPLIED");
+        assertThat(details.getAllValues().get(1)).containsEntry("stockStatus", "PENDING");
+        verify(dao).insertDeliveryLot(argThat(p -> Long.valueOf(601L).equals(p.get("salesDeliveryDetailId"))));
+        verify(recorder).recordOutbound(eq(71L), eq("user01"), eq(501L), any(), any(), eq(7001L), eq(20L),
+                eq(30L), eq(""), eq(900L), any());
+        verify(recorder, org.mockito.Mockito.times(1)).recordOutbound(any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void create_missingLotsWithoutConsent_is400() throws Exception {
+        SalesDeliveryRequestVO payload = stockPayload(stockDetail(20L, "2"));
+
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.createDelivery(71L, "user01", payload));
+
+        verify(dao, never()).insertDeliveryHeader(anyMap());
+        verify(recorder, never()).lockStock(any(), any(), any());
+    }
+
+    @Test
+    void create_lotSumMismatch_is400() throws Exception {
+        SalesDeliveryRequestVO payload = stockPayload(stockDetail(20L, "2", lot(900L, "1"), lot(901L, "0.5")));
+        payload.setAllowStockPending(Boolean.TRUE);
+
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.createDelivery(71L, "user01", payload));
+
+        verify(dao, never()).insertDeliveryHeader(anyMap());
+        verify(recorder, never()).lockStock(any(), any(), any());
+    }
+
+    @Test
+    void update_reversesAppliedLotsThenRecords() throws Exception {
+        SalesDeliveryVO stored = storedDirectDelivery(directStored(601L, "APPLIED"));
+        stubStoredDelivery(stored);
+        when(dao.selectDeliveryLots(anyMap())).thenReturn(Collections.singletonList(lotRow(7001L, 601L, 900L)));
+        when(dao.insertDeliveryDetail(anyMap())).thenReturn(602L);
+        when(dao.insertDeliveryLot(anyMap())).thenReturn(7002L);
+        SalesDeliveryRequestVO payload = stockPayload(stockDetail(20L, "2", lot(901L, "2")));
+
+        service.updateDelivery(71L, "user01", 501L, payload);
+
+        org.mockito.InOrder order = inOrder(recorder, dao, history);
+        order.verify(recorder).lockStock(eq(71L), eq(501L), argThat(keys -> keys.size() == 1));
+        order.verify(recorder).hasEnough(eq(71L), eq(20L), eq(30L), any(), eq(501L));
+        order.verify(recorder).reverseLot(71L, "user01", 7001L);
+        order.verify(dao).deleteDeliveryLots(anyMap());
+        order.verify(dao).deleteDeliveryDetails(anyMap());
+        order.verify(dao).insertDeliveryDetail(argThat(p -> "APPLIED".equals(p.get("stockStatus"))));
+        order.verify(dao).insertDeliveryLot(argThat(p -> Long.valueOf(602L).equals(p.get("salesDeliveryDetailId"))));
+        order.verify(recorder).recordOutbound(eq(71L), eq("user01"), eq(501L), eq("SD-20261104-0016"),
+                eq(LocalDate.of(2026, 11, 4)), eq(7002L), eq(20L), eq(30L), eq(""), eq(901L), any());
+        order.verify(history).recordUpdate(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void update_pendingLineHasNothingToReverse() throws Exception {
+        SalesDeliveryVO stored = storedDirectDelivery(directStored(601L, "PENDING"));
+        stubStoredDelivery(stored);
+        SalesDeliveryRequestVO payload = stockPayload(stockDetail(20L, "2"));
+        payload.setAllowStockPending(Boolean.TRUE);
+
+        service.updateDelivery(71L, "user01", 501L, payload);
+
+        verify(recorder, never()).reverseLot(any(), any(), any());
+        verify(recorder, never()).recordOutbound(any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any());
+        verify(dao).insertDeliveryDetail(argThat(p -> "PENDING".equals(p.get("stockStatus"))));
+        verify(dao, never()).insertDeliveryLot(anyMap());
+    }
+
+    @Test
+    void update_naRowsStayNaAndSkipStock() throws Exception {
+        SalesDeliveryVO stored = storedDirectDelivery(directStored(601L, "NA"));
+        stubStoredDelivery(stored);
+        SalesDeliveryRequestVO payload = stockPayload(stockDetail(20L, "2", lot(900L, "2")));
+
+        service.updateDelivery(71L, "user01", 501L, payload);
+
+        org.mockito.Mockito.verifyNoInteractions(recorder);
+        verify(dao).insertDeliveryDetail(argThat(p -> "NA".equals(p.get("stockStatus"))
+                && p.get("warehouseId") == null));
+        verify(dao, never()).insertDeliveryLot(anyMap());
+        verify(history).recordUpdate(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void delete_reversesOnlyAppliedLots() throws Exception {
+        SalesDeliveryVO stored = storedDirectDelivery(directStored(601L, "APPLIED"), directStored(602L, "PENDING"));
+        stubStoredDelivery(stored);
+        when(dao.softDeleteDeliveryHeader(anyMap())).thenReturn(1);
+        when(dao.selectDeliveryLots(anyMap())).thenReturn(Arrays.asList(lotRow(7001L, 601L, 900L),
+                lotRow(7002L, 601L, 901L)));
+
+        service.deleteDelivery(71L, "user01", 501L);
+
+        org.mockito.InOrder order = inOrder(recorder, dao, history);
+        order.verify(recorder).lockStock(eq(71L), eq(501L), any());
+        order.verify(recorder).reverseLot(71L, "user01", 7001L);
+        order.verify(recorder).reverseLot(71L, "user01", 7002L);
+        order.verify(dao).softDeleteDeliveryHeader(anyMap());
+        order.verify(history).recordDelete(any(), any(), any(), any(), any(), any());
+        verify(recorder, org.mockito.Mockito.times(2)).reverseLot(any(), any(), any());
+        verify(recorder, never()).recordOutbound(any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any());
+    }
+
+    @Test
+    void delete_withoutAppliedLinesDoesNotTouchStock() throws Exception {
+        SalesDeliveryVO stored = storedDirectDelivery(directStored(601L, "NA"));
+        stubStoredDelivery(stored);
+        when(dao.softDeleteDeliveryHeader(anyMap())).thenReturn(1);
+
+        service.deleteDelivery(71L, "user01", 501L);
+
+        org.mockito.Mockito.verifyNoInteractions(recorder);
+        verify(dao).softDeleteDeliveryHeader(anyMap());
+    }
+
+    @Test
+    void processStock_convertsPendingToApplied() throws Exception {
+        SalesDeliveryVO stored = storedDirectDelivery(directStored(601L, "PENDING"));
+        stubStoredDelivery(stored);
+        when(dao.updateDetailStock(anyMap())).thenReturn(1);
+        when(dao.insertDeliveryLot(anyMap())).thenReturn(7001L, 7002L);
+
+        service.processStock(71L, "user01", 501L, processRequest(601L, lot(900L, "1.5"), lot(901L, "0.5")));
+
+        org.mockito.InOrder order = inOrder(recorder, dao, history);
+        order.verify(dao).lockDeliveryHeader(anyMap());
+        order.verify(recorder).lockStock(eq(71L), eq(501L), argThat(keys -> keys.size() == 2));
+        order.verify(recorder).hasEnough(eq(71L), eq(20L), eq(30L), any(), isNull());
+        order.verify(dao).updateDetailStock(argThat(p -> Long.valueOf(601L).equals(p.get("salesDeliveryDetailId"))
+                && Long.valueOf(30L).equals(p.get("warehouseId")) && "APPLIED".equals(p.get("stockStatus"))
+                && p.get("processedAt") != null && "user01".equals(p.get("processedBy"))));
+        order.verify(dao).insertDeliveryLot(argThat(p -> Long.valueOf(601L).equals(p.get("salesDeliveryDetailId"))
+                && Integer.valueOf(1).equals(p.get("lotSeq"))));
+        order.verify(recorder).recordOutbound(eq(71L), eq("user01"), eq(501L), eq("SD-20261104-0016"),
+                eq(TODAY), eq(7001L), eq(20L), eq(30L), eq(""), eq(900L), any());
+        order.verify(dao).insertDeliveryLot(argThat(p -> Long.valueOf(601L).equals(p.get("salesDeliveryDetailId"))
+                && Integer.valueOf(2).equals(p.get("lotSeq"))));
+        order.verify(recorder).recordOutbound(eq(71L), eq("user01"), eq(501L), eq("SD-20261104-0016"),
+                eq(TODAY), eq(7002L), eq(20L), eq(30L), eq(""), eq(901L), any());
+        order.verify(history).recordUpdate(any(), any(), any(), any(), any(), any(), any());
+        verify(dao, never()).adjustShippedQty(anyMap());
+        verify(dao, never()).adjustPlanDeliveredQty(anyMap());
+        verify(dao, never()).insertDeliveryDetail(anyMap());
+        verify(dao, never()).deleteDeliveryDetails(anyMap());
+        verify(dao, never()).updateDeliveryHeader(anyMap());
+    }
+
+    @Test
+    void processStock_rejectsQtyPriceChange_andWorksWithStatement() throws Exception {
+        SalesDeliveryVO stored = storedDirectDelivery(directStored(601L, "PENDING"));
+        stubStoredDelivery(stored);
+        when(dao.countStatementedOrClosedDetails(anyMap())).thenReturn(1);
+        when(dao.updateDetailStock(anyMap())).thenReturn(1);
+        when(dao.insertDeliveryLot(anyMap())).thenReturn(7001L);
+
+        service.processStock(71L, "user01", 501L, processRequest(601L, lot(900L, "2")));
+        verify(dao, never()).countStatementedOrClosedDetails(anyMap());
+
+        // 수량 변경(LOT 합계 ≠ 저장 수량)은 400, 금액·단가는 요청에 담을 수 없고 저장값을 건드리지 않는다.
+        assertStatus(HttpStatus.BAD_REQUEST, () ->
+                service.processStock(71L, "user01", 501L, processRequest(601L, lot(900L, "3"))));
+        verify(dao, never()).updateDeliveryHeader(anyMap());
+        verify(dao, never()).insertDeliveryDetail(anyMap());
+        verify(dao, never()).adjustShippedQty(anyMap());
+    }
+
+    @Test
+    void processStock_rejectsNonPendingDetailAndShortage() throws Exception {
+        stubStoredDelivery(storedDirectDelivery(directStored(601L, "APPLIED")));
+        assertStatus(HttpStatus.CONFLICT, () ->
+                service.processStock(71L, "user01", 501L, processRequest(601L, lot(900L, "2"))));
+        assertStatus(HttpStatus.BAD_REQUEST, () ->
+                service.processStock(71L, "user01", 501L, processRequest(999L, lot(900L, "2"))));
+
+        org.mockito.Mockito.reset(dao);
+        stubStoredDelivery(storedDirectDelivery(directStored(601L, "PENDING")));
+        when(recorder.hasEnough(any(), any(), any(), any(), any())).thenReturn(false);
+        assertStatus(HttpStatus.CONFLICT, () ->
+                service.processStock(71L, "user01", 501L, processRequest(601L, lot(900L, "2"))));
+        verify(dao, never()).updateDetailStock(anyMap());
+        verify(recorder, never()).recordOutbound(any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any());
+        verify(history, never()).recordUpdate(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void processStock_rejectsClosedPeriod() throws Exception {
+        stubStoredDelivery(storedDirectDelivery(directStored(601L, "PENDING")));
+        when(dao.updateDetailStock(anyMap())).thenReturn(1);
+        when(dao.insertDeliveryLot(anyMap())).thenReturn(7001L);
+        org.mockito.Mockito.doThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "재고마감(2026-12-31) 이전 일자는 입출고를 처리할 수 없습니다."))
+                .when(recorder).recordOutbound(any(), any(), any(), any(), eq(TODAY), any(), any(), any(),
+                        any(), any(), any());
+
+        assertStatus(HttpStatus.BAD_REQUEST, () ->
+                service.processStock(71L, "user01", 501L, processRequest(601L, lot(900L, "2"))));
+
+        verify(history, never()).recordUpdate(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void update_shortageWithoutConsent_is409_andNothingReversedOrSaved() throws Exception {
+        stubStoredDelivery(storedDirectDelivery(directStored(601L, "APPLIED")));
+        when(dao.selectDeliveryLots(anyMap())).thenReturn(Collections.singletonList(lotRow(7001L, 601L, 900L)));
+        when(recorder.hasEnough(any(), any(), any(), any(), any())).thenReturn(false);
+        SalesDeliveryRequestVO payload = stockPayload(stockDetail(20L, "2", lot(901L, "2")));
+
+        assertStatus(HttpStatus.CONFLICT, () -> service.updateDelivery(71L, "user01", 501L, payload));
+
+        verify(recorder).lockStock(eq(71L), eq(501L), any());
+        verify(recorder, never()).reverseLot(any(), any(), any());
+        verify(recorder, never()).recordOutbound(any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any());
+        verify(dao, never()).updateDeliveryHeader(anyMap());
+        verify(dao, never()).deleteDeliveryLots(anyMap());
+        verify(dao, never()).deleteDeliveryDetails(anyMap());
+        verify(history, never()).recordUpdate(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void update_appliedLineNowShortWithConsent_lotsPresent_is409_andNothingReversed() throws Exception {
+        stubStoredDelivery(storedDirectDelivery(directStored(601L, "APPLIED")));
+        when(dao.selectDeliveryLots(anyMap())).thenReturn(Collections.singletonList(lotRow(7001L, 601L, 900L)));
+        when(recorder.hasEnough(any(), any(), any(), any(), any())).thenReturn(false);
+        SalesDeliveryRequestVO payload = stockPayload(stockDetail(20L, "2", lot(901L, "2")));
+        payload.setAllowStockPending(Boolean.TRUE);
+
+        assertStatus(HttpStatus.CONFLICT, () -> service.updateDelivery(71L, "user01", 501L, payload));
+
+        verify(recorder, never()).reverseLot(any(), any(), any());
+        verify(dao, never()).updateDeliveryHeader(anyMap());
+        verify(dao, never()).deleteDeliveryDetails(anyMap());
+    }
+
+    @Test
+    void update_appliedLineSentWithoutLotsWithConsent_reversesOnlyAndBecomesPending() throws Exception {
+        stubStoredDelivery(storedDirectDelivery(directStored(601L, "APPLIED")));
+        when(dao.selectDeliveryLots(anyMap())).thenReturn(Collections.singletonList(lotRow(7001L, 601L, 900L)));
+        when(dao.insertDeliveryDetail(anyMap())).thenReturn(602L);
+        SalesDeliveryRequestVO payload = stockPayload(stockDetail(20L, "2"));
+        payload.setAllowStockPending(Boolean.TRUE);
+
+        service.updateDelivery(71L, "user01", 501L, payload);
+
+        org.mockito.InOrder order = inOrder(recorder, dao);
+        order.verify(recorder).reverseLot(71L, "user01", 7001L);
+        order.verify(dao).insertDeliveryDetail(argThat(p -> "PENDING".equals(p.get("stockStatus"))));
+        verify(dao, never()).insertDeliveryLot(anyMap());
+        verify(recorder, never()).recordOutbound(any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any());
+    }
+
+    @Test
+    void processStock_twoPendingLinesOfSameMaterialWarehouse_combinedQtyOverStock_is409() throws Exception {
+        stubStoredDelivery(storedDirectDelivery(directStored(601L, "PENDING"), directStored(602L, "PENDING")));
+        // 가용 3: 한 줄(2)은 되지만 합산(2+2)은 부족하다.
+        when(recorder.hasEnough(any(), any(), any(), any(), any())).thenAnswer(invocation -> {
+            List<egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotRequestVO> lots =
+                    invocation.getArgument(3);
+            BigDecimal sum = BigDecimal.ZERO;
+            for (egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotRequestVO lot : lots) {
+                sum = sum.add(lot.getQty());
+            }
+            return sum.compareTo(new BigDecimal("3")) <= 0;
+        });
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStockProcessRequestVO request =
+                processRequest(601L, lot(900L, "2"));
+        request.setDetails(Arrays.asList(request.getDetails().get(0),
+                processRequest(602L, lot(900L, "2")).getDetails().get(0)));
+
+        assertStatus(HttpStatus.CONFLICT, () -> service.processStock(71L, "user01", 501L, request));
+
+        ArgumentCaptor<List<egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotRequestVO>> seen =
+                ArgumentCaptor.forClass(List.class);
+        verify(recorder, org.mockito.Mockito.times(2)).hasEnough(eq(71L), eq(20L), eq(30L), seen.capture(), isNull());
+        assertThat(seen.getAllValues().get(0)).hasSize(1);
+        assertThat(seen.getAllValues().get(1)).hasSize(2);
+        verify(dao, never()).updateDetailStock(anyMap());
+        verify(recorder, never()).recordOutbound(any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any());
+    }
+
+    @Test
+    void create_unusableWarehouse_is400_evenForAPendingLineWithoutLots() throws Exception {
+        when(dao.existsActiveWarehouse(anyMap())).thenReturn(false);
+        SalesDeliveryRequestVO withLots = stockPayload(stockDetail(20L, "2", lot(900L, "2")));
+        SalesDeliveryRequestVO pending = stockPayload(stockDetail(20L, "2"));
+        pending.setAllowStockPending(Boolean.TRUE);
+
+        for (SalesDeliveryRequestVO payload : Arrays.asList(withLots, pending)) {
+            assertStatus(HttpStatus.BAD_REQUEST, () -> service.createDelivery(71L, "user01", payload));
+        }
+
+        verify(dao, org.mockito.Mockito.times(2)).existsActiveWarehouse(
+                argThat(p -> Long.valueOf(71L).equals(p.get("tenantId")) && Long.valueOf(30L).equals(p.get("id"))));
+        verify(recorder, never()).lockStock(any(), any(), any());
+        verify(dao, never()).insertDeliveryHeader(anyMap());
+    }
+
+    @Test
+    void update_unusableWarehouse_is400_beforeLockingOrReversing() throws Exception {
+        stubStoredDelivery(storedDirectDelivery(directStored(601L, "APPLIED")));
+        when(dao.existsActiveWarehouse(anyMap())).thenReturn(false);
+        SalesDeliveryRequestVO payload = stockPayload(stockDetail(20L, "2", lot(901L, "2")));
+
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.updateDelivery(71L, "user01", 501L, payload));
+
+        verify(recorder, never()).lockStock(any(), any(), any());
+        verify(recorder, never()).reverseLot(any(), any(), any());
+        verify(dao, never()).updateDeliveryHeader(anyMap());
+    }
+
+    @Test
+    void processStock_unusableWarehouse_is400() throws Exception {
+        stubStoredDelivery(storedDirectDelivery(directStored(601L, "PENDING")));
+        when(dao.existsActiveWarehouse(anyMap())).thenReturn(false);
+
+        assertStatus(HttpStatus.BAD_REQUEST, () ->
+                service.processStock(71L, "user01", 501L, processRequest(601L, lot(900L, "2"))));
+
+        verify(recorder, never()).lockStock(any(), any(), any());
+        verify(dao, never()).updateDetailStock(anyMap());
+    }
+
+    @Test
+    void getDeliveryAttachesLotsToTheirDetail() throws Exception {
+        SalesDeliveryVO stored = storedDirectDelivery(directStored(601L, "APPLIED"), directStored(602L, "PENDING"));
+        stored.setCreatedBy("user01");
+        when(dao.selectDelivery(anyMap())).thenReturn(stored);
+        when(dao.selectDeliveryDetails(anyMap())).thenReturn(stored.getDetails());
+        when(dao.selectDeliveryLots(anyMap())).thenReturn(Arrays.asList(lotRow(7001L, 601L, 900L),
+                lotRow(7002L, 601L, 901L)));
+
+        SalesDeliveryVO found = service.getDelivery(71L, "user01", 501L);
+
+        assertThat(found.getDetails().get(0).getLots()).extracting("salesDeliveryLotId")
+                .containsExactly(7001L, 7002L);
+        assertThat(found.getDetails().get(1).getLots()).isEmpty();
+        verify(dao).selectDeliveryLots(argThat(p -> Long.valueOf(71L).equals(p.get("tenantId"))
+                && Long.valueOf(501L).equals(p.get("salesDeliveryId"))));
+    }
+
+    @Test
+    void statusSearchPassesStockStatusFilter() throws Exception {
+        when(dao.selectDeliveryStatus(anyMap())).thenReturn(Collections.emptyList());
+        SalesDeliveryStatusSearchVO search = new SalesDeliveryStatusSearchVO();
+        search.setDeliveryDtFrom("2026-11-01");
+        search.setDeliveryDtTo("2026-11-30");
+        search.setStockStatus("PENDING");
+
+        service.listStatus(71L, "user01", search);
+
+        verify(dao).selectDeliveryStatus(argThat(p -> "PENDING".equals(p.get("stockStatus"))));
+    }
+
+    private void stubReload() throws Exception {
+        SalesDeliveryVO reloaded = new SalesDeliveryVO();
+        reloaded.setCreatedBy("user01");
+        when(dao.selectDelivery(anyMap())).thenReturn(reloaded);
+        when(dao.selectDeliveryDetails(anyMap())).thenReturn(Collections.<SalesDeliveryDetailVO>emptyList());
+    }
+
+    private void stubStoredDelivery(SalesDeliveryVO stored) throws Exception {
+        when(dao.lockDeliveryHeader(anyMap())).thenReturn(stored);
+        when(dao.selectDelivery(anyMap())).thenReturn(stored);
+        when(dao.selectDeliveryDetails(anyMap())).thenReturn(stored.getDetails());
+        when(dao.updateDeliveryHeader(anyMap())).thenReturn(1);
+        when(dao.existsActiveCustomer(anyMap())).thenReturn(true);
+        when(dao.existsActiveMaterial(anyMap())).thenReturn(true);
+        when(dao.existsActiveWarehouse(anyMap())).thenReturn(true);
+    }
+
+    private SalesDeliveryVO storedDirectDelivery(SalesDeliveryDetailVO... details) {
+        SalesDeliveryVO delivery = new SalesDeliveryVO();
+        delivery.setSalesDeliveryId(501L);
+        delivery.setDeliveryNo("SD-20261104-0016");
+        delivery.setDeliveryType("DIRECT");
+        delivery.setCustomerId(10L);
+        delivery.setDeliveryDt(LocalDate.of(2026, 11, 4));
+        delivery.setDetails(new java.util.ArrayList<SalesDeliveryDetailVO>(Arrays.asList(details)));
+        return delivery;
+    }
+
+    private SalesDeliveryDetailVO directStored(long detailId, String stockStatus) {
+        SalesDeliveryDetailVO detail = new SalesDeliveryDetailVO();
+        detail.setSalesDeliveryDetailId(detailId);
+        detail.setMaterialId(20L);
+        detail.setDeliveryQty(new BigDecimal("2.00"));
+        detail.setUnitPrice(new BigDecimal("2.00"));
+        detail.setStockStatus(stockStatus);
+        detail.setWarehouseId("APPLIED".equals(stockStatus) ? Long.valueOf(30L) : null);
+        return detail;
+    }
+
+    private egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotVO lotRow(long id, long detailId,
+            long lotId) {
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotVO row =
+                new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotVO();
+        row.setSalesDeliveryLotId(id);
+        row.setSalesDeliveryDetailId(detailId);
+        row.setLotId(lotId);
+        row.setLocationCode("");
+        row.setDeliveryQty(BigDecimal.ONE);
+        return row;
+    }
+
+    private SalesDeliveryRequestVO stockPayload(SalesDeliveryDetailRequestVO... details) {
+        SalesDeliveryRequestVO payload = directPayload();
+        payload.setAllowStockPending(Boolean.FALSE);
+        payload.setDetails(Arrays.asList(details));
+        return payload;
+    }
+
+    private SalesDeliveryDetailRequestVO stockDetail(long materialId, String qty,
+            egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotRequestVO... lots) {
+        SalesDeliveryDetailRequestVO detail = directDetail();
+        detail.setMaterialId(materialId);
+        detail.setDeliveryQty(new BigDecimal(qty));
+        detail.setWarehouseId(30L);
+        detail.setLots(Arrays.asList(lots));
+        return detail;
+    }
+
+    private egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotRequestVO lot(long lotId,
+            String qty) {
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotRequestVO lot =
+                new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotRequestVO();
+        lot.setLotId(lotId);
+        lot.setQty(new BigDecimal(qty));
+        return lot;
+    }
+
+    private egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStockProcessRequestVO processRequest(
+            long detailId, egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotRequestVO... lots) {
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStockProcessRequestVO.Detail detail =
+                new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStockProcessRequestVO.Detail();
+        detail.setSalesDeliveryDetailId(detailId);
+        detail.setWarehouseId(30L);
+        detail.setLots(Arrays.asList(lots));
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStockProcessRequestVO request =
+                new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStockProcessRequestVO();
+        request.setDetails(Collections.singletonList(detail));
+        return request;
+    }
+
     private void stubOrderAndLine(String orderQty, String lineQty, String deliveredQty) throws Exception {
         when(dao.lockSourceOrder(anyMap())).thenReturn(orderSnapshot());
         when(dao.selectSourcePlanDetail(anyMap())).thenReturn(sourceLine(orderQty, lineQty, deliveredQty));
@@ -944,6 +1501,8 @@ class SalesDeliveryServiceImplTest {
         payload.setDeliveryDt(LocalDate.of(2026, 11, 4));
         payload.setDeliveryType("DIRECT");
         payload.setCustomerId(10L);
+        // 재고 연계 이전 테스트들은 LOT 배정 없이 저장하므로 재고 미처리 동의로 보낸다.
+        payload.setAllowStockPending(Boolean.TRUE);
         payload.setDetails(Collections.singletonList(directDetail()));
         return payload;
     }

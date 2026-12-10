@@ -196,6 +196,8 @@ public class StockStatusServiceImpl implements StockStatusService {
                 return "조정감소";
             case "RETURN_OUT":
                 return "반품출고";
+            case "SALES_DELIVERY":
+                return "납품출고";
             default:
                 return ioType;
         }

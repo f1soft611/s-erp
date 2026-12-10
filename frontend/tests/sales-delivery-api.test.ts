@@ -4,8 +4,9 @@ import { ApiResponseError } from '../src/shared/services/apiErrors';
 import {
   buildDeliveryPayload, validateDelivery, sourceOrderForm, createDelivery, deliveryAmounts,
   getDelivery, updateDelivery, deleteDelivery, searchSourceOrders, getDeliveryStatus,
-  defaultDeliveryFilters, validDeliveryPeriod, restoreDeliveryFilters,
+  defaultDeliveryFilters, validDeliveryPeriod, restoreDeliveryFilters, processDeliveryStock, deliveryForm,
 } from '../src/pages/sales/shipment/delivery/create/services/salesDelivery.service';
+import { silentlyPendingDetails } from '../src/pages/sales/shipment/delivery/create/data/deliveryStock';
 import type { DeliveryForm, SourceOrderRow } from '../src/pages/sales/shipment/delivery/create/types/salesDelivery.types';
 
 vi.mock('../src/shared/services/apiClient', () => {
@@ -179,5 +180,74 @@ describe('sales delivery contract', () => {
     await getDeliveryStatus({ ...defaults, customerKeyword: '거래처', deliveryType: 'ORDER' });
     expect(apiGet).toHaveBeenCalledWith(expect.stringContaining('deliveryDtFrom=2026-11-01'));
     expect(apiGet).toHaveBeenCalledWith(expect.stringContaining('deliveryType=ORDER'));
+    expect(apiGet).not.toHaveBeenCalledWith(expect.stringContaining('stockStatus='));
+    await getDeliveryStatus({ ...defaults, stockStatus: 'PENDING' });
+    expect(apiGet).toHaveBeenLastCalledWith(expect.stringContaining('stockStatus=PENDING'));
+    expect(restoreDeliveryFilters({ ...defaults, stockStatus: 'APPLIED' }, defaults).stockStatus).toBe('APPLIED');
+    expect(restoreDeliveryFilters({ ...defaults, stockStatus: 'X' }, defaults)).toEqual(defaults);
+  });
+  it('sends row warehouse and LOTs only for stock-linked deliveries', () => {
+    const base = form();
+    const row = { ...base.details[0], deliveryQty: '6', warehouseId: '2',
+      allocations: [{ locationCode: 'A-01', lotId: 11, qty: '4' }, { locationCode: '', lotId: 12, qty: '2.000' }] };
+    const legacy = buildDeliveryPayload({ ...base, details: [row] });
+    expect(legacy).not.toHaveProperty('allowStockPending');
+    expect(legacy.details[0]).not.toHaveProperty('warehouseId');
+    expect(legacy.details[0]).not.toHaveProperty('lots');
+    const linked = buildDeliveryPayload({ ...base, details: [row] }, undefined, { linked: true });
+    expect(linked.allowStockPending).toBe(false);
+    expect(linked.details[0]).toMatchObject({ warehouseId: 2, lots: [
+      { locationCode: 'A-01', lotId: 11, qty: '4' }, { locationCode: '', lotId: 12, qty: '2' },
+    ] });
+    // 배정이 출하수량에 못 미치는 행은 LOT 없이(재고 미처리) 보내고, 동의는 사용자가 확인했을 때만 보낸다.
+    const short = { ...row, allocations: [{ locationCode: 'A-01', lotId: 11, qty: '4' }] };
+    expect(buildDeliveryPayload({ ...base, details: [short] }, undefined, { linked: true }).details[0]).toMatchObject({ warehouseId: 2, lots: [] });
+    expect(buildDeliveryPayload({ ...base, details: [short] }, undefined, { linked: true, allowPending: true }).allowStockPending).toBe(true);
+    // 저장된 미처리 행은 일반 저장에서도 미처리로 남긴다.
+    const pending = buildDeliveryPayload({ ...base, details: [{ ...row, stockStatus: 'PENDING' }] }, undefined, { linked: true });
+    expect(pending.allowStockPending).toBe(true);
+    expect(pending.details[0]).toMatchObject({ warehouseId: 2, lots: [] });
+    expect(buildDeliveryPayload({ ...base, details: [{ ...row, warehouseId: '' , allocations: [] }] }, undefined, { linked: true })
+      .details[0]).toMatchObject({ warehouseId: null, lots: [] });
+  });
+  it('maps saved LOTs into row allocations as manual assignments', () => {
+    const loaded = deliveryForm({ salesDeliveryId: 3, deliveryNo: 'SD-3', deliveryDt: '2026-12-09', deliveryType: 'DIRECT', customerId: 10,
+      customerCode: 'C10', customerName: '거래처', salesOrderId: null, orderNo: null, deliveryPlace: null, deliveryMethod: null, remark: null,
+      totalAmt: '0', details: [{ salesDeliveryDetailId: 5, lineNo: 1, materialId: 20, materialCode: 'M20', materialName: '품목', unit: 'EA',
+        salesOrderId: null, salesOrderDetailId: null, salesDeliveryPlanDetailId: null, deliveryQty: '5', unitPrice: '1', supplyAmt: '5',
+        vatAmt: '0.5', totalAmt: '5.5', warehouseId: 2, warehouseName: '제2창고', stockStatus: 'APPLIED',
+        lots: [{ salesDeliveryLotId: 1, lotSeq: 1, locationCode: 'A-01', lotId: 11, lotNo: 'L-11', expireDt: '2027-01-01', deliveryQty: '5.000000' }] }] });
+    expect(loaded.details[0]).toMatchObject({ salesDeliveryDetailId: 5, warehouseId: '2', warehouseManual: true, stockStatus: 'APPLIED',
+      manualLot: true, allocations: [{ locationCode: 'A-01', lotId: 11, qty: '5.000000' }] });
+    expect(loaded.details[0].savedLots?.[0]).toMatchObject({ lotNo: 'L-11', expireDt: '2027-01-01' });
+  });
+  it('posts stock processing to its own endpoint and converts the stock shortage conflict', async () => {
+    const item = { salesDeliveryId: 3 };
+    vi.mocked(apiPost).mockResolvedValue({ item });
+    const payload = { details: [{ salesDeliveryDetailId: 5, warehouseId: 2, lots: [{ locationCode: 'A-01', lotId: 11, qty: '5' }] }] };
+    expect(await processDeliveryStock(3, payload)).toEqual(item);
+    expect(apiPost).toHaveBeenCalledWith('/api/v1/sales/deliveries/3/stock-process', payload);
+    vi.mocked(apiPost).mockRejectedValue(new ApiResponseError('[STOCK_PENDING_CONFIRM_REQUIRED]1행 품목의 재고가 부족합니다.', 409));
+    await expect(createDelivery(buildDeliveryPayload(form()))).rejects.toMatchObject({
+      name: 'StockShortageConflict', message: '1행 품목의 재고가 부족합니다.',
+    });
+    await expect(processDeliveryStock(3, payload)).rejects.toMatchObject({ name: 'StockShortageConflict' });
+    vi.mocked(apiPut).mockRejectedValue(new ApiResponseError('[STOCK_PENDING_CONFIRM_REQUIRED] 재고 부족', 409));
+    await expect(updateDelivery(3, buildDeliveryPayload(form()))).rejects.toMatchObject({ name: 'StockShortageConflict' });
+  });
+  it('finds only rows sent with LOTs that the server saved as PENDING', () => {
+    const lot = { locationCode: 'A', lotId: 1, qty: '1' };
+    const sent = { ...buildDeliveryPayload(form()), allowStockPending: true, details: [
+      { ...buildDeliveryPayload(form()).details[0], lots: [lot] },
+      { ...buildDeliveryPayload(form()).details[0], lots: [] },
+      { ...buildDeliveryPayload(form()).details[0], lots: [lot] },
+    ] };
+    const saved = { details: [
+      { lineNo: 1, stockStatus: 'PENDING' }, { lineNo: 2, stockStatus: 'PENDING' }, { lineNo: 3, stockStatus: 'APPLIED' },
+    ] } as unknown as Parameters<typeof silentlyPendingDetails>[1];
+    expect(silentlyPendingDetails(sent, saved).map((row) => row.lineNo)).toEqual([1]);
+    // 돌아온 순서가 달라도 lineNo(보낸 순서 + 1)로 맞춘다.
+    const shuffled = { details: [saved.details[2], saved.details[1], saved.details[0]] };
+    expect(silentlyPendingDetails(sent, shuffled).map((row) => row.lineNo)).toEqual([1]);
   });
 });

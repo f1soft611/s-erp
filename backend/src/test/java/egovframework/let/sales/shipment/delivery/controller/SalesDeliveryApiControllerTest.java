@@ -129,6 +129,27 @@ class SalesDeliveryApiControllerTest {
     }
 
     @Test
+    void stockProcessPostsWarehouseAndLotsForTheDelivery() throws Exception {
+        SalesDeliveryVO processed = new SalesDeliveryVO();
+        processed.setSalesDeliveryId(501L);
+        when(service.processStock(eq(71L), eq("user01"), eq(501L), any(
+                egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStockProcessRequestVO.class)))
+                .thenReturn(processed);
+
+        mvc.perform(post(ROOT + "/501/stock-process").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"details\":[{\"salesDeliveryDetailId\":601,\"warehouseId\":30,"
+                                + "\"lots\":[{\"locationCode\":\"A-1\",\"lotId\":900,\"qty\":2}]}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.item.salesDeliveryId").value(501));
+
+        verify(service).processStock(eq(71L), eq("user01"), eq(501L), argThat(request ->
+                request.getDetails().size() == 1
+                        && Long.valueOf(601L).equals(request.getDetails().get(0).getSalesDeliveryDetailId())
+                        && Long.valueOf(30L).equals(request.getDetails().get(0).getWarehouseId())
+                        && Long.valueOf(900L).equals(request.getDetails().get(0).getLots().get(0).getLotId())));
+    }
+
+    @Test
     void refusesRequestsWithoutAuthenticatedPrincipal() throws Exception {
         user = null;
 

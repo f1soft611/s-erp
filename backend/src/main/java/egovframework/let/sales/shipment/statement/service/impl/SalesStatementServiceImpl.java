@@ -305,6 +305,21 @@ public class SalesStatementServiceImpl {
     private Map<String, Object> historySnapshot(Map<String, Object> statement) {
         Map<String, Object> snapshot = new HashMap<String, Object>(statement);
         snapshot.remove("createdByProfileImage");
+        // stockPending은 조회 시 계산되는 표시용 플래그라 이력에 남기지 않는다.
+        Object details = snapshot.get("details");
+        if (details instanceof List) {
+            List<Object> stripped = new ArrayList<Object>();
+            for (Object row : (List<?>) details) {
+                if (row instanceof Map) {
+                    Map<Object, Object> copy = new LinkedHashMap<Object, Object>((Map<?, ?>) row);
+                    copy.remove("stockPending");
+                    stripped.add(copy);
+                } else {
+                    stripped.add(row);
+                }
+            }
+            snapshot.put("details", stripped);
+        }
         return snapshot;
     }
 
