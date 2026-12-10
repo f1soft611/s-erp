@@ -4,6 +4,7 @@ import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
 import { Alert, Box, Button } from '@mui/material';
 import { WorkStandardInputMaterialPickerDialog } from './WorkStandardInputMaterialPickerDialog';
 import { WorkStandardProcessPickerDialog } from './WorkStandardProcessPickerDialog';
+import { WorkStandardGridHeader } from './WorkStandardGridHeader';
 import {
   F1Grid,
   type F1GridChanges,
@@ -228,28 +229,21 @@ export function WorkStandardProcessTab({
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0 }}>
       {groupNotice ? (
-        <Alert severity="info" sx={{ m: { xs: 1.5, sm: 2 }, mb: 0 }}>
+        <Alert severity="info" sx={{ mb: 1 }}>
           {groupNotice}
         </Alert>
       ) : null}
       {unlinkedFormulaRows.length > 0 ? (
-        <Alert severity="warning" role="status" sx={{ m: { xs: 1.5, sm: 2 }, mb: 0 }}>
+        <Alert severity="warning" role="status" sx={{ mb: 1 }}>
           {`연결되지 않은 배합비: ${unlinkedFormulaRows
             .map((row) => `${formulaRows.indexOf(row) + 1}행${row.materialName ? ` ${row.materialName}` : ''}`)
             .join(', ')}`}
         </Alert>
       ) : null}
-      <Box
-        data-testid="work-standard-process-toolbar"
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'flex-end',
-          flexWrap: 'wrap',
-          gap: 1,
-          px: { xs: 1.5, sm: 2 },
-          py: 1,
-        }}
+      <WorkStandardGridHeader
+        title="공정절차"
+        description="공정을 추가하고 작업 정보를 입력하세요."
+        testId="work-standard-process-toolbar"
       >
         <Button
           size="small"
@@ -270,8 +264,8 @@ export function WorkStandardProcessTab({
         >
           공정 삭제
         </Button>
-      </Box>
-      <Box sx={{ flex: '1 0 320px', minHeight: 320, minWidth: 0, overflow: 'hidden', px: 1, pb: 1 }}>
+      </WorkStandardGridHeader>
+      <Box sx={{ flex: '1 0 320px', minHeight: 320, minWidth: 0, overflow: 'hidden' }}>
         <F1Grid
           ref={gridRef}
           ariaLabel="공정절차 목록"

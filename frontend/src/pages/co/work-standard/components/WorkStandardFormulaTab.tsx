@@ -10,6 +10,7 @@ import {
   type F1TreeRef,
 } from '../../../../shared/components/f1-grid';
 import { MaterialPickerDialog } from '../../../../shared/components/master-picker/MasterPickers';
+import { WorkStandardGridHeader } from './WorkStandardGridHeader';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
 import {
   calculateFormulaPercentages,
@@ -329,48 +330,34 @@ export function WorkStandardFormulaTab({
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0 }}>
       {decimalStatus.status === 'error' || decimalStatus.status === 'unmanaged'
         || (decimalStatus.status === 'ready' && !percentRule) ? (
-          <Alert severity="error" sx={{ m: { xs: 1.5, sm: 2 }, mb: 0 }}>
+          <Alert severity="error" sx={{ mb: 1 }}>
             소수점 정책을 확인할 수 없어 중량을 편집할 수 없습니다.
           </Alert>
         ) : null}
       {readOnlyNotice ? (
-        <Alert severity="info" sx={{ m: { xs: 1.5, sm: 2 }, mb: 0 }}>
+        <Alert severity="info" sx={{ mb: 1 }}>
           {readOnlyNotice}
         </Alert>
       ) : null}
       {caseVariants.length > 0 && !readOnlyNotice ? (
-        <Alert severity="warning" role="status" sx={{ m: { xs: 1.5, sm: 2 }, mb: 0 }}>
+        <Alert severity="warning" role="status" sx={{ mb: 1 }}>
           {`대소문자·전각 차이만 있는 투입순서가 있습니다(${caseVariants
             .map((variants) => variants.join(' / '))
             .join(', ')}). 서로 다른 투입순서로 구분됩니다.`}
         </Alert>
       ) : null}
       {semiError ? (
-        <Alert severity="warning" sx={{ m: { xs: 1.5, sm: 2 }, mb: 0 }}>
+        <Alert severity="warning" sx={{ mb: 1 }}>
           {semiError}
         </Alert>
       ) : null}
-      {hasSemiChildren && readOnlyNotice ? (
-        <Typography variant="caption" color="text.secondary" sx={{ px: { xs: 1.5, sm: 2 }, pt: 1 }}>
-          반제품 하위 배합비는 읽기 전용이며 저장되지 않습니다.
-        </Typography>
-      ) : null}
-      {readOnlyNotice ? null : (
-        <Box
-          data-testid="work-standard-formula-toolbar"
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            flexWrap: 'wrap',
-            gap: 1,
-            px: { xs: 1.5, sm: 2 },
-            py: 1,
-          }}
-        >
-          <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto' }}>
-            {hasSemiChildren ? '반제품 하위 배합비는 읽기 전용이며 저장되지 않습니다.' : ''}
-          </Typography>
+      <WorkStandardGridHeader
+        title="배합비"
+        description={readOnlyNotice ? '상위 품군에 등록된 배합비를 확인하세요.' : '원료를 추가하고 중량을 입력하면 함량이 자동 계산됩니다.'}
+        testId="work-standard-formula-toolbar"
+      >
+        {readOnlyNotice ? null : (
+          <>
           <Button
             size="small"
             variant="outlined"
@@ -389,11 +376,17 @@ export function WorkStandardFormulaTab({
           >
             원료 선택
           </Button>
-        </Box>
-      )}
+          </>
+        )}
+      </WorkStandardGridHeader>
+      {hasSemiChildren ? (
+        <Typography variant="caption" color="text.secondary" sx={{ mb: 1 }}>
+          반제품 하위 배합비는 읽기 전용이며 저장되지 않습니다.
+        </Typography>
+      ) : null}
       <Box
         onKeyDownCapture={blockDeleteKey}
-        sx={{ flex: '1 0 260px', minHeight: 260, minWidth: 0, overflow: 'hidden', px: 1, pt: readOnlyNotice ? 1 : 0 }}
+        sx={{ flex: '1 0 320px', minHeight: 320, minWidth: 0, overflow: 'hidden' }}
       >
         <F1Tree
           key={gridKey}
@@ -415,7 +408,7 @@ export function WorkStandardFormulaTab({
           onSelectionChange={handleSelectionChange}
           showCheckbox={!locked}
           height="100%"
-          minHeight={260}
+          minHeight={320}
           features={SUMMARY_FEATURES}
           allowAddRootInContextMenu={false}
           deleteMenuDisabled={readOnlySelected}
