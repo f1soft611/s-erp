@@ -104,6 +104,27 @@ export function formatStockQty(
   return negative && units !== 0n ? `-${result}` : result;
 }
 
+/**
+ * 숫자·문자열 수량을 일반 소수 표기 문자열로 바꾼다. JS는 1e-7·1e21 같은 값을 지수 표기로 만들어
+ * parseStockDecimal이 해석하지 못하므로, 지수 표기는 자릿수를 펼쳐서 정확한 소수로 만든다.
+ * 유한하지 않은 숫자는 빈 문자열이다.
+ */
+export function plainStockQtyText(value: number | string | null | undefined): string {
+  if (typeof value === 'number' && !Number.isFinite(value)) return '';
+  const text = String(value ?? '').trim();
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?[eE]([+-]?\d+)$/.exec(text);
+  if (!match) return text;
+  const [, sign, whole, fraction = '', exponentText] = match;
+  const exponent = Number(exponentText);
+  const digits = (whole + fraction).replace(/^0+(?=\d)/, '');
+  const pointAt = whole.length + exponent;
+  let result: string;
+  if (pointAt <= 0) result = `0.${'0'.repeat(-pointAt)}${digits}`;
+  else if (pointAt >= digits.length) result = digits + '0'.repeat(pointAt - digits.length);
+  else result = `${digits.slice(0, pointAt)}.${digits.slice(pointAt)}`;
+  return `${sign === '-' ? '-' : ''}${result}`;
+}
+
 export function isPositiveStockQty(value: string): boolean {
   return (compareStockQty(value, '0') ?? 0) > 0;
 }

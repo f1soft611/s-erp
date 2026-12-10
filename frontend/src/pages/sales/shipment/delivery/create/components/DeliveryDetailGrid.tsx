@@ -124,7 +124,15 @@ export function DeliveryDetailGrid({ rows, gridRef, disabled, source, onChanges,
       const entry = entries[row.rowId];
       return row.stockStatus === 'PENDING' || (entry && isPositiveStockQty(entry.shortageQty)) ? WARNING_CELL : undefined;
     };
-    return [...base, ...stockColumns].map((column) => ({ ...column, getCellStyle: warn }));
+    // 컬럼 자체의 셀 스타일을 지우지 않고 그 위에 경고 배경을 얹는다.
+    return [...base, ...stockColumns].map((column) => ({
+      ...column,
+      getCellStyle: (context: Parameters<NonNullable<typeof column.getCellStyle>>[0]) => {
+        const own = column.getCellStyle?.(context);
+        const tint = warn(context);
+        return tint ? { ...own, ...tint } : own;
+      },
+    }));
   }, [disabled, source, onMaterial, rule, policy, onCalculationError, stock]);
   return <F1Grid ref={gridRef} ariaLabel="출하 상세 목록" rows={rows} columns={columns} rowKey="rowId"
     storageKey="sales-delivery-details-v1" createRow={createRow ?? newDeliveryRow} onChangesChange={onChanges}

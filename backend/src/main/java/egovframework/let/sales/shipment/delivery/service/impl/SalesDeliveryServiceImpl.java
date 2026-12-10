@@ -407,7 +407,7 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         stockRecorder.lockStock(tenantId, salesDeliveryId, plannedKeys(targets, stock));
         // 이 경로는 동의 없이 부족하면 409. 같은 납품의 다른 반영 행은 되돌리지 않으므로 제외 원천 없이 판정한다.
         decideStock(tenantId, targets, stock, null);
-        LocalDate today = LocalDate.now();
+        LocalDate today = today();
         LocalDateTime processedAt = LocalDateTime.now();
         DeliveryRef ref = new DeliveryRef(tenantId, userId, salesDeliveryId, before.getDeliveryNo(), today);
         for (int i = 0; i < targets.size(); i++) {
@@ -430,6 +430,11 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         history.recordUpdate(ChangeDoc.SALES_DELIVERY, tenantId, userId, salesDeliveryId,
                 before.getDeliveryNo(), before, updated);
         return updated;
+    }
+
+    /** 재고 처리일 기준 오늘. 테스트에서 고정할 수 있도록 분리한다. */
+    LocalDate today() {
+        return LocalDate.now();
     }
 
     private void validatePrimaryOrder(SalesDeliveryRequestVO payload) {

@@ -36,8 +36,5 @@ export function useStockAllocation() {
     }
   }, []);
 
-  /** 이 행의 부족 수량(문자열). 0이면 충분하다. */
-  const shortageOf = useCallback(async (row: StockAllocationRow): Promise<string> => (await suggest(row)).shortageQty, [suggest]);
-
-  return { suggest, shortageOf };
+  return { suggest };
 }

@@ -127,6 +127,13 @@ it('adds a row-level stock column to the status grid and searches by stock statu
   expect(cell({}).textContent).toBe('');
   expect(column?.getCellStyle?.({ row: { stockStatus: 'PENDING' } } as never)).toMatchObject({ backgroundColor: expect.any(String) });
   expect(column?.getCellStyle?.({ row: { stockStatus: 'APPLIED' } } as never)).toBeUndefined();
+  // 병합 칸은 첫 행 값을 따라가므로 PENDING 배경을 칠하지 않고, 병합이 아닌 칸만 칠한다.
+  const merged = captured.columns?.filter((item) => item.mergeRows) ?? [];
+  expect(merged.length).toBeGreaterThan(0);
+  merged.forEach((item) => expect(item.getCellStyle?.({ row: { stockStatus: 'PENDING' } } as never), item.field).toBeUndefined());
+  const plain = captured.columns?.find((item) => item.field === 'materialCode');
+  expect(plain?.mergeRows).toBeFalsy();
+  expect(plain?.getCellStyle?.({ row: { stockStatus: 'PENDING' } } as never)).toMatchObject({ backgroundColor: expect.any(String) });
 
   fireEvent.click(await screen.findByRole('button', { name: '상세 검색 열기' }));
   const detailSearch = await screen.findByRole('dialog', { name: '상세 검색' });

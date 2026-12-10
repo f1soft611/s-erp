@@ -293,6 +293,9 @@ export function SalesDeliveryCreatePage({
     }
     await savePayload(buildDeliveryPayload(current, policy, { linked: stockLinked, allowPending }));
   }, [editable, form, savePayload, policy, savedId, dirty, stockLinked, syncStock, settleStock, mergeStock, requestConfirmation, stockDecimalRule]);
+  /** 재고 처리 수량은 서버가 저장된 상세 수량을 쓰므로 편집 중인 값이 아니라 저장된 수량을 기준으로 한다. */
+  const savedQtyOf = useCallback((row: DeliveryRow) => item?.details?.find(
+    (detail) => detail.salesDeliveryDetailId === row.salesDeliveryDetailId)?.deliveryQty, [item]);
   /** 재고 미처리 행에 배정한 LOT로 바로 재고 처리(오늘 날짜 출고)한다. 일반 저장과 별도 경로다. */
   const processPendingRow = useCallback(async (row: DeliveryRow, allocations: StockAllocation[]) => {
     if (!stockProcessAllowed || !savedId || busy.current) return;
@@ -303,7 +306,7 @@ export function SalesDeliveryCreatePage({
     const label = `${row.materialCode ?? ''} ${row.materialName ?? ''}`.trim();
     const confirmed = await requestConfirmation({
       title: '재고 처리',
-      description: `${label} ${formatStockQty(stockQtyOf(row.deliveryQty), stockDecimalRule)}을(를) 오늘 날짜로 재고에서 출고합니다.`
+      description: `${label} ${formatStockQty(stockQtyOf(savedQtyOf(row) ?? row.deliveryQty), stockDecimalRule)}을(를) 오늘 날짜로 재고에서 출고합니다.`
         + (dirty ? ' 저장하지 않은 다른 변경 내용은 반영되지 않고 다시 불러옵니다.' : '') + ' 재고 처리하시겠습니까?',
       confirmLabel: '재고 처리하기',
     });
@@ -326,7 +329,7 @@ export function SalesDeliveryCreatePage({
         setLotDialogError(cause instanceof Error ? cause.message : '재고 처리에 실패했습니다.');
       }
     } finally { busy.current = false; setPending(false); }
-  }, [stockProcessAllowed, savedId, requestConfirmation, dirty, applyItem, showSuccess, onSaved, refreshAllStock, stockDecimalRule]);
+  }, [stockProcessAllowed, savedId, requestConfirmation, dirty, applyItem, showSuccess, onSaved, refreshAllStock, stockDecimalRule, savedQtyOf]);
   const requestDelete = useCallback(() => setConfirm('delete'), []);
   const deleteDisabled = pending || loading || locked || downstreamLocked || Boolean(overDelivery);
   useEffect(() => {
@@ -406,6 +409,10 @@ export function SalesDeliveryCreatePage({
   const lotRow = lotDialog;
   const lotEntry = lotRow ? stock.entries[lotRow.rowId] : undefined;
   const lotReadOnly = !lotRow || mode === 'view' || !lotEditable(lotRow);
+  // 재고 미처리 행의 재고 처리는 저장된 수량 기준이다. 편집 중 수량이 다르면 알려 준다.
+  const lotSavedQty = lotRow?.stockStatus === 'PENDING' ? savedQtyOf(lotRow) : undefined;
+  const lotRequiredQty = normalizeStockQty(stockQtyOf(lotSavedQty ?? lotRow?.deliveryQty));
+  const lotQtyEdited = lotSavedQty !== undefined && lotRequiredQty !== normalizeStockQty(stockQtyOf(lotRow?.deliveryQty));
   // 재고가 부족한 행이면 다른 창고별 가용재고를 보여 주고 눌러서 그 행의 출고창고를 바꿀 수 있게 한다(설계 5.3).
   const otherWarehouses = useOtherWarehouseStock({
     enabled: Boolean(stockLinked && mode !== 'view' && lotRow?.warehouseId && lotEntry && !lotEntry.loading
@@ -556,12 +563,21 @@ export function SalesDeliveryCreatePage({
       resetKey={lotSwitched ? `${lotRow.warehouseId}|${lotEntry?.loading ? 'loading' : 'ready'}` : lotRow.rowId}
       materialLabel={`${lotRow.materialCode ?? ''} ${lotRow.materialName ?? ''}`.trim()}
       warehouseName={warehouses.labelOf(lotRow.warehouseId) || lotRow.warehouseName || ''}
-      requiredQty={normalizeStockQty(stockQtyOf(lotRow.deliveryQty))}
+      requiredQty={lotRequiredQty}
       lots={lotReadOnly ? (lotRow.savedLots ?? []) : lotEntry?.lots ?? []}
       value={lotEntry?.allocations ?? lotRow.allocations}
       readOnly={lotReadOnly} loading={Boolean(lotEntry?.loading)} decimalRule={stockDecimalRule}
-      notice={<DeliveryOtherWarehouseStock {...otherWarehouses} readOnly={lotReadOnly} decimalRule={stockDecimalRule}
-        onSelect={(warehouseId) => selectLotWarehouse(lotRow, warehouseId)} />}
+      notice={(
+        <>
+          {lotQtyEdited ? (
+            <Alert severity="info" sx={{ mb: 1 }}>
+              저장된 수량 {formatStockQty(lotRequiredQty, stockDecimalRule)} 기준으로 재고 처리합니다. 수량 변경은 저장 후 반영됩니다.
+            </Alert>
+          ) : null}
+          <DeliveryOtherWarehouseStock {...otherWarehouses} readOnly={lotReadOnly} decimalRule={stockDecimalRule}
+            onSelect={(warehouseId) => selectLotWarehouse(lotRow, warehouseId)} />
+        </>
+      )}
       error={lotDialogError || (!lotReadOnly && !lotRow.warehouseId ? '출고창고를 먼저 선택해 주세요.' : '')}
       onApply={(allocations) => {
         if (lotRow.stockStatus === 'PENDING') { void processPendingRow(lotRow, allocations); return; }

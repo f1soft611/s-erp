@@ -4,6 +4,7 @@ import {
   compareStockQty,
   isPositiveStockQty,
   parseStockDecimal,
+  plainStockQtyText,
   subtractStockQty,
   sumStockQty,
 } from '../../../../../../shared/components/stock-pick/stockDecimal';
@@ -22,7 +23,7 @@ export function isLegacyStockDelivery(item: Pick<DeliveryItem, 'details'> | null
 
 /** 그리드 수량 값을 재고 계산용 정확 소수 문자열로 바꾼다(숫자 입력도 문자열로만 다룬다). */
 export function stockQtyOf(value: number | string | null | undefined): string {
-  return String(value ?? '').trim();
+  return plainStockQtyText(value);
 }
 
 /** 수량 문자열의 표기를 정리한다(끝의 0 제거). 해석할 수 없으면 원문. */

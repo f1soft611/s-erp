@@ -255,6 +255,32 @@ it('allows only stock processing on a statement-locked delivery and posts it thr
   expect(getDelivery).toHaveBeenCalledTimes(2);
 }, 15000);
 
+it('processes a PENDING row with the saved quantity and says so when the edited grid quantity differs', async () => {
+  const withPending = { ...item, details: [detail, pendingDetail] };
+  vi.mocked(getDelivery).mockResolvedValue(withPending);
+  vi.mocked(processDeliveryStock).mockResolvedValue(withPending);
+  vi.mocked(fetchStockSuggestion).mockResolvedValue({ allocations: [{ locationCode: 'A-01-02', lotId: 11, qty: '30' }], shortageQty: '0' });
+  mount(<SalesDeliveryCreatePage {...props} salesDeliveryId={1} />);
+  await screen.findByDisplayValue('SD-1');
+  await screen.findByRole('button', { name: 'LOT 2개 배정 변경' });
+  fireEvent.doubleClick(within(screen.getAllByRole('row', { name: /행 선택/ })[1]).getAllByRole('gridcell')[4]);
+  const input = screen.getByRole('spinbutton');
+  fireEvent.change(input, { target: { value: '45' } });
+  fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+
+  fireEvent.click(await screen.findByRole('button', { name: '재고 미처리. LOT를 배정하고 재고 처리' }));
+  const lotDialog = await screen.findByRole('dialog', { name: /LOT 배정 — M21 품목2/ });
+  expect(within(lotDialog).getByText(/저장된 수량 30 기준으로 재고 처리합니다\. 수량 변경은 저장 후 반영됩니다\./)).toBeInTheDocument();
+  await waitFor(() => expect(within(lotDialog).getByRole('button', { name: '적용' })).toBeEnabled());
+  fireEvent.click(within(lotDialog).getByRole('button', { name: '적용' }));
+  const confirm = await screen.findByRole('dialog', { name: '재고 처리' });
+  expect(confirm).toHaveTextContent('30');
+  fireEvent.click(within(confirm).getByRole('button', { name: '재고 처리하기' }));
+  await waitFor(() => expect(processDeliveryStock).toHaveBeenCalledWith(1, { details: [{
+    salesDeliveryDetailId: 3, warehouseId: 1, lots: [{ locationCode: 'A-01-02', lotId: 11, qty: '30' }],
+  }] }));
+}, 15000);
+
 it('keeps existing PENDING rows without LOTs on a normal edit save', async () => {
   const withPending = { ...item, details: [detail, pendingDetail] };
   vi.mocked(getDelivery).mockResolvedValue(withPending);

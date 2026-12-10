@@ -46,6 +46,26 @@ describe('describeChangePath', () => {
     expect(describeChangePath('WORK_STANDARD', 'processRows[#1].inputMaterials').label).toBe('공정절차 1번째 · 투입원료');
   });
 
+  it('출하(납품) 이력의 상세·LOT·재고 처리 키는 한글 라벨로 풀리고 시스템 키는 숨긴다', () => {
+    const label = (path: string) => describeChangePath('SALES_DELIVERY', path);
+    expect(label('details[1].materialSpec').label).toBe('출하 품목 1행 · 규격');
+    expect(label('details[1].unit').label).toBe('출하 품목 1행 · 단위');
+    expect(label('details[1].detailStatus').label).toBe('출하 품목 1행 · 상태');
+    expect(label('details[1].warehouseName').label).toBe('출하 품목 1행 · 출고창고');
+    expect(label('details[1].stockStatus').label).toBe('출하 품목 1행 · 재고 처리 상태');
+    expect(label('details[1].stockProcessedAt').label).toBe('출하 품목 1행 · 재고 처리일시');
+    expect(label('details[1].stockProcessedBy').label).toBe('출하 품목 1행 · 재고 처리자');
+    expect(label('details[1].lots[#1].lotNo').label).toBe('출하 품목 1행 · LOT 배정 1번째 · LOT번호');
+    expect(label('details[1].lots[#1].deliveryQty').label).toBe('출하 품목 1행 · LOT 배정 1번째 · 배정수량');
+    expect(label('writer').hidden).toBe(true);
+    expect(label('details[1].lots[#1].lotSeq').hidden).toBe(true);
+    const unresolved = ['writer', 'details[1].materialSpec', 'details[1].unit', 'details[1].detailStatus',
+      'details[1].warehouseName', 'details[1].stockStatus', 'details[1].lots[#1].lotNo',
+      'details[1].lots[#1].locationCode', 'details[1].lots[#1].expireDt']
+      .filter((path) => label(path).label.endsWith(path.split('.').pop() as string));
+    expect(unresolved).toEqual([]);
+  });
+
   it('이력 비교의 ISO 날짜시간은 초 단위 한국식 표시로 정규화한다', () => {
     expect(formatDiffValue('2026-12-03T16:52:24.353107')).toBe('2026-12-03 16:52:24');
     expect(formatDiffValue('2026-12-03')).toBe('2026-12-03');

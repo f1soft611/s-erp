@@ -63,6 +63,8 @@ export function useDeliveryStockAllocation({ enabled, excludeSource, onError }: 
   const [baseline, setBaseline] = useState(() => signature({}));
   const entriesRef = useRef(entries);
   const keys = useRef(new Map<string, RowKey>());
+  /** 현재 배정·LOT 목록이 어느 품목·창고 기준인지. 조회 실패 때 낡은 배정을 남길지 판단한다. */
+  const allocatedFor = useRef(new Map<string, { materialId: number | null; warehouseId: string }>());
   const tokens = useRef(new Map<string, number>());
   const inflight = useRef(new Set<Promise<void>>());
   const controllers = useRef(new Set<AbortController>());
@@ -91,7 +93,9 @@ export function useDeliveryStockAllocation({ enabled, excludeSource, onError }: 
     const warehouseId = Number(row.warehouseId);
     const qty = stockQtyOf(row.deliveryQty);
     const previous = entriesRef.current[rowId];
+    const stockFor = { materialId: row.materialId, warehouseId: row.warehouseId ?? '' };
     if (!materialId || !Number.isSafeInteger(warehouseId) || warehouseId <= 0) {
+      allocatedFor.current.set(rowId, stockFor);
       patch(rowId, { allocations: [], shortageQty: '0', manualLot: false, availableQty: null, lots: undefined, loading: false });
       return;
     }
@@ -125,10 +129,20 @@ export function useDeliveryStockAllocation({ enabled, excludeSource, onError }: 
           }
         }
         if (tokens.current.get(rowId) !== token) return;
+        allocatedFor.current.set(rowId, stockFor);
         patch(rowId, { allocations, shortageQty, manualLot, lots, availableQty: availableTotal(lots), loading: false });
       } catch (cause) {
         if (controller.signal.aborted || tokens.current.get(rowId) !== token) return;
-        patch(rowId, { loading: false });
+        const basis = allocatedFor.current.get(rowId);
+        if (basis && basis.materialId === stockFor.materialId && basis.warehouseId === stockFor.warehouseId) {
+          // 품목·창고가 그대로면 이전 배정을 남긴다(수량만 바뀐 조회 실패).
+          patch(rowId, { loading: false });
+        } else {
+          // 품목·창고가 바뀐 행의 이전 배정은 다른 재고 기준이므로 비우고, 다음 동기화 때 다시 받도록 키를 버린다.
+          allocatedFor.current.delete(rowId);
+          keys.current.delete(rowId);
+          patch(rowId, { allocations: [], shortageQty: '0', manualLot: false, availableQty: null, lots: undefined, loading: false });
+        }
         options.current.onError(`재고 LOT를 불러오지 못했습니다. ${cause instanceof Error ? cause.message : ''}`.trim());
       } finally {
         controllers.current.delete(controller);
@@ -144,6 +158,7 @@ export function useDeliveryStockAllocation({ enabled, excludeSource, onError }: 
     options.current = { ...options.current, enabled: linked, excludeSource };
     tokens.current.forEach((value, id) => tokens.current.set(id, value + 1));
     keys.current = new Map(rows.map((row) => [row.rowId, keyOf(row)]));
+    allocatedFor.current = new Map(rows.map((row) => [row.rowId, { materialId: row.materialId, warehouseId: row.warehouseId ?? '' }]));
     const next = Object.fromEntries(rows.map((row) => [row.rowId, entryOf(row)]));
     entriesRef.current = next;
     setEntries(next);

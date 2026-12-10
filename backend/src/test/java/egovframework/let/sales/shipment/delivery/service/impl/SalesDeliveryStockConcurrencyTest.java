@@ -136,11 +136,11 @@ class SalesDeliveryStockConcurrencyTest {
         // 문서 1: 품목 A(LOT 900, 901 순) 다음 품목 B(LOT 950). 문서 2: 품목 B 먼저, A는 LOT 901, 900 순.
         service.createDelivery(TENANT, USER, payload(
                 detail(MATERIAL_A, "2", lot(900L, "1"), lot(901L, "1")), detail(MATERIAL_B, "1", lot(950L, "1"))));
-        List<String> first = lockedKeys();
+        List<String> first = lockedKeys(3);
         clearInvocations(ledgerDao);
         service.createDelivery(TENANT, USER, payload(
                 detail(MATERIAL_B, "1", lot(950L, "1")), detail(MATERIAL_A, "2", lot(901L, "1"), lot(900L, "1"))));
-        List<String> second = lockedKeys();
+        List<String> second = lockedKeys(3);
 
         // 정렬 키 = (창고, Location, 품목, LOT). 두 문서가 같은 행을 같은 순서로 잠그면 서로를 기다리는 순환이 생기지 않는다.
         List<String> expected = Arrays.asList(MATERIAL_A + "/900", MATERIAL_A + "/901", MATERIAL_B + "/950");
@@ -175,10 +175,10 @@ class SalesDeliveryStockConcurrencyTest {
         verify(ledgerDao, never()).addOnhand(anyMap());
     }
 
-    private List<String> lockedKeys() throws Exception {
+    private List<String> lockedKeys(int expectedLocks) throws Exception {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
-        verify(ledgerDao, org.mockito.Mockito.atLeastOnce()).lockOnhandRow(captor.capture());
+        verify(ledgerDao, times(expectedLocks)).lockOnhandRow(captor.capture());
         List<String> keys = new ArrayList<String>();
         for (Map<String, Object> params : captor.getAllValues()) {
             keys.add(params.get("materialId") + "/" + params.get("lotId"));
@@ -249,6 +249,8 @@ class SalesDeliveryStockConcurrencyTest {
      */
     @Nested
     @EnabledIfEnvironmentVariable(named = "SALES_FLOW_TEST_URL", matches = PostgresIntegration.URL_PATTERN)
+    @EnabledIfEnvironmentVariable(named = "SALES_FLOW_TEST_USER", matches = ".+")
+    @EnabledIfEnvironmentVariable(named = "SALES_FLOW_TEST_PASSWORD", matches = ".+")
     class PostgresIntegration {
         static final String URL_PATTERN = "jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/s_erp_mcp_test";
         private static final long LOT_1 = 7200901L;
@@ -410,7 +412,8 @@ class SalesDeliveryStockConcurrencyTest {
         }
 
         /** 시작선에 맞춰 동시에 실행하고 제한 시간 안에 끝나지 않으면(교착) 실패한다. 결과는 반환값 또는 예외다. */
-        private List<Object> runConcurrently(final Callable<Object>... calls) throws Exception {
+        @SafeVarargs
+        private final List<Object> runConcurrently(final Callable<Object>... calls) throws Exception {
             ExecutorService pool = Executors.newFixedThreadPool(calls.length);
             final CountDownLatch ready = new CountDownLatch(calls.length);
             final CountDownLatch go = new CountDownLatch(1);

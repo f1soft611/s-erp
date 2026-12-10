@@ -73,6 +73,7 @@ class SalesDeliveryServiceImplTest {
     private SystemChangeHistoryService history;
     @Mock
     private SalesDeliveryStockRecorder recorder;
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 10);
     private SalesDeliveryServiceImpl service;
 
     @BeforeEach
@@ -81,7 +82,12 @@ class SalesDeliveryServiceImplTest {
         service = new SalesDeliveryServiceImpl(dao, sequenceService, planService, systemPolicyService,
                 statementService, history,
                 org.mockito.Mockito.mock(egovframework.let.sales.order.status.service.SalesLineStatusService.class),
-                recorder);
+                recorder) {
+            @Override
+            LocalDate today() {
+                return TODAY;
+            }
+        };
         when(recorder.hasEnough(any(), any(), any(), any(), any())).thenReturn(true);
         Map<String, Object> legacy = new java.util.HashMap<>();
         legacy.put("places", 2);
@@ -1126,11 +1132,11 @@ class SalesDeliveryServiceImplTest {
         order.verify(dao).insertDeliveryLot(argThat(p -> Long.valueOf(601L).equals(p.get("salesDeliveryDetailId"))
                 && Integer.valueOf(1).equals(p.get("lotSeq"))));
         order.verify(recorder).recordOutbound(eq(71L), eq("user01"), eq(501L), eq("SD-20261104-0016"),
-                eq(LocalDate.now()), eq(7001L), eq(20L), eq(30L), eq(""), eq(900L), any());
+                eq(TODAY), eq(7001L), eq(20L), eq(30L), eq(""), eq(900L), any());
         order.verify(dao).insertDeliveryLot(argThat(p -> Long.valueOf(601L).equals(p.get("salesDeliveryDetailId"))
                 && Integer.valueOf(2).equals(p.get("lotSeq"))));
         order.verify(recorder).recordOutbound(eq(71L), eq("user01"), eq(501L), eq("SD-20261104-0016"),
-                eq(LocalDate.now()), eq(7002L), eq(20L), eq(30L), eq(""), eq(901L), any());
+                eq(TODAY), eq(7002L), eq(20L), eq(30L), eq(""), eq(901L), any());
         order.verify(history).recordUpdate(any(), any(), any(), any(), any(), any(), any());
         verify(dao, never()).adjustShippedQty(anyMap());
         verify(dao, never()).adjustPlanDeliveredQty(anyMap());
@@ -1184,7 +1190,7 @@ class SalesDeliveryServiceImplTest {
         when(dao.insertDeliveryLot(anyMap())).thenReturn(7001L);
         org.mockito.Mockito.doThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "재고마감(2026-12-31) 이전 일자는 입출고를 처리할 수 없습니다."))
-                .when(recorder).recordOutbound(any(), any(), any(), any(), eq(LocalDate.now()), any(), any(), any(),
+                .when(recorder).recordOutbound(any(), any(), any(), any(), eq(TODAY), any(), any(), any(),
                         any(), any(), any());
 
         assertStatus(HttpStatus.BAD_REQUEST, () ->

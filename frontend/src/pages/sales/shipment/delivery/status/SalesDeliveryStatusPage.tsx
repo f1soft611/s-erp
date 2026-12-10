@@ -172,8 +172,14 @@ export function SalesDeliveryStatusPage(props: DeliveryPageProps) {
     }),
     { field: 'remark', headerName: '비고', width: 200, align: 'left', mergeRows: true },
   ];
-    // 재고 미처리 품목 행은 모든 칸을 옅은 붉은 배경으로 강조한다.
-    return base.map((column) => ({ ...column, getCellStyle: ({ row }) => row.stockStatus === 'PENDING' ? PENDING_ROW_STYLE : undefined }));
+    // 재고 미처리 품목 행은 칸을 옅은 붉은 배경으로 강조한다. 병합 칸은 첫 행 값을 따라가므로 칠하지 않고, 컬럼 자체 스타일은 유지한다.
+    return base.map((column) => (column.mergeRows ? column : {
+      ...column,
+      getCellStyle: (context) => {
+        const own = column.getCellStyle?.(context);
+        return context.row.stockStatus === 'PENDING' ? { ...own, ...PENDING_ROW_STYLE } : own;
+      },
+    }));
   }, [canRead, openOrderDetail, closeOrderDetail]);
   if (!canRead) return <Alert severity="warning">출하현황 조회 권한이 없습니다.</Alert>;
   return <Box sx={{ flex: 1, position: 'relative', display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, overflow: 'hidden' }}>

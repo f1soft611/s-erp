@@ -64,7 +64,10 @@ class SalesStatementServiceTest {
         persisted.put("salesStatementId", 100L);
         persisted.put("createdByProfileImage", "statement-image");
         when(dao.selectHeader(anyMap())).thenReturn(persisted);
-        when(dao.selectDetails(anyMap())).thenReturn(Collections.<Map<String, Object>>emptyList());
+        Map<String, Object> detailRow = new HashMap<String, Object>();
+        detailRow.put("salesStatementDetailId", 1L);
+        detailRow.put("stockPending", true);
+        when(dao.selectDetails(anyMap())).thenReturn(Collections.singletonList(detailRow));
 
         service.create(71L, "user01", 15L, Arrays.asList(21L), "2026-11-09", "");
 
@@ -82,6 +85,10 @@ class SalesStatementServiceTest {
         Map<String, Object> snapshot = (Map<String, Object>) after.getValue().call();
         assertThat(snapshot).doesNotContainKey("createdByProfileImage");
         assertThat(persisted).containsEntry("createdByProfileImage", "statement-image");
+        List<?> snapshotDetails = (List<?>) snapshot.get("details");
+        assertThat(((Map<?, ?>) snapshotDetails.get(0)).containsKey("stockPending")).isFalse();
+        assertThat(((Map<?, ?>) snapshotDetails.get(0)).get("salesStatementDetailId")).isEqualTo(1L);
+        assertThat(detailRow).containsEntry("stockPending", true);
     }
 
     @Test

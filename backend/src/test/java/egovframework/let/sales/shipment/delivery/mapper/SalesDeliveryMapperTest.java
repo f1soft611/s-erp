@@ -338,7 +338,9 @@ class SalesDeliveryMapperTest {
                     .doesNotContain("d.stock_status = ?");
         }
         for (String value : Arrays.asList("PENDING", "APPLIED")) {
-            assertThat(statusQuery(configuration, value)).as(value).contains("d.stock_status = ?");
+            assertThat(statusQuery(configuration, value)).as(value).contains("d.stock_status = ?")
+                    .contains("h.tenant_id = ?");
+            assertThat(statusBinding(configuration, value)).as(value).contains("stockStatus");
         }
     }
 
@@ -394,6 +396,22 @@ class SalesDeliveryMapperTest {
                 new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStatusSearchVO();
         search.setStockStatus("PENDING");
         assertThat(search.getStockStatus()).isEqualTo("PENDING");
+    }
+
+    private java.util.List<String> statusBinding(Configuration configuration, String stockStatus) {
+        Map<String, Object> params = new HashMap<String, Object>();
+        params.put("tenantId", 71L);
+        params.put("userId", "u");
+        params.put("deliveryDtFrom", "2026-11-01");
+        params.put("deliveryDtTo", "2026-11-30");
+        params.put("stockStatus", stockStatus);
+        java.util.List<String> names = new java.util.ArrayList<String>();
+        for (org.apache.ibatis.mapping.ParameterMapping mapping : configuration
+                .getMappedStatement("SalesDeliveryDAO.selectDeliveryStatus").getBoundSql(params)
+                .getParameterMappings()) {
+            names.add(mapping.getProperty());
+        }
+        return names;
     }
 
     private String statusQuery(Configuration configuration, String stockStatus) {

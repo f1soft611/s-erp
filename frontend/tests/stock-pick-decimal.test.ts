@@ -4,6 +4,8 @@ import {
   clampStockQty,
   DEFAULT_STOCK_DECIMAL_RULE,
   formatStockQty,
+  parseStockDecimal,
+  plainStockQtyText,
 } from '../src/shared/components/stock-pick/stockDecimal';
 import { useStockDecimalRule } from '../src/shared/components/stock-pick/useStockDecimalRule';
 import { fetchGridDecimalPolicy } from '../src/shared/services/gridDecimalPolicy.service';
@@ -80,5 +82,27 @@ describe('stock-linked quantity contract', () => {
     expect(getDecimalColumnContract('sales.delivery').deliveryQty.type).toBe('number');
     expect(getDecimalColumnContract('materials.stockStatus').stockQty.type).toBe('number');
     expect(getDecimalColumnContract('materials.stockOpening').openingQty.type).toBe('number');
+  });
+});
+
+describe('plainStockQtyText', () => {
+  it.each([
+    [1e-7, '0.0000001'],
+    [1.5e-7, '0.00000015'],
+    [1e21, '1000000000000000000000'],
+    [1.25e22, '12500000000000000000000'],
+    [-2e-7, '-0.0000002'],
+    [0.5, '0.5'],
+    [120, '120'],
+    ['1e-7', '0.0000001'],
+    ['70.5', '70.5'],
+    [null, ''],
+  ])('writes %s as %s', (value, expected) => {
+    expect(plainStockQtyText(value as number | string | null)).toBe(expected);
+  });
+
+  it('gives exponent-notation numbers a parseable exact decimal', () => {
+    expect(parseStockDecimal(plainStockQtyText(1e-7))).toEqual({ digits: 1n, scale: 7 });
+    expect(plainStockQtyText(Number.NaN)).toBe('');
   });
 });

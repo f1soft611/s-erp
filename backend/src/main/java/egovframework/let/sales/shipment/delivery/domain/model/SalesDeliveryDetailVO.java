@@ -2,6 +2,7 @@ package egovframework.let.sales.shipment.delivery.domain.model;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import egovframework.let.system.history.change.service.HistoryIgnore;
@@ -33,7 +34,7 @@ public class SalesDeliveryDetailVO implements Serializable {
     private Long warehouseId;
     private String warehouseName;
     private String stockStatus;
-    private java.time.LocalDateTime stockProcessedAt;
+    private LocalDateTime stockProcessedAt;
     private String stockProcessedBy;
     private List<SalesDeliveryLotVO> lots;
 

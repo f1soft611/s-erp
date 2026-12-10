@@ -558,3 +558,19 @@ it('shows a shipment picker search failure with the dialog content width', async
   const message = await within(picker).findByText('출하 조회 실패');
   expectAlertWithoutPageGutter(message.closest('[role="alert"]') as HTMLElement);
 });
+it('shows the stock-pending banner with the pending line count in the statement editor', async () => {
+  vi.mocked(getStatement).mockResolvedValue({
+    ...item,
+    details: [{ ...detail, stockPending: true }, { ...detail, salesStatementDetailId: 4, lineNo: 2, stockPending: true },
+      { ...detail, salesStatementDetailId: 5, lineNo: 3, stockPending: false }],
+  } as never);
+  mount(<SalesStatementCreatePage {...props} statementId={3} />);
+  await screen.findByDisplayValue('TS-1');
+  expect(await screen.findByText(/재고 미처리 포함 \(2건\)/)).toBeInTheDocument();
+});
+it('shows no stock-pending banner in the statement editor when no line is pending', async () => {
+  vi.mocked(getStatement).mockResolvedValue({ ...item, details: [{ ...detail, stockPending: false }] } as never);
+  mount(<SalesStatementCreatePage {...props} statementId={3} />);
+  await screen.findByDisplayValue('TS-1');
+  expect(screen.queryByText(/재고 미처리 포함/)).not.toBeInTheDocument();
+});

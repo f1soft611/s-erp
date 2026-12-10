@@ -54,6 +54,16 @@ class StockLotServiceImplTest {
     }
 
     @Test
+    void listStockLots_passesTenantIdToTheDao() throws Exception {
+        when(dao.selectStockLots(anyMap())).thenReturn(Collections.<StockLotVO>emptyList());
+
+        service.listStockLots(TENANT, 101L, 5L, null, null, null);
+
+        verify(dao).selectStockLots(org.mockito.ArgumentMatchers.argThat(
+                params -> TENANT.equals(params.get("tenantId"))));
+    }
+
+    @Test
     void listStockLots_dropsZeroQtyRows() throws Exception {
         when(dao.selectStockLots(anyMap())).thenReturn(Arrays.asList(
                 lot(1L, "", "2027-01-01", "2026-01-01", "0"),
