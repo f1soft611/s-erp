@@ -30,6 +30,7 @@ export function WorkStandardFormulaOverview({ rows }: Props) {
           <TableRow sx={{ bgcolor: 'action.hover' }}>
             <TableCell align="center">투입순서</TableCell>
             <TableCell>원료</TableCell>
+            <TableCell align="right">중량</TableCell>
             <TableCell align="right">함량(%)</TableCell>
             <TableCell align="center">BOM구분</TableCell>
             <TableCell align="center">원료풀기</TableCell>
@@ -45,6 +46,7 @@ export function WorkStandardFormulaOverview({ rows }: Props) {
                   <Typography component="span" variant="caption" color="text.secondary">{` ${row.spec}`}</Typography>
                 ) : null}
               </TableCell>
+              <TableCell align="right">{row.contentWeight ?? ''}</TableCell>
               <TableCell align="right">{row.contentPercent}</TableCell>
               <TableCell align="center">
                 <Chip
@@ -60,7 +62,7 @@ export function WorkStandardFormulaOverview({ rows }: Props) {
             </TableRow>
           ))}
           <TableRow aria-label="합계" sx={{ '& td': { fontWeight: 700 } }}>
-            <TableCell colSpan={2}>합계</TableCell>
+            <TableCell colSpan={3}>합계</TableCell>
             <TableCell align="right">{sumPercent(rows)}</TableCell>
             <TableCell colSpan={2} />
           </TableRow>

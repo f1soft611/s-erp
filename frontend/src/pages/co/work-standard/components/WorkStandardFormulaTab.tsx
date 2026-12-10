@@ -12,12 +12,15 @@ import {
 import { MaterialPickerDialog } from '../../../../shared/components/master-picker/MasterPickers';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
 import {
+  calculateFormulaPercentages,
   createFormulaColumns,
   createFormulaRow,
   duplicateFormulaRow,
   toFormulaMaterialPatch,
   resolveActiveFormulaRows,
 } from '../data/workStandardFormula';
+import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../shared/services/decimalColumnContract';
 import { BOM_TYPE_SEMI } from '../data/workStandard.data';
 import { fetchSemiFormula, searchWorkStandardMaterials } from '../services/workStandard.service';
 import { findInputOrderCaseVariants } from '../services/workStandardRules';
@@ -49,7 +52,7 @@ const isReadOnlyRow = (row: WorkStandardFormulaRow) => Boolean(row.readOnly);
 function formulaRowsKey(rows: WorkStandardFormulaRow[]): string {
   return rows
     .map((row) =>
-      [row.rowId, row.inputOrder, row.materialId, row.contentPercent, row.bomType, row.materialDissolving].join('\u0001'),
+      [row.rowId, row.inputOrder, row.materialId, row.contentWeight, row.contentPercent, row.bomType, row.materialDissolving].join('\u0001'),
     )
     .join('\u0002');
 }
@@ -66,6 +69,10 @@ export function WorkStandardFormulaTab({
   onRowsChange,
 }: Props) {
   const gridRef = useRef<F1TreeRef<WorkStandardFormulaRow> | null>(null);
+  const decimalStatus = usePolicyDecimalStatus();
+  const percentRule = useMemo(() => decimalStatus.rule
+    ? resolveDecimalColumn(getDecimalColumnContract('co.workStandard').contentPercent, decimalStatus.rule)
+    : undefined, [decimalStatus.rule]);
   const [selectedRowIds, setSelectedRowIds] = useState<F1GridRowId[]>([]);
   const [pickerTarget, setPickerTarget] = useState<FormulaPickerTarget | null>(null);
   const locked = disabled || Boolean(readOnlyNotice);
@@ -250,15 +257,21 @@ export function WorkStandardFormulaTab({
     [closeMaterialPicker, pickerTarget],
   );
 
+  const contentPercentById = useMemo(
+    () => new Map(liveRows.map((row) => [row.rowId, row.contentPercent])),
+    [liveRows],
+  );
   const columns = useMemo(
     () =>
       createFormulaColumns({
         disabled: locked,
+        weightEnabled: Boolean(percentRule),
         bomTypeOptions,
         canDissolve,
+        getContentPercent: (row) => contentPercentById.get(row.rowId) ?? row.contentPercent,
         onOpenMaterialPicker: openMaterialPicker,
       }),
-    [locked, bomTypeOptions, canDissolve, openMaterialPicker],
+    [locked, percentRule, bomTypeOptions, canDissolve, contentPercentById, openMaterialPicker],
   );
 
   // 하위 행 추가는 없다. 어느 메뉴로든 최상위 원료 행만 추가한다.
@@ -297,16 +310,29 @@ export function WorkStandardFormulaTab({
           .map((row) => row.rowId),
       );
       const cleaned = clearUnusableDissolving(active, semiChildren, changedIds);
+      const percentages = percentRule
+        ? calculateFormulaPercentages(cleaned.map((row) => row.contentWeight ?? null), percentRule)
+        : null;
+      const calculated = cleaned.map((row, index) => {
+        const contentPercent = percentages?.[index] ?? previousById.get(row.rowId)?.contentPercent ?? row.contentPercent;
+        return row.contentPercent === contentPercent ? row : { ...row, contentPercent };
+      });
       // F1Tree는 투영이 바뀔 때마다 변경 사항을 다시 알린다. 내용이 같으면 상태를 갱신하지 않는다.
-      if (formulaRowsKey(cleaned) === formulaRowsKey(liveRowsRef.current)) return;
-      if (cleaned.some((row, index) => row !== active[index])) rebase(cleaned);
-      emitRows(cleaned);
+      if (formulaRowsKey(calculated) === formulaRowsKey(liveRowsRef.current)) return;
+      if (cleaned.some((row, index) => row !== active[index])) rebase(calculated);
+      emitRows(calculated);
     },
-    [baseRows, clearUnusableDissolving, emitRows, rebase, semiChildren],
+    [baseRows, clearUnusableDissolving, emitRows, percentRule, rebase, semiChildren],
   );
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0 }}>
+      {decimalStatus.status === 'error' || decimalStatus.status === 'unmanaged'
+        || (decimalStatus.status === 'ready' && !percentRule) ? (
+          <Alert severity="error" sx={{ m: { xs: 1.5, sm: 2 }, mb: 0 }}>
+            소수점 정책을 확인할 수 없어 중량을 편집할 수 없습니다.
+          </Alert>
+        ) : null}
       {readOnlyNotice ? (
         <Alert severity="info" sx={{ m: { xs: 1.5, sm: 2 }, mb: 0 }}>
           {readOnlyNotice}

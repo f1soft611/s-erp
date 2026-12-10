@@ -3,11 +3,13 @@ import type {
   F1GridColumn,
   F1GridOption,
 } from '../../../../shared/components/f1-grid';
+import { getCellDisplayValue } from '../../../../shared/components/f1-grid/utils/grid.utils';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
 import {
   decimalColumnOptions,
   getDecimalColumnContract,
 } from '../../../../shared/services/decimalColumnContract';
+import type { GridDecimalRule } from '../../../../shared/services/gridDecimalPolicy.service';
 import type { WorkStandardFormulaRow } from '../types/workStandard.types';
 import { validateInputOrder } from '../services/workStandardRules';
 import { BOM_TYPE_PURCHASE, BOM_TYPE_SEMI, SEMI_ACCOUNT_LABEL } from './workStandard.data';
@@ -15,6 +17,53 @@ import { BOM_TYPE_PURCHASE, BOM_TYPE_SEMI, SEMI_ACCOUNT_LABEL } from './workStan
 export type OpenFormulaMaterialPicker = (
   applyPatch: (changes: Partial<WorkStandardFormulaRow>) => void,
 ) => void;
+
+function scaledWeight(value: number): bigint | null {
+  if (!Number.isFinite(value) || value < 0) return null;
+  const [mantissa, exponentText] = value.toString().toLowerCase().split('e');
+  const [whole, fraction = ''] = mantissa.split('.');
+  const exponent = Number(exponentText ?? 0) - fraction.length + 6;
+  if (exponent < 0) return null;
+  return BigInt(whole + fraction) * 10n ** BigInt(exponent);
+}
+
+export function calculateFormulaPercentages(
+  weights: (number | null)[],
+  rule: GridDecimalRule,
+): number[] | null {
+  if (weights.length === 0 || weights.some((weight) => weight === null)) return null;
+  const scaled = weights.map((weight) => scaledWeight(weight!));
+  if (scaled.some((weight) => weight === null)) return null;
+  const values = scaled as bigint[];
+  const total = values.reduce((sum, weight) => sum + weight, 0n);
+  if (total === 0n) return null;
+  const factor = 10n ** BigInt(rule.places);
+  const target = 100n * factor;
+  const numerators = values.map((value) => value * target);
+  const rounded = numerators.map((numerator) => {
+    const quotient = numerator / total;
+    const remainder = numerator % total;
+    const increment = rule.rounding === 'UP'
+      ? remainder > 0n
+      : rule.rounding === 'HALF_UP' && remainder * 2n >= total;
+    return quotient + (increment ? 1n : 0n);
+  });
+  let delta = target - rounded.reduce((sum, value) => sum + value, 0n);
+  while (delta !== 0n) {
+    const step = delta > 0n ? 1n : -1n;
+    let best = -1;
+    for (let index = 0; index < rounded.length; index += 1) {
+      if (rounded[index] + step < 0n || rounded[index] + step > target) continue;
+      const error = numerators[index] - rounded[index] * total;
+      const bestError = best < 0 ? 0n : numerators[best] - rounded[best] * total;
+      if (best < 0 || (step > 0n ? error > bestError : error < bestError)) best = index;
+    }
+    if (best < 0) return null;
+    rounded[best] += step;
+    delta -= step;
+  }
+  return rounded.map((value) => Number(value) / Number(factor));
+}
 
 export function createFormulaRow(): WorkStandardFormulaRow {
   return {
@@ -25,6 +74,7 @@ export function createFormulaRow(): WorkStandardFormulaRow {
     materialName: '',
     spec: '',
     unit: '',
+    contentWeight: null,
     contentPercent: 0,
     bomType: BOM_TYPE_PURCHASE,
     materialDissolving: false,
@@ -51,17 +101,21 @@ export function resolveActiveFormulaRows(
 
 type FormulaColumnOptions = {
   disabled: boolean;
+  weightEnabled?: boolean;
   /** 공통코드 WORK_STANDARD_BOM_TYPE 항목(구매품·반제품). */
   bomTypeOptions: F1GridOption[];
   /** 원료풀기를 켤 수 있는 행인지(반제품이고 하위 배합이 있을 때). 기본은 BOM 구분이 반제품인 행. */
   canDissolve?: (row: WorkStandardFormulaRow) => boolean;
+  getContentPercent?: (row: WorkStandardFormulaRow) => number;
   onOpenMaterialPicker: OpenFormulaMaterialPicker;
 };
 
 export function createFormulaColumns({
   disabled,
+  weightEnabled = true,
   bomTypeOptions,
   canDissolve = (row) => row.bomType === BOM_TYPE_SEMI,
+  getContentPercent,
   onOpenMaterialPicker,
 }: FormulaColumnOptions): F1GridColumn<WorkStandardFormulaRow>[] {
   const contract = getDecimalColumnContract('co.workStandard');
@@ -118,6 +172,23 @@ export function createFormulaColumns({
     { field: 'spec', headerName: '규격', type: 'text', width: 100, editable: false },
     { field: 'unit', headerName: '단위', type: 'text', width: 64, align: 'center', editable: false },
     {
+      field: 'contentWeight',
+      headerName: '중량',
+      ...decimalColumnOptions(contract, 'contentWeight'),
+      width: 100,
+      align: 'right',
+      summaryType: 'sum',
+      getValue: (row) => (row.readOnly ? null : row.contentWeight),
+      renderCell: ({ row, column }) =>
+        row.contentWeight == null ? '' : getCellDisplayValue(column, row.contentWeight),
+      editable: (row) => weightEnabled && ownRow(row),
+      required: true,
+      min: 0,
+      validate: (value) => value !== null && value !== undefined && value !== ''
+        && Number.isFinite(Number(value)) && Number(value) >= 0
+        ? true : '중량은 0 이상으로 입력해 주세요.',
+    },
+    {
       field: 'contentPercent',
       headerName: '함량(%)',
       ...decimalColumnOptions(contract, 'contentPercent'),
@@ -125,8 +196,8 @@ export function createFormulaColumns({
       align: 'right',
       summaryType: 'sum',
       // 합계는 최상위 행만 센다. 읽기 전용 하위 행은 null을 돌려 집계에서 빠지고, 표시는 원래 값으로 돌아간다.
-      getValue: (row) => (row.readOnly ? null : row.contentPercent),
-      editable: ownRow,
+      getValue: (row) => (row.readOnly ? null : getContentPercent?.(row) ?? row.contentPercent),
+      editable: false,
       required: true,
       min: 0,
       max: 100,

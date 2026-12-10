@@ -92,6 +92,7 @@
         <result property="materialName" column="material_name"/>
         <result property="materialSpec" column="material_spec"/>
         <result property="unit" column="material_unit"/>
+        <result property="contentWeight" column="content_weight"/>
         <result property="contentPercent" column="content_percent"/>
         <result property="bomType" column="bom_type"/>
         <result property="materialDissolving" column="material_dissolving"/>
@@ -760,7 +761,7 @@
 
     <insert id="insertFormulaRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         INSERT INTO tb_co_work_standard_formula_dt (
-            formula_detail_id, tenant_id, work_standard_id, sort_seq, input_order, material_id, unit, content_percent,
+            formula_detail_id, tenant_id, work_standard_id, sort_seq, input_order, material_id, unit, content_weight, content_percent,
             bom_type, material_dissolving,
             created_by, created_at, updated_by, updated_at
         ) VALUES
@@ -769,7 +770,7 @@
                 nextval(pg_get_serial_sequence('tb_co_work_standard_formula_dt', 'formula_detail_id'))),
              #{tenantId,jdbcType=BIGINT}, #{workStandardId,jdbcType=BIGINT}, #{row.sortSeq},
              #{row.inputOrder,jdbcType=VARCHAR}, #{row.materialId,jdbcType=BIGINT}, #{row.unit,jdbcType=VARCHAR},
-             #{row.contentPercent,jdbcType=NUMERIC},
+             #{row.contentWeight,jdbcType=NUMERIC}, #{row.contentPercent,jdbcType=NUMERIC},
              COALESCE(#{row.bomType,jdbcType=VARCHAR}, ''),
              COALESCE(#{row.materialDissolving,jdbcType=BOOLEAN}, FALSE),
              COALESCE(#{row.createdBy,jdbcType=BIGINT}, #{actorId,jdbcType=BIGINT}),
@@ -779,18 +780,18 @@
         ON CONFLICT (formula_detail_id) DO UPDATE SET
             sort_seq = EXCLUDED.sort_seq, input_order = EXCLUDED.input_order,
             material_id = EXCLUDED.material_id, unit = EXCLUDED.unit,
-            content_percent = EXCLUDED.content_percent,
+            content_weight = EXCLUDED.content_weight, content_percent = EXCLUDED.content_percent,
             bom_type = EXCLUDED.bom_type, material_dissolving = EXCLUDED.material_dissolving,
             updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
         WHERE tb_co_work_standard_formula_dt.tenant_id = EXCLUDED.tenant_id
           AND tb_co_work_standard_formula_dt.work_standard_id = EXCLUDED.work_standard_id
           AND (tb_co_work_standard_formula_dt.sort_seq, tb_co_work_standard_formula_dt.input_order,
                tb_co_work_standard_formula_dt.material_id, tb_co_work_standard_formula_dt.unit,
-               tb_co_work_standard_formula_dt.content_percent,
+               tb_co_work_standard_formula_dt.content_weight, tb_co_work_standard_formula_dt.content_percent,
                tb_co_work_standard_formula_dt.bom_type, tb_co_work_standard_formula_dt.material_dissolving)
               IS DISTINCT FROM
               (EXCLUDED.sort_seq, EXCLUDED.input_order, EXCLUDED.material_id, EXCLUDED.unit,
-               EXCLUDED.content_percent, EXCLUDED.bom_type, EXCLUDED.material_dissolving)
+               EXCLUDED.content_weight, EXCLUDED.content_percent, EXCLUDED.bom_type, EXCLUDED.material_dissolving)
     </insert>
 
     <insert id="insertSubMaterialRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">

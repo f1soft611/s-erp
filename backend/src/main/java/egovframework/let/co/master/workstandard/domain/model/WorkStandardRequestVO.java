@@ -64,6 +64,7 @@ public class WorkStandardRequestVO {
         private String clientKey;
         private String inputOrder;
         private Long materialId;
+        private BigDecimal contentWeight;
         private BigDecimal contentPercent;
         private String bomType;
         private Boolean materialDissolving;

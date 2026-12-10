@@ -21,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import egovframework.com.cmm.DecimalColumnContract;
+import egovframework.com.cmm.DecimalPolicy;
 import egovframework.let.co.master.material.domain.model.MaterialInfoVO;
 import egovframework.let.co.master.material.domain.repository.MaterialInfoDAO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardAggregateVO;
@@ -43,6 +45,7 @@ import egovframework.let.co.master.workstandard.service.WorkStandardService;
 import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.system.history.change.service.ChangeDoc;
 import egovframework.let.system.history.change.service.SystemChangeHistoryService;
+import egovframework.let.system.policies.service.SystemPolicyService;
 
 @Service("workStandardService")
 public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements WorkStandardService {
@@ -54,7 +57,6 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
     private static final String BOM_TYPE_SEMI = "SEMI";
     private static final String BOM_TYPE_MESSAGE = "배합비 BOM구분을 확인해 주세요.";
     private static final String CIRCULAR_SEMI_MESSAGE = "순환 참조되는 반제품은 배합비에 추가할 수 없습니다.";
-    private static final BigDecimal FORMULA_TOTAL_PERCENT = new BigDecimal("100");
     private static final String WORK_STANDARD_NO_GENERATOR = "WORK_STANDARD_NO";
     private static final int MANAGEMENT_NO_MAX_LENGTH = 100;
     private static final String MANAGEMENT_NO_CONSTRAINT = "uq_co_work_standard_hd_tenant_management_no";
@@ -80,16 +82,19 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
     private final MaterialInfoDAO materialInfoDAO;
     private final SystemChangeHistoryService changeHistory;
     private final IdSequenceService idSequenceService;
+    private final SystemPolicyService systemPolicyService;
 
     public WorkStandardServiceImpl(
             WorkStandardDAO workStandardDAO,
             MaterialInfoDAO materialInfoDAO,
             SystemChangeHistoryService changeHistory,
-            IdSequenceService idSequenceService) {
+            IdSequenceService idSequenceService,
+            SystemPolicyService systemPolicyService) {
         this.workStandardDAO = workStandardDAO;
         this.materialInfoDAO = materialInfoDAO;
         this.changeHistory = changeHistory;
         this.idSequenceService = idSequenceService;
+        this.systemPolicyService = systemPolicyService;
     }
 
     @Override
@@ -600,7 +605,6 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             throw new IllegalArgumentException("품규 자체 배합비는 저장할 수 없습니다.");
         }
         Set<String> clientKeys = new HashSet<String>();
-        BigDecimal contentTotal = BigDecimal.ZERO;
         for (WorkStandardRequestVO.FormulaRow row : rows) {
             if (row == null || row.getMaterialId() == null || row.getMaterialId() <= 0) {
                 throw new IllegalArgumentException("배합비 원료는 필수입니다.");
@@ -619,21 +623,20 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             if (StringUtils.hasText(row.getClientKey()) && !clientKeys.add(row.getClientKey())) {
                 throw new IllegalArgumentException(DUPLICATE_CLIENT_KEY_MESSAGE);
             }
-            if (row.getContentPercent() == null || row.getContentPercent().compareTo(BigDecimal.ZERO) < 0
-                    || row.getContentPercent().compareTo(new BigDecimal("100")) > 0) {
-                throw new IllegalArgumentException("배합비 함량은 0 이상 100 이하여야 합니다.");
-            }
             String bomType = StringUtils.hasText(row.getBomType()) ? row.getBomType().trim() : BOM_TYPE_PURCHASE;
             if (!activeCommonCode(tenantId, BOM_TYPE_GROUP, bomType)) {
                 throw new IllegalArgumentException(BOM_TYPE_MESSAGE);
             }
             row.setBomType(bomType);
-            contentTotal = contentTotal.add(row.getContentPercent());
             requireActiveMaterial(tenantId, row.getMaterialId());
         }
-        if (!"child".equals(itemKind) && contentTotal.compareTo(FORMULA_TOTAL_PERCENT) != 0) {
-            throw new IllegalArgumentException("배합비 함량 합계는 100%여야 합니다. (현재 "
-                    + contentTotal.stripTrailingZeros().toPlainString() + "%)");
+        if (!"child".equals(itemKind)) {
+            if (rows.isEmpty()) {
+                throw new IllegalArgumentException("배합비 중량 합계는 0보다 커야 합니다.");
+            }
+            DecimalPolicy policy = DecimalPolicy.forModule("COMMON",
+                    systemPolicyService.getGridDecimals(tenantId), DecimalColumnContract.forDocument("co.workStandard"));
+            FormulaWeightCalculator.calculate(rows, policy);
         }
         rejectCircularSemiReferences(tenantId, rows, rootMaterialId);
         return clientKeys;
@@ -889,6 +892,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             row.setInputOrder(source.getInputOrder().trim());
             row.setMaterialId(source.getMaterialId());
             row.setUnit(StringUtils.hasText(material.getUnit()) ? material.getUnit() : "");
+            row.setContentWeight(source.getContentWeight());
             row.setContentPercent(source.getContentPercent());
             row.setBomType(source.getBomType());
             row.setMaterialDissolving(source.getMaterialDissolving());

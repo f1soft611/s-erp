@@ -60,6 +60,7 @@
     "sortOrder": { "type": "number" }
   },
   "co.workStandard": {
+    "contentWeight": { "type": "decimal" },
     "contentPercent": { "type": "decimal" },
     "tempFrom": { "type": "decimal" },
     "tempTo": { "type": "decimal" },

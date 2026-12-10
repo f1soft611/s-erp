@@ -134,6 +134,7 @@ describe('validateWorkStandard', () => {
     materialName: '원료',
     spec: '',
     unit: 'kg',
+    contentWeight: 10,
     contentPercent: 100,
     bomType: 'PURCHASE',
     materialDissolving: false,
@@ -149,6 +150,16 @@ describe('validateWorkStandard', () => {
     managementNo: 'A-1',
     applyStartDt: '2026-12-02',
   };
+
+  it('requires a weight for existing rows and a positive total', () => {
+    const input = { header: baseHeader, kind: 'single' as const, processRows: [] };
+    expect(validateWorkStandard({
+      ...input, formulaRows: [{ ...hundredPercentRow, contentWeight: null }],
+    })).toContain('배합비 1행: 중량을 입력해 주세요.');
+    expect(validateWorkStandard({
+      ...input, formulaRows: [{ ...hundredPercentRow, contentWeight: 0 }],
+    })).toContain('배합비 중량 합계는 0보다 커야 합니다.');
+  });
 
   it('defaults a new header to 신규등록 with an empty server-issued number and 관리번호', () => {
     expect(createEmptyWorkStandardHeader()).toEqual(expect.objectContaining({
@@ -228,6 +239,7 @@ describe('validateWorkStandard', () => {
       materialName: '',
       spec: '',
       unit: '',
+      contentWeight: null,
       contentPercent: 0,
       bomType: '',
       materialDissolving: false,
@@ -237,6 +249,7 @@ describe('validateWorkStandard', () => {
     expect(validateWorkStandard({ ...input, kind: 'group' })).toEqual([
       '배합비 1행: 투입순서를 입력해 주세요.',
       '배합비 1행: 원료를 선택해 주세요.',
+      '배합비 1행: 중량을 입력해 주세요.',
       '배합비 함량 합계는 100%여야 합니다. (현재 0%)',
     ]);
   });
@@ -250,6 +263,7 @@ describe('validateWorkStandard', () => {
       materialName: '원료',
       spec: '',
       unit: 'kg',
+      contentWeight: 1,
       contentPercent,
       bomType: 'PURCHASE',
       materialDissolving: false,
@@ -276,8 +290,8 @@ describe('validateWorkStandard', () => {
     });
 
     it('rejects an empty formula for single and group items but not for a child item', () => {
-      expect(check('single', [])).toEqual(['배합비 함량 합계는 100%여야 합니다. (현재 0%)']);
-      expect(check('group', [])).toEqual(['배합비 함량 합계는 100%여야 합니다. (현재 0%)']);
+      expect(check('single', [])).toEqual(['배합비 중량 합계는 0보다 커야 합니다.', '배합비 함량 합계는 100%여야 합니다. (현재 0%)']);
+      expect(check('group', [])).toEqual(['배합비 중량 합계는 0보다 커야 합니다.', '배합비 함량 합계는 100%여야 합니다. (현재 0%)']);
       expect(check('child', [])).toEqual([]);
     });
 
@@ -303,6 +317,7 @@ describe('validateWorkStandard', () => {
       materialName,
       spec: '',
       unit: 'kg',
+      contentWeight: 50,
       contentPercent: 50,
       bomType: '',
       materialDissolving: false,

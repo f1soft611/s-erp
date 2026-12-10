@@ -71,6 +71,7 @@ export type WorkStandardFormulaRow = {
   materialName: string;
   spec: string;
   unit: string;
+  contentWeight: number | null;
   contentPercent: number;
   /** 공통코드 WORK_STANDARD_BOM_TYPE의 항목 코드(PURCHASE 구매품, SEMI 반제품). */
   bomType: string;
@@ -213,6 +214,7 @@ export type WorkStandardFormulaSaveRow = Pick<
   WorkStandardFormulaRow,
   | 'formulaDetailId'
   | 'inputOrder'
+  | 'contentWeight'
   | 'contentPercent'
   | 'bomType'
   | 'materialDissolving'
