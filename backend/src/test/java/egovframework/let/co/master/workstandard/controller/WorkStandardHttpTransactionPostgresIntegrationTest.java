@@ -46,6 +46,7 @@ import egovframework.let.co.master.workstandard.service.WorkStandardService;
 import egovframework.let.co.master.workstandard.service.impl.WorkStandardServiceImpl;
 import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.system.history.change.service.SystemChangeHistoryService;
+import egovframework.let.system.policies.service.SystemPolicyService;
 
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = WorkStandardHttpTransactionPostgresIntegrationTest.Config.class)
@@ -149,6 +150,7 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
             executeScript(source, "DATABASE/20261203/20261203_006_extend_work_standard_formula_and_number.sql", null);
             executeScript(source, "DATABASE/20261204/20261204_004_add_work_standard_revision_columns.sql", null);
             executeScript(source, "DATABASE/20261204/20261204_008_create_work_standard_process_input.sql", null);
+            jdbc.execute("ALTER TABLE tb_co_work_standard_formula_dt ADD COLUMN content_weight numeric");
             jdbc.execute("CREATE FUNCTION work_standard_test_fail_insert() RETURNS trigger AS $f$ BEGIN "
                     + "IF NEW.remark = 'FAIL_FINAL' THEN RAISE EXCEPTION 'forced final detail failure'; END IF; "
                     + "RETURN NEW; END; $f$ LANGUAGE plpgsql");
@@ -214,7 +216,8 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
         @Bean WorkStandardService workStandardService(
                 WorkStandardDAOImpl dao, MaterialInfoDAO materialDAO, IdSequenceService sequenceService) {
             return new WorkStandardServiceImpl(
-                    dao, materialDAO, mock(SystemChangeHistoryService.class), sequenceService);
+                    dao, materialDAO, mock(SystemChangeHistoryService.class), sequenceService,
+                    mock(SystemPolicyService.class));
         }
     }
 
@@ -715,6 +718,7 @@ class WorkStandardHttpTransactionPostgresIntegrationTest {
             formula[i] = new WorkStandardRequestVO.FormulaRow();
             formula[i].setMaterialId(11L);
             formula[i].setInputOrder("가" + (i + 1));
+            formula[i].setContentWeight(BigDecimal.ONE);
             formula[i].setContentPercent(new BigDecimal("100").divide(new BigDecimal(rows)));
             sub[i] = new WorkStandardRequestVO.SubMaterialRow();
             sub[i].setMaterialId(11L);

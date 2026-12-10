@@ -71,7 +71,7 @@ describe('work standard formula picker targets', () => {
     });
 
     expect(columns.map((column) => column.field)).toEqual([
-      'inputOrder', 'materialCode', 'materialName', 'spec', 'unit', 'contentPercent',
+      'inputOrder', 'materialCode', 'materialName', 'spec', 'unit', 'contentWeight', 'contentPercent',
       'bomType', 'materialDissolving',
     ]);
     expect(columns.find((column) => column.field === 'bomType')).toMatchObject({

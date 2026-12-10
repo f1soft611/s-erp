@@ -218,6 +218,7 @@ function mockWorkStandardApis(remapMaterialIds = false) {
       formulaDetailId: index + 1,
       materialId: index + 101,
       materialSpec: row.spec,
+      contentWeight: index + 1,
     })),
     subMaterialRows: item.subMaterialRows.map((row, index) => ({
       ...row,
@@ -590,9 +591,11 @@ describe('work standard create page', () => {
   it('loads an already registered item for editing and saves it without a new revision', async () => {
     mockWorkStandardApis();
     const onDirtyChange = vi.fn();
-    const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard').mockResolvedValue(
-      SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!,
-    );
+    const saved = SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!;
+    const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard').mockResolvedValue({
+      ...saved,
+      formulaRows: saved.formulaRows.map((row, index) => ({ ...row, contentWeight: index + 1 })),
+    });
     renderCreate(onDirtyChange);
     await screen.findByRole('region', { name: '작업표준서 기본정보' });
     await chooseMaterial('카카올라 밀크 생초콜릿');
@@ -691,6 +694,7 @@ describe('work standard create page', () => {
     const base = SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!;
     const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard').mockResolvedValue({
       ...base,
+      formulaRows: base.formulaRows.map((row, index) => ({ ...row, contentWeight: index + 1 })),
       subMaterialRows: [],
       setProductRows: [],
       updatedAt: '2026-12-07T10:00:00',

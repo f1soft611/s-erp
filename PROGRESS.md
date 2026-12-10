@@ -1,5 +1,7 @@
 # PROGRESS — 재고·LOT·Location (stock_process_build2)
 
+- 2026-12-10 작업표준서 배합 중량: 중량 필수 입력, 정책 기반 함량 자동계산 및 dirty 유지 구현. PR #161의 백엔드·프론트 소수점 계약 가드 실패를 수정하고 재검증 중. 읽기 전용 MCP에서 컬럼 확인, DB 제약과 실제 저장·재조회는 미확인. [결과](docs/result/20261210/work-standard-formula-weight/20261210_012_작업표준서배합중량_결과서.md).
+
 - 2026-12-10 상세 패널 후속: 로딩 전후 자식 상태 유지와 합성 화면 3개 폭을 확인했다. 별도 PR [#159](https://github.com/f1soft611/s-erp/pull/159), main 병합 대기.
 
 - 2026-12-10 작업트리 동기화: `feature/20261209-stock-management-ui-refresh`를 `origin/main`의 `7c1052f2`까지 fast-forward했다. 기존 미커밋 변경은 stash에 보관하고 중복과 충돌을 비교해 고유 변경을 복원했다. main에 푸시하지 않았다.

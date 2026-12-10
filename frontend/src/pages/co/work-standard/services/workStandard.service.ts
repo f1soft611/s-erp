@@ -170,6 +170,7 @@ function mapFormulaRow(row: WorkStandardFormulaRecord): WorkStandardItem['formul
     materialName: row.materialName,
     spec: row.materialSpec ?? '',
     unit: row.unit ?? '',
+    contentWeight: row.contentWeight ?? null,
     contentPercent: row.contentPercent,
     // 예전에 저장된 빈 값은 기본값(구매품)으로 보여 준다. 저장하면 PURCHASE가 저장된다.
     bomType: row.bomType?.trim() ? row.bomType : BOM_TYPE_PURCHASE,
@@ -457,6 +458,10 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
         ? optionalId(row.formulaDetailId, '배합비 상세')
         : null;
       const contentPercent = Number(row.contentPercent);
+      if (row.contentWeight === null || row.contentWeight === undefined
+          || !Number.isFinite(row.contentWeight) || row.contentWeight < 0) {
+        throw new Error(`배합비 ${index + 1}행의 중량을 입력해 주세요.`);
+      }
       if (!Number.isFinite(contentPercent) || contentPercent < 0 || contentPercent > 100) {
         throw new Error(`배합비 ${index + 1}행의 함량은 0 이상 100 이하여야 합니다.`);
       }
@@ -465,6 +470,7 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
         clientKey: row.rowId,
         inputOrder,
         materialId: row.materialId,
+        contentWeight: row.contentWeight,
         contentPercent,
         bomType: row.bomType.trim() || BOM_TYPE_PURCHASE,
         materialDissolving: row.materialDissolving,

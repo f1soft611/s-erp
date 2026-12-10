@@ -329,6 +329,8 @@ export function validateWorkStandard({
   if (kind !== 'child') {
     // 반제품 하위(읽기 전용) 행은 합계와 검증에서 제외한다. 소수 오차를 피하려고 정수로 환산해 합산한다.
     let scaledTotal = 0;
+    let weightTotal = 0;
+    let missingWeight = false;
     formulaRows.filter((row) => !row.readOnly).forEach((row, index) => {
       const label = `배합비 ${index + 1}행`;
       const inputOrder = row.inputOrder.trim();
@@ -336,12 +338,20 @@ export function validateWorkStandard({
       const inputOrderMessage = validateInputOrder(row.inputOrder);
       if (inputOrderMessage) messages.push(`${label}: ${inputOrderMessage}`);
       if (!row.materialCode.trim()) messages.push(`${label}: 원료를 선택해 주세요.`);
+      if (row.contentWeight === null || row.contentWeight === undefined
+          || !Number.isFinite(row.contentWeight) || row.contentWeight < 0) {
+        messages.push(`${label}: 중량을 입력해 주세요.`);
+        missingWeight = true;
+      } else {
+        weightTotal += row.contentWeight;
+      }
       const contentPercent = Number(row.contentPercent);
       if (!Number.isFinite(contentPercent) || contentPercent < 0 || contentPercent > 100) {
         messages.push(`${label}: 함량은 0 이상 100 이하여야 합니다.`);
       }
       scaledTotal += Number.isFinite(contentPercent) ? Math.round(contentPercent * CONTENT_SCALE) : 0;
     });
+    if (!missingWeight && weightTotal <= 0) messages.push('배합비 중량 합계는 0보다 커야 합니다.');
     if (scaledTotal !== FORMULA_TOTAL_PERCENT * CONTENT_SCALE) {
       const total = Number((scaledTotal / CONTENT_SCALE).toFixed(6));
       messages.push(`배합비 함량 합계는 100%여야 합니다. (현재 ${total}%)`);

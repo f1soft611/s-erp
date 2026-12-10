@@ -131,6 +131,7 @@ function toFormulaRows(workStandardId: number, seeds: FormulaSeed[]): WorkStanda
       materialName,
       spec,
       unit: 'kg',
+      contentWeight: null,
       contentPercent,
       bomType,
       materialDissolving,
