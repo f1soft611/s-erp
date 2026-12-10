@@ -79,8 +79,8 @@ function mount(node: React.ReactNode) {
 }
 
 const deliveryRow = (name: RegExp = /delivery-.*행 선택/) => screen.getByRole('row', { name });
-function editQuantity(value: string, name?: RegExp) {
-  fireEvent.doubleClick(within(deliveryRow(name)).getAllByRole('gridcell')[4]);
+function editQuantity(value: string, name?: RegExp, cell = 4) {
+  fireEvent.doubleClick(within(deliveryRow(name)).getAllByRole('gridcell')[cell]);
   const input = screen.getByRole('spinbutton');
   fireEvent.change(input, { target: { value } });
   fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
@@ -98,6 +98,8 @@ async function addDirectRow(qty: string) {
   fireEvent.click(await screen.findByRole('button', { name: 'M20 품목 선택' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   editQuantity(qty);
+  // 신규 행의 단가는 빈칸으로 시작하므로 저장하려면 직접 입력해야 한다.
+  editQuantity('100', undefined, 5);
 }
 
 beforeEach(() => {
@@ -235,6 +237,8 @@ it('allows only stock processing on a statement-locked delivery and posts it thr
   expect(screen.getByRole('button', { name: '저장', exact: true })).toBeDisabled();
   expect(screen.getByText(/재고 미처리 품목 1건/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'LOT 2개 내역 보기' })).toBeInTheDocument();
+  // 재고 처리가 실제로 가능할 때만 안내한다.
+  expect(screen.getByText(/재고 미처리 품목의 재고 처리는 할 수 있습니다/)).toBeInTheDocument();
   // 재고 처리 API는 제외 원천 없이 판단하므로 미처리 행의 제안은 이 납품의 출고분을 되돌리지 않는다.
   await waitFor(() => expect(fetchStockSuggestion).toHaveBeenCalledWith(expect.objectContaining({
     materialId: 21, warehouseId: 1, qty: '30', excludeSource: undefined,
@@ -350,6 +354,18 @@ it('shows other warehouses for a shortage row and switches the row warehouse whe
   })));
 }, 15000);
 
+it('lists only other warehouses with available stock and says so when none have any', async () => {
+  vi.mocked(fetchStockLots).mockImplementation(async ({ warehouseId }) => (warehouseId === 2
+    ? [{ ...LOTS[1], availableQty: '0.000000' }] : [{ ...LOTS[0], availableQty: '60' }]));
+  vi.mocked(fetchStockSuggestion).mockResolvedValue({ allocations: [{ locationCode: 'A-01-02', lotId: 11, qty: '60' }], shortageQty: '20' });
+  await addDirectRow('80');
+  fireEvent.click(await screen.findByRole('button', { name: '재고 부족 20. LOT 배정 열기' }));
+  const lotDialog = await screen.findByRole('dialog', { name: /LOT 배정 — M20 품목/ });
+  const others = await within(lotDialog).findByRole('group', { name: '다른 창고 재고' });
+  expect(await within(others).findByText('다른 창고에도 가용 재고가 없습니다.')).toBeInTheDocument();
+  expect(within(others).queryByText(/제2창고/)).not.toBeInTheDocument();
+}, 15000);
+
 it('only shows other warehouse stock without a switch when the row is read-only', async () => {
   vi.mocked(getDelivery).mockResolvedValue({ ...item, details: [pendingDetail] });
   vi.mocked(fetchStockLots).mockImplementation(async ({ warehouseId }) => (warehouseId === 2
@@ -384,6 +400,15 @@ it('sends no excludeSource for a PENDING row while APPLIED rows in edit mode sti
   expect(lotCalls).toContainEqual(excluded);
   expect(lotCalls).toContainEqual(undefined);
   expect(lotCalls).toHaveLength(2);
+}, 15000);
+
+it('does not promise stock processing in the lock notice of the read-only view mode', async () => {
+  const locked = { ...item, details: [{ ...detail, detailStatus: '명세서발행' }, { ...pendingDetail, detailStatus: '명세서발행' }] };
+  vi.mocked(getDelivery).mockResolvedValue(locked);
+  mount(<SalesDeliveryCreatePage {...props} salesDeliveryId={1} mode="view" />);
+  await screen.findByDisplayValue('SD-1');
+  expect(screen.getByText(/수정\/삭제할 수 없습니다/)).toBeInTheDocument();
+  expect(screen.queryByText(/재고 처리는 할 수 있습니다/)).not.toBeInTheDocument();
 }, 15000);
 
 it('shows read-only LOT chips and dialog in view mode', async () => {

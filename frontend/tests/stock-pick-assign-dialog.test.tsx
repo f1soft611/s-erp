@@ -197,6 +197,13 @@ describe('StockLotAssignDialog decimal display and actions', () => {
     const footer = screen.getByTestId('common-dialog-actions');
     expect(within(footer).getAllByRole('button').map((button) => button.textContent)).toEqual(['적용', '닫기']);
   });
+  it('hidesReceiptDateColumnOnlyInReadOnlyBecauseSavedLotsHaveNone', () => {
+    const { unmount } = render(<StockLotAssignDialog open onClose={() => undefined} materialLabel="A" warehouseName="W" requiredQty="120" lots={LOTS} value={VALUE} onApply={() => undefined} />);
+    expect(screen.getByRole('columnheader', { name: '입고일' })).toBeInTheDocument();
+    unmount();
+    renderDialog({ readOnly: true });
+    expect(screen.queryByRole('columnheader', { name: '입고일' })).not.toBeInTheDocument();
+  });
   it('showsOnlyCloseInReadOnlyFooter', () => {
     renderDialog({ readOnly: true });
     const footer = screen.getByTestId('common-dialog-actions');

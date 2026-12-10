@@ -78,7 +78,9 @@ export function DeliveryDetailGrid({ rows, gridRef, disabled, source, onChanges,
       } },
     { field: 'unitPrice', headerName: '단가', ...columnOptions('unitPrice'), exactDecimal: Boolean(rule), width: 120, align: 'right', min: 0,
       editable: !disabled, required: true, onValueChange: (row, value) => {
-        const price = rule && (typeof value === 'string' || value == null) ? String(value ?? '') : Number(value);
+        // 비운 셀은 0으로 바꾸지 않고 빈 값으로 둔다(금액만 0으로 계산, 저장 시 입력 요구).
+        const price = value == null || value === '' ? ''
+          : rule && typeof value === 'string' ? value : Number(value);
         const amounts = calculate(row, { unitPrice: price });
         return amounts ? amounts : typeof price === 'string' ? { unitPrice: price } : {};
       } },

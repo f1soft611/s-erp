@@ -31,8 +31,8 @@ const KIND_COLORS: Record<Exclude<DiffKind, 'same'>, 'success' | 'error' | 'warn
   changed: 'warning',
 };
 
-function DiffValue({ value, label }: { value: unknown; label: string }) {
-  const text = formatDiffValue(value);
+function DiffValue({ value, label, valueLabels }: { value: unknown; label: string; valueLabels?: Record<string, string> }) {
+  const text = formatDiffValue(value, valueLabels);
 
   if (typeof value === 'string' && /^data:image\/[^;,]+;base64,/i.test(value)) {
     return (
@@ -111,8 +111,8 @@ export function ChangeDiffView({ before, after, docType }: Props) {
                   )}
                 </TableCell>
                 <TableCell title={row.path} sx={{ overflowWrap: 'anywhere', fontWeight: 600 }}>{row.label}</TableCell>
-                <TableCell sx={{ overflowWrap: 'anywhere' }}><DiffValue value={row.before} label="변경 전 이미지 미리보기" /></TableCell>
-                <TableCell sx={{ overflowWrap: 'anywhere' }}><DiffValue value={row.after} label="변경 후 이미지 미리보기" /></TableCell>
+                <TableCell sx={{ overflowWrap: 'anywhere' }}><DiffValue value={row.before} label="변경 전 이미지 미리보기" valueLabels={row.valueLabels} /></TableCell>
+                <TableCell sx={{ overflowWrap: 'anywhere' }}><DiffValue value={row.after} label="변경 후 이미지 미리보기" valueLabels={row.valueLabels} /></TableCell>
               </TableRow>
             )) : (
               <TableRow>

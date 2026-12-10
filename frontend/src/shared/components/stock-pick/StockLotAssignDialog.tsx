@@ -83,7 +83,7 @@ function percent(sum: string, required: string): number {
 
 /**
  * LOT 배정 패널. LOT별 수량을 직접 고치고, 합계가 필요 수량과 같을 때만 [적용]할 수 있다.
- * 가용을 넘는 입력은 가용으로 제한한다. `readOnly`이면 배정된 LOT 내역만 보여 준다.
+ * 가용을 넘는 입력은 가용으로 제한한다. `readOnly`이면 배정된 LOT 내역만 보여 준다(저장된 배정에는 입고일이 없어 입고일 열은 숨긴다).
  */
 export function StockLotAssignDialog({
   open,
@@ -211,7 +211,7 @@ export function StockLotAssignDialog({
                 <TableCell>LOT번호</TableCell>
                 <TableCell align="center">Location</TableCell>
                 <TableCell align="center">소비기한</TableCell>
-                <TableCell align="center">입고일</TableCell>
+                {readOnly ? null : <TableCell align="center">입고일</TableCell>}
                 <TableCell align="right">{readOnly ? '출고수량' : '가용'}</TableCell>
                 {readOnly ? null : <TableCell align="right">배정수량</TableCell>}
               </TableRow>
@@ -225,7 +225,7 @@ export function StockLotAssignDialog({
                     <TableCell>{lot.lotNo}</TableCell>
                     <TableCell align="center">{lot.locationCode || '-'}</TableCell>
                     <TableCell align="center">{date(lot.expireDt)}</TableCell>
-                    <TableCell align="center">{date(lot.receiptDt)}</TableCell>
+                    {readOnly ? null : <TableCell align="center">{date(lot.receiptDt)}</TableCell>}
                     <TableCell align="right">{display(readOnly ? qty : availableOf(lot))}</TableCell>
                     {readOnly ? null : (
                       <TableCell align="right" sx={{ width: 130 }}>
@@ -251,7 +251,7 @@ export function StockLotAssignDialog({
               })}
               {rows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={readOnly ? 5 : 6} align="center">
+                  <TableCell colSpan={readOnly ? 4 : 6} align="center">
                     {loading ? 'LOT 목록을 불러오는 중입니다.' : '배정할 수 있는 재고 LOT가 없습니다.'}
                   </TableCell>
                 </TableRow>

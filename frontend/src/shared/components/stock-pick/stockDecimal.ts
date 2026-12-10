@@ -81,7 +81,7 @@ function significantScale(value: StockDecimal): number {
 /**
  * 화면 표시용 재고 수량. 재고관리 소수점 정책(places·rounding·trailingZeros)으로 포맷한다.
  * AUTO면 소수가 있을 때만("70.000000" → "70", "1.500000" → "1.5"), FIXED면 places 자리까지 0을 채운다.
- * `exact`이면 반올림하지 않는다(입력칸 값처럼 정확한 값을 그대로 보여 줘야 할 때).
+ * 정수부에는 천 단위 구분 기호(,)를 넣는다. `exact`이면 반올림과 구분 기호 없이 정확한 값을 그대로 둔다(입력칸 값처럼).
  * 비교·합산과 서버로 보내는 수량에는 쓰지 않는다(표시 전용). 해석할 수 없는 값은 비었으면 '-', 아니면 그대로 둔다.
  */
 export function formatStockQty(
@@ -100,6 +100,11 @@ export function formatStockQty(
   if (rule.trailingZeros === 'FIXED' && places > 0) {
     const [whole, fraction = ''] = result.split('.');
     result = `${whole}.${fraction.padEnd(places, '0')}`;
+  }
+  if (!options.exact) {
+    // 표시용은 정수부에 천 단위 구분 기호를 넣는다(문자열 처리라 Number 변환 없음).
+    const [whole, fraction] = result.split('.');
+    result = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (fraction === undefined ? '' : `.${fraction}`);
   }
   return negative && units !== 0n ? `-${result}` : result;
 }

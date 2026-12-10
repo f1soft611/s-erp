@@ -524,6 +524,34 @@ it('creates direct delivery from shared customer/material pickers with edited qu
       deliveryQty: 2, unitPrice: 100, warehouseId: 1, lots: [{ locationCode: 'A-01', lotId: 11, qty: '2' }] }],
   })));
 }, 15000);
+it('blocks saving a new row with an empty unit price and saves a typed 0', async () => {
+  vi.mocked(createDelivery).mockResolvedValue(item as Awaited<ReturnType<typeof createDelivery>>);
+  mount(<SalesDeliveryCreatePage {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: '거래처 선택' }));
+  fireEvent.click(screen.getByRole('button', { name: '검색', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'C10 거래처 선택' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: '상세 행 추가' }));
+  fireEvent.click(screen.getByRole('button', { name: '품목 선택', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: '검색', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'M20 품목 선택' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const row = screen.getByRole('row', { name: /delivery-.*행 선택/ });
+  const edit = (index: number, value: string) => {
+    fireEvent.doubleClick(within(row).getAllByRole('gridcell')[index]);
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value } });
+    fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter', code: 'Enter' });
+  };
+  edit(4, '2');
+  fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
+  expect(await screen.findByText('단가를 입력해 주세요.')).toBeInTheDocument();
+  expect(createDelivery).not.toHaveBeenCalled();
+  edit(5, '0');
+  fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
+  await waitFor(() => expect(createDelivery).toHaveBeenCalledWith(expect.objectContaining({
+    details: [expect.objectContaining({ deliveryQty: 2, unitPrice: 0 })],
+  })));
+}, 15000);
 it('shows the automatic statement limit error when delivery creation fails', async () => {
   const message = '거래명세서는 출하 상세를 최대 100건까지 발행할 수 있습니다. 자동 발행 시 출하도 저장되지 않습니다.';
   vi.mocked(createDelivery).mockRejectedValueOnce(new Error(message));
@@ -540,6 +568,9 @@ it('shows the automatic statement limit error when delivery creation fails', asy
   const row = screen.getByRole('row', { name: /delivery-.*행 선택/ });
   fireEvent.doubleClick(within(row).getAllByRole('gridcell')[4]);
   fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '2' } });
+  fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter', code: 'Enter' });
+  fireEvent.doubleClick(within(row).getAllByRole('gridcell')[5]);
+  fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '100' } });
   fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter', code: 'Enter' });
   fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
   expect(await screen.findByText(message)).toBeInTheDocument();

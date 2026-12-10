@@ -449,7 +449,7 @@ export function SalesDeliveryCreatePage({
         {error ? <Alert severity="error" onClose={() => setError('')}>{error}</Alert> : null}
       </PageMessageSlot>
       {downstreamLocked ? <Alert severity="info">거래명세서가 발행되었거나 매출마감된 출하는 수정/삭제할 수 없습니다. 명세서(또는 마감)를 먼저 취소해 주세요.
-        {pendingRows.length > 0 ? ' 재고 미처리 품목의 재고 처리는 할 수 있습니다.' : ''}</Alert> : null}
+        {pendingRows.length > 0 && stockProcessAllowed ? ' 재고 미처리 품목의 재고 처리는 할 수 있습니다.' : ''}</Alert> : null}
       {pendingRows.length > 0 ? <StockPendingBanner count={pendingRows.length}
         onProcess={stockProcessAllowed ? () => {
           const target = (grid.current?.getActiveRows() ?? form.details).find((row) => row.stockStatus === 'PENDING');

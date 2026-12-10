@@ -1,4 +1,4 @@
-import { HIDDEN, type FieldEntry } from './fieldEntry';
+import { HIDDEN, WITH_VALUES, type FieldEntry } from './fieldEntry';
 
 export const SALES_DELIVERY_LABELS: Record<string, FieldEntry> = {
   salesDeliveryId: HIDDEN('출하 ID'),
@@ -48,7 +48,7 @@ export const SALES_DELIVERY_LABELS: Record<string, FieldEntry> = {
   'details[].revenueClosedBy': HIDDEN('매출마감 사용자'),
   'details[].warehouseId': HIDDEN('출고창고 ID'),
   'details[].warehouseName': '출고창고',
-  'details[].stockStatus': '재고 처리 상태',
+  'details[].stockStatus': WITH_VALUES('재고 처리 상태', { NA: '해당 없음', APPLIED: '반영 완료', PENDING: '재고 미처리' }),
   'details[].stockProcessedAt': '재고 처리일시',
   'details[].stockProcessedBy': '재고 처리자',
   'details[].lots': 'LOT 배정',

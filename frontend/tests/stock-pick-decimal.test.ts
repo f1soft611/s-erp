@@ -27,6 +27,16 @@ describe('formatStockQty', () => {
   ])('shows %s as %s under the default stock rule (AUTO, 6 places)', (value, expected) => {
     expect(formatStockQty(value)).toBe(expected);
   });
+  it('groups the integer part with thousands separators for display only (exact decimal strings)', () => {
+    expect(formatStockQty('2900')).toBe('2,900');
+    expect(formatStockQty('1234567.500000')).toBe('1,234,567.5');
+    expect(formatStockQty('-12345.25')).toBe('-12,345.25');
+    expect(formatStockQty('999')).toBe('999');
+    expect(formatStockQty('12345678901234567.123456')).toBe('12,345,678,901,234,567.123456');
+    expect(formatStockQty('12345.5', { places: 3, trailingZeros: 'FIXED', rounding: 'HALF_UP' })).toBe('12,345.500');
+    // 입력칸 값(exact)은 구분 기호 없이 그대로
+    expect(formatStockQty('12345.5', DEFAULT_STOCK_DECIMAL_RULE, { exact: true })).toBe('12345.5');
+  });
   it('uses the policy places, rounding and trailing zeros', () => {
     expect(formatStockQty('1.5', { places: 3, trailingZeros: 'FIXED', rounding: 'HALF_UP' })).toBe('1.500');
     expect(formatStockQty('1.2345', { places: 3, trailingZeros: 'AUTO', rounding: 'HALF_UP' })).toBe('1.235');

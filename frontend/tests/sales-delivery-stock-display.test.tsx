@@ -127,10 +127,13 @@ it('adds a row-level stock column to the status grid and searches by stock statu
   expect(cell({}).textContent).toBe('');
   expect(column?.getCellStyle?.({ row: { stockStatus: 'PENDING' } } as never)).toMatchObject({ backgroundColor: expect.any(String) });
   expect(column?.getCellStyle?.({ row: { stockStatus: 'APPLIED' } } as never)).toBeUndefined();
-  // 병합 칸은 첫 행 값을 따라가므로 PENDING 배경을 칠하지 않고, 병합이 아닌 칸만 칠한다.
+  // 병합 열을 포함해 모든 열이 현재 행이 PENDING일 때만 배경을 칠한다(병합 열 배경 회귀 방지).
   const merged = captured.columns?.filter((item) => item.mergeRows) ?? [];
   expect(merged.length).toBeGreaterThan(0);
-  merged.forEach((item) => expect(item.getCellStyle?.({ row: { stockStatus: 'PENDING' } } as never), item.field).toBeUndefined());
+  (captured.columns ?? []).forEach((item) => {
+    expect(item.getCellStyle?.({ row: { stockStatus: 'PENDING' } } as never), item.field).toMatchObject({ backgroundColor: expect.any(String) });
+    expect(item.getCellStyle?.({ row: { stockStatus: 'APPLIED' } } as never), item.field).toBeUndefined();
+  });
   const plain = captured.columns?.find((item) => item.field === 'materialCode');
   expect(plain?.mergeRows).toBeFalsy();
   expect(plain?.getCellStyle?.({ row: { stockStatus: 'PENDING' } } as never)).toMatchObject({ backgroundColor: expect.any(String) });
@@ -138,6 +141,8 @@ it('adds a row-level stock column to the status grid and searches by stock statu
   fireEvent.click(await screen.findByRole('button', { name: '상세 검색 열기' }));
   const detailSearch = await screen.findByRole('dialog', { name: '상세 검색' });
   fireEvent.mouseDown(within(detailSearch).getByRole('combobox', { name: /재고상태/ }));
+  // 빈 값 '전체'는 검색 영역이 자동으로 한 번만 넣는다(옵션에 따로 두면 두 번 나온다).
+  expect(screen.getAllByRole('option', { name: '전체' })).toHaveLength(1);
   fireEvent.click(await screen.findByRole('option', { name: '재고 미처리' }));
   await waitFor(() => expect(screen.queryByRole('option', { name: '재고 미처리' })).not.toBeInTheDocument());
   fireEvent.click(await within(detailSearch).findByRole('button', { name: '조회', exact: true }));

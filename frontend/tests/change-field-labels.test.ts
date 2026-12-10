@@ -66,6 +66,22 @@ describe('describeChangePath', () => {
     expect(unresolved).toEqual([]);
   });
 
+  it('출하 재고 처리 상태 값(NA/APPLIED/PENDING)은 항목별 값 문구로 한글화한다', () => {
+    const desc = describeChangePath('SALES_DELIVERY', 'details[1].stockStatus');
+    expect(desc.label).toBe('출하 품목 1행 · 재고 처리 상태');
+    expect(formatDiffValue('NA', desc.valueLabels)).toBe('해당 없음');
+    expect(formatDiffValue('APPLIED', desc.valueLabels)).toBe('반영 완료');
+    expect(formatDiffValue('PENDING', desc.valueLabels)).toBe('재고 미처리');
+    expect(formatDiffValue('OTHER', desc.valueLabels)).toBe('OTHER');
+    expect(describeChangePath('SALES_DELIVERY', 'details[1].warehouseName').valueLabels).toBeUndefined();
+  });
+
+  it('빈 배열·빈 객체는 (없음)으로 표시한다', () => {
+    expect(formatDiffValue([])).toBe('(없음)');
+    expect(formatDiffValue({})).toBe('(없음)');
+    expect(formatDiffValue([1])).toBe('[1]');
+  });
+
   it('이력 비교의 ISO 날짜시간은 초 단위 한국식 표시로 정규화한다', () => {
     expect(formatDiffValue('2026-12-03T16:52:24.353107')).toBe('2026-12-03 16:52:24');
     expect(formatDiffValue('2026-12-03')).toBe('2026-12-03');

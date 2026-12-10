@@ -75,7 +75,7 @@ describe('formatDiffValue', () => {
     expect(formatDiffValue(0)).toBe('0');
     expect(formatDiffValue(999)).toBe('999');
     expect(formatDiffValue(true)).toBe('true');
-    expect(formatDiffValue([])).toBe('[]');
-    expect(formatDiffValue({})).toBe('{}');
+    expect(formatDiffValue([])).toBe('(없음)');
+    expect(formatDiffValue({})).toBe('(없음)');
   });
 });

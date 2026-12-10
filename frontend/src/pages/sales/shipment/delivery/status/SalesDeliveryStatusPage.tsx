@@ -30,12 +30,12 @@ const SESSION_KEY = 's-erp:page:sales-delivery-status';
 const fields: PageSearchField[] = [
   { field: 'deliveryDt', label: '출하일', type: 'date', required: true, searchSpan: 2 },
   { field: 'deliveryType', label: '출하구분', type: 'select', searchSpan: 1,
-    options: [{ value: '', label: '전체' }, { value: 'DIRECT', label: '직출하' }, { value: 'ORDER', label: '수주출하' }] },
+    options: [{ value: 'DIRECT', label: '직출하' }, { value: 'ORDER', label: '수주출하' }] },
   { field: 'customerKeyword', label: '거래처', type: 'text', searchSpan: 1 },
   { field: 'materialKeyword', label: '품목', type: 'text', searchSpan: 1 },
   { field: 'deliveryNo', label: '출하번호', type: 'text', searchSpan: 1 },
   { field: 'stockStatus', label: '재고상태', type: 'select', searchSpan: 1,
-    options: [{ value: '', label: '전체' }, { value: 'PENDING', label: '재고 미처리' }, { value: 'APPLIED', label: '반영 완료' }] },
+    options: [{ value: 'PENDING', label: '재고 미처리' }, { value: 'APPLIED', label: '반영 완료' }] },
 ];
 type SearchValues = Record<string, PageSearchFieldValue>;
 function valuesOf(filters: DeliveryFilters): SearchValues {
@@ -172,8 +172,8 @@ export function SalesDeliveryStatusPage(props: DeliveryPageProps) {
     }),
     { field: 'remark', headerName: '비고', width: 200, align: 'left', mergeRows: true },
   ];
-    // 재고 미처리 품목 행은 칸을 옅은 붉은 배경으로 강조한다. 병합 칸은 첫 행 값을 따라가므로 칠하지 않고, 컬럼 자체 스타일은 유지한다.
-    return base.map((column) => (column.mergeRows ? column : {
+    // 재고 미처리 품목 행은 칸을 옅은 붉은 배경으로 강조한다. 병합 열을 포함한 모든 칸을 현재 행 기준으로 칠하고, 컬럼 자체 스타일은 유지한다.
+    return base.map((column) => ({
       ...column,
       getCellStyle: (context) => {
         const own = column.getCellStyle?.(context);

@@ -29,8 +29,14 @@ export function deliveryTaxLabel(taxType?: string | null, vatIncludedAt?: string
   if (tax.taxType === 'EXEMPT') return '면세';
   return tax.vatIncluded ? '과세 포함' : '과세 미포함';
 }
-export function deliveryAmounts(qty: number | string, price: number | string, vat?: number | string, rule?: SalesAmountRule, policy?: GridDecimalModuleRule,
+/** 단가가 비어 있는지(null/undefined/빈 문자열). 직접 입력한 0은 빈 값이 아니다. */
+export function isBlankUnitPrice(value: unknown): boolean {
+  return value == null || (typeof value === 'string' && value.trim() === '');
+}
+export function deliveryAmounts(qty: number | string, rawPrice: number | string, vat?: number | string, rule?: SalesAmountRule, policy?: GridDecimalModuleRule,
   tax: DeliveryTaxSetting = DEFAULT_TAX) {
+  // 금액 계산에서만 빈 단가를 0으로 본다(셀 값에는 0을 쓰지 않는다).
+  const price = isBlankUnitPrice(rawPrice) ? (typeof rawPrice === 'string' ? '0' : 0) : rawPrice;
   const contract = getDecimalColumnContract('sales.delivery');
   const source = policy ?? (rule && { ...rule, trailingZeros: rule.trailingZeros ?? 'FIXED' as const });
   const columns = source && {
@@ -73,7 +79,7 @@ export function deliveryAmounts(qty: number | string, price: number | string, va
 export function newDeliveryRow(): DeliveryRow {
   return { rowId: `delivery-${crypto.randomUUID()}`, materialId: null, materialCode: '', materialName: '', unit: '',
     salesOrderId: null, orderNo: '', salesOrderDetailId: null, salesDeliveryPlanDetailId: null,
-    deliveryQty: 0, unitPrice: 0, ...deliveryAmounts(0, 0),
+    deliveryQty: 0, unitPrice: '', ...deliveryAmounts(0, 0),
     warehouseId: '', allocations: [], shortageQty: '0', manualLot: false };
 }
 export function sourceOrderForm(rows: SourceOrderRow[], deliveryDt: string, rule?: SalesAmountRule, policy?: GridDecimalModuleRule): DeliveryForm {
@@ -155,6 +161,7 @@ export function validateDelivery(form: DeliveryForm, policy?: GridDecimalModuleR
   for (const row of form.details) {
     if (!row.materialId || !Number.isSafeInteger(row.materialId)) return '모든 상세 행의 품목을 선택해 주세요.';
     if (!quantityNumeric(row.deliveryQty) || Number(row.deliveryQty) <= 0) return '출하수량의 자릿수와 범위를 확인해 주세요.';
+    if (isBlankUnitPrice(row.unitPrice)) return '단가를 입력해 주세요.';
     if (!priceNumeric(row.unitPrice)) return '단가의 자릿수와 범위를 확인해 주세요.';
     if (!amountNumeric(row.vatAmt, vatRule?.places)) return 'VAT의 자릿수와 범위를 확인해 주세요.';
     if (!amountNumeric(row.supplyAmt, supplyRule?.places) || !amountNumeric(row.totalAmt, totalRule?.places)) return '계산된 금액이 허용 범위를 초과했습니다.';
@@ -191,14 +198,17 @@ export function buildDeliveryPayload(form: DeliveryForm, decimalPolicy?: GridDec
     salesOrderId: form.deliveryType === 'ORDER' ? form.salesOrderId : null,
     deliveryPlace: form.deliveryPlace.trim(), deliveryMethod: form.deliveryMethod.trim(), remark: form.remark.trim(),
     ...(stock.linked ? { allowStockPending: Boolean(stock.allowPending) || keepsPending } : {}),
-    details: form.details.map((row) => ({ materialId: Number(row.materialId),
+    details: form.details.map((row) => {
+      // 빈 단가가 조용히 0으로 저장되지 않도록 방어한다(저장 전 validateDelivery가 먼저 막는다).
+      if (isBlankUnitPrice(row.unitPrice)) throw new Error('단가를 입력해 주세요.');
+      return { materialId: Number(row.materialId),
     salesOrderId: form.deliveryType === 'ORDER' ? row.salesOrderId ?? form.salesOrderId : null,
       salesOrderDetailId: form.deliveryType === 'ORDER' ? row.salesOrderDetailId : null,
       salesDeliveryPlanDetailId: form.deliveryType === 'ORDER' ? row.salesDeliveryPlanDetailId : null,
       deliveryQty: row.deliveryQty, unitPrice: row.unitPrice,
       // 세액은 서버가 원천 수주 설정으로 계산한다. 사용자가 직접 수정한 행만 보낸다(서버는 이를 직접 입력으로 본다).
       ...(row.vatManual ? { vatAmt: row.vatAmt } : {}),
-      ...(stock.linked ? deliveryStockPayload(row) : {}) })) };
+      ...(stock.linked ? deliveryStockPayload(row) : {}) }; }) };
 }
 /** 행의 창고·LOT. 미처리 행과 배정이 출하수량에 못 미치는 행은 LOT 없이(재고 미처리) 보낸다. */
 function deliveryStockPayload(row: DeliveryRow) {

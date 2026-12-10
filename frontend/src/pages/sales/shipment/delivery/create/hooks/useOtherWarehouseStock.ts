@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchStockLots, type StockExcludeSource } from '../../../../../../shared/components/stock-pick';
 import type { SelectOption } from '../../../../../../shared/types/selectOption';
+import { isPositiveStockQty } from '../../../../../../shared/components/stock-pick/stockDecimal';
 import { availableTotal } from '../data/deliveryStock';
 
-/** 다른 출고창고 하나의 가용 합계(정확 소수 문자열). */
+/** 다른 출고창고 하나의 가용 합계(정확 소수 문자열). 가용이 0인 창고는 목록에서 뺀다. */
 export type OtherWarehouseStock = { warehouseId: string; label: string; availableQty: string };
 
 type Options = {
@@ -42,13 +43,13 @@ export function useOtherWarehouseStock({ enabled, materialId, warehouseId, wareh
       const lots = await fetchStockLots({ materialId, warehouseId: Number(option.value), excludeSource: excluded }, controller.signal);
       return { warehouseId: String(option.value), label: option.label, availableQty: availableTotal(lots) };
     })).then(
-      (items) => { if (!controller.signal.aborted) setResult({ key, items, error: '' }); },
+      (items) => { if (!controller.signal.aborted) setResult({ key, items: items.filter((entry) => isPositiveStockQty(entry.availableQty)), error: '' }); },
       () => { if (!controller.signal.aborted) setResult({ key, items: [], error: '다른 창고 재고를 불러오지 못했습니다.' }); },
     );
     return () => controller.abort();
   }, [key, materialId, others, sourceType, sourceId]);
 
-  if (!key) return { items: [] as OtherWarehouseStock[], loading: false, error: '' };
+  if (!key) return { items: [] as OtherWarehouseStock[], loading: false, error: '', checked: false };
   const ready = result.key === key;
-  return { items: ready ? result.items : [], loading: !ready, error: ready ? result.error : '' };
+  return { items: ready ? result.items : [], loading: !ready, error: ready ? result.error : '', checked: ready && !result.error };
 }
