@@ -28,6 +28,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import egovframework.let.system.history.change.domain.model.SystemChangeHistoryVO;
 import egovframework.let.system.history.change.domain.repository.SystemChangeHistoryDAO;
 import egovframework.let.system.history.change.service.impl.SystemChangeHistoryServiceImpl;
+import egovframework.let.stock.opening.domain.model.StockOpeningVO;
 
 class SystemChangeHistoryServiceImplTest {
 
@@ -110,6 +111,28 @@ class SystemChangeHistoryServiceImplTest {
         assertThat(tree.has("password")).isFalse();
         assertThat(tree.has("image")).isFalse();
         assertThat(tree.get("details").get(0).has("apiToken")).isFalse();
+    }
+
+    @Test
+    void stockOpeningDisplayFieldsAreExcludedFromHistorySnapshots() throws Exception {
+        StockOpeningVO opening = new StockOpeningVO();
+        opening.setCreatedByName("홍길동");
+        opening.setCreatedByProfileImage("data:image/png;base64,profile-data");
+        opening.setUpdatedByName("수정자");
+
+        service.recordCreate(ChangeDoc.STOCK_OPENING, 71L, "hong", 10L, "SB-1", opening);
+
+        String after = inserted().getAfterSnapshot();
+        JsonNode tree = json.readTree(after);
+        assertThat(after).doesNotContain("profile-data");
+        assertThat(tree.has("createdByName")).isFalse();
+        assertThat(tree.has("createdByProfileImage")).isFalse();
+        assertThat(tree.has("updatedByName")).isFalse();
+
+        JsonNode response = json.valueToTree(opening);
+        assertThat(response.has("createdByName")).isTrue();
+        assertThat(response.has("createdByProfileImage")).isTrue();
+        assertThat(response.has("updatedByName")).isTrue();
     }
 
     @Test
