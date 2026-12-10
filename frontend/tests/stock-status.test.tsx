@@ -13,6 +13,8 @@ import {
 import { StockStatusPage } from '../src/pages/stock/status/StockStatusPage';
 import type { StockLedgerResult, StockLedgerRow, StockStatusRow } from '../src/pages/stock/status/types/stockStatus.types';
 import { toPageSearchFields } from '../src/shared/components/page-search/searchFields';
+import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
+import { resetGridDecimalPolicyCache } from '../src/shared/services/gridDecimalPolicy.service';
 import { apiGet } from '../src/shared/services/apiClient';
 import { readLinkedId } from '../src/shared/utils/linkedId';
 
@@ -206,6 +208,24 @@ describe('수불 이력 창', () => {
     expect(bodyRows[0]).toHaveTextContent('취소');
     expect(bodyRows[1]).toHaveTextContent('-3');
     expect(bodyRows[2]).toHaveTextContent('+10');
+  });
+
+  it('누적 수량의 재고 소수점 여섯 자리를 보존한다', async () => {
+    apiGetMock.mockResolvedValueOnce({ item: { STOCK: {
+      number: { places: 6, trailingZeros: 'AUTO', rounding: 'HALF_UP' },
+      decimal: { places: 6, trailingZeros: 'AUTO', rounding: 'HALF_UP' },
+      currency: { places: 6, trailingZeros: 'AUTO', rounding: 'HALF_UP' },
+    } } });
+    resetGridDecimalPolicyCache();
+    render(
+      <GridDecimalModuleProvider moduleCode="stock">
+        <StockLedgerPanel row={baseRow} view="LOT"
+          result={result([ledgerRow({ runningQty: 0.000001 })], 0.000001)}
+          loading={false} error="" onClose={vi.fn()} onNavigate={vi.fn()} />
+      </GridDecimalModuleProvider>,
+    );
+    const table = screen.getByLabelText('수불 이력 목록');
+    expect(await within(table).findByText('0.000001')).toBeInTheDocument();
   });
 
   it('유형·근거 번호 셀과 모든 열 제목을 가운데 정렬한다', () => {
