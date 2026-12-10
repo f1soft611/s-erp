@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { PostDetailPanel } from '../src/shared/components/feed/PostDetailPanel';
 import { PageAreaOverlay } from '../src/shared/components/view-mode/PageAreaOverlay';
@@ -19,6 +20,33 @@ describe('PostDetailPanel', () => {
     );
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.getByText('숨김본문')).toBeVisible();
+  });
+
+  it('keeps children mounted when loading ends in a bordered panel', () => {
+    const onMount = vi.fn();
+    const onUnmount = vi.fn();
+    function Child() {
+      useEffect(() => {
+        onMount();
+        return onUnmount;
+      }, []);
+      return <div>상세 본문</div>;
+    }
+
+    const { rerender } = render(
+      <PostDetailPanel onClose={() => undefined} isLoading bordered keepChildrenMountedWhileLoading>
+        <Child />
+      </PostDetailPanel>,
+    );
+    rerender(
+      <PostDetailPanel onClose={() => undefined} bordered keepChildrenMountedWhileLoading>
+        <Child />
+      </PostDetailPanel>,
+    );
+
+    expect(onMount).toHaveBeenCalledTimes(1);
+    expect(onUnmount).not.toHaveBeenCalled();
+    expect(screen.getByTestId('post-detail-panel-card')).toContainElement(screen.getByText('상세 본문'));
   });
 
   it('default_loadingUnmountsChildren', () => {

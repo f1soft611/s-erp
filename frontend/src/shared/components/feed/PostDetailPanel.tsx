@@ -10,6 +10,15 @@ import { AppLoadingSpinner } from '../AppLoadingSpinner';
 import type { PanelLoadError } from '../../hooks/useInitialLoadState';
 import { PanelLoadState } from './PanelLoadState';
 
+const borderedContentSx = {
+  minWidth: 0,
+  border: '1px solid',
+  borderColor: 'divider',
+  borderRadius: 1,
+  p: { xs: 1.5, sm: 2 },
+  bgcolor: 'background.paper',
+};
+
 type PostDetailPanelProps = {
   title?: string;
   subtitle?: string;
@@ -108,29 +117,27 @@ export function PostDetailPanel({
       >
         {loadError ? (
           <PanelLoadState error={loadError} label={title} onRetry={onRetry} />
-        ) : isLoading ? (
+        ) : (
           <>
-            <AppLoadingSpinner size={40} aria-label={loadingLabel} />
-            {keepChildrenMountedWhileLoading && (
-              <Box sx={{ display: 'none' }}>{children}</Box>
+            {showSpinner && <AppLoadingSpinner size={40} aria-label={loadingLabel} />}
+            {keepChildrenMountedWhileLoading ? (
+              <Box
+                data-testid={bordered ? 'post-detail-panel-card' : undefined}
+                sx={{
+                  ...(bordered ? borderedContentSx : {}),
+                  ...(showSpinner ? { display: 'none' } : {}),
+                }}
+              >
+                {children}
+              </Box>
+            ) : showSpinner ? null : bordered ? (
+              <Box data-testid="post-detail-panel-card" sx={borderedContentSx}>
+                {children}
+              </Box>
+            ) : (
+              children
             )}
           </>
-        ) : bordered ? (
-          <Box
-            data-testid="post-detail-panel-card"
-            sx={{
-              minWidth: 0,
-              border: '1px solid',
-              borderColor: 'divider',
-              borderRadius: 1,
-              p: { xs: 1.5, sm: 2 },
-              bgcolor: 'background.paper',
-            }}
-          >
-            {children}
-          </Box>
-        ) : (
-          children
         )}
       </Box>
     </Paper>
