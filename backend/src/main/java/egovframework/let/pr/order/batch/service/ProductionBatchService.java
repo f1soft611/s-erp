@@ -20,7 +20,8 @@ import egovframework.let.pr.order.batch.domain.model.ProductionMaterialSummaryVO
  */
 public interface ProductionBatchService {
 
-    List<ProductionBatchVO> listBatches(Long tenantId, LocalDate productionDt, String keyword) throws Exception;
+    List<ProductionBatchVO> listBatches(Long tenantId, LocalDate productionDt, LocalDate productionDtFrom,
+            LocalDate productionDtTo, String keyword) throws Exception;
 
     /**
      * 품군별로 체크된 포장계획을 묶어 배치수만큼 배치(공정계획)를 생성한다.
@@ -39,7 +40,8 @@ public interface ProductionBatchService {
     List<ProductionBatchMaterialVO> listBatchMaterials(Long tenantId, Long productionBatchId) throws Exception;
 
     /** 소요량(BOM) 탭용 병합 조회(원자재+포장재, 생산일자 기준). */
-    List<ProductionMaterialSummaryVO> listMaterialSummary(Long tenantId, LocalDate productionDt) throws Exception;
+    List<ProductionMaterialSummaryVO> listMaterialSummary(Long tenantId, LocalDate productionDt,
+            LocalDate productionDtFrom, LocalDate productionDtTo) throws Exception;
 
     /**
      * 체크된 포장계획(저장 전 담긴 행 포함)만으로 배합계획·계량계획을 미리 계산한다. DB에는 아무것도 반영하지 않는다.

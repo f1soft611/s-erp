@@ -72,11 +72,16 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
     }
 
     @Override
-    public List<ProductionBatchVO> listBatches(Long tenantId, LocalDate productionDt, String keyword)
-            throws Exception {
+    public List<ProductionBatchVO> listBatches(Long tenantId, LocalDate productionDt, LocalDate productionDtFrom,
+            LocalDate productionDtTo, String keyword) throws Exception {
         requireTenant(tenantId);
+        if (productionDtFrom != null && productionDtTo != null && productionDtFrom.isAfter(productionDtTo)) {
+            throw badRequest("생산일자 시작일은 종료일보다 늦을 수 없습니다.");
+        }
         Map<String, Object> params = tenantParams(tenantId);
         params.put("productionDt", productionDt);
+        params.put("productionDtFrom", productionDtFrom);
+        params.put("productionDtTo", productionDtTo);
         params.put("keyword", normalize(keyword));
         return batchDAO.selectBatches(params);
     }
@@ -377,14 +382,16 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
     }
 
     @Override
-    public List<ProductionMaterialSummaryVO> listMaterialSummary(Long tenantId, LocalDate productionDt)
-            throws Exception {
+    public List<ProductionMaterialSummaryVO> listMaterialSummary(Long tenantId, LocalDate productionDt,
+            LocalDate productionDtFrom, LocalDate productionDtTo) throws Exception {
         requireTenant(tenantId);
-        if (productionDt == null) {
+        if (productionDt == null && productionDtFrom == null && productionDtTo == null) {
             throw badRequest("생산일자를 입력해 주세요.");
         }
         Map<String, Object> params = tenantParams(tenantId);
         params.put("productionDt", productionDt);
+        params.put("productionDtFrom", productionDtFrom);
+        params.put("productionDtTo", productionDtTo);
         List<ProductionMaterialSummaryVO> summary = new ArrayList<ProductionMaterialSummaryVO>();
         for (ProductionBatchMaterialVO row : batchDAO.selectBatchMaterialsByProductionDt(params)) {
             ProductionMaterialSummaryVO item = new ProductionMaterialSummaryVO();

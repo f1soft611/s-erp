@@ -325,7 +325,8 @@ class ProductionBatchServiceImplTest {
         when(packageDAO.selectPackageMaterialsByProductionDt(anyMap()))
                 .thenReturn(Collections.singletonList(packageMaterial));
 
-        List<ProductionMaterialSummaryVO> summary = service.listMaterialSummary(TENANT_ID, LocalDate.of(2026, 12, 11));
+        List<ProductionMaterialSummaryVO> summary = service.listMaterialSummary(TENANT_ID,
+                LocalDate.of(2026, 12, 11), null, null);
 
         assertThat(summary).extracting("category").containsExactly("원자재", "부자재");
         assertThat(summary).extracting("sourceNo").containsExactly("PB-20261211-0001", "PP-20261211-0001");

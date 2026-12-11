@@ -59,20 +59,28 @@ public class ProductionBatchApiController {
     @GetMapping
     public ResultVO listBatches(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate productionDt,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate productionDtFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate productionDtTo,
             @RequestParam(required = false) String keyword,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         requireAuthenticated(user);
-        return result("resultList", batchService.listBatches(user.getTenantId(), productionDt, keyword), null);
+        return result("resultList",
+                batchService.listBatches(user.getTenantId(), productionDt, productionDtFrom, productionDtTo, keyword),
+                null);
     }
 
     @Operation(summary = "소요량(BOM) 병합 조회", description = "생산일자 기준 원자재·포장재 소요량을 병합해 조회한다",
             security = { @SecurityRequirement(name = "Authorization") }, tags = { TAG })
     @GetMapping("/materials")
     public ResultVO listMaterialSummary(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate productionDt,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate productionDt,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate productionDtFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate productionDtTo,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         requireAuthenticated(user);
-        return result("resultList", batchService.listMaterialSummary(user.getTenantId(), productionDt), null);
+        return result("resultList",
+                batchService.listMaterialSummary(user.getTenantId(), productionDt, productionDtFrom, productionDtTo),
+                null);
     }
 
     @Operation(summary = "배치 원자재 계획 조회", description = "특정 배치의 원자재 계량계획을 조회한다",

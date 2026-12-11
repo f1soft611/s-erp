@@ -159,6 +159,12 @@
         <if test="productionDt != null">
             AND b.production_dt = #{productionDt,jdbcType=DATE}
         </if>
+        <if test="productionDtFrom != null">
+            AND b.production_dt &gt;= #{productionDtFrom,jdbcType=DATE}
+        </if>
+        <if test="productionDtTo != null">
+            AND b.production_dt &lt;= #{productionDtTo,jdbcType=DATE}
+        </if>
         <if test="keyword != null and keyword != ''">
             AND gm.material_name ILIKE '%' || #{keyword} || '%'
         </if>
@@ -255,8 +261,16 @@
           ON m.material_id = bm.material_id
          AND m.tenant_id = bm.tenant_id
         WHERE bm.tenant_id = #{tenantId,jdbcType=BIGINT}
-          AND b.production_dt = #{productionDt,jdbcType=DATE}
           AND b.use_at = 'Y'
+        <if test="productionDt != null">
+            AND b.production_dt = #{productionDt,jdbcType=DATE}
+        </if>
+        <if test="productionDtFrom != null">
+            AND b.production_dt &gt;= #{productionDtFrom,jdbcType=DATE}
+        </if>
+        <if test="productionDtTo != null">
+            AND b.production_dt &lt;= #{productionDtTo,jdbcType=DATE}
+        </if>
         ORDER BY b.production_batch_id ASC, bm.input_order ASC, bm.production_batch_material_id ASC
     </select>
 

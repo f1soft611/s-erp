@@ -290,6 +290,12 @@
         <if test="productionDt != null">
             AND pkg.production_dt = #{productionDt,jdbcType=DATE}
         </if>
+        <if test="productionDtFrom != null">
+            AND pkg.production_dt &gt;= #{productionDtFrom,jdbcType=DATE}
+        </if>
+        <if test="productionDtTo != null">
+            AND pkg.production_dt &lt;= #{productionDtTo,jdbcType=DATE}
+        </if>
         <if test="keyword != null and keyword != ''">
             AND (
                 m.material_code ILIKE '%' || #{keyword} || '%'
@@ -420,8 +426,16 @@
           ON m.material_id = pm.material_id
          AND m.tenant_id = pm.tenant_id
         WHERE pm.tenant_id = #{tenantId,jdbcType=BIGINT}
-          AND pkg.production_dt = #{productionDt,jdbcType=DATE}
           AND pkg.use_at = 'Y'
+        <if test="productionDt != null">
+            AND pkg.production_dt = #{productionDt,jdbcType=DATE}
+        </if>
+        <if test="productionDtFrom != null">
+            AND pkg.production_dt &gt;= #{productionDtFrom,jdbcType=DATE}
+        </if>
+        <if test="productionDtTo != null">
+            AND pkg.production_dt &lt;= #{productionDtTo,jdbcType=DATE}
+        </if>
         ORDER BY pkg.production_package_id ASC, pm.production_package_material_id ASC
     </select>
 
