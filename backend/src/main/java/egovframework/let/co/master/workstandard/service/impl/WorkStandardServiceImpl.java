@@ -881,7 +881,8 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
                     || !Objects.equals(existingRow.getInputOrder(), requestRow.getInputOrder())
                     || !sameDecimal(existingRow.getContentWeight(), requestRow.getContentWeight())
                     || !sameDecimal(existingRow.getContentPercent(), requestRow.getContentPercent())
-                    || !Objects.equals(existingRow.getBomType(), requestRow.getBomType())
+                    || !Objects.equals(StringUtils.hasText(existingRow.getBomType())
+                            ? existingRow.getBomType().trim() : BOM_TYPE_PURCHASE, requestRow.getBomType())
                     || !Objects.equals(existingRow.getMaterialDissolving(), requestRow.getMaterialDissolving())) {
                 return false;
             }

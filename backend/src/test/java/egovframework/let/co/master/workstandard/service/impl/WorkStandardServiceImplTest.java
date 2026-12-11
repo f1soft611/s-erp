@@ -455,6 +455,30 @@ class WorkStandardServiceImplTest {
     }
 
     @Test
+    void updateAllowsLegacyBlankBomForAuxiliaryOnlyChanges() throws Exception {
+        WorkStandardHeaderVO beforeHeader = header("WS-21", UPDATED_AT);
+        WorkStandardHeaderVO afterHeader = header("WS-21", UPDATED_AT.plusMinutes(1));
+        when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(beforeHeader);
+        when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class)))
+                .thenReturn(beforeHeader, afterHeader);
+        WorkStandardRequestVO payload = request();
+        payload.setExpectedUpdatedAt(UPDATED_AT);
+        WorkStandardAggregateVO before = aggregateMatchingRequest(beforeHeader, payload);
+        before.getFormulaRows().get(0).setBomType("");
+        payload.getSubMaterialRows().get(0).setRequiredQty(new BigDecimal("2"));
+        stubAggregateRows(before, aggregateMatchingRequest(afterHeader, payload));
+
+        org.assertj.core.api.Assertions.assertThatCode(() ->
+                service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload))
+                .doesNotThrowAnyException();
+
+        verify(dao).updateWorkStandardHeader(any(WorkStandardHeaderVO.class));
+        verify(dao).insertFormulaRows(org.mockito.ArgumentMatchers.argThat(
+                batch -> "PURCHASE".equals(batch.getRows().get(0).getBomType())));
+    }
+
+    @Test
     void createAllowsDifferentFormulaRowsToShareAnInputOrder() throws Exception {
         when(dao.insertWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(DOCUMENT_ID);
         String managementNo = workStandardNo(1L);
