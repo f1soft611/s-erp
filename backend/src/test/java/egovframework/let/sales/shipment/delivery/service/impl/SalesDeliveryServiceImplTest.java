@@ -426,11 +426,29 @@ class SalesDeliveryServiceImplTest {
     void rejectsLinkedOverDeliveryBeforeInsertingDeliveryRows() throws Exception {
         stubOrderAndLine("10", "4", "3");
 
-        assertStatus(HttpStatus.CONFLICT, () ->
-                service.createDelivery(71L, "user01", orderPayload("2")));
+        assertThatThrownBy(() -> service.createDelivery(71L, "user01", orderPayload("2")))
+                .isInstanceOfSatisfying(ResponseStatusException.class, error -> {
+                    assertThat(error.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(error.getReason()).contains("초과출하 차단 정책입니다",
+                            "샘플품목: 계획수량 1 초과")
+                            .doesNotContain("수주 상세");
+                });
 
         verify(dao, never()).insertDeliveryHeader(anyMap());
         verify(dao, never()).adjustShippedQty(anyMap());
+    }
+
+    @Test
+    void blockExplainsBothOverDeliveryLimits() throws Exception {
+        stubOrderAndLine("1000", "1000", "0");
+
+        assertThatThrownBy(() -> service.createDelivery(71L, "user01", orderPayload("10000")))
+                .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                        assertThat(error.getReason()).contains(
+                                "샘플품목: 계획수량 9,000 초과",
+                                "샘플품목: 수주수량 9,000 초과")
+                                .doesNotContain("상세", "900", "400"));
+        verify(dao, never()).insertDeliveryHeader(anyMap());
     }
 
     @Test
@@ -442,7 +460,10 @@ class SalesDeliveryServiceImplTest {
                 .isInstanceOfSatisfying(ResponseStatusException.class, error -> {
                     assertThat(error.getStatus()).isEqualTo(HttpStatus.CONFLICT);
                     assertThat(error.getReason()).startsWith("[OVER_DELIVERY_CONFIRM_REQUIRED]")
-                            .contains("계획", "수주", "기준수량 4", "저장후누적 6", "초과수량 2");
+                            .contains("초과출하를 저장하시겠습니까?",
+                                    "샘플품목: 계획수량 4, 저장 후 총 출하수량 6, 초과수량 2",
+                                    "샘플품목: 수주수량 4, 저장 후 총 출하수량 6, 초과수량 2")
+                            .doesNotContain("상세", "900", "400");
                 });
         verifyNoInteractions(sequenceService);
         verify(dao, never()).insertDeliveryHeader(anyMap());
@@ -491,13 +512,50 @@ class SalesDeliveryServiceImplTest {
         when(dao.selectSourcePlanDetail(anyMap())).thenReturn(first, second);
         SalesDeliveryRequestVO payload = orderPayload("5");
         SalesDeliveryDetailRequestVO other = orderDetail("4");
+        payload.getDetails().get(0).setDisplayRowNumber(2);
+        other.setDisplayRowNumber(1);
         other.setSalesDeliveryPlanDetailId(901L);
         payload.setDetails(Arrays.asList(payload.getDetails().get(0), other));
 
         assertThatThrownBy(() -> service.createDelivery(71L, "user01", payload))
                 .isInstanceOfSatisfying(ResponseStatusException.class, error ->
-                        assertThat(error.getReason()).contains("수주", "저장후누적 11", "초과수량 1"));
+                        assertThat(error.getReason()).contains(
+                                "2행, 1행 샘플품목: 수주수량 1 초과"));
         verify(dao, never()).insertDeliveryHeader(anyMap());
+    }
+
+    @Test
+    void reportsDisplayedAndHiddenRowsWithoutInternalIds() throws Exception {
+        stubOrderAndLine("1000", "1000", "0");
+        SalesDeliveryRequestVO payload = orderPayload("2000");
+        payload.getDetails().get(0).setDisplayRowNumber(3);
+
+        assertThatThrownBy(() -> service.createDelivery(71L, "user01", payload))
+                .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                        assertThat(error.getReason()).contains("3행 샘플품목: 계획수량 1,000 초과")
+                                .doesNotContain("상세", "900", "400"));
+
+        payload.getDetails().get(0).setDisplayRowNumber(0);
+        assertThatThrownBy(() -> service.createDelivery(71L, "user01", payload))
+                .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                        assertThat(error.getReason()).contains("숨겨진 행 샘플품목: 계획수량 1,000 초과"));
+    }
+
+    @Test
+    void missingDisplayInformationUsesGenericItemAndKeepsDecimalPrecision() throws Exception {
+        stubOrderAndLine("1000", "1000", "0");
+        SalesDeliverySourceOrderVO line = sourceLine("1000", "1000", "0");
+        line.setMaterialName(null);
+        line.setMaterialCode(null);
+        line.setPlanNo(null);
+        line.setPlanDt(null);
+        line.setOrderNo(null);
+        when(dao.selectSourcePlanDetail(anyMap())).thenReturn(line);
+
+        assertThatThrownBy(() -> service.createDelivery(71L, "user01", orderPayload("1000.25")))
+                .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                        assertThat(error.getReason()).contains("출하 품목: 계획수량 0.25 초과")
+                                .doesNotContain("null", "900", "400"));
     }
 
     @Test
@@ -1464,6 +1522,11 @@ class SalesDeliveryServiceImplTest {
         line.setSalesDeliveryPlanDetailId(900L);
         line.setCustomerId(10L);
         line.setMaterialId(20L);
+        line.setMaterialName("샘플품목");
+        line.setMaterialCode("M-20");
+        line.setPlanNo("DP-001");
+        line.setOrderNo("SO-001");
+        line.setPlanDt(java.time.LocalDate.of(2026, 11, 5));
         line.setOrderQty(new BigDecimal(orderQty));
         line.setShippedQty(new BigDecimal(deliveredQty));
         line.setPlannedQty(new BigDecimal(plannedQty));

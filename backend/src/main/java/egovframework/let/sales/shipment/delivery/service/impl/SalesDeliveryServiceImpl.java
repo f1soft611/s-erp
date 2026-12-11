@@ -526,6 +526,7 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         Map<Long, SalesDeliverySourceOrderVO> sourcePlans = new LinkedHashMap<Long, SalesDeliverySourceOrderVO>();
         Map<Long, SalesDeliverySourceOrderVO> sourceOrderLines = new LinkedHashMap<Long, SalesDeliverySourceOrderVO>();
         Map<Long, BigDecimal> orderQuantities = new LinkedHashMap<Long, BigDecimal>();
+        Map<Long, List<Integer>> orderRows = new LinkedHashMap<Long, List<Integer>>();
         for (SalesDeliveryDetailRequestVO request : payload.getDetails()) {
             if (request == null || request.getMaterialId() == null || request.getMaterialId() < 1L) {
                 throw badRequest("상세 품목을 선택해 주세요.");
@@ -540,27 +541,35 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
                 sourcePlans.put(detail.salesDeliveryPlanDetailId, sourceLine);
                 sourceOrderLines.put(detail.salesOrderDetailId, sourceLine);
                 addQuantity(orderQuantities, detail.salesOrderDetailId, detail.deliveryQty);
+                List<Integer> rowNumbers = orderRows.get(detail.salesOrderDetailId);
+                if (rowNumbers == null) {
+                    rowNumbers = new ArrayList<Integer>();
+                    orderRows.put(detail.salesOrderDetailId, rowNumbers);
+                }
+                rowNumbers.add(request.getDisplayRowNumber());
             }
             prepared.add(detail);
         }
         if (ORDER.equals(payload.getDeliveryType())) {
             String policy = planService.getOverDeliveryPolicy(tenantId);
             List<String> excesses = new ArrayList<String>();
-            for (PreparedDetail detail : prepared) {
+            for (int i = 0; i < prepared.size(); i++) {
+                PreparedDetail detail = prepared.get(i);
                 SalesDeliverySourceOrderVO line = sourcePlans.get(detail.salesDeliveryPlanDetailId);
                 BigDecimal after = valueOrZero(line.getDeliveredQty())
                         .subtract(previousQuantity(oldPlanQuantities, detail.salesDeliveryPlanDetailId))
                         .add(detail.deliveryQty);
                 validateCumulativeQuantity(after, "계획 누적출하수량", decimalPolicy);
-                addExcess(excesses, "계획 상세 " + detail.salesDeliveryPlanDetailId,
-                        line.getPlannedQty(), after);
+                addExcess(excesses, excessLabel(line, Collections.singletonList(payload.getDetails().get(i).getDisplayRowNumber())),
+                        "계획수량", line.getPlannedQty(), after, "WARN".equals(policy));
             }
             for (Map.Entry<Long, BigDecimal> entry : orderQuantities.entrySet()) {
                 SalesDeliverySourceOrderVO line = sourceOrderLines.get(entry.getKey());
                 BigDecimal after = valueOrZero(line.getShippedQty())
                         .subtract(previousQuantity(oldOrderQuantities, entry.getKey())).add(entry.getValue());
                 validateCumulativeQuantity(after, "수주 누적출하수량", decimalPolicy);
-                addExcess(excesses, "수주 상세 " + entry.getKey(), line.getOrderQty(), after);
+                addExcess(excesses, excessLabel(line, orderRows.get(entry.getKey())),
+                        "수주수량", line.getOrderQty(), after, "WARN".equals(policy));
             }
             if (!excesses.isEmpty()) {
                 String message = String.join("; ", excesses);
@@ -586,15 +595,39 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         decimalPolicy.storedQuantity(quantity, label);
     }
 
-    private void addExcess(List<String> excesses, String label, BigDecimal baseline, BigDecimal after) {
+    private void addExcess(List<String> excesses, String label, String baselineLabel, BigDecimal baseline,
+            BigDecimal after, boolean warning) {
         if (baseline == null || baseline.signum() < 0) {
             throw conflict(label + "의 기준수량이 유효하지 않습니다.");
         }
         if (after.compareTo(baseline) > 0) {
-            excesses.add(label + ": 기준수량 " + baseline.stripTrailingZeros().toPlainString()
-                    + ", 저장후누적 " + after.stripTrailingZeros().toPlainString()
-                    + ", 초과수량 " + after.subtract(baseline).stripTrailingZeros().toPlainString());
+            excesses.add(warning
+                    ? label + ": " + baselineLabel + " " + displayQuantity(baseline)
+                            + ", 저장 후 총 출하수량 " + displayQuantity(after)
+                            + ", 초과수량 " + displayQuantity(after.subtract(baseline))
+                    : label + ": " + baselineLabel + " " + displayQuantity(after.subtract(baseline)) + " 초과");
         }
+    }
+
+    private String excessLabel(SalesDeliverySourceOrderVO line, List<Integer> rowNumbers) {
+        String name = line.getMaterialName() == null ? "" : line.getMaterialName().trim();
+        String code = line.getMaterialCode() == null ? "" : line.getMaterialCode().trim();
+        List<String> rows = new ArrayList<String>();
+        for (Integer row : rowNumbers) {
+            if (row != null) {
+                rows.add(row.intValue() > 0 ? row + "행" : "숨겨진 행");
+            }
+        }
+        return (rows.isEmpty() ? "" : String.join(", ", rows) + " ")
+                + (name.isEmpty() ? (code.isEmpty() ? "출하 품목" : code) : name);
+    }
+
+    private String displayQuantity(BigDecimal quantity) {
+        String value = quantity.stripTrailingZeros().toPlainString();
+        int decimal = value.indexOf('.');
+        String integer = decimal < 0 ? value : value.substring(0, decimal);
+        return integer.replaceAll("\\B(?=(\\d{3})+(?!\\d))", ",")
+                + (decimal < 0 ? "" : value.substring(decimal));
     }
 
     private SalesDeliverySourceOrderVO validateSourceDetail(Long tenantId, SalesDeliveryRequestVO payload,
