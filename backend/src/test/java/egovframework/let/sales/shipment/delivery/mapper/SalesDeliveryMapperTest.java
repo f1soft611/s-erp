@@ -379,6 +379,9 @@ class SalesDeliveryMapperTest {
                     "d.warehouse_id AS warehouseId", "w.warehouse_name AS warehouseName",
                     "d.stock_processed_at AS stockProcessedAt",
                     "d.stock_processed_by AS stockProcessedBy",
+                    "pu.user_nm AS stockProcessedByName",
+                    "LEFT JOIN tb_login_account pla", "pla.login_code = d.stock_processed_by",
+                    "LEFT JOIN tb_user pu",
                     "LEFT JOIN tb_warehouse w");
         }
     }

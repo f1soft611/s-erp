@@ -52,3 +52,15 @@ it('renders an empty unit price cell as empty (not 0), while a typed 0 still sho
   expect(cell(0)).toMatch(/^0(\.0+)?$/);
   expect(cell('1500.5')).toContain('1,500');
 });
+
+it('passes the manual-assignment flag of the row entry to the LOT chip so manual rows are not labelled FEFO', () => {
+  const entry = (manualLot: boolean) => ({ allocations: [{ locationCode: '', lotId: 1, qty: '5' }], shortageQty: '0', manualLot, availableQty: null, loading: false, pending: false });
+  render(<DeliveryDetailGrid rows={[]} gridRef={createRef<F1GridRef<DeliveryRow>>()} disabled={false} source={false}
+    onChanges={vi.fn()} onSelection={vi.fn()} onMaterial={vi.fn()}
+    stock={{ entries: { auto: entry(false), hand: entry(true) }, warehouseOptions: [], showAvailable: false, canEditWarehouse: () => true,
+      chipReadOnly: () => false, onOpenLot: vi.fn() }} />);
+  const column = captured.columns?.find((item) => item.field === 'stockLot') as F1GridColumn<DeliveryRow>;
+  const chipProps = (rowId: string) => (column.renderCell?.({ value: undefined, column, row: { rowId } as DeliveryRow, rowId, field: 'stockLot', rowIndex: 0 }) as { props: { manual: boolean } }).props;
+  expect(chipProps('auto').manual).toBe(false);
+  expect(chipProps('hand').manual).toBe(true);
+});

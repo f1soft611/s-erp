@@ -322,6 +322,7 @@
                d.stock_status AS stockStatus,
                d.stock_processed_at AS stockProcessedAt,
                d.stock_processed_by AS stockProcessedBy,
+               pu.user_nm AS stockProcessedByName,
                COALESCE(o.tax_type, 'TAXABLE') AS taxType,
                COALESCE(o.vat_included_at, 'N') AS vatIncludedAt,
                CASE WHEN d.revenue_closed_at IS NOT NULL THEN '매출마감'
@@ -343,6 +344,12 @@
         LEFT JOIN tb_warehouse w
           ON w.warehouse_id = d.warehouse_id
          AND w.tenant_id = d.tenant_id
+        LEFT JOIN tb_login_account pla
+          ON pla.login_code = d.stock_processed_by
+         AND pla.tenant_id = d.tenant_id
+        LEFT JOIN tb_user pu
+          ON pu.login_id = pla.login_id
+         AND pu.tenant_id = pla.tenant_id
         WHERE d.sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
           AND d.tenant_id = #{tenantId, jdbcType=BIGINT}
         ORDER BY d.line_no
@@ -445,6 +452,7 @@
                d.stock_status AS stockStatus,
                d.stock_processed_at AS stockProcessedAt,
                d.stock_processed_by AS stockProcessedBy,
+               pu.user_nm AS stockProcessedByName,
                CASE WHEN d.revenue_closed_at IS NOT NULL THEN '매출마감'
                     WHEN EXISTS (
                         SELECT 1 FROM tb_sales_statement_dt sdx
@@ -467,6 +475,12 @@
         LEFT JOIN tb_warehouse w
           ON w.warehouse_id = d.warehouse_id
          AND w.tenant_id = d.tenant_id
+        LEFT JOIN tb_login_account pla
+          ON pla.login_code = d.stock_processed_by
+         AND pla.tenant_id = d.tenant_id
+        LEFT JOIN tb_user pu
+          ON pu.login_id = pla.login_id
+         AND pu.tenant_id = pla.tenant_id
         JOIN tb_material_info m
           ON m.material_id = d.material_id
          AND m.tenant_id = d.tenant_id

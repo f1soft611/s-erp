@@ -44,6 +44,8 @@ export type DeliveryDetail = {
   /** 재고 처리(미처리 → 반영) 시각·처리자. */
   stockProcessedAt?: string | null;
   stockProcessedBy?: string | null;
+  /** 재고 처리자 표시 이름(서버가 사용자 정보에서 풀어 준다). */
+  stockProcessedByName?: string | null;
   /** 출고 LOT 배정. 반영 완료 행만 있다(미처리·연동 이전 행은 빈 목록). */
   lots?: DeliveryLot[];
 };

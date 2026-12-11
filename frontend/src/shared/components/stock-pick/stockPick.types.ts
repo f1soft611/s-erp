@@ -66,6 +66,8 @@ export type StockLotChipProps = {
   shortageQty?: string;
   status: StockStatus;
   readOnly?: boolean;
+  /** 직접 지정(또는 저장된) 배정이면 true. 칩에 FEFO 표시를 붙이지 않는다. */
+  manual?: boolean;
   /** 재고관리 소수점 정책의 수량 규칙(useStockDecimalRule). 없으면 기본(최대 6자리, 있을 때만 표시). */
   decimalRule?: GridDecimalRule;
   onClick: () => void;

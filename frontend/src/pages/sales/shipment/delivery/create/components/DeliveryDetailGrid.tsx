@@ -121,7 +121,7 @@ export function DeliveryDetailGrid({ rows, gridRef, disabled, source, onChanges,
           if (!entry) return null;
           // 칩은 부족 여부를 수량 문자열로 판단하므로 서식(천 단위 구분) 없는 정확 소수를 넘긴다.
           return <StockLotChip allocations={entry.allocations} shortageQty={entry.shortageQty}
-            status={row.stockStatus ?? 'APPLIED'} readOnly={chipReadOnly(row)} decimalRule={decimalRule} onClick={() => onOpenLot(row)} />;
+            status={row.stockStatus ?? 'APPLIED'} readOnly={chipReadOnly(row)} manual={entry.manualLot} decimalRule={decimalRule} onClick={() => onOpenLot(row)} />;
         } },
     ];
     // 재고가 부족한 행과 재고 미처리 행은 빨갛게 표시한다.
