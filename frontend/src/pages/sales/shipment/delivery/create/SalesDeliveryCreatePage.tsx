@@ -427,7 +427,7 @@ export function SalesDeliveryCreatePage({
     materialId: lotRow?.materialId,
     warehouseId: lotRow?.warehouseId ?? '',
     warehouseOptions: warehouses.options,
-    reservations: lotRow ? reservationsByWarehouse(form.details, stock.entries, lotRow.rowId, lotRow.materialId) : undefined,
+    reservations: lotRow ? reservationsByWarehouse(form.details, stock.entries, lotRow.rowId, lotRow.materialId, lotRow.stockStatus) : undefined,
     // 미처리 행은 재고 처리 API가 제외 원천 없이 판단하므로 이 납품의 출고분을 되돌려 보여 주지 않는다.
     excludeSource: savedId && lotRow?.stockStatus !== 'PENDING'
       ? { sourceType: SALES_DELIVERY_STOCK_SOURCE, sourceId: savedId } : undefined,

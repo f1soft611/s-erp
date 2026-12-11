@@ -203,9 +203,11 @@ export function planGroup(rows: DeliveryPlanRow[], lots: StockLotOption[], place
 export function reservationsByWarehouse(
   rows: Pick<DeliveryRow, 'rowId' | 'materialId' | 'warehouseId' | 'stockStatus'>[],
   entries: Record<string, { allocations: StockAllocation[]; shortageQty: string } | undefined>,
-  excludeRowId: string, materialId: number | null | undefined,
+  excludeRowId: string, materialId: number | null | undefined, viewerStockStatus?: DeliveryRow['stockStatus'],
 ): Record<string, StockReservation> {
   const result: Record<string, StockReservation> = {};
+  // 재고 미처리 행은 이 납품의 출고분을 되돌리지 않은 가용을 조회하므로, 다른 행 예약을 또 빼면 이중 차감이 된다.
+  if (viewerStockStatus === 'PENDING') return result;
   rows.forEach((row) => {
     const entry = entries[row.rowId];
     if (row.rowId === excludeRowId || !materialId || row.materialId !== materialId || !row.warehouseId

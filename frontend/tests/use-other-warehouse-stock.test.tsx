@@ -43,3 +43,13 @@ it('collects only fully allocated, applied rows of the same material in other wa
   const entries = Object.fromEntries(rows.map((row) => [row.rowId, { allocations, shortageQty: row.rowId === 'short' ? '1' : '0' }]));
   expect(reservationsByWarehouse(rows, entries, 'self', 20)).toEqual({ '2': { '21|A': '3' } });
 });
+
+it('returns no reservations when the viewing row is a stock-pending row (its availability already excludes posted rows)', () => {
+  const rows = [
+    { rowId: 'self', materialId: 20, warehouseId: '1', stockStatus: 'PENDING' as const },
+    { rowId: 'full', materialId: 20, warehouseId: '2', stockStatus: 'APPLIED' as const },
+  ];
+  const entries = { full: { allocations: [{ locationCode: 'A', lotId: 21, qty: '3' }], shortageQty: '0' } };
+  expect(reservationsByWarehouse(rows, entries, 'self', 20, 'PENDING')).toEqual({});
+  expect(reservationsByWarehouse(rows, entries, 'self', 20, 'APPLIED')).toEqual({ '2': { '21|A': '3' } });
+});
