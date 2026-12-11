@@ -3,6 +3,7 @@ package egovframework.let.co.master.workstandard.domain.repository;
 import java.util.List;
 
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardChangeTypeVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardFormulaVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardKey;
@@ -41,6 +42,10 @@ public interface WorkStandardDAO {
 
     Boolean selectActiveCommonCode(WorkStandardReferenceCondition condition) throws Exception;
 
+    List<String> selectActiveChangeTypeCodes(Long tenantId) throws Exception;
+
+    List<String> selectWorkStandardChangeTypeCodes(WorkStandardKey key) throws Exception;
+
     List<WorkStandardProcessVO> selectProcessRows(WorkStandardKey key) throws Exception;
 
     List<WorkStandardFormulaVO> selectFormulaRows(WorkStandardKey key) throws Exception;
@@ -69,6 +74,8 @@ public interface WorkStandardDAO {
 
     int deleteSetProductRows(WorkStandardKey key) throws Exception;
 
+    int deleteWorkStandardChangeTypeRows(WorkStandardKey key) throws Exception;
+
     int shiftProcessSortSequences(WorkStandardDetailBatchVO<WorkStandardProcessVO> batch) throws Exception;
 
     int shiftFormulaSortSequences(WorkStandardDetailBatchVO<WorkStandardFormulaVO> batch) throws Exception;
@@ -94,4 +101,6 @@ public interface WorkStandardDAO {
     int insertSubMaterialRows(WorkStandardDetailBatchVO<WorkStandardSubMaterialVO> batch) throws Exception;
 
     int insertSetProductRows(WorkStandardDetailBatchVO<WorkStandardSetProductVO> batch) throws Exception;
+
+    int insertWorkStandardChangeTypeRows(List<WorkStandardChangeTypeVO> rows) throws Exception;
 }

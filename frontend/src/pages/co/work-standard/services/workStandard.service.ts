@@ -79,6 +79,7 @@ function mapHeader(header: WorkStandardHeaderRecord): WorkStandardHeader {
     revision: header.revision,
     changeType: header.changeTypeName ?? header.changeTypeCode,
     changeTypeCode: header.changeTypeCode,
+    changeTypeCodes: header.changeTypeCodes ?? undefined,
     workStandardNo: header.workStandardNo ?? '',
     managementNo: header.managementNo ?? '',
     changeReason: header.changeReason ?? '',
@@ -180,8 +181,12 @@ function mapFormulaRow(row: WorkStandardFormulaRecord): WorkStandardItem['formul
 
 function mapWorkStandard(record: Awaited<ReturnType<typeof getWorkStandardApi>>): WorkStandardItem {
   const header = mapHeader(record.header);
+  const changeTypeCodes = record.changeTypeCodes
+    ?? record.header.changeTypeCodes
+    ?? (header.changeTypeCode ? [header.changeTypeCode] : []);
   return {
     ...header,
+    changeTypeCodes,
     workStandardId: record.header.workStandardId,
     itemKind: record.header.itemKind,
     groupMaterialId: record.header.groupMaterialId,
@@ -534,8 +539,11 @@ export async function reviseWorkStandard(
   workStandardId: number,
   payload: WorkStandardRevisePayload,
 ): Promise<WorkStandardItem> {
-  const changeTypeCode = payload.changeTypeCode.trim();
-  if (!changeTypeCode || changeTypeCode.toUpperCase() === NEW_CHANGE_TYPE_CODE) {
+  const changeTypeCodes = Array.from(new Set(payload.changeTypeCodes.map((code) => code.trim()).filter(Boolean)));
+  if (
+    changeTypeCodes.length === 0
+    || changeTypeCodes.some((code) => code.toUpperCase() === NEW_CHANGE_TYPE_CODE)
+  ) {
     throw new Error('버전 갱신의 변경구분을 선택해 주세요.');
   }
   const changeReason = payload.changeReason.trim();
@@ -546,9 +554,14 @@ export async function reviseWorkStandard(
     ...payload,
     mode: 'edit',
     workStandardId,
-    header: { ...payload.header, changeTypeCode },
+    header: { ...payload.header, changeTypeCode: changeTypeCodes[0] },
   }) as WorkStandardUpdateRequest;
-  const revised = await reviseWorkStandardApi(workStandardId, { ...request, changeReason });
+  const revised = await reviseWorkStandardApi(workStandardId, {
+    ...request,
+    changeType: changeTypeCodes[0],
+    changeTypeCodes,
+    changeReason,
+  });
   return mapWorkStandard(revised);
 }
 

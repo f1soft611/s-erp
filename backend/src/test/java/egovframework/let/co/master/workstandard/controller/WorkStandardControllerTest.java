@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Arrays;
 import java.util.Collections;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -195,6 +196,19 @@ class WorkStandardControllerTest {
     }
 
     @Test
+    void updateReturnsConflictWhenProcessOrFormulaChangesRequireRevision() throws Exception {
+        when(service.updateWorkStandard(eq(7L), eq(9L), eq(21L), any(WorkStandardRequestVO.class)))
+                .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT,
+                        "공정절차 또는 배합비 변경은 버전 갱신으로 저장해 주세요."));
+
+        mvc.perform(auth(put(API + "/21")).contentType(MediaType.APPLICATION_JSON).content(validPayload()))
+                .andExpect(status().isConflict());
+
+        verify(permissionGuard).require(user, MENU_PATH, MenuPermissionGuard.Action.UPDATE);
+        verify(service).updateWorkStandard(eq(7L), eq(9L), eq(21L), any(WorkStandardRequestVO.class));
+    }
+
+    @Test
     void deleteUsesDeletePermissionAndReturnsDeletedId() throws Exception {
         mvc.perform(auth(delete(API + "/21")))
                 .andExpect(status().isOk())
@@ -212,14 +226,19 @@ class WorkStandardControllerTest {
         mvc.perform(auth(post(API + "/21/revisions")).contentType(MediaType.APPLICATION_JSON)
                 .content(revisionPayload()))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.result.item.header.workStandardId").value(22));
+                .andExpect(jsonPath("$.result.item.header.workStandardId").value(22))
+                .andExpect(jsonPath("$.result.item.changeTypeCodes[0]").value("PROCESS_CHANGE"))
+                .andExpect(jsonPath("$.result.item.changeTypeCodes[1]").value("FORMULA_CHANGE"))
+                .andExpect(jsonPath("$.result.item.header.changeTypeCodes[0]").value("PROCESS_CHANGE"))
+                .andExpect(jsonPath("$.result.item.header.changeTypeCode").value("FORMULA_CHANGE"));
 
         verify(permissionGuard).require(user, MENU_PATH, MenuPermissionGuard.Action.UPDATE);
         verify(service).reviseWorkStandard(eq(7L), eq(9L), eq(21L), org.mockito.ArgumentMatchers.argThat(request ->
                 "FORMULA_CHANGE".equals(request.getChangeType())
                         && "배합비 조정".equals(request.getChangeReason())
                         && "MGMT-22".equals(request.getManagementNo())
-                        && request.getExpectedUpdatedAt() != null));
+                        && request.getExpectedUpdatedAt() != null
+                        && Arrays.asList("PROCESS_CHANGE", "FORMULA_CHANGE").equals(request.getChangeTypeCodes())));
     }
 
     @Test
@@ -256,6 +275,7 @@ class WorkStandardControllerTest {
     private String revisionPayload() {
         return "{\"materialId\":3,\"changeType\":\"FORMULA_CHANGE\",\"managementNo\":\"MGMT-22\","
                 + "\"changeReason\":\"배합비 조정\",\"expectedUpdatedAt\":\"2026-12-04T10:15:00\","
+                + "\"changeTypeCodes\":[\"PROCESS_CHANGE\",\"FORMULA_CHANGE\"],"
                 + "\"applyStartDt\":\"2027-01-01\",\"processRows\":[],\"formulaRows\":[],"
                 + "\"subMaterialRows\":[],\"setProductRows\":[]}";
     }
@@ -279,8 +299,11 @@ class WorkStandardControllerTest {
     private WorkStandardAggregateVO aggregate(Long id) {
         WorkStandardHeaderVO header = new WorkStandardHeaderVO();
         header.setWorkStandardId(id);
+        header.setChangeTypeCode("FORMULA_CHANGE");
+        header.setChangeTypeCodes(Arrays.asList("PROCESS_CHANGE", "FORMULA_CHANGE"));
         WorkStandardAggregateVO aggregate = new WorkStandardAggregateVO();
         aggregate.setHeader(header);
+        aggregate.setChangeTypeCodes(Arrays.asList("PROCESS_CHANGE", "FORMULA_CHANGE"));
         return aggregate;
     }
 

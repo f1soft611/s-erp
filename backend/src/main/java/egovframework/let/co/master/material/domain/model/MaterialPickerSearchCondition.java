@@ -22,6 +22,8 @@ public class MaterialPickerSearchCondition {
     private String baseDate;
     @Schema(description = "true이면 품군(parent_at=Y)과 품군에 속한 품규만 돌려주고, 조건에 맞는 품규의 품군은 relatedOnly=Y로 함께 돌려준다. 기본 false")
     private boolean hierarchyOnly;
+    @Schema(description = "true이면 품목계정 필터를 유지하면서 조회된 품목의 누락 부모를 relatedOnly=Y 문맥 행으로 추가한다. 기본 false")
+    private boolean includeParentContext;
     @Schema(description = "true이면 각 품목의 작업표준서 등록 여부(workStandardRegistered Y/N)를 함께 돌려준다. 기본 false")
     private boolean includeWorkStandard;
 }

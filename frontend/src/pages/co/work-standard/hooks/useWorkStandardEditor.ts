@@ -20,6 +20,7 @@ import {
 } from '../services/workStandard.service';
 import {
   classifyItem,
+  hasVersionGatedChanges,
   hasNewerGroupRevision,
   mergeProcessRows,
   pickSelfProcessRows,
@@ -73,6 +74,7 @@ function toHeader(item: WorkStandardItem): WorkStandardHeader {
   (Object.keys(header) as (keyof WorkStandardHeader)[]).forEach((key) => {
     (header as Record<string, unknown>)[key] = item[key];
   });
+  if (item.changeTypeCodes) header.changeTypeCodes = [...item.changeTypeCodes];
   return header;
 }
 
@@ -405,7 +407,7 @@ export function useWorkStandardEditor({
 
   /** 버전 갱신 확인: 현재 화면 내용(기본정보·전체 행)으로 새 Revision을 만든다. */
   const confirmRevise = useCallback(
-    async ({ changeTypeCode, changeReason }: WorkStandardReviseValues) => {
+    async ({ changeTypeCodes, changeReason }: WorkStandardReviseValues) => {
       if (loaded === null || savingRef.current) return;
       if (!loaded.updatedAt) {
         setReviseError('수정 기준 시각을 확인할 수 없습니다. 작업표준서를 다시 불러와 주세요.');
@@ -424,7 +426,7 @@ export function useWorkStandardEditor({
           formulaRows: currentRows.current.formula,
           subMaterialRows: currentRows.current.sub,
           setProductRows: currentRows.current.set,
-          changeTypeCode,
+          changeTypeCodes,
           changeReason,
         });
         showSuccess(`작업표준서 버전이 갱신되었습니다. 작업표준서 번호: ${revised.workStandardNo} (Rev ${revised.revision})`);
@@ -543,6 +545,18 @@ export function useWorkStandardEditor({
     const updateId = mode === 'create' ? editingId : (editingId ?? workStandardId);
     const expectedUpdatedAt = updateId !== null ? loaded?.updatedAt : undefined;
     if (!validateCurrent()) return;
+    if (
+      updateId !== null
+      && loaded !== null
+      && hasVersionGatedChanges(loaded, {
+        itemKind: itemKind ?? loaded.itemKind,
+        processRows: currentRows.current.process,
+        formulaRows: currentRows.current.formula,
+      })
+    ) {
+      setError('공정절차 또는 배합비 변경은 버전 갱신으로 저장해 주세요.');
+      return;
+    }
     if (updateId !== null && !expectedUpdatedAt) {
       setError('수정 기준 시각을 확인할 수 없습니다. 작업표준서를 다시 불러와 주세요.');
       return;

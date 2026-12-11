@@ -9,9 +9,9 @@ import {
   type F1GridRowId,
   type F1TreeRef,
 } from '../../../../shared/components/f1-grid';
-import { MaterialPickerDialog } from '../../../../shared/components/master-picker/MasterPickers';
+import { MaterialSelectDialog, type MaterialPickerOption } from '../../../../shared/components/material-picker';
 import { WorkStandardGridHeader } from './WorkStandardGridHeader';
-import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
+import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import {
   calculateFormulaPercentages,
   createFormulaColumns,
@@ -23,7 +23,7 @@ import {
 import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../shared/services/decimalColumnContract';
 import { BOM_TYPE_SEMI } from '../data/workStandard.data';
-import { fetchSemiFormula, searchWorkStandardMaterials } from '../services/workStandard.service';
+import { fetchSemiFormula } from '../services/workStandard.service';
 import { findInputOrderCaseVariants } from '../services/workStandardRules';
 import type { WorkStandardFormulaRow } from '../types/workStandard.types';
 
@@ -59,8 +59,9 @@ function formulaRowsKey(rows: WorkStandardFormulaRow[]): string {
 }
 
 type FormulaPickerTarget =
-  | { rowId: F1GridRowId }
-  | { applyPatch: (changes: Partial<WorkStandardFormulaRow>) => void };
+  | { kind: 'row'; rowId: F1GridRowId }
+  | { kind: 'cell'; applyPatch: (changes: Partial<WorkStandardFormulaRow>) => void }
+  | { kind: 'add' };
 
 export function WorkStandardFormulaTab({
   rows,
@@ -230,10 +231,14 @@ export function WorkStandardFormulaTab({
 
   const openMaterialPicker = useCallback(
     (applyPatch: (changes: Partial<WorkStandardFormulaRow>) => void) => {
-      setPickerTarget({ applyPatch });
+      setPickerTarget({ kind: 'cell', applyPatch });
     },
     [],
   );
+
+  const openAddMaterialPicker = useCallback(() => {
+    setPickerTarget({ kind: 'add' });
+  }, []);
 
   const closeMaterialPicker = useCallback(() => {
     setPickerTarget(null);
@@ -242,20 +247,39 @@ export function WorkStandardFormulaTab({
   const openSelectedMaterialPicker = useCallback(() => {
     const [selectedRow] = gridRef.current?.getSelectedRows() ?? [];
     if (!selectedRow) return;
-    setPickerTarget({ rowId: selectedRow.rowId });
+    setPickerTarget({ kind: 'row', rowId: selectedRow.rowId });
   }, []);
 
   const selectMaterial = useCallback(
-    (option: MasterPickerOption) => {
+    (option: MaterialPickerOption) => {
       if (pickerTarget === null) return;
-      if ('rowId' in pickerTarget) {
+      if (pickerTarget.kind === 'row') {
         gridRef.current?.setCellValue(pickerTarget.rowId, 'materialCode', option);
-      } else {
+      } else if (pickerTarget.kind === 'cell') {
         pickerTarget.applyPatch(toFormulaMaterialPatch(option));
       }
       closeMaterialPicker();
     },
     [closeMaterialPicker, pickerTarget],
+  );
+
+  const addMaterialRows = useCallback(
+    (options: MaterialPickerOption[]) => {
+      const current = liveRowsRef.current;
+      const knownIds = new Set(current.flatMap((row) => row.materialId === null ? [] : [row.materialId]));
+      const additions = options.flatMap((option) => {
+        if (knownIds.has(option.materialId)) return [];
+        knownIds.add(option.materialId);
+        return [{ ...createFormulaRow(), ...toFormulaMaterialPatch(option) }];
+      });
+      if (additions.length > 0) {
+        const next = [...current, ...additions];
+        rebase(next);
+        emitRows(next);
+      }
+      closeMaterialPicker();
+    },
+    [closeMaterialPicker, emitRows, rebase],
   );
 
   const contentPercentById = useMemo(
@@ -278,11 +302,11 @@ export function WorkStandardFormulaTab({
   // 하위 행 추가는 없다. 어느 메뉴로든 최상위 원료 행만 추가한다.
   const treeContextMenu = useMemo(
     () => ({
-      onAddRoot: () => gridRef.current?.addRow(),
-      onAddChild: () => gridRef.current?.addRow(),
+      onAddRoot: openAddMaterialPicker,
+      onAddChild: openAddMaterialPicker,
       addChildLabel: '원료 추가',
     }),
-    [],
+    [openAddMaterialPicker],
   );
 
   // F1Tree는 같은 선택을 새 배열로 반복 통지하므로 내용이 같으면 상태를 유지한다.
@@ -328,29 +352,31 @@ export function WorkStandardFormulaTab({
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0 }}>
-      {decimalStatus.status === 'error' || decimalStatus.status === 'unmanaged'
-        || (decimalStatus.status === 'ready' && !percentRule) ? (
-          <Alert severity="error" sx={{ mb: 1 }}>
-            소수점 정책을 확인할 수 없어 중량을 편집할 수 없습니다.
+      <PageMessageSlot>
+        {decimalStatus.status === 'error' || decimalStatus.status === 'unmanaged'
+          || (decimalStatus.status === 'ready' && !percentRule) ? (
+            <Alert severity="error" sx={{ mb: 1 }}>
+              소수점 정책을 확인할 수 없어 중량을 편집할 수 없습니다.
+            </Alert>
+          ) : null}
+        {semiError ? (
+          <Alert severity="warning" sx={{ mb: 1 }}>
+            {semiError}
           </Alert>
         ) : null}
-      {readOnlyNotice ? (
-        <Alert severity="info" sx={{ mb: 1 }}>
-          {readOnlyNotice}
-        </Alert>
-      ) : null}
-      {caseVariants.length > 0 && !readOnlyNotice ? (
-        <Alert severity="warning" role="status" sx={{ mb: 1 }}>
-          {`대소문자·전각 차이만 있는 투입순서가 있습니다(${caseVariants
-            .map((variants) => variants.join(' / '))
-            .join(', ')}). 서로 다른 투입순서로 구분됩니다.`}
-        </Alert>
-      ) : null}
-      {semiError ? (
-        <Alert severity="warning" sx={{ mb: 1 }}>
-          {semiError}
-        </Alert>
-      ) : null}
+        {caseVariants.length > 0 && !readOnlyNotice ? (
+          <Alert severity="warning" role="status" sx={{ mb: 1 }}>
+            {`대소문자·전각 차이만 있는 투입순서가 있습니다(${caseVariants
+              .map((variants) => variants.join(' / '))
+              .join(', ')}). 서로 다른 투입순서로 구분됩니다.`}
+          </Alert>
+        ) : null}
+        {readOnlyNotice ? (
+          <Alert severity="info" sx={{ mb: 1 }}>
+            {readOnlyNotice}
+          </Alert>
+        ) : null}
+      </PageMessageSlot>
       <WorkStandardGridHeader
         title="배합비"
         description={readOnlyNotice ? '상위 품군에 등록된 배합비를 확인하세요.' : '원료를 추가하고 중량을 입력하면 함량이 자동 계산됩니다.'}
@@ -363,7 +389,7 @@ export function WorkStandardFormulaTab({
             variant="outlined"
             startIcon={<AddIcon fontSize="small" />}
             disabled={locked}
-            onClick={() => gridRef.current?.addRow()}
+            onClick={openAddMaterialPicker}
           >
             원료 추가
           </Button>
@@ -419,12 +445,22 @@ export function WorkStandardFormulaTab({
           canExportExcel={false}
         />
       </Box>
-      <MaterialPickerDialog
-        open={pickerTarget !== null && !locked}
-        search={searchWorkStandardMaterials}
-        onClose={closeMaterialPicker}
-        onChange={selectMaterial}
-      />
+      {pickerTarget?.kind === 'add' ? (
+        <MaterialSelectDialog
+          open={!locked}
+          selectionMode="multiple"
+          materialTypeCodes={['RAW']}
+          onClose={closeMaterialPicker}
+          onApply={addMaterialRows}
+        />
+      ) : (
+        <MaterialSelectDialog
+          open={pickerTarget !== null && !locked}
+          materialTypeCodes={['RAW']}
+          onClose={closeMaterialPicker}
+          onChange={selectMaterial}
+        />
+      )}
     </Box>
   );
 }

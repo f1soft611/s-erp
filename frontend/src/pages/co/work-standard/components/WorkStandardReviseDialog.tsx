@@ -1,11 +1,11 @@
-import { Alert, Box, Button, MenuItem, TextField } from '@mui/material';
+import { Alert, Box, Button, Checkbox, ListItemText, MenuItem, TextField } from '@mui/material';
 import { useState } from 'react';
 import { AppSaveButton } from '../../../../shared/components/AppSaveButton';
 import { CommonDialog } from '../../../../shared/components/CommonDialog';
 import type { F1GridOption } from '../../../../shared/components/f1-grid';
 import { CHANGE_REASON_MAX_LENGTH } from '../services/workStandardRules';
 
-export type WorkStandardReviseValues = { changeTypeCode: string; changeReason: string };
+export type WorkStandardReviseValues = { changeTypeCodes: string[]; changeReason: string };
 
 type Props = {
   open: boolean;
@@ -18,7 +18,7 @@ type Props = {
   onClose: () => void;
 };
 
-const EMPTY_VALUES: WorkStandardReviseValues = { changeTypeCode: '', changeReason: '' };
+const EMPTY_VALUES: WorkStandardReviseValues = { changeTypeCodes: [], changeReason: '' };
 
 /** 버전 갱신: 변경구분과 변경사유를 받아 현재 작업표준서 내용으로 새 Revision을 만든다. */
 export function WorkStandardReviseDialog({ open, options, pending, error, onConfirm, onClose }: Props) {
@@ -47,7 +47,7 @@ export function WorkStandardReviseDialog({ open, options, pending, error, onConf
           <AppSaveButton
             variant="contained"
             saving={pending}
-            disabled={pending || !values.changeTypeCode}
+            disabled={pending || values.changeTypeCodes.length === 0}
             onClick={() => onConfirm({ ...values, changeReason: values.changeReason.trim() })}
           >
             버전 갱신
@@ -64,17 +64,44 @@ export function WorkStandardReviseDialog({ open, options, pending, error, onConf
           select
           required
           size="small"
+          margin="none"
           label="변경구분"
-          value={values.changeTypeCode}
+          value={values.changeTypeCodes}
           disabled={pending}
-          onChange={(event) => setValues((current) => ({ ...current, changeTypeCode: event.target.value }))}
+          onChange={(event) => {
+            const next = event.target.value as unknown;
+            const selected = typeof next === 'string' ? next.split(',').filter(Boolean) : next as string[];
+            setValues((current) => ({
+              ...current,
+              changeTypeCodes: options.map((option) => String(option.value)).filter((code) => selected.includes(code)),
+            }));
+          }}
+          slotProps={{
+            inputLabel: { shrink: true },
+            select: {
+              multiple: true,
+              displayEmpty: true,
+              renderValue: (value) => {
+                const codes = value as string[];
+                return codes.length === 0
+                  ? '선택'
+                  : codes.map((code) => options.find((option) => String(option.value) === code)?.label ?? code).join(', ');
+              },
+              SelectDisplayProps: { style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } },
+            },
+            htmlInput: { 'aria-label': '변경구분' },
+          }}
         >
-          <MenuItem value="">
-            <em>선택</em>
-          </MenuItem>
           {options.map((option) => (
-            <MenuItem key={String(option.value)} value={String(option.value)}>
-              {option.label}
+            <MenuItem key={String(option.value)} value={String(option.value)} dense>
+              <Checkbox
+                size="small"
+                checked={values.changeTypeCodes.includes(String(option.value))}
+                tabIndex={-1}
+                disableRipple
+                sx={{ p: 0.5, mr: 0.5 }}
+              />
+              <ListItemText primary={option.label} />
             </MenuItem>
           ))}
         </TextField>
