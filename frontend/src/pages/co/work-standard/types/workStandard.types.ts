@@ -118,6 +118,7 @@ export type WorkStandardHeader = {
   revision: number;
   changeType: string;
   changeTypeCode?: string;
+  changeTypeCodes?: string[];
   /** 작업표준서 번호. 서버가 발급하며 화면에서는 읽기 전용이다. */
   workStandardNo: string;
   /** 관리번호. 사용자가 입력하며 테넌트 내 유일하다. */
@@ -268,6 +269,7 @@ export type WorkStandardCreateRequest = Omit<
 
 export type WorkStandardUpdateRequest = WorkStandardSaveRequestBase & {
   expectedUpdatedAt: WorkStandardTimestamp;
+  changeTypeCodes?: string[];
 };
 
 /** One aggregate POST or PUT body. No UI row keys or display-only master labels are sent. */
@@ -276,13 +278,14 @@ export type WorkStandardSaveRequest = WorkStandardCreateRequest | WorkStandardUp
 /** POST /{workStandardId}/revisions body: the full update body of the base revision plus the change reason. */
 export type WorkStandardReviseRequest = WorkStandardUpdateRequest & {
   changeReason: string;
+  changeTypeCodes: string[];
 };
 
 /** 버전 갱신: 현재 화면 내용(기본정보·전체 행)과 대화상자에서 고른 변경구분·변경사유 */
 export type WorkStandardRevisePayload = Omit<WorkStandardSavePayload, 'mode' | 'workStandardId' | 'expectedUpdatedAt'> & {
   /** 갱신 기준 Revision의 수정 시각 */
   expectedUpdatedAt: WorkStandardTimestamp;
-  changeTypeCode: string;
+  changeTypeCodes: string[];
   changeReason: string;
 };
 
@@ -293,6 +296,7 @@ export type WorkStandardHeaderRecord = {
   itemKind: WorkStandardItemKind;
   groupMaterialId: number | null;
   groupRevision: number | null;
+  changeTypeCodes?: string[] | null;
   changeTypeCode: string;
   workStandardNo: string;
   managementNo: string;
@@ -402,6 +406,7 @@ export type WorkStandardGroupSourceRecord = {
 /** Backend aggregate response. Header is nested; detail arrays and optional group source are siblings. */
 export type WorkStandardRecord = {
   header: WorkStandardHeaderRecord;
+  changeTypeCodes?: string[] | null;
   processRows: WorkStandardProcessRecord[];
   formulaRows: WorkStandardFormulaRecord[];
   subMaterialRows: WorkStandardSubMaterialRecord[];

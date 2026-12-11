@@ -518,6 +518,31 @@ describe('work standard API-backed service', () => {
     });
   });
 
+  it('omits the category list from ordinary updates so existing revision categories are preserved', async () => {
+    api.apiPut.mockResolvedValue({
+      item: { ...responseAggregate, changeTypeCodes: ['FORMULA_CHANGE', 'PROCESS_CHANGE'] },
+    });
+
+    await saveWorkStandard({
+      mode: 'edit',
+      workStandardId: 71,
+      expectedUpdatedAt: '2026-01-03T08:30:00',
+      header: Object.assign(createEmptyWorkStandardHeader(), {
+        materialId: 12,
+        changeTypeCode: 'FORMULA_CHANGE',
+        changeTypeCodes: ['FORMULA_CHANGE', 'PROCESS_CHANGE'],
+        managementNo: 'MGT-071',
+        applyStartDt: '2026-01-02',
+      }),
+      processRows: [],
+      formulaRows: [],
+      subMaterialRows: [],
+      setProductRows: [],
+    });
+
+    expect(api.apiPut.mock.calls[0][1]).not.toHaveProperty('changeTypeCodes');
+  });
+
   it('carries persisted detail IDs in update requests but never sends UI row IDs', async () => {
     api.apiPut.mockResolvedValue({ item: responseAggregate });
     api.apiGet.mockResolvedValue({ item: {
@@ -742,7 +767,7 @@ describe('work standard API-backed service', () => {
       formulaRows: [],
       subMaterialRows: [],
       setProductRows: [],
-      changeTypeCode: 'FORMULA_CHANGE',
+      changeTypeCodes: ['FORMULA_CHANGE'],
       changeReason: ' 배합 조정 ',
     });
 
@@ -767,6 +792,42 @@ describe('work standard API-backed service', () => {
       managementNo: 'MGT-072',
       changeTypeCode: 'FORMULA_CHANGE',
     }));
+  });
+
+  it('sends and restores all selected change categories for a revision', async () => {
+    const changeTypeCodes = ['FORMULA_CHANGE', 'PROCESS_CHANGE'];
+    const aggregate = {
+      ...responseAggregate,
+      changeTypeCodes,
+      header: { ...responseHeader, changeTypeCode: 'FORMULA_CHANGE' },
+    };
+    api.apiPost.mockResolvedValue({ item: aggregate });
+
+    const payload = Object.assign({
+      expectedUpdatedAt: '2026-01-03T08:30:00',
+      header: Object.assign(createEmptyWorkStandardHeader(), {
+        materialId: 12,
+        changeTypeCode: 'CHANGE-A',
+        managementNo: 'MGT-072',
+        applyStartDt: '2026-02-01',
+      }),
+      processRows: [],
+      formulaRows: [],
+      subMaterialRows: [],
+      setProductRows: [],
+      changeTypeCodes: ['FORMULA_CHANGE'],
+      changeReason: '배합 조정',
+    }, { changeTypeCodes });
+
+    const revised = await reviseWorkStandard(71, payload);
+    const [, request] = api.apiPost.mock.calls[0] as [string, Record<string, unknown>];
+
+    expect(request).toEqual(expect.objectContaining({
+      changeType: 'FORMULA_CHANGE',
+      changeTypeCodes,
+      changeReason: '배합 조정',
+    }));
+    expect(revised).toHaveProperty('changeTypeCodes', changeTypeCodes);
   });
 
   it('always sends inputFormulaKeys as an array (empty when unlinked) for every self process row on edit', async () => {
@@ -836,7 +897,7 @@ describe('work standard API-backed service', () => {
       formulaRows: [formulaRow('formula-a', '가'), formulaRow('formula-b', '나')],
       subMaterialRows: [],
       setProductRows: [],
-      changeTypeCode: 'FORMULA_CHANGE',
+      changeTypeCodes: ['FORMULA_CHANGE'],
       changeReason: '배합 조정',
     });
     const [, request] = api.apiPost.mock.calls[0] as [string, {
@@ -859,13 +920,18 @@ describe('work standard API-backed service', () => {
       formulaRows: [],
       subMaterialRows: [],
       setProductRows: [],
+      changeTypeCodes: [],
       changeReason: '',
     };
-    await expect(reviseWorkStandard(71, { ...base, changeTypeCode: 'NEW' }))
+    await expect(reviseWorkStandard(71, { ...base, changeTypeCodes: ['NEW'] }))
       .rejects.toThrow('버전 갱신의 변경구분을 선택해 주세요.');
-    await expect(reviseWorkStandard(71, { ...base, changeTypeCode: '' }))
+    await expect(reviseWorkStandard(71, { ...base, changeTypeCodes: [] }))
       .rejects.toThrow('버전 갱신의 변경구분을 선택해 주세요.');
-    await expect(reviseWorkStandard(71, { ...base, changeTypeCode: 'FORMULA_CHANGE', changeReason: 'x'.repeat(501) }))
+    await expect(reviseWorkStandard(71, {
+      ...base,
+      changeTypeCodes: ['FORMULA_CHANGE'],
+      changeReason: 'x'.repeat(501),
+    }))
       .rejects.toThrow('변경사유는 500자 이하로 입력해 주세요.');
     expect(api.apiPost).not.toHaveBeenCalled();
   });

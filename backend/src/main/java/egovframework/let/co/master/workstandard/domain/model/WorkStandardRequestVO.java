@@ -15,6 +15,8 @@ import lombok.Setter;
 public class WorkStandardRequestVO {
     private Long materialId;
     private String changeType;
+    @Schema(description = "일반 수정·버전 갱신에서 저장할 변경구분 공통코드 목록")
+    private List<String> changeTypeCodes;
     @Schema(description = "사용자가 입력하는 관리번호(필수, 테넌트 내 유일)")
     private String managementNo;
     @Schema(description = "버전 갱신 변경사유(선택, 최대 500자). 신규 등록·수정에서는 사용하지 않음")

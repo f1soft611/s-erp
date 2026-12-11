@@ -1,11 +1,13 @@
 package egovframework.let.co.master.workstandard.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -13,6 +15,9 @@ import java.math.BigDecimal;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.sql.DataSource;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -148,6 +153,12 @@ class WorkStandardSharedPostgresApiIntegrationTest {
     @BeforeEach
     void setUp() {
         jdbc = new JdbcTemplate(source);
+        jdbc.execute("CREATE TABLE IF NOT EXISTS tb_co_work_standard_change_type_dt ("
+                + "tenant_id BIGINT NOT NULL, work_standard_id BIGINT NOT NULL, "
+                + "change_type_code VARCHAR(100) NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, "
+                + "created_by BIGINT NOT NULL, PRIMARY KEY (tenant_id,work_standard_id,change_type_code), "
+                + "FOREIGN KEY (work_standard_id,tenant_id) "
+                + "REFERENCES tb_co_work_standard_hd(work_standard_id,tenant_id))");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM tb_tenant WHERE tenant_id=?", Integer.class, TENANT))
                 .isZero();
         jdbc.update("INSERT INTO tb_tenant(tenant_id,tenant_code,tenant_nm,admin_email) VALUES (?,?,?,?)",
@@ -158,11 +169,15 @@ class WorkStandardSharedPostgresApiIntegrationTest {
                     + "material_type_code) VALUES (?,?,?,?,?)", id, TENANT, "S" + id, "synthetic", "RAW");
         }
         for (String[] entry : new String[][] {
-                {"WORK_STANDARD_CHANGE_TYPE", "NEW"}, {"WORK_STANDARD_BOM_TYPE", "PURCHASE"}}) {
+                {"WORK_STANDARD_CHANGE_TYPE", "NEW", "FORMULA_CHANGE", "PROCESS_CHANGE",
+                        "SUB_MATERIAL_CHANGE", "SET_PRODUCT_CHANGE"},
+                {"WORK_STANDARD_BOM_TYPE", "PURCHASE"}}) {
             Long group = jdbc.queryForObject("INSERT INTO tb_common_code_group(tenant_id,group_code,group_nm) "
                     + "VALUES (?,?,?) RETURNING common_code_group_id", Long.class, TENANT, entry[0], entry[0]);
-            jdbc.update("INSERT INTO tb_common_code_item(tenant_id,group_id,item_code,item_nm) VALUES (?,?,?,?)",
-                    TENANT, group, entry[1], entry[1]);
+            for (int index = 1; index < entry.length; index++) {
+                jdbc.update("INSERT INTO tb_common_code_item(tenant_id,group_id,item_code,item_nm,sort_order) "
+                        + "VALUES (?,?,?,?,?)", TENANT, group, entry[index], entry[index], index * 10);
+            }
         }
         LoginVO user = new LoginVO();
         user.setTenantId(TENANT);
@@ -200,6 +215,65 @@ class WorkStandardSharedPostgresApiIntegrationTest {
                 .andExpect(status().isBadRequest());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM tb_co_work_standard_hd WHERE tenant_id=?",
                 Integer.class, TENANT)).isZero();
+    }
+
+    @Test
+    void revisesAndReloadsAllChangeCategoriesThroughApiAndPostgres() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode original = mapper.readTree(mvc.perform(post(API)
+                .contentType(MediaType.APPLICATION_JSON).content(payload("1.250")))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
+                .path("result").path("item").path("header");
+        long originalId = original.path("workStandardId").asLong();
+        ObjectNode request = (ObjectNode) mapper.readTree(payload("2.500"));
+        request.remove("changeType");
+        request.put("managementNo", "synthetic-revision-" + TENANT);
+        request.put("applyStartDt", "2026-12-12");
+        request.set("expectedUpdatedAt", original.path("updatedAt"));
+        request.putArray("changeTypeCodes").add("SET_PRODUCT_CHANGE").add("SUB_MATERIAL_CHANGE")
+                .add("PROCESS_CHANGE").add("FORMULA_CHANGE");
+
+        JsonNode revised = mapper.readTree(mvc.perform(post(API + "/" + originalId + "/revisions")
+                .contentType(MediaType.APPLICATION_JSON).content(request.toString()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.result.item.changeTypeCodes.length()").value(4))
+                .andReturn().getResponse().getContentAsString()).path("result").path("item");
+        long revisedId = revised.path("header").path("workStandardId").asLong();
+        assertThat(revisedId).isNotEqualTo(originalId);
+        assertThat(jdbc.queryForList("SELECT change_type_code FROM tb_co_work_standard_change_type_dt "
+                + "WHERE tenant_id=? AND work_standard_id=?", String.class, TENANT, revisedId))
+                .containsExactlyInAnyOrder("FORMULA_CHANGE", "PROCESS_CHANGE",
+                        "SUB_MATERIAL_CHANGE", "SET_PRODUCT_CHANGE");
+        mvc.perform(get(API + "/" + revisedId)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.item.changeTypeCodes").value(contains(
+                        "FORMULA_CHANGE", "PROCESS_CHANGE", "SUB_MATERIAL_CHANGE", "SET_PRODUCT_CHANGE")))
+                .andExpect(jsonPath("$.result.item.formulaRows[0].contentWeight").value(2.5));
+        assertThat(jdbc.queryForList("SELECT change_type_code FROM tb_co_work_standard_change_type_dt "
+                + "WHERE tenant_id=? AND work_standard_id=?", String.class, TENANT, originalId))
+                .containsExactly("NEW");
+    }
+
+    @Test
+    void rejectsOrdinaryFormulaChangeWithoutChangingPersistedRows() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode original = mapper.readTree(mvc.perform(post(API)
+                .contentType(MediaType.APPLICATION_JSON).content(payload("1.250")))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
+                .path("result").path("item").path("header");
+        long id = original.path("workStandardId").asLong();
+        ObjectNode request = (ObjectNode) mapper.readTree(payload("2.500"));
+        request.set("expectedUpdatedAt", original.path("updatedAt"));
+        mvc.perform(put(API + "/" + id).contentType(MediaType.APPLICATION_JSON).content(request.toString()))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("SELECT content_weight FROM tb_co_work_standard_formula_dt "
+                + "WHERE tenant_id=? AND work_standard_id=?", BigDecimal.class, TENANT, id))
+                .isEqualByComparingTo("1.250");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tb_co_work_standard_hd WHERE tenant_id=?",
+                Integer.class, TENANT)).isEqualTo(1);
+        mvc.perform(get(API + "/" + id)).andExpect(status().isOk())
+                .andExpect(result -> assertThat(mapper.readTree(result.getResponse().getContentAsString())
+                        .path("result").path("item").path("header").path("updatedAt"))
+                        .isEqualTo(original.path("updatedAt")));
     }
 
     private String payload(String weight) {

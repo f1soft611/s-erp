@@ -73,6 +73,12 @@ class WorkStandardServiceImplTest {
         when(dao.selectActiveUser(any(WorkStandardReferenceCondition.class))).thenReturn(Boolean.TRUE);
         when(dao.selectActiveProcessMap(any(WorkStandardReferenceCondition.class))).thenReturn(Boolean.TRUE);
         when(dao.selectActiveCommonCode(any(WorkStandardReferenceCondition.class))).thenReturn(Boolean.TRUE);
+        when(dao.selectActiveChangeTypeCodes(TENANT_ID))
+                .thenReturn(Arrays.asList("NEW", "PROCESS_CHANGE", "FORMULA_CHANGE",
+                        "QUALITY_ANALYSIS_SPEC_CHANGE"));
+        when(dao.selectActiveChangeTypeCodes(TENANT_ID))
+                .thenReturn(Arrays.asList("NEW", "PROCESS_CHANGE", "FORMULA_CHANGE",
+                        "QUALITY_ANALYSIS_SPEC_CHANGE"));
         when(materialDAO.selectMaterialById(anyMap())).thenAnswer(invocation -> {
             MaterialInfoVO material = new MaterialInfoVO();
             material.setParentAt("N");
@@ -143,10 +149,14 @@ class WorkStandardServiceImplTest {
                 Collections.singletonList(subMaterialRow(1)),
                 Collections.singletonList(setProductRow(1)));
         stubAggregateRows(persisted);
+        when(dao.selectWorkStandardChangeTypeCodes(any(WorkStandardKey.class)))
+                .thenReturn(Collections.singletonList("NEW"));
 
         WorkStandardAggregateVO result = service.createWorkStandard(TENANT_ID, ACTOR_ID, request());
 
         assertThat(result.getHeader().getWorkStandardId()).isEqualTo(DOCUMENT_ID);
+        assertThat(result.getChangeTypeCodes()).containsExactly("NEW");
+        assertThat(result.getHeader().getChangeTypeCodes()).containsExactly("NEW");
         verify(dao).insertWorkStandardHeader(org.mockito.ArgumentMatchers.argThat(value ->
                 TENANT_ID.equals(value.getTenantId())
                         && ACTOR_ID.equals(value.getActorId())
@@ -162,10 +172,34 @@ class WorkStandardServiceImplTest {
                 batch -> batch.getRows().size() == 1 && batch.getRows().get(0).getSortSeq() == 1));
         verify(dao).insertSetProductRows(org.mockito.ArgumentMatchers.argThat(
                 batch -> batch.getRows().size() == 1 && batch.getRows().get(0).getSortSeq() == 1));
+        verify(dao).insertWorkStandardChangeTypeRows(org.mockito.ArgumentMatchers.argThat(
+                rows -> rows.size() == 1
+                        && TENANT_ID.equals(rows.get(0).getTenantId())
+                        && DOCUMENT_ID.equals(rows.get(0).getWorkStandardId())
+                        && ACTOR_ID.equals(rows.get(0).getActorId())
+                        && "NEW".equals(rows.get(0).getChangeTypeCode())));
         verify(history).recordCreate(
                 ChangeDoc.WORK_STANDARD, TENANT_ID, "9", DOCUMENT_ID, managementNo, result);
         verify(idSequenceService).nextValue("WORK_STANDARD_NO", TENANT_ID.toString(),
                 LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE));
+    }
+
+    @Test
+    void createRejectsInactiveSubmittedCategoryBeforeWritingHeader() throws Exception {
+        when(dao.insertWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(DOCUMENT_ID);
+        WorkStandardHeaderVO createdHeader = header(workStandardNo(1L), UPDATED_AT);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class))).thenReturn(createdHeader);
+        stubAggregateRows(aggregate(createdHeader, Collections.emptyList(), Collections.emptyList(),
+                Collections.emptyList(), Collections.emptyList()));
+        WorkStandardRequestVO payload = request();
+        payload.setChangeTypeCodes(Collections.singletonList("UNKNOWN"));
+
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("사용할 수 없는 변경구분입니다.");
+
+        verify(dao, never()).insertWorkStandardHeader(any(WorkStandardHeaderVO.class));
+        verify(dao, never()).insertWorkStandardChangeTypeRows(any());
     }
 
     @Test
@@ -256,17 +290,16 @@ class WorkStandardServiceImplTest {
 
     @Test
     void updateWorkStandard_duplicateManagementNo_throwsConflict() throws Exception {
-        when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class)))
-                .thenReturn(header("WS-21", UPDATED_AT));
+        WorkStandardHeaderVO beforeHeader = header("WS-21", UPDATED_AT);
+        when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(beforeHeader);
         when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class)))
-                .thenReturn(header("WS-21", UPDATED_AT));
-        stubAggregateRows(aggregate(header("WS-21", UPDATED_AT), Collections.emptyList(),
-                Collections.emptyList(), Collections.emptyList(), Collections.emptyList()));
+                .thenReturn(beforeHeader);
+        WorkStandardRequestVO payload = request();
+        payload.setExpectedUpdatedAt(UPDATED_AT);
+        stubAggregateRows(aggregateMatchingRequest(beforeHeader, payload));
         when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenThrow(
                 new DuplicateKeyException("duplicate key value violates unique constraint "
                         + "\"uq_co_work_standard_hd_tenant_management_no\""));
-        WorkStandardRequestVO payload = request();
-        payload.setExpectedUpdatedAt(UPDATED_AT);
 
         assertThatThrownBy(() -> service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload))
                 .isInstanceOfSatisfying(ResponseStatusException.class, ex -> {
@@ -285,12 +318,11 @@ class WorkStandardServiceImplTest {
         when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
         when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class)))
                 .thenReturn(beforeHeader, afterHeader);
-        WorkStandardAggregateVO empty = aggregate(beforeHeader, Collections.emptyList(),
-                Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
-        stubAggregateRows(empty);
         WorkStandardRequestVO payload = request();
         payload.setManagementNo(" NEW-MGMT ");
         payload.setExpectedUpdatedAt(UPDATED_AT);
+        stubAggregateRows(aggregateMatchingRequest(beforeHeader, payload),
+                aggregateMatchingRequest(afterHeader, payload));
 
         service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
 
@@ -311,6 +343,115 @@ class WorkStandardServiceImplTest {
 
         verify(dao, never()).updateWorkStandardHeader(any());
         verifyNoInteractions(history);
+    }
+
+    @Test
+    void updateRejectsProcessChangesBeforeAnyWrite() throws Exception {
+        WorkStandardHeaderVO beforeHeader = header("WS-21", UPDATED_AT);
+        when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(beforeHeader);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class))).thenReturn(beforeHeader);
+        when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
+        WorkStandardRequestVO payload = request();
+        payload.setExpectedUpdatedAt(UPDATED_AT);
+        stubAggregateRows(aggregateMatchingRequest(beforeHeader, payload));
+        payload.getProcessRows().get(0).setDescription("변경된 작업 설명");
+        assertThat(beforeHeader.getUpdatedAt()).isEqualTo(payload.getExpectedUpdatedAt());
+
+        assertThatThrownBy(() -> service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload))
+                .isInstanceOfSatisfying(ResponseStatusException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(ex.getReason())
+                            .isEqualTo("공정절차 또는 배합비 변경은 버전 갱신으로 저장해 주세요.");
+                });
+
+        verifyNoWorkStandardWrites();
+    }
+
+    @Test
+    void updateRejectsFormulaChangesBeforeAnyWrite() throws Exception {
+        WorkStandardHeaderVO beforeHeader = header("WS-21", UPDATED_AT);
+        when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(beforeHeader);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class))).thenReturn(beforeHeader);
+        when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
+        WorkStandardRequestVO payload = request();
+        payload.setExpectedUpdatedAt(UPDATED_AT);
+        stubAggregateRows(aggregateMatchingRequest(beforeHeader, payload));
+        payload.getFormulaRows().get(0).setContentWeight(new BigDecimal("50"));
+        assertThat(beforeHeader.getUpdatedAt()).isEqualTo(payload.getExpectedUpdatedAt());
+
+        assertThatThrownBy(() -> service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload))
+                .isInstanceOfSatisfying(ResponseStatusException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(ex.getReason())
+                            .isEqualTo("공정절차 또는 배합비 변경은 버전 갱신으로 저장해 주세요.");
+                });
+
+        verifyNoWorkStandardWrites();
+    }
+
+    @Test
+    void updateRejectsProcessFormulaAndAuxiliaryChangesBeforeAnyWrite() throws Exception {
+        WorkStandardHeaderVO beforeHeader = header("WS-21", UPDATED_AT);
+        when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(beforeHeader);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class))).thenReturn(beforeHeader);
+        when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
+        WorkStandardRequestVO payload = request();
+        payload.setExpectedUpdatedAt(UPDATED_AT);
+        stubAggregateRows(aggregateMatchingRequest(beforeHeader, payload));
+        payload.getProcessRows().get(0).setDescription("변경된 작업 설명");
+        payload.getFormulaRows().get(0).setContentWeight(new BigDecimal("50"));
+        payload.getSubMaterialRows().get(0).setRequiredQty(new BigDecimal("2"));
+        payload.getSetProductRows().get(0).setQty(new BigDecimal("4"));
+
+        assertThatThrownBy(() -> service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(ex -> ((ResponseStatusException) ex).getStatus())
+                .isEqualTo(HttpStatus.CONFLICT);
+
+        verifyNoWorkStandardWrites();
+    }
+
+    @Test
+    void updateRejectsProcessInputLinkChangesBeforeAnyWrite() throws Exception {
+        WorkStandardHeaderVO beforeHeader = header("WS-21", UPDATED_AT);
+        when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(beforeHeader);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class))).thenReturn(beforeHeader);
+        when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
+        WorkStandardRequestVO payload = request();
+        payload.setExpectedUpdatedAt(UPDATED_AT);
+        payload.getFormulaRows().get(0).setClientKey("formula-201");
+        payload.getProcessRows().get(0).setInputFormulaKeys(Collections.singletonList("formula-201"));
+        stubAggregateRows(aggregateMatchingRequest(beforeHeader, payload));
+        when(dao.selectProcessInputs(any(WorkStandardKey.class))).thenReturn(
+                Collections.singletonList(processInputLink(101L, 201L, 1)));
+        payload.getProcessRows().get(0).setInputFormulaKeys(Collections.<String>emptyList());
+
+        assertThatThrownBy(() -> service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload))
+                .isInstanceOf(ResponseStatusException.class);
+
+        verifyNoWorkStandardWrites();
+    }
+
+    @Test
+    void updateAllowsNoOpProcessAndFormulaWithAuxiliaryOnlyChanges() throws Exception {
+        WorkStandardHeaderVO beforeHeader = header("WS-21", UPDATED_AT);
+        WorkStandardHeaderVO afterHeader = header("WS-21", UPDATED_AT.plusMinutes(1));
+        when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(beforeHeader);
+        when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class)))
+                .thenReturn(beforeHeader, afterHeader);
+        WorkStandardRequestVO payload = request();
+        payload.setExpectedUpdatedAt(UPDATED_AT);
+        stubAggregateRows(aggregateMatchingRequest(beforeHeader, payload),
+                aggregateMatchingRequest(afterHeader, payload));
+        payload.getSubMaterialRows().get(0).setRequiredQty(new BigDecimal("2"));
+        payload.getSetProductRows().get(0).setQty(new BigDecimal("4"));
+
+        service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
+
+        verify(dao).updateWorkStandardHeader(any(WorkStandardHeaderVO.class));
+        verify(dao).insertSubMaterialRows(any());
+        verify(dao).insertSetProductRows(any());
     }
 
     @Test
@@ -344,20 +485,21 @@ class WorkStandardServiceImplTest {
         when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
         when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class)))
                 .thenReturn(beforeHeader, afterHeader);
-        WorkStandardAggregateVO before = aggregate(beforeHeader,
-                Collections.singletonList(processRow(1)), Collections.singletonList(formulaRow(1)),
-                Collections.singletonList(subMaterialRow(1)), Collections.singletonList(setProductRow(1)));
-        WorkStandardAggregateVO after = aggregate(afterHeader,
-                Collections.singletonList(processRow(2)), Collections.singletonList(formulaRow(2)),
-                Collections.singletonList(subMaterialRow(2)), Collections.singletonList(setProductRow(2)));
-        stubAggregateRows(before, after);
         WorkStandardRequestVO payload = request();
         payload.setExpectedUpdatedAt(UPDATED_AT);
+        WorkStandardAggregateVO before = aggregateMatchingRequest(beforeHeader, payload);
+        payload.getSubMaterialRows().get(0).setRequiredQty(new BigDecimal("2"));
+        payload.getSetProductRows().get(0).setQty(new BigDecimal("4"));
+        WorkStandardAggregateVO after = aggregateMatchingRequest(afterHeader, payload);
+        List<String> existingCategories = Arrays.asList("PROCESS_CHANGE", "FORMULA_CHANGE");
+        when(dao.selectWorkStandardChangeTypeCodes(any(WorkStandardKey.class))).thenReturn(existingCategories);
+        stubAggregateRows(before, after);
 
         WorkStandardAggregateVO result = service.updateWorkStandard(
                 TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
 
-        assertThat(result.getProcessRows()).extracting(WorkStandardProcessVO::getSortSeq).containsExactly(2);
+        assertThat(result.getProcessRows()).extracting(WorkStandardProcessVO::getSortSeq).containsExactly(1);
+        assertThat(result.getChangeTypeCodes()).containsExactlyElementsOf(existingCategories);
         verify(dao).selectWorkStandardHeaderForUpdate(org.mockito.ArgumentMatchers.argThat(
                 key -> TENANT_ID.equals(key.getTenantId()) && DOCUMENT_ID.equals(key.getWorkStandardId())));
         verify(dao).updateWorkStandardHeader(org.mockito.ArgumentMatchers.argThat(value ->
@@ -370,65 +512,139 @@ class WorkStandardServiceImplTest {
         verify(dao).shiftSubMaterialSortSequences(any());
         verify(dao).shiftSetProductSortSequences(any());
         verify(dao).deleteProcessRowsExceptIds(org.mockito.ArgumentMatchers.argThat(
-                batch -> batch.getRows().isEmpty()));
+                batch -> batch.getRows().size() == 1));
         verify(dao).deleteFormulaRowsExceptIds(org.mockito.ArgumentMatchers.argThat(
-                batch -> batch.getRows().isEmpty()));
+                batch -> batch.getRows().size() == 1));
         verify(dao).deleteSubMaterialRowsExceptIds(org.mockito.ArgumentMatchers.argThat(
-                batch -> batch.getRows().isEmpty()));
+                batch -> batch.getRows().size() == 1));
         verify(dao).deleteSetProductRowsExceptIds(org.mockito.ArgumentMatchers.argThat(
-                batch -> batch.getRows().isEmpty()));
+                batch -> batch.getRows().size() == 1));
         verify(dao).insertProcessRows(any());
         verify(dao).insertFormulaRows(any());
         verify(dao).insertSubMaterialRows(any());
         verify(dao).insertSetProductRows(any());
+        verify(dao, never()).deleteWorkStandardChangeTypeRows(any(WorkStandardKey.class));
         verify(history).recordUpdate(eq(ChangeDoc.WORK_STANDARD), eq(TENANT_ID), eq("9"), eq(DOCUMENT_ID),
                 eq("WS-21"), org.mockito.ArgumentMatchers.argThat(snapshot ->
                         snapshot instanceof WorkStandardAggregateVO
                                 && ((WorkStandardAggregateVO) snapshot).getFormulaRows().size() == 1
                                 && ((WorkStandardAggregateVO) snapshot).getProcessRows().size() == 1
                                 && ((WorkStandardAggregateVO) snapshot).getSubMaterialRows().size() == 1
-                                && ((WorkStandardAggregateVO) snapshot).getSetProductRows().size() == 1), eq(result));
+                                && ((WorkStandardAggregateVO) snapshot).getSetProductRows().size() == 1
+                                && ((WorkStandardAggregateVO) snapshot).getChangeTypeCodes()
+                                        .equals(existingCategories)), eq(result));
     }
 
     @Test
-    void updatePreservesDetailIdsAndRegistrationAuditValues() throws Exception {
-        LocalDateTime createdAt = UPDATED_AT.minusDays(3);
-        WorkStandardProcessVO oldProcess = processRow(1);
-        oldProcess.setProcessDetailId(101L);
-        oldProcess.setCreatedAt(createdAt);
-        oldProcess.setCreatedBy(11L);
-        WorkStandardFormulaVO oldFormula = formulaRow(1);
-        oldFormula.setFormulaDetailId(202L);
-        oldFormula.setCreatedAt(createdAt);
-        oldFormula.setCreatedBy(12L);
-        WorkStandardSubMaterialVO oldSubMaterial = subMaterialRow(1);
-        oldSubMaterial.setSubMaterialDetailId(303L);
-        oldSubMaterial.setCreatedAt(createdAt);
-        oldSubMaterial.setCreatedBy(13L);
-        WorkStandardSetProductVO oldSetProduct = setProductRow(1);
-        oldSetProduct.setSetProductDetailId(404L);
-        oldSetProduct.setCreatedAt(createdAt);
-        oldSetProduct.setCreatedBy(14L);
+    void updateReplacesExplicitChangeTypeCodesInCommonCodeOrder() throws Exception {
         WorkStandardHeaderVO beforeHeader = header("WS-21", UPDATED_AT);
         WorkStandardHeaderVO afterHeader = header("WS-21", UPDATED_AT.plusMinutes(1));
         when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(beforeHeader);
         when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
         when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class)))
                 .thenReturn(beforeHeader, afterHeader);
-        WorkStandardAggregateVO before = aggregate(beforeHeader,
-                Collections.singletonList(oldProcess), Collections.singletonList(oldFormula),
-                Collections.singletonList(oldSubMaterial), Collections.singletonList(oldSetProduct));
-        stubAggregateRows(before, before);
-
-        ObjectMapper mapper = new ObjectMapper().findAndRegisterModules()
-                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-        ObjectNode body = mapper.valueToTree(request());
-        ((ObjectNode) body.withArray("processRows").get(0)).put("processDetailId", 101L);
-        ((ObjectNode) body.withArray("formulaRows").get(0)).put("formulaDetailId", 202L);
-        ((ObjectNode) body.withArray("subMaterialRows").get(0)).put("subMaterialDetailId", 303L);
-        ((ObjectNode) body.withArray("setProductRows").get(0)).put("setProductDetailId", 404L);
-        WorkStandardRequestVO payload = mapper.treeToValue(body, WorkStandardRequestVO.class);
+        when(dao.selectWorkStandardChangeTypeCodes(any(WorkStandardKey.class)))
+                .thenReturn(Collections.singletonList("FORMULA_CHANGE"),
+                        Arrays.asList("PROCESS_CHANGE", "FORMULA_CHANGE"));
+        WorkStandardRequestVO payload = request();
         payload.setExpectedUpdatedAt(UPDATED_AT);
+        payload.setChangeTypeCodes(Arrays.asList("FORMULA_CHANGE", "PROCESS_CHANGE", "FORMULA_CHANGE"));
+        stubAggregateRows(aggregateMatchingRequest(beforeHeader, payload),
+                aggregateMatchingRequest(afterHeader, payload));
+
+        WorkStandardAggregateVO updated = service.updateWorkStandard(
+                TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
+
+        assertThat(updated.getChangeTypeCodes()).containsExactly("PROCESS_CHANGE", "FORMULA_CHANGE");
+        verify(dao).updateWorkStandardHeader(org.mockito.ArgumentMatchers.argThat(header ->
+                "PROCESS_CHANGE".equals(header.getChangeTypeCode())));
+        verify(dao).deleteWorkStandardChangeTypeRows(org.mockito.ArgumentMatchers.argThat(
+                key -> TENANT_ID.equals(key.getTenantId()) && DOCUMENT_ID.equals(key.getWorkStandardId())));
+        verify(dao).insertWorkStandardChangeTypeRows(org.mockito.ArgumentMatchers.argThat(rows ->
+                rows.size() == 2
+                        && "PROCESS_CHANGE".equals(rows.get(0).getChangeTypeCode())
+                        && "FORMULA_CHANGE".equals(rows.get(1).getChangeTypeCode())));
+    }
+
+    @Test
+    void updateAcceptsChangeTypeCodesWithoutLegacyScalarAndSynchronizesFirstCode() throws Exception {
+        WorkStandardHeaderVO beforeHeader = header("WS-21", UPDATED_AT);
+        WorkStandardHeaderVO afterHeader = header("WS-21", UPDATED_AT.plusMinutes(1));
+        when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(beforeHeader);
+        when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class)))
+                .thenReturn(beforeHeader, afterHeader);
+        when(dao.selectWorkStandardChangeTypeCodes(any(WorkStandardKey.class)))
+                .thenReturn(Collections.emptyList(), Arrays.asList("PROCESS_CHANGE", "FORMULA_CHANGE"));
+        WorkStandardRequestVO payload = request();
+        payload.setExpectedUpdatedAt(UPDATED_AT);
+        payload.setChangeType(null);
+        payload.setChangeTypeCodes(Arrays.asList("FORMULA_CHANGE", "PROCESS_CHANGE"));
+        stubAggregateRows(aggregateMatchingRequest(beforeHeader, payload),
+                aggregateMatchingRequest(afterHeader, payload));
+
+        WorkStandardAggregateVO updated = service.updateWorkStandard(
+                TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
+
+        assertThat(updated.getChangeTypeCodes()).containsExactly("PROCESS_CHANGE", "FORMULA_CHANGE");
+        verify(dao).updateWorkStandardHeader(org.mockito.ArgumentMatchers.argThat(header ->
+                "PROCESS_CHANGE".equals(header.getChangeTypeCode())));
+        verify(dao).insertWorkStandardChangeTypeRows(org.mockito.ArgumentMatchers.argThat(rows ->
+                rows.size() == 2
+                        && "PROCESS_CHANGE".equals(rows.get(0).getChangeTypeCode())
+                        && "FORMULA_CHANGE".equals(rows.get(1).getChangeTypeCode())));
+    }
+
+    @Test
+    void updateRejectsExplicitlyEmptyChangeTypeCodesBeforeAnyWrite() throws Exception {
+        WorkStandardHeaderVO beforeHeader = header("WS-21", UPDATED_AT);
+        when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(beforeHeader);
+        when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class))).thenReturn(beforeHeader);
+        when(dao.selectWorkStandardChangeTypeCodes(any(WorkStandardKey.class)))
+                .thenReturn(Collections.singletonList("FORMULA_CHANGE"));
+        stubAggregateRows(aggregate(beforeHeader, Collections.emptyList(), Collections.emptyList(),
+                Collections.emptyList(), Collections.emptyList()));
+        WorkStandardRequestVO payload = request();
+        payload.setExpectedUpdatedAt(UPDATED_AT);
+        payload.setChangeTypeCodes(Collections.<String>emptyList());
+
+        assertThatThrownBy(() -> service.updateWorkStandard(
+                TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("변경구분은 하나 이상 선택해 주세요.");
+
+        verify(dao, never()).updateWorkStandardHeader(any(WorkStandardHeaderVO.class));
+        verify(dao, never()).deleteWorkStandardChangeTypeRows(any(WorkStandardKey.class));
+        verify(dao, never()).insertWorkStandardChangeTypeRows(any());
+        verifyNoInteractions(history);
+    }
+
+    @Test
+    void updatePreservesDetailIdsAndRegistrationAuditValues() throws Exception {
+        LocalDateTime createdAt = UPDATED_AT.minusDays(3);
+        WorkStandardHeaderVO beforeHeader = header("WS-21", UPDATED_AT);
+        WorkStandardHeaderVO afterHeader = header("WS-21", UPDATED_AT.plusMinutes(1));
+        when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(beforeHeader);
+        when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class)))
+                .thenReturn(beforeHeader, afterHeader);
+        WorkStandardRequestVO payload = requestWithDetailIds(101L, 202L, 303L, 404L);
+        payload.setExpectedUpdatedAt(UPDATED_AT);
+        WorkStandardAggregateVO before = aggregateMatchingRequest(beforeHeader, payload);
+        WorkStandardProcessVO oldProcess = before.getProcessRows().get(0);
+        oldProcess.setCreatedAt(createdAt);
+        oldProcess.setCreatedBy(11L);
+        WorkStandardFormulaVO oldFormula = before.getFormulaRows().get(0);
+        oldFormula.setCreatedAt(createdAt);
+        oldFormula.setCreatedBy(12L);
+        WorkStandardSubMaterialVO oldSubMaterial = before.getSubMaterialRows().get(0);
+        oldSubMaterial.setCreatedAt(createdAt);
+        oldSubMaterial.setCreatedBy(13L);
+        WorkStandardSetProductVO oldSetProduct = before.getSetProductRows().get(0);
+        oldSetProduct.setCreatedAt(createdAt);
+        oldSetProduct.setCreatedBy(14L);
+        stubAggregateRows(before, before);
 
         service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
 
@@ -515,42 +731,24 @@ class WorkStandardServiceImplTest {
     }
 
     @Test
-    void updateWithEmptyArraysDeletesProcessSubMaterialAndSetProductRowsButKeepsTheRequiredFormula() throws Exception {
+    void updateRejectsClearingProcessRowsWithoutVersionUpdate() throws Exception {
         WorkStandardHeaderVO existing = header("WS-21", UPDATED_AT);
         when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(existing);
         when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
         when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class)))
-                .thenReturn(existing, header("WS-21", UPDATED_AT.plusMinutes(1)));
-        WorkStandardAggregateVO before = aggregate(existing,
-                Collections.singletonList(processRow(1)), Collections.singletonList(formulaRow(1)),
-                Collections.singletonList(subMaterialRow(1)), Collections.singletonList(setProductRow(1)));
-        WorkStandardAggregateVO after = aggregate(header("WS-21", UPDATED_AT.plusMinutes(1)),
-                Collections.emptyList(), Collections.singletonList(formulaRow(1)), Collections.emptyList(),
-                Collections.emptyList());
-        stubAggregateRows(before, after);
+                .thenReturn(existing);
         WorkStandardRequestVO payload = request();
         payload.setExpectedUpdatedAt(UPDATED_AT);
+        stubAggregateRows(aggregateMatchingRequest(existing, payload));
         payload.setProcessRows(Collections.emptyList());
         payload.setSubMaterialRows(Collections.emptyList());
         payload.setSetProductRows(Collections.emptyList());
 
-        WorkStandardAggregateVO saved = service.updateWorkStandard(
-                TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
-
-        assertThat(saved.getProcessRows()).isEmpty();
-        assertThat(saved.getFormulaRows()).hasSize(1);
-        assertThat(saved.getSubMaterialRows()).isEmpty();
-        assertThat(saved.getSetProductRows()).isEmpty();
-        verify(dao).deleteProcessRowsExceptIds(org.mockito.ArgumentMatchers.argThat(
-                batch -> batch.getRows().isEmpty()));
-        verify(dao).deleteFormulaRowsExceptIds(org.mockito.ArgumentMatchers.argThat(
-                batch -> batch.getRows().isEmpty()));
-        verify(dao).insertFormulaRows(org.mockito.ArgumentMatchers.argThat(
-                batch -> batch.getRows().size() == 1));
-        verify(dao).deleteSubMaterialRowsExceptIds(org.mockito.ArgumentMatchers.argThat(
-                batch -> batch.getRows().isEmpty()));
-        verify(dao).deleteSetProductRowsExceptIds(org.mockito.ArgumentMatchers.argThat(
-                batch -> batch.getRows().isEmpty()));
+        assertThatThrownBy(() -> service.updateWorkStandard(
+                TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload))
+                .isInstanceOfSatisfying(ResponseStatusException.class, ex ->
+                        assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT));
+        verifyNoWorkStandardWrites();
         verify(dao, never()).insertProcessRows(any());
         verify(dao, never()).insertSubMaterialRows(any());
         verify(dao, never()).insertSetProductRows(any());
@@ -935,6 +1133,8 @@ class WorkStandardServiceImplTest {
         when(dao.selectFormulaRows(any())).thenReturn(Collections.singletonList(formulaRow(1)));
         when(dao.selectSubMaterialRows(any())).thenReturn(Collections.singletonList(subMaterialRow(1)));
         when(dao.selectSetProductRows(any())).thenReturn(Collections.singletonList(setProductRow(1)));
+        when(dao.selectWorkStandardChangeTypeCodes(any(WorkStandardKey.class)))
+                .thenReturn(Collections.singletonList("PROCESS_CHANGE"));
         when(dao.deleteWorkStandardHeader(any(WorkStandardKey.class))).thenReturn(1);
 
         service.deleteWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID);
@@ -947,6 +1147,9 @@ class WorkStandardServiceImplTest {
                 key -> TENANT_ID.equals(key.getTenantId()) && DOCUMENT_ID.equals(key.getWorkStandardId())));
         verify(dao).deleteSetProductRows(org.mockito.ArgumentMatchers.argThat(
                 key -> TENANT_ID.equals(key.getTenantId()) && DOCUMENT_ID.equals(key.getWorkStandardId())));
+        org.mockito.InOrder deleteOrder = org.mockito.Mockito.inOrder(dao);
+        deleteOrder.verify(dao).deleteWorkStandardChangeTypeRows(any(WorkStandardKey.class));
+        deleteOrder.verify(dao).deleteWorkStandardHeader(any(WorkStandardKey.class));
         verify(dao).deleteWorkStandardHeader(org.mockito.ArgumentMatchers.argThat(
                 key -> TENANT_ID.equals(key.getTenantId()) && DOCUMENT_ID.equals(key.getWorkStandardId())));
         verify(history).recordDelete(eq(ChangeDoc.WORK_STANDARD), eq(TENANT_ID), eq("9"), eq(DOCUMENT_ID),
@@ -955,7 +1158,9 @@ class WorkStandardServiceImplTest {
                                 && ((WorkStandardAggregateVO) snapshot).getProcessRows().size() == 1
                                 && ((WorkStandardAggregateVO) snapshot).getFormulaRows().size() == 1
                                 && ((WorkStandardAggregateVO) snapshot).getSubMaterialRows().size() == 1
-                                && ((WorkStandardAggregateVO) snapshot).getSetProductRows().size() == 1));
+                                && ((WorkStandardAggregateVO) snapshot).getSetProductRows().size() == 1
+                                && ((WorkStandardAggregateVO) snapshot).getChangeTypeCodes()
+                                        .equals(Collections.singletonList("PROCESS_CHANGE"))));
     }
 
     @Test
@@ -986,7 +1191,7 @@ class WorkStandardServiceImplTest {
         WorkStandardHeaderVO revised = header(workStandardNo(1L), UPDATED_AT.plusMinutes(1));
         revised.setWorkStandardId(REVISION_ID);
         revised.setRevision((short) 2);
-        revised.setChangeTypeCode("FORMULA_CHANGE");
+        revised.setChangeTypeCode("PROCESS_CHANGE");
         revised.setChangeReason("배합비 조정");
         stubRevisionBase(base, revised);
         WorkStandardProcessVO baseProcess = processRow(1);
@@ -995,10 +1200,14 @@ class WorkStandardServiceImplTest {
                 Collections.singletonList(formulaRow(1)), Collections.singletonList(subMaterialRow(1)),
                 Collections.singletonList(setProductRow(1)));
         stubAggregateRows(baseAggregate);
+        List<String> sortedCategories = Arrays.asList("PROCESS_CHANGE", "FORMULA_CHANGE");
+        when(dao.selectWorkStandardChangeTypeCodes(any(WorkStandardKey.class)))
+                .thenReturn(Collections.emptyList(), sortedCategories, Collections.emptyList());
         when(dao.insertWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(REVISION_ID);
         when(dao.updatePreviousRevisionEndDate(any(WorkStandardHeaderVO.class))).thenReturn(1);
         WorkStandardRequestVO payload = requestWithDetailIds(101L, null, null, null);
-        payload.setChangeType("FORMULA_CHANGE");
+        payload.setChangeType(null);
+        payload.setChangeTypeCodes(Arrays.asList("FORMULA_CHANGE", "PROCESS_CHANGE", "FORMULA_CHANGE"));
         payload.setManagementNo(" MGMT-22 ");
         payload.setChangeReason("  배합비 조정  ");
         payload.setApplyStartDt(LocalDate.of(2027, 1, 1));
@@ -1008,14 +1217,21 @@ class WorkStandardServiceImplTest {
         WorkStandardAggregateVO result = service.reviseWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
 
         assertThat(result.getHeader().getWorkStandardId()).isEqualTo(REVISION_ID);
+        assertThat(result.getChangeTypeCodes()).containsExactlyElementsOf(sortedCategories);
+        assertThat(result.getHeader().getChangeTypeCodes()).containsExactlyElementsOf(sortedCategories);
         verify(dao).insertWorkStandardHeader(org.mockito.ArgumentMatchers.argThat(value ->
                 value.getRevision() == (short) 2
                         && Long.valueOf(3L).equals(value.getMaterialId())
                         && "single".equals(value.getItemKind())
-                        && "FORMULA_CHANGE".equals(value.getChangeTypeCode())
+                        && "PROCESS_CHANGE".equals(value.getChangeTypeCode())
                         && "MGMT-22".equals(value.getManagementNo())
                         && "배합비 조정".equals(value.getChangeReason())
                         && workStandardNo(1L).equals(value.getWorkStandardNo())));
+        verify(dao).insertWorkStandardChangeTypeRows(org.mockito.ArgumentMatchers.argThat(rows ->
+                rows.size() == 2
+                        && "PROCESS_CHANGE".equals(rows.get(0).getChangeTypeCode())
+                        && "FORMULA_CHANGE".equals(rows.get(1).getChangeTypeCode())
+                        && REVISION_ID.equals(rows.get(0).getWorkStandardId())));
         verify(dao).updatePreviousRevisionEndDate(org.mockito.ArgumentMatchers.argThat(value ->
                 DOCUMENT_ID.equals(value.getWorkStandardId())
                         && TENANT_ID.equals(value.getTenantId())
@@ -1057,13 +1273,43 @@ class WorkStandardServiceImplTest {
     @Test
     void reviseWorkStandard_rejectsNewChangeType() throws Exception {
         WorkStandardRequestVO payload = revisionRequest(LocalDate.of(2027, 1, 1));
-        payload.setChangeType(" NEW ");
+        payload.setChangeTypeCodes(Collections.singletonList("NEW"));
 
         assertThatThrownBy(() -> service.reviseWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("버전 갱신에는 신규등록 변경구분을 사용할 수 없습니다.");
 
         verify(dao, never()).insertWorkStandardHeader(any());
+        verifyNoInteractions(history);
+    }
+
+    @Test
+    void reviseWorkStandard_rejectsInvalidCategoryListsBeforeAnyWrite() throws Exception {
+        WorkStandardHeaderVO base = header("WS-21", UPDATED_AT);
+        WorkStandardHeaderVO revised = header(workStandardNo(1L), UPDATED_AT.plusMinutes(1));
+        revised.setWorkStandardId(REVISION_ID);
+        stubRevisionBase(base, revised);
+        stubAggregateRows(aggregate(base, Collections.emptyList(), Collections.emptyList(),
+                Collections.emptyList(), Collections.emptyList()));
+        when(dao.insertWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(REVISION_ID);
+        when(dao.selectActiveCommonCode(org.mockito.ArgumentMatchers.argThat(condition ->
+                "INACTIVE".equals(condition.getItemCode())))).thenReturn(Boolean.FALSE);
+
+        for (String[] codes : new String[][] {
+                new String[] {"UNKNOWN"},
+                new String[] {"INACTIVE"},
+                new String[] {"NEW"},
+                new String[0]
+        }) {
+            WorkStandardRequestVO payload = requestWithChangeTypeCodes(
+                    revisionRequest(LocalDate.of(2027, 1, 1)), codes);
+            assertThatThrownBy(() -> service.reviseWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload))
+                    .as("categories " + Arrays.toString(codes))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        verify(dao, never()).updatePreviousRevisionEndDate(any(WorkStandardHeaderVO.class));
+        verify(dao, never()).insertWorkStandardHeader(any(WorkStandardHeaderVO.class));
         verifyNoInteractions(history);
     }
 
@@ -1490,29 +1736,17 @@ class WorkStandardServiceImplTest {
     }
 
     @Test
-    void updateDeletesLinksBeforeRowDeletesAndRewritesThem() throws Exception {
-        WorkStandardHeaderVO beforeHeader = header("WS-21", UPDATED_AT);
-        WorkStandardHeaderVO afterHeader = header("WS-21", UPDATED_AT.plusMinutes(1));
-        when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(beforeHeader);
-        when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
-        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class))).thenReturn(beforeHeader, afterHeader);
-        stubSavedRows();
-        WorkStandardRequestVO payload = linkRequest();
-        payload.setExpectedUpdatedAt(UPDATED_AT);
+    void updateRejectsProcessInputChangesBeforeDeletingLinks() throws Exception {
+        stubUpdateWithExistingLinks(false);
+        WorkStandardRequestVO payload = updatePayloadForExistingRows();
         payload.getProcessRows().get(0).setInputFormulaKeys(Arrays.asList("k1", "k2"));
 
-        service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
+        assertThatThrownBy(() -> service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload))
+                .isInstanceOfSatisfying(ResponseStatusException.class, ex ->
+                        assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT));
 
-        org.mockito.InOrder order = org.mockito.Mockito.inOrder(dao);
-        order.verify(dao).deleteProcessInputs(any(WorkStandardKey.class));
-        order.verify(dao).deleteProcessRowsExceptIds(any());
-        order.verify(dao).deleteFormulaRowsExceptIds(any());
-        order.verify(dao).insertProcessRows(any());
-        order.verify(dao).insertFormulaRows(any());
-        order.verify(dao).insertProcessInputs(org.mockito.ArgumentMatchers.argThat(batch ->
-                batch.getRows().size() == 2
-                        && Long.valueOf(601L).equals(batch.getRows().get(0).getFormulaDetailId())
-                        && Long.valueOf(602L).equals(batch.getRows().get(1).getFormulaDetailId())));
+        verify(dao, never()).deleteProcessInputs(any(WorkStandardKey.class));
+        verify(dao, never()).updateWorkStandardHeader(any(WorkStandardHeaderVO.class));
     }
 
     @Test
@@ -1544,6 +1778,7 @@ class WorkStandardServiceImplTest {
         when(dao.insertWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(REVISION_ID);
         WorkStandardRequestVO payload = linkRequest();
         payload.setChangeType("FORMULA_CHANGE");
+        payload.setChangeTypeCodes(Collections.singletonList("FORMULA_CHANGE"));
         payload.setManagementNo("MGMT-22");
         payload.setApplyStartDt(LocalDate.of(2027, 1, 1));
         payload.setApplyEndDt(null);
@@ -1561,13 +1796,15 @@ class WorkStandardServiceImplTest {
     }
 
     @Test
-    void updateMapsKeysToIdsFollowingNewPositionsAfterReorderRemovalAndNewRow() throws Exception {
+    void reviseMapsKeysToIdsFollowingNewPositionsAfterReorderRemovalAndNewRow() throws Exception {
         WorkStandardHeaderVO beforeHeader = header("WS-21", UPDATED_AT);
-        WorkStandardHeaderVO afterHeader = header("WS-21", UPDATED_AT.plusMinutes(1));
-        when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(beforeHeader);
-        when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
-        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class))).thenReturn(beforeHeader, afterHeader);
-        // 호출 순서: 수정 전 aggregate 조회, 저장 후 연결용 읽기, 수정 후 aggregate 조회
+        beforeHeader.setApplyEndDt(null);
+        WorkStandardHeaderVO revisedHeader = header(workStandardNo(1L), UPDATED_AT.plusMinutes(1));
+        revisedHeader.setWorkStandardId(REVISION_ID);
+        revisedHeader.setRevision((short) 2);
+        stubRevisionBase(beforeHeader, revisedHeader);
+        when(dao.insertWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(REVISION_ID);
+        // 호출 순서: 기준 aggregate 조회, 저장 후 연결용 읽기, 새 revision aggregate 조회
         java.util.List<WorkStandardProcessVO> processesBefore = Arrays.asList(
                 processWithId(501L, 1), processWithId(502L, 2), processWithId(503L, 3));
         java.util.List<WorkStandardProcessVO> processesAfter = Arrays.asList(
@@ -1584,6 +1821,11 @@ class WorkStandardServiceImplTest {
         when(dao.selectSetProductRows(any(WorkStandardKey.class))).thenReturn(Collections.emptyList());
 
         WorkStandardRequestVO payload = linkRequest();
+        payload.setChangeType("FORMULA_CHANGE");
+        payload.setChangeTypeCodes(Collections.singletonList("FORMULA_CHANGE"));
+        payload.setManagementNo("MGMT-22");
+        payload.setApplyStartDt(LocalDate.of(2027, 1, 1));
+        payload.setApplyEndDt(null);
         payload.setExpectedUpdatedAt(UPDATED_AT);
         // 배합비: 13(kA)이 맨 앞, 11(kB), 12 삭제, 새 행(kC)
         Long[] formulaIds = {13L, 11L, null};
@@ -1612,7 +1854,7 @@ class WorkStandardServiceImplTest {
         p501.setDescription("세 번째 작업");
         payload.setProcessRows(Arrays.asList(p503, pNew, p501));
 
-        service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
+        service.reviseWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
 
         org.mockito.ArgumentCaptor<WorkStandardProcessInputBatchVO> captor =
                 org.mockito.ArgumentCaptor.forClass(WorkStandardProcessInputBatchVO.class);
@@ -1633,11 +1875,18 @@ class WorkStandardServiceImplTest {
         when(dao.selectWorkStandardHeaderForUpdate(any(WorkStandardKey.class))).thenReturn(beforeHeader);
         when(dao.updateWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(1);
         when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class))).thenReturn(beforeHeader, afterHeader);
-        stubSavedRows();
         if (firstHasLink) {
             when(dao.selectProcessInputs(any(WorkStandardKey.class))).thenReturn(
                     Collections.singletonList(processInputLink(501L, 601L, 1)));
+        } else {
+            when(dao.selectProcessInputs(any(WorkStandardKey.class))).thenReturn(Collections.<WorkStandardProcessInputVO>emptyList());
         }
+        WorkStandardRequestVO baseline = updatePayloadForExistingRows();
+        if (firstHasLink) {
+            baseline.getProcessRows().get(0).setInputFormulaKeys(Collections.singletonList("k1"));
+        }
+        WorkStandardAggregateVO before = aggregateMatchingRequest(beforeHeader, baseline);
+        stubAggregateRows(before, before);
     }
 
     private WorkStandardRequestVO updatePayloadForExistingRows() {
@@ -1645,6 +1894,9 @@ class WorkStandardServiceImplTest {
         payload.setExpectedUpdatedAt(UPDATED_AT);
         payload.getProcessRows().get(0).setProcessDetailId(501L);
         payload.getProcessRows().get(1).setProcessDetailId(502L);
+        for (int i = 0; i < payload.getFormulaRows().size(); i++) {
+            payload.getFormulaRows().get(i).setFormulaDetailId(601L + i);
+        }
         return payload;
     }
 
@@ -1668,10 +1920,12 @@ class WorkStandardServiceImplTest {
         WorkStandardRequestVO payload = updatePayloadForExistingRows();
         payload.getProcessRows().get(0).setInputFormulaKeys(Collections.<String>emptyList());
 
-        service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload);
+        assertThatThrownBy(() -> service.updateWorkStandard(TENANT_ID, ACTOR_ID, DOCUMENT_ID, payload))
+                .isInstanceOfSatisfying(ResponseStatusException.class, ex ->
+                        assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT));
 
-        verify(dao).deleteProcessInputs(any(WorkStandardKey.class));
-        verify(dao, never()).insertProcessInputs(any());
+        verify(dao, never()).deleteProcessInputs(any(WorkStandardKey.class));
+        verify(dao, never()).updateWorkStandardHeader(any(WorkStandardHeaderVO.class));
     }
 
     @Test
@@ -1779,11 +2033,24 @@ class WorkStandardServiceImplTest {
     private WorkStandardRequestVO revisionRequest(LocalDate applyStartDt) {
         WorkStandardRequestVO payload = request();
         payload.setChangeType("FORMULA_CHANGE");
+        payload.setChangeTypeCodes(Collections.singletonList("FORMULA_CHANGE"));
         payload.setManagementNo("MGMT-22");
         payload.setApplyStartDt(applyStartDt);
         payload.setApplyEndDt(null);
         payload.setExpectedUpdatedAt(UPDATED_AT);
         return payload;
+    }
+
+    private WorkStandardRequestVO requestWithChangeTypeCodes(
+            WorkStandardRequestVO request, String[] codes) throws Exception {
+        ObjectMapper mapper = new ObjectMapper().findAndRegisterModules()
+                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        ObjectNode json = mapper.valueToTree(request);
+        com.fasterxml.jackson.databind.node.ArrayNode categories = json.putArray("changeTypeCodes");
+        for (String code : codes) {
+            categories.add(code);
+        }
+        return mapper.treeToValue(json, WorkStandardRequestVO.class);
     }
 
     private WorkStandardRequestVO request() {
@@ -1856,6 +2123,107 @@ class WorkStandardServiceImplTest {
         aggregate.setSubMaterialRows(subMaterialRows);
         aggregate.setSetProductRows(setProductRows);
         return aggregate;
+    }
+
+    private WorkStandardAggregateVO aggregateMatchingRequest(
+            WorkStandardHeaderVO header, WorkStandardRequestVO request) {
+        List<WorkStandardFormulaVO> formulas = new java.util.ArrayList<WorkStandardFormulaVO>();
+        Map<String, Long> formulaIdsByKey = new HashMap<String, Long>();
+        for (int i = 0; i < request.getFormulaRows().size(); i++) {
+            WorkStandardRequestVO.FormulaRow source = request.getFormulaRows().get(i);
+            Long id = source.getFormulaDetailId() == null ? 201L + i : source.getFormulaDetailId();
+            source.setFormulaDetailId(id);
+            if (source.getClientKey() == null) {
+                source.setClientKey("formula-" + id);
+            }
+            if (source.getBomType() == null) {
+                source.setBomType("PURCHASE");
+            }
+            formulaIdsByKey.put(source.getClientKey(), id);
+            WorkStandardFormulaVO formula = formulaRow(i + 1);
+            formula.setFormulaDetailId(id);
+            formula.setInputOrder(source.getInputOrder());
+            formula.setMaterialId(source.getMaterialId());
+            formula.setContentWeight(source.getContentWeight());
+            formula.setContentPercent(source.getContentPercent());
+            formula.setBomType(source.getBomType());
+            formula.setMaterialDissolving(source.getMaterialDissolving());
+            formulas.add(formula);
+        }
+
+        List<WorkStandardProcessVO> processes = new java.util.ArrayList<WorkStandardProcessVO>();
+        for (int i = 0; i < request.getProcessRows().size(); i++) {
+            WorkStandardRequestVO.ProcessRow source = request.getProcessRows().get(i);
+            Long id = source.getProcessDetailId() == null ? 101L + i : source.getProcessDetailId();
+            source.setProcessDetailId(id);
+            WorkStandardProcessVO process = processRow(i + 1);
+            process.setProcessDetailId(id);
+            process.setProcessMapId(source.getProcessMapId());
+            process.setDescription(source.getDescription());
+            process.setImportant(source.getImportant());
+            process.setTempFrom(source.getTempFrom());
+            process.setTempTo(source.getTempTo());
+            process.setTempTol(source.getTempTol());
+            process.setDurationFrom(source.getDurationFrom());
+            process.setDurationTo(source.getDurationTo());
+            process.setDurationTol(source.getDurationTol());
+            process.setRpmFrom(source.getRpmFrom());
+            process.setRpmTo(source.getRpmTo());
+            process.setRpmTol(source.getRpmTol());
+            process.setFilterTool(source.getFilterTool());
+            process.setFilterValue(source.getFilterValue());
+            process.setFilterUnit(source.getFilterUnit());
+            process.setRemark(source.getRemark());
+            List<Long> formulaIds = new java.util.ArrayList<Long>();
+            if (source.getInputFormulaKeys() != null) {
+                for (String key : source.getInputFormulaKeys()) {
+                    formulaIds.add(formulaIdsByKey.get(key));
+                }
+            }
+            process.setInputFormulaDetailIds(formulaIds);
+            processes.add(process);
+        }
+
+        List<WorkStandardSubMaterialVO> subMaterials = new java.util.ArrayList<WorkStandardSubMaterialVO>();
+        for (int i = 0; i < request.getSubMaterialRows().size(); i++) {
+            WorkStandardRequestVO.SubMaterialRow source = request.getSubMaterialRows().get(i);
+            Long id = source.getSubMaterialDetailId() == null ? 301L + i : source.getSubMaterialDetailId();
+            source.setSubMaterialDetailId(id);
+            WorkStandardSubMaterialVO row = subMaterialRow(i + 1);
+            row.setSubMaterialDetailId(id);
+            row.setMaterialId(source.getMaterialId());
+            row.setRequiredQty(source.getRequiredQty());
+            row.setConsumeProcess(source.getConsumeProcess());
+            row.setBomType(source.getBomType());
+            subMaterials.add(row);
+        }
+
+        List<WorkStandardSetProductVO> setProducts = new java.util.ArrayList<WorkStandardSetProductVO>();
+        for (int i = 0; i < request.getSetProductRows().size(); i++) {
+            WorkStandardRequestVO.SetProductRow source = request.getSetProductRows().get(i);
+            Long id = source.getSetProductDetailId() == null ? 401L + i : source.getSetProductDetailId();
+            source.setSetProductDetailId(id);
+            WorkStandardSetProductVO row = setProductRow(i + 1);
+            row.setSetProductDetailId(id);
+            row.setMaterialId(source.getMaterialId());
+            row.setQty(source.getQty());
+            row.setConsumeProcess(source.getConsumeProcess());
+            row.setBomType(source.getBomType());
+            row.setRemark(source.getRemark());
+            setProducts.add(row);
+        }
+
+        return aggregate(header, processes, formulas, subMaterials, setProducts);
+    }
+
+    private void verifyNoWorkStandardWrites() throws Exception {
+        verify(dao, never()).updateWorkStandardHeader(any(WorkStandardHeaderVO.class));
+        verify(dao, never()).deleteProcessInputs(any(WorkStandardKey.class));
+        verify(dao, never()).insertProcessRows(any());
+        verify(dao, never()).insertFormulaRows(any());
+        verify(dao, never()).insertSubMaterialRows(any());
+        verify(dao, never()).insertSetProductRows(any());
+        verifyNoInteractions(history);
     }
 
     private void stubAggregateRows(WorkStandardAggregateVO... aggregates) throws Exception {

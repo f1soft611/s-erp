@@ -4,6 +4,7 @@ import type {
   WorkStandardItemKind,
   WorkStandardMaterialInfo,
   WorkStandardProcessRow,
+  WorkStandardItem,
 } from '../types/workStandard.types';
 
 export const ITEM_KIND_LABELS: Record<WorkStandardItemKind, string> = {
@@ -45,6 +46,50 @@ export function isProcessRowEditable(row: Pick<WorkStandardProcessRow, 'source'>
 /** 저장 대상은 자체 공정뿐이다. 품군 공정은 참조로만 표시한다. */
 export function pickSelfProcessRows(rows: WorkStandardProcessRow[]): WorkStandardProcessRow[] {
   return rows.filter(isProcessRowEditable);
+}
+
+type VersionGateRows = Pick<WorkStandardItem, 'itemKind' | 'processRows' | 'formulaRows'>;
+
+/** Whether saved process/formula content changed and therefore requires a new revision. */
+export function hasVersionGatedChanges(
+  base: VersionGateRows,
+  current: VersionGateRows,
+): boolean {
+  const processKey = (rows: WorkStandardProcessRow[]) => JSON.stringify(
+    pickSelfProcessRows(rows).map((row) => [
+      row.processMapId ?? null,
+      row.description,
+      row.important,
+      row.tempFrom,
+      row.tempTo,
+      row.tempTol,
+      row.durationFrom,
+      row.durationTo,
+      row.durationTol,
+      row.rpmFrom,
+      row.rpmTo,
+      row.rpmTol,
+      row.filterTool,
+      row.filterValue,
+      row.filterUnit,
+      row.remark,
+      row.inputFormulaRowIds,
+    ]),
+  );
+  const formulaKey = (rows: WorkStandardFormulaRow[]) => JSON.stringify(
+    rows.filter((row) => !row.readOnly).map((row) => [
+      normalizeInputOrder(row.inputOrder),
+      row.materialId,
+      row.contentWeight ?? null,
+      row.contentPercent,
+      row.bomType.trim(),
+      row.materialDissolving,
+    ]),
+  );
+
+  if (processKey(base.processRows) !== processKey(current.processRows)) return true;
+  if (base.itemKind === 'child' || current.itemKind === 'child') return false;
+  return formulaKey(base.formulaRows) !== formulaKey(current.formulaRows);
 }
 
 /** 새 적용시작일 하루 전. 이전 Revision의 적용종료일로 쓴다. */

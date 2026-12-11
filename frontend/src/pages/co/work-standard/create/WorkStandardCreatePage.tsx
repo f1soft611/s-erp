@@ -205,11 +205,7 @@ export function WorkStandardCreatePage({
         editor.groupNewer ? ` 품군에 새 Revision(Rev ${editor.groupSource.latestRevision})이 있습니다.` : ''
       }`
     : undefined;
-  const formulaNotice = isChild && editor.groupSource
-    ? `상위 품군 "${groupName}" Rev ${editor.groupSource.revision}의 배합비입니다. 수정·추가는 품군에서 합니다.`
-    : isChild
-      ? '상위 품군의 작업표준서가 아직 등록되지 않았습니다. 품군 작업표준서를 먼저 등록해 주세요.'
-      : undefined;
+  const formulaNotice = isChild ? '제품 하위 배합비는 읽기 전용이며 저장되지 않습니다.' : undefined;
   const formulaBomTypeOptions = useMemo(
     () => editor.bomTypeOptions.filter((option) => FORMULA_BOM_TYPE_CODES.includes(String(option.value))),
     [editor.bomTypeOptions],
