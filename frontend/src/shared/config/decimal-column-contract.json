@@ -47,7 +47,8 @@
     "pkgQty": { "type": "decimal" },
     "plateQty": { "type": "decimal" },
     "safeInvoice": { "type": "number" },
-    "expiryedCount": { "type": "number" }
+    "expiryedCount": { "type": "number" },
+    "legacyInnerQty": { "type": "number" }
   },
   "co.itemPartnerPriceSummary": {
     "priceCount": { "type": "number" },
@@ -61,6 +62,7 @@
   },
   "co.workStandard": {
     "contentPercent": { "type": "decimal" },
+    "contentWeight": { "type": "decimal" },
     "tempFrom": { "type": "decimal" },
     "tempTo": { "type": "decimal" },
     "tempTol": { "type": "decimal" },
@@ -126,5 +128,18 @@
   },
   "quality.inspectionStatus": {
     "passRate": { "type": "decimal" }
+  },
+  "pr.productionOrder": {
+    "plateQty": { "type": "decimal" },
+    "qtyEa": { "type": "number" },
+    "orderQty": { "type": "number" },
+    "producedQty": { "type": "number" },
+    "remainQty": { "type": "number" },
+    "contentPercent": { "type": "decimal" },
+    "contentWeight": { "type": "decimal" },
+    "plannedQty": { "type": "decimal" },
+    "requiredQty": { "type": "decimal" },
+    "batchQty": { "type": "decimal" },
+    "stockQty": { "type": "decimal" }
   }
 }
