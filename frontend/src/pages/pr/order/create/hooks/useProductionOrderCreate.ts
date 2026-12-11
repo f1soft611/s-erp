@@ -337,8 +337,8 @@ export function useProductionOrderCreate() {
   const handlePackageChangesChange = useCallback((changes: F1GridChanges<ProductionPackageItem>) => {
     const updated = new Map(changes.updatedRows.map((row) => [row.productionPackageId, row]));
     if (updated.size > 0) setPackageFieldsDirty(true);
-    setPackageActive(displayedPackages.map((row) => updated.get(row.productionPackageId) ?? row));
-  }, [displayedPackages]);
+    setPackageActive((current) => current.map((row) => updated.get(row.productionPackageId) ?? row));
+  }, []);
 
   /**
    * 담긴 신규 행은 생성, 값이 바뀐 저장 행은 수정, 화면에서 뺀 저장 행은 취소 — 세 가지를 한 번에 반영한다.
