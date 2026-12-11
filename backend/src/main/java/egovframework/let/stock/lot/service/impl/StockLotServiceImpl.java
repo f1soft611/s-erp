@@ -1,6 +1,7 @@
 package egovframework.let.stock.lot.service.impl;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -48,6 +49,9 @@ public class StockLotServiceImpl extends EgovAbstractServiceImpl implements Stoc
         }
     };
 
+    /** 제안 수량 소수 자릿수(qtyScale) 상한. 사양서 20261210_001 3.1절. */
+    static final int MAX_QTY_SCALE = 6;
+
     private final StockLotDAO stockLotDAO;
 
     public StockLotServiceImpl(StockLotDAO stockLotDAO) {
@@ -65,10 +69,24 @@ public class StockLotServiceImpl extends EgovAbstractServiceImpl implements Stoc
     @Override
     public StockLotSuggestionVO suggestLots(Long tenantId, Long materialId, Long warehouseId, BigDecimal qty,
             String excludeSourceType, Long excludeSourceId) throws Exception {
+        return suggestLots(tenantId, materialId, warehouseId, qty, excludeSourceType, excludeSourceId, null);
+    }
+
+    @Override
+    public StockLotSuggestionVO suggestLots(Long tenantId, Long materialId, Long warehouseId, BigDecimal qty,
+            String excludeSourceType, Long excludeSourceId, Integer qtyScale) throws Exception {
         requireTenant(tenantId);
         requireKeys(materialId, warehouseId);
         if (qty == null || qty.signum() <= 0) {
             throw badRequest("수량은 0보다 커야 합니다.");
+        }
+        if (qtyScale != null) {
+            if (qtyScale < 0 || qtyScale > MAX_QTY_SCALE) {
+                throw badRequest("수량 소수 자릿수는 0~6이어야 합니다.");
+            }
+            if (qty.stripTrailingZeros().scale() > qtyScale) {
+                throw badRequest("수량의 소수 자릿수가 허용 범위를 넘습니다.");
+            }
         }
         List<StockLotVO> lots = loadLots(tenantId, materialId, warehouseId, null, excludeSourceType, excludeSourceId);
         BigDecimal remaining = qty;
@@ -77,7 +95,12 @@ public class StockLotServiceImpl extends EgovAbstractServiceImpl implements Stoc
             if (remaining.signum() <= 0) {
                 break;
             }
-            BigDecimal take = lot.getAvailableQty().min(remaining);
+            BigDecimal available = qtyScale == null ? lot.getAvailableQty()
+                    : lot.getAvailableQty().setScale(qtyScale, RoundingMode.DOWN);
+            BigDecimal take = available.min(remaining);
+            if (take.signum() <= 0) {
+                continue;
+            }
             StockAllocationVO row = new StockAllocationVO();
             row.setLocationCode(nullToEmpty(lot.getLocationCode()));
             row.setLotId(lot.getLotId());

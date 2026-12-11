@@ -68,6 +68,21 @@ it('shows the stock processing date only for an applied row converted from pendi
   expect(within(lines[0]).queryByText(/재고 처리/)).not.toBeInTheDocument();
   expect(within(lines[1]).getByText('재고 처리 2026-12-11')).toBeInTheDocument();
 });
+it('shows the processor name after the processing date and never the raw user id', async () => {
+  const named = { ...applied, salesDeliveryDetailId: 7, lineNo: 2, stockProcessedAt: '2026-12-11T09:30:00', stockProcessedBy: 'u1', stockProcessedByName: '홍길동' };
+  const unnamed = { ...applied, salesDeliveryDetailId: 8, lineNo: 3, stockProcessedAt: '2026-12-11T09:30:00', stockProcessedBy: 'u1', stockProcessedByName: null };
+  render(<DeliveryStatusDetailPanel item={makeItem([named, unnamed])} canEdit={false} onEdit={vi.fn()} {...handlers} />);
+  const lines = await screen.findAllByTestId('delivery-stock-lines');
+  expect(within(lines[0]).getByText('재고 처리 2026-12-11 · 홍길동')).toBeInTheDocument();
+  expect(within(lines[1]).getByText('재고 처리 2026-12-11')).toBeInTheDocument();
+  expect(screen.queryByText(/u1/)).not.toBeInTheDocument();
+});
+it('omits an empty Location and an empty expiry from the LOT line instead of showing dashes', async () => {
+  const bare = { ...lot(1, '1234.5'), locationCode: '', expireDt: null };
+  render(<DeliveryStatusDetailPanel item={makeItem([{ ...applied, lots: [bare] }])} canEdit={false} onEdit={vi.fn()} {...handlers} />);
+  const lines = await screen.findByTestId('delivery-stock-lines');
+  expect(within(lines).getByText('LOT-1 · 1,234.5')).toBeInTheDocument();
+});
 it('collapses LOT lines beyond four behind an expandable "외 N개" toggle', async () => {
   const lots = [1, 2, 3, 4, 5, 6].map((id) => lot(id, '10'));
   render(<DeliveryStatusDetailPanel item={makeItem([{ ...applied, lots }])} canEdit={false} onEdit={vi.fn()} {...handlers} />);
