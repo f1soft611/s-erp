@@ -5501,6 +5501,20 @@ describe('F1-GRID column resize', () => {
     expect(clampedWidth).toBe(90);
   });
 
+  it('reserves checkbox header space without inflating wider cell content or bypassing maxWidth', () => {
+    const column: F1GridColumn<MenuRow> = {
+      field: 'code', headerName: '사용여부 확인', type: 'checkbox', headerCheckbox: true,
+    };
+    const plain = { ...column, headerCheckbox: false };
+    const options = { minWidth: 20 };
+    const checkedWidth = getAutoFitColumnWidth(column, [], options);
+    expect(checkedWidth - getAutoFitColumnWidth(plain, [], options)).toBeGreaterThanOrEqual(24);
+    expect(getAutoFitColumnWidth({ ...column, maxWidth: 60 }, [], options)).toBe(60);
+    const rows = [{ id: '1', code: 'A'.repeat(100), headerName: '' } as MenuRow];
+    expect(getAutoFitColumnWidth(column, rows, options))
+      .toBe(getAutoFitColumnWidth(plain, rows, options));
+  });
+
   it('auto-fits column width to content on resize handle double-click', () => {
     render(
       <F1Grid

@@ -72,6 +72,38 @@ describe('F1-Grid context menu', () => {
     vi.useRealTimers();
   });
 
+  it.each(['menu', 'handle'] as const)(
+    'reserves header checkbox space when auto-fitting from %s',
+    async (trigger) => {
+      const storageKey = `autofit-header-checkbox-${trigger}`;
+      window.localStorage.removeItem(storageKey);
+      const rows = [{ id: '1', plain: false, checked: false }];
+      const columns: F1GridColumn<(typeof rows)[number]>[] = [
+        { field: 'plain', headerName: '사용여부 확인', type: 'checkbox' },
+        { field: 'checked', headerName: '사용여부 확인', type: 'checkbox', headerCheckbox: true },
+      ];
+
+      try {
+        render(<F1Grid rows={rows} columns={columns} rowKey="id"
+          storageKey={storageKey} ariaLabel="체크 너비 그리드" minColumnWidth={20} />);
+        if (trigger === 'menu') {
+          fireEvent.contextMenu(getGridBody('체크 너비 그리드'));
+          fireEvent.click(screen.getByRole('menuitem', { name: '컬럼 길이 자동 조정' }));
+        } else {
+          screen.getAllByRole('separator', { name: '사용여부 확인 컬럼 너비 조절' })
+            .forEach((handle) => fireEvent.doubleClick(handle));
+        }
+
+        await waitFor(() => {
+          const saved = JSON.parse(window.localStorage.getItem(storageKey) ?? '{}');
+          expect(saved.widths?.checked - saved.widths?.plain).toBeGreaterThanOrEqual(24);
+        });
+      } finally {
+        window.localStorage.removeItem(storageKey);
+      }
+    },
+  );
+
   it('auto-fits custom cell content in virtual rows instead of the raw field', async () => {
     const storageKey = 'autofit-custom-virtual';
     window.localStorage.removeItem(storageKey);
