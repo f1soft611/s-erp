@@ -80,9 +80,9 @@ class ProductionBatchServiceImplTest {
 
         assertThat(created).hasSize(4);
         verify(batchDAO).insertBatch(org.mockito.ArgumentMatchers.argThat(p -> new BigDecimal("7")
-                .equals(p.get("plateCount")) && Integer.valueOf(1).equals(p.get("batchSeq"))));
+                .equals(p.get("batchQty")) && Integer.valueOf(1).equals(p.get("batchSeq"))));
         verify(batchDAO).insertBatch(org.mockito.ArgumentMatchers.argThat(p -> new BigDecimal("9")
-                .equals(p.get("plateCount")) && Integer.valueOf(4).equals(p.get("batchSeq"))));
+                .equals(p.get("batchQty")) && Integer.valueOf(4).equals(p.get("batchSeq"))));
         verify(batchDAO).insertBatchMaterials(org.mockito.ArgumentMatchers.argThat(p -> {
             @SuppressWarnings("unchecked")
             List<ProductionBatchMaterialVO> rows = (List<ProductionBatchMaterialVO>) p.get("rows");
@@ -93,6 +93,60 @@ class ProductionBatchServiceImplTest {
             List<java.util.Map<String, Object>> rows = (List<java.util.Map<String, Object>>) p.get("rows");
             return rows.size() == 8; // 2 packages x 4 batches
         }));
+    }
+
+    @Test
+    void generateBatchesUsesCountBasisWhenGroupUnitIsEaWithoutPlateQty() throws Exception {
+        ProductionPackageVO pkg = pkg(1L, 131L, new BigDecimal("5000"), null, LocalDate.of(2026, 12, 11));
+        pkg.setGroupUnit("EA");
+        when(packageDAO.selectPackagesByIds(anyMap())).thenReturn(Collections.singletonList(pkg));
+        when(workStandardService.getLatestFormula(TENANT_ID, 131L))
+                .thenReturn(Collections.singletonList(formula(111L, "100", "1")));
+        when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);
+        when(batchDAO.insertBatch(anyMap())).thenReturn(101L);
+        when(batchDAO.selectBatchById(anyMap())).thenReturn(batchFor(101L));
+
+        ProductionBatchGenerateRequestVO request = new ProductionBatchGenerateRequestVO();
+        ProductionBatchGenerateRequestVO.GroupRequest group = new ProductionBatchGenerateRequestVO.GroupRequest();
+        group.setGroupMaterialId(131L);
+        group.setPackageIds(Collections.singletonList(1L));
+        group.setBatchCount(1);
+        request.setGroups(Collections.singletonList(group));
+
+        service.generateBatches(TENANT_ID, USER_ID, request);
+
+        verify(batchDAO).insertBatch(org.mockito.ArgumentMatchers.argThat(p ->
+                new BigDecimal("5000").equals(p.get("batchQty"))
+                        && "COUNT".equals(p.get("qtyBasis"))
+                        && "EA".equals(p.get("qtyUnit"))));
+    }
+
+    @Test
+    void generateBatchesUsesWeightBasisFromMaterialWeightWhenGroupUnitIsKg() throws Exception {
+        ProductionPackageVO pkg = pkg(1L, 131L, new BigDecimal("5000"), null, LocalDate.of(2026, 12, 11));
+        pkg.setGroupUnit("KG");
+        pkg.setMaterialWeight(new BigDecimal("204"));
+        when(packageDAO.selectPackagesByIds(anyMap())).thenReturn(Collections.singletonList(pkg));
+        when(workStandardService.getLatestFormula(TENANT_ID, 131L))
+                .thenReturn(Collections.singletonList(formula(111L, "100", "1")));
+        when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);
+        when(batchDAO.insertBatch(anyMap())).thenReturn(101L);
+        when(batchDAO.selectBatchById(anyMap())).thenReturn(batchFor(101L));
+
+        ProductionBatchGenerateRequestVO request = new ProductionBatchGenerateRequestVO();
+        ProductionBatchGenerateRequestVO.GroupRequest group = new ProductionBatchGenerateRequestVO.GroupRequest();
+        group.setGroupMaterialId(131L);
+        group.setPackageIds(Collections.singletonList(1L));
+        group.setBatchCount(1);
+        request.setGroups(Collections.singletonList(group));
+
+        service.generateBatches(TENANT_ID, USER_ID, request);
+
+        // 5000개 * 204g / 1000 = 1020kg
+        verify(batchDAO).insertBatch(org.mockito.ArgumentMatchers.argThat(p ->
+                new BigDecimal("1020").compareTo((BigDecimal) p.get("batchQty")) == 0
+                        && "WEIGHT".equals(p.get("qtyBasis"))
+                        && "KG".equals(p.get("qtyUnit"))));
     }
 
     @Test

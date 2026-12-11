@@ -126,7 +126,7 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
                     "포장계획이 변경되었습니다. 화면을 다시 조회해 주세요.");
         }
         LocalDate productionDt = null;
-        BigDecimal totalPlatesExact = BigDecimal.ZERO;
+        String groupUnit = null;
         for (ProductionPackageVO pkg : packages) {
             if (!group.getGroupMaterialId().equals(pkg.getGroupMaterialId())) {
                 throw badRequest("선택한 포장계획의 품군이 일치하지 않습니다.");
@@ -136,17 +136,45 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
             } else if (!productionDt.equals(pkg.getProductionDt())) {
                 throw badRequest("같은 품군의 포장계획은 모두 같은 생산일자여야 합니다.");
             }
-            if (pkg.getPlateQty() == null || pkg.getPlateQty().signum() <= 0) {
-                throw badRequest("판당수량이 없어 공정계획을 만들 수 없습니다(" + pkg.getMaterialName()
-                        + "). 품목관리에서 먼저 입력해 주세요.");
+            if (groupUnit == null) {
+                groupUnit = pkg.getGroupUnit();
             }
-            totalPlatesExact = totalPlatesExact.add(
-                    pkg.getQtyEa().divide(pkg.getPlateQty(), DIVIDE_SCALE, RoundingMode.HALF_UP));
         }
-        int totalPlates = totalPlatesExact.setScale(0, RoundingMode.CEILING).intValueExact();
+        boolean hasPlateQty = packages.stream().anyMatch(p -> p.getPlateQty() != null && p.getPlateQty().signum() > 0);
+        String basis = resolveBasis(groupUnit, hasPlateQty);
+        String qtyUnit = basisUnitLabel(basis, groupUnit);
+
+        BigDecimal totalQtyExact = BigDecimal.ZERO;
+        if ("PLATE".equals(basis)) {
+            for (ProductionPackageVO pkg : packages) {
+                if (pkg.getPlateQty() == null || pkg.getPlateQty().signum() <= 0) {
+                    throw badRequest("판당수량이 없어 배합계획을 만들 수 없습니다(" + pkg.getMaterialName()
+                            + "). 품목관리에서 먼저 입력해 주세요.");
+                }
+                totalQtyExact = totalQtyExact.add(
+                        pkg.getQtyEa().divide(pkg.getPlateQty(), DIVIDE_SCALE, RoundingMode.HALF_UP));
+            }
+            totalQtyExact = totalQtyExact.setScale(0, RoundingMode.CEILING);
+        } else if ("WEIGHT".equals(basis)) {
+            for (ProductionPackageVO pkg : packages) {
+                if (pkg.getMaterialWeight() == null || pkg.getMaterialWeight().signum() <= 0) {
+                    throw badRequest("품목 중량이 없어 배합계획을 만들 수 없습니다(" + pkg.getMaterialName()
+                            + "). 품목관리에서 먼저 입력해 주세요.");
+                }
+                BigDecimal weightG = pkg.getQtyEa().multiply(pkg.getMaterialWeight());
+                BigDecimal divisor = UNIT_G.equals(groupUnit) ? BigDecimal.ONE : new BigDecimal("1000");
+                totalQtyExact = totalQtyExact.add(weightG.divide(divisor, DIVIDE_SCALE, RoundingMode.HALF_UP));
+            }
+        } else {
+            for (ProductionPackageVO pkg : packages) {
+                totalQtyExact = totalQtyExact.add(pkg.getQtyEa());
+            }
+        }
+        BigDecimal totalQty = totalQtyExact;
+
         int batchCount = group.getBatchCount();
-        if (batchCount > totalPlates) {
-            throw badRequest("배치수(" + batchCount + ")가 총 판수(" + totalPlates + ")보다 많습니다.");
+        if (new BigDecimal(batchCount).compareTo(totalQty) > 0) {
+            throw badRequest("배치수(" + batchCount + ")가 총 수량(" + totalQty + qtyUnit + ")보다 많습니다.");
         }
 
         List<WorkStandardFormulaVO> formulaRows = workStandardService.getLatestFormula(tenantId,
@@ -162,18 +190,19 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
 
         regenerateCleanup(tenantId, userId, packageIds);
 
-        int quotient = totalPlates / batchCount;
-        int remainder = totalPlates - quotient * batchCount;
+        List<BigDecimal> batchQtys = distributeQty(totalQty, batchCount, basis);
         List<Long> createdBatchIds = new ArrayList<Long>();
         List<ProductionBatchMaterialVO> allBatchMaterialRows = new ArrayList<ProductionBatchMaterialVO>();
         for (int seq = 1; seq <= batchCount; seq++) {
-            int plate = quotient + (seq == batchCount ? remainder : 0);
+            BigDecimal qty = batchQtys.get(seq - 1);
             Map<String, Object> batchParams = tenantParams(tenantId);
             batchParams.put("batchNo", generateNo(BATCH_NO_GENERATOR_KEY, "PB", tenantId, productionDt, "배치 문서번호"));
             batchParams.put("productionDt", productionDt);
             batchParams.put("groupMaterialId", group.getGroupMaterialId());
             batchParams.put("batchSeq", seq);
-            batchParams.put("plateCount", new BigDecimal(plate));
+            batchParams.put("batchQty", qty);
+            batchParams.put("qtyBasis", basis);
+            batchParams.put("qtyUnit", qtyUnit);
             batchParams.put("remark", null);
             batchParams.put("createdBy", userId);
             Long batchId = batchDAO.insertBatch(batchParams);
@@ -188,7 +217,7 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
                 row.setBomType(formula.getBomType());
                 row.setContentPercent(formula.getContentPercent());
                 row.setContentWeight(formula.getContentWeight());
-                row.setPlannedQty(scale(formula.getContentWeight().multiply(new BigDecimal(plate))));
+                row.setPlannedQty(scale(formula.getContentWeight().multiply(qty)));
                 row.setUnit(formula.getUnit());
                 row.setInputOrder(formula.getInputOrder());
                 allBatchMaterialRows.add(row);
@@ -545,6 +574,35 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
             return "판";
         }
         return groupUnit;
+    }
+
+    /**
+     * 총수량을 배치수만큼 나눈다. 판/개수 기준은 정수 몫+나머지(마지막 배치)로, 중량 기준은 소수점 균등분배
+     * (반올림 오차만 마지막 배치에 보정)로 나눈다.
+     */
+    private List<BigDecimal> distributeQty(BigDecimal totalQty, int batchCount, String basis) {
+        List<BigDecimal> result = new ArrayList<BigDecimal>();
+        if ("WEIGHT".equals(basis)) {
+            BigDecimal each = scale(totalQty.divide(new BigDecimal(batchCount), 4, RoundingMode.DOWN));
+            BigDecimal assigned = BigDecimal.ZERO;
+            for (int seq = 1; seq <= batchCount; seq++) {
+                if (seq == batchCount) {
+                    result.add(scale(totalQty.subtract(assigned)));
+                } else {
+                    result.add(each);
+                    assigned = assigned.add(each);
+                }
+            }
+            return result;
+        }
+        int total = totalQty.setScale(0, RoundingMode.CEILING).intValueExact();
+        int quotient = total / batchCount;
+        int remainder = total - quotient * batchCount;
+        for (int seq = 1; seq <= batchCount; seq++) {
+            int qty = quotient + (seq == batchCount ? remainder : 0);
+            result.add(new BigDecimal(qty));
+        }
+        return result;
     }
 
     /** 테스트 전용 진입점. 운영 코드는 {@link #resolveBasis}를 직접 쓴다. */

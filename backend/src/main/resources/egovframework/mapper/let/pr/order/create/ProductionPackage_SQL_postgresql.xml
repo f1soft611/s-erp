@@ -187,7 +187,9 @@
     <sql id="packageColumns">
         pkg.production_package_id, pkg.package_no, pkg.production_dt,
         pkg.material_id, m.material_code, m.material_name, m.material_spec, m.unit, m.plate_qty,
+        m.material_weight,
         pkg.group_material_id, gm.material_code AS group_material_code, gm.material_name AS group_material_name,
+        gm.unit AS group_unit,
         pkg.source_type, pkg.sales_order_id, so.order_no,
         pkg.sales_order_detail_id, pkg.customer_id, c.customer_name,
         pkg.qty_ea, pkg.delivery_dt, pkg.remark, pkg.use_at,
@@ -248,9 +250,11 @@
         <result property="materialSpec" column="material_spec"/>
         <result property="unit" column="unit"/>
         <result property="plateQty" column="plate_qty"/>
+        <result property="materialWeight" column="material_weight"/>
         <result property="groupMaterialId" column="group_material_id"/>
         <result property="groupMaterialCode" column="group_material_code"/>
         <result property="groupMaterialName" column="group_material_name"/>
+        <result property="groupUnit" column="group_unit"/>
         <result property="sourceType" column="source_type"/>
         <result property="salesOrderId" column="sales_order_id"/>
         <result property="orderNo" column="order_no"/>

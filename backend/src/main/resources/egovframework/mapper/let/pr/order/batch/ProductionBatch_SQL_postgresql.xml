@@ -1,0 +1,263 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="ProductionBatchDAO">
+
+    <select id="insertBatch" parameterType="map" resultType="long" flushCache="true" affectData="true">
+        INSERT INTO tb_production_batch_dt (
+            tenant_id, batch_no, production_dt, group_material_id, batch_seq, batch_qty, qty_basis, qty_unit,
+            remark, created_by, created_at
+        ) VALUES (
+            #{tenantId,jdbcType=BIGINT}, #{batchNo}, #{productionDt,jdbcType=DATE},
+            #{groupMaterialId,jdbcType=BIGINT}, #{batchSeq,jdbcType=INTEGER}, #{batchQty,jdbcType=NUMERIC},
+            #{qtyBasis}, #{qtyUnit,jdbcType=VARCHAR},
+            COALESCE(#{remark,jdbcType=VARCHAR}, ''), #{createdBy}, CURRENT_TIMESTAMP
+        )
+        RETURNING production_batch_id
+    </select>
+
+    <insert id="insertLinks" parameterType="map">
+        INSERT INTO tb_production_package_batch_link_dt (
+            production_package_id, production_batch_id, tenant_id, created_by, created_at
+        ) VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (#{row.productionPackageId,jdbcType=BIGINT}, #{row.productionBatchId,jdbcType=BIGINT},
+             #{tenantId,jdbcType=BIGINT}, #{createdBy}, CURRENT_TIMESTAMP)
+        </foreach>
+        ON CONFLICT (production_package_id, production_batch_id) DO NOTHING
+    </insert>
+
+    <select id="selectBatchIdsLinkedToPackages" parameterType="map" resultType="long">
+        SELECT DISTINCT l.production_batch_id
+        FROM tb_production_package_batch_link_dt l
+        WHERE l.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND l.production_package_id IN
+          <foreach collection="packageIds" item="id" open="(" separator="," close=")">
+              #{id,jdbcType=BIGINT}
+          </foreach>
+    </select>
+
+    <delete id="deleteLinksByPackageIds" parameterType="map">
+        DELETE FROM tb_production_package_batch_link_dt
+        WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND production_package_id IN
+          <foreach collection="packageIds" item="id" open="(" separator="," close=")">
+              #{id,jdbcType=BIGINT}
+          </foreach>
+    </delete>
+
+    <select id="selectOrphanBatchIds" parameterType="map" resultType="long">
+        SELECT b.production_batch_id
+        FROM tb_production_batch_dt b
+        WHERE b.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND b.production_batch_id IN
+          <foreach collection="batchIds" item="id" open="(" separator="," close=")">
+              #{id,jdbcType=BIGINT}
+          </foreach>
+          AND NOT EXISTS (
+              SELECT 1 FROM tb_production_package_batch_link_dt l
+              WHERE l.tenant_id = b.tenant_id AND l.production_batch_id = b.production_batch_id
+          )
+    </select>
+
+    <update id="cancelBatchesByIds" parameterType="map">
+        UPDATE tb_production_batch_dt
+        SET use_at = 'N', updated_by = #{updatedBy}, updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND use_at = 'Y'
+          AND production_batch_id IN
+          <foreach collection="batchIds" item="id" open="(" separator="," close=")">
+              #{id,jdbcType=BIGINT}
+          </foreach>
+    </update>
+
+    <delete id="deleteBatchMaterialsByBatchIds" parameterType="map">
+        DELETE FROM tb_production_batch_material_dt
+        WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND production_batch_id IN
+          <foreach collection="batchIds" item="id" open="(" separator="," close=")">
+              #{id,jdbcType=BIGINT}
+          </foreach>
+    </delete>
+
+    <insert id="insertBatchMaterials" parameterType="map">
+        INSERT INTO tb_production_batch_material_dt (
+            tenant_id, production_batch_id, material_id, bom_type, content_percent, content_weight,
+            planned_qty, unit, input_order, remark, created_by, created_at
+        ) VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (#{tenantId,jdbcType=BIGINT}, #{row.productionBatchId,jdbcType=BIGINT}, #{row.materialId,jdbcType=BIGINT},
+             COALESCE(#{row.bomType,jdbcType=VARCHAR}, ''),
+             COALESCE(#{row.contentPercent,jdbcType=NUMERIC}, 0), #{row.contentWeight,jdbcType=NUMERIC},
+             #{row.plannedQty,jdbcType=NUMERIC}, COALESCE(#{row.unit,jdbcType=VARCHAR}, ''),
+             #{row.inputOrder,jdbcType=VARCHAR}, COALESCE(#{row.remark,jdbcType=VARCHAR}, ''),
+             #{createdBy}, CURRENT_TIMESTAMP)
+        </foreach>
+    </insert>
+
+    <sql id="batchColumns">
+        b.production_batch_id, b.batch_no, b.production_dt,
+        b.group_material_id, gm.material_code AS group_material_code, gm.material_name AS group_material_name,
+        gm.unit,
+        b.batch_seq, b.batch_qty, b.qty_basis, b.qty_unit, b.remark, b.use_at, b.cancel_at,
+        COALESCE(lk.package_count, 0) AS package_count,
+        dd.min_delivery_dt AS delivery_dt,
+        b.created_by, b.created_at, b.updated_by, b.updated_at
+    </sql>
+
+    <sql id="batchJoins">
+        LEFT JOIN tb_material_info gm
+          ON gm.material_id = b.group_material_id
+         AND gm.tenant_id = b.tenant_id
+        LEFT JOIN (
+            SELECT l.production_batch_id, COUNT(*) AS package_count
+              FROM tb_production_package_batch_link_dt l
+             GROUP BY l.production_batch_id
+        ) lk
+          ON lk.production_batch_id = b.production_batch_id
+        LEFT JOIN (
+            SELECT l.production_batch_id, MIN(p.delivery_dt) AS min_delivery_dt
+              FROM tb_production_package_batch_link_dt l
+              JOIN tb_production_package_dt p
+                ON p.production_package_id = l.production_package_id
+               AND p.tenant_id = l.tenant_id
+               AND p.use_at = 'Y'
+             GROUP BY l.production_batch_id
+        ) dd
+          ON dd.production_batch_id = b.production_batch_id
+    </sql>
+
+    <resultMap id="batchMap" type="egovframework.let.pr.order.batch.domain.model.ProductionBatchVO">
+        <id property="productionBatchId" column="production_batch_id"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="productionDt" column="production_dt"/>
+        <result property="groupMaterialId" column="group_material_id"/>
+        <result property="groupMaterialCode" column="group_material_code"/>
+        <result property="groupMaterialName" column="group_material_name"/>
+        <result property="batchSeq" column="batch_seq"/>
+        <result property="batchQty" column="batch_qty"/>
+        <result property="qtyBasis" column="qty_basis"/>
+        <result property="qtyUnit" column="qty_unit"/>
+        <result property="unit" column="unit"/>
+        <result property="stockQty" column="stock_qty"/>
+        <result property="deliveryDt" column="delivery_dt"/>
+        <result property="remark" column="remark"/>
+        <result property="useAt" column="use_at"/>
+        <result property="cancelAt" column="cancel_at"/>
+        <result property="packageCount" column="package_count"/>
+        <result property="createdBy" column="created_by"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedBy" column="updated_by"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="selectBatches" parameterType="map" resultMap="batchMap">
+        SELECT <include refid="batchColumns"/>
+        FROM tb_production_batch_dt b
+        <include refid="batchJoins"/>
+        WHERE b.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND b.use_at = 'Y'
+        <if test="productionDt != null">
+            AND b.production_dt = #{productionDt,jdbcType=DATE}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND gm.material_name ILIKE '%' || #{keyword} || '%'
+        </if>
+        ORDER BY b.production_dt DESC, b.group_material_id ASC, b.batch_seq ASC
+    </select>
+
+    <select id="selectBatchById" parameterType="map" resultMap="batchMap">
+        SELECT <include refid="batchColumns"/>
+        FROM tb_production_batch_dt b
+        <include refid="batchJoins"/>
+        WHERE b.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND b.production_batch_id = #{productionBatchId,jdbcType=BIGINT}
+    </select>
+
+    <update id="updateBatchPlateCount" parameterType="map">
+        UPDATE tb_production_batch_dt
+        SET batch_qty = #{batchQty,jdbcType=NUMERIC},
+            cancel_at = #{cancelAt,jdbcType=CHAR},
+            updated_by = #{updatedBy},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND production_batch_id = #{productionBatchId,jdbcType=BIGINT}
+          AND use_at = 'Y'
+    </update>
+
+    <update id="cancelBatch" parameterType="map">
+        UPDATE tb_production_batch_dt
+        SET use_at = 'N', updated_by = #{updatedBy}, updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND production_batch_id = #{productionBatchId,jdbcType=BIGINT}
+          AND use_at = 'Y'
+    </update>
+
+    <delete id="deleteLinksByBatchId" parameterType="map">
+        DELETE FROM tb_production_package_batch_link_dt
+        WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND production_batch_id = #{productionBatchId,jdbcType=BIGINT}
+    </delete>
+
+    <resultMap id="batchMaterialMap"
+               type="egovframework.let.pr.order.batch.domain.model.ProductionBatchMaterialVO">
+        <id property="productionBatchMaterialId" column="production_batch_material_id"/>
+        <result property="productionBatchId" column="production_batch_id"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="groupMaterialName" column="group_material_name"/>
+        <result property="materialId" column="material_id"/>
+        <result property="materialCode" column="material_code"/>
+        <result property="materialName" column="material_name"/>
+        <result property="materialSpec" column="material_spec"/>
+        <result property="bomType" column="bom_type"/>
+        <result property="contentPercent" column="content_percent"/>
+        <result property="contentWeight" column="content_weight"/>
+        <result property="plannedQty" column="planned_qty"/>
+        <result property="unit" column="unit"/>
+        <result property="inputOrder" column="input_order"/>
+        <result property="remark" column="remark"/>
+    </resultMap>
+
+    <select id="selectBatchMaterials" parameterType="map" resultMap="batchMaterialMap">
+        SELECT bm.production_batch_material_id, bm.production_batch_id, b.batch_no,
+               gm.material_name AS group_material_name,
+               bm.material_id, m.material_code, m.material_name, m.material_spec,
+               bm.bom_type, bm.content_percent, bm.content_weight, bm.planned_qty, bm.unit,
+               bm.input_order, bm.remark
+        FROM tb_production_batch_material_dt bm
+        JOIN tb_production_batch_dt b
+          ON b.production_batch_id = bm.production_batch_id
+         AND b.tenant_id = bm.tenant_id
+        LEFT JOIN tb_material_info gm
+          ON gm.material_id = b.group_material_id
+         AND gm.tenant_id = b.tenant_id
+        LEFT JOIN tb_material_info m
+          ON m.material_id = bm.material_id
+         AND m.tenant_id = bm.tenant_id
+        WHERE bm.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND bm.production_batch_id = #{productionBatchId,jdbcType=BIGINT}
+        ORDER BY bm.input_order ASC, bm.production_batch_material_id ASC
+    </select>
+
+    <select id="selectBatchMaterialsByProductionDt" parameterType="map" resultMap="batchMaterialMap">
+        SELECT bm.production_batch_material_id, bm.production_batch_id, b.batch_no,
+               gm.material_name AS group_material_name,
+               bm.material_id, m.material_code, m.material_name, m.material_spec,
+               bm.bom_type, bm.content_percent, bm.content_weight, bm.planned_qty, bm.unit,
+               bm.input_order, bm.remark
+        FROM tb_production_batch_material_dt bm
+        JOIN tb_production_batch_dt b
+          ON b.production_batch_id = bm.production_batch_id
+         AND b.tenant_id = bm.tenant_id
+        LEFT JOIN tb_material_info gm
+          ON gm.material_id = b.group_material_id
+         AND gm.tenant_id = b.tenant_id
+        LEFT JOIN tb_material_info m
+          ON m.material_id = bm.material_id
+         AND m.tenant_id = bm.tenant_id
+        WHERE bm.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND b.production_dt = #{productionDt,jdbcType=DATE}
+          AND b.use_at = 'Y'
+        ORDER BY b.production_batch_id ASC, bm.input_order ASC, bm.production_batch_material_id ASC
+    </select>
+
+</mapper>
