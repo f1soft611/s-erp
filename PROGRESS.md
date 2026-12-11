@@ -1,8 +1,11 @@
 # PROGRESS — 재고·LOT·Location (stock_process_build2)
 
+- [완료] Git 동기화: 최신 main `15133e59`를 `socra710`에 병합(`edc76508`)하고 로컬 main도 최신 원격 main으로 맞췄다. 프론트·백엔드 빌드와 관련 테스트 158건·146건 통과 후 일반 push했으며 원격 `socra710`과 0/0을 확인했다. main에 이미 반영된 중복 변경 80개 파일을 정리하고 다른 업무 문서·생성물은 백업·보존했다. main 직접 push와 강제 push는 하지 않았다. [결과](docs/result/20261211/development-progress-git-sync/20261211_001_개발진행현황_Git동기화_결과서.md)
+
+
 - [SQL 준비·현재 DB 존재 확인] 작업표준서 변경구분 Task 4: 관계·백필·공통코드 seed·안전 롤백 SQL과 날짜별 이력을 [PR #170](https://github.com/f1soft611/s-erp/pull/170)에 포함했다. 최신 읽기 전용 MCP에서 관계와 신규 두 활성 코드 존재를 확인했다. 에이전트가 업무 DB SQL을 적용하지 않았으며 전체 날짜별 적용·백필·롤백 실행은 미확인이다. 격리 API 저장·재조회와 fixture 롤백을 확인했다. [결과](docs/result/20261211/work-standard-change-categories/20261211_002_변경구분마이그레이션_결과서.md).
 
-- [완료] 작업표준서 품목 도움창·변경구분·버전갱신: 작업별 커밋을 분리해 [PR #170](https://github.com/f1soft611/s-erp/pull/170)에 푸시했다. 원재료 다중 추가, 세 탭 단일 교체·계정 필터, 제품 부모 문맥, 탭 안내, 다중 변경구분 저장·전체 표시 및 버전갱신 제한을 반영했다. 레거시 빈 BOM의 불필요한 409도 RED→GREEN으로 보완했다. 프론트 158건, 백엔드 146건 및 기존 격리 API 4건 검증을 확인했다. 분리 PR 트리의 빌드·전체 lint·개발 규칙 검사와 Java 8 release 컴파일, 375·768·1280px 화면 확인을 기록했다. [CI 검사](https://github.com/f1soft611/s-erp/pull/170/checks) · [결과](docs/result/20261211/work-standard-change-categories/20261211_002_작업표준서_품목도움창_변경구분_버전갱신_결과서.md) · [마이그레이션 확인](docs/result/20261211/work-standard-change-categories/20261211_002_변경구분마이그레이션_결과서.md) · [지시서](docs/directions/20261211/20261211_002_작업표준서_품목도움창_변경구분_버전갱신_작업지시서.md) · [계획서](docs/plan/20261211/20261211_002_작업표준서_품목도움창_변경구분_버전갱신_계획서.md) · [상세사양서](docs/spec/20261211/20261211_002_작업표준서_품목도움창_변경구분_버전갱신_상세사양서.md).
+- [완료] 작업표준서 품목 도움창·변경구분·버전갱신: [PR #170](https://github.com/f1soft611/s-erp/pull/170)이 main `15133e59`에 병합됐고 현재 `socra710`에도 반영됐다. 원재료 다중 추가, 세 탭 단일 교체·계정 필터, 제품 부모 문맥, 탭 안내, 다중 변경구분 저장·전체 표시 및 버전갱신 제한을 반영했다. 레거시 빈 BOM의 불필요한 409도 RED→GREEN으로 보완했다. 프론트 158건, 백엔드 146건 및 기존 격리 API 4건 검증을 확인했다. 분리 PR 트리의 빌드·전체 lint·개발 규칙 검사와 Java 8 release 컴파일, 375·768·1280px 화면 확인을 기록했다. [CI 검사](https://github.com/f1soft611/s-erp/pull/170/checks) · [결과](docs/result/20261211/work-standard-change-categories/20261211_002_작업표준서_품목도움창_변경구분_버전갱신_결과서.md) · [마이그레이션 확인](docs/result/20261211/work-standard-change-categories/20261211_002_변경구분마이그레이션_결과서.md) · [지시서](docs/directions/20261211/20261211_002_작업표준서_품목도움창_변경구분_버전갱신_작업지시서.md) · [계획서](docs/plan/20261211/20261211_002_작업표준서_품목도움창_변경구분_버전갱신_계획서.md) · [상세사양서](docs/spec/20261211/20261211_002_작업표준서_품목도움창_변경구분_버전갱신_상세사양서.md).
 
 
 - [완료] F1Grid 헤더 체크박스 자동 너비: 체크박스 공간을 반영하고 메뉴·더블클릭 및 세 화면 크기에서 확인했다. [결과](docs/result/20261211/f1-grid-header-checkbox-autofit/20261211_005_F1Grid_헤더체크_자동너비_결과서.md)
@@ -154,10 +157,10 @@
 
 ### Git 동기화 내역
 - 기준 브랜치: `main`; 작업 브랜치: `socra710`
-- Fetch 후 `origin/main` 최신 커밋 `a6448efe`까지 fast-forward 반영. 주요 반영 커밋: `0c93ba7b`, `dc744572`, `19515bc1`, `a6448efe`.
-- 검증 후 `socra710` Push 완료. 확인 시 로컬 `HEAD`, `origin/socra710`, `origin/main` 모두 `a6448efe`; 커밋 차이 0/0.
-- 로컬 작업 트리에는 기존 재고 변경분과 이 현황 갱신이 미커밋 상태로 남아 있음. 이번 Push에는 포함하지 않았으며 삭제·초기화하지 않음.
-- 검증 시 Windows 기본 `bash`의 CRLF 해석 문제가 있어 임시 LF 검증 래퍼와 Git Bash/JDK 17을 사용했으며 원본 스크립트는 변경하지 않음.
+- 최신 `origin/main` 및 로컬 main: `15133e59`(PR #170 병합). `socra710` 반영 병합: `edc76508`.
+- 병합 검증 후 일반 push 완료. 확인 시 로컬 `socra710`과 `origin/socra710`은 `edc76508`, 커밋 차이 0/0이었다.
+- 프론트·백엔드 빌드와 집중 테스트 158건·146건 통과. 이번에는 Git Bash와 기존 JDK 17로 저장소 `scripts/`를 직접 사용했으며 의존성 설치·서버 재기동·DB 변경은 하지 않았다.
+- 중복 변경 80개 파일은 main과 내용이 같음을 확인해 정리했다. 세션 파일 백업 및 stash `dc8bdcae`를 유지하고, 그룹웨어 계획·재고 후속 문서·생성물과 다른 업무의 진행현황 변경은 보존한다.
 
 <!-- work-progress:start -->
 ## 작업 진행 현황 (자동 갱신: workprogress 모드)
