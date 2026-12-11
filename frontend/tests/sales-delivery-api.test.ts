@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiGet, apiPost, apiPut, apiDelete } from '../src/shared/services/apiClient';
 import { ApiResponseError } from '../src/shared/services/apiErrors';
 import {
-  buildDeliveryPayload, validateDelivery, sourceOrderForm, createDelivery, deliveryAmounts,
+  buildDeliveryPayload, setDeliveryDisplayRowNumbers, validateDelivery, sourceOrderForm, createDelivery, deliveryAmounts,
   getDelivery, updateDelivery, deleteDelivery, searchSourceOrders, getDeliveryStatus,
   defaultDeliveryFilters, validDeliveryPeriod, restoreDeliveryFilters, processDeliveryStock, deliveryForm,
 } from '../src/pages/sales/shipment/delivery/create/services/salesDelivery.service';
@@ -34,6 +34,13 @@ function form(): DeliveryForm {
 
 describe('sales delivery contract', () => {
   beforeEach(() => vi.clearAllMocks());
+  it('uses visible order for error row numbers and marks filtered rows as hidden', () => {
+    const first = form().details[0];
+    const active = [first, { ...first, rowId: 'second' }, { ...first, rowId: 'hidden' }];
+    const payload = buildDeliveryPayload({ ...form(), details: active });
+    setDeliveryDisplayRowNumbers(payload, active, [active[1], active[0]]);
+    expect(payload.details.map((detail) => detail.displayRowNumber)).toEqual([2, 1, 0]);
+  });
   it('calculates and validates delivery values under the current type rules', () => {
     const policy = {
       number: { places: 3, rounding: 'HALF_UP', trailingZeros: 'FIXED' },

@@ -76,6 +76,8 @@
                pd.sales_delivery_plan_detail_id AS salesDeliveryPlanDetailId,
                h.customer_id AS customerId,
                od.material_id AS materialId,
+               m.material_name AS materialName,
+               m.material_code AS materialCode,
                od.order_qty AS orderQty,
                COALESCE(od.shipped_qty, 0) AS shippedQty,
                pd.planned_qty AS plannedQty,
@@ -96,6 +98,9 @@
          AND od.sales_order_id = pd.sales_order_id
          AND od.tenant_id = pd.tenant_id
          AND od.material_id = pd.material_id
+        LEFT JOIN tb_material_info m
+          ON m.material_id = od.material_id
+         AND m.tenant_id = od.tenant_id
         WHERE pd.sales_delivery_plan_detail_id = #{salesDeliveryPlanDetailId, jdbcType=BIGINT}
           AND pd.tenant_id = #{tenantId, jdbcType=BIGINT}
           AND pd.sales_order_id = #{salesOrderId, jdbcType=BIGINT}

@@ -43,7 +43,7 @@ import { useDeliveryStockAllocation } from './hooks/useDeliveryStockAllocation';
 import { useDeliveryWarehouses } from './hooks/useDeliveryWarehouses';
 import { SourceOrderPicker } from './components/SourceOrderPicker';
 import {
-  buildDeliveryPayload, createDelivery, deleteDelivery, deliveryForm, emptyDelivery, getDelivery, newDeliveryRow,
+  buildDeliveryPayload, setDeliveryDisplayRowNumbers, createDelivery, deleteDelivery, deliveryForm, emptyDelivery, getDelivery, newDeliveryRow,
   OverDeliveryConfirmationRequired, processDeliveryStock, sourceOrderForm, StockShortageConflict, updateDelivery, validateDelivery,
 } from './services/salesDelivery.service';
 import type { DeliveryForm, DeliveryItem, DeliveryPageProps, DeliveryPayload, DeliveryRow, SourceOrderRow } from './types/salesDelivery.types';
@@ -291,7 +291,11 @@ export function SalesDeliveryCreatePage({
         allowPending = true;
       }
     }
-    await savePayload(buildDeliveryPayload(current, policy, { linked: stockLinked, allowPending }));
+    const payload = buildDeliveryPayload(current, policy, { linked: stockLinked, allowPending });
+    if (current.deliveryType === 'ORDER') {
+      setDeliveryDisplayRowNumbers(payload, current.details, grid.current?.getRows() ?? current.details);
+    }
+    await savePayload(payload);
   }, [editable, form, savePayload, policy, savedId, dirty, stockLinked, syncStock, settleStock, mergeStock, requestConfirmation, stockDecimalRule]);
   /** 재고 처리 수량은 서버가 저장된 상세 수량을 쓰므로 편집 중인 값이 아니라 저장된 수량을 기준으로 한다. */
   const savedQtyOf = useCallback((row: DeliveryRow) => item?.details?.find(

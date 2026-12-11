@@ -359,13 +359,14 @@ it('opens the sales order selector using the icon inside the order field', () =>
   expect(screen.getByRole('button', { name: '수주 선택' }).closest('.MuiInputAdornment-root')).not.toBeNull();
 });
 it('preserves edits on failed save and permits update without writer ownership', async () => {
-  vi.mocked(updateDelivery).mockRejectedValue(new Error('잔량 초과'));
+  const message = '초과출하 차단 정책입니다. 1행 샘플 품목: 계획수량 1,989 초과';
+  vi.mocked(updateDelivery).mockRejectedValue(new Error(message));
   mount(<SalesDeliveryCreatePage {...props} salesDeliveryId={1} />);
   await screen.findByDisplayValue('SD-1');
   expect(screen.getByRole('button', { name: '거래처 선택' })).toBeDisabled();
   fireEvent.change(screen.getByLabelText('출하장소'), { target: { value: '수정 장소' } });
   fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
-  await screen.findByText('잔량 초과');
+  expect(await screen.findByRole('alert')).toHaveTextContent(message);
   expect(screen.getByLabelText('출하장소')).toHaveValue('수정 장소');
   expect(updateDelivery).toHaveBeenCalledTimes(1);
 }, 15000);
@@ -611,7 +612,7 @@ it('selects one order, populates remaining lines and prevents source identity ed
   fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
   await waitFor(() => expect(createDelivery).toHaveBeenCalledWith(expect.objectContaining({
     salesOrderId: 7, deliveryType: 'ORDER', allowStockPending: false,
-    details: [{ materialId: 20, salesOrderId: 7, salesOrderDetailId: 70, salesDeliveryPlanDetailId: 700,
+    details: [{ materialId: 20, salesOrderId: 7, salesOrderDetailId: 70, salesDeliveryPlanDetailId: 700, displayRowNumber: 1,
       deliveryQty: 6, unitPrice: 100, warehouseId: 1, lots: [{ locationCode: 'A-01', lotId: 11, qty: '6' }] }],
   })));
 }, 15000);
