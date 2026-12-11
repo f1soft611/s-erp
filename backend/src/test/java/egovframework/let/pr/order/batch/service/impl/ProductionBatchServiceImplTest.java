@@ -248,9 +248,9 @@ class ProductionBatchServiceImplTest {
     }
 
     @Test
-    void updatePlateCountRecalculatesPlannedQty() throws Exception {
+    void updateBatchQtyRecalculatesPlannedQty() throws Exception {
         when(batchDAO.selectBatchById(anyMap())).thenReturn(batchFor(201L));
-        when(batchDAO.updateBatchPlateCount(anyMap())).thenReturn(1);
+        when(batchDAO.updateBatchQty(anyMap())).thenReturn(1);
         ProductionBatchMaterialVO existingMaterial = new ProductionBatchMaterialVO();
         existingMaterial.setProductionBatchId(201L);
         existingMaterial.setMaterialId(111L);
@@ -258,9 +258,9 @@ class ProductionBatchServiceImplTest {
         when(batchDAO.selectBatchMaterials(anyMap())).thenReturn(Collections.singletonList(existingMaterial));
 
         ProductionBatchUpdateRequestVO payload = new ProductionBatchUpdateRequestVO();
-        payload.setPlateCount(new BigDecimal("20"));
+        payload.setBatchQty(new BigDecimal("20"));
 
-        service.updatePlateCount(TENANT_ID, USER_ID, 201L, payload);
+        service.updateBatchQty(TENANT_ID, USER_ID, 201L, payload);
 
         verify(batchDAO).insertBatchMaterials(org.mockito.ArgumentMatchers.argThat(p -> {
             @SuppressWarnings("unchecked")
@@ -270,32 +270,32 @@ class ProductionBatchServiceImplTest {
     }
 
     @Test
-    void updatePlateCountPassesThroughCancelAt() throws Exception {
+    void updateBatchQtyPassesThroughCancelAt() throws Exception {
         when(batchDAO.selectBatchById(anyMap())).thenReturn(batchFor(201L));
-        when(batchDAO.updateBatchPlateCount(anyMap())).thenReturn(1);
+        when(batchDAO.updateBatchQty(anyMap())).thenReturn(1);
         when(batchDAO.selectBatchMaterials(anyMap())).thenReturn(Collections.emptyList());
 
         ProductionBatchUpdateRequestVO payload = new ProductionBatchUpdateRequestVO();
-        payload.setPlateCount(new BigDecimal("10"));
+        payload.setBatchQty(new BigDecimal("10"));
         payload.setCancelAt("Y");
 
-        service.updatePlateCount(TENANT_ID, USER_ID, 201L, payload);
+        service.updateBatchQty(TENANT_ID, USER_ID, 201L, payload);
 
-        verify(batchDAO).updateBatchPlateCount(org.mockito.ArgumentMatchers.argThat(p ->
-                "Y".equals(p.get("cancelAt"))));
+        verify(batchDAO).updateBatchQty(org.mockito.ArgumentMatchers.argThat(p ->
+                "Y".equals(p.get("cancelAt")) && new BigDecimal("10").equals(p.get("batchQty"))));
     }
 
     @Test
-    void updatePlateCountRejectsInvalidCancelAtValue() throws Exception {
+    void updateBatchQtyRejectsInvalidCancelAtValue() throws Exception {
         when(batchDAO.selectBatchById(anyMap())).thenReturn(batchFor(201L));
 
         ProductionBatchUpdateRequestVO payload = new ProductionBatchUpdateRequestVO();
-        payload.setPlateCount(new BigDecimal("10"));
+        payload.setBatchQty(new BigDecimal("10"));
         payload.setCancelAt("취소");
 
-        assertThatThrownBy(() -> service.updatePlateCount(TENANT_ID, USER_ID, 201L, payload))
+        assertThatThrownBy(() -> service.updateBatchQty(TENANT_ID, USER_ID, 201L, payload))
                 .isInstanceOf(ResponseStatusException.class);
-        verify(batchDAO, never()).updateBatchPlateCount(anyMap());
+        verify(batchDAO, never()).updateBatchQty(anyMap());
     }
 
     @Test

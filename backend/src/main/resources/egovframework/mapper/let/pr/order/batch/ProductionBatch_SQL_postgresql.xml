@@ -173,7 +173,7 @@
           AND b.production_batch_id = #{productionBatchId,jdbcType=BIGINT}
     </select>
 
-    <update id="updateBatchPlateCount" parameterType="map">
+    <update id="updateBatchQty" parameterType="map">
         UPDATE tb_production_batch_dt
         SET batch_qty = #{batchQty,jdbcType=NUMERIC},
             cancel_at = #{cancelAt,jdbcType=CHAR},

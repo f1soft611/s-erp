@@ -301,22 +301,22 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ProductionBatchVO updatePlateCount(Long tenantId, String userId, Long productionBatchId,
+    public ProductionBatchVO updateBatchQty(Long tenantId, String userId, Long productionBatchId,
             ProductionBatchUpdateRequestVO payload) throws Exception {
         requirePrincipal(tenantId, userId);
         ProductionBatchVO existing = getBatch(tenantId, productionBatchId);
         if (!"Y".equals(existing.getUseAt())) {
             throw conflict("취소된 배치는 수정할 수 없습니다.");
         }
-        if (payload == null || payload.getPlateCount() == null || payload.getPlateCount().signum() <= 0) {
-            throw badRequest("판수는 0보다 커야 합니다.");
+        if (payload == null || payload.getBatchQty() == null || payload.getBatchQty().signum() <= 0) {
+            throw badRequest("배치수량은 0보다 커야 합니다.");
         }
         Map<String, Object> updateParams = tenantParams(tenantId);
         updateParams.put("productionBatchId", productionBatchId);
-        updateParams.put("plateCount", payload.getPlateCount());
+        updateParams.put("batchQty", payload.getBatchQty());
         updateParams.put("cancelAt", normalizeFlag(payload.getCancelAt(), existing.getCancelAt()));
         updateParams.put("updatedBy", userId);
-        if (batchDAO.updateBatchPlateCount(updateParams) != 1) {
+        if (batchDAO.updateBatchQty(updateParams) != 1) {
             throw conflict("배치가 동시에 변경되었습니다. 다시 조회해 주세요.");
         }
         List<ProductionBatchMaterialVO> currentMaterials = listBatchMaterials(tenantId, productionBatchId);
@@ -331,7 +331,7 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
             next.setBomType(row.getBomType());
             next.setContentPercent(row.getContentPercent());
             next.setContentWeight(row.getContentWeight());
-            next.setPlannedQty(scale(row.getContentWeight().multiply(payload.getPlateCount())));
+            next.setPlannedQty(scale(row.getContentWeight().multiply(payload.getBatchQty())));
             next.setUnit(row.getUnit());
             next.setInputOrder(row.getInputOrder());
             recomputed.add(next);
