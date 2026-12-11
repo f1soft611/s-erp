@@ -27,9 +27,11 @@ function toQuery(params: Record<string, string | undefined>): string {
   return text ? `?${text}` : '';
 }
 
-export async function listPackages(productionDt: string): Promise<ProductionPackageItem[]> {
+export async function listPackages(
+  productionDt?: string, productionDtFrom?: string, productionDtTo?: string, keyword?: string,
+): Promise<ProductionPackageItem[]> {
   const result = await apiGet<{ resultList?: ProductionPackageItem[] }>(
-    `${PACKAGE_PATH}${toQuery({ productionDt })}`,
+    `${PACKAGE_PATH}${toQuery({ productionDt, productionDtFrom, productionDtTo, keyword })}`,
   );
   return Array.isArray(result.resultList) ? result.resultList : [];
 }
@@ -81,9 +83,11 @@ export async function listPackageMaterials(productionPackageId: number): Promise
   return Array.isArray(result.resultList) ? result.resultList : [];
 }
 
-export async function listBatches(productionDt: string): Promise<ProductionBatchItem[]> {
+export async function listBatches(
+  productionDt?: string, productionDtFrom?: string, productionDtTo?: string, keyword?: string,
+): Promise<ProductionBatchItem[]> {
   const result = await apiGet<{ resultList?: ProductionBatchItem[] }>(
-    `${BATCH_PATH}${toQuery({ productionDt })}`,
+    `${BATCH_PATH}${toQuery({ productionDt, productionDtFrom, productionDtTo, keyword })}`,
   );
   return Array.isArray(result.resultList) ? result.resultList : [];
 }
@@ -115,9 +119,11 @@ export async function previewBatches(request: ProductionBatchPreviewRequest): Pr
   return result.item ?? { groups: [], materialSummary: [] };
 }
 
-export async function listMaterialSummary(productionDt: string): Promise<ProductionMaterialSummary[]> {
+export async function listMaterialSummary(
+  productionDt?: string, productionDtFrom?: string, productionDtTo?: string,
+): Promise<ProductionMaterialSummary[]> {
   const result = await apiGet<{ resultList?: Omit<ProductionMaterialSummary, 'rowId'>[] }>(
-    `${BATCH_PATH}/materials${toQuery({ productionDt })}`,
+    `${BATCH_PATH}/materials${toQuery({ productionDt, productionDtFrom, productionDtTo })}`,
   );
   const rows = Array.isArray(result.resultList) ? result.resultList : [];
   return rows.map((row, index) => ({ ...row, rowId: `${row.category}-${row.sourceNo}-${row.materialId}-${index}` }));
