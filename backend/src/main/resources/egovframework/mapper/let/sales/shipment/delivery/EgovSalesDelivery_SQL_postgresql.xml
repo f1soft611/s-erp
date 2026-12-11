@@ -322,6 +322,7 @@
                d.stock_status AS stockStatus,
                d.stock_processed_at AS stockProcessedAt,
                d.stock_processed_by AS stockProcessedBy,
+               pu.user_nm AS stockProcessedByName,
                COALESCE(o.tax_type, 'TAXABLE') AS taxType,
                COALESCE(o.vat_included_at, 'N') AS vatIncludedAt,
                CASE WHEN d.revenue_closed_at IS NOT NULL THEN '매출마감'
@@ -343,6 +344,12 @@
         LEFT JOIN tb_warehouse w
           ON w.warehouse_id = d.warehouse_id
          AND w.tenant_id = d.tenant_id
+        LEFT JOIN tb_login_account pla
+          ON pla.login_code = d.stock_processed_by
+         AND pla.tenant_id = d.tenant_id
+        LEFT JOIN tb_user pu
+          ON pu.login_id = pla.login_id
+         AND pu.tenant_id = pla.tenant_id
         WHERE d.sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
           AND d.tenant_id = #{tenantId, jdbcType=BIGINT}
         ORDER BY d.line_no
@@ -445,6 +452,7 @@
                d.stock_status AS stockStatus,
                d.stock_processed_at AS stockProcessedAt,
                d.stock_processed_by AS stockProcessedBy,
+               pu.user_nm AS stockProcessedByName,
                CASE WHEN d.revenue_closed_at IS NOT NULL THEN '매출마감'
                     WHEN EXISTS (
                         SELECT 1 FROM tb_sales_statement_dt sdx
@@ -467,6 +475,12 @@
         LEFT JOIN tb_warehouse w
           ON w.warehouse_id = d.warehouse_id
          AND w.tenant_id = d.tenant_id
+        LEFT JOIN tb_login_account pla
+          ON pla.login_code = d.stock_processed_by
+         AND pla.tenant_id = d.tenant_id
+        LEFT JOIN tb_user pu
+          ON pu.login_id = pla.login_id
+         AND pu.tenant_id = pla.tenant_id
         JOIN tb_material_info m
           ON m.material_id = d.material_id
          AND m.tenant_id = d.tenant_id
@@ -549,4 +563,47 @@
         WHERE sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
           AND tenant_id = #{tenantId, jdbcType=BIGINT}
     </delete>
+
+    <!-- 수정 저장의 행 맞춤(사양 20261210_001 1.7): 재고 컬럼(warehouse_id, stock_status, stock_processed_*)은 바꾸지 않는다. -->
+    <update id="updateDeliveryDetail" parameterType="map">
+        UPDATE tb_sales_delivery_dt
+        SET line_no = #{lineNo, jdbcType=INTEGER},
+            material_id = #{materialId, jdbcType=BIGINT},
+            delivery_qty = #{deliveryQty, jdbcType=NUMERIC},
+            unit_price = #{unitPrice, jdbcType=NUMERIC},
+            supply_amt = #{supplyAmt, jdbcType=NUMERIC},
+            vat_amt = #{vatAmt, jdbcType=NUMERIC},
+            total_amt = #{totalAmt, jdbcType=NUMERIC}
+        WHERE sales_delivery_detail_id = #{salesDeliveryDetailId, jdbcType=BIGINT}
+          AND sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
+          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+    </update>
+
+    <delete id="deleteDeliveryLotsByDetailIds" parameterType="map">
+        DELETE FROM tb_sales_delivery_lot_dt
+        WHERE sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
+          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND sales_delivery_detail_id IN
+          <foreach collection="detailIds" item="detailId" open="(" separator="," close=")">
+              #{detailId, jdbcType=BIGINT}
+          </foreach>
+    </delete>
+
+    <delete id="deleteDeliveryDetailsByIds" parameterType="map">
+        DELETE FROM tb_sales_delivery_dt
+        WHERE sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
+          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND sales_delivery_detail_id IN
+          <foreach collection="detailIds" item="detailId" open="(" separator="," close=")">
+              #{detailId, jdbcType=BIGINT}
+          </foreach>
+    </delete>
+
+    <!-- 비지연 UNIQUE(sales_delivery_id, line_no) 회피: 모든 새 값이 기존 값보다 커서 한 문장 갱신 중 충돌하지 않는다. -->
+    <update id="shiftDetailLineNos" parameterType="map">
+        UPDATE tb_sales_delivery_dt
+        SET line_no = line_no + 100000
+        WHERE sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
+          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+    </update>
 </mapper>

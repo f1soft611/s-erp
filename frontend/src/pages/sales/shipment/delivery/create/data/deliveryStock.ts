@@ -1,5 +1,8 @@
 import type { StockAllocation, StockLotOption } from '../../../../../../shared/components/stock-pick';
 import {
+  allocateFefo, floorStockQty, remainingLotQty, stockLotKey, type StockReservation,
+} from '../../../../../../shared/components/stock-pick/stockAllocate';
+import {
   addStockQty,
   compareStockQty,
   isPositiveStockQty,
@@ -82,21 +85,23 @@ export function trimAllocations(allocations: StockAllocation[], qty: string): St
   return result;
 }
 
-const lotKey = (lot: { lotId: number; locationCode: string }) => `${lot.lotId}|${lot.locationCode}`;
+const lotKey = stockLotKey;
+
+/** 배정 소수 자릿수(places)와 다른 행 예약(reserved). 사양 20261210_001 3.2·4.2. */
+export type DeliveryAllocateOptions = { places?: number; reserved?: StockReservation };
 
 /**
- * 기존 배정에 extra만큼 FEFO 순서(lots 순서)로 더한다. 이미 배정한 LOT는 남은 가용만 쓴다.
- * 다 채우지 못하면 shortageQty에 남은 수량을 돌려준다.
+ * 기존 배정에 extra만큼 FEFO 순서(lots 순서)로 더한다. 이미 배정한 LOT는 남은 가용(다른 행 예약 제외)만 쓰고,
+ * 더하는 수량은 places 자리로 내린다. 다 채우지 못하면 shortageQty에 남은 수량을 돌려준다.
  */
-export function extendAllocations(allocations: StockAllocation[], extra: string, lots: StockLotOption[]):
-  { allocations: StockAllocation[]; shortageQty: string } {
+export function extendAllocations(allocations: StockAllocation[], extra: string, lots: StockLotOption[],
+  options: DeliveryAllocateOptions = {}): { allocations: StockAllocation[]; shortageQty: string } {
   const result = allocations.map((item) => ({ ...item }));
   let remaining = extra;
   for (const lot of lots) {
     if (!isPositiveStockQty(remaining)) break;
-    const available = parseStockDecimal(lot.availableQty) ? lot.availableQty : '0';
     const existing = result.find((item) => lotKey(item) === lotKey(lot));
-    const room = subtractStockQty(available, existing?.qty ?? '0');
+    const room = floorStockQty(subtractStockQty(remainingLotQty(lot, options.reserved), existing?.qty ?? '0'), options.places);
     if (!isPositiveStockQty(room)) continue;
     const take = (compareStockQty(room, remaining) ?? 0) < 0 ? room : remaining;
     if (existing) existing.qty = normalizeStockQty(addStockQty(existing.qty, take));
@@ -110,12 +115,112 @@ export function extendAllocations(allocations: StockAllocation[], extra: string,
  * 직접 지정한 배정을 유지하고 새 수량과의 차이만 조정한다.
  * 감소: 마지막 LOT부터 줄인다. 증가: 차이만 FEFO로 더한다(가용이 모자라면 부족 수량).
  */
-export function adjustManualAllocations(allocations: StockAllocation[], qty: string, lots: StockLotOption[]):
-  { allocations: StockAllocation[]; shortageQty: string } {
+export function adjustManualAllocations(allocations: StockAllocation[], qty: string, lots: StockLotOption[],
+  options: DeliveryAllocateOptions = {}): { allocations: StockAllocation[]; shortageQty: string } {
   const order = compareStockQty(allocationTotal(allocations), qty) ?? 0;
   if (order === 0) return { allocations, shortageQty: '0' };
   if (order > 0) return { allocations: trimAllocations(allocations, qty), shortageQty: '0' };
-  return extendAllocations(allocations, subtractStockQty(qty, allocationTotal(allocations)), lots);
+  return extendAllocations(allocations, subtractStockQty(qty, allocationTotal(allocations)), lots, options);
+}
+
+/** 그룹 재계획 입력 한 행(그리드 순서). manual은 직접 지정(또는 불러온 저장 배정)이 있는 행. */
+export type DeliveryPlanRow = { rowId: string; qty: string; manual: boolean; allocations: StockAllocation[] };
+
+/** 그룹 재계획 결과 한 행. lots·availableQty는 다른 행 예약을 뺀 값, reservedQty는 다른 행 예약 합계. */
+export type DeliveryPlannedStock = {
+  allocations: StockAllocation[];
+  shortageQty: string;
+  manualLot: boolean;
+  availableQty: string;
+  lots: StockLotOption[];
+  reservedQty: string;
+};
+
+function addReservation(target: StockReservation, allocations: StockAllocation[]) {
+  allocations.forEach((item) => {
+    const key = lotKey(item);
+    target[key] = addStockQty(target[key] ?? '0', item.qty);
+  });
+}
+
+function reservationExcept(all: Map<string, StockAllocation[]>, rowId: string): StockReservation {
+  const result: StockReservation = {};
+  all.forEach((allocations, id) => { if (id !== rowId) addReservation(result, allocations); });
+  return result;
+}
+
+/**
+ * 같은 품목·창고 행(그룹)의 화면 배정을 그리드 순서로 다시 계산한다(사양 20261210_001 4.2). 서버는 저장 시 최종 판정한다.
+ * 1) 직접 지정 행은 배정을 유지하고, 수량을 다 채운 행만 먼저 예약한다(부족 행은 예약하지 않음, 수량 감소: 마지막 LOT부터 줄임, 증가: 다른 행 예약을 뺀 가용에서 차이만 FEFO).
+ * 2) 자동 행은 그리드 순서대로 allocateFefo(places, 앞선 예약). 완전히 배정된 자동 행만 예약에 더한다(부족 행은 저장 시 LOT 없이 나간다).
+ * 3) 행별 LOT 가용·가용재고는 원 가용 − 다른 행 예약(0 미만은 0)이다.
+ */
+export function planGroup(rows: DeliveryPlanRow[], lots: StockLotOption[], places?: number): Record<string, DeliveryPlannedStock> {
+  const reservedBy = new Map<string, StockAllocation[]>();
+  const planned = new Map<string, { allocations: StockAllocation[]; shortageQty: string; manualLot: boolean }>();
+  const manualRows = rows.filter((row) => row.manual && row.allocations.length > 0);
+  manualRows.forEach((row) => {
+    const qty = isPositiveStockQty(row.qty) ? row.qty : '0';
+    const allocations = (compareStockQty(allocationTotal(row.allocations), qty) ?? 0) > 0
+      ? trimAllocations(row.allocations, qty) : row.allocations;
+    // 저장 때 LOT 없이 나가는 부족 행은 예약하지 않으므로, 수량을 다 채운 직접 지정 행만 먼저 예약한다(부족 행은 아래에서 늘린 뒤 판단).
+    if (!isPositiveStockQty(qty) || (compareStockQty(allocationTotal(allocations), qty) ?? 0) >= 0) reservedBy.set(row.rowId, allocations);
+    planned.set(row.rowId, { allocations, shortageQty: '0', manualLot: allocations.length > 0 });
+  });
+  manualRows.forEach((row) => {
+    const current = planned.get(row.rowId);
+    if (!current || !isPositiveStockQty(row.qty)
+      || (compareStockQty(allocationTotal(current.allocations), row.qty) ?? 0) >= 0) return;
+    const extended = adjustManualAllocations(current.allocations, row.qty, lots,
+      { places, reserved: reservationExcept(reservedBy, row.rowId) });
+    if (!isPositiveStockQty(extended.shortageQty)) reservedBy.set(row.rowId, extended.allocations);
+    planned.set(row.rowId, { ...extended, manualLot: extended.allocations.length > 0 });
+  });
+  rows.forEach((row) => {
+    if (planned.has(row.rowId)) return;
+    const reserved: StockReservation = {};
+    reservedBy.forEach((allocations) => addReservation(reserved, allocations));
+    const result = allocateFefo(lots, isPositiveStockQty(row.qty) ? row.qty : '0', { places, reserved });
+    if (!isPositiveStockQty(result.shortageQty) && result.allocations.length > 0) reservedBy.set(row.rowId, result.allocations);
+    planned.set(row.rowId, { ...result, manualLot: false });
+  });
+  return Object.fromEntries(rows.map((row) => {
+    const others = reservationExcept(reservedBy, row.rowId);
+    const view = lots.map((item) => ({ ...item, availableQty: remainingLotQty(item, others) }));
+    return [row.rowId, {
+      ...(planned.get(row.rowId) ?? { allocations: [], shortageQty: '0', manualLot: false }),
+      lots: view,
+      availableQty: availableTotal(view),
+      reservedQty: normalizeStockQty(sumStockQty(Object.values(others))),
+    }];
+  }));
+}
+
+/**
+ * 같은 출하의 다른 행이 창고별로 이미 예약한 LOT 수량(창고 ID → LOT 예약). 그룹 계획과 같은 기준으로 완전히 배정된 반영 대상 행만 센다
+ * (부족 행은 저장 시 LOT 없이 나가고, 재고 미처리 행은 재고 처리가 따로 판단한다). 같은 품목만 비교한다.
+ */
+export function reservationsByWarehouse(
+  rows: Pick<DeliveryRow, 'rowId' | 'materialId' | 'warehouseId' | 'stockStatus'>[],
+  entries: Record<string, { allocations: StockAllocation[]; shortageQty: string } | undefined>,
+  excludeRowId: string, materialId: number | null | undefined, viewerStockStatus?: DeliveryRow['stockStatus'],
+): Record<string, StockReservation> {
+  const result: Record<string, StockReservation> = {};
+  // 재고 미처리 행은 이 납품의 출고분을 되돌리지 않은 가용을 조회하므로, 다른 행 예약을 또 빼면 이중 차감이 된다.
+  if (viewerStockStatus === 'PENDING') return result;
+  rows.forEach((row) => {
+    const entry = entries[row.rowId];
+    if (row.rowId === excludeRowId || !materialId || row.materialId !== materialId || !row.warehouseId
+      || row.stockStatus === 'NA' || row.stockStatus === 'PENDING' || !entry || isPositiveStockQty(entry.shortageQty)) return;
+    result[row.warehouseId] = result[row.warehouseId] ?? {};
+    addReservation(result[row.warehouseId], entry.allocations);
+  });
+  return result;
+}
+
+/** 다른 행 예약(reserved)을 뺀 LOT 가용 합계(0 미만은 LOT별로 0). */
+export function availableAfterReservation(lots: StockLotOption[], reserved?: StockReservation): string {
+  return availableTotal(lots.map((lot) => ({ ...lot, availableQty: remainingLotQty(lot, reserved) })));
 }
 
 /** LOT 목록의 가용 합계. */

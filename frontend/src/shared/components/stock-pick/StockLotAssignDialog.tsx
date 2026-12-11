@@ -25,6 +25,7 @@ import {
   subtractStockQty,
   sumStockQty,
 } from './stockDecimal';
+import { allocateFefo, floorStockQty, isRoundingShortfall, roundingShortfallMessage } from './stockAllocate';
 import type { StockAllocation, StockLotAssignDialogProps, StockLotOption } from './stockPick.types';
 
 const lotKey = (lot: { lotId: number; locationCode: string }) => `${lot.lotId}|${lot.locationCode}`;
@@ -32,17 +33,14 @@ const date = (value: string | null) => (value ? value.slice(0, 10) : '-');
 /** 입력칸 값: 정책 형식으로 정리하되 반올림하지 않는다(정확한 값 유지). */
 const inputText = (value: string, rule: GridDecimalRule) => formatStockQty(value, rule, { exact: true });
 
-/** 필요 수량을 LOT 순서(FEFO)대로 채운다. 후보 합계가 모자라면 있는 만큼만 배정한다. */
-function fefoFill(lots: StockLotOption[], required: string, rule: GridDecimalRule): Record<string, string> {
-  let remaining = required;
+/**
+ * 필요 수량을 LOT 순서(FEFO)대로 채운다(공통 allocateFefo). LOT별 배정은 입력 자릿수(places)로 내림하고 남은 수량은 다음 LOT로 넘긴다.
+ * 후보 합계가 모자라면 있는 만큼만 배정한다.
+ */
+function fefoFill(lots: StockLotOption[], required: string, rule: GridDecimalRule, places: number): Record<string, string> {
+  const taken = new Map(allocateFefo(lots, required, { places }).allocations.map((item) => [lotKey(item), item.qty]));
   const result: Record<string, string> = {};
-  for (const lot of lots) {
-    const take = !isPositiveStockQty(remaining)
-      ? '0'
-      : (compareStockQty(availableOf(lot), remaining) ?? 0) < 0 ? availableOf(lot) : remaining;
-    result[lotKey(lot)] = inputText(take, rule);
-    remaining = subtractStockQty(remaining, take);
-  }
+  lots.forEach((lot) => { result[lotKey(lot)] = inputText(taken.get(lotKey(lot)) ?? '0', rule); });
   return result;
 }
 
@@ -58,12 +56,17 @@ function availableOf(lot: StockLotOption): string {
   return parseStockDecimal(lot.availableQty) ? lot.availableQty : '0';
 }
 
-/** 배정 값 중 LOT 가용을 넘는 수량은 가용으로 줄인다(불러온 배정 이후 재고가 줄었을 수 있다). */
-function clampToLots(value: Record<string, string>, lots: StockLotOption[], rule: GridDecimalRule): Record<string, string> {
+/** 입력할 수 있는 LOT 상한: 가용을 입력 자릿수로 내린 값(floor_p). */
+function assignableOf(lot: StockLotOption, places: number): string {
+  return floorStockQty(availableOf(lot), places);
+}
+
+/** 배정 값 중 LOT 가용(floor_p)을 넘는 수량은 그 값으로 줄인다(불러온 배정 이후 재고가 줄었을 수 있다). */
+function clampToLots(value: Record<string, string>, lots: StockLotOption[], rule: GridDecimalRule, places: number): Record<string, string> {
   const result = { ...value };
   lots.forEach((lot) => {
     const key = lotKey(lot);
-    const available = availableOf(lot);
+    const available = assignableOf(lot, places);
     if (result[key] !== undefined && (compareStockQty(result[key], available) ?? 0) > 0) result[key] = inputText(available, rule);
   });
   return result;
@@ -124,7 +127,7 @@ export function StockLotAssignDialog({
       });
   }, [lots, readOnly, value]);
 
-  const shown = readOnly ? fromValue(value, decimalRule) : clampToLots(qtys, lots, decimalRule);
+  const shown = readOnly ? fromValue(value, decimalRule) : clampToLots(qtys, lots, decimalRule, places);
   const display = (qty: string) => formatStockQty(qty, decimalRule);
   const sum = sumStockQty(rows.map((lot) => shown[lotKey(lot)] ?? '0'));
   const order = compareStockQty(sum, requiredQty) ?? -1;
@@ -132,7 +135,7 @@ export function StockLotAssignDialog({
 
   const change = (lot: StockLotOption, input: string) => {
     // 입력 자릿수는 재고관리 정책 자릿수와 업무 수량 자릿수(inputPlaces) 중 짧은 쪽. 친 값은 그대로 두고 가용으로 줄였을 때만 정리한다.
-    const next = clampStockQty(input, availableOf(lot), places);
+    const next = clampStockQty(input, assignableOf(lot, places), places);
     if (next === undefined) return;
     setQtys((current) => ({ ...current, [lotKey(lot)]: next !== input ? inputText(next, decimalRule) : next }));
   };
@@ -156,10 +159,14 @@ export function StockLotAssignDialog({
     onApply(allocations);
   };
 
+  // 가용 원값 합계는 충분한데 입력 자릿수로 나누면 남는 잔량이 있으면 그 이유를 덧붙인다(사양 20261210_001 3.3).
+  const fefoShortage = !readOnly && order < 0 ? allocateFefo(lots, requiredQty, { places }).shortageQty : '0';
+  const roundingNote = isRoundingShortfall(lots, requiredQty, fefoShortage)
+    ? ` ${roundingShortfallMessage(places, display(fefoShortage))}` : '';
   const message = matched
     ? '✔ 배정 합계가 일치합니다.'
     : order < 0
-      ? `부족 ${display(subtractStockQty(requiredQty, sum))} — 더 배정하세요.`
+      ? `부족 ${display(subtractStockQty(requiredQty, sum))} — 더 배정하세요.${roundingNote}`
       : `초과 ${display(subtractStockQty(sum, requiredQty))} — 줄여 주세요.`;
   const required = display(requiredQty);
 
@@ -196,7 +203,7 @@ export function StockLotAssignDialog({
             <Button
               variant="outlined"
               size="small"
-              onClick={() => setQtys(fefoFill(lots, requiredQty, decimalRule))}
+              onClick={() => setQtys(fefoFill(lots, requiredQty, decimalRule, places))}
               aria-label="FEFO 자동 배정으로 되돌리기"
             >
               ↺ FEFO 자동 배정으로 되돌리기

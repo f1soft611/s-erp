@@ -25,4 +25,11 @@ public interface StockLotService {
     /** 필요 수량을 FEFO 순으로 채운 분할 제안을 만든다. 모자라면 가능한 만큼 채우고 shortageQty를 기록한다. */
     StockLotSuggestionVO suggestLots(Long tenantId, Long materialId, Long warehouseId, BigDecimal qty,
             String excludeSourceType, Long excludeSourceId) throws Exception;
+
+    /**
+     * 필요 수량을 FEFO 순으로 채우되 각 LOT 배정을 qtyScale 소수 자리로 내림하고 남은 수량은 다음 LOT로 넘긴다.
+     * qtyScale이 null이면 6인자 메서드와 같다. 범위(0~6) 밖이거나 qty의 소수 자릿수가 더 크면 400.
+     */
+    StockLotSuggestionVO suggestLots(Long tenantId, Long materialId, Long warehouseId, BigDecimal qty,
+            String excludeSourceType, Long excludeSourceId, Integer qtyScale) throws Exception;
 }

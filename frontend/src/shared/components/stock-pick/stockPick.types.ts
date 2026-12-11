@@ -46,6 +46,8 @@ export type StockSuggestionSearch = {
   warehouseId: number;
   qty: string;
   excludeSource?: StockExcludeSource;
+  /** 배정 소수 자릿수(0~6). 주면 서버가 LOT별 배정을 그 자리로 내림하고 남은 수량을 다음 LOT로 넘긴다. */
+  qtyScale?: number;
 };
 
 export type StockWarehouseFieldProps = {
@@ -64,6 +66,8 @@ export type StockLotChipProps = {
   shortageQty?: string;
   status: StockStatus;
   readOnly?: boolean;
+  /** 직접 지정(또는 저장된) 배정이면 true. 칩에 FEFO 표시를 붙이지 않는다. */
+  manual?: boolean;
   /** 재고관리 소수점 정책의 수량 규칙(useStockDecimalRule). 없으면 기본(최대 6자리, 있을 때만 표시). */
   decimalRule?: GridDecimalRule;
   onClick: () => void;
