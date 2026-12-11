@@ -37,7 +37,7 @@ import { DeliveryOtherWarehouseStock } from './components/DeliveryOtherWarehouse
 import { useOtherWarehouseStock } from './hooks/useOtherWarehouseStock';
 import { activeDeliveryRows } from './data/deliveryDetailRows';
 import {
-  isFullyAllocated, isLegacyStockDelivery, normalizeStockQty, SALES_DELIVERY_STOCK_SOURCE, silentlyPendingDetails, stockQtyOf, toLotPayload,
+  isFullyAllocated, isLegacyStockDelivery, normalizeStockQty, reservationsByWarehouse, SALES_DELIVERY_STOCK_SOURCE, silentlyPendingDetails, stockQtyOf, toLotPayload,
 } from './data/deliveryStock';
 import { useDeliveryStockAllocation } from './hooks/useDeliveryStockAllocation';
 import { useDeliveryWarehouses } from './hooks/useDeliveryWarehouses';
@@ -427,6 +427,7 @@ export function SalesDeliveryCreatePage({
     materialId: lotRow?.materialId,
     warehouseId: lotRow?.warehouseId ?? '',
     warehouseOptions: warehouses.options,
+    reservations: lotRow ? reservationsByWarehouse(form.details, stock.entries, lotRow.rowId, lotRow.materialId) : undefined,
     // 미처리 행은 재고 처리 API가 제외 원천 없이 판단하므로 이 납품의 출고분을 되돌려 보여 주지 않는다.
     excludeSource: savedId && lotRow?.stockStatus !== 'PENDING'
       ? { sourceType: SALES_DELIVERY_STOCK_SOURCE, sourceId: savedId } : undefined,

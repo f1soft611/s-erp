@@ -53,11 +53,11 @@ describe('C: client FEFO from the fetched LOT list', () => {
 
   it('keeps the previous allocations when the fetch fails but only the quantity changed', async () => {
     const { result, onError } = mountHook();
-    act(() => { result.current.reset([row({ stockStatus: 'PENDING' })], true, true); });
+    act(() => { result.current.reset([row({ stockStatus: 'APPLIED' })], true, true); });
     await waitFor(() => expect(result.current.entries.r1.allocations).toHaveLength(1));
 
     vi.mocked(fetchStockLots).mockRejectedValue(new Error('boom'));
-    act(() => { result.current.sync([row({ deliveryQty: '6', stockStatus: 'PENDING' })]); });
+    act(() => { result.current.sync([row({ deliveryQty: '6', stockStatus: 'APPLIED' })]); });
     await waitFor(() => expect(onError).toHaveBeenCalled());
     expect(qtys(result.current.entries.r1.allocations)).toEqual([[11, '5']]);
     expect(result.current.entries.r1.loading).toBe(false);
@@ -224,5 +224,33 @@ describe('B: rows with the same material and warehouse share one availability po
     expect(result.current.entries.r1.shortageQty).toBe('0');
     expect(qtys(result.current.entries.r2.allocations)).toEqual([[1, '60'], [2, '40']]);
     expect(fetchStockLots).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not reserve the partial LOTs of a short manual row, so a later auto row can still use them', async () => {
+    vi.mocked(fetchStockLots).mockResolvedValue([lot(11, '6')]);
+    const { result } = mountHook();
+    act(() => { result.current.reset([
+      row({ rowId: 'a', deliveryQty: '10', stockStatus: 'APPLIED', manualLot: true, allocations: [{ locationCode: 'A', lotId: 11, qty: '4' }] }),
+      row({ rowId: 'b', deliveryQty: '5' }),
+    ], true, true); });
+    await waitFor(() => expect(result.current.entries.b.allocations).toHaveLength(1));
+    // a는 4 + 남은 2 = 6까지 늘려도 10에 못 미쳐 부족(예약 안 함) → b는 6 중 5를 그대로 받는다.
+    expect(result.current.entries.a.shortageQty).toBe('4');
+    expect(qtys(result.current.entries.b.allocations)).toEqual([[11, '5']]);
+    expect(result.current.entries.b.shortageQty).toBe('0');
+    expect(result.current.entries.b.availableQty).toBe('6');
+  });
+
+  it('plans and keys a PENDING row by its saved quantity, not the edited one', async () => {
+    vi.mocked(fetchStockLots).mockResolvedValue([lot(11, '100')]);
+    const { result } = mountHook();
+    act(() => { result.current.reset([row({ rowId: 'p', deliveryQty: '30', stockStatus: 'PENDING' })], true, true); });
+    await waitFor(() => expect(result.current.entries.p.allocations).toHaveLength(1));
+    expect(qtys(result.current.entries.p.allocations)).toEqual([[11, '30']]);
+    // 화면에서 수량을 45로 고쳐도 재고 처리는 저장 수량(30)으로 하므로 배정은 30 그대로이고 다시 조회하지 않는다.
+    act(() => { result.current.sync([row({ rowId: 'p', deliveryQty: '45', stockStatus: 'PENDING' })]); });
+    expect(qtys(result.current.entries.p.allocations)).toEqual([[11, '30']]);
+    expect(result.current.entries.p.shortageQty).toBe('0');
+    expect(fetchStockLots).toHaveBeenCalledTimes(1);
   });
 });

@@ -39,8 +39,8 @@ const CLEARED: Partial<DeliveryRowStock> = {
   allocations: [], shortageQty: '0', manualLot: false, availableQty: null, lots: undefined, reservedQty: undefined, loading: false,
 };
 
-const keyOf = (row: DeliveryRow): RowKey => ({
-  materialId: row.materialId, warehouseId: row.warehouseId ?? '', qty: stockQtyOf(row.deliveryQty),
+const keyOf = (row: DeliveryRow, qty: string = stockQtyOf(row.deliveryQty)): RowKey => ({
+  materialId: row.materialId, warehouseId: row.warehouseId ?? '', qty,
 });
 
 function entryOf(row: DeliveryRow): DeliveryRowStock {
@@ -83,6 +83,10 @@ export function useDeliveryStockAllocation({ enabled, excludeSource, qtyPlaces, 
   /** 마지막으로 받은 그리드 행(그리드 순서). 그룹 재계획의 기준이다. */
   const rowsRef = useRef<DeliveryRow[]>([]);
   const keys = useRef(new Map<string, RowKey>());
+  /** 저장된 재고 미처리 행의 저장 수량. 재고 처리는 저장 수량으로 하므로 미처리 행의 계획·키는 편집 중 수량을 따르지 않는다. */
+  const savedQtys = useRef(new Map<string, string>());
+  const planQtyOf = useCallback((row: DeliveryRow) => (row.stockStatus === 'PENDING' && savedQtys.current.has(row.rowId)
+    ? savedQtys.current.get(row.rowId) as string : stockQtyOf(row.deliveryQty)), []);
   /** 현재 배정·LOT 목록이 어느 품목·창고 기준인지. 조회 실패 때 낡은 배정을 남길지 판단한다. */
   const allocatedFor = useRef(new Map<string, { materialId: number | null; warehouseId: string }>());
   /** 그룹별 원 LOT 목록(서버 FEFO 순). */
@@ -118,7 +122,7 @@ export function useDeliveryStockAllocation({ enabled, excludeSource, qtyPlaces, 
     const current = entriesRef.current;
     const planned = planGroup(members.map((row) => {
       const entry = current[row.rowId];
-      const qty = stockQtyOf(row.deliveryQty);
+      const qty = planQtyOf(row);
       return {
         rowId: row.rowId, qty: isPositiveStockQty(qty) ? qty : '0',
         manual: Boolean(entry?.manualLot), allocations: entry?.allocations ?? [],
@@ -130,7 +134,7 @@ export function useDeliveryStockAllocation({ enabled, excludeSource, qtyPlaces, 
       changes[row.rowId] = { ...planned[row.rowId], loading: false };
     });
     patchMany(changes);
-  }, [membersOf, patchMany]);
+  }, [membersOf, patchMany, planQtyOf]);
 
   /** 그룹 LOT 목록을 한 번 받아 그룹을 다시 배정한다. */
   const fetchGroup = useCallback((groupKey: string) => {
@@ -189,7 +193,8 @@ export function useDeliveryStockAllocation({ enabled, excludeSource, qtyPlaces, 
     tokens.current.forEach((value, id) => tokens.current.set(id, value + 1));
     groupLots.current = new Map();
     rowsRef.current = rows;
-    keys.current = new Map(rows.map((row) => [row.rowId, keyOf(row)]));
+    savedQtys.current = new Map(rows.filter((row) => row.stockStatus === 'PENDING').map((row) => [row.rowId, stockQtyOf(row.deliveryQty)]));
+    keys.current = new Map(rows.map((row) => [row.rowId, keyOf(row, planQtyOf(row))]));
     allocatedFor.current = new Map(rows.map((row) => [row.rowId, { materialId: row.materialId, warehouseId: row.warehouseId ?? '' }]));
     const next = Object.fromEntries(rows.map((row) => [row.rowId, entryOf(row)]));
     entriesRef.current = next;
@@ -204,7 +209,7 @@ export function useDeliveryStockAllocation({ enabled, excludeSource, qtyPlaces, 
       if (groupKey) groups.add(groupKey);
     });
     groups.forEach((groupKey) => fetchGroup(groupKey));
-  }, [fetchGroup]);
+  }, [fetchGroup, planQtyOf]);
 
   /** 그리드 변경 뒤 품목·창고·수량이 바뀐 행(과 삭제된 행)이 속한 그룹만 다시 받아 재계획한다. */
   const sync = useCallback((rows: DeliveryRow[]) => {
@@ -222,7 +227,7 @@ export function useDeliveryStockAllocation({ enabled, excludeSource, qtyPlaces, 
     const changes: Record<string, Partial<DeliveryRowStock>> = {};
     rows.forEach((row) => {
       if (row.stockStatus === 'NA') return;
-      const next = keyOf(row);
+      const next = keyOf(row, planQtyOf(row));
       const previous = keys.current.get(row.rowId);
       if (previous && previous.materialId === next.materialId && previous.warehouseId === next.warehouseId && previous.qty === next.qty) return;
       keys.current.set(row.rowId, next);
@@ -242,7 +247,7 @@ export function useDeliveryStockAllocation({ enabled, excludeSource, qtyPlaces, 
     });
     if (Object.keys(changes).length > 0) patchMany(changes);
     affected.forEach((groupKey) => fetchGroup(groupKey));
-  }, [fetchGroup, patchMany]);
+  }, [fetchGroup, patchMany, planQtyOf]);
 
   /** 서버 판단과 화면이 어긋났을 때(409) 그룹 LOT를 다시 받아 재계획한다. 직접 지정 LOT는 유지한다. */
   const refreshAll = useCallback((rows: DeliveryRow[]) => {

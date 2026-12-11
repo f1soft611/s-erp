@@ -275,9 +275,9 @@ it('processes a PENDING row with the saved quantity and says so when the edited 
   fireEvent.click(await screen.findByRole('button', { name: '재고 미처리. LOT를 배정하고 재고 처리' }));
   const lotDialog = await screen.findByRole('dialog', { name: /LOT 배정 — M21 품목2/ });
   expect(within(lotDialog).getByText(/저장된 수량 30 기준으로 재고 처리합니다\. 수량 변경은 저장 후 반영됩니다\./)).toBeInTheDocument();
-  // 화면 자동 배정은 편집 중인 수량(45) 기준이므로, 저장된 수량으로 FEFO를 다시 채워 처리한다.
-  await waitFor(() => expect(within(lotDialog).getByLabelText('LOT241105 배정수량')).toHaveValue('45'));
-  fireEvent.click(within(lotDialog).getByRole('button', { name: /FEFO 자동 배정으로 되돌리기/ }));
+  // 미처리 행의 자동 배정은 편집 중인 수량(45)이 아니라 저장된 수량(30) 기준이라 창이 '초과'가 아닌 채워진 상태로 열린다.
+  await waitFor(() => expect(within(lotDialog).getByLabelText('LOT241105 배정수량')).toHaveValue('30'));
+  expect(within(lotDialog).queryByText(/초과/)).not.toBeInTheDocument();
   await waitFor(() => expect(within(lotDialog).getByRole('button', { name: '적용' })).toBeEnabled());
   fireEvent.click(within(lotDialog).getByRole('button', { name: '적용' }));
   const confirm = await screen.findByRole('dialog', { name: '재고 처리' });

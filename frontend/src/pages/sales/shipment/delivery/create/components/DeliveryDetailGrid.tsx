@@ -1,5 +1,5 @@
 import { useMemo, type CSSProperties, type RefObject } from 'react';
-import { F1Grid, type F1GridChanges, type F1GridColumn, type F1GridRef } from '../../../../../../shared/components/f1-grid';
+import { F1Grid, getCellDisplayValue, type F1GridChanges, type F1GridColumn, type F1GridRef } from '../../../../../../shared/components/f1-grid';
 import type { DeliveryRow } from '../types/salesDelivery.types';
 import type { MasterPickerOption } from '../../../../../../shared/components/master-picker/masterPicker.types';
 import { deliveryTaxLabel, deliveryTaxOf, newDeliveryRow, recalculateDeliveryRow } from '../services/salesDelivery.service';
@@ -77,7 +77,10 @@ export function DeliveryDetailGrid({ rows, gridRef, disabled, source, onChanges,
         return amounts ? amounts : typeof quantity === 'string' ? { deliveryQty: quantity } : {};
       } },
     { field: 'unitPrice', headerName: '단가', ...columnOptions('unitPrice'), exactDecimal: Boolean(rule), width: 120, align: 'right', min: 0,
-      editable: !disabled, required: true, onValueChange: (row, value) => {
+      editable: !disabled, required: true,
+      // 공통 숫자 서식은 빈 값(''·null)을 0으로 바꿔 보이므로, 비어 있으면 빈 칸으로 두고 입력한 0은 정책 서식으로 보인다.
+      renderCell: ({ value, column }) => (value == null || String(value).trim() === '' ? '' : getCellDisplayValue(column, value, !disabled)),
+      onValueChange: (row, value) => {
         // 비운 셀은 0으로 바꾸지 않고 빈 값으로 둔다(금액만 0으로 계산, 저장 시 입력 요구).
         const price = value == null || value === '' ? ''
           : rule && typeof value === 'string' ? value : Number(value);

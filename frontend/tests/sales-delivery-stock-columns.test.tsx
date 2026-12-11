@@ -39,3 +39,16 @@ it('tints PENDING and shortage rows on every column without dropping a column ow
     expect(style(column, { rowId: 'short', stockStatus: 'APPLIED' }), column.field).toMatchObject({ backgroundColor: expect.any(String) });
   });
 });
+
+it('renders an empty unit price cell as empty (not 0), while a typed 0 still shows as a formatted 0', () => {
+  render(<DeliveryDetailGrid rows={[]} gridRef={createRef<F1GridRef<DeliveryRow>>()} disabled={false} source={false}
+    onChanges={vi.fn()} onSelection={vi.fn()} onMaterial={vi.fn()} />);
+  const column = captured.columns?.find((item) => item.field === 'unitPrice') as F1GridColumn<DeliveryRow>;
+  const cell = (value: unknown) => column.renderCell?.({ value, column, row: {} as DeliveryRow, rowId: 'r', field: 'unitPrice', rowIndex: 0 });
+  expect(cell('')).toBe('');
+  expect(cell(null)).toBe('');
+  expect(cell(undefined)).toBe('');
+  expect(cell('0')).toMatch(/^0(\.0+)?$/);
+  expect(cell(0)).toMatch(/^0(\.0+)?$/);
+  expect(cell('1500.5')).toContain('1,500');
+});
