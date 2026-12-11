@@ -17,9 +17,6 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM public.tb_menu WHERE menu_code = 'PR_ORDER_CREATE') THEN
         RAISE EXCEPTION '선행 메뉴 PR_ORDER_CREATE 가 없습니다. 선행 스크립트를 먼저 적용하십시오.';
     END IF;
-    IF EXISTS (SELECT 1 FROM public.tb_menu WHERE menu_code = 'PR_ORDER_STATUS') THEN
-        RAISE EXCEPTION 'PR_ORDER_STATUS 메뉴가 이미 있습니다.';
-    END IF;
 END
 $preflight$;
 
