@@ -473,21 +473,49 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
 
             boolean blocked = false;
             String blockedReason = null;
-            BigDecimal totalPlatesExact = BigDecimal.ZERO;
+            String groupUnit = null;
+            boolean hasPlateQty = false;
             for (ProductionBatchPreviewRequestVO.RowRequest row : groupRows) {
                 ProductionMaterialPreviewRefVO ref = refById.get(row.getMaterialId());
-                if (ref.getPlateQty() == null || ref.getPlateQty().signum() <= 0) {
-                    blocked = true;
-                    blockedReason = "판당수량이 없는 품목이 있습니다(" + ref.getMaterialName() + ").";
-                    break;
+                if (groupUnit == null) groupUnit = ref.getGroupUnit();
+                if (ref.getPlateQty() != null && ref.getPlateQty().signum() > 0) hasPlateQty = true;
+            }
+            String basis = resolveBasis(groupUnit, hasPlateQty);
+            String qtyUnit = basisUnitLabel(basis, groupUnit);
+
+            BigDecimal totalQtyExact = BigDecimal.ZERO;
+            if ("PLATE".equals(basis)) {
+                for (ProductionBatchPreviewRequestVO.RowRequest row : groupRows) {
+                    ProductionMaterialPreviewRefVO ref = refById.get(row.getMaterialId());
+                    if (ref.getPlateQty() == null || ref.getPlateQty().signum() <= 0) {
+                        blocked = true;
+                        blockedReason = "판당수량이 없는 품목이 있습니다(" + ref.getMaterialName() + ").";
+                        break;
+                    }
+                    BigDecimal qty = row.getQtyEa() != null ? row.getQtyEa() : BigDecimal.ZERO;
+                    totalQtyExact = totalQtyExact.add(qty.divide(ref.getPlateQty(), DIVIDE_SCALE, RoundingMode.HALF_UP));
                 }
-                BigDecimal qty = row.getQtyEa() != null ? row.getQtyEa() : BigDecimal.ZERO;
-                totalPlatesExact = totalPlatesExact.add(qty.divide(ref.getPlateQty(), DIVIDE_SCALE, RoundingMode.HALF_UP));
+                totalQtyExact = blocked ? null : totalQtyExact.setScale(0, RoundingMode.CEILING);
+            } else if ("WEIGHT".equals(basis)) {
+                for (ProductionBatchPreviewRequestVO.RowRequest row : groupRows) {
+                    ProductionMaterialPreviewRefVO ref = refById.get(row.getMaterialId());
+                    if (ref.getMaterialWeight() == null || ref.getMaterialWeight().signum() <= 0) {
+                        blocked = true;
+                        blockedReason = "품목 중량이 없는 품목이 있습니다(" + ref.getMaterialName() + ").";
+                        break;
+                    }
+                    BigDecimal qty = row.getQtyEa() != null ? row.getQtyEa() : BigDecimal.ZERO;
+                    BigDecimal weightG = qty.multiply(ref.getMaterialWeight());
+                    BigDecimal divisor = UNIT_G.equals(groupUnit) ? BigDecimal.ONE : new BigDecimal("1000");
+                    totalQtyExact = totalQtyExact.add(weightG.divide(divisor, DIVIDE_SCALE, RoundingMode.HALF_UP));
+                }
+                if (blocked) totalQtyExact = null;
+            } else {
+                for (ProductionBatchPreviewRequestVO.RowRequest row : groupRows) {
+                    totalQtyExact = totalQtyExact.add(row.getQtyEa() != null ? row.getQtyEa() : BigDecimal.ZERO);
+                }
             }
-            Integer totalPlates = null;
-            if (!blocked) {
-                totalPlates = totalPlatesExact.setScale(0, RoundingMode.CEILING).intValueExact();
-            }
+            BigDecimal totalQty = totalQtyExact;
 
             List<WorkStandardFormulaVO> formulaRows = Collections.emptyList();
             if (!blocked) {
@@ -508,7 +536,9 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
 
             preview.setBlocked(blocked);
             preview.setBlockedReason(blockedReason);
-            preview.setTotalPlates(totalPlates);
+            preview.setTotalQty(totalQty);
+            preview.setQtyBasis(basis);
+            preview.setQtyUnit(qtyUnit);
             groupPreviews.add(preview);
 
             if (!blocked) {
@@ -522,7 +552,7 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
                     item.setMaterialName(formula.getMaterialName());
                     item.setMaterialSpec(formula.getMaterialSpec());
                     item.setUnit(formula.getUnit());
-                    item.setPlannedQty(scale(formula.getContentWeight().multiply(new BigDecimal(totalPlates))));
+                    item.setPlannedQty(scale(formula.getContentWeight().multiply(totalQty)));
                     item.setRemark("");
                     materialSummary.add(item);
                 }

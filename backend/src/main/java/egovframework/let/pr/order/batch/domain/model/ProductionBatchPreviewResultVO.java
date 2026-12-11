@@ -41,8 +41,14 @@ public class ProductionBatchPreviewResultVO implements Serializable {
         @Schema(description = "묶인 포장계획 건수")
         private Integer packageCount;
 
-        @Schema(description = "예상 총 판수. blocked면 null")
-        private Integer totalPlates;
+        @Schema(description = "예상 총 수량(기준에 따라 판수·개수·중량). blocked면 null")
+        private java.math.BigDecimal totalQty;
+
+        @Schema(description = "배합기준: PLATE(판)·COUNT(개수)·WEIGHT(중량)")
+        private String qtyBasis;
+
+        @Schema(description = "표시용 단위 라벨")
+        private String qtyUnit;
 
         @Schema(description = "true면 판당수량·작업표준서 등이 없어 실제로 생성할 수 없음")
         private Boolean blocked;

@@ -364,13 +364,60 @@ class ProductionBatchServiceImplTest {
         ProductionBatchPreviewResultVO.GroupPreview group = result.getGroups().get(0);
         assertThat(group.getBlocked()).isFalse();
         // 4000/200 + 1000/100 = 20 + 10 = 30판
-        assertThat(group.getTotalPlates()).isEqualTo(30);
+        assertThat(group.getTotalQty()).isEqualByComparingTo("30");
         assertThat(result.getMaterialSummary()).anySatisfy(item -> {
             assertThat(item.getCategory()).isEqualTo("원자재");
             assertThat(item.getPlannedQty()).isEqualByComparingTo("330.0000");
         });
         verify(batchDAO, never()).insertBatch(anyMap());
         verify(batchDAO, never()).insertBatchMaterials(anyMap());
+    }
+
+    @Test
+    void previewBatchesUsesCountBasisWhenGroupUnitIsEa() throws Exception {
+        ProductionMaterialPreviewRefVO ref = previewRef(201L, 131L, null);
+        ref.setGroupUnit("EA");
+        when(packageDAO.selectMaterialPreviewRefs(anyMap())).thenReturn(Collections.singletonList(ref));
+        when(workStandardService.getLatestFormula(TENANT_ID, 131L))
+                .thenReturn(Collections.singletonList(formula(111L, "100", "2")));
+
+        ProductionBatchPreviewRequestVO request = new ProductionBatchPreviewRequestVO();
+        ProductionBatchPreviewRequestVO.RowRequest row1 = new ProductionBatchPreviewRequestVO.RowRequest();
+        row1.setMaterialId(201L);
+        row1.setQtyEa(new BigDecimal("5000"));
+        request.setRows(Collections.singletonList(row1));
+
+        ProductionBatchPreviewResultVO result = service.previewBatches(TENANT_ID, request);
+
+        ProductionBatchPreviewResultVO.GroupPreview group = result.getGroups().get(0);
+        assertThat(group.getBlocked()).isFalse();
+        assertThat(group.getQtyBasis()).isEqualTo("COUNT");
+        assertThat(group.getTotalQty()).isEqualByComparingTo("5000");
+        assertThat(result.getMaterialSummary()).anySatisfy(item ->
+                assertThat(item.getPlannedQty()).isEqualByComparingTo("10000.0000"));
+    }
+
+    @Test
+    void previewBatchesUsesWeightBasisWhenGroupUnitIsKg() throws Exception {
+        ProductionMaterialPreviewRefVO ref = previewRef(201L, 131L, null);
+        ref.setGroupUnit("KG");
+        ref.setMaterialWeight(new BigDecimal("204"));
+        when(packageDAO.selectMaterialPreviewRefs(anyMap())).thenReturn(Collections.singletonList(ref));
+        when(workStandardService.getLatestFormula(TENANT_ID, 131L))
+                .thenReturn(Collections.singletonList(formula(111L, "100", "1")));
+
+        ProductionBatchPreviewRequestVO request = new ProductionBatchPreviewRequestVO();
+        ProductionBatchPreviewRequestVO.RowRequest row1 = new ProductionBatchPreviewRequestVO.RowRequest();
+        row1.setMaterialId(201L);
+        row1.setQtyEa(new BigDecimal("5000"));
+        request.setRows(Collections.singletonList(row1));
+
+        ProductionBatchPreviewResultVO result = service.previewBatches(TENANT_ID, request);
+
+        ProductionBatchPreviewResultVO.GroupPreview group = result.getGroups().get(0);
+        assertThat(group.getQtyBasis()).isEqualTo("WEIGHT");
+        // 5000 * 204 / 1000 = 1020kg
+        assertThat(group.getTotalQty()).isEqualByComparingTo("1020");
     }
 
     @Test
