@@ -1,0 +1,424 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="ProductionPackageDAO">
+
+    <sql id="producedQtySubquery">
+        (SELECT p.sales_order_detail_id, SUM(p.qty_ea) AS produced_qty
+           FROM tb_production_package_dt p
+          WHERE p.tenant_id = #{tenantId,jdbcType=BIGINT}
+            AND p.use_at = 'Y'
+            AND p.sales_order_detail_id IS NOT NULL
+          GROUP BY p.sales_order_detail_id)
+    </sql>
+
+    <resultMap id="salesOrderCandidateMap"
+               type="egovframework.let.pr.order.create.domain.model.ProductionSalesOrderCandidateVO">
+        <result property="salesOrderId" column="sales_order_id"/>
+        <result property="orderNo" column="order_no"/>
+        <result property="orderDt" column="order_dt"/>
+        <result property="salesOrderDetailId" column="sales_order_detail_id"/>
+        <result property="customerId" column="customer_id"/>
+        <result property="customerName" column="customer_name"/>
+        <result property="materialId" column="material_id"/>
+        <result property="materialCode" column="material_code"/>
+        <result property="materialName" column="material_name"/>
+        <result property="materialSpec" column="material_spec"/>
+        <result property="unit" column="unit"/>
+        <result property="groupMaterialId" column="group_material_id"/>
+        <result property="groupMaterialName" column="group_material_name"/>
+        <result property="orderQty" column="order_qty"/>
+        <result property="producedQty" column="produced_qty"/>
+        <result property="remainQty" column="remain_qty"/>
+        <result property="deliveryDt" column="delivery_dt"/>
+        <result property="orderType" column="order_type"/>
+        <result property="orderTypeName" column="order_type_name"/>
+    </resultMap>
+
+    <sql id="salesOrderTypeJoin">
+        LEFT JOIN tb_common_code_group otcg
+          ON otcg.tenant_id = h.tenant_id
+         AND otcg.group_code = 'SALES_ORDER_TYPE'
+        LEFT JOIN tb_common_code_item otci
+          ON otci.group_id = otcg.common_code_group_id
+         AND otci.item_code = h.order_type
+    </sql>
+
+    <select id="selectSalesOrderCandidates" parameterType="map" resultMap="salesOrderCandidateMap">
+        SELECT h.sales_order_id, h.order_no, h.order_dt,
+               d.sales_order_detail_id, h.customer_id, c.customer_name,
+               d.material_id, m.material_code, m.material_name, m.material_spec, m.unit,
+               m.parent_material_id AS group_material_id, gm.material_name AS group_material_name,
+               d.order_qty,
+               COALESCE(pq.produced_qty, 0) AS produced_qty,
+               d.order_qty - COALESCE(pq.produced_qty, 0) AS remain_qty,
+               d.delivery_dt,
+               h.order_type, otci.item_nm AS order_type_name
+        FROM tb_sales_order_dt d
+        JOIN tb_sales_order_hd h
+          ON h.sales_order_id = d.sales_order_id
+         AND h.tenant_id = d.tenant_id
+        JOIN tb_material_info m
+          ON m.material_id = d.material_id
+         AND m.tenant_id = d.tenant_id
+        LEFT JOIN tb_material_info gm
+          ON gm.material_id = m.parent_material_id
+         AND gm.tenant_id = m.tenant_id
+        LEFT JOIN tb_customer_info c
+          ON c.customer_id = h.customer_id
+         AND c.tenant_id = h.tenant_id
+        LEFT JOIN <include refid="producedQtySubquery"/> pq
+          ON pq.sales_order_detail_id = d.sales_order_detail_id
+        <include refid="salesOrderTypeJoin"/>
+        WHERE d.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND h.use_at = 'Y'
+          AND m.material_type_code IN ('PRODUCT', 'GOODS')
+          AND d.order_qty - COALESCE(pq.produced_qty, 0) > 0
+        <if test="orderDtFrom != null">
+            AND h.order_dt &gt;= #{orderDtFrom,jdbcType=DATE}
+        </if>
+        <if test="orderDtTo != null">
+            AND h.order_dt &lt;= #{orderDtTo,jdbcType=DATE}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (
+                h.order_no ILIKE '%' || #{keyword} || '%'
+                OR c.customer_name ILIKE '%' || #{keyword} || '%'
+                OR m.material_name ILIKE '%' || #{keyword} || '%'
+                OR m.material_code ILIKE '%' || #{keyword} || '%'
+            )
+        </if>
+        ORDER BY h.order_dt DESC, h.sales_order_id DESC, d.line_no ASC
+    </select>
+
+    <select id="selectSalesOrderCandidateByDetailId" parameterType="map" resultMap="salesOrderCandidateMap">
+        SELECT h.sales_order_id, h.order_no, h.order_dt,
+               d.sales_order_detail_id, h.customer_id, c.customer_name,
+               d.material_id, m.material_code, m.material_name, m.material_spec, m.unit,
+               m.parent_material_id AS group_material_id, gm.material_name AS group_material_name,
+               d.order_qty,
+               COALESCE(pq.produced_qty, 0) AS produced_qty,
+               d.order_qty - COALESCE(pq.produced_qty, 0) AS remain_qty,
+               d.delivery_dt,
+               h.order_type, otci.item_nm AS order_type_name
+        FROM tb_sales_order_dt d
+        JOIN tb_sales_order_hd h
+          ON h.sales_order_id = d.sales_order_id
+         AND h.tenant_id = d.tenant_id
+        JOIN tb_material_info m
+          ON m.material_id = d.material_id
+         AND m.tenant_id = d.tenant_id
+        LEFT JOIN tb_material_info gm
+          ON gm.material_id = m.parent_material_id
+         AND gm.tenant_id = m.tenant_id
+        LEFT JOIN tb_customer_info c
+          ON c.customer_id = h.customer_id
+         AND c.tenant_id = h.tenant_id
+        LEFT JOIN <include refid="producedQtySubquery"/> pq
+          ON pq.sales_order_detail_id = d.sales_order_detail_id
+        <include refid="salesOrderTypeJoin"/>
+        WHERE d.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND d.sales_order_detail_id = #{salesOrderDetailId,jdbcType=BIGINT}
+    </select>
+
+    <resultMap id="materialRefMap" type="egovframework.let.pr.order.create.domain.model.ProductionMaterialRefVO">
+        <result property="materialId" column="material_id"/>
+        <result property="materialTypeCode" column="material_type_code"/>
+        <result property="useAt" column="use_at"/>
+        <result property="deleteStatus" column="delete_status"/>
+        <result property="parentMaterialId" column="parent_material_id"/>
+    </resultMap>
+
+    <select id="selectMaterialRef" parameterType="map" resultMap="materialRefMap">
+        SELECT material_id, material_type_code, use_at, delete_status, parent_material_id
+        FROM tb_material_info
+        WHERE material_id = #{materialId,jdbcType=BIGINT}
+          AND tenant_id = #{tenantId,jdbcType=BIGINT}
+    </select>
+
+    <resultMap id="materialPreviewRefMap"
+               type="egovframework.let.pr.order.create.domain.model.ProductionMaterialPreviewRefVO">
+        <result property="materialId" column="material_id"/>
+        <result property="materialCode" column="material_code"/>
+        <result property="materialName" column="material_name"/>
+        <result property="materialSpec" column="material_spec"/>
+        <result property="unit" column="unit"/>
+        <result property="plateQty" column="plate_qty"/>
+        <result property="materialWeight" column="material_weight"/>
+        <result property="groupMaterialId" column="group_material_id"/>
+        <result property="groupMaterialCode" column="group_material_code"/>
+        <result property="groupMaterialName" column="group_material_name"/>
+        <result property="groupUnit" column="group_unit"/>
+    </resultMap>
+
+    <select id="selectMaterialPreviewRefs" parameterType="map" resultMap="materialPreviewRefMap">
+        SELECT m.material_id, m.material_code, m.material_name, m.material_spec, m.unit, m.plate_qty,
+               m.material_weight,
+               COALESCE(m.parent_material_id, m.material_id) AS group_material_id,
+               COALESCE(gm.material_code, m.material_code) AS group_material_code,
+               COALESCE(gm.material_name, m.material_name) AS group_material_name,
+               COALESCE(gm.unit, m.unit) AS group_unit
+        FROM tb_material_info m
+        LEFT JOIN tb_material_info gm
+          ON gm.material_id = m.parent_material_id
+         AND gm.tenant_id = m.tenant_id
+        WHERE m.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND m.material_id IN
+          <foreach collection="materialIds" item="id" open="(" separator="," close=")">
+              #{id,jdbcType=BIGINT}
+          </foreach>
+    </select>
+
+    <select id="insertPackage" parameterType="map" resultType="long" flushCache="true" affectData="true">
+        INSERT INTO tb_production_package_dt (
+            tenant_id, package_no, production_dt, material_id, group_material_id,
+            source_type, sales_order_id, sales_order_detail_id, customer_id,
+            qty_ea, delivery_dt, remark, created_by, created_at
+        ) VALUES (
+            #{tenantId,jdbcType=BIGINT}, #{packageNo}, #{productionDt,jdbcType=DATE},
+            #{materialId,jdbcType=BIGINT}, #{groupMaterialId,jdbcType=BIGINT},
+            #{sourceType}, #{salesOrderId,jdbcType=BIGINT}, #{salesOrderDetailId,jdbcType=BIGINT},
+            #{customerId,jdbcType=BIGINT},
+            #{qtyEa,jdbcType=NUMERIC}, #{deliveryDt,jdbcType=DATE}, COALESCE(#{remark,jdbcType=VARCHAR}, ''),
+            #{createdBy}, CURRENT_TIMESTAMP
+        )
+        RETURNING production_package_id
+    </select>
+
+    <sql id="packageColumns">
+        pkg.production_package_id, pkg.package_no, pkg.production_dt,
+        pkg.material_id, m.material_code, m.material_name, m.material_spec, m.unit, m.plate_qty,
+        pkg.group_material_id, gm.material_code AS group_material_code, gm.material_name AS group_material_name,
+        pkg.source_type, pkg.sales_order_id, so.order_no,
+        pkg.sales_order_detail_id, pkg.customer_id, c.customer_name,
+        pkg.qty_ea, pkg.delivery_dt, pkg.remark, pkg.use_at,
+        pkg.cancel_at, pkg.outsourced_at,
+        pkg.equipment_id, eq.equip_cd AS equipment_code, eq.equip_nm AS equipment_name,
+        so.order_type, otci.item_nm AS order_type_name,
+        ws.work_standard_id, ws.work_standard_no,
+        COALESCE(lk.batch_count, 0) AS batch_count,
+        pkg.created_by, pkg.created_at, pkg.updated_by, pkg.updated_at
+    </sql>
+
+    <sql id="packageJoins">
+        LEFT JOIN tb_material_info m
+          ON m.material_id = pkg.material_id
+         AND m.tenant_id = pkg.tenant_id
+        LEFT JOIN tb_material_info gm
+          ON gm.material_id = pkg.group_material_id
+         AND gm.tenant_id = pkg.tenant_id
+        LEFT JOIN tb_sales_order_hd so
+          ON so.sales_order_id = pkg.sales_order_id
+         AND so.tenant_id = pkg.tenant_id
+        LEFT JOIN tb_customer_info c
+          ON c.customer_id = pkg.customer_id
+         AND c.tenant_id = pkg.tenant_id
+        LEFT JOIN tb_equipment_info eq
+          ON eq.equipment_id = pkg.equipment_id
+         AND eq.tenant_id = pkg.tenant_id
+        LEFT JOIN tb_common_code_group otcg
+          ON otcg.tenant_id = pkg.tenant_id
+         AND otcg.group_code = 'SALES_ORDER_TYPE'
+        LEFT JOIN tb_common_code_item otci
+          ON otci.group_id = otcg.common_code_group_id
+         AND otci.item_code = so.order_type
+        LEFT JOIN tb_co_work_standard_hd ws
+          ON ws.material_id = pkg.material_id
+         AND ws.tenant_id = pkg.tenant_id
+         AND NOT EXISTS (
+             SELECT 1 FROM tb_co_work_standard_hd newer_ws
+              WHERE newer_ws.tenant_id = ws.tenant_id
+                AND newer_ws.material_id = ws.material_id
+                AND newer_ws.revision &gt; ws.revision
+         )
+        LEFT JOIN (
+            SELECT l.production_package_id, COUNT(*) AS batch_count
+              FROM tb_production_package_batch_link_dt l
+             GROUP BY l.production_package_id
+        ) lk
+          ON lk.production_package_id = pkg.production_package_id
+    </sql>
+
+    <resultMap id="packageMap" type="egovframework.let.pr.order.create.domain.model.ProductionPackageVO">
+        <id property="productionPackageId" column="production_package_id"/>
+        <result property="packageNo" column="package_no"/>
+        <result property="productionDt" column="production_dt"/>
+        <result property="materialId" column="material_id"/>
+        <result property="materialCode" column="material_code"/>
+        <result property="materialName" column="material_name"/>
+        <result property="materialSpec" column="material_spec"/>
+        <result property="unit" column="unit"/>
+        <result property="plateQty" column="plate_qty"/>
+        <result property="groupMaterialId" column="group_material_id"/>
+        <result property="groupMaterialCode" column="group_material_code"/>
+        <result property="groupMaterialName" column="group_material_name"/>
+        <result property="sourceType" column="source_type"/>
+        <result property="salesOrderId" column="sales_order_id"/>
+        <result property="orderNo" column="order_no"/>
+        <result property="salesOrderDetailId" column="sales_order_detail_id"/>
+        <result property="customerId" column="customer_id"/>
+        <result property="customerName" column="customer_name"/>
+        <result property="qtyEa" column="qty_ea"/>
+        <result property="deliveryDt" column="delivery_dt"/>
+        <result property="remark" column="remark"/>
+        <result property="useAt" column="use_at"/>
+        <result property="cancelAt" column="cancel_at"/>
+        <result property="outsourcedAt" column="outsourced_at"/>
+        <result property="equipmentId" column="equipment_id"/>
+        <result property="equipmentCode" column="equipment_code"/>
+        <result property="equipmentName" column="equipment_name"/>
+        <result property="orderType" column="order_type"/>
+        <result property="orderTypeName" column="order_type_name"/>
+        <result property="workStandardId" column="work_standard_id"/>
+        <result property="workStandardNo" column="work_standard_no"/>
+        <result property="batchCount" column="batch_count"/>
+        <result property="createdBy" column="created_by"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedBy" column="updated_by"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="selectPackages" parameterType="map" resultMap="packageMap">
+        SELECT <include refid="packageColumns"/>
+        FROM tb_production_package_dt pkg
+        <include refid="packageJoins"/>
+        WHERE pkg.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND pkg.use_at = 'Y'
+        <if test="productionDt != null">
+            AND pkg.production_dt = #{productionDt,jdbcType=DATE}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (
+                m.material_code ILIKE '%' || #{keyword} || '%'
+                OR m.material_name ILIKE '%' || #{keyword} || '%'
+                OR m.material_spec ILIKE '%' || #{keyword} || '%'
+                OR gm.material_name ILIKE '%' || #{keyword} || '%'
+            )
+        </if>
+        ORDER BY pkg.production_dt DESC, pkg.production_package_id DESC
+    </select>
+
+    <select id="selectPackageById" parameterType="map" resultMap="packageMap">
+        SELECT <include refid="packageColumns"/>
+        FROM tb_production_package_dt pkg
+        <include refid="packageJoins"/>
+        WHERE pkg.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND pkg.production_package_id = #{productionPackageId,jdbcType=BIGINT}
+    </select>
+
+    <update id="updatePackage" parameterType="map">
+        UPDATE tb_production_package_dt
+        SET qty_ea = #{qtyEa,jdbcType=NUMERIC},
+            delivery_dt = #{deliveryDt,jdbcType=DATE},
+            remark = COALESCE(#{remark,jdbcType=VARCHAR}, ''),
+            cancel_at = #{cancelAt,jdbcType=CHAR},
+            outsourced_at = #{outsourcedAt,jdbcType=CHAR},
+            updated_by = #{updatedBy},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND production_package_id = #{productionPackageId,jdbcType=BIGINT}
+          AND use_at = 'Y'
+    </update>
+
+    <update id="cancelPackage" parameterType="map">
+        UPDATE tb_production_package_dt
+        SET use_at = 'N',
+            updated_by = #{updatedBy},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND production_package_id = #{productionPackageId,jdbcType=BIGINT}
+          AND use_at = 'Y'
+    </update>
+
+    <select id="selectPackagesByIds" parameterType="map" resultMap="packageMap">
+        SELECT <include refid="packageColumns"/>
+        FROM tb_production_package_dt pkg
+        <include refid="packageJoins"/>
+        WHERE pkg.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND pkg.use_at = 'Y'
+          AND pkg.production_package_id IN
+          <foreach collection="packageIds" item="id" open="(" separator="," close=")">
+              #{id,jdbcType=BIGINT}
+          </foreach>
+    </select>
+
+    <select id="existsPackageMaterials" parameterType="map" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM tb_production_package_material_dt
+            WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
+              AND production_package_id = #{productionPackageId,jdbcType=BIGINT}
+        )
+    </select>
+
+    <insert id="insertPackageMaterials" parameterType="map">
+        INSERT INTO tb_production_package_material_dt (
+            tenant_id, production_package_id, material_id, bom_type,
+            required_qty, planned_qty, unit, remark, created_by, created_at
+        ) VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (#{tenantId,jdbcType=BIGINT}, #{row.productionPackageId,jdbcType=BIGINT}, #{row.materialId,jdbcType=BIGINT},
+             COALESCE(#{row.bomType,jdbcType=VARCHAR}, ''),
+             #{row.requiredQty,jdbcType=NUMERIC}, #{row.plannedQty,jdbcType=NUMERIC},
+             COALESCE(#{row.unit,jdbcType=VARCHAR}, ''), COALESCE(#{row.remark,jdbcType=VARCHAR}, ''),
+             #{createdBy}, CURRENT_TIMESTAMP)
+        </foreach>
+    </insert>
+
+    <resultMap id="packageMaterialMap"
+               type="egovframework.let.pr.order.create.domain.model.ProductionPackageMaterialVO">
+        <id property="productionPackageMaterialId" column="production_package_material_id"/>
+        <result property="productionPackageId" column="production_package_id"/>
+        <result property="packageNo" column="package_no"/>
+        <result property="packageMaterialName" column="package_material_name"/>
+        <result property="materialId" column="material_id"/>
+        <result property="materialCode" column="material_code"/>
+        <result property="materialName" column="material_name"/>
+        <result property="materialSpec" column="material_spec"/>
+        <result property="bomType" column="bom_type"/>
+        <result property="requiredQty" column="required_qty"/>
+        <result property="plannedQty" column="planned_qty"/>
+        <result property="unit" column="unit"/>
+        <result property="remark" column="remark"/>
+    </resultMap>
+
+    <select id="selectPackageMaterials" parameterType="map" resultMap="packageMaterialMap">
+        SELECT pm.production_package_material_id, pm.production_package_id, pkg.package_no,
+               pkgm.material_name AS package_material_name,
+               pm.material_id, m.material_code, m.material_name, m.material_spec,
+               pm.bom_type, pm.required_qty, pm.planned_qty, pm.unit, pm.remark
+        FROM tb_production_package_material_dt pm
+        JOIN tb_production_package_dt pkg
+          ON pkg.production_package_id = pm.production_package_id
+         AND pkg.tenant_id = pm.tenant_id
+        LEFT JOIN tb_material_info pkgm
+          ON pkgm.material_id = pkg.material_id
+         AND pkgm.tenant_id = pkg.tenant_id
+        LEFT JOIN tb_material_info m
+          ON m.material_id = pm.material_id
+         AND m.tenant_id = pm.tenant_id
+        WHERE pm.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND pm.production_package_id = #{productionPackageId,jdbcType=BIGINT}
+        ORDER BY pm.production_package_material_id ASC
+    </select>
+
+    <select id="selectPackageMaterialsByProductionDt" parameterType="map" resultMap="packageMaterialMap">
+        SELECT pm.production_package_material_id, pm.production_package_id, pkg.package_no,
+               pkgm.material_name AS package_material_name,
+               pm.material_id, m.material_code, m.material_name, m.material_spec,
+               pm.bom_type, pm.required_qty, pm.planned_qty, pm.unit, pm.remark
+        FROM tb_production_package_material_dt pm
+        JOIN tb_production_package_dt pkg
+          ON pkg.production_package_id = pm.production_package_id
+         AND pkg.tenant_id = pm.tenant_id
+        LEFT JOIN tb_material_info pkgm
+          ON pkgm.material_id = pkg.material_id
+         AND pkgm.tenant_id = pkg.tenant_id
+        LEFT JOIN tb_material_info m
+          ON m.material_id = pm.material_id
+         AND m.tenant_id = pm.tenant_id
+        WHERE pm.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND pkg.production_dt = #{productionDt,jdbcType=DATE}
+          AND pkg.use_at = 'Y'
+        ORDER BY pkg.production_package_id ASC, pm.production_package_material_id ASC
+    </select>
+
+</mapper>
