@@ -57,6 +57,57 @@ beforeEach(() => {
 });
 
 describe('work standard formula tree', () => {
+  it('shows missing weight as blank and an entered zero as zero', async () => {
+    renderTab([
+      formulaRow({ rowId: 'missing', materialName: '미입력', contentWeight: null }),
+      formulaRow({ rowId: 'zero', materialName: '영', contentWeight: 0 }),
+    ]);
+    const missing = (await screen.findByText('미입력')).closest('[role="row"]')!;
+    const zero = screen.getByText('영').closest('[role="row"]')!;
+    expect(within(missing).getAllByRole('gridcell')[5]).toHaveTextContent(/^$/);
+    expect(within(zero).getAllByRole('gridcell')[5]).toHaveTextContent('0.000');
+  });
+
+  it('recalculates every top-level percentage when a weight changes', async () => {
+    const { onRowsChange } = renderTab([
+      formulaRow({ rowId: 'p1', materialName: '원료A', contentWeight: 30, contentPercent: 30 }),
+      formulaRow({ rowId: 'p2', materialName: '원료B', contentWeight: 70, contentPercent: 70 }),
+    ]);
+    const grid = await screen.findByRole('grid', { name: '배합비 목록' });
+    const row = (await screen.findByText('원료A')).closest('[role="row"]')!;
+    const weightCell = within(row).getAllByText('30.000')[0];
+    fireEvent.doubleClick(weightCell);
+    const input = within(row).getByRole('spinbutton');
+    fireEvent.change(input, { target: { value: '80' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => {
+      const last = onRowsChange.mock.calls.at(-1)?.[0] as WorkStandardFormulaRow[];
+      expect(last.map((item) => item.contentPercent)).toEqual([53.333, 46.667]);
+    });
+    expect(screen.getByRole('grid', { name: '배합비 목록' })).toBe(grid);
+    const updatedRow = screen.getByText('원료A').closest('[role="row"]')!;
+    expect(within(updatedRow).getByText('80.000').closest('[role="gridcell"]'))
+      .toHaveAttribute('data-dirty-cell', 'true');
+    expect(within(updatedRow).getByText('53.333')).toBeInTheDocument();
+    expect(onRowsChange.mock.calls.at(-1)?.[1]).toBe(true);
+  });
+
+  it('keeps the calculated percentage when an empty row is added', async () => {
+    const { onRowsChange } = renderTab([
+      formulaRow({ rowId: 'p1', materialName: '원료A', contentWeight: 30, contentPercent: 0 }),
+    ]);
+    const row = (await screen.findByText('원료A')).closest('[role="row"]')!;
+    fireEvent.doubleClick(within(row).getByText('30.000'));
+    const input = within(row).getByRole('spinbutton');
+    fireEvent.change(input, { target: { value: '50' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(onRowsChange.mock.calls.at(-1)?.[0][0].contentWeight).toBe(50));
+    fireEvent.click(screen.getByRole('button', { name: '원료 추가' }));
+    await waitFor(() => expect(onRowsChange.mock.calls.at(-1)?.[0]).toHaveLength(2));
+    expect(onRowsChange.mock.calls.at(-1)?.[0][0].contentPercent).toBe(100);
+    expect(within(screen.getByText('원료A').closest('[role="row"]')!).getByText('100.000')).toBeInTheDocument();
+  });
+
   it('fetches a 반제품 row once and shows its formula collapsed as read-only children', async () => {
     fetchSemiFormula.mockResolvedValue([child('c1', '하위원료1'), child('c2', '하위원료2')]);
     renderTab([semiParent(), purchaseRow()]);

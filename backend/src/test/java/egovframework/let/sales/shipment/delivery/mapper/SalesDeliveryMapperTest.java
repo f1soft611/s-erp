@@ -132,7 +132,9 @@ class SalesDeliveryMapperTest {
         String sourceDetail = normalize(sql(configuration, "selectSourcePlanDetail").getSql());
         assertThat(sourceDetail).contains(
                 "ph.sales_delivery_plan_id = pd.sales_delivery_plan_id",
-                "pd.sales_order_id = ?", "od.sales_order_detail_id = pd.sales_order_detail_id")
+                "pd.sales_order_id = ?", "od.sales_order_detail_id = pd.sales_order_detail_id",
+                "m.material_name AS materialName", "m.material_code AS materialCode",
+                "LEFT JOIN tb_material_info m", "m.tenant_id = od.tenant_id", "FOR UPDATE OF pd")
                 .doesNotContain("ph.sales_order_id");
     }
 

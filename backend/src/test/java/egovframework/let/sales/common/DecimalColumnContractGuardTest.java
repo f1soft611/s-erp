@@ -40,8 +40,10 @@ class DecimalColumnContractGuardTest {
      */
     private static final Set<String> FRONTEND_ONLY_DOCUMENTS = new HashSet<String>(java.util.Arrays.asList(
             "settings.module", "settings.menu", "settings.role",
-            "co.itemPartnerPriceSummary", "co.classification", "co.commonCode", "co.workStandard",
+            "co.itemPartnerPriceSummary", "co.classification", "co.commonCode",
             "groupware.archivePost", "groupware.file", "quality.inspectionStatus", "materials.stockStatus"));
+    private static final Map<String, Set<String>> MIXED_DOCUMENT_SERVER_FIELDS = Collections.singletonMap(
+            "co.workStandard", new HashSet<String>(java.util.Arrays.asList("contentWeight", "contentPercent")));
     private static final Pattern SERVER_FIELD = Pattern.compile(
             "\\.(?:input|amount|places)\\(\"(\\w+)\"|policyAmount\\(\\s*\\w+,\\s*\"(\\w+)\"|validAmount\\([^\"]*\"(\\w+)\",\\s*decimalPolicy"
                     // SalesAmountCalculator 기본 컬럼 키(공급가액·세액·합계)는 변수로 전달되어 위 패턴에 잡히지 않는다.
@@ -68,7 +70,14 @@ class DecimalColumnContractGuardTest {
     void serverUsesOnlyFieldsThatTheContractDeclaresAndDeclaresNoUnusedField() throws IOException {
         Set<String> declared = new HashSet<String>();
         for (Map.Entry<String, Map<String, Object>> document : contracts().entrySet()) {
-            if (!FRONTEND_ONLY_DOCUMENTS.contains(document.getKey())) declared.addAll(document.getValue().keySet());
+            Set<String> serverFields = MIXED_DOCUMENT_SERVER_FIELDS.get(document.getKey());
+            if (serverFields != null) {
+                assertTrue(document.getValue().keySet().containsAll(serverFields),
+                        "서버가 사용하는 혼합 문서 필드가 계약에 없습니다: " + document.getKey());
+                declared.addAll(serverFields);
+            } else if (!FRONTEND_ONLY_DOCUMENTS.contains(document.getKey())) {
+                declared.addAll(document.getValue().keySet());
+            }
         }
         Set<String> used = serverUsedFields();
         assertFalse(used.isEmpty(), "서버 소스에서 컬럼 규칙 사용을 찾지 못했습니다.");
@@ -83,6 +92,7 @@ class DecimalColumnContractGuardTest {
     @Test
     void frontendOnlyDocumentsExistInTheContract() throws IOException {
         Set<String> missing = new HashSet<String>(FRONTEND_ONLY_DOCUMENTS);
+        missing.addAll(MIXED_DOCUMENT_SERVER_FIELDS.keySet());
         missing.removeAll(contracts().keySet());
         assertTrue(missing.isEmpty(), "계약에 없는 화면 전용 문서가 허용 목록에 있습니다: " + missing);
     }

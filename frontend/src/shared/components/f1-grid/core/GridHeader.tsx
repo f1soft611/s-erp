@@ -20,7 +20,6 @@ import { canHideGridColumn } from '../columns/GridColumnManagement';
 import { getGridColumnPinSide } from '../columns/GridColumnPin';
 import { getGridFilterOperators } from '../filter/GridFilter';
 import { getGridSortIndicator } from '../sorting/GridSort';
-import { getAutoFitColumnWidth } from '../utils/grid.utils';
 import type {
   F1GridColumn,
   F1GridFilter,
@@ -48,7 +47,6 @@ type GridHeaderProps<T extends object> = {
   columns: F1GridColumn<T>[];
   allColumns: F1GridColumn<T>[];
   renderedColumnIndexes?: Set<number>;
-  rows: T[];
   columnLine: boolean;
   selectedAll: boolean;
   selectedCount: number;
@@ -60,6 +58,7 @@ type GridHeaderProps<T extends object> = {
   showCheckbox?: boolean;
   multiSelect?: boolean;
   onResizeColumn: (column: F1GridColumn<T>, nextWidth: number) => void;
+  onAutoFitColumn: (column: F1GridColumn<T>) => void;
   getColumnCheckboxState: (column: F1GridColumn<T>) => {
     allChecked: boolean;
     indeterminate: boolean;
@@ -102,7 +101,6 @@ function GridHeaderInner<T extends object>({
   columns,
   allColumns,
   renderedColumnIndexes,
-  rows,
   columnLine,
   selectedAll,
   selectedCount,
@@ -114,6 +112,7 @@ function GridHeaderInner<T extends object>({
   showCheckbox = true,
   multiSelect = false,
   onResizeColumn,
+  onAutoFitColumn,
   getColumnCheckboxState,
   onToggleAllRows,
   onToggleColumnCheckbox,
@@ -185,10 +184,7 @@ function GridHeaderInner<T extends object>({
   }
 
   function handleAutoFitColumn(column: F1GridColumn<T>) {
-    const nextWidth = getAutoFitColumnWidth(column, rows, {
-      minWidth: minColumnWidth,
-    });
-    onResizeColumn(column, nextWidth);
+    onAutoFitColumn(column);
   }
 
   function closeMenus() {
@@ -963,6 +959,7 @@ export function GridHeader<T extends object>(props: GridHeaderProps<T>) {
   });
   const handlers = useMemo(() => ({
     onResizeColumn: (...args: Parameters<GridHeaderProps<T>['onResizeColumn']>) => latestProps.current.onResizeColumn(...args),
+    onAutoFitColumn: (...args: Parameters<GridHeaderProps<T>['onAutoFitColumn']>) => latestProps.current.onAutoFitColumn(...args),
     onToggleAllRows: () => latestProps.current.onToggleAllRows(),
     onToggleColumnCheckbox: (...args: Parameters<GridHeaderProps<T>['onToggleColumnCheckbox']>) => latestProps.current.onToggleColumnCheckbox(...args),
     onToggleColumnVisibility: (...args: Parameters<GridHeaderProps<T>['onToggleColumnVisibility']>) => latestProps.current.onToggleColumnVisibility(...args),

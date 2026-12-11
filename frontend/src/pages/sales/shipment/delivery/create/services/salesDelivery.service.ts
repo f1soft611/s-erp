@@ -190,6 +190,12 @@ export function validateDelivery(form: DeliveryForm, policy?: GridDecimalModuleR
  * allowPending은 부족·미배정 행을 재고 미처리로 저장하는 데 사용자가 동의했을 때만 true다.
  */
 export type DeliveryStockSaveOptions = { linked: boolean; allowPending?: boolean };
+export function setDeliveryDisplayRowNumbers(payload: DeliveryPayload, activeRows: DeliveryRow[], visibleRows: DeliveryRow[]) {
+  const rowNumbers = new Map(visibleRows.map((row, index) => [row.rowId, index + 1]));
+  payload.details.forEach((detail, index) => {
+    detail.displayRowNumber = rowNumbers.get(activeRows[index].rowId) ?? 0;
+  });
+}
 export function buildDeliveryPayload(form: DeliveryForm, decimalPolicy?: GridDecimalModuleRule,
   stock: DeliveryStockSaveOptions = { linked: false }): DeliveryPayload {
   // 이미 재고 미처리인 행은 일반 저장에서 계속 미처리로 둔다(재고 처리는 별도 경로). 그래서 동의 값을 함께 보낸다.

@@ -345,6 +345,7 @@ export function WorkStandardCreatePage({
                 flexDirection: 'column',
                 minHeight: 0,
                 minWidth: 0,
+                p: 2,
               }}
             >
               {index === 0 ? (

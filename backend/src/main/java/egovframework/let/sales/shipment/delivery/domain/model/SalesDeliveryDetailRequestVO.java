@@ -17,6 +17,7 @@ public class SalesDeliveryDetailRequestVO implements Serializable {
     private Long salesOrderId;
     private Long salesOrderDetailId;
     private Long salesDeliveryPlanDetailId;
+    private Integer displayRowNumber;
     private BigDecimal deliveryQty;
     private BigDecimal unitPrice;
     private BigDecimal vatAmt;

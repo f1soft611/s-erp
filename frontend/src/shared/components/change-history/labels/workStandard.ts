@@ -95,6 +95,7 @@ export const WORK_STANDARD_LABELS: Record<string, FieldEntry> = {
   'formulaRows[].materialName': '원료명',
   'formulaRows[].materialSpec': '규격',
   'formulaRows[].unit': '단위',
+  'formulaRows[].contentWeight': '중량',
   'formulaRows[].contentPercent': '함량(%)',
   'formulaRows[].consumeProcess': '소모공정',
   'formulaRows[].bomType': 'BOM구분',

@@ -72,6 +72,125 @@ describe('F1-Grid context menu', () => {
     vi.useRealTimers();
   });
 
+  it('auto-fits custom cell content in virtual rows instead of the raw field', async () => {
+    const storageKey = 'autofit-custom-virtual';
+    window.localStorage.removeItem(storageKey);
+    const rows = Array.from({ length: 205 }, (_, index) => ({
+      id: String(index),
+      name: index === 204 ? 'A much longer rendered chip label' : 'short',
+      value: '',
+    }));
+    const columns: F1GridColumn<(typeof rows)[number]>[] = [
+      { field: 'name', headerName: '이름' },
+      {
+        field: 'value',
+        headerName: 'LOT',
+        renderCell: ({ row }) => <button>{row.name}</button>,
+      },
+    ];
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const rect = original.call(this);
+        if (!this.hasAttribute('data-f1-grid-autofit-cell')) return rect;
+        return { ...rect, width: (this.textContent?.length ?? 0) * 10 } as DOMRect;
+      });
+
+    try {
+      render(
+        <F1Grid rows={rows} columns={columns} rowKey="id"
+          storageKey={storageKey} ariaLabel="자동 너비 그리드" virtualizeRows />,
+      );
+      expect(screen.queryByText('A much longer rendered chip label')).not.toBeInTheDocument();
+      fireEvent.contextMenu(getGridBody('자동 너비 그리드'));
+      fireEvent.click(screen.getByRole('menuitem', { name: '컬럼 길이 자동 조정' }));
+
+      await waitFor(() => {
+        const saved = JSON.parse(window.localStorage.getItem(storageKey) ?? '{}');
+        expect(saved.widths?.value).toBeGreaterThanOrEqual(346);
+      });
+    } finally {
+      bounds.mockRestore();
+      window.localStorage.removeItem(storageKey);
+    }
+  });
+
+  it('uses the same custom-content measurement for header double-click and honors maxWidth', async () => {
+    const storageKey = 'autofit-custom-header';
+    window.localStorage.removeItem(storageKey);
+    const rows = [{ id: '1', name: 'A very long rendered button label', value: '' }];
+    const columns: F1GridColumn<(typeof rows)[number]>[] = [
+      { field: 'name', headerName: '이름', width: 140 },
+      {
+        field: 'value',
+        headerName: 'LOT',
+        maxWidth: 120,
+        renderCell: ({ row }) => <button>{row.name}</button>,
+      },
+    ];
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const rect = original.call(this);
+        if (!this.hasAttribute('data-f1-grid-autofit-cell')) return rect;
+        return { ...rect, width: 300 } as DOMRect;
+      });
+
+    try {
+      render(
+        <F1Grid rows={rows} columns={columns} rowKey="id" storageKey={storageKey} />,
+      );
+      fireEvent.doubleClick(screen.getByRole('separator', { name: 'LOT 컬럼 너비 조절' }));
+      await waitFor(() => {
+        const saved = JSON.parse(window.localStorage.getItem(storageKey) ?? '{}');
+        expect(saved.widths?.value).toBe(120);
+        expect(saved.widths?.name).toBeUndefined();
+      });
+    } finally {
+      bounds.mockRestore();
+      window.localStorage.removeItem(storageKey);
+    }
+  });
+
+  it('discards an in-flight auto-fit if the grid rows change', async () => {
+    const storageKey = 'autofit-stale-rows';
+    window.localStorage.removeItem(storageKey);
+    const rows = Array.from({ length: 205 }, (_, index) => ({
+      id: String(index),
+      name: 'long rendered label',
+    }));
+    const columns: F1GridColumn<(typeof rows)[number]>[] = [{
+      field: 'name',
+      headerName: '이름',
+      renderCell: ({ row }) => <button>{row.name}</button>,
+    }];
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const rect = original.call(this);
+        return this.hasAttribute('data-f1-grid-autofit-cell')
+          ? { ...rect, width: 300 } as DOMRect
+          : rect;
+      });
+
+    try {
+      const view = render(<F1Grid rows={rows} columns={columns} rowKey="id"
+        storageKey={storageKey} ariaLabel="변경 그리드" virtualizeRows />);
+      fireEvent.contextMenu(getGridBody('변경 그리드'));
+      fireEvent.click(screen.getByRole('menuitem', { name: '컬럼 길이 자동 조정' }));
+      view.rerender(<F1Grid rows={[{ id: 'new', name: 'new' }]} columns={columns} rowKey="id"
+        storageKey={storageKey} ariaLabel="변경 그리드" virtualizeRows />);
+      await waitFor(() => {
+        expect(document.querySelector('[data-f1-grid-autofit-cell]')).toBeNull();
+      });
+      const saved = JSON.parse(window.localStorage.getItem(storageKey) ?? '{}');
+      expect(saved.widths?.name).toBeUndefined();
+    } finally {
+      bounds.mockRestore();
+      window.localStorage.removeItem(storageKey);
+    }
+  });
+
   it('opens the context menu on body right-click but not on header right-click', () => {
     render(
       <F1Grid

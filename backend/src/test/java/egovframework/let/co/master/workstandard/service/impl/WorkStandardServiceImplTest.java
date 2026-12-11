@@ -50,6 +50,7 @@ import egovframework.let.co.master.workstandard.domain.repository.WorkStandardDA
 import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.system.history.change.service.ChangeDoc;
 import egovframework.let.system.history.change.service.SystemChangeHistoryService;
+import egovframework.let.system.policies.service.SystemPolicyService;
 
 class WorkStandardServiceImplTest {
     private static final Long TENANT_ID = 7L;
@@ -61,11 +62,12 @@ class WorkStandardServiceImplTest {
     private final MaterialInfoDAO materialDAO = mock(MaterialInfoDAO.class);
     private final SystemChangeHistoryService history = mock(SystemChangeHistoryService.class);
     private final IdSequenceService idSequenceService = mock(IdSequenceService.class);
+    private final SystemPolicyService policyService = mock(SystemPolicyService.class);
     private WorkStandardServiceImpl service;
 
     @BeforeEach
     void setUp() throws Exception {
-        service = new WorkStandardServiceImpl(dao, materialDAO, history, idSequenceService);
+        service = new WorkStandardServiceImpl(dao, materialDAO, history, idSequenceService, policyService);
         when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);
         when(dao.selectActiveMaterial(any(WorkStandardReferenceCondition.class))).thenReturn(Boolean.TRUE);
         when(dao.selectActiveUser(any(WorkStandardReferenceCondition.class))).thenReturn(Boolean.TRUE);
@@ -89,6 +91,44 @@ class WorkStandardServiceImplTest {
         when(dao.insertSubMaterialRows(any())).thenReturn(1);
         when(dao.insertSetProductRows(any())).thenReturn(1);
         when(dao.updatePreviousRevisionEndDate(any(WorkStandardHeaderVO.class))).thenReturn(1);
+    }
+
+    @Test
+    void rejectsFormulaWithoutWeight() throws Exception {
+        WorkStandardRequestVO payload = request();
+        payload.getFormulaRows().get(0).setContentWeight(null);
+
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("배합비 중량을 입력해 주세요.");
+        verify(dao, never()).insertWorkStandardHeader(any());
+    }
+
+    @Test
+    void recalculatesPercentagesFromWeightsAndBalancesRounding() throws Exception {
+        when(dao.insertWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(DOCUMENT_ID);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class)))
+                .thenReturn(header(workStandardNo(1L), UPDATED_AT));
+        WorkStandardRequestVO payload = request();
+        WorkStandardRequestVO.FormulaRow first = payload.getFormulaRows().get(0);
+        first.setContentWeight(BigDecimal.ONE);
+        first.setContentPercent(new BigDecimal("99"));
+        WorkStandardRequestVO.FormulaRow second = new WorkStandardRequestVO.FormulaRow();
+        second.setMaterialId(5L);
+        second.setInputOrder("나");
+        second.setContentWeight(BigDecimal.ONE);
+        WorkStandardRequestVO.FormulaRow third = new WorkStandardRequestVO.FormulaRow();
+        third.setMaterialId(6L);
+        third.setInputOrder("다");
+        third.setContentWeight(BigDecimal.ONE);
+        payload.setFormulaRows(Arrays.asList(first, second, third));
+
+        service.createWorkStandard(TENANT_ID, ACTOR_ID, payload);
+
+        verify(dao).insertFormulaRows(org.mockito.ArgumentMatchers.argThat(batch ->
+                batch.getRows().get(0).getContentPercent().compareTo(new BigDecimal("33.334")) == 0
+                        && batch.getRows().get(1).getContentPercent().compareTo(new BigDecimal("33.333")) == 0
+                        && batch.getRows().get(2).getContentPercent().compareTo(new BigDecimal("33.333")) == 0));
     }
 
     @Test
@@ -284,6 +324,7 @@ class WorkStandardServiceImplTest {
         WorkStandardRequestVO.FormulaRow sameOrder = new WorkStandardRequestVO.FormulaRow();
         sameOrder.setMaterialId(5L);
         sameOrder.setInputOrder("가");
+        sameOrder.setContentWeight(BigDecimal.ZERO);
         sameOrder.setContentPercent(BigDecimal.ZERO);
         payload.setFormulaRows(Arrays.asList(payload.getFormulaRows().get(0), sameOrder));
 
@@ -516,21 +557,12 @@ class WorkStandardServiceImplTest {
     }
 
     @Test
-    void rejectsFormulaTotalNotExactlyHundred() throws Exception {
-        // 행마다 0~100 범위를 지키면서 합계만 100에서 벗어나는 조합: {첫 행, 둘째 행, 메시지에 나올 합계}
-        for (String[] rows : new String[][] {{"60", "39.99", "99.99"}, {"60", "40.01", "100.01"}, {"0", "0", "0"}}) {
-            WorkStandardRequestVO payload = request();
-            WorkStandardRequestVO.FormulaRow second = new WorkStandardRequestVO.FormulaRow();
-            second.setMaterialId(5L);
-            second.setInputOrder("나");
-            payload.getFormulaRows().get(0).setContentPercent(new BigDecimal(rows[0]));
-            second.setContentPercent(new BigDecimal(rows[1]));
-            payload.setFormulaRows(Arrays.asList(payload.getFormulaRows().get(0), second));
-
-            assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessage("배합비 함량 합계는 100%여야 합니다. (현재 " + rows[2] + "%)");
-        }
+    void rejectsZeroFormulaWeightTotal() throws Exception {
+        WorkStandardRequestVO payload = request();
+        payload.getFormulaRows().get(0).setContentWeight(BigDecimal.ZERO);
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("배합비 중량 합계는 0보다 커야 합니다.");
         verify(dao, never()).insertWorkStandardHeader(any());
         verifyNoInteractions(history);
     }
@@ -544,6 +576,7 @@ class WorkStandardServiceImplTest {
         WorkStandardRequestVO.FormulaRow second = new WorkStandardRequestVO.FormulaRow();
         second.setMaterialId(5L);
         second.setInputOrder("나");
+        second.setContentWeight(new BigDecimal("40.25"));
         second.setContentPercent(new BigDecimal("40.25"));
         payload.getFormulaRows().get(0).setContentPercent(new BigDecimal("59.75"));
         payload.setFormulaRows(Arrays.asList(payload.getFormulaRows().get(0), second));
@@ -561,7 +594,7 @@ class WorkStandardServiceImplTest {
 
         assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, payload))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageStartingWith("배합비 함량 합계는 100%여야 합니다.");
+                .hasMessage("배합비 중량 합계는 0보다 커야 합니다.");
 
         verify(dao, never()).insertWorkStandardHeader(any());
     }
@@ -1563,6 +1596,7 @@ class WorkStandardServiceImplTest {
             row.setFormulaDetailId(formulaIds[i]);
             row.setClientKey(formulaKeys[i]);
             row.setContentPercent(new BigDecimal(formulaPercents[i]));
+            row.setContentWeight(new BigDecimal(formulaPercents[i]));
             formulaRows.add(row);
         }
         payload.setFormulaRows(formulaRows);
@@ -1726,6 +1760,7 @@ class WorkStandardServiceImplTest {
             row.setInputOrder(formula[1]);
             row.setMaterialId(4L);
             row.setContentPercent(new BigDecimal("25"));
+            row.setContentWeight(new BigDecimal("25"));
             rows.add(row);
         }
         payload.setFormulaRows(rows);
@@ -1773,6 +1808,7 @@ class WorkStandardServiceImplTest {
         WorkStandardRequestVO.FormulaRow formula = new WorkStandardRequestVO.FormulaRow();
         formula.setMaterialId(4L);
         formula.setInputOrder("가");
+        formula.setContentWeight(new BigDecimal("100"));
         formula.setContentPercent(new BigDecimal("100"));
         request.setFormulaRows(Collections.singletonList(formula));
 

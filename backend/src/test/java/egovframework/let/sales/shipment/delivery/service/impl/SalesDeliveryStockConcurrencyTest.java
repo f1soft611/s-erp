@@ -563,6 +563,8 @@ class SalesDeliveryStockConcurrencyTest {
             }
             jdbc.update("INSERT INTO tb_warehouse(warehouse_id, tenant_id, warehouse_code, warehouse_name) "
                     + "VALUES (?, ?, 'SW1', 'stock warehouse')", WAREHOUSE, TENANT);
+            jdbc.update("INSERT INTO tb_warehouse_location(tenant_id, warehouse_id, location_code, location_name, "
+                    + "system_at, use_at) VALUES (?, ?, '', 'unassigned', 'Y', 'Y')", TENANT, WAREHOUSE);
             long[] lots = {LOT_1, LOT_2};
             for (int i = 0; i < lots.length; i++) {
                 jdbc.update("INSERT INTO tb_material_lot(lot_id, tenant_id, material_id, lot_no, receipt_dt) "
@@ -573,8 +575,8 @@ class SalesDeliveryStockConcurrencyTest {
 
         private void clear() {
             String[] tables = {"tb_stock_ledger", "tb_stock_onhand", "tb_stock_closing", "tb_sales_delivery_lot_dt",
-                "tb_sales_delivery_dt", "tb_sales_delivery_hd", "tb_material_lot", "tb_warehouse", "tb_material_info",
-                "tb_customer_info"};
+                "tb_sales_delivery_dt", "tb_sales_delivery_hd", "tb_material_lot", "tb_warehouse_location",
+                "tb_warehouse", "tb_material_info", "tb_customer_info"};
             for (String table : tables) {
                 jdbc.update("DELETE FROM " + table + " WHERE tenant_id = ?", TENANT);
             }

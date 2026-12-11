@@ -218,6 +218,7 @@ function mockWorkStandardApis(remapMaterialIds = false) {
       formulaDetailId: index + 1,
       materialId: index + 101,
       materialSpec: row.spec,
+      contentWeight: index + 1,
     })),
     subMaterialRows: item.subMaterialRows.map((row, index) => ({
       ...row,
@@ -309,6 +310,34 @@ describe('work standard create page', () => {
     expect(screen.getByRole('button', { name: '셋트제품 추가' })).toBeDisabled();
     fireEvent.click(screen.getByRole('tab', { name: /부재료/ }));
     expect(await screen.findByRole('button', { name: '부재료 추가' })).toBeEnabled();
+  }, PAGE_TEST_TIMEOUT);
+
+  it.each([
+    ['공정절차', '공정절차 목록', '공정을 추가하고 작업 정보를 입력하세요.'],
+    ['배합비', '배합비 목록', '원료를 추가하고 중량을 입력하면 함량이 자동 계산됩니다.'],
+    ['부재료', '부재료 목록', '부재료를 추가하고 소요량과 소모공정을 입력하세요.'],
+    ['셋트제품', '셋트제품 목록', '셋트제품 구성품을 추가하고 소요량과 소모공정을 입력하세요.'],
+  ])('uses the basic-info padding and fills the available grid area in the %s tab', async (tabName, gridName, description) => {
+    mockBasicInfoPickerApis();
+    renderCreate();
+    const basicInfo = await screen.findByRole('region', { name: '작업표준서 기본정보' });
+    fireEvent.click(screen.getByRole('tab', { name: new RegExp(tabName) }));
+    const panel = screen.getByRole('tabpanel', { name: new RegExp(tabName) });
+    const grid = await within(panel).findByRole('grid', { name: gridName });
+    const gridArea = grid.parentElement!;
+    const basicPadding = getComputedStyle(basicInfo);
+    const panelPadding = getComputedStyle(panel);
+    for (const side of ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'] as const) {
+      expect(panelPadding[side], side).toBe(basicPadding[side]);
+      expect(parseFloat(getComputedStyle(gridArea)[side]), side).toBe(0);
+    }
+    expect(getComputedStyle(gridArea).flex).toBe('1 0 320px');
+    expect(getComputedStyle(grid).minHeight).toBe('320px');
+    expect(within(panel).getByText(tabName, { exact: true })).toBeVisible();
+    expect(within(panel).getByText(description, { exact: true })).toBeVisible();
+    if (tabName === '부재료' || tabName === '셋트제품') {
+      expect(getComputedStyle(gridArea.parentElement!).flexGrow).toBe('1');
+    }
   }, PAGE_TEST_TIMEOUT);
 
   it('shows required header validation beside each field after a failed save', async () => {
@@ -550,6 +579,9 @@ describe('work standard create page', () => {
     expect(
       screen.getByText(/Rev 3의 배합비입니다\. 수정·추가는 품군에서 합니다\./),
     ).toBeInTheDocument();
+    const formulaPanel = screen.getByRole('tabpanel', { name: /배합비/ });
+    expect(within(formulaPanel).getByText('배합비', { exact: true })).toBeVisible();
+    expect(within(formulaPanel).getByText('상위 품군에 등록된 배합비를 확인하세요.')).toBeVisible();
     expect(screen.queryByRole('button', { name: '원료 추가' })).not.toBeInTheDocument();
   }, PAGE_TEST_TIMEOUT);
 
@@ -590,9 +622,11 @@ describe('work standard create page', () => {
   it('loads an already registered item for editing and saves it without a new revision', async () => {
     mockWorkStandardApis();
     const onDirtyChange = vi.fn();
-    const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard').mockResolvedValue(
-      SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!,
-    );
+    const saved = SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!;
+    const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard').mockResolvedValue({
+      ...saved,
+      formulaRows: saved.formulaRows.map((row, index) => ({ ...row, contentWeight: index + 1 })),
+    });
     renderCreate(onDirtyChange);
     await screen.findByRole('region', { name: '작업표준서 기본정보' });
     await chooseMaterial('카카올라 밀크 생초콜릿');
@@ -691,6 +725,7 @@ describe('work standard create page', () => {
     const base = SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!;
     const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard').mockResolvedValue({
       ...base,
+      formulaRows: base.formulaRows.map((row, index) => ({ ...row, contentWeight: index + 1 })),
       subMaterialRows: [],
       setProductRows: [],
       updatedAt: '2026-12-07T10:00:00',

@@ -126,6 +126,7 @@ export type DeliveryPayloadDetail = {
   /** 수정 시 저장된 상세 ID(저장된 행만). 서버가 이 ID로 기존 상세를 맞춰 제자리 갱신한다. */
   salesDeliveryDetailId?: number;
   materialId: number; salesOrderId: number | null; salesOrderDetailId: number | null; salesDeliveryPlanDetailId: number | null;
+  displayRowNumber?: number;
   deliveryQty: number | string; unitPrice: number | string; vatAmt?: number | string;
   /** 재고 연동 납품만 보낸다. 연동 이전 납품은 창고·LOT를 보내지 않는다. 빈 lots는 재고 미처리 저장이다. */
   warehouseId?: number | null;
