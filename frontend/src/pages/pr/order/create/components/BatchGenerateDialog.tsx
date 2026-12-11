@@ -9,6 +9,7 @@ export type BatchGenerateGroupDraft = {
   groupMaterialName: string;
   packageCount: number;
   totalQty: number | null;
+  qtyBasis: 'PLATE' | 'COUNT' | 'WEIGHT' | null;
   qtyUnit: string | null;
   /** 판당수량이 없는 완제품이 하나라도 섞여 있으면 이 그룹은 생성할 수 없다. */
   blocked: boolean;
@@ -40,7 +41,7 @@ export function BatchGenerateDialog({ open, groups, onClose, onConfirm }: Props)
   const creatable = groups.filter((group) => !group.blocked);
   const exceedsTotal = (group: BatchGenerateGroupDraft) => {
     const count = batchCounts[group.groupMaterialId];
-    return group.totalQty !== null && count > group.totalQty;
+    return group.qtyBasis !== 'WEIGHT' && group.totalQty !== null && count > group.totalQty;
   };
   const invalidCount = creatable.some((group) => !(batchCounts[group.groupMaterialId] > 0) || exceedsTotal(group));
 

@@ -159,6 +159,7 @@ export function useProductionOrderStatus() {
         groupMaterialName: group.groupMaterialName ?? '',
         packageCount: group.packageCount,
         totalQty: group.totalQty,
+        qtyBasis: group.qtyBasis,
         qtyUnit: group.qtyUnit,
         blocked: group.blocked,
         hasExistingBatch: rows.some((row) => row.groupMaterialId === group.groupMaterialId && row.batchCount > 0),

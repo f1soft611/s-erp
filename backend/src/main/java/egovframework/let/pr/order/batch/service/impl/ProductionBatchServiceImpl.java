@@ -166,9 +166,9 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
                     throw badRequest("품목 중량이 없어 배합계획을 만들 수 없습니다(" + pkg.getMaterialName()
                             + "). 품목관리에서 먼저 입력해 주세요.");
                 }
-                BigDecimal weightG = pkg.getQtyEa().multiply(pkg.getMaterialWeight());
-                BigDecimal divisor = UNIT_G.equals(groupUnit) ? BigDecimal.ONE : new BigDecimal("1000");
-                totalQtyExact = totalQtyExact.add(weightG.divide(divisor, DIVIDE_SCALE, RoundingMode.HALF_UP));
+                BigDecimal totalKg = pkg.getQtyEa().multiply(pkg.getMaterialWeight());
+                BigDecimal converted = UNIT_G.equals(groupUnit) ? totalKg.multiply(new BigDecimal("1000")) : totalKg;
+                totalQtyExact = totalQtyExact.add(converted.setScale(DIVIDE_SCALE, RoundingMode.HALF_UP));
             }
         } else {
             for (ProductionPackageVO pkg : packages) {
@@ -178,7 +178,7 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
         BigDecimal totalQty = totalQtyExact;
 
         int batchCount = group.getBatchCount();
-        if (new BigDecimal(batchCount).compareTo(totalQty) > 0) {
+        if (!"WEIGHT".equals(basis) && new BigDecimal(batchCount).compareTo(totalQty) > 0) {
             throw badRequest("배치수(" + batchCount + ")가 총 수량(" + totalQty + qtyUnit + ")보다 많습니다.");
         }
 
@@ -512,9 +512,9 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
                         break;
                     }
                     BigDecimal qty = row.getQtyEa() != null ? row.getQtyEa() : BigDecimal.ZERO;
-                    BigDecimal weightG = qty.multiply(ref.getMaterialWeight());
-                    BigDecimal divisor = UNIT_G.equals(groupUnit) ? BigDecimal.ONE : new BigDecimal("1000");
-                    totalQtyExact = totalQtyExact.add(weightG.divide(divisor, DIVIDE_SCALE, RoundingMode.HALF_UP));
+                    BigDecimal totalKg = qty.multiply(ref.getMaterialWeight());
+                    BigDecimal converted = UNIT_G.equals(groupUnit) ? totalKg.multiply(new BigDecimal("1000")) : totalKg;
+                    totalQtyExact = totalQtyExact.add(converted.setScale(DIVIDE_SCALE, RoundingMode.HALF_UP));
                 }
                 if (blocked) totalQtyExact = null;
             } else {

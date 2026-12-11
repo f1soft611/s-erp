@@ -151,9 +151,9 @@ export function useProductionOrderCreate() {
     const prev = prevSelectedPackageRef.current;
     const nextSet = new Set(nextIds);
     nextIds.filter((id) => !prev.has(id)).forEach((id) => {
-      const row = packageActive.find((item) => item.productionPackageId === Number(id));
+      const row = displayedPackages.find((item) => item.productionPackageId === Number(id));
       if (!row || row.groupMaterialId === null) return;
-      packageActive
+      displayedPackages
         .filter((item) => item.groupMaterialId === row.groupMaterialId)
         .forEach((item) => nextSet.add(item.productionPackageId));
     });
@@ -162,7 +162,7 @@ export function useProductionOrderCreate() {
     if (nextSet.size !== nextIds.length) {
       packageGridRef.current?.setSelectedRowIds(Array.from(nextSet));
     }
-  }, [packageActive]);
+  }, [displayedPackages]);
 
   // 체크한 행이 바뀔 때마다 배합계획·계량계획을 화면에서만 미리 계산한다(DB에는 아무것도 반영 안 됨).
   // isRowSelectable이 이미 배치 연결된 행은 선택 자체를 막아 주므로, 여기 넘어오는 행은 전부 "아직 배치 없음" 상태다.
@@ -438,6 +438,7 @@ export function useProductionOrderCreate() {
         groupMaterialName: group.groupMaterialName ?? '',
         packageCount: group.packageCount,
         totalQty: group.totalQty,
+        qtyBasis: group.qtyBasis,
         qtyUnit: group.qtyUnit,
         blocked: group.blocked,
         hasExistingBatch: rows.some((row) => row.groupMaterialId === group.groupMaterialId && row.batchCount > 0),

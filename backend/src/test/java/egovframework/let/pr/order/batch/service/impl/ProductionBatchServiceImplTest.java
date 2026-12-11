@@ -125,7 +125,7 @@ class ProductionBatchServiceImplTest {
     void generateBatchesUsesWeightBasisFromMaterialWeightWhenGroupUnitIsKg() throws Exception {
         ProductionPackageVO pkg = pkg(1L, 131L, new BigDecimal("5000"), null, LocalDate.of(2026, 12, 11));
         pkg.setGroupUnit("KG");
-        pkg.setMaterialWeight(new BigDecimal("204"));
+        pkg.setMaterialWeight(new BigDecimal("0.204"));
         when(packageDAO.selectPackagesByIds(anyMap())).thenReturn(Collections.singletonList(pkg));
         when(workStandardService.getLatestFormula(TENANT_ID, 131L))
                 .thenReturn(Collections.singletonList(formula(111L, "100", "1")));
@@ -142,11 +142,67 @@ class ProductionBatchServiceImplTest {
 
         service.generateBatches(TENANT_ID, USER_ID, request);
 
-        // 5000개 * 204g / 1000 = 1020kg
+        // 5000개 * 0.204kg = 1020kg
         verify(batchDAO).insertBatch(org.mockito.ArgumentMatchers.argThat(p ->
                 new BigDecimal("1020").compareTo((BigDecimal) p.get("batchQty")) == 0
                         && "WEIGHT".equals(p.get("qtyBasis"))
                         && "KG".equals(p.get("qtyUnit"))));
+    }
+
+    @Test
+    void generateBatchesUsesWeightBasisConvertsKgToGramsWhenGroupUnitIsG() throws Exception {
+        ProductionPackageVO pkg = pkg(1L, 131L, new BigDecimal("10"), null, LocalDate.of(2026, 12, 11));
+        pkg.setGroupUnit("G");
+        pkg.setMaterialWeight(new BigDecimal("0.5"));
+        when(packageDAO.selectPackagesByIds(anyMap())).thenReturn(Collections.singletonList(pkg));
+        when(workStandardService.getLatestFormula(TENANT_ID, 131L))
+                .thenReturn(Collections.singletonList(formula(111L, "100", "1")));
+        when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);
+        when(batchDAO.insertBatch(anyMap())).thenReturn(101L);
+        when(batchDAO.selectBatchById(anyMap())).thenReturn(batchFor(101L));
+
+        ProductionBatchGenerateRequestVO request = new ProductionBatchGenerateRequestVO();
+        ProductionBatchGenerateRequestVO.GroupRequest group = new ProductionBatchGenerateRequestVO.GroupRequest();
+        group.setGroupMaterialId(131L);
+        group.setPackageIds(Collections.singletonList(1L));
+        group.setBatchCount(1);
+        request.setGroups(Collections.singletonList(group));
+
+        service.generateBatches(TENANT_ID, USER_ID, request);
+
+        // 10개 * 0.5kg = 5kg = 5000g (품군 단위가 G이므로 kg 저장값을 1000배 해서 g로 환산)
+        verify(batchDAO).insertBatch(org.mockito.ArgumentMatchers.argThat(p ->
+                new BigDecimal("5000").compareTo((BigDecimal) p.get("batchQty")) == 0
+                        && "WEIGHT".equals(p.get("qtyBasis"))
+                        && "G".equals(p.get("qtyUnit"))));
+    }
+
+    @Test
+    void generateBatchesAllowsWeightBasisBatchCountGreaterThanWholeNumberTotal() throws Exception {
+        ProductionPackageVO pkg = pkg(1L, 131L, new BigDecimal("5000"), null, LocalDate.of(2026, 12, 11));
+        pkg.setGroupUnit("KG");
+        pkg.setMaterialWeight(new BigDecimal("0.0005"));
+        when(packageDAO.selectPackagesByIds(anyMap())).thenReturn(Collections.singletonList(pkg));
+        when(workStandardService.getLatestFormula(TENANT_ID, 131L))
+                .thenReturn(Collections.singletonList(formula(111L, "100", "1")));
+        when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L, 2L, 3L);
+        when(batchDAO.insertBatch(anyMap())).thenReturn(101L, 102L, 103L);
+        when(batchDAO.selectBatchById(anyMap()))
+                .thenAnswer(invocation -> batchFor((Long) ((java.util.Map<?, ?>) invocation.getArgument(0))
+                        .get("productionBatchId")));
+
+        ProductionBatchGenerateRequestVO request = new ProductionBatchGenerateRequestVO();
+        ProductionBatchGenerateRequestVO.GroupRequest group = new ProductionBatchGenerateRequestVO.GroupRequest();
+        group.setGroupMaterialId(131L);
+        group.setPackageIds(Collections.singletonList(1L));
+        // 5000개 * 0.0005kg = 2.5kg 총량인데 배치수 3 > 2.5 -> 중량기준은 가드 예외 대상이 아니므로 통과해야 한다.
+        group.setBatchCount(3);
+        request.setGroups(Collections.singletonList(group));
+
+        List<ProductionBatchVO> created = service.generateBatches(TENANT_ID, USER_ID, request);
+
+        assertThat(created).hasSize(3);
+        verify(batchDAO, org.mockito.Mockito.times(3)).insertBatch(anyMap());
     }
 
     @Test
@@ -402,7 +458,7 @@ class ProductionBatchServiceImplTest {
     void previewBatchesUsesWeightBasisWhenGroupUnitIsKg() throws Exception {
         ProductionMaterialPreviewRefVO ref = previewRef(201L, 131L, null);
         ref.setGroupUnit("KG");
-        ref.setMaterialWeight(new BigDecimal("204"));
+        ref.setMaterialWeight(new BigDecimal("0.204"));
         when(packageDAO.selectMaterialPreviewRefs(anyMap())).thenReturn(Collections.singletonList(ref));
         when(workStandardService.getLatestFormula(TENANT_ID, 131L))
                 .thenReturn(Collections.singletonList(formula(111L, "100", "1")));
@@ -417,7 +473,7 @@ class ProductionBatchServiceImplTest {
 
         ProductionBatchPreviewResultVO.GroupPreview group = result.getGroups().get(0);
         assertThat(group.getQtyBasis()).isEqualTo("WEIGHT");
-        // 5000 * 204 / 1000 = 1020kg
+        // 5000 * 0.204kg = 1020kg
         assertThat(group.getTotalQty()).isEqualByComparingTo("1020");
     }
 
