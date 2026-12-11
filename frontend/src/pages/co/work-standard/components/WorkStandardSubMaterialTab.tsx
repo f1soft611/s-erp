@@ -9,9 +9,8 @@ import {
   type F1GridRef,
   type F1GridRowId,
 } from '../../../../shared/components/f1-grid';
-import { MaterialPickerDialog } from '../../../../shared/components/master-picker/MasterPickers';
+import { MaterialSelectDialog, type MaterialPickerOption } from '../../../../shared/components/material-picker';
 import { WorkStandardGridHeader } from './WorkStandardGridHeader';
-import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
 import { hasGridChanges, resolveActiveRows } from '../data/workStandardRows';
 import {
   createSetProductColumns,
@@ -21,7 +20,6 @@ import {
   toMaterialPatch,
   type OpenRowMaterialPicker,
 } from '../data/workStandardSubMaterial';
-import { searchWorkStandardMaterials } from '../services/workStandard.service';
 import type { F1GridOption } from '../../../../shared/components/f1-grid';
 import type {
   WorkStandardProcessRow,
@@ -38,6 +36,9 @@ type SectionProps<T extends { rowId: string; materialCode: string }> = {
   rows: T[];
   disabled: boolean;
   createRow: () => T;
+  materialTypeCodes: string[];
+  includeParentContext?: boolean;
+  treeView?: boolean;
   buildColumns: (options: {
     disabled: boolean;
     onOpenMaterialPicker: OpenRowMaterialPicker<T>;
@@ -54,6 +55,9 @@ function MaterialGridSection<T extends { rowId: string; materialCode: string }>(
   rows,
   disabled,
   createRow,
+  materialTypeCodes,
+  includeParentContext = false,
+  treeView = false,
   buildColumns,
   onRowsChange,
 }: SectionProps<T>) {
@@ -73,7 +77,7 @@ function MaterialGridSection<T extends { rowId: string; materialCode: string }>(
     [onRowsChange, rows],
   );
   const selectMaterial = useCallback(
-    (option: MasterPickerOption) => {
+    (option: MaterialPickerOption) => {
       pickerApply?.(toMaterialPatch(option) as unknown as Partial<T>);
       setPickerApply(null);
     },
@@ -124,9 +128,11 @@ function MaterialGridSection<T extends { rowId: string; materialCode: string }>(
           canExportExcel={false}
         />
       </Box>
-      <MaterialPickerDialog
+      <MaterialSelectDialog
         open={pickerApply !== null && !disabled}
-        search={searchWorkStandardMaterials}
+        materialTypeCodes={materialTypeCodes}
+        includeParentContext={includeParentContext}
+        treeView={treeView}
         onClose={() => setPickerApply(null)}
         onChange={selectMaterial}
       />
@@ -185,6 +191,7 @@ export function WorkStandardSubMaterialTab({
         rows={subMaterialRows}
         disabled={disabled}
         createRow={createSubMaterialRow}
+        materialTypeCodes={['SUB']}
         buildColumns={buildSubMaterialColumns}
         onRowsChange={onSubMaterialRowsChange}
       />
@@ -228,6 +235,9 @@ export function WorkStandardSetProductTab({
         rows={setProductRows}
         disabled={disabled || !setAllowed}
         createRow={createSetProductRow}
+        materialTypeCodes={['PRODUCT']}
+        includeParentContext
+        treeView
         buildColumns={buildSetProductColumns}
         onRowsChange={onSetProductRowsChange}
       />

@@ -4,7 +4,7 @@ import type {
   F1GridOption,
 } from '../../../../shared/components/f1-grid';
 import { getCellDisplayValue } from '../../../../shared/components/f1-grid/utils/grid.utils';
-import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
+import type { MaterialPickerOption } from '../../../../shared/components/material-picker';
 import {
   decimalColumnOptions,
   getDecimalColumnContract,
@@ -12,7 +12,7 @@ import {
 import type { GridDecimalRule } from '../../../../shared/services/gridDecimalPolicy.service';
 import type { WorkStandardFormulaRow } from '../types/workStandard.types';
 import { validateInputOrder } from '../services/workStandardRules';
-import { BOM_TYPE_PURCHASE, BOM_TYPE_SEMI, SEMI_ACCOUNT_LABEL } from './workStandard.data';
+import { BOM_TYPE_PURCHASE, BOM_TYPE_SEMI } from './workStandard.data';
 
 export type OpenFormulaMaterialPicker = (
   applyPatch: (changes: Partial<WorkStandardFormulaRow>) => void,
@@ -150,7 +150,7 @@ export function createFormulaColumns({
       required: true,
       validate: (value) => (String(value ?? '').trim() ? true : '원료를 선택해 주세요.'),
       onValueChange: (_row, value) => {
-        if (!isMasterPickerOption(value)) {
+        if (!isMaterialPickerOption(value)) {
           throw new Error('원료 선택 항목을 확인해 주세요.');
         }
         return toFormulaMaterialPatch(value);
@@ -230,30 +230,28 @@ export function createFormulaColumns({
 }
 
 export function toFormulaMaterialPatch(
-  option: MasterPickerOption,
+  option: MaterialPickerOption,
 ): Partial<WorkStandardFormulaRow> {
-  const detail = (label: string) =>
-    option.details?.find((item) => item.label === label)?.value ?? '';
   return {
-    materialId: option.id,
-    materialCode: option.code,
-    materialName: option.name,
-    spec: detail('품목규격'),
-    unit: detail('단위'),
+    materialId: option.materialId,
+    materialCode: option.materialCode,
+    materialName: option.materialName,
+    spec: option.materialSpec,
+    unit: option.unit,
     // 반제품을 고르면 BOM 구분도 반제품으로 맞춘다. 그 밖의 품목은 구매품이다.
-    bomType: detail('품목계정') === SEMI_ACCOUNT_LABEL ? BOM_TYPE_SEMI : BOM_TYPE_PURCHASE,
+    bomType: option.materialTypeCode === 'SEMI' ? BOM_TYPE_SEMI : BOM_TYPE_PURCHASE,
   };
 }
 
-function isMasterPickerOption(value: unknown): value is MasterPickerOption {
+function isMaterialPickerOption(value: unknown): value is MaterialPickerOption {
   return (
     typeof value === 'object' &&
     value !== null &&
-    'id' in value &&
-    typeof value.id === 'number' &&
-    'code' in value &&
-    typeof value.code === 'string' &&
-    'name' in value &&
-    typeof value.name === 'string'
+    'materialId' in value &&
+    typeof value.materialId === 'number' &&
+    'materialCode' in value &&
+    typeof value.materialCode === 'string' &&
+    'materialName' in value &&
+    typeof value.materialName === 'string'
   );
 }

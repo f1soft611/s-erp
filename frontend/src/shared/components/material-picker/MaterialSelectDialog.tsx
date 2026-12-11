@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type MutableRefObject } from 'react';
 import SearchIcon from '@mui/icons-material/Search';
 import {
   Alert, Box, Button, Checkbox, Chip, InputAdornment, ListItemText, MenuItem, TextField, ToggleButton, Typography,
@@ -41,6 +41,11 @@ function normalizeMaxSelect(value: number | undefined): number | undefined {
   return value !== undefined && Number.isFinite(value) && value >= 1 ? Math.floor(value) : undefined;
 }
 
+function canSelect(option: MaterialPickerOption, allowedCodes: string[], includeParentContext: boolean): boolean {
+  return !(includeParentContext && option.parentContextOnly === true)
+    && (allowedCodes.length === 0 || allowedCodes.includes(option.materialTypeCode));
+}
+
 function won(value: number | null): string {
   return value == null ? '' : value.toLocaleString('ko-KR');
 }
@@ -51,6 +56,7 @@ function buildColumns(
   labelOf: Labels,
   multiple: boolean,
   selectedIds: ReadonlySet<number>,
+  isSelectable: (row: MaterialPickerRow) => boolean,
   onToggle: (option: MaterialPickerOption, checked: boolean) => void,
   showPrice: boolean,
   showWorkStandard: boolean,
@@ -84,6 +90,7 @@ function buildColumns(
         <Checkbox
           size="small"
           checked={selectedIds.has(row.materialId)}
+          disabled={!isSelectable(row)}
           onClick={(event) => event.stopPropagation()}
           onChange={(event) => onToggle(toOption(row), event.target.checked)}
           slotProps={{ input: { 'aria-label': `${row.materialName} 선택` } }}
@@ -146,6 +153,7 @@ type BodyProps = {
   allowedCodes: string[];
   baseDate?: string;
   hierarchyOnly: boolean;
+  includeParentContext: boolean;
   treeView: boolean;
   showWorkStandardStatus: boolean;
   initialKeyword: string;
@@ -163,7 +171,7 @@ type BodyProps = {
 };
 
 function MaterialSelectBody({
-  customer, tradeType, allowedCodes, baseDate, hierarchyOnly, treeView, showWorkStandardStatus, initialKeyword, onChange, onPicked, doneRef, multiple, selected,
+  customer, tradeType, allowedCodes, baseDate, hierarchyOnly, includeParentContext, treeView, showWorkStandardStatus, initialKeyword, onChange, onPicked, doneRef, multiple, selected,
   onToggle, onSelectMany, onClearSelection, limitMessage,
 }: BodyProps) {
   const [codeOptions, setCodeOptions] = useState<MaterialPickerCodeOption[] | null>(null);
@@ -200,7 +208,7 @@ function MaterialSelectBody({
   }, []);
 
   // 조건이 바뀌면 렌더 중에 로딩 상태로 되돌린다(효과 안에서 동기적으로 상태를 바꾸지 않기 위한 패턴).
-  const requestKey = `${keyword}|${effectiveKey}|${includeAll}|${customerId ?? ''}|${tradeType ?? ''}|${baseDate ?? ''}|${hierarchyOnly}|${showWorkStandardStatus}`;
+  const requestKey = `${keyword}|${effectiveKey}|${includeAll}|${customerId ?? ''}|${tradeType ?? ''}|${baseDate ?? ''}|${hierarchyOnly}|${includeParentContext}|${showWorkStandardStatus}`;
   const [requested, setRequested] = useState<string | null>(null);
   if (requested !== requestKey) {
     setRequested(requestKey);
@@ -221,6 +229,7 @@ function MaterialSelectBody({
         includeAll,
         baseDate,
         ...(hierarchyOnly ? { hierarchyOnly } : {}),
+        ...(includeParentContext ? { includeParentContext } : {}),
         ...(showWorkStandardStatus ? { includeWorkStandard: true } : {}),
       },
       controller.signal,
@@ -241,7 +250,7 @@ function MaterialSelectBody({
       cancelled = true;
       controller.abort();
     };
-  }, [keyword, effectiveKey, includeAll, customerId, tradeType, baseDate, hierarchyOnly, showWorkStandardStatus]);
+  }, [keyword, effectiveKey, includeAll, customerId, tradeType, baseDate, hierarchyOnly, includeParentContext, showWorkStandardStatus]);
 
   const labelOf = useMemo<Labels>(() => {
     const names = new Map<string, string>();
@@ -258,16 +267,20 @@ function MaterialSelectBody({
   }, [codeOptions, allowedKey, labelOf]);
 
   const selectedIds = useMemo(() => new Set(selected.map((option) => option.materialId)), [selected]);
+  const isSelectable = useCallback(
+    (row: MaterialPickerRow) => canSelect(row, allowedCodes, includeParentContext),
+    [allowedCodes, includeParentContext],
+  );
   const hasCustomer = customerId !== null;
   const showPrice = hasCustomer && Boolean(tradeType);
   const columns = useMemo(
-    () => buildColumns(labelOf, multiple, selectedIds, onToggle, showPrice, showWorkStandardStatus),
-    [labelOf, multiple, selectedIds, onToggle, showPrice, showWorkStandardStatus],
+    () => buildColumns(labelOf, multiple, selectedIds, isSelectable, onToggle, showPrice, showWorkStandardStatus),
+    [labelOf, multiple, selectedIds, isSelectable, onToggle, showPrice, showWorkStandardStatus],
   );
 
   const pick = (row: MaterialPickerRow | undefined) => {
     // 선택은 한 번만 처리한다(부모가 선택에 반응해 다시 그려져도 같은 이벤트가 반복 호출되지 않게 한다).
-    if (!row || doneRef.current) return;
+    if (!row || doneRef.current || !isSelectable(row)) return;
     doneRef.current = true;
     onChange(toOption(row));
     onPicked();
@@ -282,6 +295,9 @@ function MaterialSelectBody({
   const onGridKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (multiple || event.key !== 'Enter' || selectedId == null) return;
     event.preventDefault();
+    const targetId = (event.target as HTMLElement).closest('[data-f1-grid-row-id]')?.getAttribute('data-f1-grid-row-id');
+    const targetRow = rows.find((row) => String(row.materialId) === targetId);
+    if (targetRow && !isSelectable(targetRow)) return;
     pick(rows.find((row) => row.materialId === selectedId));
   };
 
@@ -394,6 +410,12 @@ function MaterialSelectBody({
       {displayedErrors.map((displayedError) => <Alert key={displayedError} severity="error">{displayedError}</Alert>)}
       <Box
         sx={{ height: { xs: 320, md: 'auto' }, flex: { md: 1 }, minHeight: { md: 0 }, minWidth: 0 }}
+        onMouseDownCapture={(event) => {
+          const row = rowOfEvent(event);
+          if (!row || isSelectable(row) || (event.target as HTMLElement).closest('button')) return;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
         onDoubleClick={multiple ? undefined : (event) => pick(rowOfEvent(event))}
         onKeyDown={onGridKeyDown}
       >
@@ -412,12 +434,16 @@ function MaterialSelectBody({
             showCheckbox={false}
             selectionMode="row"
             multiSelect={false}
+            isRowSelectable={isSelectable}
             rowFormPlugin={{ enabled: false }}
             allowAddRowInContextMenu={false}
             allowDuplicateRowInContextMenu={false}
             allowDeleteRowInContextMenu={false}
             canExportExcel={false}
-            onSelectionChange={(ids) => setSelectedId(ids[0] === undefined ? null : Number(ids[0]))}
+            onSelectionChange={(ids) => {
+              const id = ids[0] === undefined ? null : Number(ids[0]);
+              setSelectedId(id !== null && rows.some((row) => row.materialId === id && isSelectable(row)) ? id : null);
+            }}
           />
         ) : (
           <F1Grid
@@ -431,11 +457,15 @@ function MaterialSelectBody({
             showCheckbox={false}
             selectionMode="row"
             multiSelect={false}
+            isRowSelectable={isSelectable}
             rowFormPlugin={{ enabled: false }}
             allowAddRowInContextMenu={false}
             allowDuplicateRowInContextMenu={false}
             allowDeleteRowInContextMenu={false}
-            onSelectionChange={(ids) => setSelectedId(ids[0] === undefined ? null : Number(ids[0]))}
+            onSelectionChange={(ids) => {
+              const id = ids[0] === undefined ? null : Number(ids[0]);
+              setSelectedId(id !== null && rows.some((row) => row.materialId === id && isSelectable(row)) ? id : null);
+            }}
           />
         )}
       </Box>
@@ -447,18 +477,20 @@ function MaterialSelectBody({
  * 품목 선택 도움창. 통합검색·품목계정(여러 개 선택)으로 조회한다. 사용 중인 품목만 보이며 열면 즉시 `GET /api/v1/co/master/materials/picker`를 호출한다.
  * `customer`(와 `tradeType`)를 주면 그 거래처에 단가가 연결된 품목을 먼저 보여 주고 "전체 품목 보기"로 전체 품목을 볼 수 있다(거래처는 읽기 전용).
  * `materialTypeCodes`는 허용 품목계정으로, 서버가 이 계정의 품목만 돌려주고 계정 콤보에도 이 계정만 보인다.
+ * `includeParentContext`는 허용 계정 검색 결과의 부모를 트리 문맥으로 함께 보여 주되, 선택은 계속 허용 계정으로 제한한다.
  * 품군을 조회하면 그 품군의 품규도 함께 보인다.
  * 기본(단건)은 행을 더블클릭하면 `MaterialPickerOption`을 돌려주고 닫힌다. `selectionMode="multiple"`이면 체크박스로 여러 건을 고르고 "적용(N건)"을 누를 때 배열을 돌려준다.
  */
 export function MaterialSelectDialog(props: MaterialSelectDialogProps) {
   const {
     open, onClose, title = '품목 선택', customer, tradeType, keyword = '', baseDate,
-    hierarchyOnly = false, treeView = false, showWorkStandardStatus = false,
+    hierarchyOnly = false, includeParentContext = false, treeView = false, showWorkStandardStatus = false,
   } = props;
   const multiple = props.selectionMode === 'multiple';
   const maxSelect = props.selectionMode === 'multiple' ? normalizeMaxSelect(props.maxSelect) : undefined;
   const allowedKey = normalizeCodes(props.materialTypeCodes).join(',');
   const allowedCodes = useMemo(() => (allowedKey ? allowedKey.split(',') : EMPTY_CODES), [allowedKey]);
+  const isSelectable = (option: MaterialPickerOption) => canSelect(option, allowedCodes, includeParentContext);
   const doneRef = useRef(false);
   const [selected, setSelected] = useState<MaterialPickerOption[]>([]);
   const [limitMessage, setLimitMessage] = useState('');
@@ -468,7 +500,7 @@ export function MaterialSelectDialog(props: MaterialSelectDialogProps) {
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      const initial = props.selectionMode === 'multiple' ? props.selected ?? [] : [];
+      const initial = props.selectionMode === 'multiple' ? (props.selected ?? []).filter(isSelectable) : [];
       setSelected(maxSelect === undefined ? initial : initial.slice(0, maxSelect));
       setLimitMessage('');
     }
@@ -479,6 +511,7 @@ export function MaterialSelectDialog(props: MaterialSelectDialogProps) {
 
   const limitText = maxSelect === undefined ? '' : `최대 ${maxSelect}건까지 선택할 수 있습니다.`;
   const toggle = (option: MaterialPickerOption, checked: boolean) => {
+    if (checked && !isSelectable(option)) return;
     if (!checked) {
       setSelected((current) => current.filter((item) => item.materialId !== option.materialId));
       setLimitMessage('');
@@ -496,6 +529,7 @@ export function MaterialSelectDialog(props: MaterialSelectDialogProps) {
     const next = [...selected];
     let exceeded = false;
     options.forEach((option) => {
+      if (!isSelectable(option)) return;
       if (next.some((item) => item.materialId === option.materialId)) return;
       if (maxSelect !== undefined && next.length >= maxSelect) {
         exceeded = true;
@@ -516,7 +550,7 @@ export function MaterialSelectDialog(props: MaterialSelectDialogProps) {
   const apply = () => {
     if (doneRef.current || props.selectionMode !== 'multiple') return;
     doneRef.current = true;
-    props.onApply(selected);
+    props.onApply(selected.filter(isSelectable));
     onClose();
   };
   const onChange = props.selectionMode === 'multiple' ? () => undefined : props.onChange;
@@ -550,6 +584,7 @@ export function MaterialSelectDialog(props: MaterialSelectDialogProps) {
         allowedCodes={allowedCodes}
         baseDate={baseDate}
         hierarchyOnly={hierarchyOnly}
+        includeParentContext={includeParentContext}
         treeView={treeView}
         showWorkStandardStatus={showWorkStandardStatus}
         initialKeyword={keyword}

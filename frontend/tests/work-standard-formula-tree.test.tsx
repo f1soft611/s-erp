@@ -1,15 +1,23 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkStandardFormulaTab } from '../src/pages/co/work-standard/components/WorkStandardFormulaTab';
 import { createFormulaRow } from '../src/pages/co/work-standard/data/workStandardFormula';
 import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
+import type { MaterialPickerOption, MaterialSelectDialogProps } from '../src/shared/components/material-picker';
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 import type { WorkStandardFormulaRow } from '../src/pages/co/work-standard/types/workStandard.types';
 
 const fetchSemiFormula = vi.hoisted(() => vi.fn());
+const materialPicker = vi.hoisted(() => ({ props: null as unknown }));
 vi.mock('../src/pages/co/work-standard/services/workStandard.service', () => ({
   searchWorkStandardMaterials: vi.fn(async () => []),
   fetchSemiFormula,
+}));
+vi.mock('../src/shared/components/material-picker', () => ({
+  MaterialSelectDialog: (props: MaterialSelectDialogProps) => {
+    if (props.open) materialPicker.props = props;
+    return props.open ? <div role="dialog" aria-label="품목 선택" /> : null;
+  },
 }));
 
 const BOM_OPTIONS = [
@@ -54,7 +62,22 @@ const purchaseRow = () => formulaRow({ rowId: 'p2', materialId: 3, materialName:
 
 beforeEach(() => {
   fetchSemiFormula.mockReset();
+  materialPicker.props = null;
 });
+
+function applyOneMaterial(materialId = 9001) {
+  const props = materialPicker.props as Extract<MaterialSelectDialogProps, { selectionMode: 'multiple' }>;
+  expect(props.selectionMode).toBe('multiple');
+  expect(props.materialTypeCodes).toEqual(['RAW']);
+  act(() => props.onApply([{
+    materialId,
+    materialCode: `RAW-${materialId}`,
+    materialName: `원료 ${materialId}`,
+    materialSpec: '규격',
+    unit: 'kg',
+    materialTypeCode: 'RAW',
+  } as MaterialPickerOption]));
+}
 
 describe('work standard formula tree', () => {
   it('shows missing weight as blank and an entered zero as zero', async () => {
@@ -103,6 +126,8 @@ describe('work standard formula tree', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(onRowsChange.mock.calls.at(-1)?.[0][0].contentWeight).toBe(50));
     fireEvent.click(screen.getByRole('button', { name: '원료 추가' }));
+    await screen.findByRole('dialog', { name: '품목 선택' });
+    applyOneMaterial();
     await waitFor(() => expect(onRowsChange.mock.calls.at(-1)?.[0]).toHaveLength(2));
     expect(onRowsChange.mock.calls.at(-1)?.[0][0].contentPercent).toBe(100);
     expect(within(screen.getByText('원료A').closest('[role="row"]')!).getByText('100.000')).toBeInTheDocument();
@@ -224,6 +249,8 @@ describe('work standard formula tree dirty', () => {
     const { onRowsChange } = renderTab([purchaseRow()]);
     await screen.findByRole('grid', { name: '배합비 목록' });
     fireEvent.click(screen.getByRole('button', { name: '원료 추가' }));
+    await screen.findByRole('dialog', { name: '품목 선택' });
+    applyOneMaterial();
     await waitFor(() => {
       const calls = onRowsChange.mock.calls;
       expect(calls[calls.length - 1]![1]).toBe(true);
@@ -264,7 +291,9 @@ describe('work standard formula tree summary and menu', () => {
   it('offers a single add item (원료 추가) in the context menu and no 루트 추가', async () => {
     renderTab([purchaseRow()]);
     fireEvent.contextMenu(await screen.findByText('설탕'));
-    expect(await screen.findByRole('menuitem', { name: '원료 추가' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('menuitem', { name: '원료 추가' }));
+    await screen.findByRole('dialog', { name: '품목 선택' });
+    expect(materialPicker.props).not.toBeNull();
     expect(screen.queryByRole('menuitem', { name: '루트 추가' })).not.toBeInTheDocument();
   });
 });

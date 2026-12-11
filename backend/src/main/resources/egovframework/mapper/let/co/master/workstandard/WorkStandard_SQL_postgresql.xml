@@ -422,6 +422,36 @@
         )
     </select>
 
+    <select id="selectActiveChangeTypeCodes" parameterType="long" resultType="string">
+        SELECT i.item_code
+        FROM tb_common_code_group g
+        JOIN tb_common_code_item i
+          ON i.group_id = g.common_code_group_id
+         AND i.tenant_id = g.tenant_id
+         AND i.use_at = 'Y'
+        WHERE g.tenant_id = #{_parameter,jdbcType=BIGINT}
+          AND g.group_code = 'WORK_STANDARD_CHANGE_TYPE'
+          AND g.use_at = 'Y'
+        ORDER BY i.sort_order ASC, i.item_code ASC
+    </select>
+
+    <select id="selectWorkStandardChangeTypeCodes"
+            parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey"
+            resultType="string">
+        SELECT d.change_type_code
+        FROM tb_co_work_standard_change_type_dt d
+        LEFT JOIN tb_common_code_group g
+          ON g.tenant_id = d.tenant_id
+         AND g.group_code = 'WORK_STANDARD_CHANGE_TYPE'
+        LEFT JOIN tb_common_code_item i
+          ON i.group_id = g.common_code_group_id
+         AND i.tenant_id = d.tenant_id
+         AND i.item_code = d.change_type_code
+        WHERE d.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND d.work_standard_id = #{workStandardId,jdbcType=BIGINT}
+        ORDER BY i.sort_order ASC NULLS LAST, d.change_type_code ASC
+    </select>
+
     <select id="selectProcessRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey"
             resultMap="workStandardProcessMap">
         SELECT d.*, pg.group_id, pg.name AS group_name, pr.process_id, pr.name AS process_name,
@@ -571,6 +601,13 @@
 
     <delete id="deleteSetProductRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey">
         DELETE FROM tb_co_work_standard_set_product_dt
+        WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND work_standard_id = #{workStandardId,jdbcType=BIGINT}
+    </delete>
+
+    <delete id="deleteWorkStandardChangeTypeRows"
+            parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey">
+        DELETE FROM tb_co_work_standard_change_type_dt
         WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
           AND work_standard_id = #{workStandardId,jdbcType=BIGINT}
     </delete>
@@ -854,6 +891,20 @@
                tb_co_work_standard_set_product_dt.bom_type, tb_co_work_standard_set_product_dt.remark)
               IS DISTINCT FROM (EXCLUDED.sort_seq, EXCLUDED.material_id, EXCLUDED.qty,
                                 EXCLUDED.consume_process, EXCLUDED.bom_type, EXCLUDED.remark)
+    </insert>
+
+    <insert id="insertWorkStandardChangeTypeRows"
+            parameterType="java.util.List">
+        INSERT INTO tb_co_work_standard_change_type_dt (
+            tenant_id, work_standard_id, change_type_code, created_at, created_by
+        ) VALUES
+        <foreach collection="list" item="row" separator=",">
+            (#{row.tenantId,jdbcType=BIGINT},
+             #{row.workStandardId,jdbcType=BIGINT},
+             #{row.changeTypeCode,jdbcType=VARCHAR},
+             CURRENT_TIMESTAMP,
+             #{row.actorId,jdbcType=BIGINT})
+        </foreach>
     </insert>
 
 </mapper>

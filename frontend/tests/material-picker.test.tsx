@@ -211,6 +211,119 @@ describe('품목 선택 도움창', () => {
     });
   });
 
+  describe('제품 계정의 부모 문맥', () => {
+    const productContext = {
+      ...material({
+        materialId: 29, materialCode: '000029', materialName: '검색 제외 제품 품군',
+        materialTypeCode: 'PRODUCT', parentAt: 'Y', relatedOnly: 'Y',
+      }),
+      parentContextOnly: true,
+    };
+    const familyContext = material({
+      materialId: 30, materialCode: '000030', materialName: '품군 A', materialTypeCode: 'SEMI', parentAt: 'Y',
+    });
+    const relatedProduct = material({
+      materialId: 31, materialCode: '000031', materialName: '제품 A-1', materialTypeCode: 'PRODUCT',
+      parentMaterialId: 30, parentMaterialName: '품군 A', relatedOnly: 'Y',
+    });
+    const standaloneProduct = material({
+      materialId: 32, materialCode: '000032', materialName: '단독 제품', materialTypeCode: 'PRODUCT',
+    });
+
+    it.each(['셋트제품 추가', '셋트제품 교체'])('%s: 제품계정 부모 문맥은 더블클릭과 Enter로 적용할 수 없다', async (title) => {
+      mocks.fetchPickerMaterials.mockResolvedValue([productContext, relatedProduct, standaloneProduct]);
+      await open({ title, materialTypeCodes: ['PRODUCT'], treeView: true, includeParentContext: true });
+      const contextCell = await cell(/검색 제외 제품 품군/);
+      fireEvent.doubleClick(contextCell);
+      expect(onChange).not.toHaveBeenCalled();
+      fireEvent.mouseDown(contextCell);
+      fireEvent.click(contextCell);
+      fireEvent.keyDown(contextCell, { key: 'Enter' });
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+      fireEvent.doubleClick(await cell('제품 A-1'));
+      expect(onChange).toHaveBeenCalledWith(relatedProduct);
+    });
+
+    it('실제 제품을 선택한 뒤 문맥 행에서 Enter를 눌러도 이전 선택을 적용하지 않는다', async () => {
+      mocks.fetchPickerMaterials.mockResolvedValue([productContext, relatedProduct]);
+      await open({ materialTypeCodes: ['PRODUCT'], treeView: true, includeParentContext: true });
+      fireEvent.mouseDown(await cell('제품 A-1'));
+      const contextCell = await cell(/검색 제외 제품 품군/);
+      fireEvent.keyDown(contextCell, { key: 'Enter' });
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('제품계정 부모 문맥 체크와 전체선택·초기선택 적용을 막고 실제 relatedOnly 제품은 유지한다', async () => {
+      mocks.fetchPickerMaterials.mockResolvedValue([productContext, relatedProduct, standaloneProduct]);
+      await open({
+        materialTypeCodes: ['PRODUCT'], treeView: true, includeParentContext: true,
+        selectionMode: 'multiple', selected: [productContext], onApply,
+      });
+      expect(await screen.findByRole('checkbox', { name: '검색 제외 제품 품군 선택' })).toBeDisabled();
+      fireEvent.click(screen.getByRole('checkbox', { name: '검색 제외 제품 품군 선택' }));
+      fireEvent.click(screen.getByRole('button', { name: '현재 목록 전체 선택' }));
+      fireEvent.click(screen.getByRole('button', { name: '적용(2건)' }));
+      expect(onApply).toHaveBeenCalledWith([relatedProduct, standaloneProduct]);
+    });
+
+    it('부모 문맥 요청이 없는 기존 도움창은 제품계정 relatedOnly 선택을 유지한다', async () => {
+      mocks.fetchPickerMaterials.mockResolvedValue([productContext]);
+      await open({ materialTypeCodes: ['PRODUCT'], treeView: true });
+      fireEvent.doubleClick(await cell(/검색 제외 제품 품군/));
+      expect(onChange).toHaveBeenCalledWith(productContext);
+    });
+
+    it('부모는 문맥으로 남기고 단독 제품과 relatedOnly 제품계정 품목은 표시한다', async () => {
+      mocks.fetchPickerMaterials.mockResolvedValue([familyContext, relatedProduct, standaloneProduct]);
+      await open({
+        materialTypeCodes: ['PRODUCT'],
+        treeView: true,
+        ...({ includeParentContext: true } as object),
+      });
+
+      expect(mocks.fetchPickerMaterials.mock.calls[0][0]).toHaveProperty('includeParentContext', true);
+      expect(await cell(/품군 A/)).toBeInTheDocument();
+      expect(await cell('제품 A-1')).toBeInTheDocument();
+      expect(await cell('단독 제품')).toBeInTheDocument();
+
+      fireEvent.doubleClick(await cell('제품 A-1'));
+      expect(onChange).toHaveBeenCalledWith(relatedProduct);
+    });
+
+    it('부모가 없는 단독 제품도 더블클릭으로 적용한다', async () => {
+      mocks.fetchPickerMaterials.mockResolvedValue([familyContext, relatedProduct, standaloneProduct]);
+      await open({
+        materialTypeCodes: ['PRODUCT'],
+        treeView: true,
+        ...({ includeParentContext: true } as object),
+      });
+
+      fireEvent.doubleClick(await cell('단독 제품'));
+      expect(onChange).toHaveBeenCalledWith(standaloneProduct);
+    });
+
+    it('비제품 부모 문맥은 더블클릭이나 선택 후 Enter로 적용하지 않는다', async () => {
+      mocks.fetchPickerMaterials.mockResolvedValue([familyContext, relatedProduct, standaloneProduct]);
+      await open({
+        materialTypeCodes: ['PRODUCT'],
+        treeView: true,
+        ...({ includeParentContext: true } as object),
+      });
+
+      const familyCell = await cell(/품군 A/);
+      fireEvent.doubleClick(familyCell);
+      expect(onChange).not.toHaveBeenCalled();
+
+      fireEvent.mouseDown(familyCell);
+      expect(familyCell.closest('[role="row"]')).toHaveAttribute('aria-selected', 'false');
+      fireEvent.click(familyCell);
+      fireEvent.keyDown(familyCell, { key: 'Enter' });
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+  });
+
   it('품목구분 이름을 보여 주고 작업표준서 열은 맨 앞에 둔다', async () => {
     mocks.fetchPickerMaterials.mockResolvedValue([
       material({ materialId: 5, materialCode: '000005', materialName: '선물 셋트', materialTypeCode: 'PRODUCT', materialDivisionCode: 'SET', workStandardRegistered: 'N' }),
