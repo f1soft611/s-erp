@@ -130,6 +130,85 @@ class StockLotServiceImplTest {
     }
 
     @Test
+    void suggestLots_roundsDownToQtyScale_andCarries() throws Exception {
+        when(dao.selectStockLots(anyMap())).thenReturn(Arrays.asList(
+                lot(1L, "", "2027-01-01", "2026-01-01", "1.5"),
+                lot(2L, "", "2027-02-01", "2026-01-01", "2.7")));
+
+        StockLotSuggestionVO three = service.suggestLots(TENANT, 101L, 5L, new BigDecimal("3"), null, null, 0);
+        assertThat(qtys(three)).containsExactly("1", "2");
+        assertThat(three.getShortageQty()).isEqualByComparingTo("0");
+
+        StockLotSuggestionVO four = service.suggestLots(TENANT, 101L, 5L, new BigDecimal("4"), null, null, 0);
+        assertThat(qtys(four)).containsExactly("1", "2");
+        assertThat(four.getShortageQty()).isEqualByComparingTo("1");
+    }
+
+    @Test
+    void suggestLots_qtyScale_carriesRemainderToNextLot() throws Exception {
+        when(dao.selectStockLots(anyMap())).thenReturn(Arrays.asList(
+                lot(1L, "", "2027-01-01", "2026-01-01", "10.125"),
+                lot(2L, "", "2027-02-01", "2026-01-01", "5.000")));
+
+        StockLotSuggestionVO result = service.suggestLots(TENANT, 101L, 5L, new BigDecimal("12.5"), null, null, 2);
+
+        assertThat(qtys(result)).containsExactly("10.12", "2.38");
+        assertThat(result.getShortageQty()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void suggestLots_qtyScale_skipsLotsBelowOneUnit() throws Exception {
+        when(dao.selectStockLots(anyMap())).thenReturn(Arrays.asList(
+                lot(1L, "", "2027-01-01", "2026-01-01", "0.4"),
+                lot(2L, "", "2027-02-01", "2026-01-01", "0.4"),
+                lot(3L, "", "2027-03-01", "2026-01-01", "0.4")));
+
+        StockLotSuggestionVO result = service.suggestLots(TENANT, 101L, 5L, new BigDecimal("1"), null, null, 0);
+
+        assertThat(result.getAllocations()).isEmpty();
+        assertThat(result.getShortageQty()).isEqualByComparingTo("1");
+    }
+
+    @Test
+    void suggestLots_qtyScaleNull_unchanged() throws Exception {
+        when(dao.selectStockLots(anyMap())).thenReturn(Arrays.asList(
+                lot(1L, "", "2027-01-01", "2026-01-01", "1.5"),
+                lot(2L, "", "2027-02-01", "2026-01-01", "2.7")));
+
+        StockLotSuggestionVO withNull = service.suggestLots(TENANT, 101L, 5L, new BigDecimal("3"), null, null, null);
+        assertThat(qtys(withNull)).containsExactly("1.5", "1.5");
+        assertThat(withNull.getShortageQty()).isEqualByComparingTo("0");
+
+        StockLotSuggestionVO legacy = service.suggestLots(TENANT, 101L, 5L, new BigDecimal("3"), null, null);
+        assertThat(qtys(legacy)).containsExactly("1.5", "1.5");
+    }
+
+    @Test
+    void suggestLots_qtyScaleOutOfRange_400() throws Exception {
+        assertThatThrownBy(() -> service.suggestLots(TENANT, 101L, 5L, BigDecimal.ONE, null, null, -1))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("수량 소수 자릿수는 0~6이어야 합니다.");
+        assertThatThrownBy(() -> service.suggestLots(TENANT, 101L, 5L, BigDecimal.ONE, null, null, 7))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("수량 소수 자릿수는 0~6이어야 합니다.");
+        verify(dao, never()).selectStockLots(anyMap());
+    }
+
+    @Test
+    void suggestLots_qtyMoreDecimalsThanScale_400() throws Exception {
+        assertThatThrownBy(() -> service.suggestLots(TENANT, 101L, 5L, new BigDecimal("1.25"), null, null, 1))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("수량의 소수 자릿수가 허용 범위를 넘습니다.");
+        verify(dao, never()).selectStockLots(anyMap());
+
+        when(dao.selectStockLots(anyMap())).thenReturn(Arrays.asList(
+                lot(1L, "", "2027-01-01", "2026-01-01", "5")));
+        StockLotSuggestionVO trailingZeros = service.suggestLots(TENANT, 101L, 5L, new BigDecimal("2.00"), null,
+                null, 0);
+        assertThat(qtys(trailingZeros)).containsExactly("2");
+    }
+
+    @Test
     void listStockLots_requiresBothExcludeSourceFieldsTogether() {
         assertThatThrownBy(() -> service.listStockLots(TENANT, 101L, 5L, null, "SALES_DELIVERY", null))
                 .isInstanceOf(ResponseStatusException.class);
@@ -141,6 +220,14 @@ class StockLotServiceImplTest {
             ids.add(lot.getLotId());
         }
         return ids;
+    }
+
+    private static List<String> qtys(StockLotSuggestionVO suggestion) {
+        List<String> qtys = new ArrayList<String>();
+        for (StockAllocationVO row : suggestion.getAllocations()) {
+            qtys.add(row.getQty().stripTrailingZeros().toPlainString());
+        }
+        return qtys;
     }
 
     private static StockLotVO lot(Long lotId, String location, String expire, String receipt, String qty) {

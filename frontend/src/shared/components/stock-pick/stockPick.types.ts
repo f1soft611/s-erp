@@ -46,6 +46,8 @@ export type StockSuggestionSearch = {
   warehouseId: number;
   qty: string;
   excludeSource?: StockExcludeSource;
+  /** 배정 소수 자릿수(0~6). 주면 서버가 LOT별 배정을 그 자리로 내림하고 남은 수량을 다음 LOT로 넘긴다. */
+  qtyScale?: number;
 };
 
 export type StockWarehouseFieldProps = {

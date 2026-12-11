@@ -182,6 +182,32 @@ describe('StockLotAssignDialog decimal display and actions', () => {
     fireEvent.change(input('LOT241201'), { target: { value: '49' } });
     expect(input('LOT241201').value).toBe('49');
   });
+  it('fefoResetRoundsDownToTheInputPlacesAndCarriesTheRemainder', () => {
+    const lots = [{ ...LOTS[0], availableQty: '1.5' }, { ...LOTS[1], availableQty: '2.7' }];
+    renderDialog({ inputPlaces: 0, lots, requiredQty: '3', value: [] });
+    fireEvent.click(screen.getByRole('button', { name: /FEFO 자동 배정으로 되돌리기/ }));
+    expect(input('LOT241105').value).toBe('1');
+    expect(input('LOT241201').value).toBe('2');
+    expect(screen.getByRole('button', { name: '적용' })).toBeEnabled();
+  });
+  it('limitsEachLotToItsAvailableRoundedDownToTheInputPlaces', () => {
+    const lots = [{ ...LOTS[0], availableQty: '1.5' }, { ...LOTS[1], availableQty: '2.7' }];
+    renderDialog({ inputPlaces: 0, lots, requiredQty: '3', value: [{ locationCode: 'A-01-02', lotId: 1, qty: '1.5' }] });
+    expect(input('LOT241105').value).toBe('1');
+    fireEvent.change(input('LOT241201'), { target: { value: '3' } });
+    expect(input('LOT241201').value).toBe('2');
+  });
+  it('explainsAShortageLeftByRoundingToTheInputPlaces', () => {
+    const lots = [{ ...LOTS[0], availableQty: '1.5' }, { ...LOTS[1], availableQty: '2.7' }];
+    renderDialog({ inputPlaces: 0, lots, requiredQty: '4', value: [] });
+    fireEvent.click(screen.getByRole('button', { name: /FEFO 자동 배정으로 되돌리기/ }));
+    expect(screen.getByRole('status')).toHaveTextContent('소수 0자리 단위로 나눌 수 없는 잔량이 있어 1 부족합니다.');
+    expect(screen.getByRole('button', { name: '적용' })).toBeDisabled();
+  });
+  it('doesNotMentionRoundingWhenStockIsSimplyShort', () => {
+    renderDialog({ requiredQty: '500', value: [] });
+    expect(screen.getByRole('status')).not.toHaveTextContent('나눌 수 없는 잔량');
+  });
   it('refillsInputsFromValueWhenResetKeyChangesWhileOpen', () => {
     const base = { open: true, onClose: () => undefined, materialLabel: 'A', warehouseName: 'W', requiredQty: '120', lots: LOTS, onApply: vi.fn() };
     const { rerender } = render(<StockLotAssignDialog {...base} value={VALUE} resetKey="1|ready" />);

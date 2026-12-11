@@ -544,4 +544,47 @@
         WHERE sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
           AND tenant_id = #{tenantId, jdbcType=BIGINT}
     </delete>
+
+    <!-- 수정 저장의 행 맞춤(사양 20261210_001 1.7): 재고 컬럼(warehouse_id, stock_status, stock_processed_*)은 바꾸지 않는다. -->
+    <update id="updateDeliveryDetail" parameterType="map">
+        UPDATE tb_sales_delivery_dt
+        SET line_no = #{lineNo, jdbcType=INTEGER},
+            material_id = #{materialId, jdbcType=BIGINT},
+            delivery_qty = #{deliveryQty, jdbcType=NUMERIC},
+            unit_price = #{unitPrice, jdbcType=NUMERIC},
+            supply_amt = #{supplyAmt, jdbcType=NUMERIC},
+            vat_amt = #{vatAmt, jdbcType=NUMERIC},
+            total_amt = #{totalAmt, jdbcType=NUMERIC}
+        WHERE sales_delivery_detail_id = #{salesDeliveryDetailId, jdbcType=BIGINT}
+          AND sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
+          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+    </update>
+
+    <delete id="deleteDeliveryLotsByDetailIds" parameterType="map">
+        DELETE FROM tb_sales_delivery_lot_dt
+        WHERE sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
+          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND sales_delivery_detail_id IN
+          <foreach collection="detailIds" item="detailId" open="(" separator="," close=")">
+              #{detailId, jdbcType=BIGINT}
+          </foreach>
+    </delete>
+
+    <delete id="deleteDeliveryDetailsByIds" parameterType="map">
+        DELETE FROM tb_sales_delivery_dt
+        WHERE sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
+          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND sales_delivery_detail_id IN
+          <foreach collection="detailIds" item="detailId" open="(" separator="," close=")">
+              #{detailId, jdbcType=BIGINT}
+          </foreach>
+    </delete>
+
+    <!-- 비지연 UNIQUE(sales_delivery_id, line_no) 회피: 모든 새 값이 기존 값보다 커서 한 문장 갱신 중 충돌하지 않는다. -->
+    <update id="shiftDetailLineNos" parameterType="map">
+        UPDATE tb_sales_delivery_dt
+        SET line_no = line_no + 100000
+        WHERE sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
+          AND tenant_id = #{tenantId, jdbcType=BIGINT}
+    </update>
 </mapper>

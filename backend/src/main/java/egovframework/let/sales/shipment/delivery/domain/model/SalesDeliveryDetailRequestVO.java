@@ -11,6 +11,8 @@ import lombok.Setter;
 @Setter
 public class SalesDeliveryDetailRequestVO implements Serializable {
     private static final long serialVersionUID = 1L;
+    /** 수정 시 저장된 상세와 맞출 ID(선택). 등록에서는 무시하고, 화면에서 새로 만든 행은 보내지 않는다. */
+    private Long salesDeliveryDetailId;
     private Long materialId;
     private Long salesOrderId;
     private Long salesOrderDetailId;

@@ -63,6 +63,13 @@ describe('stock-pick service', () => {
     expect(fields).toEqual(expect.arrayContaining(['qty', 'shortageQty']));
   });
 
+  it('serializesOptionalQtyScale', async () => {
+    getMock.mockResolvedValue({ item: { allocations: [], shortageQty: '0' } });
+    await fetchStockSuggestion({ materialId: 5, warehouseId: 2, qty: '3', qtyScale: 0 });
+    const url = new URL(getMock.mock.calls[0][0], 'http://x');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ materialId: '5', warehouseId: '2', qty: '3', qtyScale: '0' });
+  });
+
   it('omitsExcludeSourceFromSuggestionWhenAbsent', async () => {
     getMock.mockResolvedValue({ item: { allocations: [], shortageQty: '5' } });
     await fetchStockSuggestion({ materialId: 5, warehouseId: 2, qty: '5' });

@@ -128,7 +128,7 @@ class SalesDeliveryStockConcurrencyTest {
                 new SalesDeliveryStockRecorder(new StockLedgerServiceImpl(ledgerDao), lotService);
         service = new SalesDeliveryServiceImpl(dao, sequences, mock(SalesDeliveryPlanService.class), policy,
                 mock(SalesStatementServiceImpl.class), mock(SystemChangeHistoryService.class),
-                mock(SalesLineStatusService.class), recorder);
+                mock(SalesLineStatusService.class), new SalesDeliveryStockCoordinator(dao, recorder));
     }
 
     @Test
@@ -234,6 +234,11 @@ class SalesDeliveryStockConcurrencyTest {
         return detail;
     }
 
+    private static SalesDeliveryDetailRequestVO saved(Long detailId, SalesDeliveryDetailRequestVO detail) {
+        detail.setSalesDeliveryDetailId(detailId);
+        return detail;
+    }
+
     private static SalesDeliveryLotRequestVO lot(long lotId, String qty) {
         SalesDeliveryLotRequestVO lot = new SalesDeliveryLotRequestVO();
         lot.setLotId(lotId);
@@ -301,7 +306,8 @@ class SalesDeliveryStockConcurrencyTest {
             SalesDeliveryServiceImpl target = new SalesDeliveryServiceImpl(deliveryDao, sequences,
                     mock(SalesDeliveryPlanService.class), policy, mock(SalesStatementServiceImpl.class),
                     mock(SystemChangeHistoryService.class), mock(SalesLineStatusService.class),
-                    new SalesDeliveryStockRecorder(ledger, new StockLotServiceImpl(lotDao)));
+                    new SalesDeliveryStockCoordinator(deliveryDao,
+                            new SalesDeliveryStockRecorder(ledger, new StockLotServiceImpl(lotDao))));
             ProxyFactory proxy = new ProxyFactory(target);
             proxy.addInterface(SalesDeliveryService.class);
             proxy.addAdvice(new TransactionInterceptor(new DataSourceTransactionManager(source),
@@ -359,6 +365,42 @@ class SalesDeliveryStockConcurrencyTest {
             transactional.deleteDelivery(TENANT, USER, created.getSalesDeliveryId());
             assertThat(onhand(LOT_1)).isEqualByComparingTo("10");
             assertThat(onhand(LOT_2)).isEqualByComparingTo("10");
+            assertThat(onhandLedgerMismatches()).isZero();
+        }
+
+        @Test
+        void update_noteOnly_addsNoLedgerRows_andOnhandEqualsLedgerSum() throws Exception {
+            // 사양서 20261210_001 A-16: 저장된 상세 ID로 맞춘 수정은 바뀐 행만 재고를 다시 반영한다.
+            SalesDeliveryVO created = transactional.createDelivery(TENANT, USER,
+                    payload(detail(MATERIAL_A, "3", lot(LOT_1, "3")), detail(MATERIAL_A, "2", lot(LOT_2, "2"))));
+            Long first = created.getDetails().get(0).getSalesDeliveryDetailId();
+            Long second = created.getDetails().get(1).getSalesDeliveryDetailId();
+            int ledgerRows = deliveryLedgerRows();
+
+            // 1) 비고만 수정: 수불 행 수 불변, 상세 ID 유지.
+            SalesDeliveryRequestVO noteOnly = payload(saved(first, detail(MATERIAL_A, "3", lot(LOT_1, "3"))),
+                    saved(second, detail(MATERIAL_A, "2", lot(LOT_2, "2"))));
+            noteOnly.setRemark("note only");
+            SalesDeliveryVO updated = transactional.updateDelivery(TENANT, USER, created.getSalesDeliveryId(), noteOnly);
+            assertThat(deliveryLedgerRows()).isEqualTo(ledgerRows);
+            assertThat(updated.getDetails()).extracting("salesDeliveryDetailId").containsExactly(first, second);
+            assertThat(onhandLedgerMismatches()).isZero();
+
+            // 2) 순서만 바꿈: line_no 재배치가 비지연 UNIQUE에 걸리지 않고 수불도 그대로다.
+            SalesDeliveryVO reordered = transactional.updateDelivery(TENANT, USER, created.getSalesDeliveryId(),
+                    payload(saved(second, detail(MATERIAL_A, "2", lot(LOT_2, "2"))),
+                            saved(first, detail(MATERIAL_A, "3", lot(LOT_1, "3")))));
+            assertThat(reordered.getDetails()).extracting("salesDeliveryDetailId").containsExactly(second, first);
+            assertThat(deliveryLedgerRows()).isEqualTo(ledgerRows);
+            assertThat(onhandLedgerMismatches()).isZero();
+
+            // 3) 한 행 수량 변경: 그 행만 반대분개 1건 + 재기록 1건.
+            transactional.updateDelivery(TENANT, USER, created.getSalesDeliveryId(),
+                    payload(saved(second, detail(MATERIAL_A, "2", lot(LOT_2, "2"))),
+                            saved(first, detail(MATERIAL_A, "4", lot(LOT_1, "4")))));
+            assertThat(deliveryLedgerRows()).isEqualTo(ledgerRows + 2);
+            assertThat(onhand(LOT_1)).isEqualByComparingTo("6");
+            assertThat(onhand(LOT_2)).isEqualByComparingTo("8");
             assertThat(onhandLedgerMismatches()).isZero();
         }
 
@@ -468,6 +510,11 @@ class SalesDeliveryStockConcurrencyTest {
                 }
             }
             return count;
+        }
+
+        private int deliveryLedgerRows() {
+            return jdbc.queryForObject("SELECT COUNT(*) FROM tb_stock_ledger WHERE tenant_id = ? "
+                    + "AND source_type = 'SALES_DELIVERY'", Integer.class, TENANT);
         }
 
         private BigDecimal onhand(long lotId) {

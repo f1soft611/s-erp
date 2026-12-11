@@ -210,6 +210,17 @@ describe('sales delivery contract', () => {
     expect(buildDeliveryPayload({ ...base, details: [{ ...row, warehouseId: '' , allocations: [] }] }, undefined, { linked: true })
       .details[0]).toMatchObject({ warehouseId: null, lots: [] });
   });
+  it('sends the saved detail id only for saved rows so the server can update them in place', () => {
+    const base = form();
+    const saved = { ...base.details[0], salesDeliveryDetailId: 601 };
+    const added = { ...base.details[0], rowId: 'new-1', salesDeliveryPlanDetailId: 701 };
+    for (const stock of [undefined, { linked: true }]) {
+      const payload = buildDeliveryPayload({ ...base, details: [saved, added] }, undefined, stock);
+      expect(payload.details[0]).toHaveProperty('salesDeliveryDetailId', 601);
+      expect(payload.details[1]).not.toHaveProperty('salesDeliveryDetailId');
+    }
+    expect(buildDeliveryPayload(base).details[0]).not.toHaveProperty('salesDeliveryDetailId');
+  });
   it('maps saved LOTs into row allocations as manual assignments', () => {
     const loaded = deliveryForm({ salesDeliveryId: 3, deliveryNo: 'SD-3', deliveryDt: '2026-12-09', deliveryType: 'DIRECT', customerId: 10,
       customerCode: 'C10', customerName: '거래처', salesOrderId: null, orderNo: null, deliveryPlace: null, deliveryMethod: null, remark: null,

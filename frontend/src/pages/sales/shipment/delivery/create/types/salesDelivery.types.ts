@@ -78,7 +78,7 @@ export type DeliveryItem = {
 export type DeliveryRow = Omit<DeliveryDetail, 'salesDeliveryDetailId' | 'lineNo' | 'materialId' | 'deliveryQty' | 'unitPrice' | 'supplyAmt' | 'vatAmt' | 'totalAmt'
   | 'warehouseId' | 'stockStatus' | 'lots'> & {
   rowId: string;
-  /** 저장된 상세 ID. 신규 행은 없다(재고 처리 요청에 쓴다). */
+  /** 저장된 상세 ID. 신규 행은 없다(재고 처리 요청과 수정 저장의 행 맞춤에 쓴다). */
   salesDeliveryDetailId?: number;
   /** 사용자가 세액을 직접 수정한 행만 true. 아니면 서버가 수주 설정으로 계산한다. */
   vatManual?: boolean;
@@ -123,6 +123,8 @@ export type DeliveryForm = {
 /** 상세 LOT 배정 요청 한 줄. 수량은 정확 소수 문자열. */
 export type DeliveryLotPayload = { locationCode: string; lotId: number; qty: string };
 export type DeliveryPayloadDetail = {
+  /** 수정 시 저장된 상세 ID(저장된 행만). 서버가 이 ID로 기존 상세를 맞춰 제자리 갱신한다. */
+  salesDeliveryDetailId?: number;
   materialId: number; salesOrderId: number | null; salesOrderDetailId: number | null; salesDeliveryPlanDetailId: number | null;
   deliveryQty: number | string; unitPrice: number | string; vatAmt?: number | string;
   /** 재고 연동 납품만 보낸다. 연동 이전 납품은 창고·LOT를 보내지 않는다. 빈 lots는 재고 미처리 저장이다. */

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SalesDeliveryCreatePage } from '../src/pages/sales/shipment/delivery/create/SalesDeliveryCreatePage';
 import {
   createDelivery, getDelivery, processDeliveryStock, StockShortageConflict, updateDelivery,
@@ -8,6 +8,8 @@ import {
 import { fetchStockLots, fetchStockSuggestion } from '../src/shared/components/stock-pick/stockPick.service';
 import { NotificationContext } from '../src/shared/context/notification';
 import { getSystemDate } from '../src/shared/services/systemDateService';
+import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
+import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 import type { ModuleItem } from '../src/pages/dashboard/types/dashboard';
 import type { DeliveryItem } from '../src/pages/sales/shipment/delivery/create/types/salesDelivery.types';
 
@@ -85,8 +87,9 @@ function editQuantity(value: string, name?: RegExp, cell = 4) {
   fireEvent.change(input, { target: { value } });
   fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
 }
-async function addDirectRow(qty: string) {
-  mount(<SalesDeliveryCreatePage {...props} />);
+async function addDirectRow(qty: string, wrap: (node: React.ReactNode) => React.ReactNode = (node) => node) {
+  mount(wrap(<SalesDeliveryCreatePage {...props} />));
+  await waitFor(() => expect(screen.getByRole('button', { name: '거래처 선택' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: '거래처 선택' }));
   fireEvent.click(screen.getByRole('button', { name: '검색', exact: true }));
   fireEvent.click(await screen.findByRole('button', { name: 'C10 거래처 선택' }));
@@ -107,16 +110,17 @@ beforeEach(() => {
   vi.mocked(getSystemDate).mockResolvedValue('2026-12-09');
   vi.mocked(getDelivery).mockResolvedValue(item);
   vi.mocked(fetchStockLots).mockResolvedValue(LOTS);
-  vi.mocked(fetchStockSuggestion).mockImplementation(async ({ qty }) => (qty === '120'
-    ? { allocations: [{ locationCode: 'A-01-02', lotId: 11, qty: '70' }, { locationCode: 'A-01-03', lotId: 12, qty: '50' }], shortageQty: '0' }
-    : { allocations: [{ locationCode: 'A-01-02', lotId: 11, qty }], shortageQty: '0' }));
+});
+afterEach(() => {
+  // 자동 배정은 LOT 목록으로 화면에서 계산한다(사양 20261210_001 4.1, 오너 결정 2). 서버 제안 API는 부르지 않는다.
+  expect(fetchStockSuggestion).not.toHaveBeenCalled();
 });
 
 it('fills FEFO allocations from the header warehouse and resets dirty with success feedback after saving', async () => {
   vi.mocked(createDelivery).mockResolvedValue(item);
   await addDirectRow('120');
-  await waitFor(() => expect(fetchStockSuggestion).toHaveBeenCalledWith(
-    expect.objectContaining({ materialId: 20, warehouseId: 1, qty: '120', excludeSource: undefined }), expect.anything()));
+  await waitFor(() => expect(fetchStockLots).toHaveBeenCalledWith(
+    expect.objectContaining({ materialId: 20, warehouseId: 1, excludeSource: undefined }), expect.anything()));
   expect(await screen.findByRole('button', { name: 'LOT 2개 배정 변경' })).toBeInTheDocument();
   expect(within(deliveryRow()).getByText('본사 완제품창고')).toBeInTheDocument();
   expect(within(deliveryRow()).getByText('310')).toBeInTheDocument();
@@ -138,8 +142,8 @@ it('re-applies a changed header warehouse to rows and requests a new FEFO sugges
   await screen.findByRole('button', { name: 'LOT 1개 배정 변경' });
   fireEvent.mouseDown(screen.getByRole('combobox', { name: '출고창고' }));
   fireEvent.click(await screen.findByRole('option', { name: '제2창고' }));
-  await waitFor(() => expect(fetchStockSuggestion).toHaveBeenCalledWith(
-    expect.objectContaining({ materialId: 20, warehouseId: 2, qty: '30' }), expect.anything()));
+  await waitFor(() => expect(fetchStockLots).toHaveBeenCalledWith(
+    expect.objectContaining({ materialId: 20, warehouseId: 2 }), expect.anything()));
   expect(within(deliveryRow()).getByText('제2창고')).toBeInTheDocument();
 }, 15000);
 
@@ -165,12 +169,10 @@ it('keeps manual LOTs and trims only the last LOT when an edited quantity decrea
       { locationCode: 'A-01-02', lotId: 11, qty: '70' }, { locationCode: 'A-01-03', lotId: 12, qty: '30' },
     ] })],
   })));
-  expect(fetchStockSuggestion).not.toHaveBeenCalled();
 }, 15000);
 
 it('marks a shortage row red, warns before saving and sends allowStockPending only after confirmation', async () => {
   vi.mocked(fetchStockLots).mockResolvedValue([{ ...LOTS[0], availableQty: '60' }]);
-  vi.mocked(fetchStockSuggestion).mockResolvedValue({ allocations: [{ locationCode: 'A-01-02', lotId: 11, qty: '60' }], shortageQty: '20' });
   vi.mocked(createDelivery).mockResolvedValue(item);
   await addDirectRow('80');
   expect(await screen.findByRole('button', { name: '재고 부족 20. LOT 배정 열기' })).toBeInTheDocument();
@@ -198,12 +200,12 @@ it('keeps input and reloads availability when the server rejects with the stock 
   await addDirectRow('30');
   await screen.findByRole('button', { name: 'LOT 1개 배정 변경' });
   fireEvent.change(screen.getByLabelText('출하장소'), { target: { value: '입력 유지' } });
-  const suggestions = vi.mocked(fetchStockSuggestion).mock.calls.length;
+  const lotFetches = vi.mocked(fetchStockLots).mock.calls.length;
   fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
   expect(await screen.findByText(/재고가 부족해 저장하지 못했습니다\. 다른 사용자가 먼저 출고했을 수 있습니다/)).toBeInTheDocument();
   expect(screen.getByLabelText('출하장소')).toHaveValue('입력 유지');
   expect(within(deliveryRow()).getByText('M20')).toBeInTheDocument();
-  await waitFor(() => expect(vi.mocked(fetchStockSuggestion).mock.calls.length).toBeGreaterThan(suggestions));
+  await waitFor(() => expect(vi.mocked(fetchStockLots).mock.calls.length).toBeGreaterThan(lotFetches));
   expect(showSuccess).not.toHaveBeenCalled();
 }, 15000);
 
@@ -230,7 +232,6 @@ it('allows only stock processing on a statement-locked delivery and posts it thr
   const locked = { ...item, details: [{ ...detail, detailStatus: '명세서발행' }, { ...pendingDetail, detailStatus: '명세서발행' }] };
   vi.mocked(getDelivery).mockResolvedValue(locked);
   vi.mocked(processDeliveryStock).mockResolvedValue(locked);
-  vi.mocked(fetchStockSuggestion).mockResolvedValue({ allocations: [{ locationCode: 'A-01-02', lotId: 11, qty: '30' }], shortageQty: '0' });
   mount(<SalesDeliveryCreatePage {...props} salesDeliveryId={1} />);
   await screen.findByDisplayValue('SD-1');
   expect(screen.getByLabelText('출하장소')).toBeDisabled();
@@ -240,8 +241,8 @@ it('allows only stock processing on a statement-locked delivery and posts it thr
   // 재고 처리가 실제로 가능할 때만 안내한다.
   expect(screen.getByText(/재고 미처리 품목의 재고 처리는 할 수 있습니다/)).toBeInTheDocument();
   // 재고 처리 API는 제외 원천 없이 판단하므로 미처리 행의 제안은 이 납품의 출고분을 되돌리지 않는다.
-  await waitFor(() => expect(fetchStockSuggestion).toHaveBeenCalledWith(expect.objectContaining({
-    materialId: 21, warehouseId: 1, qty: '30', excludeSource: undefined,
+  await waitFor(() => expect(fetchStockLots).toHaveBeenCalledWith(expect.objectContaining({
+    materialId: 21, warehouseId: 1, excludeSource: undefined,
   }), expect.anything()));
 
   fireEvent.click(screen.getByRole('button', { name: '재고 미처리. LOT를 배정하고 재고 처리' }));
@@ -263,7 +264,6 @@ it('processes a PENDING row with the saved quantity and says so when the edited 
   const withPending = { ...item, details: [detail, pendingDetail] };
   vi.mocked(getDelivery).mockResolvedValue(withPending);
   vi.mocked(processDeliveryStock).mockResolvedValue(withPending);
-  vi.mocked(fetchStockSuggestion).mockResolvedValue({ allocations: [{ locationCode: 'A-01-02', lotId: 11, qty: '30' }], shortageQty: '0' });
   mount(<SalesDeliveryCreatePage {...props} salesDeliveryId={1} />);
   await screen.findByDisplayValue('SD-1');
   await screen.findByRole('button', { name: 'LOT 2개 배정 변경' });
@@ -275,6 +275,9 @@ it('processes a PENDING row with the saved quantity and says so when the edited 
   fireEvent.click(await screen.findByRole('button', { name: '재고 미처리. LOT를 배정하고 재고 처리' }));
   const lotDialog = await screen.findByRole('dialog', { name: /LOT 배정 — M21 품목2/ });
   expect(within(lotDialog).getByText(/저장된 수량 30 기준으로 재고 처리합니다\. 수량 변경은 저장 후 반영됩니다\./)).toBeInTheDocument();
+  // 화면 자동 배정은 편집 중인 수량(45) 기준이므로, 저장된 수량으로 FEFO를 다시 채워 처리한다.
+  await waitFor(() => expect(within(lotDialog).getByLabelText('LOT241105 배정수량')).toHaveValue('45'));
+  fireEvent.click(within(lotDialog).getByRole('button', { name: /FEFO 자동 배정으로 되돌리기/ }));
   await waitFor(() => expect(within(lotDialog).getByRole('button', { name: '적용' })).toBeEnabled());
   fireEvent.click(within(lotDialog).getByRole('button', { name: '적용' }));
   const confirm = await screen.findByRole('dialog', { name: '재고 처리' });
@@ -324,9 +327,6 @@ it('shows other warehouses for a shortage row and switches the row warehouse whe
   vi.mocked(fetchStockLots).mockImplementation(async ({ warehouseId }) => (warehouseId === 2
     ? [{ ...LOTS[1], availableQty: '120.000000' }]
     : [{ ...LOTS[0], availableQty: '60' }]));
-  vi.mocked(fetchStockSuggestion).mockImplementation(async ({ warehouseId, qty }) => (warehouseId === 2
-    ? { allocations: [{ locationCode: 'A-01-03', lotId: 12, qty }], shortageQty: '0' }
-    : { allocations: [{ locationCode: 'A-01-02', lotId: 11, qty: '60' }], shortageQty: '20' }));
   vi.mocked(createDelivery).mockResolvedValue(item);
   await addDirectRow('80');
   fireEvent.click(await screen.findByRole('button', { name: '재고 부족 20. LOT 배정 열기' }));
@@ -336,8 +336,6 @@ it('shows other warehouses for a shortage row and switches the row warehouse whe
   expect(choice).toHaveTextContent('제2창고 120');
   expect(fetchStockLots).toHaveBeenCalledWith(expect.objectContaining({ materialId: 20, warehouseId: 2 }), expect.anything());
   fireEvent.click(choice);
-  await waitFor(() => expect(fetchStockSuggestion).toHaveBeenCalledWith(
-    expect.objectContaining({ materialId: 20, warehouseId: 2, qty: '80' }), expect.anything()));
   // 창은 열린 채 새 창고의 FEFO 배정으로 다시 채워진다.
   const switched = screen.getByRole('dialog', { name: /LOT 배정 — M20 품목/ });
   await waitFor(() => expect(within(switched).getByLabelText('LOT241201 배정수량')).toHaveValue('80'));
@@ -357,7 +355,6 @@ it('shows other warehouses for a shortage row and switches the row warehouse whe
 it('lists only other warehouses with available stock and says so when none have any', async () => {
   vi.mocked(fetchStockLots).mockImplementation(async ({ warehouseId }) => (warehouseId === 2
     ? [{ ...LOTS[1], availableQty: '0.000000' }] : [{ ...LOTS[0], availableQty: '60' }]));
-  vi.mocked(fetchStockSuggestion).mockResolvedValue({ allocations: [{ locationCode: 'A-01-02', lotId: 11, qty: '60' }], shortageQty: '20' });
   await addDirectRow('80');
   fireEvent.click(await screen.findByRole('button', { name: '재고 부족 20. LOT 배정 열기' }));
   const lotDialog = await screen.findByRole('dialog', { name: /LOT 배정 — M20 품목/ });
@@ -370,11 +367,10 @@ it('only shows other warehouse stock without a switch when the row is read-only'
   vi.mocked(getDelivery).mockResolvedValue({ ...item, details: [pendingDetail] });
   vi.mocked(fetchStockLots).mockImplementation(async ({ warehouseId }) => (warehouseId === 2
     ? [{ ...LOTS[1], availableQty: '40' }] : [{ ...LOTS[0], availableQty: '10' }]));
-  vi.mocked(fetchStockSuggestion).mockResolvedValue({ allocations: [{ locationCode: 'A-01-02', lotId: 11, qty: '10' }], shortageQty: '20' });
   mount(<SalesDeliveryCreatePage {...props} salesDeliveryId={1}
     selectedMenuPermissions={{ ...props.selectedMenuPermissions, update: false }} />);
   await screen.findByDisplayValue('SD-1');
-  await waitFor(() => expect(fetchStockSuggestion).toHaveBeenCalled());
+  await waitFor(() => expect(fetchStockLots).toHaveBeenCalled());
   fireEvent.click(await screen.findByRole('button', { name: '재고 미처리 품목의 LOT 내역 보기' }));
   const lotDialog = await screen.findByRole('dialog', { name: /LOT 배정 — M21 품목2/ });
   const others = await within(lotDialog).findByRole('group', { name: '다른 창고 재고' });
@@ -392,10 +388,7 @@ it('sends no excludeSource for a PENDING row while APPLIED rows in edit mode sti
   mount(<SalesDeliveryCreatePage {...props} salesDeliveryId={1} />);
   await screen.findByDisplayValue('SD-1');
   const excluded = { sourceType: 'SALES_DELIVERY', sourceId: 1 };
-  await waitFor(() => expect(fetchStockSuggestion).toHaveBeenCalledWith(expect.objectContaining({
-    materialId: 20, warehouseId: 1, qty: '30', excludeSource: undefined,
-  }), expect.anything()));
-  expect(fetchStockSuggestion).not.toHaveBeenCalledWith(expect.objectContaining({ excludeSource: excluded }), expect.anything());
+  await waitFor(() => expect(fetchStockLots).toHaveBeenCalledTimes(2));
   const lotCalls = vi.mocked(fetchStockLots).mock.calls.map(([query]) => query.excludeSource);
   expect(lotCalls).toContainEqual(excluded);
   expect(lotCalls).toContainEqual(undefined);
@@ -426,3 +419,65 @@ it('shows read-only LOT chips and dialog in view mode', async () => {
   expect(within(lotDialog).queryByRole('textbox')).not.toBeInTheDocument();
   expect(fetchStockLots).not.toHaveBeenCalled();
 }, 15000);
+
+const ROUNDING_POLICY = { SALES: {
+  number: { places: 0, trailingZeros: 'AUTO' as const, rounding: 'HALF_UP' as const },
+  decimal: { places: 6, trailingZeros: 'AUTO' as const, rounding: 'HALF_UP' as const },
+  currency: { places: 0, trailingZeros: 'AUTO' as const, rounding: 'HALF_UP' as const },
+} };
+
+it('C-5 rounds LOT assignment down to the delivery quantity places and explains the leftover in the warning', async () => {
+  const strict = vi.spyOn(decimalPolicyService, 'fetchGridDecimalPolicyStrict').mockResolvedValue(ROUNDING_POLICY);
+  const standard = vi.spyOn(decimalPolicyService, 'fetchGridDecimalPolicy').mockResolvedValue(ROUNDING_POLICY);
+  vi.mocked(fetchStockLots).mockResolvedValue([{ ...LOTS[0], availableQty: '1.5' }, { ...LOTS[1], availableQty: '2.7' }]);
+  vi.mocked(createDelivery).mockResolvedValue(item);
+  try {
+    await addDirectRow('4', (node) => <GridDecimalModuleProvider moduleCode="SALES">{node}</GridDecimalModuleProvider>);
+    expect(await screen.findByRole('button', { name: '재고 부족 1. LOT 배정 열기' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
+    const warning = await screen.findByRole('dialog', { name: '⚠ 재고가 부족한 품목이 있습니다' });
+    expect(warning).toHaveTextContent('M20 품목 — 필요 4 / 가용 4.2 (부족 1)');
+    expect(warning).toHaveTextContent('소수 0자리 단위로 나눌 수 없는 잔량이 있어 1 부족합니다.');
+  } finally { strict.mockRestore(); standard.mockRestore(); }
+}, 15000);
+
+async function addSecondRow(qty: string) {
+  fireEvent.click(screen.getByRole('button', { name: '상세 행 추가' }));
+  await waitFor(() => expect(screen.getAllByRole('row', { name: /delivery-.*행 선택/ })).toHaveLength(2));
+  const editSecond = (value: string, cell: number) => {
+    const second = screen.getAllByRole('row', { name: /delivery-.*행 선택/ })[1];
+    fireEvent.doubleClick(within(second).getAllByRole('gridcell')[cell]);
+    const input = screen.getByRole('spinbutton');
+    fireEvent.change(input, { target: { value } });
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+  };
+  await waitFor(() => expect(screen.getByRole('button', { name: '품목 선택', exact: true })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: '품목 선택', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: '검색', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'M20 품목 선택' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  editSecond(qty, 4);
+  editSecond('100', 5);
+}
+
+it('B-6 two rows of the same material and warehouse never take a LOT beyond its availability and re-plan after a 409', async () => {
+  vi.mocked(createDelivery).mockRejectedValueOnce(new StockShortageConflict('1행 품목의 재고가 부족합니다.')).mockResolvedValue(item);
+  await addDirectRow('100');
+  await screen.findByRole('button', { name: 'LOT 2개 배정 변경' });
+  await addSecondRow('100');
+  await waitFor(() => expect(screen.getAllByRole('button', { name: /LOT \d개 배정 변경/ })).toHaveLength(2));
+  const lotFetches = vi.mocked(fetchStockLots).mock.calls.length;
+
+  fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
+  expect(await screen.findByText(/재고가 부족해 저장하지 못했습니다/)).toBeInTheDocument();
+  // 409 뒤에는 그룹 LOT를 한 번 다시 받아 재계획한다.
+  await waitFor(() => expect(vi.mocked(fetchStockLots).mock.calls.length).toBe(lotFetches + 1));
+
+  fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }));
+  await waitFor(() => expect(createDelivery).toHaveBeenCalledTimes(2));
+  const details = vi.mocked(createDelivery).mock.calls[1][0].details;
+  expect(details.map((detail) => detail.lots)).toEqual([
+    [{ locationCode: 'A-01-02', lotId: 11, qty: '70' }, { locationCode: 'A-01-03', lotId: 12, qty: '30' }],
+    [{ locationCode: 'A-01-03', lotId: 12, qty: '100' }],
+  ]);
+}, 20000);
