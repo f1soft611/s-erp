@@ -44,4 +44,6 @@ public class SalesDeliveryStatusVO implements Serializable {
     private String stockStatus;
     private LocalDateTime stockProcessedAt;
     private String stockProcessedBy;
+    /** 재고 처리자 표시 이름(조회 전용, 사용자 정보 조인). */
+    private String stockProcessedByName;
 }

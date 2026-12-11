@@ -37,7 +37,7 @@ import { DeliveryOtherWarehouseStock } from './components/DeliveryOtherWarehouse
 import { useOtherWarehouseStock } from './hooks/useOtherWarehouseStock';
 import { activeDeliveryRows } from './data/deliveryDetailRows';
 import {
-  isFullyAllocated, isLegacyStockDelivery, normalizeStockQty, SALES_DELIVERY_STOCK_SOURCE, silentlyPendingDetails, stockQtyOf, toLotPayload,
+  isFullyAllocated, isLegacyStockDelivery, normalizeStockQty, reservationsByWarehouse, SALES_DELIVERY_STOCK_SOURCE, silentlyPendingDetails, stockQtyOf, toLotPayload,
 } from './data/deliveryStock';
 import { useDeliveryStockAllocation } from './hooks/useDeliveryStockAllocation';
 import { useDeliveryWarehouses } from './hooks/useDeliveryWarehouses';
@@ -117,9 +117,14 @@ export function SalesDeliveryCreatePage({
   const stockDecimalRule = useStockDecimalRule();
   const headerWarehouseRef = useRef(warehouses.headerWarehouseId);
   useEffect(() => { headerWarehouseRef.current = warehouses.headerWarehouseId; }, [warehouses.headerWarehouseId]);
+  // 출하 LOT 수량은 서버가 출하수량(deliveryQty, 영업 정책) 규칙으로 검증하므로 입력 자릿수는 그 자릿수를 넘지 않는다.
+  const deliveryQtyPlaces = policy ? resolveDecimalColumn(getDecimalColumnContract('sales.delivery').deliveryQty, policy).places : undefined;
+  // LOT 자동 배정 자릿수 p = min(재고 수량 자릿수, 출하수량 자릿수). 각 LOT 배정을 p 자리로 내리고 남은 수량은 다음 LOT로 넘긴다.
+  const stockQtyPlaces = Math.min(stockDecimalRule.places, deliveryQtyPlaces ?? stockDecimalRule.places);
   const stock = useDeliveryStockAllocation({
     enabled: stockLinked,
     excludeSource: savedId ? { sourceType: SALES_DELIVERY_STOCK_SOURCE, sourceId: savedId } : undefined,
+    qtyPlaces: stockQtyPlaces,
     onError: setError,
   });
   const resetStock = stock.reset;
@@ -283,7 +288,7 @@ export function SalesDeliveryCreatePage({
       if (shortages.length > 0) {
         const confirmed = await requestConfirmation({
           title: '⚠ 재고가 부족한 품목이 있습니다',
-          description: <DeliveryStockShortageMessage rows={shortages} decimalRule={stockDecimalRule} />,
+          description: <DeliveryStockShortageMessage rows={shortages} decimalRule={stockDecimalRule} places={stockQtyPlaces} />,
           confirmLabel: '경고 확인, 재고 미처리로 저장',
           cancelLabel: '돌아가서 수정',
         });
@@ -296,7 +301,7 @@ export function SalesDeliveryCreatePage({
       setDeliveryDisplayRowNumbers(payload, current.details, grid.current?.getRows() ?? current.details);
     }
     await savePayload(payload);
-  }, [editable, form, savePayload, policy, savedId, dirty, stockLinked, syncStock, settleStock, mergeStock, requestConfirmation, stockDecimalRule]);
+  }, [editable, form, savePayload, policy, savedId, dirty, stockLinked, syncStock, settleStock, mergeStock, requestConfirmation, stockDecimalRule, stockQtyPlaces]);
   /** 재고 처리 수량은 서버가 저장된 상세 수량을 쓰므로 편집 중인 값이 아니라 저장된 수량을 기준으로 한다. */
   const savedQtyOf = useCallback((row: DeliveryRow) => item?.details?.find(
     (detail) => detail.salesDeliveryDetailId === row.salesDeliveryDetailId)?.deliveryQty, [item]);
@@ -408,8 +413,6 @@ export function SalesDeliveryCreatePage({
   } catch {
     totals = null;
   }
-  // 출하 LOT 수량은 서버가 출하수량(deliveryQty, 영업 정책) 규칙으로 검증하므로 입력 자릿수는 그 자릿수를 넘지 않는다.
-  const deliveryQtyPlaces = policy ? resolveDecimalColumn(contract.deliveryQty, policy).places : undefined;
   const lotRow = lotDialog;
   const lotEntry = lotRow ? stock.entries[lotRow.rowId] : undefined;
   const lotReadOnly = !lotRow || mode === 'view' || !lotEditable(lotRow);
@@ -424,6 +427,7 @@ export function SalesDeliveryCreatePage({
     materialId: lotRow?.materialId,
     warehouseId: lotRow?.warehouseId ?? '',
     warehouseOptions: warehouses.options,
+    reservations: lotRow ? reservationsByWarehouse(form.details, stock.entries, lotRow.rowId, lotRow.materialId, lotRow.stockStatus) : undefined,
     // 미처리 행은 재고 처리 API가 제외 원천 없이 판단하므로 이 납품의 출고분을 되돌려 보여 주지 않는다.
     excludeSource: savedId && lotRow?.stockStatus !== 'PENDING'
       ? { sourceType: SALES_DELIVERY_STOCK_SOURCE, sourceId: savedId } : undefined,
@@ -576,6 +580,11 @@ export function SalesDeliveryCreatePage({
           {lotQtyEdited ? (
             <Alert severity="info" sx={{ mb: 1 }}>
               저장된 수량 {formatStockQty(lotRequiredQty, stockDecimalRule)} 기준으로 재고 처리합니다. 수량 변경은 저장 후 반영됩니다.
+            </Alert>
+          ) : null}
+          {!lotReadOnly && lotEntry?.reservedQty && isPositiveStockQty(lotEntry.reservedQty) ? (
+            <Alert severity="info" sx={{ mb: 1 }}>
+              같은 출하의 다른 행 배정 {formatStockQty(lotEntry.reservedQty, stockDecimalRule)} 제외
             </Alert>
           ) : null}
           <DeliveryOtherWarehouseStock {...otherWarehouses} readOnly={lotReadOnly} decimalRule={stockDecimalRule}

@@ -118,6 +118,15 @@ describe('StockLotChip', () => {
     render(<StockLotChip allocations={alloc} shortageQty="0" status="APPLIED" onClick={() => undefined} />);
     expect(screen.getByText('LOT 2개 · FEFO ✎')).toBeInTheDocument();
   });
+  it('omitsFefoForManuallyAssignedRows', () => {
+    render(<StockLotChip allocations={alloc} shortageQty="0" status="APPLIED" manual onClick={() => undefined} />);
+    expect(screen.getByText('LOT 2개 ✎')).toBeInTheDocument();
+  });
+  it('showsPartialAssignmentWhenShortRowHasSomeLots', () => {
+    render(<StockLotChip allocations={alloc} shortageQty="643" status="APPLIED" onClick={() => undefined} />);
+    expect(screen.getByText('일부 배정 · 부족 643 ✎')).toBeInTheDocument();
+    expect(screen.queryByText(/배정 불가/)).toBeNull();
+  });
   it('showsPendingCall', () => {
     render(<StockLotChip allocations={[]} shortageQty="0" status="PENDING" onClick={() => undefined} />);
     expect(screen.getByText('⚠ 미처리 → LOT 배정하고 재고 처리 ✎')).toBeInTheDocument();
@@ -182,6 +191,32 @@ describe('StockLotAssignDialog decimal display and actions', () => {
     fireEvent.change(input('LOT241201'), { target: { value: '49' } });
     expect(input('LOT241201').value).toBe('49');
   });
+  it('fefoResetRoundsDownToTheInputPlacesAndCarriesTheRemainder', () => {
+    const lots = [{ ...LOTS[0], availableQty: '1.5' }, { ...LOTS[1], availableQty: '2.7' }];
+    renderDialog({ inputPlaces: 0, lots, requiredQty: '3', value: [] });
+    fireEvent.click(screen.getByRole('button', { name: /FEFO 자동 배정으로 되돌리기/ }));
+    expect(input('LOT241105').value).toBe('1');
+    expect(input('LOT241201').value).toBe('2');
+    expect(screen.getByRole('button', { name: '적용' })).toBeEnabled();
+  });
+  it('limitsEachLotToItsAvailableRoundedDownToTheInputPlaces', () => {
+    const lots = [{ ...LOTS[0], availableQty: '1.5' }, { ...LOTS[1], availableQty: '2.7' }];
+    renderDialog({ inputPlaces: 0, lots, requiredQty: '3', value: [{ locationCode: 'A-01-02', lotId: 1, qty: '1.5' }] });
+    expect(input('LOT241105').value).toBe('1');
+    fireEvent.change(input('LOT241201'), { target: { value: '3' } });
+    expect(input('LOT241201').value).toBe('2');
+  });
+  it('explainsAShortageLeftByRoundingToTheInputPlaces', () => {
+    const lots = [{ ...LOTS[0], availableQty: '1.5' }, { ...LOTS[1], availableQty: '2.7' }];
+    renderDialog({ inputPlaces: 0, lots, requiredQty: '4', value: [] });
+    fireEvent.click(screen.getByRole('button', { name: /FEFO 자동 배정으로 되돌리기/ }));
+    expect(screen.getByRole('status')).toHaveTextContent('소수 0자리 단위로 나눌 수 없는 잔량이 있어 1 부족합니다.');
+    expect(screen.getByRole('button', { name: '적용' })).toBeDisabled();
+  });
+  it('doesNotMentionRoundingWhenStockIsSimplyShort', () => {
+    renderDialog({ requiredQty: '500', value: [] });
+    expect(screen.getByRole('status')).not.toHaveTextContent('나눌 수 없는 잔량');
+  });
   it('refillsInputsFromValueWhenResetKeyChangesWhileOpen', () => {
     const base = { open: true, onClose: () => undefined, materialLabel: 'A', warehouseName: 'W', requiredQty: '120', lots: LOTS, onApply: vi.fn() };
     const { rerender } = render(<StockLotAssignDialog {...base} value={VALUE} resetKey="1|ready" />);
@@ -212,6 +247,21 @@ describe('StockLotAssignDialog decimal display and actions', () => {
   it('formatsChipShortageWithTheStockRule', () => {
     render(<StockLotChip allocations={[]} shortageQty="20.500000" status="APPLIED" onClick={() => undefined} />);
     expect(screen.getByText('배정 불가 · 부족 20.5 ✎')).toBeInTheDocument();
+  });
+});
+
+describe('StockLotAssignDialog thousands separator', () => {
+  it('groupsQuantitiesOfOneThousandOrMoreInSummaryAndLotTable', () => {
+    const big: StockLotOption[] = [
+      { lotId: 1, lotNo: 'BIGLOT1', locationCode: 'A-01', availableQty: '1234.5', expireDt: '2027-05-01', manufactureDt: null, receiptDt: '2026-11-05' },
+      { lotId: 2, lotNo: 'BIGLOT2', locationCode: 'A-02', availableQty: '2000', expireDt: '2027-06-01', manufactureDt: null, receiptDt: '2026-11-06' },
+    ];
+    renderDialog({ lots: big, requiredQty: '1500.5', value: [{ locationCode: 'A-01', lotId: 1, qty: '1234.5' }, { locationCode: 'A-02', lotId: 2, qty: '266' }] });
+    expect(screen.getAllByText('1,500.5').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('1,234.5').length).toBeGreaterThan(0);
+    expect(screen.getByText('2,000')).toBeInTheDocument();
+    // 입력칸은 편집을 위해 구분 기호 없는 정확 소수로 보여 준다(표시 셀만 천 단위 구분).
+    expect(input('BIGLOT1').value).toBe('1234.5');
   });
 });
 

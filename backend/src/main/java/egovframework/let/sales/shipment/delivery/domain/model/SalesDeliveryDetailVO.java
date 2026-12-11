@@ -36,6 +36,9 @@ public class SalesDeliveryDetailVO implements Serializable {
     private String stockStatus;
     private LocalDateTime stockProcessedAt;
     private String stockProcessedBy;
+    /** 재고 처리자 표시 이름(조회 전용, 사용자 정보 조인). */
+    @HistoryIgnore
+    private String stockProcessedByName;
     private List<SalesDeliveryLotVO> lots;
 
     /** 원천 수주 부가세구분(TAXABLE, ZERO_RATED, EXEMPT). 화면 표시 전용이며 값이 없으면 과세로 본다. */

@@ -45,6 +45,7 @@ export async function fetchStockSuggestion(
   query.set('warehouseId', String(search.warehouseId));
   query.set('qty', search.qty);
   appendExcludeSource(query, search.excludeSource);
+  if (search.qtyScale !== undefined) query.set('qtyScale', String(search.qtyScale));
   const result = await apiGetWithExactDecimals<{ item?: StockSuggestion | null }>(
     `${LOT_SUGGESTION_PATH}?${query}`,
     SUGGESTION_DECIMAL_FIELDS,

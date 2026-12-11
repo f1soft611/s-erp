@@ -3,7 +3,7 @@ import { formatStockQty, isPositiveStockQty } from './stockDecimal';
 import type { StockLotChipProps } from './stockPick.types';
 
 /** 그리드 행의 LOT 배정 칩. 누르면 배정(읽기 전용이면 보기) 패널을 연다. */
-export function StockLotChip({ allocations, shortageQty = '0', status, readOnly = false, decimalRule, onClick }: StockLotChipProps) {
+export function StockLotChip({ allocations, shortageQty = '0', status, readOnly = false, manual = false, decimalRule, onClick }: StockLotChipProps) {
   const count = allocations.length;
   const shortage = isPositiveStockQty(shortageQty);
   const pending = status === 'PENDING';
@@ -22,14 +22,16 @@ export function StockLotChip({ allocations, shortageQty = '0', status, readOnly 
     plain = '재고 미처리 품목의 LOT 내역 보기';
     bad = true;
   } else if (shortage) {
-    label = `배정 불가 · 부족 ${shortageText} ${mark}`;
+    // 일부만 배정할 수 있으면(창에는 일부 배정이 보인다) 배정 불가가 아니라 일부 배정으로 표시한다.
+    label = count > 0 ? `일부 배정 · 부족 ${shortageText} ${mark}` : `배정 불가 · 부족 ${shortageText} ${mark}`;
     plain = `재고 부족 ${shortageText}. LOT 배정 열기`;
     bad = true;
   } else if (count === 0) {
     label = `LOT 배정 ${mark}`;
     plain = 'LOT 배정 열기';
   } else {
-    label = readOnly ? `LOT ${count}개 ${mark}` : `LOT ${count}개 · FEFO ${mark}`;
+    // FEFO는 자동 배정 행만 표시한다. 직접 지정한 행은 FEFO 순서가 아니므로 붙이지 않는다.
+    label = readOnly || manual ? `LOT ${count}개 ${mark}` : `LOT ${count}개 · FEFO ${mark}`;
     plain = readOnly ? `LOT ${count}개 내역 보기` : `LOT ${count}개 배정 변경`;
   }
 

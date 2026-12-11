@@ -310,6 +310,57 @@ class SalesDeliveryMapperTest {
     }
 
     @Test
+    void inPlaceUpdateStatementsScopeToTenantAndDeliveryAndBindIdLists() throws Exception {
+        Configuration configuration = parse();
+        for (String id : Arrays.asList("updateDeliveryDetail", "deleteDeliveryLotsByDetailIds",
+                "deleteDeliveryDetailsByIds", "shiftDetailLineNos")) {
+            assertThat(configuration.hasStatement("SalesDeliveryDAO." + id)).as(id).isTrue();
+        }
+        Map<String, Object> params = new HashMap<String, Object>();
+        params.put("tenantId", 71L);
+        params.put("salesDeliveryId", 500L);
+        params.put("salesDeliveryDetailId", 9L);
+        params.put("detailIds", Arrays.asList(9L, 10L, 11L));
+
+        BoundSql update = configuration.getMappedStatement("SalesDeliveryDAO.updateDeliveryDetail")
+                .getBoundSql(params);
+        String updateSql = normalize(update.getSql());
+        assertThat(updateSql).contains("UPDATE tb_sales_delivery_dt", "line_no = ?", "material_id = ?",
+                "delivery_qty = ?", "unit_price = ?", "supply_amt = ?", "vat_amt = ?", "total_amt = ?",
+                "sales_delivery_detail_id = ?", "sales_delivery_id = ?", "tenant_id = ?")
+                .doesNotContain("warehouse_id", "stock_status", "stock_processed_at", "stock_processed_by",
+                        "sales_order_id", "sales_delivery_plan_detail_id");
+        assertJdbcType(update, "deliveryQty", JdbcType.NUMERIC);
+        assertJdbcType(update, "totalAmt", JdbcType.NUMERIC);
+        assertJdbcType(update, "salesDeliveryDetailId", JdbcType.BIGINT);
+
+        for (String[] pair : new String[][] {
+                {"deleteDeliveryLotsByDetailIds", "DELETE FROM tb_sales_delivery_lot_dt"},
+                {"deleteDeliveryDetailsByIds", "DELETE FROM tb_sales_delivery_dt"}}) {
+            BoundSql delete = configuration.getMappedStatement("SalesDeliveryDAO." + pair[0]).getBoundSql(params);
+            assertThat(normalize(delete.getSql())).as(pair[0]).contains(pair[1], "sales_delivery_id = ?",
+                    "tenant_id = ?", "sales_delivery_detail_id IN ( ? , ? , ? )");
+            assertThat(delete.getParameterMappings()).as(pair[0]).hasSize(5);
+        }
+
+        BoundSql shift = configuration.getMappedStatement("SalesDeliveryDAO.shiftDetailLineNos")
+                .getBoundSql(params);
+        assertThat(normalize(shift.getSql())).contains("UPDATE tb_sales_delivery_dt",
+                "line_no = line_no + 100000", "sales_delivery_id = ?", "tenant_id = ?");
+        assertThat(shift.getParameterMappings()).extracting(ParameterMapping::getProperty)
+                .containsExactly("salesDeliveryId", "tenantId");
+    }
+
+    @Test
+    void detailRequestCarriesOptionalSavedDetailId() {
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryDetailRequestVO request =
+                new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryDetailRequestVO();
+        assertThat(request.getSalesDeliveryDetailId()).isNull();
+        request.setSalesDeliveryDetailId(9L);
+        assertThat(request.getSalesDeliveryDetailId()).isEqualTo(9L);
+    }
+
+    @Test
     void detailInsertAcceptsWarehouseAndDefaultsStockStatusToNa() throws Exception {
         Configuration configuration = parse();
         BoundSql bound = sql(configuration, "insertDeliveryDetail");
@@ -328,6 +379,9 @@ class SalesDeliveryMapperTest {
                     "d.warehouse_id AS warehouseId", "w.warehouse_name AS warehouseName",
                     "d.stock_processed_at AS stockProcessedAt",
                     "d.stock_processed_by AS stockProcessedBy",
+                    "pu.user_nm AS stockProcessedByName",
+                    "LEFT JOIN tb_login_account pla", "pla.login_code = d.stock_processed_by",
+                    "LEFT JOIN tb_user pu",
                     "LEFT JOIN tb_warehouse w");
         }
     }

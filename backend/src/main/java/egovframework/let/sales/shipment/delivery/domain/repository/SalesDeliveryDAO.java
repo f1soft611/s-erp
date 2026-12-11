@@ -113,4 +113,24 @@ public class SalesDeliveryDAO extends EgovAbstractMapper {
     public int updateDetailStock(Map<String, Object> params) throws Exception {
         return update("SalesDeliveryDAO.updateDetailStock", params);
     }
+
+    /** 맞춘 상세의 행번호·품목·수량·단가·금액만 제자리 갱신한다(재고 컬럼은 건드리지 않음). */
+    public int updateDeliveryDetail(Map<String, Object> params) throws Exception {
+        return update("SalesDeliveryDAO.updateDeliveryDetail", params);
+    }
+
+    /** 지정한 상세들의 LOT 배정 행을 지운다. 키 detailIds(List&lt;Long&gt;)는 비어 있으면 안 된다. */
+    public int deleteDeliveryLotsByDetailIds(Map<String, Object> params) throws Exception {
+        return delete("SalesDeliveryDAO.deleteDeliveryLotsByDetailIds", params);
+    }
+
+    /** 지정한 상세들을 지운다. 키 detailIds(List&lt;Long&gt;)는 비어 있으면 안 된다. */
+    public int deleteDeliveryDetailsByIds(Map<String, Object> params) throws Exception {
+        return delete("SalesDeliveryDAO.deleteDeliveryDetailsByIds", params);
+    }
+
+    /** 납품의 남은 상세 line_no를 한 번에 +100000 해 재배치 중 UNIQUE 충돌을 피한다. */
+    public int shiftDetailLineNos(Map<String, Object> params) throws Exception {
+        return update("SalesDeliveryDAO.shiftDetailLineNos", params);
+    }
 }

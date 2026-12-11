@@ -207,7 +207,9 @@ export function buildDeliveryPayload(form: DeliveryForm, decimalPolicy?: GridDec
     details: form.details.map((row) => {
       // 빈 단가가 조용히 0으로 저장되지 않도록 방어한다(저장 전 validateDelivery가 먼저 막는다).
       if (isBlankUnitPrice(row.unitPrice)) throw new Error('단가를 입력해 주세요.');
-      return { materialId: Number(row.materialId),
+      // 저장된 행만 상세 ID를 보내 서버가 제자리 갱신(바뀐 행만 재고 재반영)하게 한다. 화면에서 만든 행은 보내지 않는다.
+      return { ...(row.salesDeliveryDetailId ? { salesDeliveryDetailId: row.salesDeliveryDetailId } : {}),
+        materialId: Number(row.materialId),
     salesOrderId: form.deliveryType === 'ORDER' ? row.salesOrderId ?? form.salesOrderId : null,
       salesOrderDetailId: form.deliveryType === 'ORDER' ? row.salesOrderDetailId : null,
       salesDeliveryPlanDetailId: form.deliveryType === 'ORDER' ? row.salesDeliveryPlanDetailId : null,
