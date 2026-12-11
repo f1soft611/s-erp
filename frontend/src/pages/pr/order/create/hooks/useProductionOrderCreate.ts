@@ -60,13 +60,20 @@ export function useProductionOrderCreate() {
   const packageGridRef = useRef<F1GridRef<ProductionPackageItem>>(null);
   const draftSeqRef = useRef(0);
 
-  // 화면에 실제로 보여줄 목록: 저장된 행(삭제 예정 제외) + 아직 저장하지 않은 담긴 행.
+  // "이번 방문(세션)에서 내가 만든 것만 보인다" — 서버에 이미 저장된 과거 내역은 걸러낸다.
+  const [sessionPackageIds, setSessionPackageIds] = useState<Set<number>>(new Set());
+  const [sessionBatchIds, setSessionBatchIds] = useState<Set<number>>(new Set());
+  const [sessionPackageNos, setSessionPackageNos] = useState<Set<string>>(new Set());
+  const [sessionBatchNos, setSessionBatchNos] = useState<Set<string>>(new Set());
+
+  // 화면에 실제로 보여줄 목록: 저장된 행(삭제 예정 제외, 이번 세션에서 만든 것만) + 아직 저장하지 않은 담긴 행.
   const displayedPackages = useMemo(
     () => [
-      ...packageBaseline.filter((row) => !removedPackageIds.has(row.productionPackageId)),
+      ...packageBaseline.filter((row) => !removedPackageIds.has(row.productionPackageId)
+        && sessionPackageIds.has(row.productionPackageId)),
       ...draftPackages,
     ],
-    [packageBaseline, draftPackages, removedPackageIds],
+    [packageBaseline, draftPackages, removedPackageIds, sessionPackageIds],
   );
   const packageDirty = packageFieldsDirty || draftPackages.length > 0 || removedPackageIds.size > 0;
 
@@ -115,13 +122,15 @@ export function useProductionOrderCreate() {
       setBatchBaseline(batches);
       setBatchActive(batches);
       setBatchDirty(false);
-      setMaterialSummary(materials);
+      setMaterialSummary(materials.filter((row) => (
+        row.category === '원자재' ? sessionBatchNos.has(row.sourceNo) : sessionPackageNos.has(row.sourceNo)
+      )));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '생산지시 내역을 불러오지 못했습니다.');
     } finally {
       setLoading(false);
     }
-  }, [setError]);
+  }, [setError, sessionBatchNos, sessionPackageNos]);
 
   useEffect(() => {
     if (productionDt) void loadAll(productionDt);
@@ -130,6 +139,10 @@ export function useProductionOrderCreate() {
   const changeProductionDt = useCallback((value: string) => {
     markDateTouched();
     setProductionDt(value);
+    setSessionPackageIds(new Set());
+    setSessionBatchIds(new Set());
+    setSessionPackageNos(new Set());
+    setSessionBatchNos(new Set());
     clearMessages();
   }, [clearMessages, markDateTouched]);
 
@@ -361,6 +374,16 @@ export function useProductionOrderCreate() {
         const result = await createPackages(toCreate);
         createdCount = result.items.length;
         overProducedLineNos = result.overProducedLineNos;
+        setSessionPackageIds((prev) => {
+          const next = new Set(prev);
+          result.items.forEach((item) => next.add(item.productionPackageId));
+          return next;
+        });
+        setSessionPackageNos((prev) => {
+          const next = new Set(prev);
+          result.items.forEach((item) => next.add(item.packageNo));
+          return next;
+        });
       }
       if (toUpdate.length > 0) {
         await Promise.all(toUpdate.map((row) => updatePackage(row.productionPackageId, {
@@ -443,6 +466,16 @@ export function useProductionOrderCreate() {
     if (groups.length === 0) return;
     void runBusy(async () => {
       const created = await generateBatches({ groups });
+      setSessionBatchIds((prev) => {
+        const next = new Set(prev);
+        created.forEach((item) => next.add(item.productionBatchId));
+        return next;
+      });
+      setSessionBatchNos((prev) => {
+        const next = new Set(prev);
+        created.forEach((item) => next.add(item.batchNo));
+        return next;
+      });
       await loadAll(productionDt);
       showSuccess(`배합계획 ${created.length}건을 생성했습니다.`);
       setTabIndex(1);
@@ -473,6 +506,16 @@ export function useProductionOrderCreate() {
     });
   }, [batchActive, batchBaseline, loadAll, productionDt, runBusy, showSuccess]);
 
+  // 배치는 품군 자동체크 로직이 없어, 표시(F1Grid에 넘기는 값) 자체를 이번 세션에서 만든 것만으로 교체한다.
+  const displayedBatches = useMemo(
+    () => batchActive.filter((row) => sessionBatchIds.has(row.productionBatchId)),
+    [batchActive, sessionBatchIds],
+  );
+  const displayedBatchBaseline = useMemo(
+    () => batchBaseline.filter((row) => sessionBatchIds.has(row.productionBatchId)),
+    [batchBaseline, sessionBatchIds],
+  );
+
   return {
     productionDt,
     changeProductionDt,
@@ -497,8 +540,8 @@ export function useProductionOrderCreate() {
     removeSelectedPackages,
 
     batchGridRef,
-    batchBaseline,
-    batchActive,
+    batchBaseline: displayedBatchBaseline,
+    batchActive: displayedBatches,
     batchDirty,
     batchPreview,
     handleBatchChangesChange,
