@@ -28,6 +28,11 @@ const F1GridDocsPage = lazy(() =>
     default: module.F1GridDocsPage,
   })),
 );
+const ProductionOrderLayoutMockupPage = lazy(() =>
+  import('../pages/_mockup/production-order-layouts/ProductionOrderLayoutMockupPage').then((module) => ({
+    default: module.ProductionOrderLayoutMockupPage,
+  })),
+);
 const SharedDocumentPage = lazy(() => import('../pages/share/SharedDocumentPage'));
 const InternalShortLinkPage = lazy(() => import('../pages/share/InternalShortLinkPage'));
 const NotFoundPage = lazy(() =>
@@ -142,6 +147,7 @@ function AppRouter() {
           />
           <Route path="/s/:token" element={<ShortLinkRoute />} />
           <Route path="/f1-grid-docs" element={<F1GridDocsPage />} />
+          <Route path="/mockup/production-order" element={<ProductionOrderLayoutMockupPage />} />
           <Route
             path="/dashboard/profile"
             element={
