@@ -1,35 +1,94 @@
-import SearchIcon from '@mui/icons-material/Search';
-import { Box, Button, InputAdornment, TextField } from '@mui/material';
-import { FormDateField } from '../../../../../shared/components/FormDateField';
+import ClearIcon from '@mui/icons-material/Clear';
+import { IconButton, TextField } from '@mui/material';
+import { PageSearchArea } from '../../../../../shared/components/PageSearchArea';
+import type { PageSearchField, PageSearchFieldValue } from '../../../../../shared/components/page-search/searchFields';
+
+type SearchValues = Record<string, PageSearchFieldValue>;
 
 type Props = {
-  productionDtFrom: string;
-  productionDtTo: string;
   keyword: string;
-  onChangeFrom: (value: string) => void;
-  onChangeTo: (value: string) => void;
-  onChangeKeyword: (value: string) => void;
-  onSearch: () => void;
+  onKeywordChange: (value: string) => void;
+  detailFields: PageSearchField[];
+  detailValues: SearchValues;
+  appliedDetailValues: SearchValues;
+  defaultValues: SearchValues;
+  onDetailValuesChange: (values: SearchValues) => void;
+  onSearch: (values?: SearchValues) => void;
+  onReset: () => void;
+  initialized: boolean;
+  loading: boolean;
 };
 
 export function ProductionOrderStatusSearchArea({
-  productionDtFrom, productionDtTo, keyword, onChangeFrom, onChangeTo, onChangeKeyword, onSearch,
+  keyword,
+  onKeywordChange,
+  detailFields,
+  detailValues,
+  appliedDetailValues,
+  defaultValues,
+  onDetailValuesChange,
+  onSearch,
+  onReset,
+  initialized,
+  loading,
 }: Props) {
   return (
-    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'flex-end' }}>
-      <FormDateField label="생산일자(시작)" value={productionDtFrom} onChange={onChangeFrom} />
-      <FormDateField label="생산일자(종료)" value={productionDtTo} onChange={onChangeTo} />
-      <TextField
-        size="small"
-        label="통합검색"
-        placeholder="품번·품목명·규격·품군"
-        value={keyword}
-        onChange={(event) => onChangeKeyword(event.target.value)}
-        onKeyDown={(event) => { if (event.key === 'Enter') onSearch(); }}
-        slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }}
-        sx={{ width: 280 }}
-      />
-      <Button size="small" variant="contained" onClick={onSearch}>조회</Button>
-    </Box>
+    <PageSearchArea
+      searchField={(
+        <TextField
+          size="small"
+          margin="none"
+          placeholder="품번/품목명/규격/품군 검색"
+          value={keyword}
+          disabled={!initialized}
+          onChange={(event) => onKeywordChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && initialized) {
+              onSearch(appliedDetailValues);
+            }
+          }}
+          slotProps={{
+            htmlInput: { 'aria-label': '생산지시현황 빠른 검색' },
+            input: {
+              endAdornment: keyword ? (
+                <IconButton
+                  type="button"
+                  size="small"
+                  edge="end"
+                  aria-label="생산지시현황 검색어 초기화"
+                  onClick={() => onKeywordChange('')}
+                  sx={{ p: 0.25 }}
+                >
+                  <ClearIcon fontSize="small" />
+                </IconButton>
+              ) : null,
+            },
+          }}
+          sx={(theme) => ({
+            width: '100%',
+            height: 40,
+            '& .MuiOutlinedInput-root': {
+              height: '100%',
+              borderRadius: '0 4px 4px 0',
+              backgroundColor: theme.palette.background.paper,
+            },
+          })}
+        />
+      )}
+      onDefaultSearch={() => {
+        if (initialized) onSearch(appliedDetailValues);
+      }}
+      detailFields={detailFields}
+      detailValues={detailValues}
+      appliedDetailValues={appliedDetailValues}
+      defaultValues={defaultValues}
+      onDetailValuesChange={onDetailValuesChange}
+      onDetailSearch={onSearch}
+      onDetailReset={(values) => {
+        onDetailValuesChange(values);
+        onReset();
+      }}
+      detailLoading={loading || !initialized}
+    />
   );
 }

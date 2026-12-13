@@ -1,10 +1,14 @@
 import {
-  useCallback, useRef, useState,
+  useCallback, useEffect, useMemo, useRef, useState,
 } from 'react';
 import type { F1GridChanges, F1GridRef } from '../../../../../shared/components/f1-grid';
 import { usePageMessages } from '../../../../../shared/hooks/usePageMessages';
+import { usePageSearchDefaults } from '../../../../../shared/hooks/usePageSearchDefaults';
 import { useNotification } from '../../../../../shared/context/notification';
+import { toPageSearchFields } from '../../../../../shared/components/page-search/searchFields';
+import type { PageSearchFieldValue } from '../../../../../shared/components/page-search/searchFields';
 import type { BatchGenerateGroupDraft } from '../../create/components/BatchGenerateDialog';
+import { createPackageColumns } from '../../create/data/productionOrderColumns';
 import {
   cancelPackage,
   generateBatches,
@@ -22,14 +26,32 @@ import type {
 } from '../../create/types/productionOrder.types';
 
 type RowId = string | number;
+type SearchValues = Record<string, PageSearchFieldValue>;
+
+const SEARCH_COLUMNS = createPackageColumns(false);
+
+function toDateRange(values: SearchValues): { from: string; to: string } {
+  const raw = values.productionDt;
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    return { from: raw.from ?? '', to: raw.to ?? '' };
+  }
+  return { from: '', to: '' };
+}
 
 export function useProductionOrderStatus() {
   const { validationMessages, warning, error, setError, clearMessages } = usePageMessages();
   const { showSuccess } = useNotification();
 
-  const [productionDtFrom, setProductionDtFrom] = useState('');
-  const [productionDtTo, setProductionDtTo] = useState('');
+  const detailFields = useMemo(() => toPageSearchFields(SEARCH_COLUMNS), []);
+  const {
+    values: defaultValues, loading: defaultsLoading, error: defaultsError, retry: retryDefaults, initialLoad: defaultsInitialLoad,
+  } = usePageSearchDefaults(detailFields, true);
+
   const [keyword, setKeyword] = useState('');
+  const [detailValues, setDetailValues] = useState<SearchValues>({});
+  const [appliedDetailValues, setAppliedDetailValues] = useState<SearchValues>({});
+  const [defaultsApplied, setDefaultsApplied] = useState(false);
+
   const [tabIndex, setTabIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -47,12 +69,14 @@ export function useProductionOrderStatus() {
   const batchGridRef = useRef<F1GridRef<ProductionBatchItem>>(null);
 
   const [materialSummary, setMaterialSummary] = useState<ProductionMaterialSummary[]>([]);
+  const [openedSourceNo, setOpenedSourceNo] = useState<string | null>(null);
 
   const [batchGenerateOpen, setBatchGenerateOpen] = useState(false);
   const [batchGenerateGroups, setBatchGenerateGroups] = useState<BatchGenerateGroupDraft[]>([]);
 
-  const runSearch = useCallback(async () => {
-    if (!productionDtFrom || !productionDtTo) {
+  const runSearch = useCallback(async (values: SearchValues) => {
+    const { from, to } = toDateRange(values);
+    if (!from || !to) {
       setError('생산일자 조회 기간을 입력해 주세요.');
       return;
     }
@@ -60,9 +84,9 @@ export function useProductionOrderStatus() {
     clearMessages();
     try {
       const [packages, batches, materials] = await Promise.all([
-        listPackages(undefined, productionDtFrom, productionDtTo, keyword),
-        listBatches(undefined, productionDtFrom, productionDtTo, keyword),
-        listMaterialSummary(undefined, productionDtFrom, productionDtTo),
+        listPackages(undefined, from, to, keyword),
+        listBatches(undefined, from, to, keyword),
+        listMaterialSummary(undefined, from, to),
       ]);
       setPackageBaseline(packages);
       setPackageActive(packages);
@@ -78,7 +102,29 @@ export function useProductionOrderStatus() {
     } finally {
       setLoading(false);
     }
-  }, [clearMessages, keyword, productionDtFrom, productionDtTo, setError]);
+  }, [clearMessages, keyword, setError]);
+
+  // 기본 조회기간(최근 1개월~오늘)이 서버 시간 기준으로 계산되면 바로 한 번 조회한다.
+  useEffect(() => {
+    if (!defaultValues || defaultsApplied) return;
+    setDetailValues(defaultValues);
+    setAppliedDetailValues(defaultValues);
+    setDefaultsApplied(true);
+    void runSearch(defaultValues);
+  }, [defaultValues, defaultsApplied, runSearch]);
+
+  const applySearch = useCallback((values: SearchValues = detailValues) => {
+    setAppliedDetailValues(values);
+    void runSearch(values);
+  }, [detailValues, runSearch]);
+
+  const resetSearch = useCallback(() => {
+    if (!defaultValues) return;
+    setKeyword('');
+    setDetailValues(defaultValues);
+    setAppliedDetailValues(defaultValues);
+    void runSearch(defaultValues);
+  }, [defaultValues, runSearch]);
 
   const runBusy = useCallback(async (work: () => Promise<void>) => {
     setBusy(true);
@@ -119,10 +165,10 @@ export function useProductionOrderStatus() {
         cancelAt: row.cancelAt,
         outsourcedAt: row.outsourcedAt,
       })));
-      await runSearch();
+      await runSearch(appliedDetailValues);
       showSuccess(`포장계획 ${changed.length}건을 저장했습니다.`);
     });
-  }, [packageActive, packageBaseline, runBusy, runSearch, showSuccess]);
+  }, [appliedDetailValues, packageActive, packageBaseline, runBusy, runSearch, showSuccess]);
 
   const removeSelectedPackages = useCallback(() => {
     if (selectedPackageIds.length === 0) return;
@@ -137,11 +183,11 @@ export function useProductionOrderStatus() {
           failed.push(`${row?.packageNo ?? id}: ${cause instanceof Error ? cause.message : '삭제 실패'}`);
         }
       }));
-      await runSearch();
+      await runSearch(appliedDetailValues);
       if (failed.length > 0) setError(`일부 행을 뺄 수 없습니다(연결된 배치가 있으면 배합계획을 먼저 취소하세요).\n${failed.join('\n')}`);
       else showSuccess('선택한 포장계획을 취소했습니다.');
     });
-  }, [packageActive, runBusy, runSearch, selectedPackageIds, setError, showSuccess]);
+  }, [appliedDetailValues, packageActive, runBusy, runSearch, selectedPackageIds, setError, showSuccess]);
 
   const openBatchGenerateDialog = useCallback(() => {
     clearMessages();
@@ -186,11 +232,11 @@ export function useProductionOrderStatus() {
     if (groups.length === 0) return;
     void runBusy(async () => {
       const created = await generateBatches({ groups });
-      await runSearch();
+      await runSearch(appliedDetailValues);
       showSuccess(`배합계획 ${created.length}건을 생성했습니다.`);
       setTabIndex(1);
     });
-  }, [packageActive, runBusy, runSearch, selectedPackageIds, showSuccess]);
+  }, [appliedDetailValues, packageActive, runBusy, runSearch, selectedPackageIds, showSuccess]);
 
   const handleBatchChangesChange = useCallback((changes: F1GridChanges<ProductionBatchItem>) => {
     const updated = new Map(changes.updatedRows.map((row) => [row.productionBatchId, row]));
@@ -211,16 +257,34 @@ export function useProductionOrderStatus() {
         batchQty: row.batchQty,
         cancelAt: row.cancelAt,
       })));
-      await runSearch();
+      await runSearch(appliedDetailValues);
       showSuccess(`배치 ${changed.length}건의 수량을 저장했습니다.`);
     });
-  }, [batchActive, batchBaseline, runBusy, runSearch, showSuccess]);
+  }, [appliedDetailValues, batchActive, batchBaseline, runBusy, runSearch, showSuccess]);
+
+  const openSourcePackage = useCallback((row: ProductionPackageItem) => {
+    setOpenedSourceNo(row.packageNo);
+  }, []);
+  const openSourceBatch = useCallback((row: ProductionBatchItem) => {
+    setOpenedSourceNo(row.batchNo);
+  }, []);
+  const closeSourceMaterial = useCallback(() => setOpenedSourceNo(null), []);
+  const sourceMaterialRows = useMemo(
+    () => (openedSourceNo ? materialSummary.filter((row) => row.sourceNo === openedSourceNo) : []),
+    [materialSummary, openedSourceNo],
+  );
 
   return {
-    productionDtFrom, setProductionDtFrom,
-    productionDtTo, setProductionDtTo,
     keyword, setKeyword,
-    runSearch, searched,
+    detailFields, detailValues, setDetailValues, appliedDetailValues,
+    searchAreaDefaultValues: defaultValues ?? {},
+    applySearch, resetSearch,
+    defaultsInitialized: defaultsApplied,
+    defaultsLoading,
+    defaultsError,
+    defaultsInitialLoad,
+    retryDefaults,
+    searched,
     tabIndex, setTabIndex,
     loading, busy,
     validationMessages, warning, error, setError, clearMessages,
@@ -232,6 +296,7 @@ export function useProductionOrderStatus() {
     handleBatchChangesChange, saveBatchChanges,
 
     materialSummary,
+    openedSourceNo, sourceMaterialRows, openSourcePackage, openSourceBatch, closeSourceMaterial,
 
     batchGenerateOpen, setBatchGenerateOpen, batchGenerateGroups, openBatchGenerateDialog, confirmBatchGenerate,
   };

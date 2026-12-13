@@ -27,19 +27,58 @@ function ynColumn<T extends object>(
   };
 }
 
+/** 생산일자 기간검색(현황 화면 전용) 메타데이터. 등록화면은 PageSearchArea를 쓰지 않으므로 영향 없다. */
+const PRODUCTION_DT_SEARCH = {
+  required: true,
+  label: '생산일자',
+  order: 1,
+  span: 2 as const,
+  group: '생산일자',
+  defaultValue: {
+    from: { type: 'systemDate' as const, offset: { months: -1 } },
+    to: { type: 'systemDate' as const },
+  },
+};
+
 export function createPackageColumns(
   editable: boolean,
   onOpenWorkStandard?: (workStandardId: number) => void,
+  onOpenPackage?: (row: ProductionPackageItem) => void,
 ): F1GridColumn<ProductionPackageItem>[] {
   const readOnly = { editable: false } as const;
+  const noSearch = { search: { hidden: true } } as const;
   return [
-    { field: 'packageNo', headerName: '포장계획번호', width: 150, align: 'center', ...readOnly },
-    { field: 'groupMaterialName', headerName: '품군', width: 140, ...readOnly },
-    { field: 'materialCode', headerName: '품목코드', width: 110, align: 'center', ...readOnly },
-    { field: 'materialName', headerName: '품목명', width: 180, ...readOnly },
-    { field: 'materialSpec', headerName: '규격', width: 120, ...readOnly },
-    { field: 'unit', headerName: '단위', width: 64, align: 'center', ...readOnly },
-    { field: 'plateQty', headerName: '판당수량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'plateQty'), width: 90, align: 'right', ...readOnly },
+    {
+      field: 'packageNo',
+      headerName: '포장계획번호',
+      width: 150,
+      align: 'center',
+      ...readOnly,
+      ...noSearch,
+      renderCell: onOpenPackage
+        ? ({ row }) => (
+          <Link
+            component="button"
+            type="button"
+            underline="hover"
+            aria-label={`${row.packageNo} 소요자재 보기`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenPackage(row);
+            }}
+          >
+            {row.packageNo}
+          </Link>
+        )
+        : undefined,
+    },
+    { field: 'productionDt', headerName: '생산일자', type: 'date', width: 110, align: 'center', ...readOnly, search: PRODUCTION_DT_SEARCH },
+    { field: 'groupMaterialName', headerName: '품군', width: 140, ...readOnly, ...noSearch },
+    { field: 'materialCode', headerName: '품목코드', width: 110, align: 'center', ...readOnly, ...noSearch },
+    { field: 'materialName', headerName: '품목명', width: 180, ...readOnly, ...noSearch },
+    { field: 'materialSpec', headerName: '규격', width: 120, ...readOnly, ...noSearch },
+    { field: 'unit', headerName: '단위', width: 64, align: 'center', ...readOnly, ...noSearch },
+    { field: 'plateQty', headerName: '판당수량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'plateQty'), width: 90, align: 'right', ...readOnly, ...noSearch },
     {
       field: 'sourceType',
       headerName: '출처',
@@ -48,16 +87,18 @@ export function createPackageColumns(
       width: 90,
       align: 'center',
       ...readOnly,
+      ...noSearch,
     },
-    { field: 'orderNo', headerName: '수주번호', width: 140, align: 'center', ...readOnly },
-    { field: 'orderTypeName', headerName: '수주구분', width: 100, align: 'center', ...readOnly },
-    { field: 'customerName', headerName: '거래처', width: 140, ...readOnly },
+    { field: 'orderNo', headerName: '수주번호', width: 140, align: 'center', ...readOnly, ...noSearch },
+    { field: 'orderTypeName', headerName: '수주구분', width: 100, align: 'center', ...readOnly, ...noSearch },
+    { field: 'customerName', headerName: '거래처', width: 140, ...readOnly, ...noSearch },
     {
       field: 'workStandardNo',
       headerName: '작업표준서번호',
       width: 150,
       align: 'center',
       editable: false,
+      ...noSearch,
       renderCell: onOpenWorkStandard
         ? ({ row }) => (row.workStandardId && row.workStandardNo ? (
           <Link
@@ -85,6 +126,7 @@ export function createPackageColumns(
       required: true,
       min: 0,
       validate: (value) => (Number(value) > 0 ? true : '생산량은 0보다 커야 합니다.'),
+      ...noSearch,
     },
     {
       field: 'deliveryDt',
@@ -93,6 +135,7 @@ export function createPackageColumns(
       width: 120,
       // 수주참조 행은 수주의 납기일을 그대로 보여 준다(담을 때 반영). 직접추가 행만 직접 수정한다.
       editable: (row) => editable && row.sourceType === 'DIRECT',
+      ...noSearch,
     },
     {
       field: 'remark',
@@ -100,27 +143,57 @@ export function createPackageColumns(
       width: 180,
       editable,
       validate: (value) => (String(value ?? '').trim().length <= 500 ? true : '비고는 500자 이내로 입력해 주세요.'),
+      ...noSearch,
     },
-    { field: 'cancelAt', headerName: '취소', width: 72, ...ynColumn<ProductionPackageItem>('cancelAt', editable) },
+    { field: 'cancelAt', headerName: '취소', width: 72, ...ynColumn<ProductionPackageItem>('cancelAt', editable), ...noSearch },
     {
       field: 'outsourcedAt',
       headerName: '외주발주',
       width: 90,
       ...ynColumn<ProductionPackageItem>('outsourcedAt', editable),
+      ...noSearch,
     },
-    { field: 'equipmentName', headerName: '포장설비', width: 120, editable: false },
-    { field: 'batchCount', headerName: '연결배치수', width: 90, align: 'center', ...readOnly },
+    { field: 'equipmentName', headerName: '포장설비', width: 120, editable: false, ...noSearch },
+    { field: 'batchCount', headerName: '연결배치수', width: 90, align: 'center', ...readOnly, ...noSearch },
   ];
 }
 
-export function createBatchColumns(editable: boolean): F1GridColumn<ProductionBatchItem>[] {
+export function createBatchColumns(
+  editable: boolean,
+  onOpenBatch?: (row: ProductionBatchItem) => void,
+): F1GridColumn<ProductionBatchItem>[] {
   const readOnly = { editable: false } as const;
+  const noSearch = { search: { hidden: true } } as const;
   return [
-    { field: 'batchNo', headerName: '배치번호', width: 150, align: 'center', ...readOnly },
-    { field: 'groupMaterialName', headerName: '품군', width: 160, ...readOnly },
-    { field: 'groupMaterialCode', headerName: '품목코드', width: 110, align: 'center', ...readOnly },
-    { field: 'unit', headerName: '단위', width: 64, align: 'center', ...readOnly },
-    { field: 'batchSeq', headerName: '배치순번', width: 72, align: 'center', ...readOnly },
+    {
+      field: 'batchNo',
+      headerName: '배치번호',
+      width: 150,
+      align: 'center',
+      ...readOnly,
+      ...noSearch,
+      renderCell: onOpenBatch
+        ? ({ row }) => (
+          <Link
+            component="button"
+            type="button"
+            underline="hover"
+            aria-label={`${row.batchNo} 소요자재 보기`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenBatch(row);
+            }}
+          >
+            {row.batchNo}
+          </Link>
+        )
+        : undefined,
+    },
+    { field: 'productionDt', headerName: '생산일자', type: 'date', width: 110, align: 'center', ...readOnly, search: PRODUCTION_DT_SEARCH },
+    { field: 'groupMaterialName', headerName: '품군', width: 160, ...readOnly, ...noSearch },
+    { field: 'groupMaterialCode', headerName: '품목코드', width: 110, align: 'center', ...readOnly, ...noSearch },
+    { field: 'unit', headerName: '단위', width: 64, align: 'center', ...readOnly, ...noSearch },
+    { field: 'batchSeq', headerName: '배치순번', width: 72, align: 'center', ...readOnly, ...noSearch },
     {
       field: 'batchQty',
       headerName: '배치수량',
@@ -131,13 +204,14 @@ export function createBatchColumns(editable: boolean): F1GridColumn<ProductionBa
       required: true,
       min: 0,
       validate: (value) => (Number(value) > 0 ? true : '배치수량은 0보다 커야 합니다.'),
+      ...noSearch,
     },
-    { field: 'qtyUnit', headerName: '배치단위', width: 80, align: 'center', ...readOnly },
-    { field: 'stockQty', headerName: '재고수량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'stockQty'), width: 100, align: 'right', ...readOnly },
-    { field: 'deliveryDt', headerName: '납기일', type: 'date', width: 120, ...readOnly },
-    { field: 'packageCount', headerName: '연결포장계획수', width: 100, align: 'center', ...readOnly },
-    { field: 'cancelAt', headerName: '취소', width: 72, ...ynColumn<ProductionBatchItem>('cancelAt', editable) },
-    { field: 'remark', headerName: '비고', width: 180, ...readOnly },
+    { field: 'qtyUnit', headerName: '배치단위', width: 80, align: 'center', ...readOnly, ...noSearch },
+    { field: 'stockQty', headerName: '재고수량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'stockQty'), width: 100, align: 'right', ...readOnly, ...noSearch },
+    { field: 'deliveryDt', headerName: '납기일', type: 'date', width: 120, ...readOnly, ...noSearch },
+    { field: 'packageCount', headerName: '연결포장계획수', width: 100, align: 'center', ...readOnly, ...noSearch },
+    { field: 'cancelAt', headerName: '취소', width: 72, ...ynColumn<ProductionBatchItem>('cancelAt', editable), ...noSearch },
+    { field: 'remark', headerName: '비고', width: 180, ...readOnly, ...noSearch },
   ];
 }
 

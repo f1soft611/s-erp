@@ -11,6 +11,7 @@ import type { MenuPermission, ModuleItem, PageContent } from '../../../dashboard
 import { BatchGenerateDialog } from '../create/components/BatchGenerateDialog';
 import { createBatchColumns, createMaterialSummaryColumns, createPackageColumns } from '../create/data/productionOrderColumns';
 import { ProductionOrderStatusSearchArea } from './components/ProductionOrderStatusSearchArea';
+import { SourceMaterialDialog } from './components/SourceMaterialDialog';
 import { useProductionOrderStatus } from './hooks/useProductionOrderStatus';
 
 type Props = {
@@ -28,8 +29,8 @@ export function ProductionOrderStatusPage({
 }: Props) {
   const canWrite = Boolean(selectedMenuPermissions?.update);
   const state = useProductionOrderStatus();
-  const packageColumns = createPackageColumns(canWrite);
-  const batchColumns = createBatchColumns(canWrite);
+  const packageColumns = createPackageColumns(canWrite, undefined, state.openSourcePackage);
+  const batchColumns = createBatchColumns(canWrite, state.openSourceBatch);
   const materialColumns = createMaterialSummaryColumns();
 
   const actionGroups = useMemo<PermissionActionGroupDefinition[]>(() => [
@@ -61,6 +62,14 @@ export function ProductionOrderStatusPage({
         <PageMessageSlot>
           {state.error ? <Alert severity="error" onClose={() => state.setError('')}>{state.error}</Alert> : null}
           {state.warning ? <Alert severity="warning">{state.warning}</Alert> : null}
+          {state.defaultsError ? (
+            <Alert
+              severity="error"
+              action={<Button color="inherit" size="small" onClick={state.retryDefaults}>다시 불러오기</Button>}
+            >
+              {state.defaultsError}
+            </Alert>
+          ) : null}
           {state.validationMessages.length > 0 ? (
             <Alert severity="error">
               <Box component="ul" sx={{ my: 0, pl: 2 }}>
@@ -71,13 +80,17 @@ export function ProductionOrderStatusPage({
         </PageMessageSlot>
         <Paper variant="outlined" sx={{ p: 2, minWidth: 0, borderRadius: 1 }}>
           <ProductionOrderStatusSearchArea
-            productionDtFrom={state.productionDtFrom}
-            productionDtTo={state.productionDtTo}
             keyword={state.keyword}
-            onChangeFrom={state.setProductionDtFrom}
-            onChangeTo={state.setProductionDtTo}
-            onChangeKeyword={state.setKeyword}
-            onSearch={() => void state.runSearch()}
+            onKeywordChange={state.setKeyword}
+            detailFields={state.detailFields}
+            detailValues={state.detailValues}
+            appliedDetailValues={state.appliedDetailValues}
+            defaultValues={state.searchAreaDefaultValues}
+            onDetailValuesChange={state.setDetailValues}
+            onSearch={state.applySearch}
+            onReset={state.resetSearch}
+            initialized={state.defaultsInitialized}
+            loading={state.defaultsLoading || state.loading}
           />
         </Paper>
         {!state.searched ? (
@@ -168,6 +181,12 @@ export function ProductionOrderStatusPage({
         groups={state.batchGenerateGroups}
         onClose={() => state.setBatchGenerateOpen(false)}
         onConfirm={state.confirmBatchGenerate}
+      />
+      <SourceMaterialDialog
+        open={state.openedSourceNo !== null}
+        sourceNo={state.openedSourceNo}
+        rows={state.sourceMaterialRows}
+        onClose={state.closeSourceMaterial}
       />
     </Box>
   );
