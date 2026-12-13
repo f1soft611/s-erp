@@ -95,6 +95,15 @@ class ProductionOrderMapperParseTest {
         assertThat(sql(bound("ProductionPackageDAO.selectPackages", listParams)))
                 .contains("batch_count");
 
+        Map<String, Object> rangeListParams = new HashMap<String, Object>();
+        rangeListParams.put("tenantId", 7L);
+        rangeListParams.put("productionDt", null);
+        rangeListParams.put("productionDtFrom", LocalDate.of(2026, 12, 1));
+        rangeListParams.put("productionDtTo", LocalDate.of(2026, 12, 10));
+        rangeListParams.put("keyword", null);
+        assertThat(sql(bound("ProductionPackageDAO.selectPackages", rangeListParams)))
+                .contains("pkg.production_dt >= ?", "pkg.production_dt <= ?");
+
         Map<String, Object> byIdsParams = new HashMap<String, Object>();
         byIdsParams.put("tenantId", 7L);
         byIdsParams.put("packageIds", Arrays.asList(1L, 2L));
@@ -129,7 +138,7 @@ class ProductionOrderMapperParseTest {
         insertBatchParams.put("productionDt", LocalDate.of(2026, 12, 11));
         insertBatchParams.put("groupMaterialId", 131L);
         insertBatchParams.put("batchSeq", 1);
-        insertBatchParams.put("plateCount", new BigDecimal("10"));
+        insertBatchParams.put("batchQty", new BigDecimal("10"));
         insertBatchParams.put("remark", null);
         insertBatchParams.put("createdBy", "jkpark");
         assertThat(sql(bound("ProductionBatchDAO.insertBatch", insertBatchParams)))
@@ -181,6 +190,15 @@ class ProductionOrderMapperParseTest {
         listParams.put("keyword", null);
         assertThat(sql(bound("ProductionBatchDAO.selectBatches", listParams)))
                 .contains("package_count");
+
+        Map<String, Object> rangeListParams = new HashMap<String, Object>();
+        rangeListParams.put("tenantId", 7L);
+        rangeListParams.put("productionDt", null);
+        rangeListParams.put("productionDtFrom", LocalDate.of(2026, 12, 1));
+        rangeListParams.put("productionDtTo", LocalDate.of(2026, 12, 10));
+        rangeListParams.put("keyword", null);
+        assertThat(sql(bound("ProductionBatchDAO.selectBatches", rangeListParams)))
+                .contains("b.production_dt >= ?", "b.production_dt <= ?");
 
         Map<String, Object> byIdParams = new HashMap<String, Object>();
         byIdParams.put("tenantId", 7L);

@@ -206,7 +206,7 @@ class ProductionBatchServiceImplTest {
     }
 
     @Test
-    void generateBatchesRejectsBatchCountGreaterThanTotalPlates() throws Exception {
+    void generateBatchesRejectsBatchCountGreaterThanTotalQty() throws Exception {
         when(packageDAO.selectPackagesByIds(anyMap())).thenReturn(Collections.singletonList(
                 pkg(1L, 131L, new BigDecimal("300"), new BigDecimal("200"), LocalDate.of(2026, 12, 11))));
 
@@ -399,7 +399,7 @@ class ProductionBatchServiceImplTest {
     }
 
     @Test
-    void previewBatchesComputesTotalPlatesAndMaterialSummaryWithoutPersisting() throws Exception {
+    void previewBatchesComputesTotalQtyAndMaterialSummaryWithoutPersisting() throws Exception {
         when(packageDAO.selectMaterialPreviewRefs(anyMap())).thenReturn(Arrays.asList(
                 previewRef(201L, 131L, new BigDecimal("200")),
                 previewRef(202L, 131L, new BigDecimal("100"))));
@@ -528,6 +528,30 @@ class ProductionBatchServiceImplTest {
     void resolveBasisIsCountForEverythingElse() {
         assertThat(service.resolveBasisForTest("EA", false)).isEqualTo("COUNT");
         assertThat(service.resolveBasisForTest("SET", false)).isEqualTo("COUNT");
+    }
+
+    @Test
+    void distributeQtyForTestDoesNotRoundUpCountBasis() {
+        List<BigDecimal> result = service.distributeQtyForTest(new BigDecimal("10.4"), 1, "COUNT");
+        assertThat(result.get(0)).isEqualByComparingTo("10");
+    }
+
+    @Test
+    void distributeQtyForTestStillRoundsUpPlateBasis() {
+        List<BigDecimal> result = service.distributeQtyForTest(new BigDecimal("10.4"), 1, "PLATE");
+        assertThat(result.get(0)).isEqualByComparingTo("11");
+    }
+
+    @Test
+    void distributeQtyForTestRejectsOverflowTotal() {
+        assertThatThrownBy(() -> service.distributeQtyForTest(new BigDecimal("99999999999"), 1, "COUNT"))
+                .isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void basisUnitLabelForTestReturnsEmptyStringNotNullWhenGroupUnitMissing() {
+        String result = service.basisUnitLabelForTest("COUNT", null);
+        assertThat(result).isEqualTo("");
     }
 
     private ProductionPackageVO pkg(Long id, Long groupMaterialId, BigDecimal qtyEa, BigDecimal plateQty,

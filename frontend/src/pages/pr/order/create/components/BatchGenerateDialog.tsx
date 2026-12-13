@@ -13,6 +13,8 @@ export type BatchGenerateGroupDraft = {
   qtyUnit: string | null;
   /** 판당수량이 없는 완제품이 하나라도 섞여 있으면 이 그룹은 생성할 수 없다. */
   blocked: boolean;
+  /** blocked가 true일 때 구체적인 사유(판당수량·품목 중량·작업표준서 누락 등). */
+  blockedReason: string | null;
   /** 이미 배치가 연결된 포장계획이 섞여 있으면 재생성 확인 문구를 보여준다. */
   hasExistingBatch: boolean;
   /** 이미 생성돼 있던 배치수. 재생성 시 배치수 기본값으로 삼아 재입력을 줄인다. */
@@ -71,7 +73,7 @@ export function BatchGenerateDialog({ open, groups, onClose, onConfirm }: Props)
         </Typography>
         {hasBlocked ? (
           <Alert severity="error">
-            판당수량이 없는 완제품이 섞인 품군은 생성할 수 없습니다. 품목관리에서 판당수량을 먼저 입력해 주세요.
+            생성할 수 없는 품군이 있습니다(사유는 아래 표에서 확인하세요).
           </Alert>
         ) : null}
         {hasExisting ? (
@@ -93,7 +95,7 @@ export function BatchGenerateDialog({ open, groups, onClose, onConfirm }: Props)
               <TableRow key={group.groupMaterialId}>
                 <TableCell>{group.groupMaterialName}</TableCell>
                 <TableCell align="right">{group.packageCount}</TableCell>
-                <TableCell align="right">{group.blocked ? '—' : group.totalQty}</TableCell>
+                <TableCell align="right">{group.blocked ? (group.blockedReason ?? '생성 불가') : group.totalQty}</TableCell>
                 <TableCell align="right">
                   <TextField
                     size="small"

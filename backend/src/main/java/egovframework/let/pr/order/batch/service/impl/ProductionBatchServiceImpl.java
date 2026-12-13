@@ -610,7 +610,7 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
         if ("PLATE".equals(basis)) {
             return "판";
         }
-        return groupUnit;
+        return groupUnit != null ? groupUnit : "";
     }
 
     /**
@@ -632,7 +632,13 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
             }
             return result;
         }
-        int total = totalQty.setScale(0, RoundingMode.CEILING).intValueExact();
+        BigDecimal rounded = "PLATE".equals(basis)
+                ? totalQty.setScale(0, RoundingMode.CEILING)
+                : totalQty.setScale(0, RoundingMode.DOWN);
+        if (rounded.abs().compareTo(new BigDecimal(Integer.MAX_VALUE)) > 0) {
+            throw badRequest("총 수량이 너무 커서 배치를 나눌 수 없습니다.");
+        }
+        int total = rounded.intValueExact();
         int quotient = total / batchCount;
         int remainder = total - quotient * batchCount;
         for (int seq = 1; seq <= batchCount; seq++) {
@@ -645,6 +651,16 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
     /** 테스트 전용 진입점. 운영 코드는 {@link #resolveBasis}를 직접 쓴다. */
     String resolveBasisForTest(String groupUnit, boolean hasPlateQty) {
         return resolveBasis(groupUnit, hasPlateQty);
+    }
+
+    /** 테스트 전용 진입점. 운영 코드는 {@link #distributeQty}를 직접 쓴다. */
+    List<BigDecimal> distributeQtyForTest(BigDecimal totalQty, int batchCount, String basis) {
+        return distributeQty(totalQty, batchCount, basis);
+    }
+
+    /** 테스트 전용 진입점. 운영 코드는 {@link #basisUnitLabel}을 직접 쓴다. */
+    String basisUnitLabelForTest(String basis, String groupUnit) {
+        return basisUnitLabel(basis, groupUnit);
     }
 
     private ProductionBatchVO getBatch(Long tenantId, Long productionBatchId) throws Exception {
