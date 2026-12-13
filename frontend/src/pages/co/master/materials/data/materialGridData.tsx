@@ -45,8 +45,10 @@ const useAtOptions = [
 /** 행 폼에서 항목이 놓이는 순서(같은 그룹 안). 3칸 격자에서 한 줄에 3개씩 차례로 놓인다. */
 const FORM_ORDER: Record<string, number> = {
   materialTypeCode: 1, materialName: 2, useAt: 3, parentMaterialName: 4,
-  materialSpec: 10, materialSpec2: 11, materialQuality: 12, unit: 13, materialWeight: 14, materialDivisionCode: 15,
-  pkgWeight: 16, pkgQty: 17, plateQty: 18,
+  materialSpec: 10, materialSpec2: 11, materialDivisionCode: 12,
+  unit: 13, materialWeight: 14, plateQty: 15,
+  pkgQty: 16, boxTypeCode: 17, legacyInnerQty: 18,
+  materialQuality: 90, pkgWeight: 91,
   materialKind: 19, itemClsId: 20,
   warehouseCode: 21, location: 22, safeInvoice: 23, storeMethod: 24, customerCode: 25,
   expiryedStatus: 30, expiryedCount: 31, kfdaReportNo: 32, itemBarcode: 33, materialNo: 34, etc: 100,
@@ -221,7 +223,7 @@ export function createMaterialColumns(
           }
         : {}),
       ...(codeGroup ? { options: fieldOptions } : {}),
-      form: definition.field === 'materialCode'
+      form: definition.field === 'materialCode' || definition.field === 'materialQuality'
         ? { hidden: true }
         : {
             hidden: false,
@@ -274,7 +276,7 @@ export function createMaterialColumns(
       onValueChange: (row, value) => packagingPatch(row, 'materialWeight', value, packagingRules),
       form: {
         hidden: false, group: '규격·분류', order: FORM_ORDER.materialWeight,
-        label: (row) => withUnit(row, PACKAGING_UNIT_WEIGHT_LABEL, 'EA'),
+        label: () => PACKAGING_UNIT_WEIGHT_LABEL,
       },
       search: { hidden: true },
     },
@@ -287,8 +289,8 @@ export function createMaterialColumns(
       min: 0,
       onValueChange: (row, value) => packagingPatch(row, 'pkgWeight', value, packagingRules),
       form: {
-        // 단위중량이 없어도 칸은 보이되 입력만 막는다(수정 불가 칸을 숨기는 기본 규칙을 쓰지 않는다).
-        hidden: false, visible: true, group: '규격·분류', order: FORM_ORDER.pkgWeight, newRow: true,
+        // 폼에서는 숨기되 계산식(packagingPatch)은 그대로 유지한다.
+        hidden: true, group: '규격·분류', order: FORM_ORDER.pkgWeight,
         label: (row) => withUnit(row, PACKAGING_WEIGHT_LABEL, 'BOX'),
         disabled: (row) => !isPackagingEditable(row),
       },
@@ -299,13 +301,13 @@ export function createMaterialColumns(
       headerName: PACKAGING_QTY_LABEL,
       ...decimalColumnOptions(contract, 'pkgQty'),
       hidden: true,
-      editable: (row) => isEditable(row) && isPackagingEditable(row),
+      // 중량 없이도 박스당수량만 입력할 수 있다(계산은 중량이 있을 때만 일어난다).
+      editable: canEdit,
       min: 0,
       onValueChange: (row, value) => packagingPatch(row, 'pkgQty', value, packagingRules),
       form: {
-        hidden: false, visible: true, group: '규격·분류', order: FORM_ORDER.pkgQty,
+        hidden: false, visible: true, group: '규격·분류', order: FORM_ORDER.pkgQty, newRow: true,
         label: () => `${PACKAGING_QTY_LABEL}(EA/BOX)`,
-        disabled: (row) => !isPackagingEditable(row),
       },
       search: { hidden: true },
     },
@@ -317,6 +319,16 @@ export function createMaterialColumns(
       editable: canEdit,
       min: 0,
       form: { hidden: false, group: '규격·분류', order: FORM_ORDER.plateQty },
+      search: { hidden: true },
+    },
+    {
+      field: 'legacyInnerQty',
+      headerName: '내입수량(구)',
+      ...decimalColumnOptions(contract, 'legacyInnerQty'),
+      hidden: true,
+      editable: canEdit,
+      min: 0,
+      form: { hidden: false, group: '규격·분류', order: FORM_ORDER.legacyInnerQty },
       search: { hidden: true },
     },
     {

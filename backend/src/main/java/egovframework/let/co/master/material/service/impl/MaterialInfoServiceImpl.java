@@ -398,16 +398,14 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
         if (value != null && value.signum() < 0) throw new IllegalArgumentException(label + "은 0 이상이어야 합니다.");
     }
 
-    /** PKG수량 = PKG중량 ÷ 단위중량. 둘 중 한쪽이 다른 쪽의 정책 반올림값이면 일관된 값으로 본다. */
+    /**
+     * PKG수량(박스당수량)은 단위중량 없이도 입력할 수 있다. 세 값이 모두 있을 때만
+     * PKG수량 = PKG중량 ÷ 단위중량 정합성을 검증한다(둘 중 한쪽이 다른 쪽의 정책 반올림값이면 일관된 값으로 본다).
+     */
     private void validatePackaging(DecimalPolicy decimalPolicy, BigDecimal unitWeight, BigDecimal pkgWeight,
             BigDecimal pkgQty) {
-        if (pkgWeight == null && pkgQty == null) return;
-        if (pkgWeight == null || pkgQty == null) {
-            throw new IllegalArgumentException("PKG중량과 PKG수량은 함께 입력해 주세요.");
-        }
-        if (unitWeight == null || unitWeight.signum() <= 0) {
-            throw new IllegalArgumentException("PKG중량·PKG수량은 단위중량을 먼저 입력해야 합니다.");
-        }
+        if (pkgWeight == null || pkgQty == null) return;
+        if (unitWeight == null || unitWeight.signum() <= 0) return;
         BigDecimal qtyFromWeight = decimalPolicy.amount("pkgQty", pkgWeight.divide(unitWeight, 12, RoundingMode.HALF_UP), "PKG수량");
         BigDecimal weightFromQty = decimalPolicy.amount("pkgWeight", pkgQty.multiply(unitWeight), "PKG중량");
         if (qtyFromWeight.compareTo(pkgQty) != 0 && weightFromQty.compareTo(pkgWeight) != 0) {
@@ -444,6 +442,7 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
         putText(params, "matCataType", "품목분류", p.getMatCataType(), 10, false);
         putText(params, "location", "위치정보", p.getLocation(), 1000, false);
         putText(params, "materialQuality", "품목재질", p.getMaterialQuality(), 6, false);
+        putText(params, "boxTypeCode", "박스종류", p.getBoxTypeCode(), 10, false);
         putText(params, "itemBarcode", "품목바코드", p.getItemBarcode(), 20, false);
         putText(params, "materialNo", "품목번호", p.getMaterialNo(), 20, false);
         putText(params, "materialKind", "품목유형", p.getMaterialKind(), 50, false);
@@ -460,6 +459,10 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
         requireNonNegative(p.getPkgWeight(), "PKG중량");
         requireNonNegative(p.getPkgQty(), "PKG수량");
         requireNonNegative(p.getPlateQty(), "판당수량");
+        Integer legacyInnerQty = p.getLegacyInnerQty();
+        if (legacyInnerQty != null && legacyInnerQty < 0) {
+            throw new IllegalArgumentException("내입수량(구)은 0 이상이어야 합니다.");
+        }
         Double safeInvoice = p.getSafeInvoice() == null ? null : Double.valueOf(decimalPolicy
                 .input("safeInvoice", new java.math.BigDecimal(p.getSafeInvoice().toString()), "안전재고").doubleValue());
         BigDecimal materialWeight = p.getMaterialWeight() == null ? null
@@ -480,10 +483,14 @@ public class MaterialInfoServiceImpl extends EgovAbstractServiceImpl implements 
                 && (expiryCount == null || expiryCount <= 0)) {
             throw new IllegalArgumentException("소비기한 숫자는 양의 정수여야 합니다.");
         }
+        if (legacyInnerQty != null) {
+            decimalPolicy.input("legacyInnerQty", java.math.BigDecimal.valueOf(legacyInnerQty.longValue()), "내입수량(구)");
+        }
         params.put("materialWeight", materialWeight);
         params.put("pkgWeight", pkgWeight);
         params.put("pkgQty", pkgQty);
         params.put("plateQty", plateQty);
+        params.put("legacyInnerQty", legacyInnerQty);
         params.put("safeInvoice", safeInvoice);
         params.put("expiryedStatus", expiryStatusValue);
         if (expiryCount != null) {

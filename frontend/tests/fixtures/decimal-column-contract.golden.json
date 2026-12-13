@@ -47,7 +47,8 @@
     "pkgQty": { "type": "decimal" },
     "plateQty": { "type": "decimal" },
     "safeInvoice": { "type": "number" },
-    "expiryedCount": { "type": "number" }
+    "expiryedCount": { "type": "number" },
+    "legacyInnerQty": { "type": "number" }
   },
   "co.itemPartnerPriceSummary": {
     "priceCount": { "type": "number" },
@@ -127,5 +128,16 @@
   },
   "quality.inspectionStatus": {
     "passRate": { "type": "decimal" }
+  },
+  "pr.productionOrder": {
+    "plateQty": { "type": "decimal" },
+    "qtyEa": { "type": "number" },
+    "orderQty": { "type": "number" },
+    "producedQty": { "type": "number" },
+    "remainQty": { "type": "number" },
+    "plannedQty": { "type": "decimal" },
+    "requiredQty": { "type": "decimal" },
+    "batchQty": { "type": "decimal" },
+    "stockQty": { "type": "decimal" }
   }
 }

@@ -43,6 +43,8 @@ import {
   ProcessManagementPage,
   WorkplaceWorkerPage,
   ProcessDefectPage,
+  ProductionOrderCreatePage,
+  ProductionOrderStatusPage,
   SalesOrderCreatePage,
   SalesDestinationPage,
   SalesOrderStatusPage,
@@ -232,6 +234,16 @@ function DashboardContentView({
 
   if (selectedModule.id === 'pr' && currentPageKey === 'process-defect') {
     return <ProcessDefectPage selectedModule={selectedModule} currentMenuName={currentMenuName}
+      content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
+  }
+
+  if (selectedModule.id === 'pr' && currentPageKey === 'create') {
+    return <ProductionOrderCreatePage selectedModule={selectedModule} currentMenuName={currentMenuName}
+      content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
+  }
+
+  if (selectedModule.id === 'pr' && currentPageKey === 'status') {
+    return <ProductionOrderStatusPage selectedModule={selectedModule} currentMenuName={currentMenuName}
       content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
   }
 

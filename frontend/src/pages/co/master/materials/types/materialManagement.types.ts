@@ -59,6 +59,14 @@ const materialTextFieldDefinitions = [
   },
   { field: 'materialQuality', label: '품목재질', max: 6, group: '규격·분류' },
   {
+    field: 'boxTypeCode',
+    label: '박스종류',
+    max: 10,
+    group: '규격·분류',
+    codeGroup: 'BOX_TYPE',
+    align: 'center',
+  },
+  {
     field: 'materialKind',
     label: '품목유형',
     max: 50,
@@ -134,6 +142,8 @@ export type MaterialPayload = Record<MaterialTextField, string> & {
   pkgQty: number | null;
   /** 판당수량: 제품 1판에 구성되는 수량(생산 참고용). */
   plateQty: number | null;
+  /** 내입수량(구): 레거시 참고용 정수 수량. 다른 값과 계산으로 묶이지 않는다. */
+  legacyInnerQty: number | null;
   safeInvoice: number | null;
   expiryedStatus: ExpiryStatus;
   expiryedCount: number | null;
@@ -205,6 +215,7 @@ export function emptyMaterialPayload(): MaterialPayload {
     itemClsId: null,
     location: '',
     materialQuality: '',
+    boxTypeCode: '',
     itemBarcode: '',
     materialNo: '',
     materialKind: '',
@@ -216,6 +227,7 @@ export function emptyMaterialPayload(): MaterialPayload {
     pkgWeight: null,
     pkgQty: null,
     plateQty: null,
+    legacyInnerQty: null,
     safeInvoice: null,
     expiryedStatus: 'NONE',
     expiryedCount: null,

@@ -35,6 +35,9 @@ public class MaterialInfoSaveRequestVO implements Serializable {
     private BigDecimal pkgQty;
     @Schema(description = "판당수량(제품 1판에 구성되는 수량, 생산 참고용). 선택, 0 이상, 소수 2자리")
     private BigDecimal plateQty;
+    @Schema(description = "내입수량(구). 선택, 0 이상 정수. 계산식과 무관한 레거시 참고값")
+    @JsonDeserialize(using = MaterialIntegerJsonDeserializers.IntegerValue.class)
+    private Integer legacyInnerQty;
     @Schema(description = "단위")
     private String unit;
     @Schema(description = "품목계정코드", required = true)
@@ -86,6 +89,8 @@ public class MaterialInfoSaveRequestVO implements Serializable {
     private String searchItemName;
     @Schema(description = "품목재질")
     private String materialQuality;
+    @Schema(description = "박스종류. BOX_TYPE 공통코드")
+    private String boxTypeCode;
     @Schema(description = "품목바코드")
     private String itemBarcode;
     @Schema(description = "품목번호(화면 이름은 고객사품번)")

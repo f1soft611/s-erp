@@ -7,9 +7,9 @@ export type PackagingField = 'materialWeight' | 'pkgWeight' | 'pkgQty';
 export type PackagingRule = Pick<GridDecimalRule, 'places' | 'rounding'>;
 export type PackagingRules = Record<PackagingField, PackagingRule>;
 
-export const PACKAGING_UNIT_WEIGHT_LABEL = '단위중량';
+export const PACKAGING_UNIT_WEIGHT_LABEL = '중량';
 export const PACKAGING_WEIGHT_LABEL = 'PKG중량';
-export const PACKAGING_QTY_LABEL = 'PKG수량';
+export const PACKAGING_QTY_LABEL = '박스당수량';
 
 /** 시스템 소수점 정책(모듈 공통)에서 세 값의 소수 자릿수·반올림 규칙을 얻는다. 정책을 아직 모르면 undefined. */
 export function resolvePackagingRules(
