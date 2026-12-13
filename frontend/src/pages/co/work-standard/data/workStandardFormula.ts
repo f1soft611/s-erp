@@ -76,7 +76,6 @@ export function createFormulaRow(): WorkStandardFormulaRow {
     unit: '',
     contentWeight: null,
     contentPercent: 0,
-    contentWeight: null,
     bomType: BOM_TYPE_PURCHASE,
     materialDissolving: false,
   };

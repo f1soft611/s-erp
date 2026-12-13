@@ -173,7 +173,6 @@ function mapFormulaRow(row: WorkStandardFormulaRecord): WorkStandardItem['formul
     unit: row.unit ?? '',
     contentWeight: row.contentWeight ?? null,
     contentPercent: row.contentPercent,
-    contentWeight: row.contentWeight,
     // 예전에 저장된 빈 값은 기본값(구매품)으로 보여 준다. 저장하면 PURCHASE가 저장된다.
     bomType: row.bomType?.trim() ? row.bomType : BOM_TYPE_PURCHASE,
     materialDissolving: row.materialDissolving,
@@ -482,7 +481,6 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
         clientKey: row.rowId,
         inputOrder,
         materialId: row.materialId,
-        contentWeight: row.contentWeight,
         contentPercent,
         contentWeight,
         bomType: row.bomType.trim() || BOM_TYPE_PURCHASE,

@@ -73,8 +73,6 @@ export type WorkStandardFormulaRow = {
   unit: string;
   contentWeight: number | null;
   contentPercent: number;
-  /** 1판 기준 이 원료의 투입중량(선택, kg 등). 생산지시 공정계획 소요량 계산에 쓰인다. */
-  contentWeight: number | null;
   /** 공통코드 WORK_STANDARD_BOM_TYPE의 항목 코드(PURCHASE 구매품, SEMI 반제품). */
   bomType: string;
   materialDissolving: boolean;
