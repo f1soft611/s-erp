@@ -129,6 +129,97 @@ class WorkStandardServiceImplTest {
     }
 
     @Test
+    void createWorkStandard_passesContentWeightThroughToInsertedFormulaRow() throws Exception {
+        when(dao.insertWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(DOCUMENT_ID);
+        String managementNo = workStandardNo(1L);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class)))
+                .thenReturn(header(managementNo, UPDATED_AT));
+        WorkStandardAggregateVO persisted = aggregate(header(managementNo, UPDATED_AT),
+                Collections.singletonList(processRow(1)),
+                Collections.singletonList(formulaRow(1)),
+                Collections.singletonList(subMaterialRow(1)),
+                Collections.singletonList(setProductRow(1)));
+        stubAggregateRows(persisted);
+        WorkStandardRequestVO payload = request();
+        payload.getFormulaRows().get(0).setContentWeight(new BigDecimal("12.5"));
+
+        service.createWorkStandard(TENANT_ID, ACTOR_ID, payload);
+
+        verify(dao).insertFormulaRows(org.mockito.ArgumentMatchers.argThat(
+                batch -> new BigDecimal("12.5").compareTo(batch.getRows().get(0).getContentWeight()) == 0));
+    }
+
+    @Test
+    void createWorkStandard_allowsNullContentWeight() throws Exception {
+        when(dao.insertWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(DOCUMENT_ID);
+        String managementNo = workStandardNo(1L);
+        when(dao.selectWorkStandardHeaderById(any(WorkStandardKey.class)))
+                .thenReturn(header(managementNo, UPDATED_AT));
+        WorkStandardAggregateVO persisted = aggregate(header(managementNo, UPDATED_AT),
+                Collections.singletonList(processRow(1)),
+                Collections.singletonList(formulaRow(1)),
+                Collections.singletonList(subMaterialRow(1)),
+                Collections.singletonList(setProductRow(1)));
+        stubAggregateRows(persisted);
+
+        service.createWorkStandard(TENANT_ID, ACTOR_ID, request());
+
+        verify(dao).insertFormulaRows(org.mockito.ArgumentMatchers.argThat(
+                batch -> batch.getRows().get(0).getContentWeight() == null));
+    }
+
+    @Test
+    void createWorkStandard_rejectsNonPositiveContentWeight() throws Exception {
+        WorkStandardRequestVO zero = request();
+        zero.getFormulaRows().get(0).setContentWeight(BigDecimal.ZERO);
+        WorkStandardRequestVO negative = request();
+        negative.getFormulaRows().get(0).setContentWeight(new BigDecimal("-1"));
+
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, zero))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.createWorkStandard(TENANT_ID, ACTOR_ID, negative))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(dao, never()).insertFormulaRows(any());
+    }
+
+    @Test
+    void latestSubMaterialReturnsOnlyTheLatestRevisionRowsInOrder() throws Exception {
+        WorkStandardHeaderVO latestHeader = header("WS-2", UPDATED_AT);
+        latestHeader.setWorkStandardId(1002L);
+        latestHeader.setMaterialId(2L);
+        when(dao.selectWorkStandardHeaderByMaterialId(any(WorkStandardReferenceCondition.class)))
+                .thenReturn(latestHeader);
+        WorkStandardSubMaterialVO first = subMaterialRow(1);
+        first.setMaterialId(7L);
+        WorkStandardSubMaterialVO second = subMaterialRow(2);
+        second.setMaterialId(8L);
+        when(dao.selectSubMaterialRows(any(WorkStandardKey.class))).thenReturn(Arrays.asList(first, second));
+
+        List<WorkStandardSubMaterialVO> rows = service.getLatestSubMaterial(TENANT_ID, 2L);
+
+        assertThat(rows).extracting("materialId").containsExactly(7L, 8L);
+        verify(dao).selectSubMaterialRows(org.mockito.ArgumentMatchers.argThat(
+                key -> TENANT_ID.equals(key.getTenantId()) && Long.valueOf(1002L).equals(key.getWorkStandardId())));
+    }
+
+    @Test
+    void latestSubMaterialIsEmptyWhenTheMaterialHasNoWorkStandard() throws Exception {
+        when(dao.selectWorkStandardHeaderByMaterialId(any(WorkStandardReferenceCondition.class))).thenReturn(null);
+
+        assertThat(service.getLatestSubMaterial(TENANT_ID, 2L)).isEmpty();
+
+        verify(dao, never()).selectSubMaterialRows(any(WorkStandardKey.class));
+    }
+
+    @Test
+    void latestSubMaterialRejectsMissingMaterialId() {
+        assertThatThrownBy(() -> service.getLatestSubMaterial(TENANT_ID, null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.getLatestSubMaterial(TENANT_ID, 0L))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void createWorkStandard_issuesWorkStandardNoAndStoresUserManagementNo() throws Exception {
         when(dao.insertWorkStandardHeader(any(WorkStandardHeaderVO.class))).thenReturn(DOCUMENT_ID);
         WorkStandardHeaderVO savedHeader = header(workStandardNo(1L), UPDATED_AT);

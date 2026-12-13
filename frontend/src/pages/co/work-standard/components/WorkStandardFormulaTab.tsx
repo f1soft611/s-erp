@@ -49,7 +49,7 @@ const isReadOnlyRow = (row: WorkStandardFormulaRow) => Boolean(row.readOnly);
 function formulaRowsKey(rows: WorkStandardFormulaRow[]): string {
   return rows
     .map((row) =>
-      [row.rowId, row.inputOrder, row.materialId, row.contentPercent, row.bomType, row.materialDissolving].join('\u0001'),
+      [row.rowId, row.inputOrder, row.materialId, row.contentPercent, row.contentWeight, row.bomType, row.materialDissolving].join('\u0001'),
     )
     .join('\u0002');
 }

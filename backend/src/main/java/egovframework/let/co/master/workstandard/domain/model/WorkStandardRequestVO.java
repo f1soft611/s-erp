@@ -65,6 +65,8 @@ public class WorkStandardRequestVO {
         private String inputOrder;
         private Long materialId;
         private BigDecimal contentPercent;
+        @Schema(description = "1판 기준 이 원료의 투입중량(선택). 단위는 선택 품목의 unit을 따른다. 생산지시 공정계획 소요량 계산에 쓰인다")
+        private BigDecimal contentWeight;
         private String bomType;
         private Boolean materialDissolving;
     }
