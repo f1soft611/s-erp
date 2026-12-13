@@ -16,4 +16,6 @@ public class SalesDeliveryStatusSearchVO implements Serializable {
     private String customerKeyword;
     private String materialKeyword;
     private String deliveryNo;
+    /** null·공백·ALL은 전체, PENDING·APPLIED만 필터. */
+    private String stockStatus;
 }

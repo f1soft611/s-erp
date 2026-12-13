@@ -5,6 +5,7 @@ import NoteAddOutlinedIcon from '@mui/icons-material/NoteAddOutlined';
 import DeleteForeverOutlinedIcon from '@mui/icons-material/DeleteForeverOutlined';
 import PrintIcon from '@mui/icons-material/Print';
 import { Alert, Box, IconButton, InputAdornment, Paper, TextField, Typography } from '@mui/material';
+import { StockPendingIncludedAlert } from '../../../../../shared/components/stock-pick';
 import { usePolicyDecimalStatus } from '../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../shared/services/decimalColumnContract';
 import { formatSalesOrderAmount, sumExactSalesAmounts } from '../../../order/create/data/salesOrderAmounts';
@@ -66,6 +67,7 @@ export function SalesStatementCreatePage(props: SalesStatementCreateProps) {
         display: 'flex', flexDirection: 'column',
         minWidth: 0, minHeight: 0, flex: 1, overflowX: 'hidden', overflowY: 'auto', gap: 2 }}>
       {closedLocked && <Alert severity="info">매출마감된 출하가 포함된 명세서는 삭제할 수 없습니다. 매출마감을 먼저 취소해 주세요.</Alert>}
+      <StockPendingIncludedAlert count={item ? item.details.filter((row) => row.stockPending === true).length : 0} />
       {error && <Alert severity="error" onClose={() => setError('')}>{error}</Alert>}
       <Paper variant="outlined" sx={{ p: 2, minWidth: 0, borderRadius: 1 }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 2 }}>거래명세서 기본정보</Typography>

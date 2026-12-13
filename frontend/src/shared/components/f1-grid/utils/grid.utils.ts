@@ -399,6 +399,7 @@ export function getCellDisplayValue<T extends object>(
 
 const GRID_CELL_FONT = '400 13px "Roboto", "Helvetica", "Arial", sans-serif';
 const AUTO_FIT_CELL_PADDING = 32;
+const AUTO_FIT_HEADER_CHECKBOX_WIDTH = 26;
 
 let measureContext: CanvasRenderingContext2D | null | undefined;
 
@@ -423,7 +424,11 @@ export function getAutoFitColumnWidth<T extends object>(
   rows: T[],
   options: { minWidth: number },
 ): number {
-  const headerWidth = measureTextWidth(column.headerName);
+  const headerWidth =
+    measureTextWidth(column.headerName) +
+    (column.type === 'checkbox' && column.headerCheckbox
+      ? AUTO_FIT_HEADER_CHECKBOX_WIDTH
+      : 0);
   const contentWidth = rows.reduce((widest, row) => {
     const rawValue = column.getValue?.(row) ?? row[column.field];
     const displayValue = getCellDisplayValue(column, rawValue as T[keyof T], isCellEditable(column, row));

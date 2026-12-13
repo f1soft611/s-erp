@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import {
   Box, Chip, Divider, IconButton, Menu, MenuItem, Stack, Table, TableBody,
@@ -19,6 +19,8 @@ import { formatSalesOrderAmount, type SalesAmountRule } from '../../../../order/
 import { getSalesOrderCodeLabel, type SalesOrderCodeOption } from '../../../../order/services/salesOrderCommonCode.service';
 import { SalesStatusBadge } from '../../../../shared/SalesStatusBadge';
 import type { DeliveryItem } from '../../create/types/salesDelivery.types';
+import { StockPendingBanner, StockStatusChip } from '../../../../../../shared/components/stock-pick';
+import { DeliveryStockLines } from './DeliveryStockLines';
 import { renderGroupwareLinkPreview } from '../../../../../groupware/shared/components/renderGroupwareLinkPreview';
 
 function InfoItem({ label, children }: { label: string; children: ReactNode }) {
@@ -52,11 +54,13 @@ export function DeliveryStatusDetailPanel({ item, loading, loadError, onRetry, c
   const [settledOwnerId, setSettledOwnerId] = useState<number | null>(null);
   // 저장 후 본문이 재조회되면 댓글(시스템 댓글)도 조용히 다시 조회한다.
   const commentsReloadKey = useReloadKey(item, item?.salesDeliveryId);
+  const pendingCount = item ? item.details.filter((detail) => detail.stockStatus === 'PENDING').length : 0;
   const writer = item?.createdByName || item?.createdBy || '-';
   return <PageAreaOverlay onClose={onClose}>
     <PostDetailPanel bordered title="출하 상세" subtitle={item ? `출하번호: ${item.deliveryNo}` : undefined}
       onClose={onClose} isLoading={(loading && !item) || (item !== null && settledOwnerId !== item.salesDeliveryId)} keepChildrenMountedWhileLoading loadingLabel="출하 상세를 불러오는 중입니다." loadError={loadError} onRetry={onRetry}>
       {item ? <Stack spacing={2} sx={{ minWidth: 0 }}>
+        <StockPendingBanner count={pendingCount} onProcess={canEdit ? onEdit : undefined} />
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 1, minWidth: 0 }}>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0, flex: '1 1 220px' }}>
             <ProfileAvatar name={writer} imageUrl={item.createdByProfileImage} fallback={writer.slice(0, 1)}
@@ -113,16 +117,22 @@ export function DeliveryStatusDetailPanel({ item, loading, loadError, onRetry, c
                 <TableCell align="right">수량</TableCell><TableCell align="right">단가</TableCell><TableCell align="right">합계</TableCell>
                 <TableCell align="center">상태</TableCell>
               </TableRow></TableHead>
-              <TableBody>{item.details.length ? item.details.map((detail) => (
-                <TableRow key={detail.salesDeliveryDetailId} sx={{ '&:nth-of-type(even)': { bgcolor: 'action.hover' } }}>
+              <TableBody>{item.details.length ? item.details.map((detail, index) => {
+                const rowSx = { bgcolor: index % 2 ? 'action.hover' : undefined };
+                const stockLines = detail.stockStatus === 'APPLIED' && (detail.warehouseName || detail.lots?.length) ? <DeliveryStockLines detail={detail} /> : null;
+                return <Fragment key={detail.salesDeliveryDetailId}>
+                <TableRow sx={{ ...rowSx, ...(stockLines ? { '& .MuiTableCell-root': { borderBottom: 0 } } : {}) }}>
                   <TableCell align="center">{detail.lineNo}</TableCell>
                   <TableCell><Typography variant="caption" color="text.secondary">{detail.materialCode || '-'}</Typography></TableCell>
-                  <TableCell sx={{ minWidth: 120 }}><Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{detail.materialName || '-'}</Typography></TableCell>
+                  <TableCell sx={{ minWidth: 120 }}><Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{detail.materialName || '-'}</Typography>
+                    {detail.stockStatus === 'PENDING' ? <Box sx={{ mt: 0.5 }}><StockStatusChip status="PENDING" /></Box> : null}</TableCell>
                   <TableCell align="right">{amount(detail.deliveryQty, quantityRule)}</TableCell><TableCell align="right">{amount(detail.unitPrice, priceRule)}</TableCell>
                   <TableCell align="right" sx={{ fontWeight: 700 }}>{amount(detail.totalAmt, amountRule)}</TableCell>
                   <TableCell align="center"><SalesStatusBadge status={detail.detailStatus} /></TableCell>
                 </TableRow>
-              )) : <TableRow><TableCell colSpan={7} align="center" sx={{ py: 3, color: 'text.secondary' }}>등록된 출하 품목이 없습니다.</TableCell></TableRow>}</TableBody>
+                {stockLines ? <TableRow sx={rowSx}><TableCell colSpan={7} sx={{ py: 0 }}>{stockLines}</TableCell></TableRow> : null}
+                </Fragment>;
+              }) : <TableRow><TableCell colSpan={7} align="center" sx={{ py: 3, color: 'text.secondary' }}>등록된 출하 품목이 없습니다.</TableCell></TableRow>}</TableBody>
             </Table>
           </TableContainer>
         </Box>

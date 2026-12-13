@@ -16,6 +16,7 @@ import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../.
 import { formatSalesOrderAmount, type SalesAmountRule } from '../../../../order/create/data/salesOrderAmounts';
 import { SalesStatusBadge } from '../../../../shared/SalesStatusBadge';
 import type { StatementItem } from '../../types/salesStatement.types';
+import { StockPendingIncludedAlert } from '../../../../../../shared/components/stock-pick';
 import { renderGroupwareLinkPreview } from '../../../../../groupware/shared/components/renderGroupwareLinkPreview';
 
 const amount = (value: number | string, rule?: SalesAmountRule) => formatSalesOrderAmount(value, rule);
@@ -53,11 +54,13 @@ export function StatementDetailPanel({ item, loading, loadError, onRetry, canEdi
   const [settledOwnerId, setSettledOwnerId] = useState<number | null>(null);
   // 저장 후 본문이 재조회되면 댓글(시스템 댓글)도 조용히 다시 조회한다.
   const commentsReloadKey = useReloadKey(item, item?.salesStatementId);
+  const pendingCount = item ? item.details.filter((row) => row.stockPending === true).length : 0;
   const writer = item?.createdByName || item?.createdBy || '-';
   return <PageAreaOverlay onClose={onClose}>
     <PostDetailPanel bordered title="거래명세서 상세" subtitle={item ? `명세번호: ${item.statementNo}` : undefined}
       onClose={onClose} isLoading={(loading && !item) || (item !== null && settledOwnerId !== item.salesStatementId)} keepChildrenMountedWhileLoading loadingLabel="거래명세서를 불러오는 중입니다." loadError={loadError} onRetry={onRetry}>
       {item ? <Stack spacing={2} sx={{ minWidth: 0 }}>
+        <StockPendingIncludedAlert count={pendingCount} />
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0 }}>
             <ProfileAvatar name={writer} imageUrl={item.createdByProfileImage} fallback={writer.slice(0, 1)}

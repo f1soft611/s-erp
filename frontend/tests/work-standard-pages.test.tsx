@@ -112,6 +112,8 @@ function mockBasicInfoPickerApis() {
           { itemCode: 'QUALITY_ANALYSIS_SPEC_CHANGE', itemNm: '품질분석규격변경', useAt: 'Y', sortOrder: 20 },
           { itemCode: 'FORMULA_CHANGE', itemNm: '배합변경', useAt: 'Y', sortOrder: 30 },
           { itemCode: 'PROCESS_CHANGE', itemNm: '공정변경', useAt: 'Y', sortOrder: 40 },
+          { itemCode: 'SUB_MATERIAL_CHANGE', itemNm: '부재료변경', useAt: 'Y', sortOrder: 50 },
+          { itemCode: 'SET_PRODUCT_CHANGE', itemNm: '셋트제품변경', useAt: 'Y', sortOrder: 60 },
         ],
       } as never;
     }
@@ -218,6 +220,7 @@ function mockWorkStandardApis(remapMaterialIds = false) {
       formulaDetailId: index + 1,
       materialId: index + 101,
       materialSpec: row.spec,
+      contentWeight: index + 1,
     })),
     subMaterialRows: item.subMaterialRows.map((row, index) => ({
       ...row,
@@ -233,7 +236,26 @@ function mockWorkStandardApis(remapMaterialIds = false) {
   }));
 
   apiGet.mockImplementation(async (path, signal) => {
-    if (path.startsWith('/api/v1/co/master/materials/picker')) return { resultList: materials } as never;
+    if (path.startsWith('/api/v1/co/master/materials/picker')) {
+      const filters = new URLSearchParams(path.split('?')[1]);
+      if (filters.get('materialTypeCodes') === 'RAW') {
+        return {
+          resultList: [{
+            materialId: 900,
+            materialCode: 'RAW-900',
+            materialName: '테스트 원재료',
+            materialSpec: '1kg',
+            unit: 'kg',
+            materialTypeCode: 'RAW',
+            parentAt: 'N',
+            parentMaterialId: null,
+            expiryedStatus: 'NONE',
+            useAt: 'Y',
+          }],
+        } as never;
+      }
+      return { resultList: materials } as never;
+    }
     if (path === '/api/v1/co/master/materials') return { resultList: materials } as never;
     if (path.startsWith('/api/v1/co/master/work-standard?')) {
       const query = new URLSearchParams(path.split('?')[1]);
@@ -309,6 +331,34 @@ describe('work standard create page', () => {
     expect(screen.getByRole('button', { name: '셋트제품 추가' })).toBeDisabled();
     fireEvent.click(screen.getByRole('tab', { name: /부재료/ }));
     expect(await screen.findByRole('button', { name: '부재료 추가' })).toBeEnabled();
+  }, PAGE_TEST_TIMEOUT);
+
+  it.each([
+    ['공정절차', '공정절차 목록', '공정을 추가하고 작업 정보를 입력하세요.'],
+    ['배합비', '배합비 목록', '원료를 추가하고 중량을 입력하면 함량이 자동 계산됩니다.'],
+    ['부재료', '부재료 목록', '부재료를 추가하고 소요량과 소모공정을 입력하세요.'],
+    ['셋트제품', '셋트제품 목록', '셋트제품 구성품을 추가하고 소요량과 소모공정을 입력하세요.'],
+  ])('uses the basic-info padding and fills the available grid area in the %s tab', async (tabName, gridName, description) => {
+    mockBasicInfoPickerApis();
+    renderCreate();
+    const basicInfo = await screen.findByRole('region', { name: '작업표준서 기본정보' });
+    fireEvent.click(screen.getByRole('tab', { name: new RegExp(tabName) }));
+    const panel = screen.getByRole('tabpanel', { name: new RegExp(tabName) });
+    const grid = await within(panel).findByRole('grid', { name: gridName });
+    const gridArea = grid.parentElement!;
+    const basicPadding = getComputedStyle(basicInfo);
+    const panelPadding = getComputedStyle(panel);
+    for (const side of ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'] as const) {
+      expect(panelPadding[side], side).toBe(basicPadding[side]);
+      expect(parseFloat(getComputedStyle(gridArea)[side]), side).toBe(0);
+    }
+    expect(getComputedStyle(gridArea).flex).toBe('1 0 320px');
+    expect(getComputedStyle(grid).minHeight).toBe('320px');
+    expect(within(panel).getByText(tabName, { exact: true })).toBeVisible();
+    expect(within(panel).getByText(description, { exact: true })).toBeVisible();
+    if (tabName === '부재료' || tabName === '셋트제품') {
+      expect(getComputedStyle(gridArea.parentElement!).flexGrow).toBe('1');
+    }
   }, PAGE_TEST_TIMEOUT);
 
   it('shows required header validation beside each field after a failed save', async () => {
@@ -547,9 +597,12 @@ describe('work standard create page', () => {
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: '배합비 (6)' }));
-    expect(
-      screen.getByText(/Rev 3의 배합비입니다\. 수정·추가는 품군에서 합니다\./),
-    ).toBeInTheDocument();
+    const notice = '제품 하위 배합비는 읽기 전용이며 저장되지 않습니다.';
+    const formulaPanel = screen.getByRole('tabpanel', { name: /배합비/ });
+    expect(within(formulaPanel).getByText(notice)).toBeInTheDocument();
+    expect(screen.getAllByText(notice)).toHaveLength(1);
+    expect(within(formulaPanel).getByText('배합비', { exact: true })).toBeVisible();
+    expect(within(formulaPanel).getByText('상위 품군에 등록된 배합비를 확인하세요.')).toBeVisible();
     expect(screen.queryByRole('button', { name: '원료 추가' })).not.toBeInTheDocument();
   }, PAGE_TEST_TIMEOUT);
 
@@ -590,9 +643,11 @@ describe('work standard create page', () => {
   it('loads an already registered item for editing and saves it without a new revision', async () => {
     mockWorkStandardApis();
     const onDirtyChange = vi.fn();
-    const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard').mockResolvedValue(
-      SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!,
-    );
+    const saved = SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!;
+    const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard').mockResolvedValue({
+      ...saved,
+      formulaRows: saved.formulaRows.map((row, index) => ({ ...row, contentWeight: index + 1 })),
+    });
     renderCreate(onDirtyChange);
     await screen.findByRole('region', { name: '작업표준서 기본정보' });
     await chooseMaterial('카카올라 밀크 생초콜릿');
@@ -681,9 +736,45 @@ describe('work standard create page', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /배합비/ }));
     fireEvent.click(await screen.findByRole('button', { name: '원료 추가' }));
+    const picker = await screen.findByRole('dialog', { name: '품목 선택' });
+    fireEvent.click(await within(picker).findByRole('button', { name: '현재 목록 전체 선택' }));
+    fireEvent.click(within(picker).getByRole('button', { name: '적용(1건)' }));
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '품목 선택' })).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
     expect(saveWorkStandard).not.toHaveBeenCalled();
+  }, PAGE_TEST_TIMEOUT);
+
+  it('shows the version-update requirement and preserves formula edits on ordinary save', async () => {
+    mockWorkStandardApis();
+    const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard');
+    await openLoadedMilkStandard();
+
+    fireEvent.click(screen.getByRole('tab', { name: /배합비/ }));
+    fireEvent.click(await screen.findByRole('button', { name: '원료 추가' }));
+    const picker = await screen.findByRole('dialog', { name: '품목 선택' });
+    fireEvent.click(await within(picker).findByRole('button', { name: '현재 목록 전체 선택' }));
+    fireEvent.click(within(picker).getByRole('button', { name: '적용(1건)' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '품목 선택' })).not.toBeInTheDocument());
+    let formulaRow = (await screen.findByRole('gridcell', { name: 'RAW-900' })).closest('[role="row"]')!;
+    fireEvent.doubleClick(within(formulaRow).getAllByRole('gridcell')[0]);
+    let input = within(formulaRow).getByRole('textbox');
+    fireEvent.change(input, { target: { value: '마' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(within(formulaRow).getByRole('gridcell', { name: '마' })).toBeInTheDocument());
+    formulaRow = screen.getByRole('gridcell', { name: 'RAW-900' }).closest('[role="row"]')!;
+    fireEvent.doubleClick(within(formulaRow).getAllByRole('gridcell')[5]);
+    input = within(formulaRow).getByRole('spinbutton');
+    fireEvent.change(input, { target: { value: '1' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(within(formulaRow).getByText('1.000')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+
+    expect(await screen.findByText('공정절차 또는 배합비 변경은 버전 갱신으로 저장해 주세요.')).toBeInTheDocument();
+    expect(saveWorkStandard).not.toHaveBeenCalled();
+    expect(screen.getByRole('gridcell', { name: 'RAW-900' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '버전 갱신' })).toBeEnabled();
   }, PAGE_TEST_TIMEOUT);
 
   it('resets the grid after saving so the same tab does not keep stale changes', async () => {
@@ -691,6 +782,7 @@ describe('work standard create page', () => {
     const base = SAMPLE_WORK_STANDARDS.find((item) => item.materialId === 2)!;
     const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard').mockResolvedValue({
       ...base,
+      formulaRows: base.formulaRows.map((row, index) => ({ ...row, contentWeight: index + 1 })),
       subMaterialRows: [],
       setProductRows: [],
       updatedAt: '2026-12-07T10:00:00',
@@ -742,6 +834,7 @@ describe('work standard create page', () => {
       managementNo: 'MGT-REV3',
       changeType: '배합변경',
       changeTypeCode: 'FORMULA_CHANGE',
+      changeTypeCodes: ['FORMULA_CHANGE', 'PROCESS_CHANGE'],
       changeReason: '배합 조정',
       applyStartDt: '2026-12-10',
       updatedAt: '2026-12-04T10:00:00',
@@ -763,13 +856,20 @@ describe('work standard create page', () => {
     const dialog = await screen.findByRole('dialog', { name: '버전 갱신' });
     const confirm = within(dialog).getByRole('button', { name: '버전 갱신' });
     expect(confirm).toBeDisabled();
-    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: '변경구분' }));
-    const listbox = await screen.findByRole('listbox');
-    expect(within(listbox).queryByRole('option', { name: '신규등록' })).not.toBeInTheDocument();
-    for (const label of ['품질분석규격변경', '배합변경', '공정변경']) {
-      expect(within(listbox).getByRole('option', { name: label })).toBeInTheDocument();
+    const changeTypeSelect = within(dialog).getByRole('combobox', { name: '변경구분' });
+    expect(changeTypeSelect).toHaveTextContent('선택');
+    fireEvent.mouseDown(changeTypeSelect);
+    const choices = await screen.findByRole('listbox', { name: '변경구분' });
+    expect(choices).toHaveAttribute('aria-multiselectable', 'true');
+    expect(within(choices).queryByRole('option', { name: '신규등록' })).not.toBeInTheDocument();
+    for (const label of ['품질분석규격변경', '배합변경', '공정변경', '부재료변경', '셋트제품변경']) {
+      expect(within(within(choices).getByRole('option', { name: label })).getByRole('checkbox')).toBeInTheDocument();
     }
-    fireEvent.click(within(listbox).getByRole('option', { name: '배합변경' }));
+    fireEvent.click(within(choices).getByRole('option', { name: '공정변경' }));
+    fireEvent.click(within(choices).getByRole('option', { name: '배합변경' }));
+    expect(changeTypeSelect).toHaveTextContent('배합변경, 공정변경');
+    fireEvent.keyDown(choices, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
     const reason = within(dialog).getByRole('textbox', { name: '변경사유' });
     expect(reason).toHaveAttribute('maxlength', '500');
     fireEvent.change(reason, { target: { value: '배합 조정' } });
@@ -779,7 +879,7 @@ describe('work standard create page', () => {
     await waitFor(() => expect(reviseWorkStandard).toHaveBeenCalledTimes(1));
     expect(saveWorkStandard).not.toHaveBeenCalled();
     expect(reviseWorkStandard).toHaveBeenCalledWith(base.workStandardId, expect.objectContaining({
-      changeTypeCode: 'FORMULA_CHANGE',
+      changeTypeCodes: ['FORMULA_CHANGE', 'PROCESS_CHANGE'],
       changeReason: '배합 조정',
       expectedUpdatedAt: '2026-08-06T14:14:00',
       header: expect.objectContaining({ managementNo: 'MGT-REV3', applyStartDt: '2026-12-10' }),
@@ -789,7 +889,7 @@ describe('work standard create page', () => {
     expect(within(basicInfo).getByLabelText('Revision No')).toHaveValue('Rev. 3');
     expect(within(basicInfo).getByLabelText('작업표준서 번호')).toHaveValue('WS-20261204-0002');
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
-    expect(within(basicInfo).getByRole('textbox', { name: '변경구분' })).toHaveValue('배합변경');
+    expect(within(basicInfo).getByRole('textbox', { name: '변경구분' })).toHaveValue('배합변경, 공정변경');
     expect(showSuccess).toHaveBeenCalledWith('작업표준서 버전이 갱신되었습니다. 작업표준서 번호: WS-20261204-0002 (Rev 3)');
     expect(screen.queryByText(/Rev 2\)\. 저장하면 이 작업표준서가 수정됩니다/)).not.toBeInTheDocument();
   }, PAGE_TEST_TIMEOUT);
@@ -842,21 +942,57 @@ describe('work standard create page', () => {
     fireEvent.click(revise);
 
     const dialog = await screen.findByRole('dialog', { name: '버전 갱신' });
-    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: '변경구분' }));
-    fireEvent.click(await screen.findByRole('option', { name: '공정변경' }));
+    const changeTypeSelect = within(dialog).getByRole('combobox', { name: '변경구분' });
+    fireEvent.mouseDown(changeTypeSelect);
+    const choices = await screen.findByRole('listbox', { name: '변경구분' });
+    fireEvent.click(within(choices).getByRole('option', { name: '공정변경' }));
+    fireEvent.click(within(choices).getByRole('option', { name: '부재료변경' }));
+    fireEvent.click(within(choices).getByRole('option', { name: '배합변경' }));
+    fireEvent.click(within(choices).getByRole('option', { name: '배합변경' }));
+    expect(within(within(choices).getByRole('option', { name: '배합변경' })).getByRole('checkbox')).not.toBeChecked();
+    fireEvent.keyDown(choices, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
     fireEvent.change(within(dialog).getByRole('textbox', { name: '변경사유' }), { target: { value: '공정 변경' } });
     fireEvent.click(within(dialog).getByRole('button', { name: '버전 갱신' }));
 
     await waitFor(() => expect(reviseWorkStandard).toHaveBeenCalledTimes(1));
     expect(await within(dialog).findByText('이미 사용 중인 관리번호입니다.')).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: '버전 갱신' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('combobox', { name: '변경구분' })).toHaveTextContent('공정변경');
+    expect(changeTypeSelect).toHaveTextContent('공정변경, 부재료변경');
+    fireEvent.mouseDown(changeTypeSelect);
+    const retainedChoices = await screen.findByRole('listbox', { name: '변경구분' });
+    expect(within(within(retainedChoices).getByRole('option', { name: '공정변경' })).getByRole('checkbox')).toBeChecked();
+    expect(within(within(retainedChoices).getByRole('option', { name: '부재료변경' })).getByRole('checkbox')).toBeChecked();
+    fireEvent.keyDown(retainedChoices, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
     expect(within(dialog).getByRole('textbox', { name: '변경사유' })).toHaveValue('공정 변경');
     expect(within(basicInfo).getByLabelText('Revision No')).toHaveValue('Rev. 2');
   }, PAGE_TEST_TIMEOUT);
 });
 
 describe('work standard copy and revise buttons', () => {
+  it('displays every saved change category using common-code labels with unknown-code fallback', () => {
+    render(
+      <WorkStandardBasicInfo
+        header={{
+          ...createEmptyWorkStandardHeader(),
+          changeTypeCode: 'PROCESS_CHANGE',
+          changeType: '공정변경',
+          changeTypeCodes: ['PROCESS_CHANGE', 'SUB_MATERIAL_CHANGE', 'EXISTING_CUSTOM'],
+        }}
+        onChange={vi.fn()}
+        onSelectMaterial={vi.fn()}
+        changeTypeOptions={[
+          { value: 'PROCESS_CHANGE', label: '공정변경' },
+          { value: 'SUB_MATERIAL_CHANGE', label: '부재료변경' },
+        ]}
+        itemKind={null}
+      />,
+    );
+    expect(screen.getByRole('textbox', { name: '변경구분' }))
+      .toHaveValue('공정변경, 부재료변경, EXISTING_CUSTOM');
+  });
+
   it('shows 복사 and 버전 갱신 at the right of the basic info and copies the content to a new item', async () => {
     mockWorkStandardApis();
     renderInRouter(
@@ -1063,5 +1199,89 @@ describe('work standard live formula rows', () => {
     act(() => result.current.trackFormula(formulaRows, true));
 
     expect(result.current).toHaveProperty('formulaRows', formulaRows);
+  });
+});
+
+describe('work standard ordinary-save version gate', () => {
+  it.each(['process', 'formula', 'both'] as const)(
+    'blocks an ordinary save when %s content changes and keeps the edits',
+    async (changedSection) => {
+      mockWorkStandardApis();
+      const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard');
+      const { result } = renderHook(() => useWorkStandardEditor({ mode: 'view', workStandardId: 2 }));
+      await waitFor(() => expect(result.current.loaded?.workStandardId).toBe(2));
+
+      const processRows = result.current.loaded!.processRows.map((row, index) =>
+        index === 0 ? { ...row, description: `${row.description} 수정` } : row,
+      );
+      const formulaRows = result.current.loaded!.formulaRows.map((row, index) =>
+        index === 0 ? { ...row, contentWeight: (row.contentWeight ?? 0) + 1 } : row,
+      );
+      act(() => {
+        if (changedSection === 'process' || changedSection === 'both') {
+          result.current.trackProcess(processRows, true);
+        }
+        if (changedSection === 'formula' || changedSection === 'both') {
+          result.current.trackFormula(formulaRows, true);
+        }
+      });
+
+      await act(async () => result.current.save());
+
+      expect(saveWorkStandard).not.toHaveBeenCalled();
+      expect(result.current.error).toBe('공정절차 또는 배합비 변경은 버전 갱신으로 저장해 주세요.');
+      if (changedSection === 'process' || changedSection === 'both') {
+        expect(result.current.processRows[0].description).toContain('수정');
+      }
+      if (changedSection === 'formula' || changedSection === 'both') {
+        expect(result.current.formulaRows[0].contentWeight).toBe(formulaRows[0].contentWeight);
+      }
+    },
+  );
+
+  it.each([
+    ['auxiliary materials', 2, 'sub'],
+    ['set-product rows', 1, 'set'],
+  ] as const)('allows an ordinary save when only %s change', async (_label, workStandardId, section) => {
+    mockWorkStandardApis();
+    const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard');
+    const { result } = renderHook(() => useWorkStandardEditor({ mode: 'view', workStandardId }));
+    await waitFor(() => expect(result.current.loaded?.workStandardId).toBe(workStandardId));
+    saveWorkStandard.mockResolvedValue(result.current.loaded!);
+
+    act(() => {
+      if (section === 'sub') {
+        result.current.trackSub(
+          result.current.loaded!.subMaterialRows.map((row, index) =>
+            index === 0 ? { ...row, requiredQty: row.requiredQty + 1 } : row,
+          ),
+          true,
+        );
+      } else {
+        result.current.trackSet(
+          result.current.loaded!.setProductRows.map((row, index) =>
+            index === 0 ? { ...row, remark: `${row.remark} 수정` } : row,
+          ),
+          true,
+        );
+      }
+    });
+    await act(async () => result.current.save());
+
+    expect(saveWorkStandard).toHaveBeenCalledTimes(1);
+    expect(result.current.error).toBe('');
+  });
+
+  it('allows an ordinary save when process and formula content are unchanged', async () => {
+    mockWorkStandardApis();
+    const saveWorkStandard = vi.spyOn(workStandardService, 'saveWorkStandard');
+    const { result } = renderHook(() => useWorkStandardEditor({ mode: 'view', workStandardId: 2 }));
+    await waitFor(() => expect(result.current.loaded?.workStandardId).toBe(2));
+    saveWorkStandard.mockResolvedValue(result.current.loaded!);
+
+    await act(async () => result.current.save());
+
+    expect(saveWorkStandard).toHaveBeenCalledTimes(1);
+    expect(result.current.error).toBe('');
   });
 });

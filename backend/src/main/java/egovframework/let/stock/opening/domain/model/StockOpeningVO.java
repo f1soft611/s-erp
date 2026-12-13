@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.time.LocalDate;
 import java.util.List;
 
+import egovframework.let.system.history.change.service.HistoryIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -43,9 +44,11 @@ public class StockOpeningVO implements Serializable {
     @Schema(description = "등록자 로그인 코드")
     private String createdBy;
 
+    @HistoryIgnore
     @Schema(description = "등록자 이름")
     private String createdByName;
 
+    @HistoryIgnore
     @Schema(description = "등록자 프로필 이미지")
     private String createdByProfileImage;
 
@@ -55,6 +58,7 @@ public class StockOpeningVO implements Serializable {
     @Schema(description = "수정자 로그인 코드")
     private String updatedBy;
 
+    @HistoryIgnore
     @Schema(description = "수정자 이름")
     private String updatedByName;
 

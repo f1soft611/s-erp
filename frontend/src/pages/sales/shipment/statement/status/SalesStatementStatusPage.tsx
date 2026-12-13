@@ -55,7 +55,7 @@ export function SalesStatementStatusPage(props: StatementPageProps) {
     <Box data-testid="sales-status-content" sx={{ px: 2, pt: 2, pb: 2, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 360, flex: 1 }}>
       <Box sx={{ flex: 1, minHeight: 320, minWidth: 0, overflow: 'hidden' }}>
         <F1Grid ariaLabel="거래명세서현황 목록" rows={rows} columns={columns} rowKey="salesStatementDetailId" highlightKeyword={appliedKeyword}
-          storageKey="sales-statement-status-grid-v1" features={[{ ftype: 'summary', dock: 'bottom' }]} loading={loading} showCheckbox={false} height="100%"
+          storageKey="sales-statement-status-grid-v2" features={[{ ftype: 'summary', dock: 'bottom' }]} loading={loading} showCheckbox={false} height="100%"
           minHeight={320} selectionMode="row" selectRowOnContextMenu={false} allowAddRowInContextMenu={false}
           allowDuplicateRowInContextMenu={false} allowDeleteRowInContextMenu={false}
           canExportExcel={Boolean(props.selectedMenuPermissions?.excel)} />

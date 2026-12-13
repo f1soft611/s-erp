@@ -283,6 +283,32 @@ class StockStatusServiceImplTest {
         assertThat(captor.getValue()).containsEntry("warehouseId", null).containsEntry("materialId", 2L);
     }
 
+    /** 납품 출고(SALES_DELIVERY)는 재고현황·수불부에서 출고로 분류된다. 사양서 20261209_004 3.4절. */
+    @Test
+    void salesDeliveryIsClassifiedAsOutbound() throws Exception {
+        assertThat(StockStatusServiceImpl.ioTypeName("SALES_DELIVERY")).isEqualTo("납품출고");
+        String sql;
+        try (java.io.InputStream in = getClass().getClassLoader().getResourceAsStream(
+                "egovframework/mapper/let/stock/status/EgovStockStatus_SQL_postgresql.xml")) {
+            assertThat(in).isNotNull();
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                out.write(buffer, 0, read);
+            }
+            sql = new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        java.util.regex.Matcher outLists = java.util.regex.Pattern
+                .compile("io_type IN \\(('PURCHASE_OUTBOUND'[^)]*)\\)").matcher(sql);
+        int count = 0;
+        while (outLists.find()) {
+            assertThat(outLists.group(1)).contains("'SALES_DELIVERY'");
+            count++;
+        }
+        assertThat(count).as("출고 집계 목록").isGreaterThanOrEqualTo(2);
+    }
+
     @Test
     void requiresTenant() {
         assertThatThrownBy(() -> service.listStatus(null, new StockStatusSearchVO()))

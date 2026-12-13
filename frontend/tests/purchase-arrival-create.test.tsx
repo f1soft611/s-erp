@@ -88,6 +88,14 @@ function candidate(detailId: number, supplierId: number, overrides: Partial<Purc
   };
 }
 
+function arrivalItem(details: PurchaseArrivalDetailItem[] = []): PurchaseArrivalItem {
+  return {
+    purchaseArrivalId: 1, arrivalNo: 'MP-20261116-0001', arrivalDt: '2026-11-16', supplierId: 4, supplierCode: 'S4',
+    supplierName: '구매처4', currencyCode: 'KRW', taxType: 'TAXABLE', vatIncludedAt: 'N', supplyAmt: 5000, vatAmt: 500,
+    totalAmt: 5500, useAt: 'Y', details,
+  };
+}
+
 describe('material arrival rows and payload', () => {
   it('defaults a row to the remaining quantity and the order price with the order vat rules', () => {
     const row = candidateToRow(candidate(51, 4, { remainQty: 7 }), 'TAXABLE', false);
@@ -178,7 +186,7 @@ describe('PurchaseArrivalCreatePage', () => {
       }
       return { resultList: [] };
     });
-    apiPostMock.mockResolvedValue({ item: { purchaseArrivalId: 1, arrivalNo: 'MP-20261116-0001' } });
+    apiPostMock.mockResolvedValue({ item: arrivalItem() });
   });
 
   async function openPicker() {
@@ -229,7 +237,7 @@ describe('PurchaseArrivalCreatePage', () => {
   it('tells the user which receipt was registered automatically for the no-inspection rows', async () => {
     apiPostMock.mockResolvedValue({
       item: {
-        purchaseArrivalId: 1, arrivalNo: 'MP-20261117-0001', autoReceiptNo: 'MI-20261117-0001', autoReceiptCount: 1,
+        ...arrivalItem(), arrivalNo: 'MP-20261117-0001', autoReceiptNo: 'MI-20261117-0001', autoReceiptCount: 1,
       },
     });
     const { dialog, grid } = await openPicker();
@@ -318,14 +326,6 @@ describe('가입고 Location(보관위치)', () => {
       supplyAmt: 5000, vatAmt: 500, totalAmt: 5500, warehouseId: 1, warehouseName: '자재창고', manufactureDt: null,
       expireDt: null, lotNo: null, inspectAt: 'Y', remark: null, receiptNo: null, inspectionNo: null,
       locationCode: 'A-01', locationName: 'A구역 1열', ...overrides,
-    };
-  }
-
-  function arrivalItem(details: PurchaseArrivalDetailItem[]): PurchaseArrivalItem {
-    return {
-      purchaseArrivalId: 1, arrivalNo: 'MP-20261116-0001', arrivalDt: '2026-11-16', supplierId: 4, supplierCode: 'S4',
-      supplierName: '구매처4', currencyCode: 'KRW', taxType: 'TAXABLE', vatIncludedAt: 'N', supplyAmt: 5000, vatAmt: 500,
-      totalAmt: 5500, useAt: 'Y', details,
     };
   }
 
@@ -427,7 +427,7 @@ describe('가입고 Location(보관위치)', () => {
     beforeEach(() => {
       vi.clearAllMocks();
       current = arrivalItem([detail(1), detail(2, { receiptNo: 'MI-20261117-0001', locationCode: 'B-02', locationName: 'B구역 2열' })]);
-      apiPostMock.mockResolvedValue({ item: { purchaseArrivalId: 1, arrivalNo: 'MP-20261116-0001' } });
+      apiPostMock.mockResolvedValue({ item: arrivalItem([detail(1)]) });
       apiPutMock.mockImplementation(async () => ({ item: current }));
     });
 
@@ -482,6 +482,8 @@ describe('가입고 Location(보관위치)', () => {
       fireEvent.click(screen.getByRole('button', { name: '저장' }));
       await waitFor(() => expect(apiPostMock).toHaveBeenCalledTimes(1));
       expect(apiPostMock.mock.calls[0][1]).toMatchObject({ details: [{ purchaseOrderDetailId: 51, locationCode: 'A-01' }] });
+      expect(await screen.findByDisplayValue('MP-20261116-0001')).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: /^가입고일/ })).toHaveValue('2026-11-16');
     });
 
     it('hides the Location column and sends an empty code when WMS is not used', async () => {

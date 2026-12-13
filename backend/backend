@@ -1578,3 +1578,792 @@ Caused by: java.lang.ClassNotFoundException: Cannot find class: egovframework.le
 	at org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext.onRefresh(ServletWebServerApplicationContext.java:162) ~[spring-boot-2.7.18.jar:2.7.18]
 	... 13 more
 
+2026-12-11 15:25:11.727  INFO 48676 --- [main] e.c.EgovMessageSourceTest                : Starting EgovMessageSourceTest using Java 17.0.5 on DESKTOP-5SU83PF with PID 48676 (started by socra in D:\f1soft\dev\react\S-ERP\.worktrees\sales-delivery-stock-followup\backend)
+2026-12-11 15:25:11.732  INFO 48676 --- [main] e.c.EgovMessageSourceTest                : The following 1 profile is active: "dev"
+2026-12-11 15:25:11.893  INFO 48676 --- [main] e.c.EgovMessageSourceTest                : Started EgovMessageSourceTest in 0.683 seconds (JVM running for 16.485)
+2026-12-11 15:25:12.554  WARN 48676 --- [main] e.c.j.JwtAuthenticationFilter            : Invalid JWT token: Invalid token
+2026-12-11 15:25:12.654  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:12.655  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:12.655  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:12.697  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:12.698  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:12.698  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:12.730  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:12.731  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:12.731  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:12.770  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:12.771  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:12.771  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:12.802  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:12.802  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:12.802  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:12.832  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:12.832  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:12.833  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:12.865  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:12.866  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:12.866  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:12.898  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:12.899  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:12.899  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:12.932  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:12.932  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:12.933  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:12.960  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:12.960  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:12.961  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:12.992  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:12.992  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:12.993  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:13.031  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.031  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.032  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.061  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.061  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.061  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.089  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.089  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.090  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.114  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.114  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.115  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.139  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.140  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.140  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.161  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.161  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.162  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.183  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.184  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.184  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.201  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.201  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.201  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.229  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.229  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.229  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.260  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.261  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.261  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.287  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.287  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.287  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.317  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.318  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.318  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.349  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.350  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.350  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.377  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.378  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.378  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.407  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.408  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.409  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.444  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.445  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.445  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.468  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.469  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.469  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.836  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.836  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.837  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:13.867  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.868  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.868  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.891  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.892  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.892  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.910  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.910  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.911  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.937  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.937  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.937  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.952  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.952  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.952  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:13.975  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:13.976  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:13.976  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.007  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.008  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.008  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.037  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.038  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.038  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.069  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.069  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.069  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.097  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.098  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.098  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.127  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.127  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.128  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.156  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.156  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.157  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.184  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.185  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.186  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.210  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.211  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.211  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.237  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.237  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.238  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:14.266  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.266  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.267  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.305  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.305  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.305  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.343  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.343  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.343  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.378  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.379  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.379  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.412  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.412  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.412  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.430  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.431  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.431  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.449  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.449  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.449  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.466  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.467  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.467  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.486  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.486  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.486  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.720  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.721  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.721  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.735  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.736  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.736  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:14.749  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:14.749  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:14.750  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:15.070  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:15.070  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:15.070  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:15.085  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:15.086  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:15.086  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:15.105  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:15.105  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:15.105  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:15.119  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:15.120  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:15.120  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:15.140  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:15.140  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:15.141  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:15.162  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:15.162  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:15.162  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:15.183  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:15.183  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:15.184  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:15.202  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:15.202  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:15.202  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:15.217  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:15.217  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:15.217  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:15.229  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:15.230  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:15.230  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:15.241  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:15.242  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:15.242  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:16.548  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:16.548  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:16.549  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:16.606  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:16.606  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:16.607  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:16.631  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:16.631  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:16.631  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:16.655  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:16.655  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:16.655  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:16.678  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:16.678  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:16.679  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:16.696  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:16.697  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:16.697  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:16.720  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:16.720  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:16.720  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:18.348  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:18.348  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:18.349  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:18.366  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:18.367  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:18.367  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:18.391  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:18.391  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:18.391  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:18.406  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:18.406  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:18.407  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:18.427  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:18.428  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:18.428  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:18.454  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:18.454  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:18.454  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:18.472  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:18.472  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:18.472  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:18.488  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:18.489  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:18.489  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:18.508  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:18.508  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:18.509  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:18.529  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:18.530  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:18.531  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:18.553  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:18.554  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:18.554  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:18.572  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:18.573  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:18.573  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:18.595  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:18.595  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:18.596  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:25.823  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:25.823  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:25.823  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:25.862  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:25.862  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:25.862  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:25.890  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:25.891  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:25.891  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:25.932  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:25.932  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:25.932  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:25.936  WARN 48676 --- [main] .w.s.m.s.DefaultHandlerExceptionResolver : Resolved [org.springframework.web.bind.MissingServletRequestParameterException: Required request parameter 'materialId' for method parameter type Long is not present]
+2026-12-11 15:25:25.959  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:25.960  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:25.960  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:25.981  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:25.981  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:25.981  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:26.010  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:26.011  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:26.011  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:26.040  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:26.040  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:26.041  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:26.073  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:26.073  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:26.074  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:26.100  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:26.101  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:26.101  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:26.135  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:26.135  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:26.136  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:28.512  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.512  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.513  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.538  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.539  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.539  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.555  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.555  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.556  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.584  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.585  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.585  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.620  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.620  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.620  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.639  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.640  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.640  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.654  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.654  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.654  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.680  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.680  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.680  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.685  WARN 48676 --- [main] .w.s.m.s.DefaultHandlerExceptionResolver : Resolved [org.springframework.http.converter.HttpMessageNotReadableException: JSON parse error: Unexpected end-of-input within/between Object entries; nested exception is com.fasterxml.jackson.core.io.JsonEOFException: Unexpected end-of-input within/between Object entries<EOL> at [Source: (org.springframework.util.StreamUtils$NonClosingInputStream); line: 1, column: 17]]
+2026-12-11 15:25:28.697  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.697  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.697  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.728  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.729  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.729  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.750  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.750  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.751  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:28.794  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.794  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.794  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.816  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.816  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.816  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.847  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.847  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.848  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.860  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.861  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.861  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.884  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.884  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.885  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.900  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.900  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.901  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:28.934  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.935  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.935  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.953  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.953  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.953  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.973  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.974  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.974  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:28.993  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:28.994  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:28.994  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:29.405  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:29.405  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:29.405  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:29.424  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:29.424  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:29.424  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:29.466  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:29.467  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:29.467  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:29.600  WARN 48676 --- [main] e.l.d.s.i.DashboardServiceImpl           : Dashboard approval summary unavailable
+2026-12-11 15:25:29.606  WARN 48676 --- [main] e.l.d.s.i.DashboardServiceImpl           : Dashboard notice summary unavailable
+2026-12-11 15:25:29.610  WARN 48676 --- [main] e.l.d.s.i.DashboardServiceImpl           : Dashboard approval summary unavailable
+2026-12-11 15:25:31.336  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:31.336  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:31.336  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:31.367  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:31.368  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:31.368  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:31.386  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:31.386  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:31.386  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:31.405  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:31.405  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:31.405  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:31.427  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:31.427  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:31.428  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:31.449  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:31.450  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:31.450  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:31.503  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:31.504  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:31.504  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:31.520  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:31.520  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:31.520  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:32.020  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:32.020  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:32.020  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:32.276  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:32.276  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:32.277  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:32.286  WARN 48676 --- [main] .w.s.m.s.DefaultHandlerExceptionResolver : Resolved [org.springframework.web.HttpRequestMethodNotSupportedException: Request method 'POST' not supported]
+2026-12-11 15:25:32.298  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:32.299  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:32.299  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:32.308  WARN 48676 --- [main] .w.s.m.s.DefaultHandlerExceptionResolver : Resolved [org.springframework.web.bind.MissingServletRequestParameterException: Required request parameter 'postId' for method parameter type Long is not present]
+2026-12-11 15:25:32.309  WARN 48676 --- [main] .w.s.m.s.DefaultHandlerExceptionResolver : Resolved [org.springframework.web.bind.MissingServletRequestParameterException: Required request parameter 'postId' for method parameter type Long is not present]
+2026-12-11 15:25:32.310  WARN 48676 --- [main] .w.s.m.s.DefaultHandlerExceptionResolver : Resolved [org.springframework.web.multipart.support.MissingServletRequestPartException: Required request part 'file' is not present]
+2026-12-11 15:25:32.324  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:32.324  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:32.324  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:32.357  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:32.357  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:32.357  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:32.377  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:32.377  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:32.378  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:32.382  WARN 48676 --- [main] .w.s.m.s.DefaultHandlerExceptionResolver : Resolved [org.springframework.web.multipart.support.MissingServletRequestPartException: Required request part 'file' is not present]
+2026-12-11 15:25:32.390  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:32.391  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:32.391  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:32.406  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:32.406  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:32.406  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:32.778  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:32.778  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:32.778  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:32.792  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:32.792  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:32.792  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:32.827  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:32.827  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:32.827  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:32.841  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:32.841  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:32.842  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:36.326  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:36.326  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:36.326  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:36.354  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:36.354  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:36.355  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:36.365  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:36.365  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:36.365  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:36.385  WARN 48676 --- [main] e.l.g.r.RealtimePublisher                : Realtime delivery failed; clients will resynchronize.
+2026-12-11 15:25:36.731  INFO 48676 --- [main] o.s.s.w.DefaultSecurityFilterChain       : Will secure any request with [org.springframework.security.web.session.DisableEncodeUrlFilter@1496fc38, org.springframework.web.filter.CharacterEncodingFilter@4807382f, org.springframework.security.web.context.request.async.WebAsyncManagerIntegrationFilter@4a02814e, org.springframework.security.web.context.SecurityContextPersistenceFilter@355a0cfb, org.springframework.security.web.header.HeaderWriterFilter@5c37d3a8, org.springframework.web.filter.CorsFilter@7efc8091, org.springframework.web.multipart.support.MultipartFilter@71f4b59c, org.springframework.security.web.authentication.logout.LogoutFilter@2495d489, egovframework.com.jwt.JwtAuthenticationFilter@578bb952, org.springframework.security.web.savedrequest.RequestCacheAwareFilter@6dc9e869, org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter@6f2d3666, org.springframework.security.web.authentication.AnonymousAuthenticationFilter@7934139d, org.springframework.security.web.session.SessionManagementFilter@774caff3, org.springframework.security.web.access.ExceptionTranslationFilter@5dfdb548, org.springframework.security.web.access.intercept.AuthorizationFilter@6b0f06b9]
+2026-12-11 15:25:36.751  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:36.751  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:36.752  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:36.769  WARN 48676 --- [main] e.c.j.JwtAuthenticationFilter            : Invalid JWT token: invalid
+2026-12-11 15:25:36.851  INFO 48676 --- [main] o.s.s.w.DefaultSecurityFilterChain       : Will secure any request with [org.springframework.security.web.session.DisableEncodeUrlFilter@7eca07bd, org.springframework.web.filter.CharacterEncodingFilter@7568df9c, org.springframework.security.web.context.request.async.WebAsyncManagerIntegrationFilter@1f851d46, org.springframework.security.web.context.SecurityContextPersistenceFilter@357c3c8f, org.springframework.security.web.header.HeaderWriterFilter@4c8d3b5c, org.springframework.web.filter.CorsFilter@bddfcff, org.springframework.web.multipart.support.MultipartFilter@720aa646, org.springframework.security.web.authentication.logout.LogoutFilter@7dd24a05, egovframework.com.jwt.JwtAuthenticationFilter@41ad05d0, org.springframework.security.web.savedrequest.RequestCacheAwareFilter@ee021ff, org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter@2b92aca4, org.springframework.security.web.authentication.AnonymousAuthenticationFilter@257b60ef, org.springframework.security.web.session.SessionManagementFilter@546adc8f, org.springframework.security.web.access.ExceptionTranslationFilter@1e84a463, org.springframework.security.web.access.intercept.AuthorizationFilter@4c7b06f7]
+2026-12-11 15:25:36.857  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:36.858  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:36.858  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:36.971  INFO 48676 --- [main] o.s.s.w.DefaultSecurityFilterChain       : Will secure any request with [org.springframework.security.web.session.DisableEncodeUrlFilter@3a1a08f9, org.springframework.web.filter.CharacterEncodingFilter@3ecae84c, org.springframework.security.web.context.request.async.WebAsyncManagerIntegrationFilter@2f0100cf, org.springframework.security.web.context.SecurityContextPersistenceFilter@69f68a38, org.springframework.security.web.header.HeaderWriterFilter@4529cb82, org.springframework.web.filter.CorsFilter@c844d52, org.springframework.web.multipart.support.MultipartFilter@54878611, org.springframework.security.web.authentication.logout.LogoutFilter@4e730b9b, egovframework.com.jwt.JwtAuthenticationFilter@3d669179, org.springframework.security.web.savedrequest.RequestCacheAwareFilter@139cb382, org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter@18e20fa8, org.springframework.security.web.authentication.AnonymousAuthenticationFilter@7fdd676e, org.springframework.security.web.session.SessionManagementFilter@621b834, org.springframework.security.web.access.ExceptionTranslationFilter@57b5b4b0, org.springframework.security.web.access.intercept.AuthorizationFilter@30127693]
+2026-12-11 15:25:36.980  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:36.981  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:36.981  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:40.907  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:40.907  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:40.907  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:40.923  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:40.923  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:40.924  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:40.935  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:40.935  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:40.935  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:41.096  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:41.096  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:41.096  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:41.115  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:41.115  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:41.115  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:41.255  INFO 48676 --- [main] o.s.t.c.s.DefaultTestContextBootstrapper : Loaded default TestExecutionListener class names from location [META-INF/spring.factories]: [org.springframework.boot.test.mock.mockito.MockitoTestExecutionListener, org.springframework.boot.test.mock.mockito.ResetMocksTestExecutionListener, org.springframework.boot.test.autoconfigure.restdocs.RestDocsTestExecutionListener, org.springframework.boot.test.autoconfigure.web.client.MockRestServiceServerResetTestExecutionListener, org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrintOnlyOnFailureTestExecutionListener, org.springframework.boot.test.autoconfigure.web.servlet.WebDriverTestExecutionListener, org.springframework.boot.test.autoconfigure.webservices.client.MockWebServiceServerTestExecutionListener, org.springframework.test.context.web.ServletTestExecutionListener, org.springframework.test.context.support.DirtiesContextBeforeModesTestExecutionListener, org.springframework.test.context.event.ApplicationEventsTestExecutionListener, org.springframework.test.context.support.DependencyInjectionTestExecutionListener, org.springframework.test.context.support.DirtiesContextTestExecutionListener, org.springframework.test.context.transaction.TransactionalTestExecutionListener, org.springframework.test.context.jdbc.SqlScriptsTestExecutionListener, org.springframework.test.context.event.EventPublishingTestExecutionListener]
+2026-12-11 15:25:41.255  INFO 48676 --- [main] o.s.t.c.s.DefaultTestContextBootstrapper : Using TestExecutionListeners: [org.springframework.test.context.web.ServletTestExecutionListener@23b3abdc, org.springframework.test.context.support.DirtiesContextBeforeModesTestExecutionListener@4f498140, org.springframework.test.context.event.ApplicationEventsTestExecutionListener@4c0f1c4b, org.springframework.boot.test.mock.mockito.MockitoTestExecutionListener@6d5edd8e, org.springframework.test.context.support.DependencyInjectionTestExecutionListener@538d76b2, org.springframework.test.context.support.DirtiesContextTestExecutionListener@50cdbe02, org.springframework.test.context.transaction.TransactionalTestExecutionListener@64141d14, org.springframework.test.context.jdbc.SqlScriptsTestExecutionListener@7f3d0eb5, org.springframework.test.context.event.EventPublishingTestExecutionListener@473dcf06, org.springframework.boot.test.mock.mockito.ResetMocksTestExecutionListener@7a3d444d, org.springframework.boot.test.autoconfigure.restdocs.RestDocsTestExecutionListener@3e051aa3, org.springframework.boot.test.autoconfigure.web.client.MockRestServiceServerResetTestExecutionListener@295af370, org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrintOnlyOnFailureTestExecutionListener@364ca2, org.springframework.boot.test.autoconfigure.web.servlet.WebDriverTestExecutionListener@10397fc5, org.springframework.boot.test.autoconfigure.webservices.client.MockWebServiceServerTestExecutionListener@6ffaf63]
+2026-12-11 15:25:42.398  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:42.398  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:42.398  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:42.419  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:42.419  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:42.419  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:42.420  WARN 48676 --- [main] .w.s.m.s.DefaultHandlerExceptionResolver : Resolved [org.springframework.web.bind.MissingServletRequestParameterException: Required request parameter 'materialId' for method parameter type Long is not present]
+2026-12-11 15:25:42.421  WARN 48676 --- [main] .w.s.m.s.DefaultHandlerExceptionResolver : Resolved [org.springframework.web.bind.MissingServletRequestParameterException: Required request parameter 'customerId' for method parameter type Long is not present]
+2026-12-11 15:25:42.432  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:42.432  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:42.432  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:42.447  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:42.447  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:42.448  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:42.461  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:42.461  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:42.461  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:42.480  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:42.481  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:42.481  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:42.502  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:42.503  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:42.503  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:42.517  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:42.517  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:42.517  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:42.528  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:42.528  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:42.528  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:43.038  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:43.039  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:43.039  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:43.055  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:43.055  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:43.056  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:43.064  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:43.064  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:43.064  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:43.181  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:43.181  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:43.181  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:43.201  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:43.201  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:43.202  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:43.216  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:43.216  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:43.216  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:43.511  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:43.511  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:43.511  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:43.531  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:43.531  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:43.531  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:43.552  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:43.552  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:43.552  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:43.572  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:43.572  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:43.572  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:43.589  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:43.589  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:43.589  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:43.615  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:43.615  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:43.615  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:43.631  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:43.631  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:43.631  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:51.438  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:51.438  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:51.438  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:51.450  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:51.450  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:51.450  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:51.465  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:51.465  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:51.466  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:51.467  WARN 48676 --- [main] .w.s.m.s.DefaultHandlerExceptionResolver : Resolved [org.springframework.web.bind.MissingServletRequestParameterException: Required request parameter 'keyword' for method parameter type String is not present]
+2026-12-11 15:25:51.468  WARN 48676 --- [main] .w.s.m.s.DefaultHandlerExceptionResolver : Resolved [org.springframework.web.method.annotation.MethodArgumentTypeMismatchException: Failed to convert value of type 'java.lang.String' to required type 'int'; nested exception is java.lang.NumberFormatException: For input string: "x"]
+2026-12-11 15:25:51.608  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:51.608  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:51.608  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:51.625  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:51.625  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:51.625  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:51.648  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:51.648  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:51.648  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:51.982  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:51.982  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:51.982  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.004  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.004  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.004  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.021  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.021  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.021  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.031  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.031  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.031  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.272  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.273  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.273  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.285  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.285  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.285  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.337  WARN 48676 --- [main] e.l.s.h.a.s.i.SystemAccessLogServiceImpl : 접속 이력 기록 실패: IllegalStateException
+2026-12-11 15:25:52.338  WARN 48676 --- [main] e.l.s.h.a.s.i.SystemAccessLogServiceImpl : 접속 이력 기록 실패: Exception
+2026-12-11 15:25:52.373  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.374  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.374  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.411 ERROR 48676 --- [main] s.h.c.s.i.SystemChangeHistoryServiceImpl : 업무 변경 시스템 댓글 기록 실패: doc=SALES_ORDER, docId=10, action=CREATE, cause=IllegalStateException
+2026-12-11 15:25:52.490 ERROR 48676 --- [main] s.h.c.s.i.SystemChangeHistoryServiceImpl : 업무 변경 이력 기록 실패: doc=SALES_ORDER, docId=10, action=CREATE, cause=IllegalStateException
+2026-12-11 15:25:52.499 ERROR 48676 --- [main] s.h.c.s.i.SystemChangeHistoryServiceImpl : 업무 변경 이력 기록 실패: doc=SALES_ORDER, docId=10, action=CREATE, cause=IllegalStateException
+2026-12-11 15:25:52.514 ERROR 48676 --- [main] s.h.c.s.i.SystemChangeHistoryServiceImpl : 업무 변경 이력 기록 실패: doc=SALES_ORDER, docId=10, action=CREATE, cause=IllegalArgumentException
+2026-12-11 15:25:52.528 ERROR 48676 --- [main] s.h.c.s.i.SystemChangeHistoryServiceImpl : 업무 변경 이력 기록 건너뜀: 필수값 누락 doc=null, docId=10, action=CREATE
+2026-12-11 15:25:52.528 ERROR 48676 --- [main] s.h.c.s.i.SystemChangeHistoryServiceImpl : 업무 변경 이력 기록 건너뜀: 필수값 누락 doc=SALES_ORDER, docId=10, action=CREATE
+2026-12-11 15:25:52.528 ERROR 48676 --- [main] s.h.c.s.i.SystemChangeHistoryServiceImpl : 업무 변경 이력 기록 건너뜀: 필수값 누락 doc=SALES_ORDER, docId=null, action=CREATE
+2026-12-11 15:25:52.529 ERROR 48676 --- [main] s.h.c.s.i.SystemChangeHistoryServiceImpl : 업무 변경 이력 기록 건너뜀: 스냅샷 누락 doc=SALES_ORDER, docId=10, action=CREATE
+2026-12-11 15:25:52.529 ERROR 48676 --- [main] s.h.c.s.i.SystemChangeHistoryServiceImpl : 업무 변경 이력 기록 건너뜀: 스냅샷 누락 doc=SALES_ORDER, docId=10, action=UPDATE
+2026-12-11 15:25:52.529 ERROR 48676 --- [main] s.h.c.s.i.SystemChangeHistoryServiceImpl : 업무 변경 이력 기록 건너뜀: 스냅샷 누락 doc=SALES_ORDER, docId=10, action=UPDATE
+2026-12-11 15:25:52.529 ERROR 48676 --- [main] s.h.c.s.i.SystemChangeHistoryServiceImpl : 업무 변경 이력 기록 건너뜀: 스냅샷 누락 doc=SALES_ORDER, docId=10, action=DELETE
+2026-12-11 15:25:52.546 ERROR 48676 --- [main] s.h.c.s.i.SystemChangeHistoryServiceImpl : 업무 변경 이력 기록 실패: doc=SALES_ORDER, docId=10, action=CREATE, cause=IllegalStateException
+2026-12-11 15:25:52.553 ERROR 48676 --- [main] s.h.c.s.i.SystemChangeHistoryServiceImpl : 업무 변경 이력 기록 실패: doc=SALES_ORDER, docId=10, action=CREATE, cause=IllegalStateException
+2026-12-11 15:25:52.556 ERROR 48676 --- [main] s.h.c.s.i.SystemChangeHistoryServiceImpl : 업무 변경 이력 기록 실패: doc=SALES_ORDER, docId=10, action=UPDATE, cause=IllegalStateException
+2026-12-11 15:25:52.557 ERROR 48676 --- [main] s.h.c.s.i.SystemChangeHistoryServiceImpl : 업무 변경 이력 기록 실패: doc=SALES_ORDER, docId=10, action=DELETE, cause=IllegalStateException
+2026-12-11 15:25:52.573 ERROR 48676 --- [main] s.h.c.s.i.SystemChangeHistoryServiceImpl : 업무 변경 이력 기록 건너뜀: 스냅샷 크기 초과 doc=SALES_ORDER, docId=10, action=CREATE
+2026-12-11 15:25:52.644  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.644  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.645  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.688  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.688  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.689  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:52.707  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.707  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.708  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.723  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.723  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.723  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.737  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.737  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.737  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.750  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.750  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.750  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.769  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.769  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.769  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.783  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.783  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.783  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.797  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.797  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.797  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.811  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.811  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.811  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.834  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.835  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.835  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.853  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.853  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.853  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.869  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.869  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.870  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:52.888  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.888  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.888  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.901  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.901  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.901  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.915  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.915  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.916  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.930  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.930  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.931  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:52.943  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:52.943  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:52.943  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:53.268  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.268  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.268  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:53.282  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.283  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.283  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:53.299  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.299  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.300  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:53.310  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.310  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.311  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:53.326  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.326  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.327  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:53.339  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.340  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.340  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:53.384  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.384  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.384  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:53.399  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.399  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.399  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:53.411  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.412  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.412  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:53.438  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.438  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.438  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:53.453  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.453  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.454  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:53.468  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.468  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.468  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:53.480  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.480  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.481  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:53.495  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.495  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.495  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:53.507  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.507  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.507  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:53.519  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.519  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.519  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:53.532  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.532  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.532  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:53.547  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.547  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.548  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:53.566  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.566  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.567  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:53.589  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.589  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.589  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:53.602  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.603  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.603  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:53.634  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:53.634  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:53.634  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:54.031  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:54.031  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:54.032  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:54.044  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:54.044  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:54.044  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:54.057  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:54.057  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:54.057  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:54.081  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:54.082  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:54.082  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:54.101  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:54.101  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:54.101  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:54.115  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:54.115  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:54.115  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:54.126  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:54.126  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:54.126  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:54.134  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:54.134  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:54.135  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 1 ms
+2026-12-11 15:25:54.149  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:54.149  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:54.149  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:54.166  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:54.166  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:54.166  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:54.180  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:54.180  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:54.180  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:54.195  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:54.195  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:54.195  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:54.209  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:54.209  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:54.209  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:54.224  INFO 48676 --- [main] o.s.m.w.MockServletContext               : Initializing Spring TestDispatcherServlet ''
+2026-12-11 15:25:54.224  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Initializing Servlet ''
+2026-12-11 15:25:54.224  INFO 48676 --- [main] o.s.t.w.s.TestDispatcherServlet          : Completed initialization in 0 ms
+2026-12-11 15:25:54.436  WARN 48676 --- [main] e.l.u.u.s.i.EgovLoginServiceImpl         : Login rejected: locked account userId=hong.gd
+2026-12-11 15:25:54.439  INFO 48676 --- [main] e.l.u.u.s.i.EgovLoginServiceImpl         : Login successful: userId=hong.gd
+2026-12-11 15:25:54.441  WARN 48676 --- [main] e.l.u.u.s.i.EgovLoginServiceImpl         : Login failed: userId=hong.gd
+2026-12-11 15:25:54.444  WARN 48676 --- [main] e.l.u.u.s.i.EgovLoginServiceImpl         : Login failed: userId=hong.gd
+2026-12-11 15:25:54.446  INFO 48676 --- [main] e.l.u.u.s.i.EgovLoginServiceImpl         : Login successful: userId=hong.gd
+2026-12-11 15:25:54.448  WARN 48676 --- [main] e.l.u.u.s.i.EgovLoginServiceImpl         : Login failed: userId=hong.gd
+2026-12-11 15:25:54.450  WARN 48676 --- [main] e.l.u.u.s.i.EgovLoginServiceImpl         : Login failed: userId=hong.gd
+2026-12-11 15:25:54.454  INFO 48676 --- [main] e.l.u.u.s.i.EgovLoginServiceImpl         : Login successful: userId=hong.gd
+2026-12-11 15:25:54.457  INFO 48676 --- [main] e.l.u.u.s.i.EgovLoginServiceImpl         : Login successful: userId=admin
+2026-12-11 15:25:54.458  WARN 48676 --- [main] e.l.u.u.s.i.EgovLoginServiceImpl         : Login failed: userId=unknown
+2026-12-11 15:25:54.715  INFO 48676 --- [main] e.l.u.u.w.EgovLoginApiController         : === 로그아웃 시작 ===
+2026-12-11 15:25:54.718  INFO 48676 --- [main] e.l.u.u.w.EgovLoginApiController         : === 로그아웃 시작 ===
+2026-12-11 15:25:54.718  INFO 48676 --- [main] e.l.u.u.w.EgovLoginApiController         : === 로그아웃 시작 ===
+2026-12-11 15:25:54.730  WARN 48676 --- [main] e.l.u.u.w.EgovLoginApiController         : 로그인 성공 이력 기록 실패: db down
+2026-12-11 15:25:54.731  WARN 48676 --- [main] e.l.u.u.w.EgovLoginApiController         : 로그인 실패 이력 기록 실패: db down
+2026-12-11 15:25:54.732  INFO 48676 --- [main] e.l.u.u.w.EgovLoginApiController         : === 로그아웃 시작 ===
+2026-12-11 15:25:54.732  WARN 48676 --- [main] e.l.u.u.w.EgovLoginApiController         : 로그아웃 이력 기록 실패: db down
+2026-12-11 15:25:54.735  WARN 48676 --- [main] e.l.u.u.w.EgovLoginApiController         : systemAccessLogService 미설정: 접속 이력이 기록되지 않습니다
+2026-12-11 15:25:54.736  INFO 48676 --- [main] e.l.u.u.w.EgovLoginApiController         : === 로그아웃 시작 ===
+2026-12-11 15:25:54.736  INFO 48676 --- [main] e.l.u.u.w.EgovLoginApiController         : === 로그아웃 시작 ===

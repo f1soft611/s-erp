@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <script src="assets/gsap.min.js"></script>
+  <style>
+    @font-face { font-family: Korean; src: local("Malgun Gothic"); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+    #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; font-family: Korean, sans-serif; color: #102b2b; background: #f4f7f6; }
+    .scene { position: absolute; inset: 0; overflow: hidden; background: #f4f7f6; }
+    .topline { position: absolute; left: 140px; top: 105px; font-size: 30px; font-weight: 700; color: #087166; letter-spacing: 3px; }
+    h1 { position: absolute; left: 140px; top: 175px; margin: 0; font-size: 82px; line-height: 1.28; letter-spacing: -4px; }
+    .desc { position: absolute; left: 145px; top: 410px; font-size: 37px; line-height: 1.5; color: #365754; }
+    .accent { color: #087166; }
+    .diagram { position: absolute; left: 140px; top: 600px; width: 1640px; height: 260px; }
+    .node { position: absolute; top: 34px; width: 360px; height: 160px; background: #ffffff; border: 3px solid #b8d1cc; border-radius: 22px; display: flex; flex-direction: column; justify-content: center; padding: 0 34px; }
+    .node strong { font-size: 43px; line-height: 1.4; }
+    .node span { font-size: 30px; color: #456963; }
+    .node.primary { background: #087166; color: #ffffff; border-color: #087166; }
+    .node.primary span { color: #ffffff; }
+    .left { left: 0; } .middle { left: 635px; } .right { right: 0; }
+    .link { position: absolute; top: 111px; left: 360px; width: 275px; height: 7px; background: #087166; transform-origin: left center; }
+    .link.two { left: 995px; }
+    .link::after { content: ""; position: absolute; right: 0; top: -11px; border-left: 21px solid #087166; border-top: 14px solid transparent; border-bottom: 14px solid transparent; }
+    .badge { position: absolute; left: 140px; top: 890px; color: #725019; font-size: 30px; font-weight: 700; }
+    .opening { background: #e5f1ee; }
+    .opening h1 { top: 220px; font-size: 108px; }
+    .opening .desc { top: 530px; font-size: 43px; }
+    .opening .motif { position: absolute; right: 160px; top: 300px; width: 530px; height: 410px; border: 5px solid #087166; border-radius: 32px; }
+    .opening .motif::before, .opening .motif::after { content: ""; position: absolute; left: 65px; right: 65px; height: 5px; background: #087166; }
+    .opening .motif::before { top: 130px; } .opening .motif::after { top: 265px; }
+    .opening .dot { position: absolute; width: 33px; height: 33px; background: #087166; border-radius: 50%; left: 170px; top: 50px; }
+    .final { background: #087166; color: white; }
+    .final .topline { color: #d3eee7; }
+    .final h1 { top: 180px; font-size: 90px; }
+    .final .desc { color: #e6f5f1; top: 450px; }
+    .final .node { border-color: white; }
+    .final .node strong { color: #102b2b; }
+    .final .node span { color: #365754; }
+    .final .link { background: white; }
+    .final .link::after { border-left-color: white; }
+  </style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="26" data-width="1920" data-height="1080" data-fps="30">
+  <section id="opening" class="clip scene opening" data-start="0" data-duration="4" data-track-index="0">
+    <div class="topline">INVENTORY × BUSINESS</div>
+    <h1>재고를 넘어<br><span class="accent">업무의 흐름으로</span></h1>
+    <div class="desc">입고부터 납품까지 연결되는 재고관리</div>
+    <div class="motif" data-layout-ignore><div class="dot"></div></div>
+  </section>
+  <section id="purchase" class="clip scene" data-start="4" data-duration="5" data-track-index="0">
+    <div class="topline">PURCHASE → INVENTORY</div>
+    <h1>구매 입고가<br><span class="accent">재고의 시작</span>이 됩니다</h1>
+    <div class="desc">구매 업무에서 입고가 발생하면</div>
+    <div class="diagram">
+      <div class="node left"><strong>구매 입고</strong><span>입고 업무</span></div>
+      <div class="link"></div>
+      <div class="node middle primary"><strong>재고 수불</strong><span>입고 이력 기록</span></div>
+      <div class="link two"></div>
+      <div class="node right"><strong>현재고</strong><span>재고 수량 반영</span></div>
+    </div>
+  </section>
+  <section id="inventory" class="clip scene" data-start="9" data-duration="5" data-track-index="0">
+    <div class="topline">ONE CONNECTED STOCK</div>
+    <h1>흐름은 수불에 남고<br><span class="accent">현재고에 반영</span>됩니다</h1>
+    <div class="desc">업무별 입출고 이력과 재고를 함께 관리</div>
+    <div class="diagram">
+      <div class="node left"><strong>입고 · 출고</strong><span>업무 발생</span></div>
+      <div class="link"></div>
+      <div class="node middle primary"><strong>수불부</strong><span>업무 이력</span></div>
+      <div class="link two"></div>
+      <div class="node right"><strong>현재고</strong><span>창고 · 품목 · LOT</span></div>
+    </div>
+  </section>
+  <section id="sales" class="clip scene" data-start="14" data-duration="6" data-track-index="0">
+    <div class="topline">SALES → INVENTORY</div>
+    <h1>납품이 이루어지면<br><span class="accent">재고 출고</span>로 연결됩니다</h1>
+    <div class="desc">영업 납품과 재고 수불을 하나의 흐름으로</div>
+    <div class="diagram">
+      <div class="node left"><strong>납품 등록</strong><span>영업 업무</span></div>
+      <div class="link"></div>
+      <div class="node middle primary"><strong>재고 출고</strong><span>LOT별 반영</span></div>
+      <div class="link two"></div>
+      <div class="node right"><strong>현재고</strong><span>출고 수량 반영</span></div>
+    </div>
+    <div class="badge">재고 부족 시 확인 후 미처리로 저장 가능</div>
+  </section>
+  <section id="closing" class="clip scene final" data-start="20" data-duration="6" data-track-index="0">
+    <div class="topline">CONNECTED OPERATIONS</div>
+    <h1>업무와 재고를<br>하나의 흐름으로</h1>
+    <div class="desc">입고부터 출고까지, 연결되는 재고관리</div>
+    <div class="diagram">
+      <div class="node left"><strong>구매 입고</strong><span>구매 업무</span></div>
+      <div class="link"></div>
+      <div class="node middle"><strong>재고관리</strong><span>수불부 · 현재고</span></div>
+      <div class="link two"></div>
+      <div class="node right"><strong>납품 출고</strong><span>영업 업무</span></div>
+    </div>
+  </section>
+</div>
+<script>
+  const tl = gsap.timeline({ paused: true });
+  tl.fromTo("#opening .motif", {x: 100, opacity: 0}, {x: 0, opacity: 1, duration: 0.8, ease: "power3.out"}, 0);
+  tl.fromTo("#opening .dot", {y: 0}, {y: 270, duration: 2.4, ease: "power1.inOut"}, 0.8);
+  [
+    ["#purchase", 4], ["#inventory", 9], ["#sales", 14], ["#closing", 20]
+  ].forEach(([id, start]) => {
+    tl.fromTo(id + " h1", {x: -50, opacity: 0}, {x: 0, opacity: 1, duration: 0.55, ease: "power3.out"}, start);
+    tl.fromTo(id + " .left", {y: 35, opacity: 0}, {y: 0, opacity: 1, duration: 0.45, ease: "power2.out"}, start + 0.3);
+    tl.fromTo(id + " .link:not(.two)", {scaleX: 0}, {scaleX: 1, duration: 0.6, ease: "power2.inOut"}, start + 0.8);
+    tl.fromTo(id + " .middle", {y: 35, opacity: 0}, {y: 0, opacity: 1, duration: 0.45, ease: "power2.out"}, start + 1.3);
+    tl.fromTo(id + " .link.two", {scaleX: 0}, {scaleX: 1, duration: 0.6, ease: "power2.inOut"}, start + 1.8);
+    tl.fromTo(id + " .right", {y: 35, opacity: 0}, {y: 0, opacity: 1, duration: 0.45, ease: "power2.out"}, start + 2.3);
+  });
+  tl.fromTo("#sales .badge", {opacity: 0}, {opacity: 1, duration: 0.4}, 17);
+  window.__timelines = window.__timelines || {};
+  window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

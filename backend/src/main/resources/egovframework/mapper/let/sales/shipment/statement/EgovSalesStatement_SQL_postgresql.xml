@@ -222,7 +222,8 @@
                sd.supply_amt AS "supplyAmt", sd.vat_amt AS "vatAmt", sd.total_amt AS "totalAmt",
                h.delivery_no AS "sourceDeliveryNo",
                to_char(h.delivery_dt, 'YYYY-MM-DD') AS "sourceDeliveryDt",
-               CASE WHEN dd.revenue_closed_at IS NOT NULL THEN '매출마감' ELSE '명세서발행' END AS "detailStatus"
+               CASE WHEN dd.revenue_closed_at IS NOT NULL THEN '매출마감' ELSE '명세서발행' END AS "detailStatus",
+               COALESCE(dd.stock_status = 'PENDING', FALSE) AS "stockPending"
         FROM tb_sales_statement_dt sd
         LEFT JOIN tb_sales_delivery_dt dd ON dd.sales_delivery_detail_id = sd.sales_delivery_detail_id
             AND dd.tenant_id = sd.tenant_id
@@ -244,7 +245,8 @@
                d.material_code AS "materialCode", d.material_name AS "materialName", d.material_spec AS "materialSpec",
                d.unit, d.delivery_qty AS "deliveryQty", d.unit_price AS "unitPrice",
                d.supply_amt AS "supplyAmt", d.vat_amt AS "vatAmt", d.total_amt AS "lineTotalAmt",
-               CASE WHEN dd.revenue_closed_at IS NOT NULL THEN '매출마감' ELSE '명세서발행' END AS "detailStatus"
+               CASE WHEN dd.revenue_closed_at IS NOT NULL THEN '매출마감' ELSE '명세서발행' END AS "detailStatus",
+               COALESCE(dd.stock_status = 'PENDING', FALSE) AS "stockPending"
         FROM tb_sales_statement_hd h
         JOIN tb_sales_statement_dt d ON d.sales_statement_id = h.sales_statement_id AND d.tenant_id = h.tenant_id
         LEFT JOIN tb_sales_delivery_dt dd ON dd.sales_delivery_detail_id = d.sales_delivery_detail_id

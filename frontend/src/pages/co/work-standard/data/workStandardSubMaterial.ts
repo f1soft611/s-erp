@@ -1,5 +1,5 @@
 import type { F1GridColumn, F1GridOption } from '../../../../shared/components/f1-grid';
-import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
+import type { MaterialPickerOption } from '../../../../shared/components/material-picker';
 import {
   decimalColumnOptions,
   getDecimalColumnContract,
@@ -12,21 +12,25 @@ import { BOM_TYPE_SET, BOM_TYPE_SUB } from './workStandard.data';
 
 type PickerPatchTarget = { materialId: number | null; materialCode: string; materialName: string; unit: string };
 
-export function toMaterialPatch(option: MasterPickerOption): PickerPatchTarget {
-  const unit = option.details?.find((item) => item.label === '단위')?.value ?? '';
-  return { materialId: option.id, materialCode: option.code, materialName: option.name, unit };
+export function toMaterialPatch(option: MaterialPickerOption): PickerPatchTarget {
+  return {
+    materialId: option.materialId,
+    materialCode: option.materialCode,
+    materialName: option.materialName,
+    unit: option.unit,
+  };
 }
 
-function isMasterPickerOption(value: unknown): value is MasterPickerOption {
+function isMaterialPickerOption(value: unknown): value is MaterialPickerOption {
   return (
     typeof value === 'object' &&
     value !== null &&
-    'id' in value &&
-    typeof value.id === 'number' &&
-    'code' in value &&
-    typeof value.code === 'string' &&
-    'name' in value &&
-    typeof value.name === 'string'
+    'materialId' in value &&
+    typeof value.materialId === 'number' &&
+    'materialCode' in value &&
+    typeof value.materialCode === 'string' &&
+    'materialName' in value &&
+    typeof value.materialName === 'string'
   );
 }
 
@@ -86,7 +90,7 @@ function materialCodeColumn<T extends PickerPatchTarget & { rowId: string }>({
     required: true,
     validate: (value) => (String(value ?? '').trim() ? true : '품목을 선택해 주세요.'),
     onValueChange: (_row, value) => {
-      if (!isMasterPickerOption(value)) throw new Error('품목 선택 항목을 확인해 주세요.');
+      if (!isMaterialPickerOption(value)) throw new Error('품목 선택 항목을 확인해 주세요.');
       return toMaterialPatch(value) as unknown as Partial<T>;
     },
     onOpenCodePicker: (_row, applyPatch) => {

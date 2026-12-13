@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <script src="assets/gsap.min.js"></script>
+  <style>
+    @font-face { font-family: Korean; src: local("Malgun Gothic"); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+    #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; color: #12302e; font-family: Korean, sans-serif; background: #f2f6f5; }
+    .scene { position: absolute; inset: 0; overflow: hidden; background: #f2f6f5; }
+    .intro { background: #e3f0ed; }
+    .eyebrow { position: absolute; left: 120px; top: 117px; font-size: 30px; letter-spacing: 3px; font-weight: 700; color: #087166; }
+    h1 { position: absolute; margin: 0; left: 120px; top: 205px; font-size: 72px; line-height: 1.32; letter-spacing: -3px; }
+    .intro h1 { top: 245px; font-size: 105px; }
+    .highlight { color: #087166; }
+    .description { position: absolute; left: 125px; top: 505px; width: 490px; font-size: 34px; line-height: 1.55; color: #345853; }
+    .intro .description { top: 570px; width: 800px; font-size: 40px; }
+    .screen { position: absolute; left: 680px; top: 120px; width: 1120px; height: 788px; overflow: hidden; border: 2px solid #b7cfca; border-radius: 12px; background: white; }
+    .screen img { width: 100%; height: 100%; object-fit: fill; }
+    .example { position: absolute; left: 680px; top: 930px; font-size: 28px; color: #365b56; }
+    .route { position: absolute; right: 170px; top: 325px; width: 430px; }
+    .route span { display: block; padding: 18px 24px; border-left: 7px solid #087166; font-size: 43px; font-weight: bold; }
+    .route span + span { margin-top: 40px; }
+    .end { background: #087166; color: white; }
+    .end .eyebrow { color: #dbf2ed; }
+    .end h1 { top: 205px; font-size: 94px; }
+    .end .description { top: 500px; width: 1200px; color: #e2f4ef; font-size: 42px; }
+    .endline { position: absolute; left: 125px; top: 725px; display: flex; align-items: center; gap: 30px; font-size: 45px; font-weight: bold; }
+    .arrow { color: #d3eee8; font-size: 60px; }
+  </style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="38" data-width="1920" data-height="1080" data-fps="30">
+  <section id="intro" class="clip scene intro" data-start="0" data-duration="4" data-track-index="0">
+    <div class="eyebrow">INVENTORY × BUSINESS</div>
+    <h1>업무의 흐름을<br><span class="highlight">재고와 연결하다</span></h1>
+    <div class="description">입고부터 출하까지, 실제 화면으로 보는 재고관리</div>
+    <div class="route"><span>구매 입고</span><span>재고 관리</span><span>영업 출하</span></div>
+  </section>
+  <section id="receipt" class="clip scene" data-start="4" data-duration="7" data-track-index="0">
+    <div class="eyebrow">01 · PURCHASE</div>
+    <h1>입고에서<br><span class="highlight">시작되는</span><br>재고 흐름</h1>
+    <div class="description">입고 업무가<br>재고 수불과 연결됩니다</div>
+    <div class="screen"><img src="assets/receipt.png" alt="입고등록 화면"></div>
+    <div class="example">입고등록 · 합성 테스트 데이터</div>
+  </section>
+  <section id="stock" class="clip scene" data-start="11" data-duration="7" data-track-index="0">
+    <div class="eyebrow">02 · STOCK</div>
+    <h1>창고와 품목,<br>LOT 단위로<br><span class="highlight">재고 확인</span></h1>
+    <div class="description">현재고를 업무 기준에 맞게 확인합니다</div>
+    <div class="screen"><img src="assets/stock-status.png" alt="재고현황 화면"></div>
+    <div class="example">재고현황 · 합성 테스트 데이터</div>
+  </section>
+  <section id="ledger" class="clip scene" data-start="18" data-duration="7" data-track-index="0">
+    <div class="eyebrow">03 · HISTORY</div>
+    <h1>입고와 출고의<br>변화는<br><span class="highlight">수불 이력으로</span></h1>
+    <div class="description">재고 변동과 근거 문서를 함께 살펴봅니다</div>
+    <div class="screen"><img src="assets/ledger.png" alt="재고 수불 이력 화면"></div>
+    <div class="example">수불 이력 · 합성 테스트 데이터</div>
+  </section>
+  <section id="sales" class="clip scene" data-start="25" data-duration="7" data-track-index="0">
+    <div class="eyebrow">04 · SALES</div>
+    <h1>영업 출하도<br><span class="highlight">재고 흐름과</span><br>연결</h1>
+    <div class="description">납품 출고가<br>재고에 반영됩니다</div>
+    <div class="screen"><img src="assets/delivery.png" alt="출하 품목 선택 화면"></div>
+    <div class="example">출하 품목 선택 · 합성 테스트 데이터</div>
+  </section>
+  <section id="end" class="clip scene end" data-start="32" data-duration="6" data-track-index="0">
+    <div class="eyebrow">CONNECTED OPERATIONS</div>
+    <h1>업무와 재고를<br>하나의 흐름으로</h1>
+    <div class="description">재고 부족 시에는 확인 후 미처리로 저장할 수 있습니다</div>
+    <div class="endline"><span>구매 입고</span><span class="arrow">→</span><span>수불 · 현재고</span><span class="arrow">→</span><span>영업 출하</span></div>
+  </section>
+</div>
+<script>
+  const tl = gsap.timeline({ paused: true });
+  tl.fromTo("#intro .route span", {x: 65, opacity: 0}, {x: 0, opacity: 1, duration: 0.6, stagger: 0.35, ease: "power2.out"}, 0.3);
+  [["#receipt", 4], ["#stock", 11], ["#ledger", 18], ["#sales", 25]].forEach(([id, start]) => {
+    tl.fromTo(id + " h1", {x: -35, opacity: 0}, {x: 0, opacity: 1, duration: 0.55, ease: "power2.out"}, start);
+    tl.fromTo(id + " .screen", {x: 100, opacity: 0}, {x: 0, opacity: 1, duration: 0.8, ease: "power3.out"}, start + 0.2);
+    tl.fromTo(id + " .screen img", {scale: 1}, {scale: 1.08, duration: 4.5, ease: "none"}, start + 1.4);
+  });
+  tl.fromTo("#end .endline span", {y: 30, opacity: 0}, {y: 0, opacity: 1, duration: 0.45, stagger: 0.23, ease: "power2.out"}, 32.4);
+  window.__timelines = window.__timelines || {};
+  window.__timelines.main = tl;
+</script>
+</body>
+</html>

@@ -15,8 +15,8 @@ public class WorkStandardFormulaVO extends WorkStandardDetailVO {
     private String materialName;
     private String materialSpec;
     private String unit;
-    private BigDecimal contentPercent;
     private BigDecimal contentWeight;
+    private BigDecimal contentPercent;
     private String bomType;
     private Boolean materialDissolving;
 }

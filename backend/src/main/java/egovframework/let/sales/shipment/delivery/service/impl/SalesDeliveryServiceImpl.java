@@ -23,18 +23,23 @@ import org.springframework.web.server.ResponseStatusException;
 import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryDetailRequestVO;
 import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryDetailVO;
+import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotVO;
 import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryRequestVO;
 import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliverySourceOrderHeaderVO;
 import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliverySourceOrderSearchVO;
 import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliverySourceOrderVO;
 import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStatusSearchVO;
 import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStatusVO;
+import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStockProcessRequestVO;
 import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryVO;
 import egovframework.let.sales.shipment.delivery.domain.repository.SalesDeliveryDAO;
 import egovframework.let.sales.shipment.delivery.service.SalesDeliveryService;
 import egovframework.let.sales.shipment.deliveryplan.service.SalesDeliveryPlanService;
 import egovframework.let.sales.shipment.statement.service.impl.SalesStatementServiceImpl;
 import egovframework.let.sales.order.status.service.SalesLineStatusService;
+import egovframework.let.sales.shipment.delivery.service.impl.SalesDeliveryStockCoordinator.DeliveryRef;
+import egovframework.let.sales.shipment.delivery.service.impl.SalesDeliveryStockCoordinator.StockLine;
+import egovframework.let.sales.shipment.delivery.service.impl.SalesDeliveryStockCoordinator.StockTarget;
 import egovframework.let.system.history.change.service.ChangeDoc;
 import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.system.policies.service.SystemPolicyService;
@@ -48,6 +53,10 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
     private static final String DIRECT = "DIRECT";
     private static final String ORDER = "ORDER";
     private static final BigDecimal ZERO = new BigDecimal("0.00");
+    private static final String STOCK_NA = SalesDeliveryStockCoordinator.STOCK_NA;
+    private static final String STOCK_APPLIED = SalesDeliveryStockCoordinator.STOCK_APPLIED;
+    /** 재고 부족 409 응답 접두어(별칭). 값은 {@link SalesDeliveryStockCoordinator#STOCK_CONFIRM_MARKER}. */
+    static final String STOCK_CONFIRM_MARKER = SalesDeliveryStockCoordinator.STOCK_CONFIRM_MARKER;
 
     private final SalesDeliveryDAO salesDeliveryDAO;
     private final IdSequenceService idSequenceService;
@@ -56,11 +65,13 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
     private final SalesStatementServiceImpl statementService;
     private final SystemChangeHistoryService history;
     private final SalesLineStatusService lineStatus;
+    /** 재고 단계(검증·잠금·판정·기록·반대분개). 이 서비스 트랜잭션에 참여한다. */
+    private final SalesDeliveryStockCoordinator stockCoordinator;
 
     public SalesDeliveryServiceImpl(SalesDeliveryDAO salesDeliveryDAO, IdSequenceService idSequenceService,
             SalesDeliveryPlanService planService, SystemPolicyService systemPolicyService,
             SalesStatementServiceImpl statementService, SystemChangeHistoryService history,
-            SalesLineStatusService lineStatus) {
+            SalesLineStatusService lineStatus, SalesDeliveryStockCoordinator stockCoordinator) {
         this.salesDeliveryDAO = salesDeliveryDAO;
         this.idSequenceService = idSequenceService;
         this.planService = planService;
@@ -68,6 +79,7 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         this.statementService = statementService;
         this.history = history;
         this.lineStatus = lineStatus;
+        this.stockCoordinator = stockCoordinator;
     }
 
     @Override
@@ -86,6 +98,10 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         decimalPolicy.verifyColumnContract(payload.getDecimalColumns());
         List<PreparedDetail> details = prepareDetails(tenantId, payload, sourceOrders, null, null, decimalPolicy);
         BigDecimal total = sumTotals(details, decimalPolicy);
+        // 재고: 입력 검증 → 현재고 잠금(정렬 순서) → 상세별 가용 판정. 저장·수불 기록보다 먼저 한다.
+        List<StockTarget> targets = stockTargets(details);
+        List<StockLine> stock = stockCoordinator.validateStockLines(tenantId, payload, targets, decimalPolicy, null, false);
+        stockCoordinator.lockAndDecideCreate(tenantId, targets, stock);
         String deliveryNo = generateDeliveryNo(tenantId, payload.getDeliveryDt());
 
         Map<String, Object> header = new HashMap<String, Object>();
@@ -105,7 +121,8 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
             throw new IllegalStateException("출하 헤더 저장에 실패했습니다.");
         }
 
-        persistDetails(deliveryId, tenantId, payload.getDeliveryType(), details);
+        persistDetails(new DeliveryRef(tenantId, userId, deliveryId, deliveryNo, payload.getDeliveryDt()),
+                payload.getDeliveryType(), details, stock, null);
         adjustDeliveryShippedQty(tenantId, userId, details, Collections.<SalesDeliveryDetailVO>emptyList());
         adjustPlanDeliveredQty(tenantId, userId, details, Collections.<SalesDeliveryDetailVO>emptyList());
         if ("AUTO".equals(systemPolicyService.getStatementIssueMode(tenantId))) {
@@ -128,8 +145,10 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         if (delivery == null) {
             throw deliveryNotFound();
         }
-        delivery.setDetails(salesDeliveryDAO.selectDeliveryDetails(
-                deliveryParams(tenantId, salesDeliveryId)));
+        List<SalesDeliveryDetailVO> details = salesDeliveryDAO.selectDeliveryDetails(
+                deliveryParams(tenantId, salesDeliveryId));
+        stockCoordinator.attachLots(details, salesDeliveryDAO.selectDeliveryLots(deliveryParams(tenantId, salesDeliveryId)));
+        delivery.setDetails(details);
         delivery.setWriter(userId.equals(delivery.getCreatedBy()));
         return delivery;
     }
@@ -168,6 +187,8 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         if (before == null) {
             throw deliveryNotFound();
         }
+        List<SalesDeliveryLotVO> oldLots = salesDeliveryDAO.selectDeliveryLots(params);
+        stockCoordinator.attachLots(oldDetails, oldLots);
         before.setDetails(oldDetails);
         DecimalPolicy decimalPolicy = DecimalPolicy.forModule("SALES", systemPolicyService.getGridDecimals(tenantId),
                 DecimalColumnContract.forDocument("sales.delivery"));
@@ -176,6 +197,20 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         List<PreparedDetail> details = prepareDetails(
                 tenantId, payload, sourceOrders, linkedPlanQuantities(oldDetails), linkedOrderQuantities(oldDetails), decimalPolicy);
         BigDecimal total = sumTotals(details, decimalPolicy);
+        // 요청 상세를 저장된 상세 ID로 맞춘다(사양서 20261210_001 1.3). 잘못된 ID는 쓰기 전에 400.
+        // matched[i] = 제자리 UPDATE할 기존 상세(null이면 신규), removed = 어떤 요청과도 맞춰지지 않은 기존 상세.
+        List<SalesDeliveryDetailVO> removed = new ArrayList<SalesDeliveryDetailVO>();
+        List<SalesDeliveryDetailVO> matched = matchDetails(oldDetails, payload, details, removed);
+        // 연동 이전 납품(모든 상세 NA)은 NA를 유지하고 재고를 건드리지 않는다(요청의 창고·LOT는 무시).
+        boolean legacy = stockCoordinator.isLegacyStock(oldDetails);
+        List<StockLine> stock = null;
+        if (!legacy) {
+            boolean dateChanged = !payload.getDeliveryDt().equals(before.getDeliveryDt());
+            List<StockTarget> targets = stockTargets(details);
+            stock = stockCoordinator.validateStockLines(tenantId, payload, targets, decimalPolicy, matched, dateChanged);
+            // 재고 작업이 있을 때만 정렬 잠금, 보존 LOT를 누적 사용량에 먼저 넣고 판정한다(사양서 1.5).
+            stockCoordinator.lockAndDecideUpdate(tenantId, salesDeliveryId, targets, stock, matched, removed);
+        }
 
         Map<String, Object> header = deliveryParams(tenantId, salesDeliveryId);
         header.put("deliveryDt", payload.getDeliveryDt());
@@ -187,8 +222,13 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         if (salesDeliveryDAO.updateDeliveryHeader(header) != 1) {
             throw deliveryNotFound();
         }
-        salesDeliveryDAO.deleteDeliveryDetails(params);
-        persistDetails(salesDeliveryId, tenantId, payload.getDeliveryType(), details);
+        if (!legacy) {
+            // 변경·삭제 상세의 반영 완료 LOT 수불만 반대분개(재고 복원)한다. 보존 행과 미처리 상세는 되돌릴 수불이 없다.
+            stockCoordinator.reverseLeaving(tenantId, userId, matched, removed, stock, oldLots);
+        }
+        removeOldRows(params, matched, removed, stock);
+        persistDetails(new DeliveryRef(tenantId, userId, salesDeliveryId, before.getDeliveryNo(),
+                payload.getDeliveryDt()), payload.getDeliveryType(), details, stock, matched);
         adjustDeliveryShippedQty(tenantId, userId, details, oldDetails);
         adjustPlanDeliveredQty(tenantId, userId, details, oldDetails);
         lineStatus.recalculate(tenantId, userId, affectedOrderIds(details, oldDetails));
@@ -230,7 +270,11 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
             throw deliveryNotFound();
         }
         List<SalesDeliveryDetailVO> details = salesDeliveryDAO.selectDeliveryDetails(params);
+        List<SalesDeliveryLotVO> lots = salesDeliveryDAO.selectDeliveryLots(params);
+        stockCoordinator.attachLots(details, lots);
         before.setDetails(details == null ? Collections.<SalesDeliveryDetailVO>emptyList() : details);
+        // 교착 방지: 되돌릴 현재고 행을 정렬 순서로 먼저 잠근 뒤 반영 완료 LOT만 반대분개한다(원 수불일 마감 검사 포함).
+        stockCoordinator.reverseForDelete(tenantId, userId, salesDeliveryId, details, lots);
         if (details != null && ORDER.equals(stored.getDeliveryType())) {
             adjustDeliveryShippedQty(tenantId, userId, Collections.<PreparedDetail>emptyList(), details);
             adjustPlanDeliveredQty(tenantId, userId, Collections.<PreparedDetail>emptyList(), details);
@@ -303,7 +347,45 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         params.put("customerKeyword", normalize(search.getCustomerKeyword()));
         params.put("materialKeyword", normalize(search.getMaterialKeyword()));
         params.put("deliveryNo", normalize(search.getDeliveryNo()));
+        params.put("stockStatus", normalize(search.getStockStatus()));
         return salesDeliveryDAO.selectDeliveryStatus(params);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public SalesDeliveryVO processStock(Long tenantId, String userId, Long salesDeliveryId,
+            SalesDeliveryStockProcessRequestVO payload) throws Exception {
+        validatePrincipal(tenantId, userId);
+        validateDeliveryId(salesDeliveryId);
+        if (payload == null || payload.getDetails() == null || payload.getDetails().isEmpty()) {
+            throw badRequest("재고 처리할 출하 상세를 선택해 주세요.");
+        }
+        Map<String, Object> params = deliveryParams(tenantId, salesDeliveryId);
+        if (salesDeliveryDAO.lockDeliveryHeader(params) == null) {
+            throw deliveryNotFound();
+        }
+        // 명세서·매출마감이 있어도 허용한다(설계 5.4.2). 창고·LOT만 받고 수량·단가·금액은 저장값을 그대로 쓴다.
+        SalesDeliveryVO before = salesDeliveryDAO.selectDelivery(params);
+        if (before == null) {
+            throw deliveryNotFound();
+        }
+        List<SalesDeliveryDetailVO> current = salesDeliveryDAO.selectDeliveryDetails(params);
+        stockCoordinator.attachLots(current, salesDeliveryDAO.selectDeliveryLots(params));
+        before.setDetails(current);
+        DecimalPolicy decimalPolicy = DecimalPolicy.forModule("SALES", systemPolicyService.getGridDecimals(tenantId),
+                DecimalColumnContract.forDocument("sales.delivery"));
+        // 상세 검증 → 잠금 → 판정(부족 409) → 상세 재고 컬럼 갱신 → LOT 행·수불 기록(수불 일자 = today()).
+        stockCoordinator.processPending(tenantId, userId, salesDeliveryId, before.getDeliveryNo(), current, payload,
+                decimalPolicy, this::today);
+        SalesDeliveryVO updated = getDelivery(tenantId, userId, salesDeliveryId);
+        history.recordUpdate(ChangeDoc.SALES_DELIVERY, tenantId, userId, salesDeliveryId,
+                before.getDeliveryNo(), before, updated);
+        return updated;
+    }
+
+    /** 재고 처리일 기준 오늘. 테스트에서 고정할 수 있도록 분리한다. */
+    LocalDate today() {
+        return LocalDate.now();
     }
 
     private void validatePrimaryOrder(SalesDeliveryRequestVO payload) {
@@ -395,6 +477,7 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         Map<Long, SalesDeliverySourceOrderVO> sourcePlans = new LinkedHashMap<Long, SalesDeliverySourceOrderVO>();
         Map<Long, SalesDeliverySourceOrderVO> sourceOrderLines = new LinkedHashMap<Long, SalesDeliverySourceOrderVO>();
         Map<Long, BigDecimal> orderQuantities = new LinkedHashMap<Long, BigDecimal>();
+        Map<Long, List<Integer>> orderRows = new LinkedHashMap<Long, List<Integer>>();
         for (SalesDeliveryDetailRequestVO request : payload.getDetails()) {
             if (request == null || request.getMaterialId() == null || request.getMaterialId() < 1L) {
                 throw badRequest("상세 품목을 선택해 주세요.");
@@ -409,27 +492,35 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
                 sourcePlans.put(detail.salesDeliveryPlanDetailId, sourceLine);
                 sourceOrderLines.put(detail.salesOrderDetailId, sourceLine);
                 addQuantity(orderQuantities, detail.salesOrderDetailId, detail.deliveryQty);
+                List<Integer> rowNumbers = orderRows.get(detail.salesOrderDetailId);
+                if (rowNumbers == null) {
+                    rowNumbers = new ArrayList<Integer>();
+                    orderRows.put(detail.salesOrderDetailId, rowNumbers);
+                }
+                rowNumbers.add(request.getDisplayRowNumber());
             }
             prepared.add(detail);
         }
         if (ORDER.equals(payload.getDeliveryType())) {
             String policy = planService.getOverDeliveryPolicy(tenantId);
             List<String> excesses = new ArrayList<String>();
-            for (PreparedDetail detail : prepared) {
+            for (int i = 0; i < prepared.size(); i++) {
+                PreparedDetail detail = prepared.get(i);
                 SalesDeliverySourceOrderVO line = sourcePlans.get(detail.salesDeliveryPlanDetailId);
                 BigDecimal after = valueOrZero(line.getDeliveredQty())
                         .subtract(previousQuantity(oldPlanQuantities, detail.salesDeliveryPlanDetailId))
                         .add(detail.deliveryQty);
                 validateCumulativeQuantity(after, "계획 누적출하수량", decimalPolicy);
-                addExcess(excesses, "계획 상세 " + detail.salesDeliveryPlanDetailId,
-                        line.getPlannedQty(), after);
+                addExcess(excesses, excessLabel(line, Collections.singletonList(payload.getDetails().get(i).getDisplayRowNumber())),
+                        "계획수량", line.getPlannedQty(), after, "WARN".equals(policy));
             }
             for (Map.Entry<Long, BigDecimal> entry : orderQuantities.entrySet()) {
                 SalesDeliverySourceOrderVO line = sourceOrderLines.get(entry.getKey());
                 BigDecimal after = valueOrZero(line.getShippedQty())
                         .subtract(previousQuantity(oldOrderQuantities, entry.getKey())).add(entry.getValue());
                 validateCumulativeQuantity(after, "수주 누적출하수량", decimalPolicy);
-                addExcess(excesses, "수주 상세 " + entry.getKey(), line.getOrderQty(), after);
+                addExcess(excesses, excessLabel(line, orderRows.get(entry.getKey())),
+                        "수주수량", line.getOrderQty(), after, "WARN".equals(policy));
             }
             if (!excesses.isEmpty()) {
                 String message = String.join("; ", excesses);
@@ -455,15 +546,39 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         decimalPolicy.storedQuantity(quantity, label);
     }
 
-    private void addExcess(List<String> excesses, String label, BigDecimal baseline, BigDecimal after) {
+    private void addExcess(List<String> excesses, String label, String baselineLabel, BigDecimal baseline,
+            BigDecimal after, boolean warning) {
         if (baseline == null || baseline.signum() < 0) {
             throw conflict(label + "의 기준수량이 유효하지 않습니다.");
         }
         if (after.compareTo(baseline) > 0) {
-            excesses.add(label + ": 기준수량 " + baseline.stripTrailingZeros().toPlainString()
-                    + ", 저장후누적 " + after.stripTrailingZeros().toPlainString()
-                    + ", 초과수량 " + after.subtract(baseline).stripTrailingZeros().toPlainString());
+            excesses.add(warning
+                    ? label + ": " + baselineLabel + " " + displayQuantity(baseline)
+                            + ", 저장 후 총 출하수량 " + displayQuantity(after)
+                            + ", 초과수량 " + displayQuantity(after.subtract(baseline))
+                    : label + ": " + baselineLabel + " " + displayQuantity(after.subtract(baseline)) + " 초과");
         }
+    }
+
+    private String excessLabel(SalesDeliverySourceOrderVO line, List<Integer> rowNumbers) {
+        String name = line.getMaterialName() == null ? "" : line.getMaterialName().trim();
+        String code = line.getMaterialCode() == null ? "" : line.getMaterialCode().trim();
+        List<String> rows = new ArrayList<String>();
+        for (Integer row : rowNumbers) {
+            if (row != null) {
+                rows.add(row.intValue() > 0 ? row + "행" : "숨겨진 행");
+            }
+        }
+        return (rows.isEmpty() ? "" : String.join(", ", rows) + " ")
+                + (name.isEmpty() ? (code.isEmpty() ? "출하 품목" : code) : name);
+    }
+
+    private String displayQuantity(BigDecimal quantity) {
+        String value = quantity.stripTrailingZeros().toPlainString();
+        int decimal = value.indexOf('.');
+        String integer = decimal < 0 ? value : value.substring(0, decimal);
+        return integer.replaceAll("\\B(?=(\\d{3})+(?!\\d))", ",")
+                + (decimal < 0 ? "" : value.substring(decimal));
     }
 
     private SalesDeliverySourceOrderVO validateSourceDetail(Long tenantId, SalesDeliveryRequestVO payload,
@@ -531,14 +646,31 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
                 request.getSalesDeliveryPlanDetailId(), quantity, unitPrice, supplyAmt, vatAmt, totalAmt);
     }
 
-    private void persistDetails(Long deliveryId, Long tenantId, String deliveryType,
-            List<PreparedDetail> details) throws Exception {
+    /**
+     * 상세를 저장하고 반영 완료(APPLIED) 상세만 LOT 배정 행 저장 후 수불을 기록한다.
+     * @param stock 상세별 재고 판정(연동 이전 납품은 null → 모든 상세 NA, 창고 없음)
+     * @param matched 수정 시 요청 순서별 제자리 UPDATE할 기존 상세(null 요소·목록은 신규 INSERT). 보존 행은 재고를 건드리지 않는다.
+     */
+    private void persistDetails(DeliveryRef ref, String deliveryType, List<PreparedDetail> details,
+            List<StockLine> stock, List<SalesDeliveryDetailVO> matched) throws Exception {
         int lineNo = 1;
-        for (PreparedDetail detail : details) {
+        for (int index = 0; index < details.size(); index++) {
+            PreparedDetail detail = details.get(index);
+            StockLine line = stock == null ? null : stock.get(index);
+            SalesDeliveryDetailVO old = matched == null ? null : matched.get(index);
+            if (old != null) {
+                updateMatchedDetail(ref, old.getSalesDeliveryDetailId(), lineNo++, detail, line);
+                if (line != null && !line.kept && STOCK_APPLIED.equals(line.status)) {
+                    stockCoordinator.recordLots(ref, old.getSalesDeliveryDetailId(), detail.materialId, line);
+                }
+                continue;
+            }
             Map<String, Object> params = new HashMap<String, Object>();
-            params.put("salesDeliveryId", deliveryId);
-            params.put("tenantId", tenantId);
+            params.put("salesDeliveryId", ref.deliveryId);
+            params.put("tenantId", ref.tenantId);
             params.put("deliveryType", deliveryType);
+            params.put("warehouseId", line == null ? null : line.warehouseId);
+            params.put("stockStatus", line == null ? STOCK_NA : line.status);
             params.put("lineNo", lineNo++);
             params.put("materialId", detail.materialId);
             params.put("salesOrderId", detail.salesOrderId);
@@ -553,7 +685,132 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
             if (savedId == null || savedId.longValue() < 1L) {
                 throw new IllegalStateException("출하 상세 저장에 실패했습니다.");
             }
+            if (line != null && STOCK_APPLIED.equals(line.status)) {
+                stockCoordinator.recordLots(ref, savedId, detail.materialId, line);
+            }
         }
+    }
+
+    /**
+     * 맞춘 상세를 제자리 갱신한다. 보존 행(kept)은 재고 컬럼(창고·상태·처리일시)을 그대로 두고,
+     * 변경 행은 LOT 행을 먼저 지웠으므로 창고·상태를 바꾸고 처리일시를 비운다(복합 FK 충돌 없음).
+     */
+    private void updateMatchedDetail(DeliveryRef ref, Long detailId, int lineNo, PreparedDetail detail,
+            StockLine line) throws Exception {
+        Map<String, Object> params = deliveryParams(ref.tenantId, ref.deliveryId);
+        params.put("salesDeliveryDetailId", detailId);
+        params.put("lineNo", lineNo);
+        params.put("materialId", detail.materialId);
+        params.put("deliveryQty", detail.deliveryQty);
+        params.put("unitPrice", detail.unitPrice);
+        params.put("supplyAmt", detail.supplyAmt);
+        params.put("vatAmt", detail.vatAmt);
+        params.put("totalAmt", detail.totalAmt);
+        if (salesDeliveryDAO.updateDeliveryDetail(params) != 1) {
+            throw conflict("출하 상세가 변경되었습니다. 다시 조회해 주세요.");
+        }
+        if (line == null || line.kept) {
+            return;
+        }
+        Map<String, Object> stockParams = deliveryParams(ref.tenantId, ref.deliveryId);
+        stockParams.put("salesDeliveryDetailId", detailId);
+        stockParams.put("warehouseId", line.warehouseId);
+        stockParams.put("stockStatus", line.status);
+        stockParams.put("processedAt", null);
+        stockParams.put("processedBy", null);
+        if (salesDeliveryDAO.updateDetailStock(stockParams) != 1) {
+            throw conflict("출하 상세가 변경되었습니다. 다시 조회해 주세요.");
+        }
+    }
+
+    // ---- 수정 저장의 행 맞춤 (사양서 20261210_001 1절) ----
+
+    /**
+     * 요청 상세를 저장된 상세와 맞춘다. ID 없음 → 신규, 이 납품에 없는 ID·요청 안 중복 → 400,
+     * 원천 연결(수주·수주 상세·계획 상세)이 다르면 기존 행 삭제 + 신규, 그 외 맞춤.
+     * @param removed 어떤 요청과도 맞춰지지 않은 기존 상세를 채운다(저장 순서).
+     * @return 요청 순서별 맞춘 기존 상세(신규는 null)
+     */
+    private List<SalesDeliveryDetailVO> matchDetails(List<SalesDeliveryDetailVO> oldDetails,
+            SalesDeliveryRequestVO payload, List<PreparedDetail> details, List<SalesDeliveryDetailVO> removed) {
+        Map<Long, SalesDeliveryDetailVO> byId = new HashMap<Long, SalesDeliveryDetailVO>();
+        for (SalesDeliveryDetailVO old : oldDetails) {
+            byId.put(old.getSalesDeliveryDetailId(), old);
+        }
+        Set<Long> seen = new HashSet<Long>();
+        Set<Long> kept = new HashSet<Long>();
+        List<SalesDeliveryDetailVO> matched = new ArrayList<SalesDeliveryDetailVO>();
+        for (int index = 0; index < details.size(); index++) {
+            Long detailId = payload.getDetails().get(index).getSalesDeliveryDetailId();
+            if (detailId == null) {
+                matched.add(null);
+                continue;
+            }
+            SalesDeliveryDetailVO old = byId.get(detailId);
+            if (old == null || !seen.add(detailId)) {
+                throw badRequest((index + 1) + "행 출하 상세가 올바르지 않습니다. 다시 조회해 주세요.");
+            }
+            PreparedDetail detail = details.get(index);
+            boolean sameSource = same(old.getSalesOrderId(), detail.salesOrderId)
+                    && same(old.getSalesOrderDetailId(), detail.salesOrderDetailId)
+                    && same(old.getSalesDeliveryPlanDetailId(), detail.salesDeliveryPlanDetailId);
+            matched.add(sameSource ? old : null);
+            if (sameSource) {
+                kept.add(detailId);
+            }
+        }
+        for (SalesDeliveryDetailVO old : oldDetails) {
+            if (!kept.contains(old.getSalesDeliveryDetailId())) {
+                removed.add(old);
+            }
+        }
+        return matched;
+    }
+
+    /**
+     * 기존 LOT·상세 행을 정리하고 남은 상세의 line_no를 비켜 둔다(사양서 1.6 4~5단계).
+     * 맞춘 행이 없으면(상세 ID를 보내지 않은 요청 포함) 이전처럼 납품 전체 LOT·상세를 지운다.
+     */
+    private void removeOldRows(Map<String, Object> params, List<SalesDeliveryDetailVO> matched,
+            List<SalesDeliveryDetailVO> removed, List<StockLine> stock) throws Exception {
+        List<Long> lotOwners = new ArrayList<Long>();
+        boolean anyMatched = false;
+        for (int index = 0; index < matched.size(); index++) {
+            SalesDeliveryDetailVO old = matched.get(index);
+            if (old == null) {
+                continue;
+            }
+            anyMatched = true;
+            boolean kept = stock != null && stock.get(index).kept;
+            if (!kept && old.getLots() != null && !old.getLots().isEmpty()) {
+                lotOwners.add(old.getSalesDeliveryDetailId());
+            }
+        }
+        if (!anyMatched) {
+            salesDeliveryDAO.deleteDeliveryLots(params);
+            salesDeliveryDAO.deleteDeliveryDetails(params);
+            return;
+        }
+        List<Long> removedIds = new ArrayList<Long>();
+        for (SalesDeliveryDetailVO old : removed) {
+            removedIds.add(old.getSalesDeliveryDetailId());
+            if (old.getLots() != null && !old.getLots().isEmpty()) {
+                lotOwners.add(old.getSalesDeliveryDetailId());
+            }
+        }
+        // LOT 행은 상세와 복합 FK로 묶이므로 상세 삭제·창고 변경보다 먼저 지운다.
+        if (!lotOwners.isEmpty()) {
+            Map<String, Object> lotParams = new HashMap<String, Object>(params);
+            lotParams.put("detailIds", lotOwners);
+            salesDeliveryDAO.deleteDeliveryLotsByDetailIds(lotParams);
+        }
+        if (!removedIds.isEmpty()) {
+            Map<String, Object> detailParams = new HashMap<String, Object>(params);
+            detailParams.put("detailIds", removedIds);
+            salesDeliveryDAO.deleteDeliveryDetailsByIds(detailParams);
+        }
+        // 비지연 UNIQUE(sales_delivery_id, line_no): 남은 행을 모두 +100000으로 비킨 뒤 1..n으로 다시 매긴다.
+        salesDeliveryDAO.shiftDetailLineNos(params);
     }
 
     private Set<Long> affectedOrderIds(List<PreparedDetail> details, List<SalesDeliveryDetailVO> oldDetails) {
@@ -881,6 +1138,15 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
 
     private ResponseStatusException deliveryNotFound() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "출하 정보를 찾을 수 없습니다.");
+    }
+
+    /** 재고 단계에 넘길 상세 값(품목·수량). 저장 전 상세라 저장 ID는 null. */
+    private List<StockTarget> stockTargets(List<PreparedDetail> details) {
+        List<StockTarget> targets = new ArrayList<StockTarget>();
+        for (PreparedDetail detail : details) {
+            targets.add(new StockTarget(null, detail.materialId, detail.deliveryQty));
+        }
+        return targets;
     }
 
     private static final class PreparedDetail {

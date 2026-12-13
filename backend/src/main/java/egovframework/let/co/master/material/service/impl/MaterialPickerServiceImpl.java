@@ -83,6 +83,7 @@ public class MaterialPickerServiceImpl implements MaterialPickerService {
         Set<Long> parentIds = new LinkedHashSet<Long>();
         for (MaterialPickerVO row : rows) {
             row.setRelatedOnly("N");
+            row.setParentContextOnly(false);
             present.add(row.getMaterialId());
             if ("Y".equals(row.getParentAt())) parentIds.add(row.getMaterialId());
         }
@@ -96,14 +97,15 @@ public class MaterialPickerServiceImpl implements MaterialPickerService {
                 for (MaterialPickerVO child : children) {
                     if (present.add(child.getMaterialId())) {
                         child.setRelatedOnly("Y");
+                        child.setParentContextOnly(false);
                         rows.add(child);
                     }
                 }
             }
         }
 
-        if (condition.isHierarchyOnly()) {
-            addMissingParents(tenantId, condition.isIncludeWorkStandard(), present, rows);
+        if (condition.isHierarchyOnly() || condition.isIncludeParentContext()) {
+            addMissingParents(tenantId, condition.isIncludeWorkStandard(), condition.isIncludeParentContext(), present, rows);
         }
 
         for (MaterialPickerVO row : rows) {
@@ -121,7 +123,7 @@ public class MaterialPickerServiceImpl implements MaterialPickerService {
     }
 
     /** 트리가 끊기지 않도록 조회된 품규의 품군 중 목록에 없는 것을 relatedOnly로 덧붙인다. */
-    private void addMissingParents(Long tenantId, boolean includeWorkStandard, Set<Long> present,
+    private void addMissingParents(Long tenantId, boolean includeWorkStandard, boolean parentContextOnly, Set<Long> present,
             List<MaterialPickerVO> rows) throws Exception {
         Set<Long> missing = new LinkedHashSet<Long>();
         for (MaterialPickerVO row : rows) {
@@ -137,6 +139,7 @@ public class MaterialPickerServiceImpl implements MaterialPickerService {
         for (MaterialPickerVO parent : parents) {
             if (present.add(parent.getMaterialId())) {
                 parent.setRelatedOnly("Y");
+                parent.setParentContextOnly(parentContextOnly);
                 rows.add(parent);
             }
         }

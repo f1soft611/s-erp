@@ -201,6 +201,7 @@ abstract class SalesFlowFixture {
         request.setDeliveryType("ORDER");
         request.setCustomerId(CUSTOMER);
         request.setSalesOrderId(orderId);
+        request.setAllowStockPending(Boolean.TRUE);
         SalesDeliveryDetailRequestVO line = new SalesDeliveryDetailRequestVO();
         line.setMaterialId(planLine.getMaterialId());
         line.setSalesOrderId(orderId);

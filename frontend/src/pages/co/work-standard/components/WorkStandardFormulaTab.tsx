@@ -9,17 +9,21 @@ import {
   type F1GridRowId,
   type F1TreeRef,
 } from '../../../../shared/components/f1-grid';
-import { MaterialPickerDialog } from '../../../../shared/components/master-picker/MasterPickers';
-import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
+import { MaterialSelectDialog, type MaterialPickerOption } from '../../../../shared/components/material-picker';
+import { WorkStandardGridHeader } from './WorkStandardGridHeader';
+import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import {
+  calculateFormulaPercentages,
   createFormulaColumns,
   createFormulaRow,
   duplicateFormulaRow,
   toFormulaMaterialPatch,
   resolveActiveFormulaRows,
 } from '../data/workStandardFormula';
+import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../shared/services/decimalColumnContract';
 import { BOM_TYPE_SEMI } from '../data/workStandard.data';
-import { fetchSemiFormula, searchWorkStandardMaterials } from '../services/workStandard.service';
+import { fetchSemiFormula } from '../services/workStandard.service';
 import { findInputOrderCaseVariants } from '../services/workStandardRules';
 import type { WorkStandardFormulaRow } from '../types/workStandard.types';
 
@@ -49,14 +53,15 @@ const isReadOnlyRow = (row: WorkStandardFormulaRow) => Boolean(row.readOnly);
 function formulaRowsKey(rows: WorkStandardFormulaRow[]): string {
   return rows
     .map((row) =>
-      [row.rowId, row.inputOrder, row.materialId, row.contentPercent, row.contentWeight, row.bomType, row.materialDissolving].join('\u0001'),
+      [row.rowId, row.inputOrder, row.materialId, row.contentWeight, row.contentPercent, row.bomType, row.materialDissolving].join('\u0001'),
     )
     .join('\u0002');
 }
 
 type FormulaPickerTarget =
-  | { rowId: F1GridRowId }
-  | { applyPatch: (changes: Partial<WorkStandardFormulaRow>) => void };
+  | { kind: 'row'; rowId: F1GridRowId }
+  | { kind: 'cell'; applyPatch: (changes: Partial<WorkStandardFormulaRow>) => void }
+  | { kind: 'add' };
 
 export function WorkStandardFormulaTab({
   rows,
@@ -66,6 +71,10 @@ export function WorkStandardFormulaTab({
   onRowsChange,
 }: Props) {
   const gridRef = useRef<F1TreeRef<WorkStandardFormulaRow> | null>(null);
+  const decimalStatus = usePolicyDecimalStatus();
+  const percentRule = useMemo(() => decimalStatus.rule
+    ? resolveDecimalColumn(getDecimalColumnContract('co.workStandard').contentPercent, decimalStatus.rule)
+    : undefined, [decimalStatus.rule]);
   const [selectedRowIds, setSelectedRowIds] = useState<F1GridRowId[]>([]);
   const [pickerTarget, setPickerTarget] = useState<FormulaPickerTarget | null>(null);
   const locked = disabled || Boolean(readOnlyNotice);
@@ -222,10 +231,14 @@ export function WorkStandardFormulaTab({
 
   const openMaterialPicker = useCallback(
     (applyPatch: (changes: Partial<WorkStandardFormulaRow>) => void) => {
-      setPickerTarget({ applyPatch });
+      setPickerTarget({ kind: 'cell', applyPatch });
     },
     [],
   );
+
+  const openAddMaterialPicker = useCallback(() => {
+    setPickerTarget({ kind: 'add' });
+  }, []);
 
   const closeMaterialPicker = useCallback(() => {
     setPickerTarget(null);
@@ -234,15 +247,15 @@ export function WorkStandardFormulaTab({
   const openSelectedMaterialPicker = useCallback(() => {
     const [selectedRow] = gridRef.current?.getSelectedRows() ?? [];
     if (!selectedRow) return;
-    setPickerTarget({ rowId: selectedRow.rowId });
+    setPickerTarget({ kind: 'row', rowId: selectedRow.rowId });
   }, []);
 
   const selectMaterial = useCallback(
-    (option: MasterPickerOption) => {
+    (option: MaterialPickerOption) => {
       if (pickerTarget === null) return;
-      if ('rowId' in pickerTarget) {
+      if (pickerTarget.kind === 'row') {
         gridRef.current?.setCellValue(pickerTarget.rowId, 'materialCode', option);
-      } else {
+      } else if (pickerTarget.kind === 'cell') {
         pickerTarget.applyPatch(toFormulaMaterialPatch(option));
       }
       closeMaterialPicker();
@@ -250,25 +263,50 @@ export function WorkStandardFormulaTab({
     [closeMaterialPicker, pickerTarget],
   );
 
+  const addMaterialRows = useCallback(
+    (options: MaterialPickerOption[]) => {
+      const current = liveRowsRef.current;
+      const knownIds = new Set(current.flatMap((row) => row.materialId === null ? [] : [row.materialId]));
+      const additions = options.flatMap((option) => {
+        if (knownIds.has(option.materialId)) return [];
+        knownIds.add(option.materialId);
+        return [{ ...createFormulaRow(), ...toFormulaMaterialPatch(option) }];
+      });
+      if (additions.length > 0) {
+        const next = [...current, ...additions];
+        rebase(next);
+        emitRows(next);
+      }
+      closeMaterialPicker();
+    },
+    [closeMaterialPicker, emitRows, rebase],
+  );
+
+  const contentPercentById = useMemo(
+    () => new Map(liveRows.map((row) => [row.rowId, row.contentPercent])),
+    [liveRows],
+  );
   const columns = useMemo(
     () =>
       createFormulaColumns({
         disabled: locked,
+        weightEnabled: Boolean(percentRule),
         bomTypeOptions,
         canDissolve,
+        getContentPercent: (row) => contentPercentById.get(row.rowId) ?? row.contentPercent,
         onOpenMaterialPicker: openMaterialPicker,
       }),
-    [locked, bomTypeOptions, canDissolve, openMaterialPicker],
+    [locked, percentRule, bomTypeOptions, canDissolve, contentPercentById, openMaterialPicker],
   );
 
   // 하위 행 추가는 없다. 어느 메뉴로든 최상위 원료 행만 추가한다.
   const treeContextMenu = useMemo(
     () => ({
-      onAddRoot: () => gridRef.current?.addRow(),
-      onAddChild: () => gridRef.current?.addRow(),
+      onAddRoot: openAddMaterialPicker,
+      onAddChild: openAddMaterialPicker,
       addChildLabel: '원료 추가',
     }),
-    [],
+    [openAddMaterialPicker],
   );
 
   // F1Tree는 같은 선택을 새 배열로 반복 통지하므로 내용이 같으면 상태를 유지한다.
@@ -297,60 +335,61 @@ export function WorkStandardFormulaTab({
           .map((row) => row.rowId),
       );
       const cleaned = clearUnusableDissolving(active, semiChildren, changedIds);
+      const percentages = percentRule
+        ? calculateFormulaPercentages(cleaned.map((row) => row.contentWeight ?? null), percentRule)
+        : null;
+      const calculated = cleaned.map((row, index) => {
+        const contentPercent = percentages?.[index] ?? previousById.get(row.rowId)?.contentPercent ?? row.contentPercent;
+        return row.contentPercent === contentPercent ? row : { ...row, contentPercent };
+      });
       // F1Tree는 투영이 바뀔 때마다 변경 사항을 다시 알린다. 내용이 같으면 상태를 갱신하지 않는다.
-      if (formulaRowsKey(cleaned) === formulaRowsKey(liveRowsRef.current)) return;
-      if (cleaned.some((row, index) => row !== active[index])) rebase(cleaned);
-      emitRows(cleaned);
+      if (formulaRowsKey(calculated) === formulaRowsKey(liveRowsRef.current)) return;
+      if (cleaned.some((row, index) => row !== active[index])) rebase(calculated);
+      emitRows(calculated);
     },
-    [baseRows, clearUnusableDissolving, emitRows, rebase, semiChildren],
+    [baseRows, clearUnusableDissolving, emitRows, percentRule, rebase, semiChildren],
   );
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0 }}>
-      {readOnlyNotice ? (
-        <Alert severity="info" sx={{ m: { xs: 1.5, sm: 2 }, mb: 0 }}>
-          {readOnlyNotice}
-        </Alert>
-      ) : null}
-      {caseVariants.length > 0 && !readOnlyNotice ? (
-        <Alert severity="warning" role="status" sx={{ m: { xs: 1.5, sm: 2 }, mb: 0 }}>
-          {`대소문자·전각 차이만 있는 투입순서가 있습니다(${caseVariants
-            .map((variants) => variants.join(' / '))
-            .join(', ')}). 서로 다른 투입순서로 구분됩니다.`}
-        </Alert>
-      ) : null}
-      {semiError ? (
-        <Alert severity="warning" sx={{ m: { xs: 1.5, sm: 2 }, mb: 0 }}>
-          {semiError}
-        </Alert>
-      ) : null}
-      {hasSemiChildren && readOnlyNotice ? (
-        <Typography variant="caption" color="text.secondary" sx={{ px: { xs: 1.5, sm: 2 }, pt: 1 }}>
-          반제품 하위 배합비는 읽기 전용이며 저장되지 않습니다.
-        </Typography>
-      ) : null}
-      {readOnlyNotice ? null : (
-        <Box
-          data-testid="work-standard-formula-toolbar"
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            flexWrap: 'wrap',
-            gap: 1,
-            px: { xs: 1.5, sm: 2 },
-            py: 1,
-          }}
-        >
-          <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto' }}>
-            {hasSemiChildren ? '반제품 하위 배합비는 읽기 전용이며 저장되지 않습니다.' : ''}
-          </Typography>
+      <PageMessageSlot>
+        {decimalStatus.status === 'error' || decimalStatus.status === 'unmanaged'
+          || (decimalStatus.status === 'ready' && !percentRule) ? (
+            <Alert severity="error" sx={{ mb: 1 }}>
+              소수점 정책을 확인할 수 없어 중량을 편집할 수 없습니다.
+            </Alert>
+          ) : null}
+        {semiError ? (
+          <Alert severity="warning" sx={{ mb: 1 }}>
+            {semiError}
+          </Alert>
+        ) : null}
+        {caseVariants.length > 0 && !readOnlyNotice ? (
+          <Alert severity="warning" role="status" sx={{ mb: 1 }}>
+            {`대소문자·전각 차이만 있는 투입순서가 있습니다(${caseVariants
+              .map((variants) => variants.join(' / '))
+              .join(', ')}). 서로 다른 투입순서로 구분됩니다.`}
+          </Alert>
+        ) : null}
+        {readOnlyNotice ? (
+          <Alert severity="info" sx={{ mb: 1 }}>
+            {readOnlyNotice}
+          </Alert>
+        ) : null}
+      </PageMessageSlot>
+      <WorkStandardGridHeader
+        title="배합비"
+        description={readOnlyNotice ? '상위 품군에 등록된 배합비를 확인하세요.' : '원료를 추가하고 중량을 입력하면 함량이 자동 계산됩니다.'}
+        testId="work-standard-formula-toolbar"
+      >
+        {readOnlyNotice ? null : (
+          <>
           <Button
             size="small"
             variant="outlined"
             startIcon={<AddIcon fontSize="small" />}
             disabled={locked}
-            onClick={() => gridRef.current?.addRow()}
+            onClick={openAddMaterialPicker}
           >
             원료 추가
           </Button>
@@ -363,11 +402,17 @@ export function WorkStandardFormulaTab({
           >
             원료 선택
           </Button>
-        </Box>
-      )}
+          </>
+        )}
+      </WorkStandardGridHeader>
+      {hasSemiChildren ? (
+        <Typography variant="caption" color="text.secondary" sx={{ mb: 1 }}>
+          반제품 하위 배합비는 읽기 전용이며 저장되지 않습니다.
+        </Typography>
+      ) : null}
       <Box
         onKeyDownCapture={blockDeleteKey}
-        sx={{ flex: '1 0 260px', minHeight: 260, minWidth: 0, overflow: 'hidden', px: 1, pt: readOnlyNotice ? 1 : 0 }}
+        sx={{ flex: '1 0 320px', minHeight: 320, minWidth: 0, overflow: 'hidden' }}
       >
         <F1Tree
           key={gridKey}
@@ -389,7 +434,7 @@ export function WorkStandardFormulaTab({
           onSelectionChange={handleSelectionChange}
           showCheckbox={!locked}
           height="100%"
-          minHeight={260}
+          minHeight={320}
           features={SUMMARY_FEATURES}
           allowAddRootInContextMenu={false}
           deleteMenuDisabled={readOnlySelected}
@@ -400,12 +445,22 @@ export function WorkStandardFormulaTab({
           canExportExcel={false}
         />
       </Box>
-      <MaterialPickerDialog
-        open={pickerTarget !== null && !locked}
-        search={searchWorkStandardMaterials}
-        onClose={closeMaterialPicker}
-        onChange={selectMaterial}
-      />
+      {pickerTarget?.kind === 'add' ? (
+        <MaterialSelectDialog
+          open={!locked}
+          selectionMode="multiple"
+          materialTypeCodes={['RAW']}
+          onClose={closeMaterialPicker}
+          onApply={addMaterialRows}
+        />
+      ) : (
+        <MaterialSelectDialog
+          open={pickerTarget !== null && !locked}
+          materialTypeCodes={['RAW']}
+          onClose={closeMaterialPicker}
+          onChange={selectMaterial}
+        />
+      )}
     </Box>
   );
 }

@@ -26,6 +26,9 @@ type Props = {
   selectedMenuPermissions?: MenuPermission;
 };
 
+/** 조회 조건 입력칸만 만드는 컬럼(그리드에는 값이 없다). 실제 표시 열은 warehouseName·locationLabel 등 별도 컬럼이다. */
+const SEARCH_ONLY_FIELDS = new Set(['groupBy', 'periodDt', 'warehouseId', 'locationCode', 'nearDays', 'includeZero']);
+
 function formatNumber(value: number) {
   return value.toLocaleString('ko-KR', { maximumFractionDigits: 6 });
 }
@@ -76,8 +79,12 @@ export function StockStatusPage({ currentMenuName, content, breadcrumbItems, sel
   );
   const handleNavigate = useCallback((link: StockLedgerLink) => navigate(link.path, { state: link.state }), [navigate]);
 
+  // 조회 조건 입력칸 전용 컬럼은 그리드 열에서 뺀다(저장된 열 설정과 무관하게 표시되지 않게 한다).
   const columns = useMemo(
-    () => createStockStatusColumns({ view, warehouseOptions: search.warehouseOptions, onOpenLedger: handleOpenLedger }),
+    () =>
+      createStockStatusColumns({ view, warehouseOptions: search.warehouseOptions, onOpenLedger: handleOpenLedger }).filter(
+        (column) => !SEARCH_ONLY_FIELDS.has(String(column.field)),
+      ),
     [handleOpenLedger, search.warehouseOptions, view],
   );
   const showSearchResultMessage =

@@ -92,6 +92,7 @@
         <result property="materialName" column="material_name"/>
         <result property="materialSpec" column="material_spec"/>
         <result property="unit" column="material_unit"/>
+        <result property="contentWeight" column="content_weight"/>
         <result property="contentPercent" column="content_percent"/>
         <result property="contentWeight" column="content_weight"/>
         <result property="bomType" column="bom_type"/>
@@ -422,6 +423,36 @@
         )
     </select>
 
+    <select id="selectActiveChangeTypeCodes" parameterType="long" resultType="string">
+        SELECT i.item_code
+        FROM tb_common_code_group g
+        JOIN tb_common_code_item i
+          ON i.group_id = g.common_code_group_id
+         AND i.tenant_id = g.tenant_id
+         AND i.use_at = 'Y'
+        WHERE g.tenant_id = #{_parameter,jdbcType=BIGINT}
+          AND g.group_code = 'WORK_STANDARD_CHANGE_TYPE'
+          AND g.use_at = 'Y'
+        ORDER BY i.sort_order ASC, i.item_code ASC
+    </select>
+
+    <select id="selectWorkStandardChangeTypeCodes"
+            parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey"
+            resultType="string">
+        SELECT d.change_type_code
+        FROM tb_co_work_standard_change_type_dt d
+        LEFT JOIN tb_common_code_group g
+          ON g.tenant_id = d.tenant_id
+         AND g.group_code = 'WORK_STANDARD_CHANGE_TYPE'
+        LEFT JOIN tb_common_code_item i
+          ON i.group_id = g.common_code_group_id
+         AND i.tenant_id = d.tenant_id
+         AND i.item_code = d.change_type_code
+        WHERE d.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND d.work_standard_id = #{workStandardId,jdbcType=BIGINT}
+        ORDER BY i.sort_order ASC NULLS LAST, d.change_type_code ASC
+    </select>
+
     <select id="selectProcessRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey"
             resultMap="workStandardProcessMap">
         SELECT d.*, pg.group_id, pg.name AS group_name, pr.process_id, pr.name AS process_name,
@@ -571,6 +602,13 @@
 
     <delete id="deleteSetProductRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey">
         DELETE FROM tb_co_work_standard_set_product_dt
+        WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND work_standard_id = #{workStandardId,jdbcType=BIGINT}
+    </delete>
+
+    <delete id="deleteWorkStandardChangeTypeRows"
+            parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardKey">
+        DELETE FROM tb_co_work_standard_change_type_dt
         WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
           AND work_standard_id = #{workStandardId,jdbcType=BIGINT}
     </delete>
@@ -761,8 +799,8 @@
 
     <insert id="insertFormulaRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
         INSERT INTO tb_co_work_standard_formula_dt (
-            formula_detail_id, tenant_id, work_standard_id, sort_seq, input_order, material_id, unit, content_percent,
-            content_weight, bom_type, material_dissolving,
+            formula_detail_id, tenant_id, work_standard_id, sort_seq, input_order, material_id, unit, content_weight, content_percent,
+            bom_type, material_dissolving,
             created_by, created_at, updated_by, updated_at
         ) VALUES
         <foreach collection="rows" item="row" separator=",">
@@ -770,8 +808,7 @@
                 nextval(pg_get_serial_sequence('tb_co_work_standard_formula_dt', 'formula_detail_id'))),
              #{tenantId,jdbcType=BIGINT}, #{workStandardId,jdbcType=BIGINT}, #{row.sortSeq},
              #{row.inputOrder,jdbcType=VARCHAR}, #{row.materialId,jdbcType=BIGINT}, #{row.unit,jdbcType=VARCHAR},
-             #{row.contentPercent,jdbcType=NUMERIC},
-             #{row.contentWeight,jdbcType=NUMERIC},
+             #{row.contentWeight,jdbcType=NUMERIC}, #{row.contentPercent,jdbcType=NUMERIC},
              COALESCE(#{row.bomType,jdbcType=VARCHAR}, ''),
              COALESCE(#{row.materialDissolving,jdbcType=BOOLEAN}, FALSE),
              COALESCE(#{row.createdBy,jdbcType=BIGINT}, #{actorId,jdbcType=BIGINT}),
@@ -781,19 +818,18 @@
         ON CONFLICT (formula_detail_id) DO UPDATE SET
             sort_seq = EXCLUDED.sort_seq, input_order = EXCLUDED.input_order,
             material_id = EXCLUDED.material_id, unit = EXCLUDED.unit,
-            content_percent = EXCLUDED.content_percent,
-            content_weight = EXCLUDED.content_weight,
+            content_weight = EXCLUDED.content_weight, content_percent = EXCLUDED.content_percent,
             bom_type = EXCLUDED.bom_type, material_dissolving = EXCLUDED.material_dissolving,
             updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
         WHERE tb_co_work_standard_formula_dt.tenant_id = EXCLUDED.tenant_id
           AND tb_co_work_standard_formula_dt.work_standard_id = EXCLUDED.work_standard_id
           AND (tb_co_work_standard_formula_dt.sort_seq, tb_co_work_standard_formula_dt.input_order,
                tb_co_work_standard_formula_dt.material_id, tb_co_work_standard_formula_dt.unit,
-               tb_co_work_standard_formula_dt.content_percent, tb_co_work_standard_formula_dt.content_weight,
+               tb_co_work_standard_formula_dt.content_weight, tb_co_work_standard_formula_dt.content_percent,
                tb_co_work_standard_formula_dt.bom_type, tb_co_work_standard_formula_dt.material_dissolving)
               IS DISTINCT FROM
               (EXCLUDED.sort_seq, EXCLUDED.input_order, EXCLUDED.material_id, EXCLUDED.unit,
-               EXCLUDED.content_percent, EXCLUDED.content_weight, EXCLUDED.bom_type, EXCLUDED.material_dissolving)
+               EXCLUDED.content_weight, EXCLUDED.content_percent, EXCLUDED.bom_type, EXCLUDED.material_dissolving)
     </insert>
 
     <insert id="insertSubMaterialRows" parameterType="egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO">
@@ -856,6 +892,20 @@
                tb_co_work_standard_set_product_dt.bom_type, tb_co_work_standard_set_product_dt.remark)
               IS DISTINCT FROM (EXCLUDED.sort_seq, EXCLUDED.material_id, EXCLUDED.qty,
                                 EXCLUDED.consume_process, EXCLUDED.bom_type, EXCLUDED.remark)
+    </insert>
+
+    <insert id="insertWorkStandardChangeTypeRows"
+            parameterType="java.util.List">
+        INSERT INTO tb_co_work_standard_change_type_dt (
+            tenant_id, work_standard_id, change_type_code, created_at, created_by
+        ) VALUES
+        <foreach collection="list" item="row" separator=",">
+            (#{row.tenantId,jdbcType=BIGINT},
+             #{row.workStandardId,jdbcType=BIGINT},
+             #{row.changeTypeCode,jdbcType=VARCHAR},
+             CURRENT_TIMESTAMP,
+             #{row.actorId,jdbcType=BIGINT})
+        </foreach>
     </insert>
 
 </mapper>

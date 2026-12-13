@@ -27,4 +27,6 @@ public class RevenueClosingDetailVO implements Serializable {
     private BigDecimal salesAmount;
     private BigDecimal vatAmount;
     private BigDecimal totalAmount;
+    /** 연결 납품 상세의 재고 처리 상태가 PENDING(재고 미처리)이면 true. 마감 동작에는 영향이 없다. */
+    private boolean stockPending;
 }

@@ -20,6 +20,8 @@ public class SalesDeliveryRequestVO implements Serializable {
     private String deliveryMethod;
     private String remark;
     private boolean overDeliveryConfirmed;
+    /** true면 재고 부족·미선택이어도 재고 미처리(PENDING)로 저장한다. */
+    private Boolean allowStockPending;
     private List<SalesDeliveryDetailRequestVO> details;
     private Map<String, Object> decimalPolicy;
     private Map<String, Object> decimalColumns;

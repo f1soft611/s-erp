@@ -79,6 +79,7 @@ function mapHeader(header: WorkStandardHeaderRecord): WorkStandardHeader {
     revision: header.revision,
     changeType: header.changeTypeName ?? header.changeTypeCode,
     changeTypeCode: header.changeTypeCode,
+    changeTypeCodes: header.changeTypeCodes ?? undefined,
     workStandardNo: header.workStandardNo ?? '',
     managementNo: header.managementNo ?? '',
     changeReason: header.changeReason ?? '',
@@ -170,6 +171,7 @@ function mapFormulaRow(row: WorkStandardFormulaRecord): WorkStandardItem['formul
     materialName: row.materialName,
     spec: row.materialSpec ?? '',
     unit: row.unit ?? '',
+    contentWeight: row.contentWeight ?? null,
     contentPercent: row.contentPercent,
     contentWeight: row.contentWeight,
     // 예전에 저장된 빈 값은 기본값(구매품)으로 보여 준다. 저장하면 PURCHASE가 저장된다.
@@ -180,8 +182,12 @@ function mapFormulaRow(row: WorkStandardFormulaRecord): WorkStandardItem['formul
 
 function mapWorkStandard(record: Awaited<ReturnType<typeof getWorkStandardApi>>): WorkStandardItem {
   const header = mapHeader(record.header);
+  const changeTypeCodes = record.changeTypeCodes
+    ?? record.header.changeTypeCodes
+    ?? (header.changeTypeCode ? [header.changeTypeCode] : []);
   return {
     ...header,
+    changeTypeCodes,
     workStandardId: record.header.workStandardId,
     itemKind: record.header.itemKind,
     groupMaterialId: record.header.groupMaterialId,
@@ -458,6 +464,10 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
         ? optionalId(row.formulaDetailId, '배합비 상세')
         : null;
       const contentPercent = Number(row.contentPercent);
+      if (row.contentWeight === null || row.contentWeight === undefined
+          || !Number.isFinite(row.contentWeight) || row.contentWeight < 0) {
+        throw new Error(`배합비 ${index + 1}행의 중량을 입력해 주세요.`);
+      }
       if (!Number.isFinite(contentPercent) || contentPercent < 0 || contentPercent > 100) {
         throw new Error(`배합비 ${index + 1}행의 함량은 0 이상 100 이하여야 합니다.`);
       }
@@ -472,6 +482,7 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
         clientKey: row.rowId,
         inputOrder,
         materialId: row.materialId,
+        contentWeight: row.contentWeight,
         contentPercent,
         contentWeight,
         bomType: row.bomType.trim() || BOM_TYPE_PURCHASE,
@@ -536,8 +547,11 @@ export async function reviseWorkStandard(
   workStandardId: number,
   payload: WorkStandardRevisePayload,
 ): Promise<WorkStandardItem> {
-  const changeTypeCode = payload.changeTypeCode.trim();
-  if (!changeTypeCode || changeTypeCode.toUpperCase() === NEW_CHANGE_TYPE_CODE) {
+  const changeTypeCodes = Array.from(new Set(payload.changeTypeCodes.map((code) => code.trim()).filter(Boolean)));
+  if (
+    changeTypeCodes.length === 0
+    || changeTypeCodes.some((code) => code.toUpperCase() === NEW_CHANGE_TYPE_CODE)
+  ) {
     throw new Error('버전 갱신의 변경구분을 선택해 주세요.');
   }
   const changeReason = payload.changeReason.trim();
@@ -548,9 +562,14 @@ export async function reviseWorkStandard(
     ...payload,
     mode: 'edit',
     workStandardId,
-    header: { ...payload.header, changeTypeCode },
+    header: { ...payload.header, changeTypeCode: changeTypeCodes[0] },
   }) as WorkStandardUpdateRequest;
-  const revised = await reviseWorkStandardApi(workStandardId, { ...request, changeReason });
+  const revised = await reviseWorkStandardApi(workStandardId, {
+    ...request,
+    changeType: changeTypeCodes[0],
+    changeTypeCodes,
+    changeReason,
+  });
   return mapWorkStandard(revised);
 }
 

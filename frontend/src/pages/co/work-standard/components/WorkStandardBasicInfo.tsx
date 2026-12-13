@@ -74,8 +74,10 @@ export function WorkStandardBasicInfo({
   const changeTypeError = validationMessages.includes('변경구분을 선택해 주세요.')
     ? '변경구분을 선택해 주세요.'
     : undefined;
-  const changeTypeLabel =
-    changeTypeOptions.find((option) => String(option.value) === header.changeTypeCode)?.label ?? header.changeType;
+  const changeTypeLabel = header.changeTypeCodes?.length
+    ? header.changeTypeCodes.map((code) =>
+      changeTypeOptions.find((option) => String(option.value) === code)?.label ?? code).join(', ')
+    : changeTypeOptions.find((option) => String(option.value) === header.changeTypeCode)?.label ?? header.changeType;
   const applyStartDateError = validationMessages.includes('적용시작일을 입력해 주세요.')
     ? '적용시작일을 입력해 주세요.'
     : undefined;
@@ -176,7 +178,8 @@ export function WorkStandardBasicInfo({
         <TextField
           label="변경구분"
           required
-          value={commonCodeLoading ? header.changeType : changeTypeLabel}
+          value={commonCodeLoading && !header.changeTypeCodes?.length ? header.changeType : changeTypeLabel}
+          multiline
           error={Boolean(changeTypeError)}
           helperText={changeTypeError}
           {...readOnlyProps}

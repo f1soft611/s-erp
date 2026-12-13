@@ -306,6 +306,51 @@ class MaterialPickerServiceImplTest {
     }
 
     @Test
+    void marksOnlyMissingProductAncestorsAsContextForTheOptInRequest() throws Exception {
+        MaterialPickerSearchCondition c = condition();
+        c.setKeyword("child");
+        c.setMaterialTypeCodes("PRODUCT");
+        c.setIncludeParentContext(true);
+        MaterialPickerVO productChild = row(104L, "000104", "PRODUCT", "N", 7L);
+        MaterialPickerVO family = row(7L, "000007", "PRODUCT", "Y", null);
+        when(dao.selectPickerMaterials(anyMap())).thenReturn(Arrays.asList(productChild));
+        when(dao.selectPickerByIds(anyMap())).thenReturn(Arrays.asList(family));
+
+        assertThat(service.listPickerMaterials(TENANT, c)).containsExactly(family, productChild);
+        assertThat(family).hasFieldOrPropertyWithValue("parentContextOnly", true);
+        assertThat(productChild).hasFieldOrPropertyWithValue("parentContextOnly", false);
+        assertThat(family.getRelatedOnly()).isEqualTo("Y");
+
+        c.setIncludeParentContext(false);
+        c.setHierarchyOnly(true);
+        service.listPickerMaterials(TENANT, c);
+        assertThat(family).hasFieldOrPropertyWithValue("parentContextOnly", false);
+    }
+
+    @Test
+    void includesFilteredParentAsContextWithoutDroppingStandaloneProducts() throws Exception {
+        MaterialPickerSearchCondition c = condition();
+        c.setMaterialTypeCodes("PRODUCT");
+        c.setIncludeParentContext(true);
+
+        MaterialPickerVO productChild = row(104L, "000104", "PRODUCT", "N", 7L);
+        MaterialPickerVO standalone = row(105L, "000105", "PRODUCT", "N", null);
+        when(dao.selectPickerMaterials(anyMap()))
+                .thenReturn(new ArrayList<MaterialPickerVO>(Arrays.asList(productChild, standalone)));
+        MaterialPickerVO family = row(7L, "000007", "SEMI", "Y", null);
+        when(dao.selectPickerByIds(anyMap())).thenReturn(new ArrayList<MaterialPickerVO>(Arrays.asList(family)));
+
+        List<MaterialPickerVO> rows = service.listPickerMaterials(TENANT, c);
+
+        assertThat(rows).containsExactly(family, productChild, standalone);
+        assertThat(family.getRelatedOnly()).isEqualTo("Y");
+        assertThat(productChild.getRelatedOnly()).isEqualTo("N");
+        assertThat(standalone.getRelatedOnly()).isEqualTo("N");
+        assertThat(mainParams()).containsEntry("materialTypeCodes", Arrays.asList("PRODUCT"));
+        verify(dao).selectPickerByIds(anyMap());
+    }
+
+    @Test
     void parentsAreNotLookedUpWithoutHierarchyOnly() throws Exception {
         MaterialPickerVO child = row(104L, "000104", "SEMI", "N", 7L);
         when(dao.selectPickerMaterials(anyMap())).thenReturn(new ArrayList<MaterialPickerVO>(Arrays.asList(child)));

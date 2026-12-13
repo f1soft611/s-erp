@@ -22,7 +22,7 @@ public class StockPostRequestVO implements Serializable {
     private Long tenantId;
     /** 수불일자(월 귀속 기준) */
     private LocalDate postingDt;
-    /** 입출 유형(OPENING, PURCHASE_RECEIPT, PURCHASE_OUTBOUND, TRANSFER_IN/OUT, ADJUST_IN/OUT, RETURN_OUT) */
+    /** 입출 유형(OPENING, PURCHASE_RECEIPT, PURCHASE_OUTBOUND, TRANSFER_IN/OUT, ADJUST_IN/OUT, RETURN_OUT, SALES_DELIVERY) */
     private String ioType;
     /** 수량(양수) */
     private BigDecimal qty;

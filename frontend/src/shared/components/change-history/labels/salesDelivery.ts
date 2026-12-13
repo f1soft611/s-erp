@@ -1,4 +1,4 @@
-import { HIDDEN, type FieldEntry } from './fieldEntry';
+import { HIDDEN, WITH_VALUES, type FieldEntry } from './fieldEntry';
 
 export const SALES_DELIVERY_LABELS: Record<string, FieldEntry> = {
   salesDeliveryId: HIDDEN('출하 ID'),
@@ -20,6 +20,7 @@ export const SALES_DELIVERY_LABELS: Record<string, FieldEntry> = {
   createdByName: '작성자명',
   createdByProfileImage: HIDDEN('작성자 프로필 이미지'),
   createdAt: '등록일시',
+  writer: HIDDEN('작성자 여부'),
   updatedBy: HIDDEN('수정자 ID'),
   updatedAt: HIDDEN('수정일시'),
   details: '출하 품목',
@@ -32,6 +33,8 @@ export const SALES_DELIVERY_LABELS: Record<string, FieldEntry> = {
   'details[].materialId': HIDDEN('품목 ID'),
   'details[].materialCode': '품목코드',
   'details[].materialName': '품목명',
+  'details[].materialSpec': '규격',
+  'details[].unit': '단위',
   'details[].salesOrderId': HIDDEN('수주 ID'),
   'details[].salesOrderDetailId': HIDDEN('수주 상세 ID'),
   'details[].salesDeliveryPlanDetailId': HIDDEN('출하계획 상세 ID'),
@@ -40,6 +43,22 @@ export const SALES_DELIVERY_LABELS: Record<string, FieldEntry> = {
   'details[].supplyAmt': '공급가',
   'details[].vatAmt': '부가세',
   'details[].totalAmt': '금액',
+  'details[].detailStatus': '상태',
   'details[].revenueClosedAt': HIDDEN('매출마감 일시'),
   'details[].revenueClosedBy': HIDDEN('매출마감 사용자'),
+  'details[].warehouseId': HIDDEN('출고창고 ID'),
+  'details[].warehouseName': '출고창고',
+  'details[].stockStatus': WITH_VALUES('재고 처리 상태', { NA: '해당 없음', APPLIED: '반영 완료', PENDING: '재고 미처리' }),
+  'details[].stockProcessedAt': '재고 처리일시',
+  'details[].stockProcessedBy': '재고 처리자',
+  'details[].lots': 'LOT 배정',
+  'details[].lots[]': 'LOT 배정',
+  'details[].lots[].salesDeliveryLotId': HIDDEN('출고 LOT ID'),
+  'details[].lots[].salesDeliveryDetailId': HIDDEN('출하 상세 ID'),
+  'details[].lots[].lotSeq': HIDDEN('LOT 순번'),
+  'details[].lots[].lotId': HIDDEN('LOT ID'),
+  'details[].lots[].lotNo': 'LOT번호',
+  'details[].lots[].locationCode': 'Location',
+  'details[].lots[].expireDt': '소비기한',
+  'details[].lots[].deliveryQty': '배정수량',
 };

@@ -15,6 +15,8 @@ import lombok.Setter;
 public class WorkStandardRequestVO {
     private Long materialId;
     private String changeType;
+    @Schema(description = "일반 수정·버전 갱신에서 저장할 변경구분 공통코드 목록")
+    private List<String> changeTypeCodes;
     @Schema(description = "사용자가 입력하는 관리번호(필수, 테넌트 내 유일)")
     private String managementNo;
     @Schema(description = "버전 갱신 변경사유(선택, 최대 500자). 신규 등록·수정에서는 사용하지 않음")
@@ -64,9 +66,8 @@ public class WorkStandardRequestVO {
         private String clientKey;
         private String inputOrder;
         private Long materialId;
-        private BigDecimal contentPercent;
-        @Schema(description = "1판 기준 이 원료의 투입중량(선택). 단위는 선택 품목의 unit을 따른다. 생산지시 공정계획 소요량 계산에 쓰인다")
         private BigDecimal contentWeight;
+        private BigDecimal contentPercent;
         private String bomType;
         private Boolean materialDissolving;
     }

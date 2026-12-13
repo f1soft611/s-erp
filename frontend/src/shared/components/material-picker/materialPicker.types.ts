@@ -49,6 +49,8 @@ export type MaterialPickerOption = {
   mapped: 'Y' | 'N';
   /** 품군이 조회되어 함께 포함된 품규이면 Y. */
   relatedOnly: 'Y' | 'N';
+  /** includeParentContext 요청에서 누락 부모 문맥으로만 추가된 행. relatedOnly 제품 자체와 구별한다. */
+  parentContextOnly?: boolean;
   /** 작업표준서 등록 여부. `showWorkStandardStatus`를 켠 도움창에서만 Y/N, 그 밖에는 빈 문자열. */
   workStandardRegistered: 'Y' | 'N' | '';
   unitPrice: number | null;
@@ -80,6 +82,8 @@ export type MaterialPickerFilters = {
   baseDate?: string;
   /** 품군과 품군에 속한 품규만 조회한다(서버 필터). */
   hierarchyOnly?: boolean;
+  /** 계정 필터 결과의 부모를 트리 문맥으로 추가한다. 부모는 선택 계정 필터를 우회해 조회한다. */
+  includeParentContext?: boolean;
   /** 작업표준서 등록 여부를 함께 조회한다. */
   includeWorkStandard?: boolean;
 };
@@ -103,6 +107,8 @@ type MaterialSelectDialogBaseProps = {
   baseDate?: string;
   /** 품군과 품군에 속한 품규만 보여 준다. 단독 품목은 숨긴다(서버에서 걸러 낸다). */
   hierarchyOnly?: boolean;
+  /** 품목계정 필터를 유지하면서 해당 품목의 부모를 트리 문맥으로 함께 보여 준다. */
+  includeParentContext?: boolean;
   /** 품군 아래에 품규를 펼치는 트리로 보여 준다. 품군에 속하지 않은 품목은 최상위에 나온다. */
   treeView?: boolean;
   /** 작업표준서 등록 여부 열을 보여 준다. */

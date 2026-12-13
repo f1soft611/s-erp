@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
 import { Alert, Box, IconButton, Link, TextField } from '@mui/material';
@@ -22,21 +22,25 @@ import { useSalesOrderCommonCodes } from '../../../order/hooks/useSalesOrderComm
 import { DeliveryEditorDialog } from './components/DeliveryEditorDialog';
 import { DeliveryStatusDetailPanel } from './components/DeliveryStatusDetailPanel';
 import { SalesStatusBadge } from '../../../shared/SalesStatusBadge';
+import { StockStatusChip } from '../../../../../shared/components/stock-pick';
 import { getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 
+const PENDING_ROW_STYLE: CSSProperties = { backgroundColor: 'rgba(211, 47, 47, 0.08)' };
 const SESSION_KEY = 's-erp:page:sales-delivery-status';
 const fields: PageSearchField[] = [
   { field: 'deliveryDt', label: '출하일', type: 'date', required: true, searchSpan: 2 },
   { field: 'deliveryType', label: '출하구분', type: 'select', searchSpan: 1,
-    options: [{ value: '', label: '전체' }, { value: 'DIRECT', label: '직출하' }, { value: 'ORDER', label: '수주출하' }] },
+    options: [{ value: 'DIRECT', label: '직출하' }, { value: 'ORDER', label: '수주출하' }] },
   { field: 'customerKeyword', label: '거래처', type: 'text', searchSpan: 1 },
   { field: 'materialKeyword', label: '품목', type: 'text', searchSpan: 1 },
   { field: 'deliveryNo', label: '출하번호', type: 'text', searchSpan: 1 },
+  { field: 'stockStatus', label: '재고상태', type: 'select', searchSpan: 1,
+    options: [{ value: 'PENDING', label: '재고 미처리' }, { value: 'APPLIED', label: '반영 완료' }] },
 ];
 type SearchValues = Record<string, PageSearchFieldValue>;
 function valuesOf(filters: DeliveryFilters): SearchValues {
   return { deliveryDt: { from: filters.deliveryDtFrom, to: filters.deliveryDtTo }, deliveryType: filters.deliveryType,
-    customerKeyword: filters.customerKeyword, materialKeyword: filters.materialKeyword, deliveryNo: filters.deliveryNo };
+    customerKeyword: filters.customerKeyword, materialKeyword: filters.materialKeyword, deliveryNo: filters.deliveryNo, stockStatus: filters.stockStatus };
 }
 function filtersOf(keyword: string, values: SearchValues): DeliveryFilters {
   const period = values.deliveryDt;
@@ -44,7 +48,7 @@ function filtersOf(keyword: string, values: SearchValues): DeliveryFilters {
   return { keyword, deliveryDtFrom: typeof period === 'object' && period ? period.from ?? '' : '',
     deliveryDtTo: typeof period === 'object' && period ? period.to ?? '' : '',
     deliveryType: text('deliveryType'), customerKeyword: text('customerKeyword'), materialKeyword: text('materialKeyword'),
-    deliveryNo: text('deliveryNo') };
+    deliveryNo: text('deliveryNo'), stockStatus: text('stockStatus') };
 }
 function registrationPermissions(nodes: MenuTreeNode[]): MenuPermission | undefined {
   for (const node of nodes) {
@@ -57,7 +61,7 @@ export function SalesDeliveryStatusPage(props: DeliveryPageProps) {
   const { selectedMenuPermissions: permissions } = props;
   const [defaults] = useState(defaultDeliveryFilters);
   const { state: session, setState: setSession } = usePageSessionState<DeliveryFilters>(SESSION_KEY, defaults, {
-    version: 1, validate: (value): value is DeliveryFilters => restoreDeliveryFilters(value, defaults) === value,
+    version: 2, validate: (value): value is DeliveryFilters => restoreDeliveryFilters(value, defaults) === value,
   });
   const [filters, setFilters] = useState(() => restoreDeliveryFilters(session, defaults));
   const [keyword, setKeyword] = useState(filters.keyword);
@@ -132,7 +136,8 @@ export function SalesDeliveryStatusPage(props: DeliveryPageProps) {
     if (!validDeliveryPeriod(next)) { setError('출하일 기간의 시작일과 종료일을 확인해 주세요.'); return; }
     setDetailValues(values); setFilters(next); setSession(next);
   }, [detailValues, keyword, setSession]);
-  const columns = useMemo<F1GridColumn<DeliveryStatusRow>[]>(() => [
+  const columns = useMemo<F1GridColumn<DeliveryStatusRow>[]>(() => {
+    const base: F1GridColumn<DeliveryStatusRow>[] = [
     { field: 'salesDeliveryDetailId', headerName: 'No', type: 'rownumber', width: 56, align: 'center', pinned: 'left', search: { hidden: true }, form: { hidden: true } },
     { field: 'deliveryNo', headerName: '출하번호', width: 140, align: 'center', mergeRows: true, highlightSearch: true, renderCell: ({ row, highlightKeyword }) => (
       <Link component="button" type="button" underline="hover" disabled={!canRead} onClick={(event) => {
@@ -155,6 +160,7 @@ export function SalesDeliveryStatusPage(props: DeliveryPageProps) {
     { field: 'lineNo', headerName: '행', type: 'number', width: 56, align: 'center' },
     { field: 'detailStatus', headerName: '상태', width: 110, align: 'center',
       renderCell: ({ row }) => <SalesStatusBadge status={row.detailStatus} /> },
+    { field: 'stockStatus', headerName: '재고', width: 110, align: 'center', renderCell: ({ row }) => <StockStatusChip status={row.stockStatus} /> },
     { field: 'materialCode', headerName: '품목코드', width: 120, align: 'center', highlightSearch: true },
     { field: 'materialName', headerName: '품목명', width: 180, align: 'left', highlightSearch: true },
     { field: 'unit', headerName: '단위', width: 80, align: 'center' },
@@ -165,7 +171,16 @@ export function SalesDeliveryStatusPage(props: DeliveryPageProps) {
         type, decimal, exactDecimal: true, width: 130, align: 'right' as const };
     }),
     { field: 'remark', headerName: '비고', width: 200, align: 'left', mergeRows: true },
-  ], [canRead, openOrderDetail, closeOrderDetail]);
+  ];
+    // 재고 미처리 품목 행은 칸을 옅은 붉은 배경으로 강조한다. 병합 열을 포함한 모든 칸을 현재 행 기준으로 칠하고, 컬럼 자체 스타일은 유지한다.
+    return base.map((column) => ({
+      ...column,
+      getCellStyle: (context) => {
+        const own = column.getCellStyle?.(context);
+        return context.row.stockStatus === 'PENDING' ? { ...own, ...PENDING_ROW_STYLE } : own;
+      },
+    }));
+  }, [canRead, openOrderDetail, closeOrderDetail]);
   if (!canRead) return <Alert severity="warning">출하현황 조회 권한이 없습니다.</Alert>;
   return <Box sx={{ flex: 1, position: 'relative', display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
     <PageHeader breadcrumbItems={props.breadcrumbItems.length ? props.breadcrumbItems : [props.currentMenuName]} description={props.content.description}
@@ -198,7 +213,7 @@ export function SalesDeliveryStatusPage(props: DeliveryPageProps) {
       <Box data-testid="sales-status-content" sx={{ px: 2, pt: 2, pb: 2, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 360, flex: 1 }}>
         <Box sx={{ flex: 1, minHeight: 320, minWidth: 0, overflow: 'hidden' }}>
         <F1Grid ariaLabel="출하현황 목록" rows={rows} columns={columns} rowKey="salesDeliveryDetailId" highlightKeyword={filters.keyword}
-          storageKey="sales-delivery-status-grid-v1" features={[{ ftype: 'summary', dock: 'bottom' }]} loading={loading} showCheckbox={false} height="100%" minHeight={320}
+          storageKey="sales-delivery-status-grid-v2" features={[{ ftype: 'summary', dock: 'bottom' }]} loading={loading} showCheckbox={false} height="100%" minHeight={320}
           selectionMode="row" selectRowOnContextMenu={false}
           allowAddRowInContextMenu={false} allowDuplicateRowInContextMenu={false} allowDeleteRowInContextMenu={false}
           canExportExcel={Boolean(permissions?.excel)} />

@@ -64,6 +64,22 @@ class MaterialInfoApiControllerTest {
                 && "12".equals(c.getCustomerId()) && "매입".equals(c.getTradeType()) && c.isIncludeAll()
                 && "RAW,SUB".equals(c.getMaterialTypeCodes()) && "2026-12-02".equals(c.getBaseDate())));
     }
+    @Test void pickerCanIncludeParentsAsContextWithoutChangingTheProductAccountFilter() throws Exception {
+        MaterialPickerVO context = new MaterialPickerVO();
+        context.setMaterialId(7L);
+        context.setMaterialTypeCode("PRODUCT");
+        context.setRelatedOnly("Y");
+        context.setParentContextOnly(true);
+        when(picker.listPickerMaterials(eq(9L), any())).thenReturn(Collections.singletonList(context));
+        mvc.perform(get("/api/v1/co/master/materials/picker").param("materialTypeCodes", "PRODUCT")
+                .param("includeParentContext", "true").principal(user("TENANT_USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.resultList[0].parentContextOnly").value(true))
+                .andExpect(jsonPath("$.result.resultList[0].relatedOnly").value("Y"))
+                .andExpect(jsonPath("$.result.resultList[0].materialTypeCode").value("PRODUCT"));
+        verify(picker).listPickerMaterials(eq(9L), argThat(c -> c.isIncludeParentContext()
+                && "PRODUCT".equals(c.getMaterialTypeCodes())));
+    }
     @Test void pickerValidationErrorIsBadRequest() throws Exception {
         when(picker.listPickerMaterials(eq(9L), any())).thenThrow(new IllegalArgumentException("거래구분은 매입 또는 매출이어야 합니다."));
         mvc.perform(get("/api/v1/co/master/materials/picker").param("tradeType", "X").principal(user("TENANT_USER")))

@@ -18,6 +18,32 @@ class RevenueClosingMapperTest {
             "egovframework/mapper/let/sales/revenue/closing/EgovRevenueClosing_SQL_postgresql.xml";
 
     @Test
+    void closingDetail_exposesStockPending() throws Exception {
+        Configuration configuration = new Configuration();
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream(RESOURCE)) {
+            new XMLMapperBuilder(input, configuration, RESOURCE, configuration.getSqlFragments()).parse();
+        }
+        Map<String, Object> params = new HashMap<String, Object>();
+        params.put("tenantId", 9L);
+        params.put("deliveryDtFrom", LocalDate.of(2026, 11, 1));
+        params.put("deliveryDtTo", LocalDate.of(2026, 11, 30));
+        params.put("keyword", "");
+        params.put("salesDeliveryDetailIds", Arrays.asList(21L));
+        String sql = configuration.getMappedStatement("RevenueClosingDAO.selectDetails")
+                .getBoundSql(params).getSql();
+        assertThat(sql).contains("AS \"stockPending\"", "d.stock_status = 'PENDING'");
+        boolean hasField = false;
+        for (java.lang.reflect.Field field : egovframework.let.sales.revenue.closing.domain.model
+                .RevenueClosingDetailVO.class.getDeclaredFields()) {
+            hasField |= "stockPending".equals(field.getName()) && field.getType() == boolean.class;
+        }
+        assertThat(hasField).as("RevenueClosingDetailVO.stockPending").isTrue();
+        // 마감 대상 잠금은 재고 미처리 여부와 무관해야 한다(경고만, 차단 아님).
+        assertThat(configuration.getMappedStatement("RevenueClosingDAO.lockDetailsForClosing")
+                .getBoundSql(params).getSql()).doesNotContain("stock_status");
+    }
+
+    @Test
     void detailsAndSummaryUseExplicitLineClosureAndSameSearchScope() throws Exception {
         Configuration configuration = new Configuration();
         try (InputStream input = getClass().getClassLoader().getResourceAsStream(RESOURCE)) {

@@ -64,7 +64,10 @@ class SalesStatementServiceTest {
         persisted.put("salesStatementId", 100L);
         persisted.put("createdByProfileImage", "statement-image");
         when(dao.selectHeader(anyMap())).thenReturn(persisted);
-        when(dao.selectDetails(anyMap())).thenReturn(Collections.<Map<String, Object>>emptyList());
+        Map<String, Object> detailRow = new HashMap<String, Object>();
+        detailRow.put("salesStatementDetailId", 1L);
+        detailRow.put("stockPending", true);
+        when(dao.selectDetails(anyMap())).thenReturn(Collections.singletonList(detailRow));
 
         service.create(71L, "user01", 15L, Arrays.asList(21L), "2026-11-09", "");
 
@@ -82,6 +85,10 @@ class SalesStatementServiceTest {
         Map<String, Object> snapshot = (Map<String, Object>) after.getValue().call();
         assertThat(snapshot).doesNotContainKey("createdByProfileImage");
         assertThat(persisted).containsEntry("createdByProfileImage", "statement-image");
+        List<?> snapshotDetails = (List<?>) snapshot.get("details");
+        assertThat(((Map<?, ?>) snapshotDetails.get(0)).containsKey("stockPending")).isFalse();
+        assertThat(((Map<?, ?>) snapshotDetails.get(0)).get("salesStatementDetailId")).isEqualTo(1L);
+        assertThat(detailRow).containsEntry("stockPending", true);
     }
 
     @Test
@@ -314,6 +321,45 @@ class SalesStatementServiceTest {
         result.put("revenueClosedAt", closed ? LocalDate.of(2026, 11, 20) : null);
         result.put("hasActiveStatement", issued);
         return result;
+    }
+
+    @Test
+    void autoIssue_withPendingLine_stillIssues() throws Exception {
+        Map<String, Object> pending = line(21L, 15L, 31L, false, false);
+        pending.put("stockStatus", "PENDING");
+        when(dao.lockDelivery(anyMap())).thenReturn(15L);
+        when(dao.selectAvailableDetailIdsByDelivery(anyMap())).thenReturn(Arrays.asList(21L));
+        when(dao.lockDeliveryDetails(anyMap())).thenReturn(Collections.singletonList(pending));
+        when(sequence.nextValue("SALES_STATEMENT_NO", "71", "20261109")).thenReturn(1L);
+        when(dao.insertHeader(anyMap())).thenReturn(100L);
+        when(dao.insertDetails(anyMap())).thenReturn(1);
+        Map<String, Object> persisted = statement();
+        persisted.put("salesStatementId", 100L);
+        when(dao.selectHeader(anyMap())).thenReturn(persisted);
+        when(dao.selectDetails(anyMap())).thenReturn(Collections.<Map<String, Object>>emptyList());
+
+        Map<String, Object> result = service.create(71L, "user01", 15L, "2026-11-09", "출하등록 자동 발행");
+
+        assertThat(result).containsEntry("salesStatementId", 100L);
+        verify(dao).insertHeader(anyMap());
+        verify(dao).insertDetails(anyMap());
+    }
+
+    @Test
+    void statementDetail_exposesStockPending() throws Exception {
+        Map<String, Object> header = statement();
+        header.put("salesStatementId", 100L);
+        Map<String, Object> detail = new HashMap<String, Object>();
+        detail.put("salesDeliveryDetailId", 21L);
+        detail.put("stockPending", Boolean.TRUE);
+        when(dao.selectHeader(anyMap())).thenReturn(header);
+        when(dao.selectDetails(anyMap())).thenReturn(Collections.singletonList(detail));
+
+        Map<String, Object> result = service.get(71L, "user01", 100L);
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> details = (List<Map<String, Object>>) result.get("details");
+        assertThat(details.get(0)).containsEntry("stockPending", Boolean.TRUE);
     }
 
     private Map<String, Object> statement() {

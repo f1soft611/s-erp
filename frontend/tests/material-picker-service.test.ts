@@ -24,6 +24,15 @@ describe('품목 선택 조회 조건 직렬화', () => {
       .toBe('?keyword=%EA%B9%80%EC%B9%98&materialTypeCodes=RAW%2CSUB');
   });
 
+  it('품목계정 필터와 함께 부모 문맥 포함 옵션을 보낸다', () => {
+    const filters = {
+      ...base,
+      materialTypeCodes: ['PRODUCT'],
+      includeParentContext: true,
+    } as MaterialPickerFilters;
+    expect(buildPickerQuery(filters)).toBe('?materialTypeCodes=PRODUCT&includeParentContext=true');
+  });
+
   it('거래처를 주면 거래처 ID·거래구분·전체조회·기준일을 함께 보낸다', () => {
     const query = new URLSearchParams(buildPickerQuery({
       ...base, customerId: 7, tradeType: '매입', includeAll: true, baseDate: '2026-12-02',
@@ -49,6 +58,15 @@ describe('품목 선택 조회 조건 직렬화', () => {
 });
 
 describe('품목 선택 응답 변환', () => {
+  it('부모 문맥 전용 마커를 relatedOnly와 별도로 유지한다', () => {
+    expect(normalizePickerMaterial({
+      materialId: 7, materialTypeCode: 'PRODUCT', relatedOnly: 'Y', parentContextOnly: true,
+    })).toMatchObject({ relatedOnly: 'Y', parentContextOnly: true });
+    expect(normalizePickerMaterial({
+      materialId: 8, materialTypeCode: 'PRODUCT', relatedOnly: 'Y',
+    })).toMatchObject({ relatedOnly: 'Y', parentContextOnly: false });
+  });
+
   it('서버 항목을 행으로 바꾸고 없는 값은 빈 값·null·0·N으로 채운다', () => {
     expect(normalizePickerMaterial({ materialId: '5', materialCode: '000005', materialName: '밀가루' })).toEqual({
       materialId: 5, materialCode: '000005', materialName: '밀가루', materialSpec: '', materialSpec2: '', unit: '',
@@ -56,7 +74,7 @@ describe('품목 선택 응답 변환', () => {
       itemClsId: null, itemClsPath: '', parentAt: 'N', parentMaterialId: null, parentMaterialCode: '',
       parentMaterialName: '', warehouseCode: '', customerCode: '', customerName: '', safeInvoice: null,
       materialWeight: null, pkgWeight: null, pkgQty: null, itemBarcode: '', materialNo: '', etc: '',
-      imageCount: 0, mapped: 'N', relatedOnly: 'N', workStandardRegistered: '', unitPrice: null, currency: '', foreignUnitPrice: null,
+      imageCount: 0, mapped: 'N', relatedOnly: 'N', parentContextOnly: false, workStandardRegistered: '', unitPrice: null, currency: '', foreignUnitPrice: null,
       taxType: '', vatIncludedAt: '',
     });
   });

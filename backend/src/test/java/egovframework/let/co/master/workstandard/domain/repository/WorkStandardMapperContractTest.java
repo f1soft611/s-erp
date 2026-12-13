@@ -343,6 +343,55 @@ class WorkStandardMapperContractTest {
     }
 
     @Test
+    void revisionChangeTypeMapperStatementsUseTenantScopedRelationAndRetainLegacyHeaderCode() {
+        assertThat(configuration.hasStatement("WorkStandardDAO.selectActiveChangeTypeCodes"))
+                .as("active change-type codes statement").isTrue();
+        assertThat(configuration.hasStatement("WorkStandardDAO.selectWorkStandardChangeTypeCodes"))
+                .as("revision change-type read statement").isTrue();
+        assertThat(configuration.hasStatement("WorkStandardDAO.insertWorkStandardChangeTypeRows"))
+                .as("revision change-type insert statement").isTrue();
+        assertThat(configuration.hasStatement("WorkStandardDAO.deleteWorkStandardChangeTypeRows"))
+                .as("revision change-type delete statement").isTrue();
+
+        Map<String, Object> key = new HashMap<String, Object>();
+        key.put("tenantId", 17L);
+        key.put("workStandardId", 31L);
+        BoundSql activeCodes = statement("selectActiveChangeTypeCodes").getBoundSql(17L);
+        assertThat(sql(activeCodes)).contains("g.tenant_id = ?", "WORK_STANDARD_CHANGE_TYPE",
+                "i.use_at = 'Y'", "g.use_at = 'Y'", "ORDER BY i.sort_order ASC");
+        assertThat(activeCodes.getParameterMappings())
+                .anySatisfy(mapping -> assertThat(mapping.getProperty()).isEqualTo("_parameter"));
+        assertThat(sql(statement("selectWorkStandardChangeTypeCodes").getBoundSql(key)))
+                .contains("tb_co_work_standard_change_type_dt", "tenant_id = ?", "work_standard_id = ?",
+                        "WORK_STANDARD_CHANGE_TYPE", "sort_order");
+        assertThat(sql(statement("insertWorkStandardChangeTypeRows").getBoundSql(
+                categoryBatchParameters())))
+                .contains("INSERT INTO tb_co_work_standard_change_type_dt", "tenant_id", "work_standard_id",
+                        "change_type_code", "created_by");
+        assertThat(sql(statement("deleteWorkStandardChangeTypeRows").getBoundSql(key)))
+                .contains("DELETE FROM tb_co_work_standard_change_type_dt", "tenant_id = ?",
+                        "work_standard_id = ?");
+        assertThat(sql(statement("insertWorkStandardHeader").getBoundSql(
+                Collections.<String, Object>singletonMap("changeTypeCode", "PROCESS_CHANGE"))))
+                .contains("change_type_code");
+        assertThat(statement("insertWorkStandardHeader")
+                .getBoundSql(Collections.<String, Object>singletonMap("changeTypeCode", "PROCESS_CHANGE"))
+                .getParameterMappings()).anySatisfy(mapping ->
+                        assertThat(mapping.getProperty()).isEqualTo("changeTypeCode"));
+    }
+
+    private Map<String, Object> categoryBatchParameters() {
+        Map<String, Object> row = new HashMap<String, Object>();
+        row.put("tenantId", 17L);
+        row.put("workStandardId", 31L);
+        row.put("changeTypeCode", "PROCESS_CHANGE");
+        row.put("actorId", 7L);
+        Map<String, Object> batch = new HashMap<String, Object>();
+        batch.put("list", Collections.singletonList(row));
+        return batch;
+    }
+
+    @Test
     void headerContractUsesWorkStandardNoAndChangeReasonWithoutMaterialType() {
         Map<String, Object> header = new HashMap<String, Object>();
         header.put("tenantId", 17L);

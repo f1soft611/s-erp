@@ -34,14 +34,14 @@
                                       AND s.io_type IN ('OPENING', 'PURCHASE_RECEIPT', 'TRANSFER_IN', 'ADJUST_IN')
                                      THEN s.io_sign * s.io_qty END), 0) AS in_qty,
                    COALESCE(-SUM(CASE WHEN s.posting_dt &gt;= CAST(#{periodFrom} AS date)
-                                       AND s.io_type IN ('PURCHASE_OUTBOUND', 'TRANSFER_OUT', 'ADJUST_OUT', 'RETURN_OUT')
+                                       AND s.io_type IN ('PURCHASE_OUTBOUND', 'TRANSFER_OUT', 'ADJUST_OUT', 'RETURN_OUT', 'SALES_DELIVERY')
                                       THEN s.io_sign * s.io_qty END), 0) AS out_qty,
             </when>
             <otherwise>
                    0 AS carry_qty,
                    COALESCE(SUM(CASE WHEN s.io_type IN ('OPENING', 'PURCHASE_RECEIPT', 'TRANSFER_IN', 'ADJUST_IN')
                                      THEN s.io_sign * s.io_qty END), 0) AS in_qty,
-                   COALESCE(-SUM(CASE WHEN s.io_type IN ('PURCHASE_OUTBOUND', 'TRANSFER_OUT', 'ADJUST_OUT', 'RETURN_OUT')
+                   COALESCE(-SUM(CASE WHEN s.io_type IN ('PURCHASE_OUTBOUND', 'TRANSFER_OUT', 'ADJUST_OUT', 'RETURN_OUT', 'SALES_DELIVERY')
                                       THEN s.io_sign * s.io_qty END), 0) AS out_qty,
             </otherwise>
         </choose>

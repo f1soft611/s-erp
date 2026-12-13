@@ -19,6 +19,7 @@ import { alpha } from '@mui/material/styles';
 import { AppLoadingSpinner } from '../../AppLoadingSpinner';
 import { useOptionalDisplayScale } from '../../../context/appSettings';
 import { GridHeader } from './GridHeader';
+import { GridAutoFitMeasure } from './GridAutoFitMeasure';
 import { usePolicyDecimalRule } from './gridDecimalPolicyContext';
 import { GridBody } from './GridBody';
 import { GridSummary } from './GridSummary';
@@ -356,6 +357,17 @@ function F1GridInner<T extends object>(
       return {};
     },
   );
+  const [autoFitRequest, setAutoFitRequest] = useState<{
+    id: number;
+    columns: F1GridColumn<T>[];
+    rows: T[];
+    widths: Record<string, number>;
+    sourceColumns: F1GridColumn<T>[];
+    rowKey: keyof T;
+    highlightKeyword?: string;
+    minWidth: number;
+  }>();
+  const autoFitSequence = useRef(0);
   const [hiddenColumnFields, setHiddenColumnFields] = useState<Set<string>>(
     () => {
       if (storageKey) {
@@ -732,6 +744,23 @@ function F1GridInner<T extends object>(
         : sortGridRows(filteredRows, sortState, columns),
     [columns, dataSource, disableSorting, filteredRows, queryWorkerEligible, sortState],
   );
+  useEffect(() => {
+    if (autoFitRequest && (
+      autoFitRequest.rows !== visibleRows ||
+      autoFitRequest.sourceColumns !== visibleColumns ||
+      autoFitRequest.rowKey !== rowKey ||
+      autoFitRequest.highlightKeyword !== highlightKeyword ||
+      autoFitRequest.minWidth !== minColumnWidth
+    )) {
+      const requestId = autoFitRequest.id;
+      const timer = window.setTimeout(() => {
+        setAutoFitRequest((current) =>
+          current?.id === requestId ? undefined : current,
+        );
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+  }, [autoFitRequest, visibleRows, visibleColumns, rowKey, highlightKeyword, minColumnWidth]);
   const rowIndexById = useMemo(
     () =>
       new Map(
@@ -1345,6 +1374,8 @@ function F1GridInner<T extends object>(
   }
 
   function handleResizeColumn(column: F1GridColumn<T>, nextWidth: number) {
+    autoFitSequence.current += 1;
+    setAutoFitRequest(undefined);
     setColumnWidths((current) => ({
       ...current,
       [String(column.field)]: Math.max(minColumnWidth, nextWidth),
@@ -2835,21 +2866,35 @@ function F1GridInner<T extends object>(
     );
   }
 
+  function autoFitColumns(targetColumns: F1GridColumn<T>[]) {
+    const widths = Object.fromEntries(targetColumns.map((column) => [
+      String(column.field),
+      getAutoFitColumnWidth(column, visibleRows, { minWidth: minColumnWidth }),
+    ]));
+    const customColumns = targetColumns.filter(
+      (column) => column.renderCell && column.type !== 'checkbox',
+    );
+    const id = ++autoFitSequence.current;
+    if (customColumns.length === 0 || visibleRows.length === 0) {
+      setAutoFitRequest(undefined);
+      setColumnWidths((current) => ({ ...current, ...widths }));
+      return;
+    }
+    setAutoFitRequest({
+      id,
+      columns: customColumns,
+      rows: visibleRows,
+      widths,
+      sourceColumns: visibleColumns,
+      rowKey,
+      highlightKeyword,
+      minWidth: minColumnWidth,
+    });
+  }
+
   function handleAutoFitColumnsClick() {
     closeContextMenu();
-    setColumnWidths((current) => {
-      const next = { ...current };
-      visibleColumns.forEach((column) => {
-        next[String(column.field)] = getAutoFitColumnWidth(
-          column,
-          visibleRows,
-          {
-            minWidth: minColumnWidth,
-          },
-        );
-      });
-      return next;
-    });
+    autoFitColumns(visibleColumns);
   }
 
   function handleAddRootClick() {
@@ -2895,6 +2940,8 @@ function F1GridInner<T extends object>(
   }
 
   function handleResetColumnSettingsClick() {
+    autoFitSequence.current += 1;
+    setAutoFitRequest(undefined);
     closeContextMenu();
     setColumnOrder(columns.map((column) => String(column.field)));
     setColumnWidths({});
@@ -3264,7 +3311,6 @@ function F1GridInner<T extends object>(
           columns={visibleColumns}
           allColumns={columns}
           renderedColumnIndexes={renderedColumnIndexes}
-          rows={visibleRows}
           columnLine={columnLine}
           selectedAll={selectedAll}
           selectedCount={selectedSelectableCount}
@@ -3276,6 +3322,7 @@ function F1GridInner<T extends object>(
           showCheckbox={showCheckbox}
           multiSelect={multiSelect}
           onResizeColumn={handleResizeColumn}
+          onAutoFitColumn={(column) => autoFitColumns([column])}
           getColumnCheckboxState={getColumnCheckboxState}
           onToggleAllRows={toggleAllRows}
           onToggleColumnCheckbox={toggleColumnCheckbox}
@@ -3484,6 +3531,35 @@ function F1GridInner<T extends object>(
         >
           <AppLoadingSpinner thickness={2.4} />
         </Box>
+      ) : null}
+      {autoFitRequest ? (
+        <GridAutoFitMeasure
+          key={autoFitRequest.id}
+          columns={autoFitRequest.columns}
+          rows={autoFitRequest.rows}
+          rowKey={rowKey}
+          highlightKeyword={highlightKeyword}
+          onComplete={(measured) => {
+            if (
+              autoFitSequence.current !== autoFitRequest.id ||
+              autoFitRequest.rows !== visibleRows ||
+              autoFitRequest.sourceColumns !== visibleColumns ||
+              autoFitRequest.rowKey !== rowKey ||
+              autoFitRequest.highlightKeyword !== highlightKeyword ||
+              autoFitRequest.minWidth !== minColumnWidth
+            ) return;
+            const widths = { ...autoFitRequest.widths };
+            autoFitRequest.columns.forEach((column) => {
+              const field = String(column.field);
+              const width = Math.max(widths[field], measured[field] ?? 0);
+              widths[field] = column.maxWidth === undefined
+                ? width
+                : Math.min(column.maxWidth, width);
+            });
+            setColumnWidths((current) => ({ ...current, ...widths }));
+            setAutoFitRequest(undefined);
+          }}
+        />
       ) : null}
       <Menu
         open={Boolean(contextMenu) && !disableContextMenu}

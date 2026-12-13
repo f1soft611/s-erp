@@ -26,6 +26,7 @@ import egovframework.com.cmm.util.ResultVoHelper;
 import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryRequestVO;
 import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliverySourceOrderSearchVO;
 import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStatusSearchVO;
+import egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStockProcessRequestVO;
 import egovframework.let.sales.shipment.delivery.service.SalesDeliveryService;
 import io.swagger.v3.oas.annotations.Parameter;
 import lombok.RequiredArgsConstructor;
@@ -78,6 +79,18 @@ public class SalesDeliveryApiController {
         salesDeliveryService.deleteDelivery(user.getTenantId(), user.getId(), salesDeliveryId);
         Map<String, Object> values = new HashMap<String, Object>();
         values.put("message", "출하가 성공적으로 삭제되었습니다.");
+        return resultVoHelper.buildFromMap(values, ResponseCode.SUCCESS);
+    }
+
+    @PostMapping("/{salesDeliveryId}/stock-process")
+    public ResultVO processStock(@PathVariable Long salesDeliveryId,
+            @RequestBody SalesDeliveryStockProcessRequestVO payload,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        requireAuthenticated(user);
+        Map<String, Object> values = new HashMap<String, Object>();
+        values.put("item", salesDeliveryService.processStock(
+                user.getTenantId(), user.getId(), salesDeliveryId, payload));
+        values.put("message", "재고 처리가 완료되었습니다.");
         return resultVoHelper.buildFromMap(values, ResponseCode.SUCCESS);
     }
 

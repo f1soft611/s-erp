@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -21,9 +22,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import egovframework.com.cmm.DecimalColumnContract;
+import egovframework.com.cmm.DecimalPolicy;
 import egovframework.let.co.master.material.domain.model.MaterialInfoVO;
 import egovframework.let.co.master.material.domain.repository.MaterialInfoDAO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardAggregateVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardChangeTypeVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardFormulaVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardGroupSourceVO;
@@ -43,6 +47,7 @@ import egovframework.let.co.master.workstandard.service.WorkStandardService;
 import egovframework.let.common.idsequence.service.IdSequenceService;
 import egovframework.let.system.history.change.service.ChangeDoc;
 import egovframework.let.system.history.change.service.SystemChangeHistoryService;
+import egovframework.let.system.policies.service.SystemPolicyService;
 
 @Service("workStandardService")
 public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements WorkStandardService {
@@ -54,7 +59,6 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
     private static final String BOM_TYPE_SEMI = "SEMI";
     private static final String BOM_TYPE_MESSAGE = "배합비 BOM구분을 확인해 주세요.";
     private static final String CIRCULAR_SEMI_MESSAGE = "순환 참조되는 반제품은 배합비에 추가할 수 없습니다.";
-    private static final BigDecimal FORMULA_TOTAL_PERCENT = new BigDecimal("100");
     private static final String WORK_STANDARD_NO_GENERATOR = "WORK_STANDARD_NO";
     private static final int MANAGEMENT_NO_MAX_LENGTH = 100;
     private static final String MANAGEMENT_NO_CONSTRAINT = "uq_co_work_standard_hd_tenant_management_no";
@@ -64,6 +68,8 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
     private static final int CHANGE_REASON_MAX_LENGTH = 500;
     private static final String STALE_MESSAGE = "작업표준서가 다른 사용자에 의해 변경되었습니다. 다시 조회해 주세요.";
     private static final String NOT_LATEST_REVISION_MESSAGE = "최신 버전에서만 버전 갱신할 수 있습니다. 다시 조회해 주세요.";
+    private static final String VERSION_UPDATE_REQUIRED_MESSAGE =
+            "공정절차 또는 배합비 변경은 버전 갱신으로 저장해 주세요.";
     private static final int INPUT_ORDER_MAX_LENGTH = 100;
     private static final String INPUT_ORDER_FORBIDDEN_MESSAGE = "배합비 투입순서에는 '>' 또는 ','를 사용할 수 없습니다.";
     private static final String INPUT_ORDER_LENGTH_MESSAGE =
@@ -80,16 +86,19 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
     private final MaterialInfoDAO materialInfoDAO;
     private final SystemChangeHistoryService changeHistory;
     private final IdSequenceService idSequenceService;
+    private final SystemPolicyService systemPolicyService;
 
     public WorkStandardServiceImpl(
             WorkStandardDAO workStandardDAO,
             MaterialInfoDAO materialInfoDAO,
             SystemChangeHistoryService changeHistory,
-            IdSequenceService idSequenceService) {
+            IdSequenceService idSequenceService,
+            SystemPolicyService systemPolicyService) {
         this.workStandardDAO = workStandardDAO;
         this.materialInfoDAO = materialInfoDAO;
         this.changeHistory = changeHistory;
         this.idSequenceService = idSequenceService;
+        this.systemPolicyService = systemPolicyService;
     }
 
     @Override
@@ -140,6 +149,9 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         MaterialInfoVO material = requireActiveMaterial(tenantId, request.getMaterialId());
         ItemHierarchy hierarchy = resolveHierarchy(tenantId, material);
         validateRequest(tenantId, request, hierarchy.itemKind, material.getMaterialDivisionCode());
+        if (request.getChangeTypeCodes() != null) {
+            normalizeChangeTypeCodes(tenantId, request.getChangeTypeCodes(), false);
+        }
         validateDetailIds(request, null);
 
         WorkStandardHeaderVO header = createHeader(
@@ -154,6 +166,8 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             throw new IllegalStateException("작업표준서 등록 결과를 확인할 수 없습니다.");
         }
         writeDetails(tenantId, actorId, workStandardId, request, hierarchy.itemKind, null);
+        writeChangeTypeRows(tenantId, actorId, workStandardId,
+                Collections.singletonList(NEW_CHANGE_TYPE));
         WorkStandardAggregateVO created = loadAggregate(tenantId, workStandardId);
         changeHistory.recordCreate(ChangeDoc.WORK_STANDARD, tenantId, historyActor(tenantId, actorId),
                 workStandardId, created.getHeader().getWorkStandardNo(), created);
@@ -166,6 +180,18 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             Long tenantId, Long actorId, Long workStandardId, WorkStandardRequestVO request) throws Exception {
         requireIdentity(tenantId, actorId);
         requireDocumentId(workStandardId);
+        if (request == null) {
+            throw new IllegalArgumentException("저장 요청이 비어 있습니다.");
+        }
+        List<String> changeTypeCodes = null;
+        if (request.getChangeTypeCodes() != null) {
+            changeTypeCodes = normalizeChangeTypeCodes(tenantId, request.getChangeTypeCodes(), false);
+            if (changeTypeCodes.isEmpty()) {
+                throw new IllegalArgumentException("변경구분은 하나 이상 선택해 주세요.");
+            }
+            request.setChangeTypeCodes(changeTypeCodes);
+            request.setChangeType(changeTypeCodes.get(0));
+        }
         validateHeaderRequest(request, true);
 
         WorkStandardKey key = new WorkStandardKey(tenantId, workStandardId);
@@ -186,6 +212,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         WorkStandardAggregateVO before = loadAggregate(tenantId, workStandardId);
         validateDetailIds(request, before);
         requireInputKeysForLinkedRows(request, before);
+        requireVersionUpdateWhenProcessOrFormulaChanged(request, before);
         WorkStandardHeaderVO header = updateHeader(tenantId, actorId, workStandardId, request, existing);
         int updatedRows;
         try {
@@ -197,6 +224,10 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             throw conflict("작업표준서가 다른 사용자에 의해 변경되었습니다. 다시 조회해 주세요.");
         }
         writeDetails(tenantId, actorId, workStandardId, request, existing.getItemKind(), before);
+        if (changeTypeCodes != null) {
+            workStandardDAO.deleteWorkStandardChangeTypeRows(key);
+            writeChangeTypeRows(tenantId, actorId, workStandardId, changeTypeCodes);
+        }
         WorkStandardAggregateVO updated = loadAggregate(tenantId, workStandardId);
         changeHistory.recordUpdate(ChangeDoc.WORK_STANDARD, tenantId, historyActor(tenantId, actorId),
                 workStandardId, updated.getHeader().getWorkStandardNo(), before, updated);
@@ -209,10 +240,14 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             Long tenantId, Long actorId, Long baseWorkStandardId, WorkStandardRequestVO request) throws Exception {
         requireIdentity(tenantId, actorId);
         requireDocumentId(baseWorkStandardId);
-        validateHeaderRequest(request, true);
-        if (NEW_CHANGE_TYPE.equalsIgnoreCase(request.getChangeType().trim())) {
-            throw new IllegalArgumentException("버전 갱신에는 신규등록 변경구분을 사용할 수 없습니다.");
+        if (request == null) {
+            validateHeaderRequest(request, true);
         }
+        List<String> changeTypeCodes = normalizeChangeTypeCodes(
+                tenantId, request.getChangeTypeCodes(), true);
+        request.setChangeTypeCodes(changeTypeCodes);
+        request.setChangeType(changeTypeCodes.get(0));
+        validateHeaderRequest(request, true);
         String changeReason = request.getChangeReason() == null ? "" : request.getChangeReason().trim();
         if (changeReason.length() > CHANGE_REASON_MAX_LENGTH) {
             throw new IllegalArgumentException("변경사유는 " + CHANGE_REASON_MAX_LENGTH + "자 이하여야 합니다.");
@@ -274,6 +309,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             throw new IllegalStateException("작업표준서 버전 갱신 결과를 확인할 수 없습니다.");
         }
         writeDetails(tenantId, actorId, revisedId, request, base.getItemKind(), null);
+        writeChangeTypeRows(tenantId, actorId, revisedId, changeTypeCodes);
         WorkStandardAggregateVO revised = loadAggregate(tenantId, revisedId);
         changeHistory.recordCreate(ChangeDoc.WORK_STANDARD, tenantId, historyActor(tenantId, actorId),
                 revisedId, revised.getHeader().getWorkStandardNo(), revised);
@@ -348,6 +384,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         workStandardDAO.deleteFormulaRows(key);
         workStandardDAO.deleteSubMaterialRows(key);
         workStandardDAO.deleteSetProductRows(key);
+        workStandardDAO.deleteWorkStandardChangeTypeRows(key);
         if (workStandardDAO.deleteWorkStandardHeader(key) == 0) {
             throw notFound();
         }
@@ -379,6 +416,9 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         }
         WorkStandardAggregateVO aggregate = new WorkStandardAggregateVO();
         aggregate.setHeader(header);
+        List<String> changeTypeCodes = emptyIfNull(workStandardDAO.selectWorkStandardChangeTypeCodes(key));
+        aggregate.setChangeTypeCodes(changeTypeCodes);
+        header.setChangeTypeCodes(changeTypeCodes);
         List<WorkStandardProcessVO> processRows = emptyIfNull(workStandardDAO.selectProcessRows(key));
         List<WorkStandardFormulaVO> formulaRows = emptyIfNull(workStandardDAO.selectFormulaRows(key));
         applyProcessInputs(key, processRows, formulaRows);
@@ -566,6 +606,52 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         validateSetProducts(tenantId, request.getSetProductRows(), materialDivisionCode);
     }
 
+    private List<String> normalizeChangeTypeCodes(
+            Long tenantId, List<String> requestedCodes, boolean revision) throws Exception {
+        List<String> activeCodes = emptyIfNull(workStandardDAO.selectActiveChangeTypeCodes(tenantId));
+        Set<String> activeCodeSet = new HashSet<String>(activeCodes);
+        Set<String> requestedCodeSet = new HashSet<String>();
+        if (requestedCodes != null) {
+            for (String code : requestedCodes) {
+                if (!StringUtils.hasText(code)) {
+                    throw new IllegalArgumentException("사용할 수 없는 변경구분입니다.");
+                }
+                String normalizedCode = code.trim();
+                if (!activeCodeSet.contains(normalizedCode)) {
+                    throw new IllegalArgumentException("사용할 수 없는 변경구분입니다.");
+                }
+                if (revision && NEW_CHANGE_TYPE.equalsIgnoreCase(normalizedCode)) {
+                    throw new IllegalArgumentException("버전 갱신에는 신규등록 변경구분을 사용할 수 없습니다.");
+                }
+                requestedCodeSet.add(normalizedCode);
+            }
+        }
+        if (revision && requestedCodeSet.isEmpty()) {
+            throw new IllegalArgumentException("버전 갱신 변경구분을 하나 이상 선택해 주세요.");
+        }
+        List<String> normalizedCodes = new ArrayList<String>();
+        for (String activeCode : activeCodes) {
+            if (requestedCodeSet.contains(activeCode)) {
+                normalizedCodes.add(activeCode);
+            }
+        }
+        return normalizedCodes;
+    }
+
+    private void writeChangeTypeRows(
+            Long tenantId, Long actorId, Long workStandardId, List<String> changeTypeCodes) throws Exception {
+        List<WorkStandardChangeTypeVO> rows = new ArrayList<WorkStandardChangeTypeVO>();
+        for (String changeTypeCode : changeTypeCodes) {
+            WorkStandardChangeTypeVO row = new WorkStandardChangeTypeVO();
+            row.setTenantId(tenantId);
+            row.setWorkStandardId(workStandardId);
+            row.setChangeTypeCode(changeTypeCode);
+            row.setActorId(actorId);
+            rows.add(row);
+        }
+        workStandardDAO.insertWorkStandardChangeTypeRows(rows);
+    }
+
     private void validateUsers(Long tenantId, WorkStandardRequestVO request) throws Exception {
         Long[] userIds = new Long[] {
                 request.getProductionManagerId(), request.getResearcherId(), request.getSalesManagerId()
@@ -615,7 +701,6 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             throw new IllegalArgumentException("품규 자체 배합비는 저장할 수 없습니다.");
         }
         Set<String> clientKeys = new HashSet<String>();
-        BigDecimal contentTotal = BigDecimal.ZERO;
         for (WorkStandardRequestVO.FormulaRow row : rows) {
             if (row == null || row.getMaterialId() == null || row.getMaterialId() <= 0) {
                 throw new IllegalArgumentException("배합비 원료는 필수입니다.");
@@ -634,24 +719,20 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             if (StringUtils.hasText(row.getClientKey()) && !clientKeys.add(row.getClientKey())) {
                 throw new IllegalArgumentException(DUPLICATE_CLIENT_KEY_MESSAGE);
             }
-            if (row.getContentPercent() == null || row.getContentPercent().compareTo(BigDecimal.ZERO) < 0
-                    || row.getContentPercent().compareTo(new BigDecimal("100")) > 0) {
-                throw new IllegalArgumentException("배합비 함량은 0 이상 100 이하여야 합니다.");
-            }
-            if (row.getContentWeight() != null && row.getContentWeight().compareTo(BigDecimal.ZERO) <= 0) {
-                throw new IllegalArgumentException("배합비 중량은 0보다 커야 합니다.");
-            }
             String bomType = StringUtils.hasText(row.getBomType()) ? row.getBomType().trim() : BOM_TYPE_PURCHASE;
             if (!activeCommonCode(tenantId, BOM_TYPE_GROUP, bomType)) {
                 throw new IllegalArgumentException(BOM_TYPE_MESSAGE);
             }
             row.setBomType(bomType);
-            contentTotal = contentTotal.add(row.getContentPercent());
             requireActiveMaterial(tenantId, row.getMaterialId());
         }
-        if (!"child".equals(itemKind) && contentTotal.compareTo(FORMULA_TOTAL_PERCENT) != 0) {
-            throw new IllegalArgumentException("배합비 함량 합계는 100%여야 합니다. (현재 "
-                    + contentTotal.stripTrailingZeros().toPlainString() + "%)");
+        if (!"child".equals(itemKind)) {
+            if (rows.isEmpty()) {
+                throw new IllegalArgumentException("배합비 중량 합계는 0보다 커야 합니다.");
+            }
+            DecimalPolicy policy = DecimalPolicy.forModule("COMMON",
+                    systemPolicyService.getGridDecimals(tenantId), DecimalColumnContract.forDocument("co.workStandard"));
+            FormulaWeightCalculator.calculate(rows, policy);
         }
         rejectCircularSemiReferences(tenantId, rows, rootMaterialId);
         return clientKeys;
@@ -756,6 +837,104 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
                 throw new IllegalArgumentException(MISSING_INPUT_KEYS_MESSAGE);
             }
         }
+    }
+
+    private void requireVersionUpdateWhenProcessOrFormulaChanged(
+            WorkStandardRequestVO request, WorkStandardAggregateVO before) {
+        if (!sameProcessRows(request.getProcessRows(), before.getProcessRows())
+                || !sameFormulaRows(request.getFormulaRows(), before.getFormulaRows())
+                || !sameProcessInputs(request, before.getProcessRows())) {
+            throw conflict(VERSION_UPDATE_REQUIRED_MESSAGE);
+        }
+    }
+
+    private boolean sameProcessRows(
+            List<WorkStandardRequestVO.ProcessRow> requested, List<WorkStandardProcessVO> existing) {
+        List<WorkStandardProcessVO> existingRows = emptyIfNull(existing);
+        if (requested.size() != existingRows.size()) {
+            return false;
+        }
+        for (int i = 0; i < requested.size(); i++) {
+            WorkStandardRequestVO.ProcessRow requestRow = requested.get(i);
+            WorkStandardProcessVO existingRow = existingRows.get(i);
+            if (!Objects.equals(existingRow.getProcessDetailId(), requestRow.getProcessDetailId())
+                    || !Objects.equals(existingRow.getSortSeq(), Integer.valueOf(i + 1))
+                    || !Objects.equals(existingRow.getProcessMapId(), requestRow.getProcessMapId())
+                    || !Objects.equals(existingRow.getDescription(), requestRow.getDescription())
+                    || !Objects.equals(existingRow.getImportant(), requestRow.getImportant())
+                    || !sameDecimal(existingRow.getTempFrom(), requestRow.getTempFrom())
+                    || !sameDecimal(existingRow.getTempTo(), requestRow.getTempTo())
+                    || !sameDecimal(existingRow.getTempTol(), requestRow.getTempTol())
+                    || !sameDecimal(existingRow.getDurationFrom(), requestRow.getDurationFrom())
+                    || !sameDecimal(existingRow.getDurationTo(), requestRow.getDurationTo())
+                    || !sameDecimal(existingRow.getDurationTol(), requestRow.getDurationTol())
+                    || !sameDecimal(existingRow.getRpmFrom(), requestRow.getRpmFrom())
+                    || !sameDecimal(existingRow.getRpmTo(), requestRow.getRpmTo())
+                    || !sameDecimal(existingRow.getRpmTol(), requestRow.getRpmTol())
+                    || !Objects.equals(existingRow.getFilterTool(), requestRow.getFilterTool())
+                    || !sameDecimal(existingRow.getFilterValue(), requestRow.getFilterValue())
+                    || !Objects.equals(existingRow.getFilterUnit(), requestRow.getFilterUnit())
+                    || !Objects.equals(existingRow.getRemark(), requestRow.getRemark())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean sameFormulaRows(
+            List<WorkStandardRequestVO.FormulaRow> requested, List<WorkStandardFormulaVO> existing) {
+        List<WorkStandardFormulaVO> existingRows = emptyIfNull(existing);
+        if (requested.size() != existingRows.size()) {
+            return false;
+        }
+        for (int i = 0; i < requested.size(); i++) {
+            WorkStandardRequestVO.FormulaRow requestRow = requested.get(i);
+            WorkStandardFormulaVO existingRow = existingRows.get(i);
+            if (!Objects.equals(existingRow.getFormulaDetailId(), requestRow.getFormulaDetailId())
+                    || !Objects.equals(existingRow.getSortSeq(), Integer.valueOf(i + 1))
+                    || !Objects.equals(existingRow.getMaterialId(), requestRow.getMaterialId())
+                    || !Objects.equals(existingRow.getInputOrder(), requestRow.getInputOrder())
+                    || !sameDecimal(existingRow.getContentWeight(), requestRow.getContentWeight())
+                    || !sameDecimal(existingRow.getContentPercent(), requestRow.getContentPercent())
+                    || !Objects.equals(StringUtils.hasText(existingRow.getBomType())
+                            ? existingRow.getBomType().trim() : BOM_TYPE_PURCHASE, requestRow.getBomType())
+                    || !Objects.equals(existingRow.getMaterialDissolving(), requestRow.getMaterialDissolving())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean sameProcessInputs(WorkStandardRequestVO request, List<WorkStandardProcessVO> existing) {
+        List<WorkStandardProcessVO> existingRows = emptyIfNull(existing);
+        List<WorkStandardRequestVO.ProcessRow> requestedProcesses = request.getProcessRows();
+        if (requestedProcesses.size() != existingRows.size()) {
+            return false;
+        }
+        Map<String, Long> formulaIdByClientKey = new HashMap<String, Long>();
+        for (WorkStandardRequestVO.FormulaRow formula : request.getFormulaRows()) {
+            if (formula != null && StringUtils.hasText(formula.getClientKey())) {
+                formulaIdByClientKey.put(formula.getClientKey(), formula.getFormulaDetailId());
+            }
+        }
+        for (int i = 0; i < requestedProcesses.size(); i++) {
+            List<String> keys = requestedProcesses.get(i).getInputFormulaKeys();
+            List<String> requestedKeys = keys == null ? Collections.<String>emptyList() : keys;
+            List<Long> existingIds = emptyIfNull(existingRows.get(i).getInputFormulaDetailIds());
+            if (requestedKeys.size() != existingIds.size()) {
+                return false;
+            }
+            for (int j = 0; j < requestedKeys.size(); j++) {
+                if (!Objects.equals(formulaIdByClientKey.get(requestedKeys.get(j)), existingIds.get(j))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private boolean sameDecimal(BigDecimal first, BigDecimal second) {
+        return first == null ? second == null : second != null && first.compareTo(second) == 0;
     }
 
     private void writeDetails(
@@ -907,6 +1086,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             row.setInputOrder(source.getInputOrder().trim());
             row.setMaterialId(source.getMaterialId());
             row.setUnit(StringUtils.hasText(material.getUnit()) ? material.getUnit() : "");
+            row.setContentWeight(source.getContentWeight());
             row.setContentPercent(source.getContentPercent());
             row.setContentWeight(source.getContentWeight());
             row.setBomType(source.getBomType());

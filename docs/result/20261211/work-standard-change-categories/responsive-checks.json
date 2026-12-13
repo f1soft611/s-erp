@@ -1,0 +1,41 @@
+[
+  {
+    "pageOverflow": false,
+    "selected": [
+      {
+        "height": 63,
+        "scrollHeight": 63,
+        "scrollWidth": 277,
+        "text": "배합변경, 공정변경, 부재료변경, 셋트제품변경",
+        "width": 277
+      }
+    ],
+    "width": 375
+  },
+  {
+    "pageOverflow": false,
+    "selected": [
+      {
+        "height": 40,
+        "scrollHeight": 40,
+        "scrollWidth": 550,
+        "text": "배합변경, 공정변경, 부재료변경, 셋트제품변경",
+        "width": 550
+      }
+    ],
+    "width": 768
+  },
+  {
+    "pageOverflow": false,
+    "selected": [
+      {
+        "height": 40,
+        "scrollHeight": 40,
+        "scrollWidth": 550,
+        "text": "배합변경, 공정변경, 부재료변경, 셋트제품변경",
+        "width": 550
+      }
+    ],
+    "width": 1280
+  }
+]

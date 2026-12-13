@@ -51,7 +51,7 @@ class SalesDeliveryMapperTest {
     void parsesAllDeliveryStatementsAndReturnsExpectedQueryAliases() throws Exception {
         Configuration configuration = parse();
         for (String id : Arrays.asList(
-                "existsActiveCustomer", "existsActiveMaterial", "lockSourceOrder",
+                "existsActiveCustomer", "existsActiveMaterial", "existsActiveWarehouse", "lockSourceOrder",
                 "selectSourceOrderDetail", "selectSourceOrders", "insertDeliveryHeader",
                 "insertDeliveryDetail", "selectDelivery", "lockDeliveryHeader",
                 "selectDeliveryDetails", "adjustShippedQty", "updateDeliveryHeader",
@@ -90,6 +90,8 @@ class SalesDeliveryMapperTest {
                 .contains("use_at = 'Y'");
         assertThat(normalize(sql(configuration, "existsActiveMaterial").getSql()))
                 .contains("delete_status = 'N'", "deleted_at IS NULL");
+        assertThat(normalize(sql(configuration, "existsActiveWarehouse").getSql()))
+                .contains("tenant_id = ?", "disuse_at = 'N'", "use_at = 'Y'");
     }
 
     @Test
@@ -130,7 +132,9 @@ class SalesDeliveryMapperTest {
         String sourceDetail = normalize(sql(configuration, "selectSourcePlanDetail").getSql());
         assertThat(sourceDetail).contains(
                 "ph.sales_delivery_plan_id = pd.sales_delivery_plan_id",
-                "pd.sales_order_id = ?", "od.sales_order_detail_id = pd.sales_order_detail_id")
+                "pd.sales_order_id = ?", "od.sales_order_detail_id = pd.sales_order_detail_id",
+                "m.material_name AS materialName", "m.material_code AS materialCode",
+                "LEFT JOIN tb_material_info m", "m.tenant_id = od.tenant_id", "FOR UPDATE OF pd")
                 .doesNotContain("ph.sales_order_id");
     }
 
@@ -267,6 +271,214 @@ class SalesDeliveryMapperTest {
         assertThat(detail.getVatIncludedAt()).isEqualTo("N");
         detail.setTaxType("EXEMPT");
         assertThat(detail.getTaxType()).isEqualTo("EXEMPT");
+    }
+
+    @Test
+    void lotChildStatementsExistAndBindCompositeKeyColumns() throws Exception {
+        Configuration configuration = parse();
+        for (String id : Arrays.asList("insertDeliveryLot", "selectDeliveryLots",
+                "deleteDeliveryLots", "updateDetailStock")) {
+            assertThat(configuration.hasStatement("SalesDeliveryDAO." + id)).as(id).isTrue();
+        }
+        Map<String, Object> params = new HashMap<String, Object>();
+        BoundSql insert = configuration.getMappedStatement("SalesDeliveryDAO.insertDeliveryLot")
+                .getBoundSql(params);
+        String insertSql = normalize(insert.getSql());
+        assertThat(insertSql).contains("INSERT INTO tb_sales_delivery_lot_dt",
+                "sales_delivery_detail_id", "sales_delivery_id", "tenant_id", "warehouse_id",
+                "lot_seq", "location_code", "lot_id", "delivery_qty");
+        assertJdbcType(insert, "warehouseId", JdbcType.BIGINT);
+        assertJdbcType(insert, "lotId", JdbcType.BIGINT);
+        assertJdbcType(insert, "deliveryQty", JdbcType.NUMERIC);
+
+        String select = normalize(configuration.getMappedStatement("SalesDeliveryDAO.selectDeliveryLots")
+                .getBoundSql(params).getSql());
+        assertThat(select).contains("lt.sales_delivery_detail_id AS salesDeliveryDetailId",
+                "lt.lot_seq AS lotSeq", "ml.lot_no AS lotNo", "ml.expire_dt AS expireDt",
+                "lt.delivery_qty AS deliveryQty", "tb_material_lot ml",
+                "lt.sales_delivery_id = ?", "lt.tenant_id = ?", "ml.tenant_id = lt.tenant_id",
+                "ORDER BY lt.sales_delivery_detail_id, lt.lot_seq");
+        String delete = normalize(configuration.getMappedStatement("SalesDeliveryDAO.deleteDeliveryLots")
+                .getBoundSql(params).getSql());
+        assertThat(delete).contains("DELETE FROM tb_sales_delivery_lot_dt", "sales_delivery_id = ?",
+                "tenant_id = ?");
+        String update = normalize(configuration.getMappedStatement("SalesDeliveryDAO.updateDetailStock")
+                .getBoundSql(params).getSql());
+        assertThat(update).contains("UPDATE tb_sales_delivery_dt", "warehouse_id = ?",
+                "stock_status = ?", "stock_processed_at = ?", "stock_processed_by = ?",
+                "sales_delivery_detail_id = ?", "sales_delivery_id = ?", "tenant_id = ?");
+    }
+
+    @Test
+    void inPlaceUpdateStatementsScopeToTenantAndDeliveryAndBindIdLists() throws Exception {
+        Configuration configuration = parse();
+        for (String id : Arrays.asList("updateDeliveryDetail", "deleteDeliveryLotsByDetailIds",
+                "deleteDeliveryDetailsByIds", "shiftDetailLineNos")) {
+            assertThat(configuration.hasStatement("SalesDeliveryDAO." + id)).as(id).isTrue();
+        }
+        Map<String, Object> params = new HashMap<String, Object>();
+        params.put("tenantId", 71L);
+        params.put("salesDeliveryId", 500L);
+        params.put("salesDeliveryDetailId", 9L);
+        params.put("detailIds", Arrays.asList(9L, 10L, 11L));
+
+        BoundSql update = configuration.getMappedStatement("SalesDeliveryDAO.updateDeliveryDetail")
+                .getBoundSql(params);
+        String updateSql = normalize(update.getSql());
+        assertThat(updateSql).contains("UPDATE tb_sales_delivery_dt", "line_no = ?", "material_id = ?",
+                "delivery_qty = ?", "unit_price = ?", "supply_amt = ?", "vat_amt = ?", "total_amt = ?",
+                "sales_delivery_detail_id = ?", "sales_delivery_id = ?", "tenant_id = ?")
+                .doesNotContain("warehouse_id", "stock_status", "stock_processed_at", "stock_processed_by",
+                        "sales_order_id", "sales_delivery_plan_detail_id");
+        assertJdbcType(update, "deliveryQty", JdbcType.NUMERIC);
+        assertJdbcType(update, "totalAmt", JdbcType.NUMERIC);
+        assertJdbcType(update, "salesDeliveryDetailId", JdbcType.BIGINT);
+
+        for (String[] pair : new String[][] {
+                {"deleteDeliveryLotsByDetailIds", "DELETE FROM tb_sales_delivery_lot_dt"},
+                {"deleteDeliveryDetailsByIds", "DELETE FROM tb_sales_delivery_dt"}}) {
+            BoundSql delete = configuration.getMappedStatement("SalesDeliveryDAO." + pair[0]).getBoundSql(params);
+            assertThat(normalize(delete.getSql())).as(pair[0]).contains(pair[1], "sales_delivery_id = ?",
+                    "tenant_id = ?", "sales_delivery_detail_id IN ( ? , ? , ? )");
+            assertThat(delete.getParameterMappings()).as(pair[0]).hasSize(5);
+        }
+
+        BoundSql shift = configuration.getMappedStatement("SalesDeliveryDAO.shiftDetailLineNos")
+                .getBoundSql(params);
+        assertThat(normalize(shift.getSql())).contains("UPDATE tb_sales_delivery_dt",
+                "line_no = line_no + 100000", "sales_delivery_id = ?", "tenant_id = ?");
+        assertThat(shift.getParameterMappings()).extracting(ParameterMapping::getProperty)
+                .containsExactly("salesDeliveryId", "tenantId");
+    }
+
+    @Test
+    void detailRequestCarriesOptionalSavedDetailId() {
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryDetailRequestVO request =
+                new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryDetailRequestVO();
+        assertThat(request.getSalesDeliveryDetailId()).isNull();
+        request.setSalesDeliveryDetailId(9L);
+        assertThat(request.getSalesDeliveryDetailId()).isEqualTo(9L);
+    }
+
+    @Test
+    void detailInsertAcceptsWarehouseAndDefaultsStockStatusToNa() throws Exception {
+        Configuration configuration = parse();
+        BoundSql bound = sql(configuration, "insertDeliveryDetail");
+        String query = normalize(bound.getSql());
+        assertThat(query).contains("warehouse_id", "stock_status", "COALESCE(?, 'NA')");
+        assertJdbcType(bound, "warehouseId", JdbcType.BIGINT);
+        assertJdbcType(bound, "stockStatus", JdbcType.VARCHAR);
+    }
+
+    @Test
+    void detailAndStatusQueriesExposeStockColumnsAndWarehouseName() throws Exception {
+        Configuration configuration = parse();
+        for (String id : Arrays.asList("selectDeliveryDetails", "selectDeliveryStatus")) {
+            String query = normalize(sql(configuration, id).getSql());
+            assertThat(query).as(id).contains("d.stock_status AS stockStatus",
+                    "d.warehouse_id AS warehouseId", "w.warehouse_name AS warehouseName",
+                    "d.stock_processed_at AS stockProcessedAt",
+                    "d.stock_processed_by AS stockProcessedBy",
+                    "pu.user_nm AS stockProcessedByName",
+                    "LEFT JOIN tb_login_account pla", "pla.login_code = d.stock_processed_by",
+                    "LEFT JOIN tb_user pu",
+                    "LEFT JOIN tb_warehouse w");
+        }
+    }
+
+    @Test
+    void statusSearchFiltersStockStatusOnlyForPendingOrApplied() throws Exception {
+        Configuration configuration = parse();
+        for (String value : Arrays.asList(null, "", "ALL")) {
+            assertThat(statusQuery(configuration, value)).as(String.valueOf(value))
+                    .doesNotContain("d.stock_status = ?");
+        }
+        for (String value : Arrays.asList("PENDING", "APPLIED")) {
+            assertThat(statusQuery(configuration, value)).as(value).contains("d.stock_status = ?")
+                    .contains("h.tenant_id = ?");
+            assertThat(statusBinding(configuration, value)).as(value).contains("stockStatus");
+        }
+    }
+
+    @Test
+    void lotAndStockVosCarryContractFields() throws Exception {
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotRequestVO lotReq =
+                new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotRequestVO();
+        lotReq.setLocationCode("A-01");
+        lotReq.setLotId(5L);
+        lotReq.setQty(java.math.BigDecimal.ONE);
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryDetailRequestVO detailReq =
+                new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryDetailRequestVO();
+        detailReq.setWarehouseId(3L);
+        detailReq.setLots(Arrays.asList(lotReq));
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryRequestVO req =
+                new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryRequestVO();
+        req.setAllowStockPending(Boolean.TRUE);
+        assertThat(req.getAllowStockPending()).isTrue();
+        assertThat(detailReq.getLots().get(0).getLotId()).isEqualTo(5L);
+
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotVO lot =
+                new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryLotVO();
+        lot.setSalesDeliveryLotId(1L);
+        lot.setLotSeq(1);
+        lot.setLocationCode("A-01");
+        lot.setLotId(5L);
+        lot.setLotNo("L1");
+        lot.setExpireDt(java.time.LocalDate.of(2027, 1, 1));
+        lot.setDeliveryQty(java.math.BigDecimal.ONE);
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryDetailVO detail =
+                new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryDetailVO();
+        detail.setWarehouseId(3L);
+        detail.setWarehouseName("W");
+        detail.setStockStatus("PENDING");
+        detail.setStockProcessedAt(java.time.LocalDateTime.now());
+        detail.setStockProcessedBy("u");
+        detail.setLots(Arrays.asList(lot));
+        assertThat(detail.getLots()).hasSize(1);
+
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStatusVO status =
+                new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStatusVO();
+        status.setStockStatus("APPLIED");
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStockProcessRequestVO proc =
+                new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStockProcessRequestVO();
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStockProcessRequestVO.Detail pd =
+                new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStockProcessRequestVO.Detail();
+        pd.setSalesDeliveryDetailId(9L);
+        pd.setWarehouseId(3L);
+        pd.setLots(Arrays.asList(lotReq));
+        proc.setDetails(Arrays.asList(pd));
+        assertThat(proc.getDetails().get(0).getSalesDeliveryDetailId()).isEqualTo(9L);
+        egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStatusSearchVO search =
+                new egovframework.let.sales.shipment.delivery.domain.model.SalesDeliveryStatusSearchVO();
+        search.setStockStatus("PENDING");
+        assertThat(search.getStockStatus()).isEqualTo("PENDING");
+    }
+
+    private java.util.List<String> statusBinding(Configuration configuration, String stockStatus) {
+        Map<String, Object> params = new HashMap<String, Object>();
+        params.put("tenantId", 71L);
+        params.put("userId", "u");
+        params.put("deliveryDtFrom", "2026-11-01");
+        params.put("deliveryDtTo", "2026-11-30");
+        params.put("stockStatus", stockStatus);
+        java.util.List<String> names = new java.util.ArrayList<String>();
+        for (org.apache.ibatis.mapping.ParameterMapping mapping : configuration
+                .getMappedStatement("SalesDeliveryDAO.selectDeliveryStatus").getBoundSql(params)
+                .getParameterMappings()) {
+            names.add(mapping.getProperty());
+        }
+        return names;
+    }
+
+    private String statusQuery(Configuration configuration, String stockStatus) {
+        Map<String, Object> params = new HashMap<String, Object>();
+        params.put("tenantId", 71L);
+        params.put("userId", "u");
+        params.put("deliveryDtFrom", "2026-11-01");
+        params.put("deliveryDtTo", "2026-11-30");
+        params.put("stockStatus", stockStatus);
+        return normalize(configuration.getMappedStatement("SalesDeliveryDAO.selectDeliveryStatus")
+                .getBoundSql(params).getSql());
     }
 
     private String normalize(String sql) {

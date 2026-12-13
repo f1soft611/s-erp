@@ -105,7 +105,7 @@ const FIELD_LABELS: Record<string, Record<string, FieldEntry>> = {
   DEPARTMENT: DEPARTMENT_LABELS,
 };
 
-export type ChangePathDescription = { label: string; hidden: boolean };
+export type ChangePathDescription = { label: string; hidden: boolean; valueLabels?: Record<string, string> };
 
 const labelOf = (entry: FieldEntry | undefined, fallback: string) => (entry === undefined
   ? fallback : typeof entry === 'string' ? entry : entry.label);
@@ -136,8 +136,10 @@ export function describeChangePath(docType: string | undefined, path: string): C
   });
 
   const entry = dictionary[normalized];
-  const hidden = typeof entry === 'object' && entry.hidden;
+  const hidden = typeof entry === 'object' && entry.hidden === true;
   if (leafIsRow) return { label: prefixes.join(' · '), hidden };
   const leaf = labelOf(entry, leafName);
-  return { label: prefixes.length ? `${prefixes.join(' · ')} · ${leaf}` : leaf, hidden };
+  const valueLabels = typeof entry === 'object' && !entry.hidden ? entry.values : undefined;
+  const label = prefixes.length ? `${prefixes.join(' · ')} · ${leaf}` : leaf;
+  return valueLabels ? { label, hidden, valueLabels } : { label, hidden };
 }

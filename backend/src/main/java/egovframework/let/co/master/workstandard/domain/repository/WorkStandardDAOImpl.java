@@ -6,6 +6,7 @@ import org.egovframe.rte.psl.dataaccess.EgovAbstractMapper;
 import org.springframework.stereotype.Repository;
 
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardDetailBatchVO;
+import egovframework.let.co.master.workstandard.domain.model.WorkStandardChangeTypeVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardFormulaVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderVO;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardKey;
@@ -76,6 +77,16 @@ public class WorkStandardDAOImpl extends EgovAbstractMapper implements WorkStand
     }
 
     @Override
+    public List<String> selectActiveChangeTypeCodes(Long tenantId) {
+        return selectList("WorkStandardDAO.selectActiveChangeTypeCodes", tenantId);
+    }
+
+    @Override
+    public List<String> selectWorkStandardChangeTypeCodes(WorkStandardKey key) {
+        return selectList("WorkStandardDAO.selectWorkStandardChangeTypeCodes", key);
+    }
+
+    @Override
     public List<WorkStandardProcessVO> selectProcessRows(WorkStandardKey key) {
         return selectList("WorkStandardDAO.selectProcessRows", key);
     }
@@ -143,6 +154,11 @@ public class WorkStandardDAOImpl extends EgovAbstractMapper implements WorkStand
     @Override
     public int deleteSetProductRows(WorkStandardKey key) {
         return delete("WorkStandardDAO.deleteSetProductRows", key);
+    }
+
+    @Override
+    public int deleteWorkStandardChangeTypeRows(WorkStandardKey key) {
+        return delete("WorkStandardDAO.deleteWorkStandardChangeTypeRows", key);
     }
 
     @Override
@@ -223,6 +239,14 @@ public class WorkStandardDAOImpl extends EgovAbstractMapper implements WorkStand
             return 0;
         }
         return insert("WorkStandardDAO.insertSetProductRows", batch);
+    }
+
+    @Override
+    public int insertWorkStandardChangeTypeRows(List<WorkStandardChangeTypeVO> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return 0;
+        }
+        return insert("WorkStandardDAO.insertWorkStandardChangeTypeRows", rows);
     }
 
     private boolean hasRows(WorkStandardDetailBatchVO<?> batch) {
