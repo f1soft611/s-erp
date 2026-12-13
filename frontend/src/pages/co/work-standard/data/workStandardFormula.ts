@@ -209,20 +209,6 @@ export function createFormulaColumns({
       },
     },
     {
-      field: 'contentWeight',
-      headerName: '중량(1판기준)',
-      ...decimalColumnOptions(contract, 'contentWeight'),
-      width: 110,
-      align: 'right',
-      editable: ownRow,
-      getValue: (row) => (row.readOnly ? null : row.contentWeight),
-      validate: (value) => {
-        if (value === null || value === undefined || value === '') return true;
-        const weight = Number(value);
-        return Number.isFinite(weight) && weight > 0 ? true : '중량은 0보다 커야 합니다.';
-      },
-    },
-    {
       field: 'bomType',
       headerName: 'BOM구분',
       type: 'select',

@@ -217,7 +217,6 @@ export type WorkStandardFormulaSaveRow = Pick<
   | 'inputOrder'
   | 'contentWeight'
   | 'contentPercent'
-  | 'contentWeight'
   | 'bomType'
   | 'materialDissolving'
 > & {

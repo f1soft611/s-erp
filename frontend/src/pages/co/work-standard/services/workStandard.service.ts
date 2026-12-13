@@ -470,19 +470,13 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
       if (!Number.isFinite(contentPercent) || contentPercent < 0 || contentPercent > 100) {
         throw new Error(`배합비 ${index + 1}행의 함량은 0 이상 100 이하여야 합니다.`);
       }
-      const contentWeight = row.contentWeight === null || row.contentWeight === undefined
-        ? null
-        : Number(row.contentWeight);
-      if (contentWeight !== null && (!Number.isFinite(contentWeight) || contentWeight <= 0)) {
-        throw new Error(`배합비 ${index + 1}행의 중량은 0보다 커야 합니다.`);
-      }
       return {
         ...(formulaDetailId === null ? {} : { formulaDetailId }),
         clientKey: row.rowId,
         inputOrder,
         materialId: row.materialId,
         contentPercent,
-        contentWeight,
+        contentWeight: Number(row.contentWeight),
         bomType: row.bomType.trim() || BOM_TYPE_PURCHASE,
         materialDissolving: row.materialDissolving,
       };
