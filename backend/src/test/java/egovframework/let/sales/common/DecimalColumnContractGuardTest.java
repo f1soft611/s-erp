@@ -41,7 +41,8 @@ class DecimalColumnContractGuardTest {
     private static final Set<String> FRONTEND_ONLY_DOCUMENTS = new HashSet<String>(java.util.Arrays.asList(
             "settings.module", "settings.menu", "settings.role",
             "co.itemPartnerPriceSummary", "co.classification", "co.commonCode",
-            "groupware.archivePost", "groupware.file", "quality.inspectionStatus", "materials.stockStatus"));
+            "groupware.archivePost", "groupware.file", "quality.inspectionStatus", "materials.stockStatus",
+            "pr.productionOrder"));
     private static final Map<String, Set<String>> MIXED_DOCUMENT_SERVER_FIELDS = Collections.singletonMap(
             "co.workStandard", new HashSet<String>(java.util.Arrays.asList("contentWeight", "contentPercent")));
     private static final Pattern SERVER_FIELD = Pattern.compile(
