@@ -103,22 +103,22 @@ describe('package weight and quantity calculation', () => {
 describe('package columns', () => {
   const options = [{ groupCode: 'ITEM_UNIT', itemCode: 'KG', itemName: 'KG' }];
 
-  it('labels the three values with the selected base unit and disables the package inputs without a unit weight', () => {
+  it('labels the three values with the selected base unit and disables only the hidden PKG중량 input without a unit weight', () => {
     const columns = createMaterialColumns(true, options, [], undefined, false, undefined, rules);
     const column = (field: string) => columns.find((candidate) => candidate.field === field)!;
     const formLabel = (field: string, target: MaterialRow) => (column(field).form!.label as (r: MaterialRow) => string)(target);
     const kg = row({ unit: 'KG', materialWeight: 5 });
 
-    expect(column('materialWeight').headerName).toBe('단위중량');
-    expect(formLabel('materialWeight', kg)).toBe('단위중량(KG/EA)');
+    expect(column('materialWeight').headerName).toBe('중량');
+    expect(formLabel('materialWeight', kg)).toBe('중량');
     expect(formLabel('pkgWeight', kg)).toBe('PKG중량(KG/BOX)');
-    expect(formLabel('pkgQty', kg)).toBe('PKG수량(EA/BOX)');
-    expect(formLabel('materialWeight', row({ unit: '' }))).toBe('단위중량');
+    expect(formLabel('pkgQty', kg)).toBe('박스당수량(EA/BOX)');
+    expect(formLabel('materialWeight', row({ unit: '' }))).toBe('중량');
     const disabled = column('pkgWeight').form?.disabled as (r: MaterialRow) => boolean;
     expect(disabled(kg)).toBe(false);
     expect(disabled(row({ materialWeight: null }))).toBe(true);
-    expect((column('pkgQty').editable as (r: MaterialRow) => boolean)(row({ materialWeight: null }))).toBe(false);
-    expect((column('pkgQty').editable as (r: MaterialRow) => boolean)(kg)).toBe(true);
+    // 박스당수량은 중량 없이도 입력할 수 있다.
+    expect(column('pkgQty').editable).toBe(true);
     expect(column('pkgWeight').min).toBe(0);
   });
 
@@ -153,10 +153,11 @@ describe('package values in the response, payload and child draft', () => {
     expect(payload).not.toHaveProperty('pkgBasis');
   });
 
-  it('applies the same checks as the server before saving', () => {
+  it('allows 박스당수량 alone without PKG중량 or 중량 (server validates the triple only when all three are present)', () => {
     const loaded = { ...normalizeMaterialRow(source), materialCode: '000012' };
-    expect(() => toMaterialPayload({ ...loaded, pkgQty: null }, false)).toThrow('PKG중량과 PKG수량은 함께 입력해 주세요.');
-    expect(() => toMaterialPayload({ ...loaded, materialWeight: null }, false)).toThrow('PKG중량·PKG수량은 단위중량을 먼저 입력해야 합니다.');
+    expect(toMaterialPayload({ ...loaded, pkgQty: null }, false)).toMatchObject({ pkgWeight: 10, pkgQty: null });
+    expect(toMaterialPayload({ ...loaded, materialWeight: null }, false)).toMatchObject({ materialWeight: null, pkgWeight: 10, pkgQty: 2 });
+    expect(toMaterialPayload({ ...loaded, materialWeight: null, pkgWeight: null }, false)).toMatchObject({ materialWeight: null, pkgWeight: null, pkgQty: 2 });
     expect(() => toMaterialPayload({ ...loaded, pkgWeight: -10 }, false)).toThrow('PKG중량은 0 이상');
     expect(toMaterialPayload({ ...loaded, pkgWeight: null, pkgQty: null }, false)).toMatchObject({ materialWeight: 5, pkgWeight: null, pkgQty: null });
   });

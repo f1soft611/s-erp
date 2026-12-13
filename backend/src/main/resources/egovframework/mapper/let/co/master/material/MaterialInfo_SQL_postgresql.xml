@@ -32,6 +32,8 @@
         <result property="itemType" column="item_type"/>
         <result property="searchItemName" column="search_item_name"/>
         <result property="materialQuality" column="material_quality"/>
+        <result property="boxTypeCode" column="box_type_code"/>
+        <result property="legacyInnerQty" column="legacy_inner_qty"/>
         <result property="itemBarcode" column="item_barcode"/>
         <result property="materialNo" column="material_no"/>
         <result property="deleteStatus" column="delete_status"/>
@@ -60,7 +62,7 @@
         material_model_name, material_spec, material_weight, pkg_weight, pkg_qty, plate_qty, unit, material_type_code,
         customer_code, safe_invoice, accounting_code, warehouse_code, drawing, etc,
         part_no, manufactory, mat_cata_type, material_division_code, location, material_spec2, item_type,
-        search_item_name, material_quality, item_barcode, material_no, delete_status,
+        search_item_name, material_quality, box_type_code, legacy_inner_qty, item_barcode, material_no, delete_status,
         deleted_at, created_by, created_at, updated_by, updated_at,
         material_kind, store_method, expiryed_status, expiryed_count, kfda_report_no, item_cls_id,
         parent_material_id, use_at, parent_at,
@@ -175,6 +177,7 @@
             material_spec, material_weight, pkg_weight, pkg_qty, plate_qty, unit, material_type_code, customer_code,
             safe_invoice, warehouse_code, etc,
             mat_cata_type, material_division_code, location, material_spec2, material_quality,
+            box_type_code, legacy_inner_qty,
             item_barcode, material_no, material_kind, store_method, expiryed_status, expiryed_count,
             kfda_report_no, item_cls_id, parent_material_id, use_at, delete_status,
             created_by, created_at, updated_by, updated_at
@@ -185,6 +188,7 @@
             #{unit}, #{materialTypeCode}, #{customerCode},
             #{safeInvoice,jdbcType=DOUBLE}, #{warehouseCode}, #{etc},
             #{matCataType}, #{materialDivisionCode,jdbcType=VARCHAR}, #{location}, #{materialSpec2}, #{materialQuality},
+            #{boxTypeCode}, #{legacyInnerQty,jdbcType=INTEGER},
             #{itemBarcode}, #{materialNo}, #{materialKind}, #{storeMethod}, #{expiryedStatus}, #{expiryedCount,jdbcType=INTEGER},
             #{kfdaReportNo}, #{itemClsId,jdbcType=BIGINT}, #{parentMaterialId,jdbcType=BIGINT}, #{useAt}, 'N',
             #{createdBy}, CURRENT_TIMESTAMP, #{updatedBy}, CURRENT_TIMESTAMP
@@ -202,6 +206,7 @@
             mat_cata_type = #{matCataType}, material_division_code = #{materialDivisionCode,jdbcType=VARCHAR},
             location = #{location}, material_spec2 = #{materialSpec2},
             material_quality = #{materialQuality},
+            box_type_code = #{boxTypeCode}, legacy_inner_qty = #{legacyInnerQty,jdbcType=INTEGER},
             item_barcode = #{itemBarcode}, material_no = #{materialNo},
             material_kind = #{materialKind}, store_method = #{storeMethod},
             expiryed_status = #{expiryedStatus}, expiryed_count = #{expiryedCount,jdbcType=INTEGER},
@@ -240,7 +245,7 @@
         FROM tb_common_code_group g
         JOIN tb_common_code_item i ON i.group_id = g.common_code_group_id AND i.tenant_id = g.tenant_id
         WHERE g.tenant_id = #{tenantId} AND g.use_at = 'Y' AND i.use_at = 'Y'
-          AND g.group_code IN ('ITEM_TYPE', 'ITEM_UNIT', 'MATERIAL_TYPE', 'STORE_METHOD', 'EXPIRY_STATUS', 'MATERIAL_DIVISION')
+          AND g.group_code IN ('ITEM_TYPE', 'ITEM_UNIT', 'MATERIAL_TYPE', 'STORE_METHOD', 'EXPIRY_STATUS', 'MATERIAL_DIVISION', 'BOX_TYPE')
         ORDER BY g.sort_order, g.group_code, i.sort_order, i.item_code
     </select>
 </mapper>

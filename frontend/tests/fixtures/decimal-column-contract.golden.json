@@ -47,7 +47,8 @@
     "pkgQty": { "type": "decimal" },
     "plateQty": { "type": "decimal" },
     "safeInvoice": { "type": "number" },
-    "expiryedCount": { "type": "number" }
+    "expiryedCount": { "type": "number" },
+    "legacyInnerQty": { "type": "number" }
   },
   "co.itemPartnerPriceSummary": {
     "priceCount": { "type": "number" },

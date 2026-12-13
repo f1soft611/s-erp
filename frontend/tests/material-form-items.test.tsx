@@ -108,8 +108,9 @@ describe('material form items', () => {
 
     expect(layout('기본정보')).toEqual(['materialTypeCode:1', 'materialName:1', 'useAt:1']);
     expect(layout('규격·분류')).toEqual([
-      'materialSpec:1', 'materialSpec2:1', 'materialQuality:1', 'unit:1', 'materialWeight:1', 'materialDivisionCode:1',
-      'pkgWeight:1+', 'pkgQty:1', 'plateQty:1', 'materialKind:1+', 'itemClsId:2',
+      'materialSpec:1', 'materialSpec2:1', 'materialDivisionCode:1',
+      'unit:1', 'materialWeight:1', 'plateQty:1',
+      'pkgQty:1+', 'boxTypeCode:1', 'legacyInnerQty:1', 'materialKind:1+', 'itemClsId:2',
     ]);
     expect(layout('재고·위치')).toEqual(['warehouseCode:1', 'location:1', 'safeInvoice:1', 'storeMethod:1', 'customerCode:1']);
     expect(layout('기타·소비기한')).toEqual([
