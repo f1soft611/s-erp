@@ -21,7 +21,9 @@ public enum CommentOwner {
     PURCHASE_OUTBOUND_REQUEST("/materials/outbound/outbound-request-status"),
     QUALITY_INSPECTION("/quality/inspect/inspect-status"),
     WORK_STANDARD("/co/work-standard/work-standard-recipe"),
-    STOCK_OPENING("/stock/opening-status");
+    STOCK_OPENING("/stock/opening-status"),
+    PRODUCTION_PACKAGE("/pr/order/status"),
+    PRODUCTION_BATCH("/pr/order/status");
 
     private final String menuPath;
 

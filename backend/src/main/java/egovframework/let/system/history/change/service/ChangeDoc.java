@@ -34,7 +34,9 @@ public enum ChangeDoc {
     CUSTOMER("COMMON", "거래처", "/co/master/customers"),
     WAREHOUSE("COMMON", "창고", "/co/master/warehouse"),
     WAREHOUSE_LOCATION("COMMON", "Location", "/co/master/location"),
-    DEPARTMENT("HR", "부서", "/hr/info/department-manage");
+    DEPARTMENT("HR", "부서", "/hr/info/department-manage"),
+    PRODUCTION_PACKAGE("PRODUCTION", "포장계획", "/pr/order/status"),
+    PRODUCTION_BATCH("PRODUCTION", "배합계획", "/pr/order/status");
 
     private final String moduleCd;
     private final String label;

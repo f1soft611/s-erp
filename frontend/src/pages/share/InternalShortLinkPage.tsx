@@ -22,6 +22,8 @@ const DESTINATIONS: Record<ShortLinkContentType, string> = {
   QUALITY_INSPECTION: '/quality/inspect/inspect-status?qualityInspectionId=',
   WORK_STANDARD: '/co/work-standard/work-standard-status?workStandardId=',
   STOCK_OPENING: '/stock/opening-status?openingId=',
+  PRODUCTION_PACKAGE: '/pr/order/status?productionPackageId=',
+  PRODUCTION_BATCH: '/pr/order/status?productionBatchId=',
 };
 
 export default function InternalShortLinkPage() {
