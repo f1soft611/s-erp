@@ -43,6 +43,7 @@ export function PackageEditorDialog({
   if (!item) return null;
   const editable = canEdit && item.useAt === 'Y';
   const deliveryDtEditable = editable && item.sourceType === 'DIRECT';
+  const handleClose = saving ? () => {} : onClose;
 
   const handleSave = async () => {
     if (!(qtyEa > 0)) { setFormError('생산량은 0보다 커야 합니다.'); return; }
@@ -82,13 +83,13 @@ export function PackageEditorDialog({
     <>
       <CommonDialog
         open={open}
-        onClose={onClose}
+        onClose={handleClose}
         title={`${item.packageNo} 포장계획 수정`}
         size="sm"
         fullScreenOnMobile
         actions={(
           <>
-            <Button onClick={onClose}>닫기</Button>
+            <Button disabled={saving} onClick={handleClose}>닫기</Button>
             {editable ? (
               <Button color="error" disabled={saving || item.batchCount > 0} onClick={handleDelete}>취소</Button>
             ) : null}
@@ -112,8 +113,8 @@ export function PackageEditorDialog({
             type="number"
             value={qtyEa}
             disabled={!editable}
-            onChange={(event) => setQtyEa(Number(event.target.value))}
-            slotProps={{ htmlInput: { min: 0 } }}
+            onChange={(event) => setQtyEa(Math.round(Number(event.target.value)))}
+            slotProps={{ htmlInput: { min: 0, step: 1 } }}
           />
           <FormDateField
             label="납기일"

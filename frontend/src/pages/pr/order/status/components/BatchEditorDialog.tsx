@@ -36,6 +36,7 @@ export function BatchEditorDialog({
 
   if (!item) return null;
   const editable = canEdit && item.useAt === 'Y';
+  const handleClose = saving ? () => {} : onClose;
 
   const handleSave = async () => {
     if (!(batchQty > 0)) { setFormError('배치수량은 0보다 커야 합니다.'); return; }
@@ -73,13 +74,13 @@ export function BatchEditorDialog({
     <>
       <CommonDialog
         open={open}
-        onClose={onClose}
+        onClose={handleClose}
         title={`${item.batchNo} 배합계획 수정`}
         size="sm"
         fullScreenOnMobile
         actions={(
           <>
-            <Button onClick={onClose}>닫기</Button>
+            <Button disabled={saving} onClick={handleClose}>닫기</Button>
             {editable ? <Button color="error" disabled={saving} onClick={handleDelete}>삭제</Button> : null}
             {editable ? <Button variant="contained" disabled={saving} onClick={handleSave}>저장</Button> : null}
           </>

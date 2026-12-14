@@ -155,32 +155,37 @@ export function createPackageColumns(
       ...noSearch,
     },
     { field: 'equipmentName', headerName: '포장설비', width: 120, editable: false, ...noSearch },
-    {
-      field: 'productionPackageId',
-      headerName: '소요자재',
-      width: 80,
-      align: 'center',
-      editable: false,
-      ...noSearch,
-      renderCell: onViewPackageSource
-        ? ({ row }) => (
-          <Link
-            component="button"
-            type="button"
-            underline="hover"
-            aria-label={`${row.packageNo} 소요자재 보기`}
-            onClick={(event) => {
-              event.stopPropagation();
-              onViewPackageSource(row);
-            }}
-          >
-            보기
-          </Link>
-        )
-        : undefined,
-    },
+    ...(onViewPackageSource ? [buildPackageSourceColumn(onViewPackageSource)] : []),
     { field: 'batchCount', headerName: '연결배치수', width: 90, align: 'center', ...readOnly, ...noSearch },
   ];
+}
+
+/** 소요자재 보기 링크 칸. 콜백이 없으면(등록화면) 배열에서 아예 제외해 내부 PK 노출을 막는다. */
+function buildPackageSourceColumn(
+  onViewPackageSource: (row: ProductionPackageItem) => void,
+): F1GridColumn<ProductionPackageItem> {
+  return {
+    field: 'productionPackageId',
+    headerName: '소요자재',
+    width: 80,
+    align: 'center',
+    editable: false,
+    search: { hidden: true },
+    renderCell: ({ row }) => (
+      <Link
+        component="button"
+        type="button"
+        underline="hover"
+        aria-label={`${row.packageNo} 소요자재 보기`}
+        onClick={(event) => {
+          event.stopPropagation();
+          onViewPackageSource(row);
+        }}
+      >
+        보기
+      </Link>
+    ),
+  };
 }
 
 export function createBatchColumns(
@@ -237,32 +242,37 @@ export function createBatchColumns(
     { field: 'deliveryDt', headerName: '납기일', type: 'date', width: 120, ...readOnly, ...noSearch },
     { field: 'packageCount', headerName: '연결포장계획수', width: 100, align: 'center', ...readOnly, ...noSearch },
     { field: 'cancelAt', headerName: '취소', width: 72, ...ynColumn<ProductionBatchItem>('cancelAt', false), ...noSearch },
-    {
-      field: 'productionBatchId',
-      headerName: '소요자재',
-      width: 80,
-      align: 'center',
-      editable: false,
-      ...noSearch,
-      renderCell: onViewBatchSource
-        ? ({ row }) => (
-          <Link
-            component="button"
-            type="button"
-            underline="hover"
-            aria-label={`${row.batchNo} 소요자재 보기`}
-            onClick={(event) => {
-              event.stopPropagation();
-              onViewBatchSource(row);
-            }}
-          >
-            보기
-          </Link>
-        )
-        : undefined,
-    },
+    ...(onViewBatchSource ? [buildBatchSourceColumn(onViewBatchSource)] : []),
     { field: 'remark', headerName: '비고', width: 180, ...readOnly, ...noSearch },
   ];
+}
+
+/** 소요자재 보기 링크 칸. 콜백이 없으면(등록화면) 배열에서 아예 제외해 내부 PK 노출을 막는다. */
+function buildBatchSourceColumn(
+  onViewBatchSource: (row: ProductionBatchItem) => void,
+): F1GridColumn<ProductionBatchItem> {
+  return {
+    field: 'productionBatchId',
+    headerName: '소요자재',
+    width: 80,
+    align: 'center',
+    editable: false,
+    search: { hidden: true },
+    renderCell: ({ row }) => (
+      <Link
+        component="button"
+        type="button"
+        underline="hover"
+        aria-label={`${row.batchNo} 소요자재 보기`}
+        onClick={(event) => {
+          event.stopPropagation();
+          onViewBatchSource(row);
+        }}
+      >
+        보기
+      </Link>
+    ),
+  };
 }
 
 export function createMaterialSummaryColumns(): F1GridColumn<ProductionMaterialSummary>[] {
