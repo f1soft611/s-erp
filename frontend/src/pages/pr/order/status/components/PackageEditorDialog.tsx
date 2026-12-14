@@ -29,14 +29,14 @@ export function PackageEditorDialog({
   const [formError, setFormError] = useState('');
 
   useEffect(() => {
-    if (!item) return;
+    if (!item || !open) return;
     setQtyEa(item.qtyEa);
     setDeliveryDt(item.deliveryDt ?? '');
     setRemark(item.remark);
     setCancelAt(item.cancelAt);
     setOutsourcedAt(item.outsourcedAt);
     setFormError('');
-  }, [item]);
+  }, [item, open]);
 
   if (!item) return null;
   const editable = canEdit && item.useAt === 'Y';
