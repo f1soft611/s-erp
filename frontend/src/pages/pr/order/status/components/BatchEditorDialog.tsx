@@ -8,7 +8,7 @@ import { cancelBatch, updateBatchQty } from '../../create/services/productionOrd
 import type { ProductionBatchItem } from '../../create/types/productionOrder.types';
 
 type Props = {
-  open: boolean;
+  mode: 'view' | 'edit' | null;
   item: ProductionBatchItem | null;
   canEdit: boolean;
   onClose: () => void;
@@ -21,8 +21,9 @@ type Props = {
  * 등록화면에서 다시 생성해야 한다 — 여기서는 재구성 기능을 두지 않는다.
  */
 export function BatchEditorDialog({
-  open, item, canEdit, onClose, onSaved, onDeleted,
+  mode, item, canEdit, onClose, onSaved, onDeleted,
 }: Props) {
+  const open = mode !== null && item !== null;
   const [batchQty, setBatchQty] = useState(0);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
@@ -35,7 +36,7 @@ export function BatchEditorDialog({
   }, [item, open]);
 
   if (!item) return null;
-  const editable = canEdit && item.useAt === 'Y';
+  const editable = mode === 'edit' && canEdit && item.useAt === 'Y';
   const handleClose = saving ? () => {} : onClose;
 
   const handleSave = async () => {

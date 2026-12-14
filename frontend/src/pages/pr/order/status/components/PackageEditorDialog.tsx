@@ -9,7 +9,7 @@ import { cancelPackage, updatePackage } from '../../create/services/productionOr
 import type { ProductionPackageItem } from '../../create/types/productionOrder.types';
 
 type Props = {
-  open: boolean;
+  mode: 'view' | 'edit' | null;
   item: ProductionPackageItem | null;
   canEdit: boolean;
   onClose: () => void;
@@ -17,10 +17,11 @@ type Props = {
   onCanceled: () => void;
 };
 
-/** 포장계획 1건의 수정/취소만 다룬다. 다른 포장계획과 묶어 배치를 새로 구성하는 기능은 없다(등록화면 전용). */
+/** 포장계획 1건의 조회/수정/취소만 다룬다. 다른 포장계획과 묶어 배치를 새로 구성하는 기능은 없다(등록화면 전용). */
 export function PackageEditorDialog({
-  open, item, canEdit, onClose, onSaved, onCanceled,
+  mode, item, canEdit, onClose, onSaved, onCanceled,
 }: Props) {
+  const open = mode !== null && item !== null;
   const [qtyEa, setQtyEa] = useState(0);
   const [deliveryDt, setDeliveryDt] = useState('');
   const [remark, setRemark] = useState('');
@@ -41,7 +42,7 @@ export function PackageEditorDialog({
   }, [item, open]);
 
   if (!item) return null;
-  const editable = canEdit && item.useAt === 'Y';
+  const editable = mode === 'edit' && canEdit && item.useAt === 'Y';
   const deliveryDtEditable = editable && item.sourceType === 'DIRECT';
   const handleClose = saving ? () => {} : onClose;
 
