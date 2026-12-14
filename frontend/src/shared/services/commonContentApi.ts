@@ -45,7 +45,7 @@ export type CommonDocumentCommentOwnerType =
   | 'PRODUCTION_PACKAGE'
   | 'PRODUCTION_BATCH';
 
-export type SalesCommentOwnerType = Exclude<CommonDocumentCommentOwnerType, 'WORK_STANDARD' | 'STOCK_OPENING'>;
+export type SalesCommentOwnerType = Exclude<CommonDocumentCommentOwnerType, 'WORK_STANDARD' | 'STOCK_OPENING' | 'PRODUCTION_PACKAGE' | 'PRODUCTION_BATCH'>;
 
 export const COMMON_COMMENT_OWNER_TYPE = 'NOTICE_COMMENT' as const;
 
