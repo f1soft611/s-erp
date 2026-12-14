@@ -52,10 +52,11 @@ export function useProductionOrderStatus() {
   const batchGridRef = useRef<F1GridRef<ProductionBatchItem>>(null);
 
   const [materialSummary, setMaterialSummary] = useState<ProductionMaterialSummary[]>([]);
-  const [openedSourceNo, setOpenedSourceNo] = useState<string | null>(null);
 
-  const [editingPackageId, setEditingPackageId] = useState<number | null>(null);
-  const [editingBatchId, setEditingBatchId] = useState<number | null>(null);
+  const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null);
+  const [packageEditorMode, setPackageEditorMode] = useState<'view' | 'edit' | null>(null);
+  const [selectedBatchId, setSelectedBatchId] = useState<number | null>(null);
+  const [batchEditorMode, setBatchEditorMode] = useState<'view' | 'edit' | null>(null);
 
   const runSearch = useCallback(async (values: SearchValues) => {
     const { from, to } = toDateRange(values);
@@ -104,54 +105,60 @@ export function useProductionOrderStatus() {
     void runSearch(defaultValues);
   }, [defaultValues, runSearch]);
 
-  const openEditPackage = useCallback((row: ProductionPackageItem) => {
-    setEditingPackageId(row.productionPackageId);
+  const openPackageDetail = useCallback((row: ProductionPackageItem) => {
+    setSelectedPackageId(row.productionPackageId);
   }, []);
-  const closeEditPackage = useCallback(() => setEditingPackageId(null), []);
-  const editingPackageItem = useMemo(
-    () => packageBaseline.find((row) => row.productionPackageId === editingPackageId) ?? null,
-    [packageBaseline, editingPackageId],
+  const closePackageDetail = useCallback(() => {
+    setSelectedPackageId(null);
+    setPackageEditorMode(null);
+  }, []);
+  const selectedPackage = useMemo(
+    () => packageBaseline.find((row) => row.productionPackageId === selectedPackageId) ?? null,
+    [packageBaseline, selectedPackageId],
   );
+  const openPackageEditor = useCallback((mode: 'view' | 'edit') => setPackageEditorMode(mode), []);
+  const closePackageEditor = useCallback(() => setPackageEditorMode(null), []);
   const handlePackageSaved = useCallback(() => {
-    setEditingPackageId(null);
+    setPackageEditorMode(null);
     void runSearch(appliedDetailValues);
     showSuccess('포장계획을 저장했습니다.');
   }, [appliedDetailValues, runSearch, showSuccess]);
   const handlePackageCanceled = useCallback(() => {
-    setEditingPackageId(null);
+    setPackageEditorMode(null);
     void runSearch(appliedDetailValues);
     showSuccess('포장계획을 취소했습니다.');
   }, [appliedDetailValues, runSearch, showSuccess]);
-
-  const openEditBatch = useCallback((row: ProductionBatchItem) => {
-    setEditingBatchId(row.productionBatchId);
-  }, []);
-  const closeEditBatch = useCallback(() => setEditingBatchId(null), []);
-  const editingBatchItem = useMemo(
-    () => batchBaseline.find((row) => row.productionBatchId === editingBatchId) ?? null,
-    [batchBaseline, editingBatchId],
+  const packageMaterialRows = useMemo(
+    () => (selectedPackage ? materialSummary.filter((row) => row.sourceNo === selectedPackage.packageNo) : []),
+    [materialSummary, selectedPackage],
   );
+
+  const openBatchDetail = useCallback((row: ProductionBatchItem) => {
+    setSelectedBatchId(row.productionBatchId);
+  }, []);
+  const closeBatchDetail = useCallback(() => {
+    setSelectedBatchId(null);
+    setBatchEditorMode(null);
+  }, []);
+  const selectedBatch = useMemo(
+    () => batchBaseline.find((row) => row.productionBatchId === selectedBatchId) ?? null,
+    [batchBaseline, selectedBatchId],
+  );
+  const openBatchEditor = useCallback((mode: 'view' | 'edit') => setBatchEditorMode(mode), []);
+  const closeBatchEditor = useCallback(() => setBatchEditorMode(null), []);
   const handleBatchSaved = useCallback(() => {
-    setEditingBatchId(null);
+    setBatchEditorMode(null);
     void runSearch(appliedDetailValues);
     showSuccess('배치 수량을 저장했습니다.');
   }, [appliedDetailValues, runSearch, showSuccess]);
   const handleBatchDeleted = useCallback(() => {
-    setEditingBatchId(null);
+    setBatchEditorMode(null);
     void runSearch(appliedDetailValues);
     showSuccess('배합계획을 삭제했습니다.');
   }, [appliedDetailValues, runSearch, showSuccess]);
-
-  const openSourcePackage = useCallback((row: ProductionPackageItem) => {
-    setOpenedSourceNo(row.packageNo);
-  }, []);
-  const openSourceBatch = useCallback((row: ProductionBatchItem) => {
-    setOpenedSourceNo(row.batchNo);
-  }, []);
-  const closeSourceMaterial = useCallback(() => setOpenedSourceNo(null), []);
-  const sourceMaterialRows = useMemo(
-    () => (openedSourceNo ? materialSummary.filter((row) => row.sourceNo === openedSourceNo) : []),
-    [materialSummary, openedSourceNo],
+  const batchMaterialRows = useMemo(
+    () => (selectedBatch ? materialSummary.filter((row) => row.sourceNo === selectedBatch.batchNo) : []),
+    [materialSummary, selectedBatch],
   );
 
   return {
@@ -170,12 +177,15 @@ export function useProductionOrderStatus() {
     validationMessages, warning, error, setError, clearMessages,
 
     packageGridRef, packageBaseline,
-    editingPackageId, editingPackageItem, openEditPackage, closeEditPackage, handlePackageSaved, handlePackageCanceled,
+    selectedPackageId, selectedPackage, openPackageDetail, closePackageDetail,
+    packageEditorMode, openPackageEditor, closePackageEditor, handlePackageSaved, handlePackageCanceled,
+    packageMaterialRows,
 
     batchGridRef, batchBaseline,
-    editingBatchId, editingBatchItem, openEditBatch, closeEditBatch, handleBatchSaved, handleBatchDeleted,
+    selectedBatchId, selectedBatch, openBatchDetail, closeBatchDetail,
+    batchEditorMode, openBatchEditor, closeBatchEditor, handleBatchSaved, handleBatchDeleted,
+    batchMaterialRows,
 
     materialSummary,
-    openedSourceNo, sourceMaterialRows, openSourcePackage, openSourceBatch, closeSourceMaterial,
   };
 }
