@@ -89,7 +89,8 @@ export function BatchEditorDialog({
       >
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 320 }}>
           {formError ? <Alert severity="error">{formError}</Alert> : null}
-          {!editable ? <Alert severity="info">조회 권한만 있어 수정할 수 없습니다.</Alert> : null}
+          {!editable && mode === 'view' ? <Alert severity="info">조회 모드입니다. 수정하려면 메뉴에서 &quot;수정&quot;을 선택해 주세요.</Alert> : null}
+          {!editable && mode === 'edit' ? <Alert severity="info">조회 권한만 있어 수정할 수 없습니다.</Alert> : null}
           <Typography variant="body2" color="text.secondary">
             {item.groupMaterialName} · {item.productionDt} · 연결 포장계획 {item.packageCount}건
           </Typography>

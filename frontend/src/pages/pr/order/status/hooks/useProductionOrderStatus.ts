@@ -106,6 +106,8 @@ export function useProductionOrderStatus() {
   }, [defaultValues, runSearch]);
 
   const openPackageDetail = useCallback((row: ProductionPackageItem) => {
+    setSelectedBatchId(null);
+    setBatchEditorMode(null);
     setSelectedPackageId(row.productionPackageId);
   }, []);
   const closePackageDetail = useCallback(() => {
@@ -124,6 +126,7 @@ export function useProductionOrderStatus() {
     showSuccess('포장계획을 저장했습니다.');
   }, [appliedDetailValues, runSearch, showSuccess]);
   const handlePackageCanceled = useCallback(() => {
+    setSelectedPackageId(null);
     setPackageEditorMode(null);
     void runSearch(appliedDetailValues);
     showSuccess('포장계획을 취소했습니다.');
@@ -134,6 +137,8 @@ export function useProductionOrderStatus() {
   );
 
   const openBatchDetail = useCallback((row: ProductionBatchItem) => {
+    setSelectedPackageId(null);
+    setPackageEditorMode(null);
     setSelectedBatchId(row.productionBatchId);
   }, []);
   const closeBatchDetail = useCallback(() => {
@@ -152,6 +157,7 @@ export function useProductionOrderStatus() {
     showSuccess('배치 수량을 저장했습니다.');
   }, [appliedDetailValues, runSearch, showSuccess]);
   const handleBatchDeleted = useCallback(() => {
+    setSelectedBatchId(null);
     setBatchEditorMode(null);
     void runSearch(appliedDetailValues);
     showSuccess('배합계획을 삭제했습니다.');
