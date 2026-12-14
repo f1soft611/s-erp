@@ -3,6 +3,7 @@ import {
   Alert, Box, Button, TextField, Typography,
 } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
+import { useCommonConfirmDialog } from '../../../../../shared/hooks/useCommonConfirmDialog';
 import { cancelBatch, updateBatchQty } from '../../create/services/productionOrder.service';
 import type { ProductionBatchItem } from '../../create/types/productionOrder.types';
 
@@ -25,6 +26,7 @@ export function BatchEditorDialog({
   const [batchQty, setBatchQty] = useState(0);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
+  const { confirm, dialog: confirmDialog } = useCommonConfirmDialog();
 
   useEffect(() => {
     if (!item || !open) return;
@@ -50,9 +52,11 @@ export function BatchEditorDialog({
   };
 
   const handleDelete = async () => {
-    if (!window.confirm(
-      `${item.batchNo}을(를) 삭제하시겠습니까?\n연결된 포장계획은 다시 선택할 수 있는 상태로 돌아갑니다.\n묶음을 바꾸려면 삭제 후 등록화면에서 다시 생성해 주세요.`,
-    )) return;
+    if (!await confirm({
+      title: '배합계획 삭제',
+      description: `${item.batchNo}을(를) 삭제하시겠습니까? 연결된 포장계획은 다시 선택할 수 있는 상태로 돌아갑니다. 묶음을 바꾸려면 삭제 후 등록화면에서 다시 생성해 주세요.`,
+      confirmLabel: '삭제', cancelLabel: '닫기',
+    })) return;
     setSaving(true);
     setFormError('');
     try {
@@ -66,38 +70,41 @@ export function BatchEditorDialog({
   };
 
   return (
-    <CommonDialog
-      open={open}
-      onClose={onClose}
-      title={`${item.batchNo} 배합계획 수정`}
-      size="sm"
-      fullScreenOnMobile
-      actions={(
-        <>
-          <Button onClick={onClose}>닫기</Button>
-          {editable ? <Button color="error" disabled={saving} onClick={handleDelete}>삭제</Button> : null}
-          {editable ? <Button variant="contained" disabled={saving} onClick={handleSave}>저장</Button> : null}
-        </>
-      )}
-    >
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 320 }}>
-        {formError ? <Alert severity="error">{formError}</Alert> : null}
-        {!editable ? <Alert severity="info">조회 권한만 있어 수정할 수 없습니다.</Alert> : null}
-        <Typography variant="body2" color="text.secondary">
-          {item.groupMaterialName} · {item.productionDt} · 연결 포장계획 {item.packageCount}건
-        </Typography>
-        <TextField
-          label={`배치수량(${item.qtyUnit ?? ''})`}
-          type="number"
-          value={batchQty}
-          disabled={!editable}
-          onChange={(event) => setBatchQty(Number(event.target.value))}
-          slotProps={{ htmlInput: { min: 0 } }}
-        />
-        <Typography variant="caption" color="text.secondary">
-          묶음(연결된 포장계획)을 바꾸려면 이 배치를 삭제한 뒤 등록화면에서 다시 생성해 주세요.
-        </Typography>
-      </Box>
-    </CommonDialog>
+    <>
+      <CommonDialog
+        open={open}
+        onClose={onClose}
+        title={`${item.batchNo} 배합계획 수정`}
+        size="sm"
+        fullScreenOnMobile
+        actions={(
+          <>
+            <Button onClick={onClose}>닫기</Button>
+            {editable ? <Button color="error" disabled={saving} onClick={handleDelete}>삭제</Button> : null}
+            {editable ? <Button variant="contained" disabled={saving} onClick={handleSave}>저장</Button> : null}
+          </>
+        )}
+      >
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 320 }}>
+          {formError ? <Alert severity="error">{formError}</Alert> : null}
+          {!editable ? <Alert severity="info">조회 권한만 있어 수정할 수 없습니다.</Alert> : null}
+          <Typography variant="body2" color="text.secondary">
+            {item.groupMaterialName} · {item.productionDt} · 연결 포장계획 {item.packageCount}건
+          </Typography>
+          <TextField
+            label={`배치수량(${item.qtyUnit ?? ''})`}
+            type="number"
+            value={batchQty}
+            disabled={!editable}
+            onChange={(event) => setBatchQty(Number(event.target.value))}
+            slotProps={{ htmlInput: { min: 0 } }}
+          />
+          <Typography variant="caption" color="text.secondary">
+            묶음(연결된 포장계획)을 바꾸려면 이 배치를 삭제한 뒤 등록화면에서 다시 생성해 주세요.
+          </Typography>
+        </Box>
+      </CommonDialog>
+      {confirmDialog}
+    </>
   );
 }
