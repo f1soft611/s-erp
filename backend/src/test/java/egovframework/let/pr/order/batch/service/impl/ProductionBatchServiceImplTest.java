@@ -23,6 +23,7 @@ import egovframework.let.co.master.workstandard.domain.model.WorkStandardFormula
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardSubMaterialVO;
 import egovframework.let.co.master.workstandard.service.WorkStandardService;
 import egovframework.let.common.idsequence.service.IdSequenceService;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.pr.order.batch.domain.model.ProductionBatchGenerateRequestVO;
 import egovframework.let.pr.order.batch.domain.model.ProductionBatchMaterialVO;
 import egovframework.let.pr.order.batch.domain.model.ProductionBatchPreviewRequestVO;
@@ -44,11 +45,13 @@ class ProductionBatchServiceImplTest {
     private final ProductionPackageDAO packageDAO = mock(ProductionPackageDAO.class);
     private final WorkStandardService workStandardService = mock(WorkStandardService.class);
     private final IdSequenceService idSequenceService = mock(IdSequenceService.class);
+    private final SystemChangeHistoryService changeHistory = mock(SystemChangeHistoryService.class);
     private ProductionBatchServiceImpl service;
 
     @BeforeEach
     void setUp() throws Exception {
-        service = new ProductionBatchServiceImpl(batchDAO, packageDAO, workStandardService, idSequenceService);
+        service = new ProductionBatchServiceImpl(batchDAO, packageDAO, workStandardService, idSequenceService,
+                changeHistory);
         when(batchDAO.selectBatchIdsLinkedToPackages(anyMap())).thenReturn(Collections.<Long>emptyList());
         when(packageDAO.existsPackageMaterials(anyMap())).thenReturn(false);
         when(workStandardService.getLatestSubMaterial(org.mockito.ArgumentMatchers.eq(TENANT_ID),
