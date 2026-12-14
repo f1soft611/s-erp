@@ -43,7 +43,8 @@ const PRODUCTION_DT_SEARCH = {
 export function createPackageColumns(
   editable: boolean,
   onOpenWorkStandard?: (workStandardId: number) => void,
-  onOpenPackage?: (row: ProductionPackageItem) => void,
+  onEditPackage?: (row: ProductionPackageItem) => void,
+  onViewPackageSource?: (row: ProductionPackageItem) => void,
 ): F1GridColumn<ProductionPackageItem>[] {
   const readOnly = { editable: false } as const;
   const noSearch = { search: { hidden: true } } as const;
@@ -55,16 +56,16 @@ export function createPackageColumns(
       align: 'center',
       ...readOnly,
       ...noSearch,
-      renderCell: onOpenPackage
+      renderCell: onEditPackage
         ? ({ row }) => (
           <Link
             component="button"
             type="button"
             underline="hover"
-            aria-label={`${row.packageNo} 소요자재 보기`}
+            aria-label={`${row.packageNo} 수정`}
             onClick={(event) => {
               event.stopPropagation();
-              onOpenPackage(row);
+              onEditPackage(row);
             }}
           >
             {row.packageNo}
@@ -154,13 +155,38 @@ export function createPackageColumns(
       ...noSearch,
     },
     { field: 'equipmentName', headerName: '포장설비', width: 120, editable: false, ...noSearch },
+    {
+      field: 'productionPackageId',
+      headerName: '소요자재',
+      width: 80,
+      align: 'center',
+      editable: false,
+      ...noSearch,
+      renderCell: onViewPackageSource
+        ? ({ row }) => (
+          <Link
+            component="button"
+            type="button"
+            underline="hover"
+            aria-label={`${row.packageNo} 소요자재 보기`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onViewPackageSource(row);
+            }}
+          >
+            보기
+          </Link>
+        )
+        : undefined,
+    },
     { field: 'batchCount', headerName: '연결배치수', width: 90, align: 'center', ...readOnly, ...noSearch },
   ];
 }
 
 export function createBatchColumns(
   editable: boolean,
-  onOpenBatch?: (row: ProductionBatchItem) => void,
+  onEditBatch?: (row: ProductionBatchItem) => void,
+  onViewBatchSource?: (row: ProductionBatchItem) => void,
 ): F1GridColumn<ProductionBatchItem>[] {
   const readOnly = { editable: false } as const;
   const noSearch = { search: { hidden: true } } as const;
@@ -172,16 +198,16 @@ export function createBatchColumns(
       align: 'center',
       ...readOnly,
       ...noSearch,
-      renderCell: onOpenBatch
+      renderCell: onEditBatch
         ? ({ row }) => (
           <Link
             component="button"
             type="button"
             underline="hover"
-            aria-label={`${row.batchNo} 소요자재 보기`}
+            aria-label={`${row.batchNo} 수정`}
             onClick={(event) => {
               event.stopPropagation();
-              onOpenBatch(row);
+              onEditBatch(row);
             }}
           >
             {row.batchNo}
@@ -210,7 +236,31 @@ export function createBatchColumns(
     { field: 'stockQty', headerName: '재고수량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'stockQty'), width: 100, align: 'right', ...readOnly, ...noSearch },
     { field: 'deliveryDt', headerName: '납기일', type: 'date', width: 120, ...readOnly, ...noSearch },
     { field: 'packageCount', headerName: '연결포장계획수', width: 100, align: 'center', ...readOnly, ...noSearch },
-    { field: 'cancelAt', headerName: '취소', width: 72, ...ynColumn<ProductionBatchItem>('cancelAt', editable), ...noSearch },
+    { field: 'cancelAt', headerName: '취소', width: 72, ...ynColumn<ProductionBatchItem>('cancelAt', false), ...noSearch },
+    {
+      field: 'productionBatchId',
+      headerName: '소요자재',
+      width: 80,
+      align: 'center',
+      editable: false,
+      ...noSearch,
+      renderCell: onViewBatchSource
+        ? ({ row }) => (
+          <Link
+            component="button"
+            type="button"
+            underline="hover"
+            aria-label={`${row.batchNo} 소요자재 보기`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onViewBatchSource(row);
+            }}
+          >
+            보기
+          </Link>
+        )
+        : undefined,
+    },
     { field: 'remark', headerName: '비고', width: 180, ...readOnly, ...noSearch },
   ];
 }
