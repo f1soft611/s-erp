@@ -10,8 +10,9 @@ import type {
 import { createBatchColumns, createMaterialSummaryColumns, createPackageColumns } from '../create/data/productionOrderColumns';
 import { BatchEditorDialog } from './components/BatchEditorDialog';
 import { PackageEditorDialog } from './components/PackageEditorDialog';
+import { ProductionBatchDetailPanel } from './components/ProductionBatchDetailPanel';
 import { ProductionOrderStatusSearchArea } from './components/ProductionOrderStatusSearchArea';
-import { SourceMaterialDialog } from './components/SourceMaterialDialog';
+import { ProductionPackageDetailPanel } from './components/ProductionPackageDetailPanel';
 import { useProductionOrderStatus } from './hooks/useProductionOrderStatus';
 
 const CREATE_PAGE_KEY = 'create';
@@ -42,8 +43,8 @@ export function ProductionOrderStatusPage({
   // 수정·삭제 권한은 생산지시등록 메뉴의 UPDATE 권한을 쓴다(발주현황과 같은 방식).
   const createPermissions = findMenuPermissions(selectedModule.tree, CREATE_PAGE_KEY);
   const canEdit = Boolean(createPermissions?.update);
-  const packageColumns = createPackageColumns(false, undefined, state.openEditPackage, state.openSourcePackage);
-  const batchColumns = createBatchColumns(false, state.openEditBatch, state.openSourceBatch);
+  const packageColumns = createPackageColumns(false, undefined, state.openPackageDetail);
+  const batchColumns = createBatchColumns(false, state.openBatchDetail);
   const materialColumns = createMaterialSummaryColumns();
 
   return (
@@ -158,27 +159,41 @@ export function ProductionOrderStatusPage({
         )}
       </Box>
       <PackageEditorDialog
-        open={state.editingPackageId !== null}
-        item={state.editingPackageItem}
+        mode={state.packageEditorMode}
+        item={state.selectedPackage}
         canEdit={canEdit}
-        onClose={state.closeEditPackage}
+        onClose={state.closePackageEditor}
         onSaved={state.handlePackageSaved}
         onCanceled={state.handlePackageCanceled}
       />
       <BatchEditorDialog
-        open={state.editingBatchId !== null}
-        item={state.editingBatchItem}
+        mode={state.batchEditorMode}
+        item={state.selectedBatch}
         canEdit={canEdit}
-        onClose={state.closeEditBatch}
+        onClose={state.closeBatchEditor}
         onSaved={state.handleBatchSaved}
         onDeleted={state.handleBatchDeleted}
       />
-      <SourceMaterialDialog
-        open={state.openedSourceNo !== null}
-        sourceNo={state.openedSourceNo}
-        rows={state.sourceMaterialRows}
-        onClose={state.closeSourceMaterial}
-      />
+      {state.selectedPackageId !== null ? (
+        <ProductionPackageDetailPanel
+          item={state.selectedPackage}
+          materialRows={state.packageMaterialRows}
+          canEdit={canEdit}
+          onClose={state.closePackageDetail}
+          onView={() => state.openPackageEditor('view')}
+          onEdit={() => state.openPackageEditor('edit')}
+        />
+      ) : null}
+      {state.selectedBatchId !== null ? (
+        <ProductionBatchDetailPanel
+          item={state.selectedBatch}
+          materialRows={state.batchMaterialRows}
+          canEdit={canEdit}
+          onClose={state.closeBatchDetail}
+          onView={() => state.openBatchEditor('view')}
+          onEdit={() => state.openBatchEditor('edit')}
+        />
+      ) : null}
     </Box>
   );
 }
