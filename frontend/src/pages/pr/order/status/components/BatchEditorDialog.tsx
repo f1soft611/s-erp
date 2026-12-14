@@ -76,7 +76,7 @@ export function BatchEditorDialog({
       <CommonDialog
         open={open}
         onClose={handleClose}
-        title={`${item.batchNo} 배합계획 수정`}
+        title={`${item.batchNo} 배합계획 ${mode === 'edit' ? '수정' : '조회'}`}
         size="sm"
         fullScreenOnMobile
         actions={(

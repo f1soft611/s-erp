@@ -85,7 +85,7 @@ export function PackageEditorDialog({
       <CommonDialog
         open={open}
         onClose={handleClose}
-        title={`${item.packageNo} 포장계획 수정`}
+        title={`${item.packageNo} 포장계획 ${mode === 'edit' ? '수정' : '조회'}`}
         size="sm"
         fullScreenOnMobile
         actions={(
