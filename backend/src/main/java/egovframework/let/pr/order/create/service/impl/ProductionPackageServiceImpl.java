@@ -21,6 +21,8 @@ import egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderV
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardSearchCondition;
 import egovframework.let.co.master.workstandard.service.WorkStandardService;
 import egovframework.let.common.idsequence.service.IdSequenceService;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.pr.order.create.domain.model.ProductionMaterialRefVO;
 import egovframework.let.pr.order.create.domain.model.ProductionPackageCreateRequestVO;
 import egovframework.let.pr.order.create.domain.model.ProductionPackageCreateResultVO;
@@ -54,12 +56,14 @@ public class ProductionPackageServiceImpl extends EgovAbstractServiceImpl implem
     private final ProductionPackageDAO packageDAO;
     private final WorkStandardService workStandardService;
     private final IdSequenceService idSequenceService;
+    private final SystemChangeHistoryService changeHistory;
 
     public ProductionPackageServiceImpl(ProductionPackageDAO packageDAO, WorkStandardService workStandardService,
-            IdSequenceService idSequenceService) {
+            IdSequenceService idSequenceService, SystemChangeHistoryService changeHistory) {
         this.packageDAO = packageDAO;
         this.workStandardService = workStandardService;
         this.idSequenceService = idSequenceService;
+        this.changeHistory = changeHistory;
     }
 
     @Override
@@ -141,6 +145,11 @@ public class ProductionPackageServiceImpl extends EgovAbstractServiceImpl implem
         List<ProductionPackageVO> items = new ArrayList<ProductionPackageVO>();
         for (Long id : createdIds) {
             items.add(getPackage(tenantId, id));
+        }
+        for (ProductionPackageVO created : items) {
+            final ProductionPackageVO snapshot = created;
+            changeHistory.recordCreateWithSnapshot(ChangeDoc.PRODUCTION_PACKAGE, tenantId, userId,
+                    snapshot.getProductionPackageId(), snapshot.getPackageNo(), () -> snapshot);
         }
         ProductionPackageCreateResultVO result = new ProductionPackageCreateResultVO();
         result.setItems(items);
@@ -247,7 +256,11 @@ public class ProductionPackageServiceImpl extends EgovAbstractServiceImpl implem
         if (packageDAO.updatePackage(params) != 1) {
             throw conflict("포장계획이 동시에 변경되었습니다. 다시 조회해 주세요.");
         }
-        return getPackage(tenantId, productionPackageId);
+        ProductionPackageVO updated = getPackage(tenantId, productionPackageId);
+        // 업무 변경 이력(실패해도 예외를 던지지 않음). 같은 내용이면 서비스가 기록하지 않는다.
+        changeHistory.recordUpdate(ChangeDoc.PRODUCTION_PACKAGE, tenantId, userId, productionPackageId,
+                updated.getPackageNo(), existing, updated);
+        return updated;
     }
 
     @Override
@@ -267,6 +280,9 @@ public class ProductionPackageServiceImpl extends EgovAbstractServiceImpl implem
         if (packageDAO.cancelPackage(params) != 1) {
             throw conflict("이미 취소된 포장계획입니다.");
         }
+        // 업무 변경 이력(실패해도 예외를 던지지 않음)
+        changeHistory.recordDelete(ChangeDoc.PRODUCTION_PACKAGE, tenantId, userId, productionPackageId,
+                existing.getPackageNo(), existing);
     }
 
     @Override
