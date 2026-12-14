@@ -28,7 +28,11 @@ export type CommonOwnerType =
   | 'WORK_STANDARD'
   | 'WORK_STANDARD_COMMENT'
   | 'STOCK_OPENING'
-  | 'STOCK_OPENING_COMMENT';
+  | 'STOCK_OPENING_COMMENT'
+  | 'PRODUCTION_PACKAGE'
+  | 'PRODUCTION_PACKAGE_COMMENT'
+  | 'PRODUCTION_BATCH'
+  | 'PRODUCTION_BATCH_COMMENT';
 
 export type CommonDocumentCommentOwnerType =
   | 'SALES_QUOTATION'
@@ -37,7 +41,9 @@ export type CommonDocumentCommentOwnerType =
   | 'SALES_DELIVERY'
   | 'SALES_STATEMENT'
   | 'WORK_STANDARD'
-  | 'STOCK_OPENING';
+  | 'STOCK_OPENING'
+  | 'PRODUCTION_PACKAGE'
+  | 'PRODUCTION_BATCH';
 
 export type SalesCommentOwnerType = Exclude<CommonDocumentCommentOwnerType, 'WORK_STANDARD' | 'STOCK_OPENING'>;
 

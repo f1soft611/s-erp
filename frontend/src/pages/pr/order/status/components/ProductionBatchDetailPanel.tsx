@@ -6,6 +6,7 @@ import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { ChangeHistoryPanel } from '../../../../../shared/components/change-history/ChangeHistoryPanel';
 import { PageAreaOverlay } from '../../../../../shared/components/view-mode/PageAreaOverlay';
 import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetailPanel';
+import { OwnerCommentsSection } from '../../../../../shared/components/feed/OwnerCommentsSection';
 import { ProfileAvatar } from '../../../../../shared/components/ProfileAvatar';
 import { useCopyProductionDocumentLink } from '../../../../../shared/hooks/useCopyProductionDocumentLink';
 import type { ProductionBatchItem, ProductionMaterialSummary } from '../../create/types/productionOrder.types';
@@ -166,6 +167,8 @@ export function ProductionBatchDetailPanel({
                 </Table>
               </TableContainer>
             </Box>
+
+            <OwnerCommentsSection ownerType="PRODUCTION_BATCH" ownerId={item.productionBatchId} />
           </Stack>
         ) : null}
       </PostDetailPanel>

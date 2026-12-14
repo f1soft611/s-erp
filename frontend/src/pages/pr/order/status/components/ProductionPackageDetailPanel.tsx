@@ -6,6 +6,7 @@ import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { ChangeHistoryPanel } from '../../../../../shared/components/change-history/ChangeHistoryPanel';
 import { PageAreaOverlay } from '../../../../../shared/components/view-mode/PageAreaOverlay';
 import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetailPanel';
+import { OwnerCommentsSection } from '../../../../../shared/components/feed/OwnerCommentsSection';
 import { ProfileAvatar } from '../../../../../shared/components/ProfileAvatar';
 import { useCopyProductionDocumentLink } from '../../../../../shared/hooks/useCopyProductionDocumentLink';
 import type { ProductionMaterialSummary, ProductionPackageItem } from '../../create/types/productionOrder.types';
@@ -180,6 +181,8 @@ export function ProductionPackageDetailPanel({
                 </Table>
               </TableContainer>
             </Box>
+
+            <OwnerCommentsSection ownerType="PRODUCTION_PACKAGE" ownerId={item.productionPackageId} />
           </Stack>
         ) : null}
       </PostDetailPanel>
