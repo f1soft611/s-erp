@@ -179,6 +179,7 @@ export function ProductionOrderStatusPage({
           item={state.selectedPackage}
           materialRows={state.packageMaterialRows}
           canEdit={canEdit}
+          selectedModule={selectedModule}
           onClose={state.closePackageDetail}
           onView={() => state.openPackageEditor('view')}
           onEdit={() => state.openPackageEditor('edit')}

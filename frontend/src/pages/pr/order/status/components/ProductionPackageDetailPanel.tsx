@@ -1,5 +1,5 @@
 import {
-  Box, Chip, Divider, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
+  Box, Chip, Divider, Link, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
 } from '@mui/material';
 import { useState, type ReactNode } from 'react';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
@@ -9,6 +9,8 @@ import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetai
 import { OwnerCommentsSection } from '../../../../../shared/components/feed/OwnerCommentsSection';
 import { ProfileAvatar } from '../../../../../shared/components/ProfileAvatar';
 import { useCopyProductionDocumentLink } from '../../../../../shared/hooks/useCopyProductionDocumentLink';
+import type { ModuleItem } from '../../../../dashboard/types/dashboard';
+import { WorkStandardEditorDialog } from '../../../../co/work-standard/status/components/WorkStandardEditorDialog';
 import type { ProductionMaterialSummary, ProductionPackageItem } from '../../create/types/productionOrder.types';
 import { ProductionOrderActionsMenu } from './ProductionOrderActionsMenu';
 
@@ -16,6 +18,7 @@ type Props = {
   item: ProductionPackageItem | null;
   materialRows: ProductionMaterialSummary[];
   canEdit: boolean;
+  selectedModule: ModuleItem;
   onClose: () => void;
   onView: () => void;
   onEdit: () => void;
@@ -55,9 +58,10 @@ function formatQty(value: number | null | undefined): string {
 
 /** 포장계획 1건의 상세 조회 패널. 소요 포장재 표를 내장해 별도 다이얼로그 없이 전부 보여 준다. */
 export function ProductionPackageDetailPanel({
-  item, materialRows, canEdit, onClose, onView, onEdit,
+  item, materialRows, canEdit, selectedModule, onClose, onView, onEdit,
 }: Props) {
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [workStandardViewId, setWorkStandardViewId] = useState<number | null>(null);
   const copyLink = useCopyProductionDocumentLink();
   const writerName = item?.createdBy || '-';
 
@@ -135,7 +139,19 @@ export function ProductionPackageDetailPanel({
                 <InfoItem label="출처">{item.sourceType === 'SALES_ORDER' ? '수주참조' : '직접선택'}</InfoItem>
                 <InfoItem label="수주번호">{item.orderNo || '-'}</InfoItem>
                 <InfoItem label="거래처">{item.customerName || '-'}</InfoItem>
-                <InfoItem label="작업표준서번호">{item.workStandardNo || '-'}</InfoItem>
+                <InfoItem label="작업표준서번호">
+                  {item.workStandardId && item.workStandardNo ? (
+                    <Link
+                      component="button"
+                      type="button"
+                      underline="hover"
+                      aria-label={`${item.workStandardNo} 작업표준서 보기`}
+                      onClick={() => setWorkStandardViewId(item.workStandardId as number)}
+                    >
+                      {item.workStandardNo}
+                    </Link>
+                  ) : (item.workStandardNo ?? '-')}
+                </InfoItem>
               </InfoGroup>
               <InfoGroup title="생산 정보">
                 <InfoItem label="품군">{item.groupMaterialName || '-'}</InfoItem>
@@ -197,6 +213,17 @@ export function ProductionPackageDetailPanel({
           <ChangeHistoryPanel docType="PRODUCTION_PACKAGE" docId={item.productionPackageId} />
         </CommonDialog>
       ) : null}
+      <WorkStandardEditorDialog
+        mode={workStandardViewId !== null ? 'view' : null}
+        workStandardId={workStandardViewId}
+        selectedModule={selectedModule}
+        onClose={() => setWorkStandardViewId(null)}
+        onRequestCopy={() => {}}
+        onRequestRevise={() => {}}
+        onSaved={() => {}}
+        onRevised={() => {}}
+        onDeleted={() => {}}
+      />
     </PageAreaOverlay>
   );
 }
