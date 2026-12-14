@@ -36,6 +36,7 @@ const GUARD_SCOPE: Record<string, string[]> = {
   'materials.stockStatus': ['src/pages/stock/status'],
   'quality.inspection': ['src/pages/quality'],
   'quality.inspectionStatus': ['src/pages/quality/inspect/status'],
+  'pr.productionOrder': ['src/pages/pr/order'],
 };
 
 /**

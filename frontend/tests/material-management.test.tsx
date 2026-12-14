@@ -187,7 +187,7 @@ describe('material management contract', () => {
     expect(() => toMaterialPayload(row, false)).toThrow('품목코드');
     expect(() => toMaterialPayload({ ...row, materialCode: 'x'.repeat(21) }, true)).toThrow();
     expect(toMaterialPayload({ ...row, materialWeight: 1.5 }, true).materialWeight).toBe(1.5);
-    expect(() => toMaterialPayload({ ...row, materialWeight: -1 }, true)).toThrow('단위중량은 0 이상');
+    expect(() => toMaterialPayload({ ...row, materialWeight: -1 }, true)).toThrow('중량은 0 이상');
     expect(() => toMaterialPayload({ ...row, safeInvoice: Infinity }, true)).toThrow();
     expect(() => toMaterialPayload({ ...row, expiryedCount: 0 }, true)).toThrow();
     expect(() => toMaterialPayload({ ...row, expiryedCount: 2147483648 }, true)).toThrow();

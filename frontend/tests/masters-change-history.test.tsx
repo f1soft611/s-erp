@@ -16,9 +16,9 @@ vi.mock('../src/shared/services/apiClient', () => api);
 
 describe('master change-history labels', () => {
   it('shows material screen column names and hides ids and legacy values', () => {
-    expect(describeChangePath('MATERIAL', 'materialWeight')).toEqual({ label: '단위중량', hidden: false });
+    expect(describeChangePath('MATERIAL', 'materialWeight')).toEqual({ label: '중량', hidden: false });
     expect(describeChangePath('MATERIAL', 'pkgWeight').label).toBe('PKG중량');
-    expect(describeChangePath('MATERIAL', 'pkgQty').label).toBe('PKG수량');
+    expect(describeChangePath('MATERIAL', 'pkgQty').label).toBe('박스당수량');
     expect(describeChangePath('MATERIAL', 'materialNo').label).toBe('고객사품번');
     expect(describeChangePath('MATERIAL', 'warehouseCode').label).toBe('기본창고');
     expect(describeChangePath('MATERIAL', 'materialId').hidden).toBe(true);

@@ -94,6 +94,7 @@
         <result property="unit" column="material_unit"/>
         <result property="contentWeight" column="content_weight"/>
         <result property="contentPercent" column="content_percent"/>
+        <result property="contentWeight" column="content_weight"/>
         <result property="bomType" column="bom_type"/>
         <result property="materialDissolving" column="material_dissolving"/>
         <result property="createdAt" column="created_at"/>

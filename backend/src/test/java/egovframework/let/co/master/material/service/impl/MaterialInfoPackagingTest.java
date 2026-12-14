@@ -118,16 +118,13 @@ class MaterialInfoPackagingTest {
     }
 
     @Test
-    void requiresBothPackageValuesAndAUnitWeight() throws Exception {
-        assertThatThrownBy(() -> service.createMaterial(9L, "101", payload("5", "10", null)))
-                .hasMessage("PKG중량과 PKG수량은 함께 입력해 주세요.");
-        assertThatThrownBy(() -> service.createMaterial(9L, "101", payload("5", null, "2")))
-                .hasMessage("PKG중량과 PKG수량은 함께 입력해 주세요.");
-        assertThatThrownBy(() -> service.createMaterial(9L, "101", payload(null, "10", "2")))
-                .hasMessage("PKG중량·PKG수량은 단위중량을 먼저 입력해야 합니다.");
-        assertThatThrownBy(() -> service.createMaterial(9L, "101", payload("0", "10", "2")))
-                .hasMessage("PKG중량·PKG수량은 단위중량을 먼저 입력해야 합니다.");
-        verify(dao, never()).insertMaterial(anyMap());
+    void allowsPkgQtyAloneWithoutPkgWeightOrUnitWeight() throws Exception {
+        // 박스당수량(pkgQty)은 중량 없이도 입력할 수 있다. 세 값이 모두 있을 때만 정합성을 검증한다.
+        service.createMaterial(9L, "101", payload("5", "10", null));
+        service.createMaterial(9L, "101", payload("5", null, "2"));
+        service.createMaterial(9L, "101", payload(null, "10", "2"));
+        service.createMaterial(9L, "101", payload("0", "10", "2"));
+        verify(dao, org.mockito.Mockito.times(4)).insertMaterial(anyMap());
     }
 
     @Test

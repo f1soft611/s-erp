@@ -349,6 +349,21 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
         return emptyIfNull(workStandardDAO.selectFormulaRows(new WorkStandardKey(tenantId, latest.getWorkStandardId())));
     }
 
+    /** 품목(완제품/품규)의 최신 리비전 작업표준서 포장재(읽기 전용, 생산지시 포장재 소요량 계산용). 작업표준서가 없으면 빈 목록. */
+    @Override
+    public List<WorkStandardSubMaterialVO> getLatestSubMaterial(Long tenantId, Long materialId) throws Exception {
+        if (materialId == null || materialId <= 0) {
+            throw new IllegalArgumentException("품목은 필수입니다.");
+        }
+        WorkStandardHeaderVO latest = workStandardDAO.selectWorkStandardHeaderByMaterialId(
+                reference(tenantId, materialId));
+        if (latest == null) {
+            return Collections.emptyList();
+        }
+        return emptyIfNull(
+                workStandardDAO.selectSubMaterialRows(new WorkStandardKey(tenantId, latest.getWorkStandardId())));
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteWorkStandard(Long tenantId, Long actorId, Long workStandardId) throws Exception {
@@ -1073,6 +1088,7 @@ public class WorkStandardServiceImpl extends EgovAbstractServiceImpl implements 
             row.setUnit(StringUtils.hasText(material.getUnit()) ? material.getUnit() : "");
             row.setContentWeight(source.getContentWeight());
             row.setContentPercent(source.getContentPercent());
+            row.setContentWeight(source.getContentWeight());
             row.setBomType(source.getBomType());
             row.setMaterialDissolving(source.getMaterialDissolving());
             rows.add(row);

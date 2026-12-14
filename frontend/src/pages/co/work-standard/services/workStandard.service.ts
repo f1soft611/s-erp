@@ -475,8 +475,8 @@ function toSaveRequest(payload: WorkStandardSavePayload): WorkStandardSaveReques
         clientKey: row.rowId,
         inputOrder,
         materialId: row.materialId,
-        contentWeight: row.contentWeight,
         contentPercent,
+        contentWeight: Number(row.contentWeight),
         bomType: row.bomType.trim() || BOM_TYPE_PURCHASE,
         materialDissolving: row.materialDissolving,
       };
