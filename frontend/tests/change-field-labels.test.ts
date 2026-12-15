@@ -104,3 +104,18 @@ describe('describeChangePath', () => {
     expect(describeChangePath(undefined, 'remark')).toEqual({ label: 'remark', hidden: false });
   });
 });
+
+describe('그룹웨어 문서 이력 항목명', () => {
+  it('전자결재·공지사항·자료실·협업공간 글은 영어 키 대신 한글 항목명을 쓰고 식별자는 숨긴다', () => {
+    expect(describeChangePath('APPROVAL_DOCUMENT', 'documentNo').label).toBe('문서번호');
+    expect(describeChangePath('APPROVAL_DOCUMENT', 'approvalLines[#1].participantName').label).toBe('결재선 1번째 · 결재자');
+    expect(describeChangePath('APPROVAL_DOCUMENT', 'electronicApprovalId').hidden).toBe(true);
+    expect(describeChangePath('NOTICE', 'title').label).toBe('제목');
+    expect(describeChangePath('NOTICE', 'isPinned').label).toBe('상단고정');
+    expect(describeChangePath('NOTICE', 'attachments[#1].fileName').label).toBe('첨부파일 1번째 · 파일명');
+    expect(describeChangePath('NOTICE', 'contentsHtml').hidden).toBe(true);
+    expect(describeChangePath('BOARD_ARCHIVE', 'categoryCode').label).toBe('분류');
+    expect(describeChangePath('WORKSPACE_POST', 'body').label).toBe('내용');
+    expect(describeChangePath('WORKSPACE_POST', 'roomId').hidden).toBe(true);
+  });
+});
