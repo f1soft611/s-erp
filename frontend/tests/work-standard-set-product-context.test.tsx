@@ -44,7 +44,22 @@ describe('set-product actual shared-picker context protection', () => {
         onSetProductRowsChange={changed}
       />,
     );
-    if (operation === 'addition') fireEvent.click(screen.getByRole('button', { name: '셋트제품 추가' }));
+    if (operation === 'addition') {
+      fireEvent.click(screen.getByRole('button', { name: '셋트제품 추가' }));
+      const dialog = within(await screen.findByRole('dialog', { name: '품목 선택' }));
+      const contextCheckbox = await dialog.findByRole('checkbox', { name: '문맥 전용 제품 품군 선택' });
+      expect(contextCheckbox).toBeDisabled();
+      const before = changed.mock.calls.length;
+      fireEvent.click(contextCheckbox);
+      expect(changed).toHaveBeenCalledTimes(before);
+      fireEvent.click(await dialog.findByRole('checkbox', { name: '선택 가능한 제품 선택' }));
+      fireEvent.click(dialog.getByRole('button', { name: '적용(1건)' }));
+      await waitFor(() => expect(changed.mock.calls.at(-1)?.[0][0]).toMatchObject({
+        materialId: 11, materialCode: 'PRODUCT-11',
+      }));
+      return;
+    }
+
     const grid = within(screen.getByRole('grid', { name: '셋트제품 목록' }));
     const row = (await grid.findAllByRole('row')).find((candidate) => candidate.hasAttribute('data-f1-grid-row-id'))!;
     fireEvent.doubleClick(within(row).getAllByRole('gridcell')[1]);

@@ -254,6 +254,22 @@ function mockWorkStandardApis(remapMaterialIds = false) {
           }],
         } as never;
       }
+      if (filters.get('materialTypeCodes') === 'SUB') {
+        return {
+          resultList: [{
+            materialId: 901,
+            materialCode: 'SUB-901',
+            materialName: '테스트 부재료',
+            materialSpec: '1개',
+            unit: 'ea',
+            materialTypeCode: 'SUB',
+            parentAt: 'N',
+            parentMaterialId: null,
+            expiryedStatus: 'NONE',
+            useAt: 'Y',
+          }],
+        } as never;
+      }
       return { resultList: materials } as never;
     }
     if (path === '/api/v1/co/master/materials') return { resultList: materials } as never;
@@ -791,9 +807,17 @@ describe('work standard create page', () => {
     await openLoadedMilkStandard(vi.fn(), onDirtyChange);
 
     fireEvent.click(screen.getByRole('tab', { name: /부재료/ }));
+    const addSubMaterial = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: '부재료 추가' }));
+      const picker = await screen.findByRole('dialog', { name: '품목 선택' });
+      fireEvent.click(await within(picker).findByRole('button', { name: '현재 목록 전체 선택' }));
+      fireEvent.click(within(picker).getByRole('button', { name: '적용(1건)' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: '품목 선택' })).not.toBeInTheDocument());
+    };
+
     // 같은 작업표준서를 연속 저장한다. 두 번째 저장부터는 불러오기 키와 달라지지 않으면 그리드가 재마운트되지 않는다.
     for (const saves of [1, 2]) {
-      fireEvent.click(await screen.findByRole('button', { name: '부재료 추가' }));
+      await addSubMaterial();
       await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
       fireEvent.click(screen.getByRole('button', { name: '저장' }));
       await waitFor(() => expect(saveWorkStandard).toHaveBeenCalledTimes(saves));
@@ -801,7 +825,7 @@ describe('work standard create page', () => {
     }
 
     // 저장 응답(0행) 기준으로 그리드가 다시 만들어져야 한다. 이전 추가 행이 남으면 다시 추가했을 때 2행이 된다.
-    fireEvent.click(await screen.findByRole('button', { name: '부재료 추가' }));
+    await addSubMaterial();
     expect(await screen.findByRole('tab', { name: '부재료 (1)' })).toBeInTheDocument();
   }, PAGE_TEST_TIMEOUT);
 
