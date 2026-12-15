@@ -6,6 +6,7 @@ import {
   apiPostFormData,
   apiPut,
 } from '../../../../../shared/services/apiClient';
+import { fetchReactionSummaries } from '../../../../../shared/services/reaction.service';
 import { createShortLink } from '../../../../../shared/services/shortLink.service';
 import type {
   NoticeBoardAttachmentApi,
@@ -76,6 +77,25 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+async function withReactions(
+  posts: NoticeBoardPostApi[],
+): Promise<NoticeBoardPostApi[]> {
+  const ids = posts
+    .map((post) => Number(post.postId))
+    .filter((id) => Number.isSafeInteger(id) && id > 0);
+  if (ids.length === 0) return posts;
+  const summaries = await fetchReactionSummaries('NOTICE', ids);
+  return posts.map((post) => {
+    const state = summaries[Number(post.postId)];
+    return {
+      ...post,
+      likeCount: state?.likeCount ?? 0,
+      liked: state?.liked ?? false,
+      bookmarked: state?.bookmarked ?? false,
+    };
+  });
+}
+
 export async function fetchNoticePosts(
   page: number,
   size: number,
@@ -99,7 +119,9 @@ export async function fetchNoticePosts(
     `/api/v1/groupware/boards/notice/posts?${query.toString()}`,
   );
   return {
-    resultList: (result.resultList ?? []).map(normalizeNoticePost),
+    resultList: await withReactions(
+      (result.resultList ?? []).map(normalizeNoticePost),
+    ),
     resultCnt: Number(result.resultCnt ?? result.totalCount ?? 0) || 0,
   };
 }
@@ -120,7 +142,8 @@ export async function fetchNoticePostDetail(
     `/api/v1/groupware/boards/notice/posts/${postId}`,
   );
 
-  return (readItem<NoticeBoardPostApi>(result) ?? {}) as NoticeBoardPostApi;
+  const post = (readItem<NoticeBoardPostApi>(result) ?? {}) as NoticeBoardPostApi;
+  return (await withReactions([post]))[0];
 }
 
 export async function buildNoticeShareLink(postId: number): Promise<string> {

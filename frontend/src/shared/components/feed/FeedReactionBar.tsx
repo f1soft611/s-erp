@@ -5,7 +5,9 @@ import {
   Typography,
 } from '@mui/material';
 import FavoriteBorderOutlinedIcon from '@mui/icons-material/FavoriteBorderOutlined';
+import FavoriteIcon from '@mui/icons-material/Favorite';
 import BookmarkBorderOutlinedIcon from '@mui/icons-material/BookmarkBorderOutlined';
+import BookmarkIcon from '@mui/icons-material/Bookmark';
 
 export type FeedReactionBarProps = {
   liked: boolean;
@@ -42,7 +44,7 @@ export function FeedReactionBar({
         <Button
           size="small"
           variant="text"
-          startIcon={<FavoriteBorderOutlinedIcon fontSize="small" />}
+          startIcon={liked ? <FavoriteIcon fontSize="small" /> : <FavoriteBorderOutlinedIcon fontSize="small" />}
           aria-pressed={liked}
           onClick={onToggleLike}
           sx={{
@@ -70,7 +72,7 @@ export function FeedReactionBar({
         <Button
           size="small"
           variant="text"
-          startIcon={<BookmarkBorderOutlinedIcon fontSize="small" />}
+          startIcon={bookmarked ? <BookmarkIcon fontSize="small" /> : <BookmarkBorderOutlinedIcon fontSize="small" />}
           aria-pressed={bookmarked}
           onClick={onToggleBookmark}
           sx={{
@@ -96,7 +98,13 @@ export function FeedReactionBar({
           {bookmarked ? '북마크 취소' : '북마크'}
         </Button>
       </Stack>
-      <Typography variant="body2">댓글 {commentCount}</Typography>
+      <Typography
+        variant="subtitle2"
+        color="text.primary"
+        sx={{ fontWeight: 700 }}
+      >
+        {`댓글 (${commentCount})`}
+      </Typography>
     </Box>
   );
 }

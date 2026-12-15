@@ -2,10 +2,18 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const thread = vi.hoisted(() => ({ props: null as null | Record<string, any> }));
+const reactionApi = vi.hoisted(() => ({ setReaction: vi.fn(), fetchReactionSummaries: vi.fn() }));
+vi.mock('../src/shared/services/reaction.service', () => reactionApi);
 
 // 이미지 첨부 미리보기는 인증이 필요한 내려받기 API를 blob으로 받아 만든다.
 vi.mock('../src/pages/groupware/community/workspace/services/workspace.service', () => ({
   fetchAttachmentBlob: vi.fn().mockResolvedValue(new Blob(['x'], { type: 'image/png' })),
+}));
+
+vi.mock('../src/shared/components/change-history/ChangeHistoryPanel', () => ({
+  ChangeHistoryPanel: (props: { docType: string; docId: number }) => (
+    <div data-testid="history-panel-stub">{props.docType}:{props.docId}</div>
+  ),
 }));
 
 vi.mock('../src/shared/components/feed/CommentThread', () => ({
@@ -65,6 +73,20 @@ const renderPost = (
 };
 
 describe('WorkspaceFeedPost', () => {
+  it('shows the server like state and saves a toggle, rolling back with an error on failure', async () => {
+    reactionApi.setReaction.mockReset();
+    reactionApi.setReaction.mockRejectedValueOnce(new Error('boom'));
+    renderPost({ ...basePost, id: '1002', likeCount: 2, liked: false, bookmarked: true });
+
+    expect(screen.getByRole('button', { name: '좋아요 2' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: '북마크 취소' })).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: '좋아요 2' }));
+    expect(await screen.findByText('좋아요를 저장하지 못했습니다. 다시 시도해 주세요.')).toBeInTheDocument();
+    expect(reactionApi.setReaction).toHaveBeenCalledWith('WORKSPACE_POST', 1002, 'LIKE', true);
+    expect(screen.getByRole('button', { name: '좋아요 2' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
   beforeAll(() => {
     URL.createObjectURL = vi.fn(() => 'blob:preview');
     URL.revokeObjectURL = vi.fn();
@@ -129,6 +151,39 @@ describe('WorkspaceFeedPost', () => {
     expect(thread.props?.showComposer).toBe(true);
   });
 
+  it('orders the more menu as share, divider, edit, history and opens the change history', () => {
+    renderPost(basePost, { currentUserId: basePost.authorId, onSharePost: vi.fn(), onEditPost: vi.fn() });
+    fireEvent.click(screen.getByRole('button', { name: '글 더보기' }));
+    const menu = screen.getByRole('menu');
+    expect(within(menu).getAllByRole('menuitem').map((entry) => entry.textContent))
+      .toEqual(['공유하기', '글 수정', '이력보기']);
+    expect(within(menu).getAllByRole('separator')).toHaveLength(1);
+    fireEvent.click(within(menu).getByRole('menuitem', { name: '이력보기' }));
+    expect(screen.getByTestId('history-panel-stub')).toHaveTextContent(`WORKSPACE_POST:${basePost.id}`);
+  });
+
+  describe('previous comments (same behaviour as the notice feed)', () => {
+    const manyComments = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        id: `c${index + 1}`, authorId: 'u1', authorName: '김민수', body: `<p>댓글 ${index + 1}</p>`,
+        createdAt: '2026-12-01T10:00:00', attachments: [], replies: [],
+      }));
+
+    it('shows only the latest 3 comments with a remaining-count button, then reveals all', () => {
+      renderPost({ ...basePost, comments: manyComments(5) });
+      expect((thread.props?.comments as Array<{ id: string }>).map((comment) => comment.id)).toEqual(['c3', 'c4', 'c5']);
+      fireEvent.click(screen.getByRole('button', { name: '이전 댓글 보기 (2)' }));
+      expect((thread.props?.comments as Array<{ id: string }>).map((comment) => comment.id)).toEqual(['c1', 'c2', 'c3', 'c4', 'c5']);
+      expect(screen.queryByRole('button', { name: /이전 댓글 보기/ })).toBeNull();
+    });
+
+    it('shows no previous-comments button for 3 comments or fewer', () => {
+      renderPost({ ...basePost, comments: manyComments(3) });
+      expect(screen.queryByRole('button', { name: /이전 댓글 보기/ })).toBeNull();
+      expect(thread.props?.comments).toHaveLength(3);
+    });
+  });
+
   it('hides the comment composer for a user who cannot write', () => {
     renderPost(basePost, { canWrite: false });
     expect(thread.props?.showComposer).toBe(false);
@@ -168,7 +223,7 @@ describe('WorkspaceFeedPost', () => {
 
   it('shows the comment count in the reaction bar', () => {
     renderPost(basePost);
-    expect(screen.getByText(/댓글\s*2/)).toBeTruthy();
+    expect(screen.getByText('댓글 (2)')).toBeTruthy();
   });
 
 });

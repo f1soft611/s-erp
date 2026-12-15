@@ -6,6 +6,10 @@ import {
   useState,
 } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
+import {
+  setReaction,
+  type ReactionKind,
+} from '../../../../../shared/services/reaction.service';
 import { fetchNoticePostDetail } from '../services/noticeBoardService';
 import { mapNoticePost } from '../data/noticePostAdapter';
 import type { NoticeFeedItem } from '../types/community.types';
@@ -146,39 +150,74 @@ export function useNoticeInteractions({
     setSelectedNoticeLoadingId(null);
   }, []);
 
-  const handleToggleLike = useCallback(
-    (noticeId: number) => {
-      setNoticeItems((current) =>
-        current.map((item) => {
-          if (item.id !== noticeId) return item;
-          const nextLiked = !item.liked;
-          return {
-            ...item,
-            liked: nextLiked,
-            likeCount: Math.max(
-              0,
-              (item.likeCount ?? 0) + (nextLiked ? 1 : -1),
-            ),
-          };
-        }),
-      );
-      showSuccess('좋아요 상태가 반영되었습니다.');
+  const patchReaction = useCallback(
+    (
+      noticeId: number,
+      patch: Pick<NoticeFeedItem, 'liked' | 'likeCount' | 'bookmarked'>,
+    ) => {
+      const apply = (items: NoticeFeedItem[]) =>
+        items.map((item) => (item.id === noticeId ? { ...item, ...patch } : item));
+      setNoticeItems(apply);
+      setPinnedNoticeItems?.(apply);
     },
-    [setNoticeItems, showSuccess],
+    [setNoticeItems, setPinnedNoticeItems],
+  );
+
+  /** 좋아요·북마크를 목표 상태로 서버에 저장한다. 화면은 먼저 바꾸고 실패하면 되돌린다. */
+  const toggleReaction = useCallback(
+    async (noticeId: number, kind: ReactionKind) => {
+      const { noticeItems: listed, pinnedNoticeItems: pinned } =
+        noticeItemsRef.current;
+      const current = [...listed, ...pinned].find((item) => item.id === noticeId);
+      if (!current) return;
+      const before = {
+        liked: Boolean(current.liked),
+        likeCount: current.likeCount ?? 0,
+        bookmarked: Boolean(current.bookmarked),
+      };
+      const active = kind === 'LIKE' ? !before.liked : !before.bookmarked;
+      patchReaction(
+        noticeId,
+        kind === 'LIKE'
+          ? {
+              ...before,
+              liked: active,
+              likeCount: Math.max(0, before.likeCount + (active ? 1 : -1)),
+            }
+          : { ...before, bookmarked: active },
+      );
+      try {
+        const saved = await setReaction('NOTICE', noticeId, kind, active);
+        patchReaction(noticeId, {
+          liked: saved.liked,
+          likeCount: saved.likeCount,
+          bookmarked: saved.bookmarked,
+        });
+        showSuccess(
+          kind === 'LIKE'
+            ? '좋아요 상태가 반영되었습니다.'
+            : '북마크 상태가 반영되었습니다.',
+        );
+      } catch {
+        patchReaction(noticeId, before);
+        showError(
+          kind === 'LIKE'
+            ? '좋아요를 저장하지 못했습니다. 다시 시도해 주세요.'
+            : '북마크를 저장하지 못했습니다. 다시 시도해 주세요.',
+        );
+      }
+    },
+    [patchReaction, showError, showSuccess],
+  );
+
+  const handleToggleLike = useCallback(
+    (noticeId: number) => toggleReaction(noticeId, 'LIKE'),
+    [toggleReaction],
   );
 
   const handleToggleBookmark = useCallback(
-    (noticeId: number) => {
-      setNoticeItems((current) =>
-        current.map((item) =>
-          item.id === noticeId
-            ? { ...item, bookmarked: !item.bookmarked }
-            : item,
-        ),
-      );
-      showSuccess('북마크 상태가 반영되었습니다.');
-    },
-    [setNoticeItems, showSuccess],
+    (noticeId: number) => toggleReaction(noticeId, 'BOOKMARK'),
+    [toggleReaction],
   );
 
   return {

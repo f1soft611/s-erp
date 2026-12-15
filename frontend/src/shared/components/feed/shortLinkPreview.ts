@@ -25,6 +25,7 @@ const LABELS: Record<ShortLinkContentType, string> = {
   QUALITY_INSPECTION: '수입검사 문서',
   WORK_STANDARD: '작업표준서 문서',
   STOCK_OPENING: '기초재고 문서',
+  WORKSPACE_POST: '협업공간 글',
 };
 
 export async function loadShortLinkPreview(code: string): Promise<ShortLinkPreview> {
@@ -55,6 +56,12 @@ export async function loadShortLinkPreview(code: string): Promise<ShortLinkPrevi
     const { resolveNoticeLinkPreview } = await import('../../../pages/groupware/community/notice/services/noticeLinkPreview.service');
     const notice = await resolveNoticeLinkPreview(preview);
     return { label, title: notice.title, subtitle: notice.subtitle, description: notice.description };
+  }
+  if (contentType === 'WORKSPACE_POST') {
+    if (!preview || preview.postId !== contentId) throw new Error('글을 찾을 수 없습니다.');
+    const writer = preview.writerName ?? '';
+    const subtitle = preview.docNo ? `문서번호: ${preview.docNo}${writer ? ` · ${writer}` : ''}` : writer;
+    return { label, title: preview.title ?? '', subtitle, description: preview.bodyText ?? '' };
   }
   if (contentType === 'SALES_QUOTATION') {
     const { getQuotation } = await import('../../../pages/sales/quotation/create/services/quotation.service');

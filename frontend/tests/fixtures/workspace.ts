@@ -86,6 +86,7 @@ export function createFixtureStore(): { rooms: WorkspaceRoom[]; posts: Workspace
         id: '1002',
         roomId: '1',
         title: '계약서 검토',
+        docNo: 'WS-20261126-0001',
         body: '<p>2차 초안을 올립니다. 3조 수정 부분 확인 부탁드립니다.</p>',
         authorId: 'u3',
         createdAt: '2026-11-26T09:12:00',

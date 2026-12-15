@@ -77,6 +77,20 @@ describe('short-link preview data', () => {
   });
 
   it.each([
+    ['WS-20261214-0001', '문서번호: WS-20261214-0001 · 박지훈'],
+    [null, '박지훈'],
+  ])('uses the authorized workspace post preview with document number %s', async (docNo, subtitle) => {
+    vi.mocked(getShortLinkScope).mockResolvedValue({ scope: 'INTERNAL' });
+    vi.mocked(resolveShortLink).mockResolvedValue({
+      contentType: 'WORKSPACE_POST', contentId: 9, destination: '/groupware/community/workspace?workspacePostId=9',
+      preview: { postId: 9, roomId: 3, title: '계약서 검토', docNo, writerName: '박지훈', bodyText: '2차 초안입니다.' },
+    });
+    expect(await loadShortLinkPreview('code')).toEqual({
+      label: '협업공간 글', title: '계약서 검토', subtitle, description: '2차 초안입니다.',
+    });
+  });
+
+  it.each([
     ['DOCUMENT', '결재 제목', '결재 문서'],
     ['SALES_QUOTATION', 'QT-42', '견적 문서'],
     ['SALES_ORDER', 'SO-42', '수주 문서'],

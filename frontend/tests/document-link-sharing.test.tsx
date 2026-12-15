@@ -182,12 +182,12 @@ describe('document sharing UI', () => {
     ];
     render(<DocumentActionsMenu isDrafter documentStatus="DRAFT"
       approvalActions={approvalActions}
-      onShare={vi.fn()} onAddReferences={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />);
+      onShare={vi.fn()} onAddReferences={vi.fn()} onEdit={vi.fn()} onHistory={vi.fn()} onDelete={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: '문서 더보기' }));
 
     const menu = screen.getByRole('menu');
     expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent))
-      .toEqual(['승인', '반려', '문서 공유하기', '참조자 추가하기', '문서 수정', '삭제']);
+      .toEqual(['승인', '반려', '문서 공유하기', '참조자 추가하기', '문서 수정', '이력보기', '삭제']);
     const [approvalDivider, documentDivider] = within(menu).getAllByRole('separator');
     if (!approvalDivider || !documentDivider) throw new Error('Missing menu group divider.');
     const rejectItem = within(menu).getByRole('menuitem', { name: '반려' });

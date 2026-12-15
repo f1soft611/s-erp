@@ -17,6 +17,8 @@ type DocumentActionsMenuProps = {
   onShare: () => void;
   onAddReferences?: () => void;
   onEdit: () => void;
+  /** 변경 이력 보기. 없으면 메뉴에 나오지 않는다. */
+  onHistory?: () => void;
   onDelete: () => void;
 };
 
@@ -28,6 +30,7 @@ export function DocumentActionsMenu({
   onShare,
   onAddReferences,
   onEdit,
+  onHistory,
   onDelete,
 }: DocumentActionsMenuProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -73,13 +76,21 @@ export function DocumentActionsMenu({
             참조자 추가하기
           </MenuItem>
         )}
-        {(canEdit || canDelete) && <Divider />}
+        {(canEdit || canDelete || onHistory) && <Divider />}
         {canEdit && (
           <MenuItem onClick={() => {
             setAnchor(null);
             onEdit();
           }}>
             {documentStatus === 'REVISION_REQUESTED' ? '수정 후 재상신' : '문서 수정'}
+          </MenuItem>
+        )}
+        {onHistory && (
+          <MenuItem onClick={() => {
+            setAnchor(null);
+            onHistory();
+          }}>
+            이력보기
           </MenuItem>
         )}
         {canDelete && (

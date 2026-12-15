@@ -5,7 +5,7 @@ export type ShortLinkContentType =
   | 'SALES_DELIVERY_PLAN' | 'SALES_DELIVERY' | 'SALES_STATEMENT'
   | 'PURCHASE_REQUEST' | 'PURCHASE_ORDER' | 'PURCHASE_ARRIVAL'
   | 'PURCHASE_RECEIPT' | 'PURCHASE_OUTBOUND_REQUEST' | 'QUALITY_INSPECTION' | 'WORK_STANDARD'
-  | 'STOCK_OPENING';
+  | 'STOCK_OPENING' | 'WORKSPACE_POST';
 
 export type ShortLinkDetails = {
   contentType: ShortLinkContentType;
@@ -19,6 +19,10 @@ export type ShortLinkDetails = {
     contentsText?: string | null;
     contentsHtml?: string | null;
     contents?: string | null;
+    /** 협업공간 글 미리보기 */
+    roomId?: number;
+    docNo?: string | null;
+    bodyText?: string | null;
   };
 };
 

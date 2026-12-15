@@ -75,6 +75,21 @@ describe('countComments', () => {
   });
 });
 
+describe('system comments', () => {
+  const options = { currentUserId: 'u1', canEdit: true, getAttachmentUrl: () => undefined };
+  const system = comment({ id: 's1', body: '협업공간 글을(를) 변경했습니다. (번호: WS-20261214-0001)', systemEventType: 'DOC_UPDATED' });
+
+  it('are not counted as user comments', () => {
+    expect(countComments([comment({ id: 'u' }), system])).toBe(1);
+  });
+
+  it('are shown as read-only system events with an action badge', () => {
+    const [item] = toFeedComments([system], options);
+    expect(item).toMatchObject({ isSystemEvent: true, isEditable: false, content: system.body });
+    expect(item.systemEventBadge?.label).toBe('변경');
+  });
+});
+
 describe('toFeedComments', () => {
   const options = { currentUserId: 'u1', canEdit: true, getAttachmentUrl: () => undefined };
 

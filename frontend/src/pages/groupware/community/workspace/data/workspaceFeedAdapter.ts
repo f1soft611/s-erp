@@ -1,6 +1,7 @@
 import type { FeedBodyImage } from '../../../../../shared/components/feed/FeedBodyContent';
 import type { FeedCommentItem } from '../../../../../shared/components/feed/CommentThread';
 import { sanitizeHtml } from '../../../../../shared/utils/sanitizeHtml';
+import { toSystemEventBadge } from '../../../../../shared/comments/ownerCommentTree';
 import type { CommonFileViewItem, CommonViewItem } from '../../../../../shared/components/view-mode/commonViewTypes';
 import { formatFileSize } from '../../../shared/utils/formatFileSize';
 import { formatInboxDateTime } from '../../../shared/utils/formatInboxDateTime';
@@ -94,7 +95,8 @@ export function hasCommentContent(html: string, attachmentCount: number): boolea
 
 export function countComments(comments: WorkspaceComment[]): number {
   return comments.reduce(
-    (sum, comment) => sum + (comment.deleted ? 0 : 1) + countComments(comment.replies),
+    (sum, comment) =>
+      sum + (comment.deleted || comment.systemEventType !== undefined ? 0 : 1) + countComments(comment.replies),
     0,
   );
 }
@@ -106,8 +108,26 @@ type FeedCommentOptions = {
   getAttachmentUrl: (attachment: WorkspaceAttachment) => string | undefined;
 };
 
+/** 변경 이력 시스템 댓글: 수정·삭제 없이 배지와 안내 문구만 보여준다(본문은 서버가 이스케이프한 문구). */
+function toSystemFeedComment(comment: WorkspaceComment): FeedCommentItem {
+  const systemBadge = toSystemEventBadge(comment.systemEventType ?? '');
+  return {
+    id: comment.id,
+    author: authorLabel(comment.authorName),
+    authorProfileImageUrl: comment.authorProfileImage ?? null,
+    time: formatInboxDateTime(comment.createdAt),
+    content: comment.body,
+    isDeleted: false,
+    isEditable: false,
+    isSystemEvent: true,
+    systemEventBadge: systemBadge ? { ...systemBadge, variant: 'filled' } : undefined,
+    attachments: [],
+    replies: [],
+  };
+}
+
 export function toFeedComments(comments: WorkspaceComment[], options: FeedCommentOptions): FeedCommentItem[] {
-  return comments.map((comment) => ({
+  return comments.map((comment) => comment.systemEventType !== undefined ? toSystemFeedComment(comment) : ({
     id: comment.id,
     author: authorLabel(comment.authorName),
     authorProfileImageUrl: comment.authorProfileImage ?? null,

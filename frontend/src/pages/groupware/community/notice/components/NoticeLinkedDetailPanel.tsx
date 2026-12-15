@@ -1,5 +1,6 @@
 import { useTheme } from '@mui/material';
 import { useEffect, useState } from 'react';
+import { formatDocumentNoSubtitle } from '../../../shared/utils/documentNoSubtitle';
 import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetailPanel';
 import { useNotification } from '../../../../../shared/context/notification';
 import { toPanelLoadError, type PanelLoadError } from '../../../../../shared/hooks/useInitialLoadState';
@@ -49,6 +50,7 @@ export function NoticeLinkedDetailPanel({
   return (
     <PostDetailPanel
       title="공지사항 상세"
+      subtitle={formatDocumentNoSubtitle(items[0]?.docNo)}
       onClose={onClose}
       isLoading={!error && items.length === 0}
       loadError={error}

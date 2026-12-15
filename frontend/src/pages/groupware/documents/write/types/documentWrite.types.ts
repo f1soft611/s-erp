@@ -256,6 +256,10 @@ export type DocumentApprovalFeedRecord = DocumentApprovalRecord &
     commentCount: number;
     hasPreviousComments: boolean;
     nextBeforeCommentId: number | null;
+    /** 서버 좋아요·북마크 요약(`tb_common_reaction`). 피드 조회 시 서비스가 채운다. */
+    likeCount?: number;
+    liked?: boolean;
+    bookmarked?: boolean;
   };
 
 export type DocumentApprovalActionRequest = {

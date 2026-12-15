@@ -17,7 +17,13 @@ import {
 } from './documentWritePage.harness';
 import { act, fireEvent, render, renderHook, screen, within, waitForElementToBeRemoved, waitFor } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+const reactionApi = vi.hoisted(() => ({ setReaction: vi.fn() }));
+vi.mock('../../src/shared/services/reaction.service', async () => ({
+  ...(await vi.importActual<object>('../../src/shared/services/reaction.service')),
+  setReaction: reactionApi.setReaction,
+}));
 import { createAppTheme } from '../../src/theme/theme';
 import { DashboardContent } from '../../src/pages/dashboard/components/DashboardContent';
 import { useDocumentWritePage } from '../../src/pages/groupware/documents/write/hooks/useDocumentWritePage';
@@ -207,10 +213,12 @@ describe('Document write page', () => {
     const likeButton = await within(firstCard).findByRole('button', {
       name: '좋아요 0',
     });
+    reactionApi.setReaction.mockResolvedValue({ likeCount: 1, liked: true, bookmarked: false });
     fireEvent.click(likeButton);
     expect(
-      within(firstCard).getByRole('button', { name: '좋아요 취소 0' }),
+      await within(firstCard).findByRole('button', { name: '좋아요 취소 1' }),
     ).toHaveAttribute('aria-pressed', 'true');
+    expect(reactionApi.setReaction).toHaveBeenCalledWith('DOCUMENT', expect.any(Number), 'LIKE', true);
 
     const editor = await within(firstCard).findByRole('textbox', {
       name: '댓글 입력',

@@ -114,7 +114,7 @@ describe('Document write page', () => {
       expect(screen.getByTestId('post-detail-panel')).toHaveTextContent('최근 댓글'),
     );
     expect(screen.getByText('최신 페이지 시스템 메시지')).toBeInTheDocument();
-    expect(screen.getByText('댓글 4')).toBeInTheDocument();
+    expect(screen.getByText('댓글 (4)')).toBeInTheDocument();
     expect(composerApi.listApprovalComments).toHaveBeenNthCalledWith(1, 1, {
       limit: 3,
       beforeCommentId: undefined,
@@ -131,7 +131,7 @@ describe('Document write page', () => {
     );
     expect(screen.getByText('이전 페이지 시스템 메시지')).toBeInTheDocument();
     expect(screen.getByText('최신 페이지 시스템 메시지')).toBeInTheDocument();
-    expect(screen.getByText('댓글 4')).toBeInTheDocument();
+    expect(screen.getByText('댓글 (4)')).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /이전 댓글 보기/ }),
     ).not.toBeInTheDocument();
@@ -992,9 +992,10 @@ describe('Document write page', () => {
       '보완요청',
       '문서 공유하기',
       '참조자 추가하기',
+      '이력보기',
     ]);
     const menuDividers = within(menu).getAllByRole('separator');
-    expect(menuDividers).toHaveLength(1);
+    expect(menuDividers).toHaveLength(2);
     expect(
       menuItems[2]?.compareDocumentPosition(menuDividers[0]!) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -1065,8 +1066,8 @@ describe('Document write page', () => {
     );
     expect(within(toolbar).queryByRole('button', { name: '승인' })).not.toBeInTheDocument();
     expect(
-      await screen.findByRole('textbox', { name: '처리 의견' }),
-    ).toBeInTheDocument();
+      screen.queryByRole('textbox', { name: '처리 의견' }),
+    ).not.toBeInTheDocument();
     fireEvent.click(within(toolbar).getByRole('button', { name: '문서 더보기' }));
     const menu = await screen.findByRole('menu');
     const menuItems = within(menu).getAllByRole('menuitem');
@@ -1161,7 +1162,7 @@ describe('Document write page', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: dialogTitle })).not.toBeInTheDocument());
   }, 15000);
 
-  it('submits a detail approval directly with its optional opinion', async () => {
+  it('submits a detail approval directly without an opinion field', async () => {
     const record = defaultDocumentRecords[0];
     if (!record) throw new Error('Missing document fixture.');
     composerApi.getDocumentApprovalDetail.mockResolvedValue(toFeedRecord(record, {
@@ -1208,9 +1209,7 @@ describe('Document write page', () => {
     await waitFor(() =>
       expect(composerApi.listApprovalComments).toHaveBeenCalledTimes(1),
     );
-    fireEvent.change(await screen.findByRole('textbox', { name: '처리 의견' }), {
-      target: { value: '승인 의견' },
-    });
+    expect(screen.queryByRole('textbox', { name: '처리 의견' })).not.toBeInTheDocument();
     await clickDocumentMenuItem(screen.getByTestId('approval-detail-card'), '승인');
     await waitFor(() => expect(onActionComplete).toHaveBeenCalledTimes(1));
     await waitFor(() =>
@@ -1220,11 +1219,72 @@ describe('Document write page', () => {
       expect(composerApi.getDocumentApprovalDetail).toHaveBeenCalledTimes(2),
     );
     expect(composerApi.processDocumentApprovalAction).toHaveBeenCalledWith(1, {
-      action: 'APPROVED', actionComment: '승인 의견',
+      action: 'APPROVED',
     });
+    expect(
+      (composerApi.processDocumentApprovalAction.mock.calls[0]?.[1] as Record<string, unknown>)
+        .actionComment,
+    ).toBeUndefined();
     expect(onActionComplete).toHaveBeenCalledWith({ quiet: true });
     expect(screen.getByText('승인 액션 시스템 메시지')).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  const mockPendingApproverDetail = () => {
+    const record = defaultDocumentRecords[0];
+    if (!record) throw new Error('Missing document fixture.');
+    composerApi.getDocumentApprovalDetail.mockResolvedValue(toFeedRecord(record, {
+      isDrafter: false,
+      approvalLines: [{
+        electronicApprovalLineId: 93,
+        stageOrder: 2,
+        participantOrder: 1,
+        participantType: 'APPROVAL',
+        participantUserId: 'emp-1',
+        participantName: '결재자',
+        actionStatus: 'PENDING',
+      }],
+    }));
+  };
+
+  it('does not send a stale rejection reason with a later approval', async () => {
+    mockPendingApproverDetail();
+    render(<DocumentApprovalDetailFeed
+      open electronicApprovalId={1} detailRefreshToken={0}
+      onClose={vi.fn()} onActionComplete={vi.fn()} onEditDocument={vi.fn()}
+    />);
+    await waitFor(() =>
+      expect(composerApi.listApprovalComments).toHaveBeenCalledTimes(1),
+    );
+    await clickDocumentMenuItem(screen.getByTestId('approval-detail-card'), '반려');
+    const dialog = await screen.findByRole('dialog', { name: '반려 사유' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '처리 사유' }), {
+      target: { value: '닫을 때 버려질 사유' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기', exact: true }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '반려 사유' })).not.toBeInTheDocument());
+    await clickDocumentMenuItem(screen.getByTestId('approval-detail-card'), '승인');
+    await waitFor(() =>
+      expect(composerApi.processDocumentApprovalAction).toHaveBeenCalledTimes(1),
+    );
+    const payload = composerApi.processDocumentApprovalAction.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(payload).toEqual({ action: 'APPROVED' });
+    expect(payload.actionComment).toBeUndefined();
+  });
+
+  it('shows the approval failure in the detail panel without an opinion field', async () => {
+    mockPendingApproverDetail();
+    composerApi.processDocumentApprovalAction.mockRejectedValueOnce(new Error('결재 처리 실패'));
+    render(<DocumentApprovalDetailFeed
+      open electronicApprovalId={1} detailRefreshToken={0}
+      onClose={vi.fn()} onActionComplete={vi.fn()} onEditDocument={vi.fn()}
+    />);
+    await waitFor(() =>
+      expect(composerApi.listApprovalComments).toHaveBeenCalledTimes(1),
+    );
+    await clickDocumentMenuItem(screen.getByTestId('approval-detail-card'), '승인');
+    expect(await screen.findByRole('alert')).toHaveTextContent('결재 처리 실패');
+    expect(screen.queryByRole('textbox', { name: '처리 의견' })).not.toBeInTheDocument();
   });
 
   it('keeps an approval successful when refreshing comments fails', async () => {
