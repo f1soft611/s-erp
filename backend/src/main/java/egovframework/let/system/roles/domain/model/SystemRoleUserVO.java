@@ -1,7 +1,6 @@
 package egovframework.let.system.roles.domain.model;
 
 import java.io.Serializable;
-import java.util.Date;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
@@ -38,6 +37,6 @@ public class SystemRoleUserVO implements Serializable {
     @Schema(description = "이메일 주소")
     private String emailAddr;
 
-    @Schema(description = "최근 로그인 시각")
-    private Date lastLoginAt;
+    @Schema(description = "최근 로그인 시각(YYYY-MM-DD HH24:MI:SS)")
+    private String lastLoginAt;
 }

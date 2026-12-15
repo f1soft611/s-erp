@@ -51,6 +51,37 @@ class SystemRoleMapperXmlTest {
     }
 
     @Test
+    void userCountMatchesAssignedListFilters() throws Exception {
+        // 사용자 수는 우측 목록(활성 계정·활성 사용자)과 같은 기준으로 센다.
+        String sql = listSql(false);
+        assertThat(sql).contains("la.use_at, 'Y') = 'Y'").contains("u.use_at, 'Y') = 'Y'");
+        // 플랫폼 관리자 제외 호출자는 보호 계정을 목록처럼 제외하고 센다.
+        assertThat(listSql(true)).contains("pr.role_code) = 'PLATFORM_ADMIN'");
+        assertThat(listSql(false)).doesNotContain("pr.role_code");
+    }
+
+    @Test
+    void roleByIdCountExcludesProtectedHoldersOnlyWhenRequested() throws Exception {
+        java.util.Map<String, Object> on = new java.util.HashMap<String, Object>();
+        on.put("excludePlatformAdmin", true);
+        java.util.Map<String, Object> off = new java.util.HashMap<String, Object>();
+        assertThat(sql("selectRoleById", on)).contains("pr.role_code) = 'PLATFORM_ADMIN'");
+        assertThat(sql("selectRoleById", off)).doesNotContain("pr.role_code").contains("u.use_at, 'Y') = 'Y'");
+    }
+
+    @Test
+    void roleUserListsReturnLastLoginFromAccessLog() throws Exception {
+        for (String id : new String[] { "selectAssignedRoleUsers", "selectUnassignedRoleUsers",
+                "selectAssignedUserByLoginId" }) {
+            java.util.Map<String, Object> params = new java.util.HashMap<String, Object>();
+            params.put("excludeProtectedAccounts", false);
+            String sql = sql(id, params);
+            assertThat(sql).as(id).contains("tb_system_access_log").contains("event_cd = 'LOGIN_OK'")
+                    .contains("AS lastLoginAt").doesNotContain("NULL AS lastLoginAt");
+        }
+    }
+
+    @Test
     void listExcludesPlatformAdminOnlyWhenRequested() throws Exception {
         assertThat(listSql(true)).contains("TRIM(r.role_code) <> 'PLATFORM_ADMIN'");
         assertThat(listSql(false)).doesNotContain("PLATFORM_ADMIN");

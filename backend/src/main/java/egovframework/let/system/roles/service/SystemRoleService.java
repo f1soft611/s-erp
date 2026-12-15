@@ -35,6 +35,11 @@ public interface SystemRoleService {
     SystemRoleVO createRole(Long tenantId, SystemRoleSaveRequestVO payload) throws Exception;
 
     /**
+     * 역할을 등록한다. 응답의 사용자 수는 호출자 기준(비플랫폼 호출자는 보호 계정 제외)으로 계산한다.
+     */
+    SystemRoleVO createRole(Long tenantId, SystemRoleSaveRequestVO payload, boolean platformAdmin) throws Exception;
+
+    /**
      * 역할을 수정한다. PLATFORM_ADMIN 역할은 누구도 수정할 수 없고, 다른 역할을 PLATFORM_ADMIN 코드로 바꿀 수도 없다(403).
      *
      * @param tenantId
@@ -43,6 +48,12 @@ public interface SystemRoleService {
      * @exception Exception
      */
     SystemRoleVO updateRole(Long tenantId, Long roleId, SystemRoleSaveRequestVO payload) throws Exception;
+
+    /**
+     * 역할을 수정한다. 응답의 사용자 수는 호출자 기준(비플랫폼 호출자는 보호 계정 제외)으로 계산한다.
+     */
+    SystemRoleVO updateRole(Long tenantId, Long roleId, SystemRoleSaveRequestVO payload, boolean platformAdmin)
+            throws Exception;
 
     /**
      * 특정 역할에 대해 할당/미할당 사용자 목록을 조회한다. 비플랫폼 호출자에게 PLATFORM_ADMIN 역할은 없는 역할처럼 취급하고,
