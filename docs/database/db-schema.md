@@ -1,5 +1,9 @@
 # DB 스키마 상세 정리
 
+### 문서번호 이니셜 롤백 백업 (2026-12-15, 개발 DB 적용 여부 미확인)
+
+적용 시 `migration_20261215_doc_initial_backup`은 문서 종류 약어 시드가 변경한 항목 ID, 이전 약어, 시드 약어를 보관한다. 롤백은 이후 변경이 없을 때만 복원하고 테이블을 제거한다. SQL 실행 검증과 개발 DB 적용 상태는 미확인이다. [변경 이력](20261215/20261215_002_change_doc_number_initials.md).
+
 ### 작업표준서 (2026-12-03, 미적용)
 
 [DDL](20261203/20261203_004_create_work_standard_schema.sql), [공통코드 seed](20261203/20261203_004_seed_work_standard_common_codes.sql), [변경 이력과 롤백 주의사항](20261203/20261203_004_change_work_standard_schema.md), [롤백](20261203/20261203_004_rollback.sql). [배합비 레거시 필드·번호·정수 제약 추가 변경](20261203/20261203_006_change_work_standard_formula_and_number.md), [추가 DDL](20261203/20261203_006_extend_work_standard_formula_and_number.sql), [추가 롤백](20261203/20261203_006_rollback.sql). [작업표준서 개정·번호·변경사유 변경](20261204/20261204_004_change_work_standard_revision_columns.md), [DDL](20261204/20261204_004_add_work_standard_revision_columns.sql), [롤백](20261204/20261204_004_rollback.sql).
