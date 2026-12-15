@@ -86,7 +86,7 @@ class CommonCodeBatchServiceImplTest {
         items.setDeletedRows(Collections.singletonList(itemRow));
         payload.setItems(items);
 
-        service.saveBatch(1L, payload);
+        service.saveBatch(1L, payload, false);
 
         InOrder order = inOrder(commonCodeItemService, commonCodeGroupService);
         order.verify(commonCodeItemService).deleteItem(1L, 10L, 99L);
@@ -114,12 +114,35 @@ class CommonCodeBatchServiceImplTest {
         items.setInsertedRows(Collections.singletonList(row));
         payload.setItems(items);
 
-        service.saveBatch(1L, payload);
+        service.saveBatch(1L, payload, false);
 
         verify(commonCodeItemService).createItem(
                 org.mockito.ArgumentMatchers.eq(1L),
                 org.mockito.ArgumentMatchers.eq(10L),
                 org.mockito.ArgumentMatchers.argThat(item -> item.getItemCode().isEmpty()));
+    }
+
+    @Test
+    void saveBatchPassesPlatformAdminFlagAndLockValueToGroupService() throws Exception {
+        CommonCodeGroupVO saved = new CommonCodeGroupVO();
+        saved.setCommonCodeGroupId(10L);
+        when(commonCodeGroupService.updateGroup(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.eq(10L),
+                org.mockito.ArgumentMatchers.any(egovframework.let.co.master.commoncode.domain.model.CommonCodeGroupSaveRequestVO.class),
+                org.mockito.ArgumentMatchers.eq(true))).thenReturn(saved);
+        CommonCodeBatchSaveRequestVO payload = new CommonCodeBatchSaveRequestVO();
+        CommonCodeBatchChangeSetVO groups = new CommonCodeBatchChangeSetVO();
+        CommonCodeGroupChangeVO groupRow = new CommonCodeGroupChangeVO();
+        groupRow.setId("10");
+        groupRow.setGroupCode("ROOT");
+        groupRow.setGroupNm("루트 그룹");
+        groupRow.setCodeLockYn("Y");
+        groups.setUpdatedRows(Collections.singletonList(groupRow));
+        payload.setGroups(groups);
+
+        service.saveBatch(1L, payload, true);
+
+        verify(commonCodeGroupService).updateGroup(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.eq(10L),
+                org.mockito.ArgumentMatchers.argThat(p -> "Y".equals(p.getCodeLockYn())), org.mockito.ArgumentMatchers.eq(true));
     }
 
     @Test
@@ -134,7 +157,7 @@ class CommonCodeBatchServiceImplTest {
         items.setUpdatedRows(Collections.singletonList(row));
         payload.setItems(items);
 
-        assertThatThrownBy(() -> service.saveBatch(1L, payload))
+        assertThatThrownBy(() -> service.saveBatch(1L, payload, false))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("상세코드는 필수입니다.");
         verify(commonCodeItemService, never()).updateItem(

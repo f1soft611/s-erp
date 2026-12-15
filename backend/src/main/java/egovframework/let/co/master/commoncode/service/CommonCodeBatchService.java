@@ -5,5 +5,5 @@ import egovframework.let.co.master.commoncode.domain.model.CommonCodeBatchSaveRe
 
 public interface CommonCodeBatchService {
 
-    CommonCodeBatchSaveResultVO saveBatch(Long tenantId, CommonCodeBatchSaveRequestVO payload) throws Exception;
+    CommonCodeBatchSaveResultVO saveBatch(Long tenantId, CommonCodeBatchSaveRequestVO payload, boolean platformAdmin) throws Exception;
 }

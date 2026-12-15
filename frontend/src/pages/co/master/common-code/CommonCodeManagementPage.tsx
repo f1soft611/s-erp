@@ -57,6 +57,7 @@ type CommonCodeManagementPageProps = {
     delete: boolean;
     excel?: boolean;
   };
+  isPlatformAdmin?: boolean;
 };
 
 export function CommonCodeManagementPage({
@@ -65,6 +66,7 @@ export function CommonCodeManagementPage({
   content,
   breadcrumbItems,
   selectedMenuPermissions,
+  isPlatformAdmin = false,
 }: CommonCodeManagementPageProps) {
   const { showSuccess } = useNotification();
   const { state: pageSession, setState: setPageSession } = usePageSessionState(
@@ -457,6 +459,7 @@ export function CommonCodeManagementPage({
         searchQuery={searchQuery}
         highlightKeyword={pageSession.appliedFilters.keyword}
         canExportExcel={pageActionPermissions.excel}
+        isPlatformAdmin={isPlatformAdmin}
         onGroupsSaved={handleGroupsSaved}
         onSaveSuccess={showSuccess}
         onDirtyChange={setPanelDirty}

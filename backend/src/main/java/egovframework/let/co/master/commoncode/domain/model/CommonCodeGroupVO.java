@@ -41,7 +41,7 @@ public class CommonCodeGroupVO implements Serializable {
     @Schema(description = "사용 여부")
     private String useAt;
 
-    @Schema(description = "상세코드 잠금 여부(Y/N). 서버 관리 값이며 저장 요청으로 변경할 수 없다")
+    @Schema(description = "상세코드 잠금 여부(Y/N). 잠금 설정은 플랫폼 관리자만 변경할 수 있다")
     private String codeLockYn;
 
     @Schema(description = "생성 일시")
