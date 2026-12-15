@@ -28,9 +28,27 @@ public class SystemCommentWriter {
         this.commentDao = commentDao;
     }
 
-    /** 공통 댓글 대상으로 등록된 문서 종류인지 확인한다. */
+    /** 공통 댓글 대상으로 등록된 문서 종류인지 확인한다(공지사항·협업공간 글 포함). */
     public boolean supports(ChangeDoc doc) {
-        return doc != null && CommentOwner.fromName(doc.name()) != null;
+        return ownerType(doc) != null;
+    }
+
+    /**
+     * 시스템 댓글을 남길 댓글 소유 유형. 업무 문서는 ChangeDoc 이름이 곧 owner_type 이다.
+     * 공지사항은 NOTICE, 협업공간 글은 WORKSPACE 댓글 저장소를 쓰므로 따로 매핑한다.
+     * 전자결재 문서·자료실은 댓글 영역에 시스템 댓글을 남기지 않는다.
+     */
+    static String ownerType(ChangeDoc doc) {
+        if (doc == null) {
+            return null;
+        }
+        if (doc == ChangeDoc.NOTICE) {
+            return "NOTICE";
+        }
+        if (doc == ChangeDoc.WORKSPACE_POST) {
+            return "WORKSPACE";
+        }
+        return CommentOwner.fromName(doc.name()) != null ? doc.name() : null;
     }
 
     public void record(ChangeDoc doc, Long tenantId, String userId, Long docId, String docNo, String action)
@@ -60,7 +78,7 @@ public class SystemCommentWriter {
 
         Map<String, Object> params = new HashMap<String, Object>();
         params.put("tenantId", tenantId);
-        params.put("ownerType", doc.name());
+        params.put("ownerType", ownerType(doc));
         params.put("ownerId", docId);
         params.put("commentType", SYSTEM_COMMENT_TYPE);
         params.put("eventType", eventType);

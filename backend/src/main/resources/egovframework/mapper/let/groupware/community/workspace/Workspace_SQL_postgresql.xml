@@ -32,6 +32,7 @@
     <resultMap id="workspacePostMap" type="egovframework.let.groupware.community.workspace.domain.model.WorkspacePostVO">
         <id property="postId" column="post_id"/>
         <result property="roomId" column="room_id"/>
+        <result property="docNo" column="doc_no"/>
         <result property="title" column="title"/>
         <result property="body" column="contents_html"/>
         <result property="columnId" column="column_id"/>
@@ -53,6 +54,8 @@
         <result property="body" column="content"/>
         <result property="createdAt" column="created_at_text"/>
         <result property="deleted" column="deleted"/>
+        <result property="commentType" column="comment_type"/>
+        <result property="eventType" column="event_type"/>
     </resultMap>
 
     <sql id="levelRankSql">
@@ -252,7 +255,7 @@
     </select>
 
     <sql id="postColumns">
-        p.post_id, p.room_id, p.title, p.contents_html, p.column_id, p.writer_id, p.writer_name,
+        p.post_id, p.room_id, p.title, p.doc_no, p.contents_html, p.column_id, p.writer_id, p.writer_name,
         la.profile_image AS writer_profile_image,
         to_char(p.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS created_at_text,
         to_char(p.updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') AS updated_at_text,
@@ -304,10 +307,10 @@
 
     <select id="insertPost" parameterType="map" resultType="long">
         INSERT INTO tb_groupware_workspace_post (
-            tenant_id, room_id, column_id, title, contents_html, writer_id, writer_name,
+            tenant_id, room_id, column_id, title, doc_no, contents_html, writer_id, writer_name,
             last_modified_by, last_modified_by_name
         ) VALUES (
-            #{tenantId}, #{roomId}, #{columnId, jdbcType=BIGINT}, #{title}, #{body, jdbcType=VARCHAR},
+            #{tenantId}, #{roomId}, #{columnId, jdbcType=BIGINT}, #{title}, #{docNo}, #{body, jdbcType=VARCHAR},
             #{actorId}, #{actorName}, #{actorId}, #{actorName}
         )
         RETURNING post_id
@@ -338,6 +341,7 @@
 
     <sql id="commentColumns">
         c.comment_id, c.owner_id, c.parent_comment_id, c.writer_id, c.writer_name,
+        c.comment_type, c.event_type,
         CASE WHEN c.deleted_yn = 'Y' THEN NULL ELSE la.profile_image END AS writer_profile_image,
         CASE WHEN c.deleted_yn = 'Y' THEN NULL ELSE c.content END AS content,
         to_char(c.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS created_at_text,
@@ -372,7 +376,6 @@
         LEFT JOIN public.tb_login_account la ON la.tenant_id = c.tenant_id AND la.login_code = c.writer_id
         WHERE c.tenant_id = #{tenantId}
           AND c.owner_type = 'WORKSPACE'
-          AND c.comment_type = 'USER'
           AND c.owner_id IN
         <foreach collection="postIds" item="postId" open="(" separator="," close=")">#{postId}</foreach>
         ORDER BY c.created_at, c.comment_id

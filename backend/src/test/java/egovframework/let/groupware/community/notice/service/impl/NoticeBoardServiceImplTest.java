@@ -29,6 +29,8 @@ import egovframework.com.common.service.EmbeddedImageStorageService;
 import egovframework.com.common.service.CommonCommentService;
 import egovframework.com.common.service.CommonFileService;
 import egovframework.let.groupware.community.notice.domain.model.NoticeBoardFileVO;
+import egovframework.let.groupware.shared.service.GroupwareDocumentNoGenerator;
+import egovframework.let.groupware.shared.service.GroupwareDocumentNoGenerator.DocType;
 import egovframework.let.groupware.community.notice.domain.model.NoticeEmbeddedImageVO;
 import egovframework.let.groupware.community.notice.domain.model.NoticeBoardPostSaveRequestVO;
 import egovframework.let.groupware.community.notice.domain.model.NoticeBoardPostVO;
@@ -38,6 +40,12 @@ import egovframework.let.groupware.community.common.CommunityCategoryValidator;
 import egovframework.let.common.dto.ListResult;
 
 class NoticeBoardServiceImplTest {
+
+    private static GroupwareDocumentNoGenerator docNos() throws Exception {
+        GroupwareDocumentNoGenerator generator = mock(GroupwareDocumentNoGenerator.class);
+        when(generator.issue(DocType.NOTICE, 1L)).thenReturn("NT-20261214-0001");
+        return generator;
+    }
 
     @Test
     void createPostPromotesEmbeddedImageAndPersistsStableHtmlAndJsonSources() throws Exception {
@@ -91,7 +99,7 @@ class NoticeBoardServiceImplTest {
         + uploadToken + "\",\"data-object-key\":\"" + temporaryKey + "\",\"alt\":\"pasted.png\"}}]}");
     payload.setEmbeddedImages(Collections.singletonList(temporary));
 
-    new NoticeBoardServiceImpl(noticeBoardDAO, commonFileService, commonCommentService, imageStorageService)
+    new NoticeBoardServiceImpl(noticeBoardDAO, commonFileService, commonCommentService, imageStorageService, null, docNos())
         .createPost(1L, payload, "login-user", "로그인 사용자");
 
     org.mockito.ArgumentCaptor<Map<String, Object>> params = org.mockito.ArgumentCaptor.forClass(Map.class);
@@ -437,7 +445,7 @@ class NoticeBoardServiceImplTest {
         payload.setWriterName("Payload Writer");
         payload.setNoticeGubunCode("GENERAL");
 
-        new NoticeBoardServiceImpl(noticeBoardDAO, commonFileService, commonCommentService)
+        new NoticeBoardServiceImpl(noticeBoardDAO, commonFileService, commonCommentService, null, null, docNos())
             .createPost(1L, payload, "login-user", "로그인 사용자");
 
         ArgumentCaptor<Map<String, Object>> paramsCaptor = ArgumentCaptor.forClass(Map.class);
@@ -445,6 +453,7 @@ class NoticeBoardServiceImplTest {
         assertThat(paramsCaptor.getValue()).containsEntry("writerId", "login-user");
         assertThat(paramsCaptor.getValue()).containsEntry("writerName", "로그인 사용자");
         assertThat(paramsCaptor.getValue()).containsEntry("noticeGubunCode", "GENERAL");
+        assertThat(paramsCaptor.getValue()).containsEntry("docNo", "NT-20261214-0001");
     }
 
     @Test

@@ -8,6 +8,7 @@ import java.util.List;
 import org.springframework.util.StringUtils;
 
 import egovframework.com.common.domain.model.CommonCommentVO;
+import egovframework.let.system.history.change.service.HistoryIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Generated;
 
@@ -24,24 +25,31 @@ public class NoticeBoardPostVO implements Serializable {
     @Schema(description = "공지 구분 공통코드")
     private String noticeGubunCode;
     @Schema(description = "기존 호환용 본문 HTML")
+    @HistoryIgnore
     private String contents;
     @Schema(description = "에디터 HTML 본문")
+    @HistoryIgnore
     private String contentsHtml;
     @Schema(description = "에디터 JSON 본문")
+    @HistoryIgnore
     private String contentsJson;
     @Schema(description = "본문 텍스트 추출값")
     private String contentsText;
+    @Schema(description = "문서번호(NT-YYYYMMDD-NNNN)")
+    private String docNo;
     @Schema(description = "작성자 ID")
     private String writerId;
     @Schema(description = "작성자명")
     private String writerName;
     @Schema(description = "작성자 프로필 이미지")
+    @HistoryIgnore
     private String writerProfileImage;
     @Schema(description = "마지막 행위자 ID")
     private String lastModifiedBy;
     @Schema(description = "마지막 행위자명")
     private String lastModifiedByName;
     @Schema(description = "조회 수")
+    @HistoryIgnore
     private Integer viewCount;
     @Schema(description = "상단 고정 여부")
     private String isPinned;
@@ -61,16 +69,22 @@ public class NoticeBoardPostVO implements Serializable {
     @Schema(description = "수정 일시")
     private Date updatedAt;
     @Schema(description = "첨부파일 수")
+    @HistoryIgnore
     private Integer attachmentCount;
     @Schema(description = "첨부파일 목록")
+    @HistoryIgnore
     private List<NoticeBoardFileVO> attachments = new ArrayList<>();
     @Schema(description = "댓글 수")
+    @HistoryIgnore
     private Integer commentCount;
     @Schema(description = "댓글 목록")
+    @HistoryIgnore
     private List<CommonCommentVO> comments = new ArrayList<>();
     @Schema(description = "이전 댓글 존재 여부")
+    @HistoryIgnore
     private boolean hasPreviousComments;
     @Schema(description = "이전 댓글 조회용 커서")
+    @HistoryIgnore
     private Long nextBeforeCommentId;
 
     public String getEffectiveContentsHtml() {
@@ -184,6 +198,16 @@ public class NoticeBoardPostVO implements Serializable {
     @Generated
     public void setWriterId(String writerId) {
         this.writerId = writerId;
+    }
+
+    @Generated
+    public String getDocNo() {
+        return docNo;
+    }
+
+    @Generated
+    public void setDocNo(String docNo) {
+        this.docNo = docNo;
     }
 
     @Generated

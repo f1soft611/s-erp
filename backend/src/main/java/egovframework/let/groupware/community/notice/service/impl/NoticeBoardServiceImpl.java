@@ -49,6 +49,10 @@ import egovframework.com.common.service.CommonFileService;
 import egovframework.com.common.service.EmbeddedImageDocumentProcessor;
 import egovframework.com.common.service.EmbeddedImageStorageService;
 import egovframework.com.common.service.RichTextDocumentSanitizer;
+import egovframework.let.groupware.shared.service.GroupwareDocumentNoGenerator;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
+import egovframework.let.groupware.shared.service.GroupwareDocumentNoGenerator.DocType;
 import egovframework.let.groupware.community.notice.domain.model.NoticeBoardFileVO;
 import egovframework.let.groupware.community.notice.domain.model.NoticeEmbeddedImageVO;
 import egovframework.let.groupware.community.notice.domain.model.NoticeBoardPostSaveRequestVO;
@@ -72,14 +76,32 @@ public class NoticeBoardServiceImpl extends EgovAbstractServiceImpl implements N
     private final EmbeddedImageStorageService imageStorageService;
     private final EmbeddedImageDocumentProcessor imageDocumentProcessor;
     private final CommunityCategoryValidator categoryValidator;
+    private final GroupwareDocumentNoGenerator documentNoGenerator;
+    private final SystemChangeHistoryService changeHistory;
 
     @Resource(name = "propertiesService")
     private EgovPropertyService propertyService;
 
-    @Autowired
     public NoticeBoardServiceImpl(NoticeBoardDAO noticeBoardDAO, CommonFileService commonFileService,
             CommonCommentService commonCommentService, EmbeddedImageStorageService imageStorageService,
             CommunityCategoryValidator categoryValidator) {
+        this(noticeBoardDAO, commonFileService, commonCommentService, imageStorageService, categoryValidator, null);
+    }
+
+    public NoticeBoardServiceImpl(NoticeBoardDAO noticeBoardDAO, CommonFileService commonFileService,
+            CommonCommentService commonCommentService, EmbeddedImageStorageService imageStorageService,
+            CommunityCategoryValidator categoryValidator, GroupwareDocumentNoGenerator documentNoGenerator) {
+        this(noticeBoardDAO, commonFileService, commonCommentService, imageStorageService, categoryValidator,
+                documentNoGenerator, null);
+    }
+
+    @Autowired
+    public NoticeBoardServiceImpl(NoticeBoardDAO noticeBoardDAO, CommonFileService commonFileService,
+            CommonCommentService commonCommentService, EmbeddedImageStorageService imageStorageService,
+            CommunityCategoryValidator categoryValidator, GroupwareDocumentNoGenerator documentNoGenerator,
+            SystemChangeHistoryService changeHistory) {
+        this.changeHistory = changeHistory;
+        this.documentNoGenerator = documentNoGenerator;
         this.noticeBoardDAO = noticeBoardDAO;
         this.commonFileService = commonFileService;
         this.commonCommentService = commonCommentService;
@@ -353,6 +375,10 @@ public class NoticeBoardServiceImpl extends EgovAbstractServiceImpl implements N
         params.put("lastModifiedByName", actorName);
         params.put("isPinned", StringUtils.hasText(payload.getIsPinned()) ? payload.getIsPinned().toUpperCase() : "N");
         putPopupSettings(params, payload);
+        if (documentNoGenerator == null) {
+            throw new IllegalStateException("문서번호 발급기가 설정되지 않았습니다.");
+        }
+        params.put("docNo", documentNoGenerator.issue(DocType.NOTICE, tenantId));
 
         Long postId = noticeBoardDAO.insertNoticePost(params);
         if (payload.getAttachmentIds() != null && !payload.getAttachmentIds().isEmpty()) {
@@ -378,6 +404,10 @@ public class NoticeBoardServiceImpl extends EgovAbstractServiceImpl implements N
                     toStorageUploads(payload), imageSave.getRetainedFileIds());
         }
 
+        NoticeBoardPostVO stored = selectForHistory(tenantId, postId);
+        if (changeHistory != null && stored != null) {
+            changeHistory.recordCreate(ChangeDoc.NOTICE, tenantId, actorId, postId, stored.getDocNo(), stored);
+        }
         return getPost(tenantId, postId);
     }
 
@@ -401,7 +431,8 @@ public class NoticeBoardServiceImpl extends EgovAbstractServiceImpl implements N
         existingParams.put("tenantId", tenantId);
         existingParams.put("postId", postId);
         existingParams.put("boardTypeCode", BOARD_TYPE_NOTICE);
-        if (noticeBoardDAO.selectNoticePostById(existingParams) == null) {
+        NoticeBoardPostVO before = noticeBoardDAO.selectNoticePostById(existingParams);
+        if (before == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "공지사항을 찾을 수 없습니다.");
         }
         String contentsHtml = payload.getEffectiveContentsHtml();
@@ -436,6 +467,10 @@ public class NoticeBoardServiceImpl extends EgovAbstractServiceImpl implements N
                     toStorageUploads(payload), imageSave.getRetainedFileIds());
         } else {
             noticeBoardDAO.updateNoticePost(params);
+        }
+        if (changeHistory != null) {
+            changeHistory.recordUpdate(ChangeDoc.NOTICE, tenantId, actorId, postId, before.getDocNo(), before,
+                    selectForHistory(tenantId, postId));
         }
         return getPost(tenantId, postId);
     }
@@ -714,7 +749,8 @@ public class NoticeBoardServiceImpl extends EgovAbstractServiceImpl implements N
         existingParams.put("tenantId", tenantId);
         existingParams.put("postId", postId);
         existingParams.put("boardTypeCode", BOARD_TYPE_NOTICE);
-        if (noticeBoardDAO.selectNoticePostById(existingParams) == null) {
+        NoticeBoardPostVO before = noticeBoardDAO.selectNoticePostById(existingParams);
+        if (before == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "공지사항을 찾을 수 없습니다.");
         }
 
@@ -726,6 +762,19 @@ public class NoticeBoardServiceImpl extends EgovAbstractServiceImpl implements N
         params.put("lastModifiedBy", actorId);
         params.put("lastModifiedByName", actorName);
         noticeBoardDAO.updateNoticePostPinned(params);
+        if (changeHistory != null) {
+            changeHistory.recordUpdate(ChangeDoc.NOTICE, tenantId, actorId, postId, before.getDocNo(), before,
+                    selectForHistory(tenantId, postId));
+        }
+    }
+
+    /** 이력 스냅샷용 현재 공지(조회수·이력을 건드리지 않는 단건 조회). */
+    private NoticeBoardPostVO selectForHistory(Long tenantId, Long postId) throws Exception {
+        HashMap<String, Object> params = new HashMap<>();
+        params.put("tenantId", tenantId);
+        params.put("postId", postId);
+        params.put("boardTypeCode", BOARD_TYPE_NOTICE);
+        return noticeBoardDAO.selectNoticePostById(params);
     }
 
     @Override
@@ -763,6 +812,9 @@ public class NoticeBoardServiceImpl extends EgovAbstractServiceImpl implements N
             noticeBoardDAO.softDeleteEmbeddedNoticeAttachments(params);
         }
         noticeBoardDAO.softDeleteNoticePost(params);
+        if (changeHistory != null) {
+            changeHistory.recordDelete(ChangeDoc.NOTICE, tenantId, actorId, postId, existing.getDocNo(), existing);
+        }
     }
 
     @Override

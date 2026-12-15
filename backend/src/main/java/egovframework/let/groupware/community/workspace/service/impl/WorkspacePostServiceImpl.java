@@ -20,6 +20,10 @@ import egovframework.com.cmm.LoginVO;
 import egovframework.com.common.domain.model.CommonFileVO;
 import egovframework.com.common.service.CommonFileService;
 import egovframework.com.common.service.RichTextDocumentSanitizer;
+import egovframework.let.groupware.shared.service.GroupwareDocumentNoGenerator;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
+import egovframework.let.groupware.shared.service.GroupwareDocumentNoGenerator.DocType;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceAttachmentVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceColumnCountVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceColumnVO;
@@ -55,9 +59,22 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
     private final RichTextDocumentSanitizer sanitizer;
     private final NotificationService notificationService;
 
+    private final GroupwareDocumentNoGenerator documentNoGenerator;
+    private final SystemChangeHistoryService changeHistory;
+
     public WorkspacePostServiceImpl(WorkspaceDAO workspaceDAO, WorkspaceAccessService accessService,
             CommonFileService commonFileService, RichTextDocumentSanitizer sanitizer,
-            NotificationService notificationService) {
+            NotificationService notificationService, GroupwareDocumentNoGenerator documentNoGenerator) {
+        this(workspaceDAO, accessService, commonFileService, sanitizer, notificationService, documentNoGenerator, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public WorkspacePostServiceImpl(WorkspaceDAO workspaceDAO, WorkspaceAccessService accessService,
+            CommonFileService commonFileService, RichTextDocumentSanitizer sanitizer,
+            NotificationService notificationService, GroupwareDocumentNoGenerator documentNoGenerator,
+            SystemChangeHistoryService changeHistory) {
+        this.changeHistory = changeHistory;
+        this.documentNoGenerator = documentNoGenerator;
         this.workspaceDAO = workspaceDAO;
         this.accessService = accessService;
         this.commonFileService = commonFileService;
@@ -155,8 +172,14 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         params.put("columnId", columnId);
         params.put("title", title);
         params.put("body", sanitizeBody(request.getBody()));
+        params.put("docNo", documentNoGenerator.issue(DocType.WORKSPACE, user.getTenantId()));
         Long postId = workspaceDAO.insertPost(params);
-        return loadPost(user, postId);
+        WorkspacePostVO created = loadPost(user, postId);
+        if (changeHistory != null) {
+            changeHistory.recordCreate(ChangeDoc.WORKSPACE_POST, user.getTenantId(), user.getId(), postId,
+                    created.getDocNo(), created);
+        }
+        return created;
     }
 
     @Override
@@ -179,7 +202,9 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         params.put("title", title);
         params.put("body", sanitizeBody(request.getBody()));
         workspaceDAO.updatePost(params);
-        return loadPost(user, postId);
+        WorkspacePostVO updated = loadPost(user, postId);
+        recordUpdate(user, postId, post, updated);
+        return updated;
     }
 
     @Override
@@ -198,7 +223,9 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         params.put("postId", postId);
         params.put("columnId", columnId);
         workspaceDAO.updatePostColumn(params);
-        return loadPost(user, postId);
+        WorkspacePostVO moved = loadPost(user, postId);
+        recordUpdate(user, postId, post, moved);
+        return moved;
     }
 
     @Override
@@ -438,6 +465,14 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         Map<String, Object> params = params(user, "postId", postId);
         params.put("commentId", commentId);
         return params;
+    }
+
+    /** 글 수정·카드 이동 이력. 바뀐 값이 없으면 이력 서비스가 기록하지 않는다. */
+    private void recordUpdate(LoginVO user, Long postId, WorkspacePostVO before, WorkspacePostVO after) {
+        if (changeHistory != null) {
+            changeHistory.recordUpdate(ChangeDoc.WORKSPACE_POST, user.getTenantId(), user.getId(), postId,
+                    before.getDocNo(), before, after);
+        }
     }
 
     private WorkspacePostVO loadPost(LoginVO user, Long postId) throws Exception {

@@ -55,6 +55,7 @@ import egovframework.let.groupware.approval.domain.model.DocumentApprovalWorkflo
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalEmbeddedImageVO;
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalParticipantVO;
 import egovframework.let.groupware.approval.domain.repository.DocumentApprovalDAO;
+import egovframework.let.groupware.approval.history.service.impl.DocumentApprovalHistoryRecorder;
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalFileItemVO;
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalFilePageVO;
 import egovframework.let.groupware.approval.common.service.DocumentApprovalAccessService;
@@ -74,6 +75,9 @@ class DocumentApprovalInteractionServiceImplTest {
     private final CommonFileService fileService = mock(CommonFileService.class);
     private final DocumentApprovalDAO approvalDAO = mock(DocumentApprovalDAO.class);
     private final NotificationService notificationService = mock(NotificationService.class);
+    private final DocumentApprovalHistoryRecorder historyRecorder = mock(DocumentApprovalHistoryRecorder.class);
+    private final egovframework.let.groupware.approval.domain.model.DocumentApprovalHistoryVO historyBefore =
+        new egovframework.let.groupware.approval.domain.model.DocumentApprovalHistoryVO();
     private final EmbeddedImageStorageService imageStorageService = mock(EmbeddedImageStorageService.class);
     private final LoginVO author = author();
     private final RichTextDocumentSanitizer documentSanitizer = new RichTextDocumentSanitizer();
@@ -330,8 +334,11 @@ class DocumentApprovalInteractionServiceImplTest {
         when(approvalDAO.softDeleteDocumentApproval(anyMap())).thenReturn(1);
         when(commentDAO.insertSystemComment(anyMap())).thenReturn(91L);
 
+        when(historyRecorder.snapshot(author, 77L)).thenReturn(historyBefore);
+
         sharedService().deleteDocumentApproval(author, 77L);
 
+        verify(historyRecorder).deleted(author, 77L, historyBefore);
         ArgumentCaptor<Map<String, Object>> deleteParams = mapCaptor();
         verify(approvalDAO).softDeleteDocumentApproval(deleteParams.capture());
         assertThat(deleteParams.getValue())
@@ -394,9 +401,12 @@ class DocumentApprovalInteractionServiceImplTest {
         when(approvalDAO.resetSubmittedApprovalLines(anyMap())).thenReturn(3);
         when(commentDAO.insertSystemComment(anyMap())).thenReturn(93L);
 
+        when(historyRecorder.snapshot(author, 77L)).thenReturn(historyBefore);
+
         DocumentApprovalDraftVO result = sharedService().cancelSubmission(author, 77L);
 
         assertThat(result.getDocumentStatus()).isEqualTo("DRAFT");
+        verify(historyRecorder).updated(author, 77L, historyBefore);
         verify(approvalDAO).resetSubmittedDocumentToDraft(argThat(params ->
             Long.valueOf(4L).equals(params.get("tenantId"))
                 && Long.valueOf(77L).equals(params.get("electronicApprovalId"))
@@ -451,9 +461,12 @@ class DocumentApprovalInteractionServiceImplTest {
         when(approvalDAO.updateDocumentApprovalStatus(anyMap())).thenReturn(1);
         when(commentDAO.insertSystemComment(anyMap())).thenReturn(94L);
 
+        when(historyRecorder.snapshot(approver, 77L)).thenReturn(historyBefore);
+
         DocumentApprovalDraftVO result = sharedService().cancelApproval(approver, 77L);
 
         assertThat(result.getDocumentStatus()).isEqualTo("PENDING");
+        verify(historyRecorder).updated(approver, 77L, historyBefore);
         verify(approvalDAO).selectUserApprovedApprovalLineForUpdate(argThat(params ->
             Long.valueOf(4L).equals(params.get("tenantId"))
                 && Long.valueOf(77L).equals(params.get("electronicApprovalId"))
@@ -863,8 +876,11 @@ class DocumentApprovalInteractionServiceImplTest {
         persisted.setSubmittedAt(submittedAt);
         when(approvalDAO.selectDraftDocumentStatus(anyMap())).thenReturn(persisted);
 
+        when(historyRecorder.snapshot(author, 77L)).thenReturn(historyBefore);
+
         DocumentApprovalDraftVO submitted = sharedService(notificationService).submit(author, 77L, request());
 
+        verify(historyRecorder).updated(author, 77L, historyBefore);
         assertThat(submitted.getDocumentStatus()).isEqualTo("PENDING");
         assertThat(submitted.getEabusNo()).isEqualTo("001");
         assertThat(submitted.getSubmittedAt()).isEqualTo(submittedAt);
@@ -981,9 +997,12 @@ class DocumentApprovalInteractionServiceImplTest {
             .thenReturn(Collections.singletonList(303L));
         when(commentDAO.insertSystemComment(anyMap())).thenReturn(92L);
 
+        when(historyRecorder.snapshot(approver, 77L)).thenReturn(historyBefore);
+
         DocumentApprovalDraftVO result = sharedService(notificationService).processAction(approver, 77L, request);
 
         assertThat(result.getDocumentStatus()).isEqualTo("IN_PROGRESS");
+        verify(historyRecorder).updated(approver, 77L, historyBefore);
         verify(approvalDAO).activateApprovalStage(argThat(params ->
             Integer.valueOf(3).equals(params.get("stageOrder"))));
         verify(approvalDAO).updateDocumentApprovalStatus(argThat(params ->
@@ -1572,7 +1591,7 @@ class DocumentApprovalInteractionServiceImplTest {
             DocumentApprovalDAO dao, EmbeddedImageStorageService storage, NotificationService notifications) {
         DocumentApprovalAccessServiceImpl access = accessService();
         return new DocumentApprovalInteractionServiceImpl(dao, commentDAO, fileService, storage, access,
-                draftSupportService(storage, access), commentSupportService(), notifications);
+                draftSupportService(storage, access), commentSupportService(), notifications, historyRecorder);
     }
 
     private DocumentApprovalDetailVO detail(int viewCount) {

@@ -58,6 +58,22 @@ class NoticeBoardTenantScopeMapperTest {
     }
 
     @Test
+    void postsCarryTheDocumentNumberOnReadAndInsert() throws Exception {
+        Configuration configuration = parseMapper();
+        Map<String, Object> params = noticeParams();
+
+        assertThat(configuration.getResultMap("NoticeBoardDAO.noticePostMap").getResultMappings())
+                .extracting(mapping -> mapping.getProperty())
+                .contains("docNo");
+        for (String statement : new String[] {"selectNoticePostList", "selectNoticePostById"}) {
+            assertThat(sql(configuration, statement, params).getSql()).as(statement).contains("p.doc_no");
+        }
+        BoundSql insert = sql(configuration, "insertNoticePost", params);
+        assertThat(insert.getSql()).contains("doc_no");
+        assertThat(parameterProperties(insert)).contains("docNo");
+    }
+
+    @Test
     void postMutationsAreScopedByTenantPostAndBoardType() throws Exception {
         Configuration configuration = parseMapper();
         Map<String, Object> params = noticeParams();
