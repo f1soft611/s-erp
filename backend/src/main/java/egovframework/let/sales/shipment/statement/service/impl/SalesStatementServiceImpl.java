@@ -31,6 +31,10 @@ import egovframework.let.system.policies.service.SystemPolicyService;
 
 @Service
 public class SalesStatementServiceImpl {
+    /** tb_sales_statement_hd.issue_source: 출하등록 시 시스템 자동 발행. */
+    public static final String ISSUE_AUTO = "AUTO";
+    /** tb_sales_statement_hd.issue_source: 사용자 발행(기본). */
+    public static final String ISSUE_MANUAL = "MANUAL";
     private final SalesStatementDAO dao;
     private final IdSequenceService sequence;
     private final SystemPolicyService systemPolicyService;
@@ -63,7 +67,28 @@ public class SalesStatementServiceImpl {
         if (detailIds == null || detailIds.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "발행 가능한 출하 상세가 없습니다.");
         }
-        List<Map<String, Object>> created = createGrouped(tenantId, userId, detailIds, date, note, true);
+        List<Map<String, Object>> created = createGrouped(tenantId, userId, detailIds, date, note, true, ISSUE_MANUAL);
+        return created.get(0);
+    }
+
+    /** 출하등록 정책이 AUTO일 때 출하 저장과 같은 트랜잭션에서 발행한다. 발행 구분은 AUTO로 기록한다. */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> createAutoIssued(Long tenantId, String userId, Long salesDeliveryId,
+            String statementDt, String remark) throws Exception {
+        validatePrincipal(tenantId, userId);
+        validateId(salesDeliveryId);
+        LocalDate date = parseDate(statementDt);
+        String note = validateRemark(remark);
+        Map<String, Object> params = params(tenantId, userId);
+        params.put("salesDeliveryId", salesDeliveryId);
+        if (dao.lockDelivery(params) == null) {
+            throw notFound("출하를 찾을 수 없습니다.");
+        }
+        List<Long> detailIds = dao.selectAvailableDetailIdsByDelivery(params);
+        if (detailIds == null || detailIds.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "발행 가능한 출하 상세가 없습니다.");
+        }
+        List<Map<String, Object>> created = createGrouped(tenantId, userId, detailIds, date, note, true, ISSUE_AUTO);
         return created.get(0);
     }
 
@@ -83,7 +108,7 @@ public class SalesStatementServiceImpl {
             }
             detailIds = dao.selectAvailableDetailIdsByDelivery(params);
         }
-        List<Map<String, Object>> created = createGrouped(tenantId, userId, detailIds, date, note, true);
+        List<Map<String, Object>> created = createGrouped(tenantId, userId, detailIds, date, note, true, ISSUE_MANUAL);
         return created.get(0);
     }
 
@@ -92,7 +117,7 @@ public class SalesStatementServiceImpl {
             String statementDt) throws Exception {
         validatePrincipal(tenantId, userId);
         LocalDate date = parseDate(statementDt);
-        return createGrouped(tenantId, userId, salesDeliveryDetailIds, date, "", false);
+        return createGrouped(tenantId, userId, salesDeliveryDetailIds, date, "", false, ISSUE_MANUAL);
     }
 
     public Map<String, Object> get(Long tenantId, String userId, Long id) throws Exception {
@@ -204,6 +229,36 @@ public class SalesStatementServiceImpl {
                 String.valueOf(before.get("statementNo")), historySnapshot(before));
     }
 
+    /** 이 출하 상세를 담은 활성 명세서(발행 구분, 다른 출하 상세 수 포함). */
+    public List<Map<String, Object>> listByDelivery(Long tenantId, Long salesDeliveryId) throws Exception {
+        Map<String, Object> params = new HashMap<String, Object>();
+        params.put("tenantId", tenantId);
+        params.put("salesDeliveryId", salesDeliveryId);
+        List<Map<String, Object>> rows = dao.selectStatementsByDelivery(params);
+        return rows == null ? new ArrayList<Map<String, Object>>() : rows;
+    }
+
+    /** 자동 발행이고 이 출하 상세만 담은 명세서인지. 출하 삭제 시 함께 삭제해도 되는 명세서다. */
+    public static boolean isCascadeDeletable(Map<String, Object> statement) {
+        Object foreign = statement.get("foreignDetailCount");
+        return ISSUE_AUTO.equals(statement.get("issueSource"))
+                && foreign instanceof Number && ((Number) foreign).longValue() == 0L;
+    }
+
+    /** 출하 삭제용: 자동 발행이고 해당 출하 상세만 담은 명세서를 기존 삭제 규칙(마감 거절·이력)으로 삭제한다. */
+    @Transactional(rollbackFor = Exception.class)
+    public int deleteAutoIssuedByDelivery(Long tenantId, String userId, Long salesDeliveryId) throws Exception {
+        validatePrincipal(tenantId, userId);
+        int deleted = 0;
+        for (Map<String, Object> statement : listByDelivery(tenantId, salesDeliveryId)) {
+            if (isCascadeDeletable(statement)) {
+                delete(tenantId, userId, numberValue(statement.get("salesStatementId")));
+                deleted++;
+            }
+        }
+        return deleted;
+    }
+
     private Map<String, Object> params(Long tenantId, String userId) {
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("tenantId", tenantId);
@@ -212,8 +267,8 @@ public class SalesStatementServiceImpl {
     }
 
     private List<Map<String, Object>> createGrouped(Long tenantId, String userId,
-            List<Long> salesDeliveryDetailIds, LocalDate date, String remark, boolean singleCustomer)
-            throws Exception {
+            List<Long> salesDeliveryDetailIds, LocalDate date, String remark, boolean singleCustomer,
+            String issueSource) throws Exception {
         if (salesDeliveryDetailIds == null || salesDeliveryDetailIds.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "발행할 출하 상세를 확인해 주세요.");
         }
@@ -283,6 +338,7 @@ public class SalesStatementServiceImpl {
             params.put("statementNo", String.format(Locale.ROOT, "TS-%s-%04d", scope, number));
             params.put("statementDt", date);
             params.put("remark", remark);
+            params.put("issueSource", issueSource);
             params.put("totalAmt", decimalPolicy.amount("deliveryTotal", total, "명세서 합계"));
             Long id = dao.insertHeader(params);
             if (id == null || id < 1) {

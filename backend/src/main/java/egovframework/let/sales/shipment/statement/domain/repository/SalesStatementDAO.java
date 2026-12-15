@@ -36,6 +36,10 @@ public class SalesStatementDAO extends EgovAbstractMapper {
         return insert("SalesStatementDAO.insertDetails", params);
     }
 
+    public List<Map<String, Object>> selectStatementsByDelivery(Map<String, Object> params) throws Exception {
+        return selectList("SalesStatementDAO.selectStatementsByDelivery", params);
+    }
+
     public int clearSourceDetailLinks(Map<String, Object> params) throws Exception {
         return update("SalesStatementDAO.clearSourceDetailLinks", params);
     }

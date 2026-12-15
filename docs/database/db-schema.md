@@ -105,6 +105,7 @@
 | hd | customer_business_type, customer_business_category, customer_post_code, customer_address, customer_telephone_no, customer_facsimile_no | varchar | 거래처 업종·업태·주소·연락처 스냅샷 |
 | hd | total_amt | numeric(19,6) | 출하 합계 스냅샷 |
 | hd | remark, use_at, created_by, created_at, updated_by, updated_at | varchar, char, timestamp | 비고·사용 여부·변경 이력 |
+| hd | issue_source | varchar(10) | 발행 구분 `AUTO`(출하등록 자동 발행)/`MANUAL`(기본). 출하 삭제 시 AUTO만 연쇄 삭제. [20261215_003](20261215/20261215_003_change_statement_issue_source.md), 미적용 |
 | dt | sales_statement_detail_id | bigint | 상세 PK |
 | dt | sales_statement_id, tenant_id | bigint | 명세서 헤더 복합 FK |
 | dt | sales_delivery_detail_id | bigint | 원본 출하 상세 ID, nullable; `(tenant_id, sales_delivery_detail_id)` unique로 중복 발행 방지 |

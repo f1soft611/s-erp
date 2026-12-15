@@ -282,6 +282,14 @@
     </select>
 
     <!-- 사용 중인 명세서에 담겼거나 매출마감된 출하 상세 수. 있으면 출하 수정/삭제를 막는다. -->
+    <select id="countClosedDetails" parameterType="map" resultType="int">
+        SELECT COUNT(*)
+        FROM tb_sales_delivery_dt d
+        WHERE d.sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT}
+          AND d.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND d.revenue_closed_at IS NOT NULL
+    </select>
+
     <select id="countStatementedOrClosedDetails" parameterType="map" resultType="int">
         SELECT COUNT(*)
         FROM tb_sales_delivery_dt d
