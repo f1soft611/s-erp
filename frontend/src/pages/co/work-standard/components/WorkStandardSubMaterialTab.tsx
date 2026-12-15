@@ -64,6 +64,7 @@ function MaterialGridSection<T extends { rowId: string; materialCode: string }>(
   const gridRef = useRef<F1GridRef<T> | null>(null);
   const [selectedRowIds, setSelectedRowIds] = useState<F1GridRowId[]>([]);
   const [pickerApply, setPickerApply] = useState<((changes: Partial<T>) => void) | null>(null);
+  const [addPickerOpen, setAddPickerOpen] = useState(false);
 
   const openMaterialPicker = useCallback<OpenRowMaterialPicker<T>>((applyPatch) => {
     setPickerApply(() => applyPatch);
@@ -83,6 +84,15 @@ function MaterialGridSection<T extends { rowId: string; materialCode: string }>(
     },
     [pickerApply],
   );
+  const addMaterials = useCallback(
+    (options: MaterialPickerOption[]) => {
+      options.forEach((option) => {
+        gridRef.current?.addRow(toMaterialPatch(option) as unknown as Partial<T>);
+      });
+      setAddPickerOpen(false);
+    },
+    [],
+  );
 
   return (
     <Box component="section" aria-label={title} sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: 0, minWidth: 0 }}>
@@ -92,7 +102,7 @@ function MaterialGridSection<T extends { rowId: string; materialCode: string }>(
           variant="outlined"
           startIcon={<AddIcon fontSize="small" />}
           disabled={disabled}
-          onClick={() => gridRef.current?.addRow()}
+          onClick={() => setAddPickerOpen(true)}
         >
           {addLabel}
         </Button>
@@ -135,6 +145,15 @@ function MaterialGridSection<T extends { rowId: string; materialCode: string }>(
         treeView={treeView}
         onClose={() => setPickerApply(null)}
         onChange={selectMaterial}
+      />
+      <MaterialSelectDialog
+        open={addPickerOpen && !disabled}
+        selectionMode="multiple"
+        materialTypeCodes={materialTypeCodes}
+        includeParentContext={includeParentContext}
+        treeView={treeView}
+        onClose={() => setAddPickerOpen(false)}
+        onApply={addMaterials}
       />
     </Box>
   );

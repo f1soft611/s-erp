@@ -121,23 +121,42 @@ describe('work standard material pickers', () => {
     });
   });
 
-  it('keeps auxiliary and set-product row addition at one blank row per action', async () => {
+  it('adds multiple auxiliary and set-product rows from the shared picker', async () => {
     const onSubRowsChange = vi.fn();
     const onSetRowsChange = vi.fn();
     const { rerender } = render(
       <WorkStandardSubMaterialTab
-        subMaterialRows={[]}
+        subMaterialRows={[subRow('sub-existing', 1)]}
         processRows={[]}
         bomTypeOptions={BOM_OPTIONS}
         onSubMaterialRowsChange={onSubRowsChange}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: '부재료 추가' }));
-    await waitFor(() => expect(onSubRowsChange.mock.calls.at(-1)?.[0]).toHaveLength(1));
+    const subProps = materialPicker.props as Extract<MaterialSelectDialogProps, { selectionMode: 'multiple' }>;
+    expect(subProps.materialTypeCodes).toEqual(['SUB']);
+    act(() => subProps.onApply([pickerMaterial(21, 'SUB'), pickerMaterial(22, 'SUB')]));
+    await waitFor(() => {
+      const rows = onSubRowsChange.mock.calls.at(-1)?.[0] as WorkStandardSubMaterialRow[];
+      expect(rows).toHaveLength(3);
+      expect(rows[0]).toMatchObject({ rowId: 'sub-existing', materialId: 1, materialCode: 'SUB-1' });
+      expect(rows.slice(1).map(({ materialId, materialCode, materialName, unit, requiredQty, bomType }) => ({
+        materialId,
+        materialCode,
+        materialName,
+        unit,
+        requiredQty,
+        bomType,
+      }))).toEqual([
+        { materialId: 21, materialCode: 'ITEM-21', materialName: '품목 21', unit: 'EA', requiredQty: 0, bomType: 'SUB' },
+        { materialId: 22, materialCode: 'ITEM-22', materialName: '품목 22', unit: 'EA', requiredQty: 0, bomType: 'SUB' },
+      ]);
+      expect(new Set(rows.map(({ rowId }) => rowId)).size).toBe(3);
+    });
 
     rerender(
       <WorkStandardSetProductTab
-        setProductRows={[]}
+        setProductRows={[setRow('set-existing', 3)]}
         processRows={[]}
         bomTypeOptions={BOM_OPTIONS}
         materialDivisionCode="SET"
@@ -145,6 +164,67 @@ describe('work standard material pickers', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: '셋트제품 추가' }));
-    await waitFor(() => expect(onSetRowsChange.mock.calls.at(-1)?.[0]).toHaveLength(1));
+    const setProps = materialPicker.props as Extract<MaterialSelectDialogProps, { selectionMode: 'multiple' }>;
+    expect(setProps.materialTypeCodes).toEqual(['PRODUCT']);
+    expect(setProps.treeView).toBe(true);
+    expect(setProps).toHaveProperty('includeParentContext', true);
+    act(() => setProps.onApply([pickerMaterial(31, 'PRODUCT'), pickerMaterial(32, 'PRODUCT')]));
+    await waitFor(() => {
+      const rows = onSetRowsChange.mock.calls.at(-1)?.[0] as WorkStandardSetProductRow[];
+      expect(rows).toHaveLength(3);
+      expect(rows[0]).toMatchObject({ rowId: 'set-existing', materialId: 3, materialCode: 'SET-3' });
+      expect(rows.slice(1).map(({ materialId, materialCode, materialName, unit, qty, bomType, remark }) => ({
+        materialId,
+        materialCode,
+        materialName,
+        unit,
+        qty,
+        bomType,
+        remark,
+      }))).toEqual([
+        { materialId: 31, materialCode: 'ITEM-31', materialName: '품목 31', unit: 'EA', qty: 1, bomType: 'SET', remark: '' },
+        { materialId: 32, materialCode: 'ITEM-32', materialName: '품목 32', unit: 'EA', qty: 1, bomType: 'SET', remark: '' },
+      ]);
+      expect(new Set(rows.map(({ rowId }) => rowId)).size).toBe(3);
+    });
+  });
+
+  it('does not add rows when the multi-selection picker is cancelled or empty', async () => {
+    const onRowsChange = vi.fn();
+    render(
+      <WorkStandardSubMaterialTab
+        subMaterialRows={[subRow('sub-existing', 1)]}
+        processRows={[]}
+        bomTypeOptions={BOM_OPTIONS}
+        onSubMaterialRowsChange={onRowsChange}
+      />,
+    );
+    onRowsChange.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: '부재료 추가' }));
+    let props = materialPicker.props as Extract<MaterialSelectDialogProps, { selectionMode: 'multiple' }>;
+    act(() => props.onClose());
+    expect(onRowsChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '부재료 추가' }));
+    props = materialPicker.props as Extract<MaterialSelectDialogProps, { selectionMode: 'multiple' }>;
+    act(() => props.onApply([]));
+    expect(onRowsChange).not.toHaveBeenCalled();
+  });
+
+  it('disables set-product multi-add when the work-standard item is not a set', () => {
+    render(
+      <WorkStandardSetProductTab
+        setProductRows={[]}
+        processRows={[]}
+        bomTypeOptions={BOM_OPTIONS}
+        materialDivisionCode="ETC"
+      />,
+    );
+
+    const addButton = screen.getByRole('button', { name: '셋트제품 추가' });
+    expect(addButton).toBeDisabled();
+    fireEvent.click(addButton);
+    expect(materialPicker.props).toBeNull();
   });
 });
