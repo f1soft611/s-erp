@@ -33,4 +33,7 @@ public class CommonCodeGroupSaveRequestVO implements Serializable {
 
     @Schema(description = "사용 여부")
     private String useAt;
+
+    @Schema(description = "코드 잠금 여부(Y/N). 플랫폼 관리자만 변경할 수 있다. 미전송이면 기존 값을 유지한다")
+    private String codeLockYn;
 }

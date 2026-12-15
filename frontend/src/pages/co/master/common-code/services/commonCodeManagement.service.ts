@@ -79,6 +79,16 @@ export function toGroupRow(row: CommonCodeGroupApiRow): CommonCodeGroupRow {
   };
 }
 
+/** 셀 붙여넣기 등으로 boolean이 들어와도 서버에는 Y/N만 보낸다. */
+function normalizeCodeLock(
+  row: Partial<CommonCodeGroupRow>,
+): Partial<CommonCodeGroupRow> {
+  const value = row.codeLockYn as unknown;
+  if (value === undefined) return row;
+  const locked = value === true || value === 'Y' || value === 'y' || value === 'true';
+  return { ...row, codeLockYn: locked ? 'Y' : 'N' };
+}
+
 function withoutCodeLock(
   rows: Partial<CommonCodeGroupRow>[],
 ): Partial<CommonCodeGroupRow>[] {
@@ -175,14 +185,20 @@ export async function fetchParentItems(
   return (result.resultList ?? []).map(toItemRow);
 }
 
-export function buildCommonCodeBatchPayload(payload: {
-  groups: CommonCodeBatchChangeSet<CommonCodeGroupRow>;
-  items: CommonCodeBatchChangeSet<CommonCodeItemRow>;
-}): CommonCodeBatchPayload {
+/** 잠금값은 플랫폼 관리자만 서버에 보낸다(includeCodeLock). 그 외에는 항상 제거한다. */
+export function buildCommonCodeBatchPayload(
+  payload: {
+    groups: CommonCodeBatchChangeSet<CommonCodeGroupRow>;
+    items: CommonCodeBatchChangeSet<CommonCodeItemRow>;
+  },
+  options: { includeCodeLock?: boolean } = {},
+): CommonCodeBatchPayload {
+  const groupRows = (rows: Partial<CommonCodeGroupRow>[]) =>
+    options.includeCodeLock ? rows.map(normalizeCodeLock) : withoutCodeLock(rows);
   return {
     groups: {
-      insertedRows: withoutCodeLock(payload.groups.insertedRows),
-      updatedRows: withoutCodeLock(payload.groups.updatedRows),
+      insertedRows: groupRows(payload.groups.insertedRows),
+      updatedRows: groupRows(payload.groups.updatedRows),
       deletedRows: withoutCodeLock(payload.groups.deletedRows),
     },
     items: {

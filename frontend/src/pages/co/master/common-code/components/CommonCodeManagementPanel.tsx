@@ -58,6 +58,7 @@ type CommonCodeManagementPanelProps = {
   searchQuery?: string;
   highlightKeyword?: string;
   canExportExcel?: boolean;
+  isPlatformAdmin?: boolean;
   onGroupsSaved?: (options?: { silent?: boolean }) => Promise<void> | void;
   onSaveSuccess?: (message: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -217,6 +218,7 @@ export const CommonCodeManagementPanel = forwardRef<
     moduleOptions = EMPTY_MODULE_OPTIONS,
     highlightKeyword,
     canExportExcel = false,
+    isPlatformAdmin = false,
     onGroupsSaved,
     onSaveSuccess,
     onDirtyChange,
@@ -516,10 +518,10 @@ export const CommonCodeManagementPanel = forwardRef<
   });
   const groupGridColumns = useMemo(
     () =>
-      buildGroupColumns(moduleOptions).map((column) =>
-        saving ? { ...column, editable: false } : column,
+      buildGroupColumns(moduleOptions, { canEditLock: isPlatformAdmin }).map(
+        (column) => (saving ? { ...column, editable: false } : column),
       ),
-    [moduleOptions, saving],
+    [moduleOptions, saving, isPlatformAdmin],
   );
 
   const checkGroupDeleteBlockedMessage = useCallback(
@@ -651,10 +653,10 @@ export const CommonCodeManagementPanel = forwardRef<
           }
         }
 
-        const batchPayload = buildCommonCodeBatchPayload({
-          groups: groupChanges,
-          items: itemChanges,
-        });
+        const batchPayload = buildCommonCodeBatchPayload(
+          { groups: groupChanges, items: itemChanges },
+          { includeCodeLock: isPlatformAdmin },
+        );
 
         const response = await saveCommonCodeBatch(batchPayload);
         const savedRows = normalizeBatchSaveResponse(response);

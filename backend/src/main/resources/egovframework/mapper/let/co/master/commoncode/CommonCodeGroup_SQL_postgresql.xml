@@ -99,6 +99,7 @@
             parent_group_id,
             sort_order,
             use_at,
+            code_lock_yn,
             created_by,
             updated_by
         ) VALUES (
@@ -110,6 +111,7 @@
             #{parentGroupId, jdbcType=BIGINT},
             #{sortOrder},
             #{useAt},
+            #{codeLockYn},
             NULL,
             NULL
         )
@@ -125,6 +127,9 @@
             parent_group_id = #{parentGroupId, jdbcType=BIGINT},
             sort_order = #{sortOrder},
             use_at = #{useAt},
+            <if test="codeLockYn != null">
+            code_lock_yn = #{codeLockYn},
+            </if>
             updated_at = now(),
             updated_by = NULL
         WHERE common_code_group_id = #{groupId}

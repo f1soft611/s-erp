@@ -68,7 +68,7 @@ public class CommonCodeGroupServiceImpl extends EgovAbstractServiceImpl implemen
 
     @Override
     @Transactional
-    public CommonCodeGroupVO createGroup(Long tenantId, CommonCodeGroupSaveRequestVO payload) throws Exception {
+    public CommonCodeGroupVO createGroup(Long tenantId, CommonCodeGroupSaveRequestVO payload, boolean platformAdmin) throws Exception {
         if (!StringUtils.hasText(payload.getGroupCode())) {
             throw new IllegalArgumentException("그룹 코드는 필수입니다.");
         }
@@ -76,6 +76,7 @@ public class CommonCodeGroupServiceImpl extends EgovAbstractServiceImpl implemen
             throw new IllegalArgumentException("그룹명은 필수입니다.");
         }
 
+        String codeLockYn = resolveCodeLockYn(null, payload, platformAdmin);
         validateParentGroup(tenantId, payload.getParentGroupId(), null);
         validateGroupCodeDuplication(tenantId, payload.getGroupCode(), null);
 
@@ -88,6 +89,7 @@ public class CommonCodeGroupServiceImpl extends EgovAbstractServiceImpl implemen
         params.put("parentGroupId", payload.getParentGroupId());
         params.put("sortOrder", payload.getSortOrder() == null ? 0 : payload.getSortOrder());
         params.put("useAt", "N".equalsIgnoreCase(payload.getUseAt()) ? "N" : "Y");
+        params.put("codeLockYn", codeLockYn);
 
         Long newId = commonCodeGroupDAO.insertGroup(params);
         return findByIdOrThrow(tenantId, newId);
@@ -95,12 +97,13 @@ public class CommonCodeGroupServiceImpl extends EgovAbstractServiceImpl implemen
 
     @Override
     @Transactional
-    public CommonCodeGroupVO updateGroup(Long tenantId, Long groupId, CommonCodeGroupSaveRequestVO payload) throws Exception {
+    public CommonCodeGroupVO updateGroup(Long tenantId, Long groupId, CommonCodeGroupSaveRequestVO payload, boolean platformAdmin) throws Exception {
         if (!StringUtils.hasText(payload.getGroupNm())) {
             throw new IllegalArgumentException("그룹명은 필수입니다.");
         }
 
         CommonCodeGroupVO existing = findByIdOrThrow(tenantId, groupId);
+        String codeLockYn = resolveCodeLockYn(existing, payload, platformAdmin);
         if (isLocked(existing)) {
             rejectIfLockedStructureChanged(existing, payload);
         }
@@ -123,6 +126,9 @@ public class CommonCodeGroupServiceImpl extends EgovAbstractServiceImpl implemen
         params.put("parentGroupId", payload.getParentGroupId());
         params.put("sortOrder", payload.getSortOrder() == null ? 0 : payload.getSortOrder());
         params.put("useAt", "N".equalsIgnoreCase(payload.getUseAt()) ? "N" : "Y");
+        if (codeLockYn != null) {
+            params.put("codeLockYn", codeLockYn);
+        }
         commonCodeGroupDAO.updateGroup(params);
 
         return findByIdOrThrow(tenantId, groupId);
@@ -149,6 +155,26 @@ public class CommonCodeGroupServiceImpl extends EgovAbstractServiceImpl implemen
         }
 
         commonCodeGroupDAO.deleteGroup(params);
+    }
+
+    /**
+     * 잠금값을 결정한다. 미전송이면 수정은 null(컬럼을 쓰지 않아 동시 변경을 덮어쓰지 않음), 신규는 N이다.
+     * Y/N 외 값은 입력 오류이며, 기존값과 다르게 바꾸려면 플랫폼 관리자여야 한다.
+     */
+    private String resolveCodeLockYn(CommonCodeGroupVO existing, CommonCodeGroupSaveRequestVO payload, boolean platformAdmin) {
+        String current = existing != null && "Y".equals(existing.getCodeLockYn()) ? "Y" : "N";
+        if (payload.getCodeLockYn() == null) {
+            return existing == null ? "N" : null;
+        }
+        String trimmed = payload.getCodeLockYn().trim();
+        if (!"Y".equalsIgnoreCase(trimmed) && !"N".equalsIgnoreCase(trimmed)) {
+            throw new IllegalArgumentException("잠금 여부는 Y 또는 N이어야 합니다.");
+        }
+        String requested = "Y".equalsIgnoreCase(trimmed) ? "Y" : "N";
+        if (!requested.equals(current) && !platformAdmin) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "잠금 설정은 플랫폼 관리자만 변경할 수 있습니다.");
+        }
+        return requested;
     }
 
     private boolean isLocked(CommonCodeGroupVO group) {
