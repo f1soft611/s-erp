@@ -62,6 +62,11 @@ public class SalesDeliveryDAO extends EgovAbstractMapper {
         return selectOne("SalesDeliveryDAO.lockDeliveryHeader", params);
     }
 
+    public int countClosedDetails(Map<String, Object> params) throws Exception {
+        Integer count = selectOne("SalesDeliveryDAO.countClosedDetails", params);
+        return count == null ? 0 : count;
+    }
+
     public int countStatementedOrClosedDetails(Map<String, Object> params) throws Exception {
         Integer count = selectOne("SalesDeliveryDAO.countStatementedOrClosedDetails", params);
         return count == null ? 0 : count;

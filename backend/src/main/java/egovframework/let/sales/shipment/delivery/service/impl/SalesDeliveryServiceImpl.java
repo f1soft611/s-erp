@@ -127,7 +127,8 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         adjustPlanDeliveredQty(tenantId, userId, details, Collections.<SalesDeliveryDetailVO>emptyList());
         if ("AUTO".equals(systemPolicyService.getStatementIssueMode(tenantId))) {
             // 같은 트랜잭션에서 발행하므로 명세서 실패 시 출하 저장도 함께 롤백된다.
-            statementService.create(tenantId, userId, deliveryId, payload.getDeliveryDt().toString(), "출하등록 자동 발행");
+            statementService.createAutoIssued(tenantId, userId, deliveryId, payload.getDeliveryDt().toString(),
+                    "출하등록 자동 발행");
         }
         lineStatus.recalculate(tenantId, userId, affectedOrderIds(details, Collections.<SalesDeliveryDetailVO>emptyList()));
         SalesDeliveryVO created = getDelivery(tenantId, userId, deliveryId);
@@ -150,6 +151,7 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         stockCoordinator.attachLots(details, salesDeliveryDAO.selectDeliveryLots(deliveryParams(tenantId, salesDeliveryId)));
         delivery.setDetails(details);
         delivery.setWriter(userId.equals(delivery.getCreatedBy()));
+        applyStatementDeleteInfo(tenantId, salesDeliveryId, delivery);
         return delivery;
     }
 
@@ -264,7 +266,7 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
                 || !same(observed.getSalesOrderId(), stored.getSalesOrderId())) {
             throw conflict("출하 연결이 조회 중 변경되었습니다. 다시 시도해 주세요.");
         }
-        requireNoStatementOrClosing(params);
+        deleteAutoIssuedStatementsOrReject(tenantId, userId, salesDeliveryId, params);
         SalesDeliveryVO before = salesDeliveryDAO.selectDelivery(params);
         if (before == null) {
             throw deliveryNotFound();
@@ -1072,7 +1074,41 @@ public class SalesDeliveryServiceImpl extends EgovAbstractServiceImpl implements
         }
     }
 
-    /** 거래명세서가 발행되었거나 매출마감된 출하는 명세서/마감을 먼저 취소해야 수정·삭제할 수 있다. */
+    /**
+     * 삭제 가드: 매출마감 상세가 있으면 거절하고, 자동 발행(이 출하만 담은) 명세서는 같은 트랜잭션에서 함께 삭제한다.
+     * 수동 발행이거나 다른 출하와 묶인 명세서가 남으면 거절한다.
+     */
+    private void deleteAutoIssuedStatementsOrReject(Long tenantId, String userId, Long salesDeliveryId,
+            Map<String, Object> params) throws Exception {
+        if (salesDeliveryDAO.countClosedDetails(params) > 0) {
+            throw conflict("매출마감된 출하는 삭제할 수 없습니다. 마감을 먼저 취소해 주세요.");
+        }
+        statementService.deleteAutoIssuedByDelivery(tenantId, userId, salesDeliveryId);
+        if (salesDeliveryDAO.countStatementedOrClosedDetails(params) > 0) {
+            throw conflict("수동 발행했거나 다른 출하와 함께 발행된 거래명세서가 있어 삭제할 수 없습니다. 명세서를 먼저 삭제해 주세요.");
+        }
+    }
+
+    /** 화면 안내용: 삭제 시 함께 삭제될 자동 발행 명세서 번호와, 삭제를 막는 명세서가 남아 있는지. */
+    private void applyStatementDeleteInfo(Long tenantId, Long salesDeliveryId, SalesDeliveryVO delivery)
+            throws Exception {
+        List<String> autoNos = new ArrayList<String>();
+        boolean blocks = false;
+        List<Map<String, Object>> statements = statementService.listByDelivery(tenantId, salesDeliveryId);
+        if (statements != null) {
+            for (Map<String, Object> statement : statements) {
+                if (SalesStatementServiceImpl.isCascadeDeletable(statement)) {
+                    autoNos.add(String.valueOf(statement.get("statementNo")));
+                } else {
+                    blocks = true;
+                }
+            }
+        }
+        delivery.setAutoStatementNos(autoNos);
+        delivery.setStatementBlocksDelete(blocks);
+    }
+
+    /** 거래명세서가 발행되었거나 매출마감된 출하는 명세서/마감을 먼저 취소해야 수정할 수 있다. */
     private void requireNoStatementOrClosing(Map<String, Object> params) throws Exception {
         if (salesDeliveryDAO.countStatementedOrClosedDetails(params) > 0) {
             throw conflict("거래명세서가 발행되었거나 매출마감된 출하는 수정/삭제할 수 없습니다. 명세서를 먼저 삭제해 주세요.");

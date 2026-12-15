@@ -52,6 +52,40 @@ class SalesFlowGuardPostgresIntegrationTest extends SalesFlowFixture {
     }
 
     @Test
+    void aDeliveryWithAnAutoIssuedStatementIsDeletedTogetherWithIt() throws Exception {
+        SalesOrderVO order = createOrder("10");
+        long orderId = order.getSalesOrderId();
+        SalesDeliveryVO delivery = deliver(orderId, planOf(orderId).getDetails().get(0), "10");
+        statements.createAutoIssued(TENANT, USER, delivery.getSalesDeliveryId(), DAY.plusDays(6).toString(),
+                "출하등록 자동 발행");
+        Long detailId = deliveryDetailId(delivery);
+        Long statementId = statementIdOf(detailId);
+
+        deliveries.deleteDelivery(TENANT, USER, delivery.getSalesDeliveryId());
+
+        assertThat(jdbc.queryForObject("SELECT use_at FROM tb_sales_statement_hd WHERE sales_statement_id = ?",
+                String.class, statementId)).isEqualTo("N");
+        assertThat(lineStatuses(orderId)).containsExactly("출하계획");
+    }
+
+    @Test
+    void aClosedDeliveryWithAnAutoIssuedStatementCannotBeDeletedAndKeepsTheStatement() throws Exception {
+        SalesOrderVO order = createOrder("10");
+        long orderId = order.getSalesOrderId();
+        SalesDeliveryVO delivery = deliver(orderId, planOf(orderId).getDetails().get(0), "10");
+        statements.createAutoIssued(TENANT, USER, delivery.getSalesDeliveryId(), DAY.plusDays(6).toString(),
+                "출하등록 자동 발행");
+        Long detailId = deliveryDetailId(delivery);
+        Long statementId = statementIdOf(detailId);
+        closeDetails(detailId);
+
+        assertConflict(() -> deliveries.deleteDelivery(TENANT, USER, delivery.getSalesDeliveryId()));
+
+        assertThat(jdbc.queryForObject("SELECT use_at FROM tb_sales_statement_hd WHERE sales_statement_id = ?",
+                String.class, statementId)).isEqualTo("Y");
+    }
+
+    @Test
     void aClosedDeliveryCannotBeDeleted() throws Exception {
         SalesOrderVO order = createOrder("10");
         long orderId = order.getSalesOrderId();
