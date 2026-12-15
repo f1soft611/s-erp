@@ -1658,7 +1658,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 | ip / user_agent | VARCHAR(64)/(500) | 접속 IP, 브라우저 |
 | occurred_at | TIMESTAMP NOT NULL | 발생 시각, 기본 `CURRENT_TIMESTAMP` |
 
-- 추가만 하는 테이블(수정·삭제 없음). 인덱스: `idx_system_access_log_tenant_time (tenant_id, occurred_at DESC)`, `idx_system_access_log_tenant_event_time (tenant_id, event_cd, occurred_at DESC)`.
+- 추가만 하는 테이블(수정·삭제 없음). 인덱스: `idx_system_access_log_tenant_time (tenant_id, occurred_at DESC)`, `idx_system_access_log_tenant_event_time (tenant_id, event_cd, occurred_at DESC)`, `idx_system_access_log_tenant_login (tenant_id, login_code, event_cd, occurred_at DESC)`(20261215_004, 적용).
 - 메뉴 `ST_SYSTEM_HISTORY`(`이력관리`, `/settings/system/history`, 부모 `ST_SYSTEM`)는 `READ` 권한만 정의하고 `PLATFORM_ADMIN`에만 `READ`를 부여한다(seed는 대상 테넌트 지정 필요).
 - 스크립트: [backend/DATABASE/20261130](../../backend/DATABASE/20261130) 및 [docs/database/20261130](20261130) 의 `20261130_004_*`
 

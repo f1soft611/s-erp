@@ -57,6 +57,13 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
     @Override
     @Transactional
     public SystemRoleVO createRole(Long tenantId, SystemRoleSaveRequestVO payload) throws Exception {
+        return createRole(tenantId, payload, false);
+    }
+
+    @Override
+    @Transactional
+    public SystemRoleVO createRole(Long tenantId, SystemRoleSaveRequestVO payload, boolean platformAdmin)
+            throws Exception {
         if (!StringUtils.hasText(payload.getRoleCode())) {
             throw new IllegalArgumentException("역할 코드는 필수입니다.");
         }
@@ -75,12 +82,19 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
         params.put("useAt", "N".equalsIgnoreCase(payload.getUseAt()) ? "N" : "Y");
 
         Long newId = systemRoleDAO.insertRole(params);
-        return findByIdOrThrow(tenantId, newId);
+        return findByIdOrThrow(tenantId, newId, !platformAdmin);
     }
 
     @Override
     @Transactional
     public SystemRoleVO updateRole(Long tenantId, Long roleId, SystemRoleSaveRequestVO payload) throws Exception {
+        return updateRole(tenantId, roleId, payload, false);
+    }
+
+    @Override
+    @Transactional
+    public SystemRoleVO updateRole(Long tenantId, Long roleId, SystemRoleSaveRequestVO payload,
+            boolean platformAdmin) throws Exception {
         if (!StringUtils.hasText(payload.getRoleNm())) {
             throw new IllegalArgumentException("역할명은 필수입니다.");
         }
@@ -98,7 +112,7 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
         params.put("useAt", nextUseAt);
         systemRoleDAO.updateRole(params);
 
-        return findByIdOrThrow(tenantId, roleId);
+        return findByIdOrThrow(tenantId, roleId, !platformAdmin);
     }
 
     @Override
@@ -242,9 +256,17 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
     }
 
     private SystemRoleVO findByIdOrThrow(Long tenantId, Long roleId) throws Exception {
+        return findByIdOrThrow(tenantId, roleId, false);
+    }
+
+    /**
+     * @param excludePlatformAdmin true이면 사용자 수에서 PLATFORM_ADMIN 보유 계정을 뺀다(역할 목록과 같은 기준).
+     */
+    private SystemRoleVO findByIdOrThrow(Long tenantId, Long roleId, boolean excludePlatformAdmin) throws Exception {
         Map<String, Object> params = new HashMap<>();
         params.put("roleId", roleId);
         params.put("tenantId", tenantId);
+        params.put("excludePlatformAdmin", excludePlatformAdmin);
         SystemRoleVO role = systemRoleDAO.selectRoleById(params);
         if (role == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "역할을 찾을 수 없습니다.");

@@ -1,6 +1,7 @@
 package egovframework.let.system.roles.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -142,8 +143,8 @@ class SystemRoleUserMappingApiControllerTest {
 
     @Test
     void protectionViolationsAreMappedToHttp403() throws Exception {
-        when(systemRoleService.createRole(eq(1L), any())).thenThrow(forbidden());
-        when(systemRoleService.updateRole(eq(1L), eq(2L), any())).thenThrow(forbidden());
+        when(systemRoleService.createRole(eq(1L), any(), anyBoolean())).thenThrow(forbidden());
+        when(systemRoleService.updateRole(eq(1L), eq(2L), any(), anyBoolean())).thenThrow(forbidden());
         when(systemRoleService.assignUserToRole(eq(1L), eq(2L), any(SystemRoleUserAssignRequestVO.class), eq(true)))
                 .thenThrow(forbidden());
         when(systemRoleService.removeUserFromRole(1L, 2L, 101L, true)).thenThrow(forbidden());
@@ -207,7 +208,7 @@ class SystemRoleUserMappingApiControllerTest {
 
     @Test
     void ordinaryValidationErrorsStillReturnInputCheckResult() throws Exception {
-        when(systemRoleService.createRole(eq(1L), any())).thenThrow(new IllegalArgumentException("역할 코드는 필수입니다."));
+        when(systemRoleService.createRole(eq(1L), any(), anyBoolean())).thenThrow(new IllegalArgumentException("역할 코드는 필수입니다."));
 
         mockMvc.perform(post("/api/v1/system/roles").principal(adminAuthentication)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"roleNm\":\"x\"}"))

@@ -29,9 +29,25 @@
             r.updated_at
         FROM tb_role r
         LEFT JOIN (
-            SELECT role_id, COUNT(*) AS user_count
-            FROM tb_login_account_role
-            GROUP BY role_id
+            SELECT x.role_id, COUNT(*) AS user_count
+            FROM tb_login_account_role x
+            JOIN tb_login_account la
+              ON la.login_id = x.login_id
+            JOIN tb_user u
+              ON u.login_id = la.login_id
+            WHERE COALESCE(la.use_at, 'Y') = 'Y'
+              AND COALESCE(u.use_at, 'Y') = 'Y'
+            <if test="excludePlatformAdmin">
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM tb_login_account_role pl
+                  JOIN tb_role pr
+                    ON pr.role_id = pl.role_id
+                  WHERE pl.login_id = la.login_id
+                    AND TRIM(pr.role_code) = 'PLATFORM_ADMIN'
+              )
+            </if>
+            GROUP BY x.role_id
         ) rc ON rc.role_id = r.role_id
         WHERE r.tenant_id = #{tenantId}
         <if test="useAt != null and useAt != ''">
@@ -57,9 +73,25 @@
             r.updated_at
         FROM tb_role r
         LEFT JOIN (
-            SELECT role_id, COUNT(*) AS user_count
-            FROM tb_login_account_role
-            GROUP BY role_id
+            SELECT x.role_id, COUNT(*) AS user_count
+            FROM tb_login_account_role x
+            JOIN tb_login_account la
+              ON la.login_id = x.login_id
+            JOIN tb_user u
+              ON u.login_id = la.login_id
+            WHERE COALESCE(la.use_at, 'Y') = 'Y'
+              AND COALESCE(u.use_at, 'Y') = 'Y'
+            <if test="excludePlatformAdmin">
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM tb_login_account_role pl
+                  JOIN tb_role pr
+                    ON pr.role_id = pl.role_id
+                  WHERE pl.login_id = la.login_id
+                    AND TRIM(pr.role_code) = 'PLATFORM_ADMIN'
+              )
+            </if>
+            GROUP BY x.role_id
         ) rc ON rc.role_id = r.role_id
         WHERE r.role_id = #{roleId}
           AND r.tenant_id = #{tenantId}
@@ -109,7 +141,11 @@
             u.user_nm AS userNm,
             COALESCE(d.department_nm, '-') AS departmentNm,
             u.email_addr AS emailAddr,
-            NULL AS lastLoginAt
+            (SELECT to_char(MAX(l.occurred_at), 'YYYY-MM-DD HH24:MI:SS')
+               FROM tb_system_access_log l
+              WHERE l.tenant_id = la.tenant_id
+                AND l.event_cd = 'LOGIN_OK'
+                AND l.login_code = la.login_code) AS lastLoginAt
         FROM tb_login_account_role lar
         JOIN tb_role r
           ON r.role_id = lar.role_id
@@ -143,7 +179,11 @@
             u.user_nm AS userNm,
             COALESCE(d.department_nm, '-') AS departmentNm,
             u.email_addr AS emailAddr,
-            NULL AS lastLoginAt
+            (SELECT to_char(MAX(l.occurred_at), 'YYYY-MM-DD HH24:MI:SS')
+               FROM tb_system_access_log l
+              WHERE l.tenant_id = la.tenant_id
+                AND l.event_cd = 'LOGIN_OK'
+                AND l.login_code = la.login_code) AS lastLoginAt
         FROM tb_user u
         JOIN tb_login_account la
           ON la.login_id = u.login_id
@@ -236,8 +276,14 @@
             u.user_nm AS userNm,
             COALESCE(d.department_nm, '-') AS departmentNm,
             u.email_addr AS emailAddr,
-            NULL AS lastLoginAt
+            (SELECT to_char(MAX(l.occurred_at), 'YYYY-MM-DD HH24:MI:SS')
+               FROM tb_system_access_log l
+              WHERE l.tenant_id = la.tenant_id
+                AND l.event_cd = 'LOGIN_OK'
+                AND l.login_code = la.login_code) AS lastLoginAt
         FROM tb_user u
+        LEFT JOIN tb_login_account la
+          ON la.login_id = u.login_id
         LEFT JOIN tb_department d
           ON d.department_id = u.department_id
         WHERE u.login_id = #{loginId}

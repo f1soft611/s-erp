@@ -146,6 +146,33 @@ class SystemRolePlatformAdminProtectionTest {
     }
 
     @Test
+    void saveResponseCountMatchesListForNonPlatformCaller() throws Exception {
+        when(dao.selectRoleIdByCode(anyMap())).thenReturn(null);
+        when(dao.insertRole(anyMap())).thenReturn(NORMAL_ROLE_ID);
+        stubById(NORMAL_ROLE_ID, "SALES");
+
+        // 응답용 마지막 조회가 호출자 기준 플래그를 받는다.
+        service.createRole(TENANT, payload("SALES", "영업", null, "Y"), false);
+        assertThat(lastSelectRoleByIdParams()).containsEntry("excludePlatformAdmin", true);
+
+        org.mockito.Mockito.clearInvocations(dao);
+        service.updateRole(TENANT, NORMAL_ROLE_ID, payload("SALES", "영업2", "d", "Y"), false);
+        assertThat(lastSelectRoleByIdParams()).containsEntry("excludePlatformAdmin", true);
+
+        org.mockito.Mockito.clearInvocations(dao);
+        service.updateRole(TENANT, NORMAL_ROLE_ID, payload("SALES", "영업2", "d", "Y"), true);
+        assertThat(lastSelectRoleByIdParams()).containsEntry("excludePlatformAdmin", false);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> lastSelectRoleByIdParams() throws Exception {
+        ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+        verify(dao, org.mockito.Mockito.atLeastOnce()).selectRoleById(captor.capture());
+        List<Map<String, Object>> all = captor.getAllValues();
+        return all.get(all.size() - 1);
+    }
+
+    @Test
     void tenantAdminLikeRoleAdminIsNotProtected() throws Exception {
         stubById(ADMIN_ROLE_ID, "ADMIN");
         assertThat(service.updateRole(TENANT, ADMIN_ROLE_ID, payload("ADMIN", "관리자", "d", "Y"))).isNotNull();
