@@ -59,7 +59,16 @@ export function WorkStandardProcessFlow({ rows }: Props) {
                   color="primary"
                   icon={<StarRoundedIcon />}
                   label="중요"
-                  sx={{ position: 'absolute', top: 6, right: 6, height: 20 }}
+                  data-testid="process-flow-important"
+                  sx={{
+                    position: 'absolute',
+                    top: 8,
+                    right: 4,
+                    height: 16,
+                    fontSize: 10,
+                    '& .MuiChip-label': { px: 0.5 },
+                    '& .MuiChip-icon': { fontSize: 11, ml: 0.5, mr: -0.25 },
+                  }}
                 />
               ) : null}
               {row.processImage ? (
@@ -74,16 +83,19 @@ export function WorkStandardProcessFlow({ rows }: Props) {
                   aria-hidden="true"
                   data-testid="process-flow-number"
                   sx={{
-                    width: 52,
-                    height: 52,
+                    width: 32,
+                    height: 32,
+                    my: '10px',
                     flexShrink: 0,
                     borderRadius: '50%',
                     display: 'grid',
                     placeItems: 'center',
-                    bgcolor: 'primary.main',
-                    color: 'primary.contrastText',
-                    fontSize: 22,
-                    fontWeight: 700,
+                    bgcolor: 'action.hover',
+                    color: 'text.secondary',
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    fontSize: 14,
+                    fontWeight: 600,
                   }}
                 >
                   {index + 1}
