@@ -3,11 +3,15 @@ package egovframework.let.co.master.commoncode.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
+
+import egovframework.let.co.master.commoncode.domain.model.CommonCodeBatchChangeSetVO;
+import egovframework.let.co.master.commoncode.domain.model.CommonCodeGroupChangeVO;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -74,11 +78,55 @@ class CommonCodeBatchServiceImplLockTest {
         CommonCodeBatchSaveRequestVO payload = new CommonCodeBatchSaveRequestVO();
         payload.setItems(items);
 
-        assertThatThrownBy(() -> batchService.saveBatch(1L, payload))
+        assertThatThrownBy(() -> batchService.saveBatch(1L, payload, false))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         exception -> assertThat(exception.getStatus()).isEqualTo(HttpStatus.CONFLICT));
 
         verify(commonCodeItemDAO, times(1)).updateItem(anyMap());
+    }
+
+    private CommonCodeBatchSaveRequestVO groupLockPayload(String lockYn) {
+        CommonCodeGroupChangeVO row = new CommonCodeGroupChangeVO();
+        row.setId("24");
+        row.setGroupCode("SALES_STATUS");
+        row.setGroupNm("영업 상태");
+        row.setUseAt("Y");
+        row.setCodeLockYn(lockYn);
+        CommonCodeBatchChangeSetVO groups = new CommonCodeBatchChangeSetVO();
+        groups.setUpdatedRows(Arrays.asList(row));
+        CommonCodeBatchSaveRequestVO payload = new CommonCodeBatchSaveRequestVO();
+        payload.setGroups(groups);
+        return payload;
+    }
+
+    private void stubExistingGroupLock(String lockYn) throws Exception {
+        CommonCodeGroupVO existing = new CommonCodeGroupVO();
+        existing.setCommonCodeGroupId(24L);
+        existing.setGroupCode("SALES_STATUS");
+        existing.setUseAt("Y");
+        existing.setCodeLockYn(lockYn);
+        when(commonCodeGroupDAO.selectGroupById(anyMap())).thenReturn(existing);
+        when(commonCodeGroupDAO.selectGroupIdByCode(anyMap())).thenReturn(null);
+    }
+
+    @Test
+    void nonAdminBatchChangingGroupLockIsForbiddenAndWritesNothing() throws Exception {
+        stubExistingGroupLock("N");
+
+        assertThatThrownBy(() -> batchService.saveBatch(1L, groupLockPayload("Y"), false))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        exception -> assertThat(exception.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+
+        verify(commonCodeGroupDAO, never()).updateGroup(anyMap());
+    }
+
+    @Test
+    void adminBatchCanUnlockLockedGroup() throws Exception {
+        stubExistingGroupLock("Y");
+
+        batchService.saveBatch(1L, groupLockPayload("N"), true);
+
+        verify(commonCodeGroupDAO).updateGroup(org.mockito.ArgumentMatchers.argThat(m -> "N".equals(m.get("codeLockYn"))));
     }
 
     private CommonCodeItemChangeVO row(String id, String itemCode, String itemNm, String useAt) {

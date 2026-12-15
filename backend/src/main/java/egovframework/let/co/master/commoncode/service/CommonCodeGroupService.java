@@ -12,9 +12,9 @@ public interface CommonCodeGroupService {
 
     List<CommonCodeGroupVO> listGroups(Long tenantId, CommonCodeGroupSearchCondition condition) throws Exception;
 
-    CommonCodeGroupVO createGroup(Long tenantId, CommonCodeGroupSaveRequestVO payload) throws Exception;
+    CommonCodeGroupVO createGroup(Long tenantId, CommonCodeGroupSaveRequestVO payload, boolean platformAdmin) throws Exception;
 
-    CommonCodeGroupVO updateGroup(Long tenantId, Long groupId, CommonCodeGroupSaveRequestVO payload) throws Exception;
+    CommonCodeGroupVO updateGroup(Long tenantId, Long groupId, CommonCodeGroupSaveRequestVO payload, boolean platformAdmin) throws Exception;
 
     void deleteGroup(Long tenantId, Long groupId) throws Exception;
 }

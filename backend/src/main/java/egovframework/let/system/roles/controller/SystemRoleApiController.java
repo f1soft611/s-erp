@@ -98,7 +98,7 @@ public class SystemRoleApiController {
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         requireRolePermission(user, MenuPermissionGuard.Action.CREATE);
         try {
-            SystemRoleVO role = systemRoleService.createRole(user.getTenantId(), payload);
+            SystemRoleVO role = systemRoleService.createRole(user.getTenantId(), payload, PlatformAdminGuard.isPlatformAdmin(user));
             Map<String, Object> resultMap = new HashMap<>();
             resultMap.put("item", role);
             resultMap.put("message", "역할이 성공적으로 등록되었습니다.");
@@ -122,7 +122,7 @@ public class SystemRoleApiController {
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         requireRolePermission(user, MenuPermissionGuard.Action.UPDATE);
         try {
-            SystemRoleVO role = systemRoleService.updateRole(user.getTenantId(), id, payload);
+            SystemRoleVO role = systemRoleService.updateRole(user.getTenantId(), id, payload, PlatformAdminGuard.isPlatformAdmin(user));
             Map<String, Object> resultMap = new HashMap<>();
             resultMap.put("item", role);
             resultMap.put("message", "역할이 성공적으로 수정되었습니다.");
