@@ -105,6 +105,11 @@ export function SalesDeliveryCreatePage({
   const policyReady = policyState.status === 'ready' || policyState.status === 'unmanaged';
   // 명세서가 발행되었거나 매출마감된 출하는 서버도 수정/삭제를 막는다(409). 화면도 미리 막고 이유를 보여 준다.
   const downstreamLocked = Boolean(item?.details?.some((detail) => detail.detailStatus === '명세서발행' || detail.detailStatus === '매출마감'));
+  // 삭제는 자동 발행 명세서만 있으면 허용한다(서버가 명세서를 함께 삭제). 마감·수동 발행 명세서는 삭제도 막는다.
+  const autoStatementNos = item?.autoStatementNos ?? [];
+  const hasClosedDetail = Boolean(item?.details?.some((detail) => detail.detailStatus === '매출마감'));
+  const cascadeDeletable = downstreamLocked && !hasClosedDetail && !item?.statementBlocksDelete && autoStatementNos.length > 0;
+  const deleteLockedByDownstream = downstreamLocked && !cascadeDeletable;
   const editable = canSave && !pending && !loading && !locked && !downstreamLocked && !overDelivery && policyReady;
   // 재고 연동 이전 납품(상세가 모두 NA)은 재고 UI·경고를 보이지 않고 창고·LOT도 보내지 않는다. 신규 납품은 항상 연동한다.
   const stockLinked = !isLegacyStockDelivery(item);
@@ -340,7 +345,7 @@ export function SalesDeliveryCreatePage({
     } finally { busy.current = false; setPending(false); }
   }, [stockProcessAllowed, savedId, requestConfirmation, dirty, applyItem, showSuccess, onSaved, refreshAllStock, stockDecimalRule, savedQtyOf]);
   const requestDelete = useCallback(() => setConfirm('delete'), []);
-  const deleteDisabled = pending || loading || locked || downstreamLocked || Boolean(overDelivery);
+  const deleteDisabled = pending || loading || locked || deleteLockedByDownstream || Boolean(overDelivery);
   useEffect(() => {
     if (embedded) onEmbeddedActionsChange?.({
       canSave, canDelete, saving: pending, saveDisabled: !editable || (savedId !== undefined && !dirty), deleteDisabled,
@@ -456,7 +461,9 @@ export function SalesDeliveryCreatePage({
           ? <SalesDecimalPolicyError status={policyState.status} network={policyState.network} /> : null}
         {error ? <Alert severity="error" onClose={() => setError('')}>{error}</Alert> : null}
       </PageMessageSlot>
-      {downstreamLocked ? <Alert severity="info">거래명세서가 발행되었거나 매출마감된 출하는 수정/삭제할 수 없습니다. 명세서(또는 마감)를 먼저 취소해 주세요.
+      {downstreamLocked ? <Alert severity="info">{cascadeDeletable
+          ? `거래명세서가 발행된 출하는 수정할 수 없습니다. 삭제하면 자동 발행된 거래명세서(${autoStatementNos.join(', ')})도 함께 삭제됩니다.`
+          : '거래명세서가 발행되었거나 매출마감된 출하는 수정/삭제할 수 없습니다. 명세서(또는 마감)를 먼저 취소해 주세요.'}
         {pendingRows.length > 0 && stockProcessAllowed ? ' 재고 미처리 품목의 재고 처리는 할 수 있습니다.' : ''}</Alert> : null}
       {pendingRows.length > 0 ? <StockPendingBanner count={pendingRows.length}
         onProcess={stockProcessAllowed ? () => {
@@ -597,7 +604,8 @@ export function SalesDeliveryCreatePage({
         stock.applyManual(lotRow.rowId, allocations); setLotDialog(null);
       }} /> : null}
     <UnsavedChangesConfirmDialog open={confirm !== null} title={confirm === 'delete' ? '출하 삭제' : '저장하지 않은 변경사항'}
-      description={confirm === 'delete' ? '이 출하를 삭제하시겠습니까?' : '입력 내용을 버리고 신규 문서를 작성하시겠습니까?'}
+      description={confirm === 'delete'
+        ? (autoStatementNos.length > 0 ? `이 출하와 거래명세서(${autoStatementNos.join(', ')})를 함께 삭제하시겠습니까?` : '이 출하를 삭제하시겠습니까?') : '입력 내용을 버리고 신규 문서를 작성하시겠습니까?'}
       onCancel={() => setConfirm(null)} onContinue={() => confirm === 'delete' ? void remove() : reset()} />
     <UnsavedChangesConfirmDialog open={overDelivery !== null} title="초과출하 확인"
       dialogTitleId="over-delivery-confirm-title"

@@ -143,7 +143,7 @@
             supplier_telephone_no, supplier_facsimile_no, supplier_stamp_image, customer_code, customer_name,
             customer_business_no, customer_president_name, customer_business_type, customer_business_category,
             customer_post_code, customer_address, customer_telephone_no, customer_facsimile_no,
-            total_amt, remark, created_by)
+            total_amt, remark, issue_source, created_by)
         SELECT h.tenant_id, h.sales_delivery_id, #{statementNo, jdbcType=VARCHAR},
                #{statementDt, jdbcType=DATE}, h.delivery_no, h.delivery_dt,
                h.delivery_type, o.order_no, t.tenant_nm, t.business_registration_number, t.president_name,
@@ -151,7 +151,7 @@
                c.customer_code, c.customer_name, c.business_no, c.president_name,
                c.business_item_1, c.business_status_1, c.post_code, c.address, c.telephone_no, c.facsimile_no,
                #{totalAmt, jdbcType=NUMERIC},
-               #{remark, jdbcType=VARCHAR}, #{userId, jdbcType=VARCHAR}
+               #{remark, jdbcType=VARCHAR}, #{issueSource, jdbcType=VARCHAR}, #{userId, jdbcType=VARCHAR}
         FROM tb_sales_delivery_hd h
         JOIN tb_tenant t ON t.tenant_id = h.tenant_id
         JOIN tb_customer_info c ON c.customer_id = h.customer_id AND c.tenant_id = h.tenant_id
@@ -319,4 +319,27 @@
         WHERE tenant_id = #{tenantId, jdbcType=BIGINT}
           AND sales_statement_id = #{salesStatementId, jdbcType=BIGINT}
     </update>
+
+    <!-- 출하 삭제 연쇄 판정: 이 출하 상세를 담은 활성 명세서와 발행 구분, 다른 출하 상세 수 -->
+    <select id="selectStatementsByDelivery" parameterType="map" resultType="map">
+        SELECT sh.sales_statement_id AS "salesStatementId", sh.statement_no AS "statementNo",
+               sh.issue_source AS "issueSource",
+               (SELECT COUNT(*)
+                FROM tb_sales_statement_dt fx
+                JOIN tb_sales_delivery_dt fd
+                  ON fd.sales_delivery_detail_id = fx.sales_delivery_detail_id AND fd.tenant_id = fx.tenant_id
+                WHERE fx.sales_statement_id = sh.sales_statement_id AND fx.tenant_id = sh.tenant_id
+                  AND fd.sales_delivery_id &lt;&gt; #{salesDeliveryId, jdbcType=BIGINT}) AS "foreignDetailCount"
+        FROM tb_sales_statement_hd sh
+        WHERE sh.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND sh.use_at = 'Y'
+          AND EXISTS (
+              SELECT 1
+              FROM tb_sales_statement_dt sd
+              JOIN tb_sales_delivery_dt d
+                ON d.sales_delivery_detail_id = sd.sales_delivery_detail_id AND d.tenant_id = sd.tenant_id
+              WHERE sd.sales_statement_id = sh.sales_statement_id AND sd.tenant_id = sh.tenant_id
+                AND d.sales_delivery_id = #{salesDeliveryId, jdbcType=BIGINT})
+        ORDER BY sh.sales_statement_id
+    </select>
 </mapper>
