@@ -34,6 +34,27 @@ describe('internal short-link destination', () => {
     expect(screen.getByTestId('state')).toHaveTextContent('"contentId":42');
   });
 
+  it('opens the workspace page with the shared post id in state only', async () => {
+    vi.mocked(apiGet).mockResolvedValue({ item: {
+      contentType: 'WORKSPACE_POST', contentId: 42, destination: '/groupware/community/workspace?workspacePostId=42',
+    } });
+    function Destination() {
+      const location = useLocation();
+      return <div data-testid="target">{JSON.stringify({ path: location.pathname, search: location.search, state: location.state })}</div>;
+    }
+    render(<MemoryRouter initialEntries={['/s/AAAAAAAAAAAAAAAAAAAAAA']}>
+      <Routes>
+        <Route path="/s/:token" element={<InternalShortLinkPage />} />
+        <Route path="/groupware/community/workspace" element={<Destination />} />
+      </Routes>
+    </MemoryRouter>);
+    expect(JSON.parse((await screen.findByTestId('target')).textContent || '{}')).toEqual({
+      path: '/groupware/community/workspace',
+      search: '',
+      state: { shortLinkDetail: { contentType: 'WORKSPACE_POST', contentId: 42, paramName: 'workspacePostId' } },
+    });
+  });
+
   it('opens stock opening status with the linked document id', async () => {
     vi.mocked(apiGet).mockResolvedValue({ item: {
       contentType: 'STOCK_OPENING', contentId: 42, destination: '/stock/opening-status?openingId=42',

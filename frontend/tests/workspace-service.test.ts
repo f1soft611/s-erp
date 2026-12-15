@@ -214,10 +214,52 @@ describe('workspace service', () => {
       },
     });
     const post = await getPost('32');
-    expect(api.apiGet).toHaveBeenLastCalledWith(`${BASE}/posts/32`);
+    expect(api.apiGet).toHaveBeenCalledWith(`${BASE}/posts/32`);
     expect(post).toMatchObject({ id: '32', roomId: '1', columnId: '2', authorName: '김민수' });
     expect(post.attachments[0].fileId).toBe('55');
     expect(post.comments[0]).toMatchObject({ id: '542', authorId: 'lee' });
+    expect(post.comments[0].systemEventType).toBeUndefined();
+  });
+
+  it('merges the server like/bookmark state into listed and single posts', async () => {
+    api.apiGet.mockImplementation(async (path: string) => {
+      if (path.includes('/common/reactions/summary')) {
+        return { items: { '1001': { likeCount: 3, liked: true, bookmarked: false } } };
+      }
+      if (path.includes('/posts/1001')) {
+        return { item: { postId: 1001, roomId: 7, title: '글', body: '', writerId: 'kim', createdAt: '2026-11-30T10:00:00' } };
+      }
+      return {
+        items: [
+          { postId: 1001, roomId: 7, title: '글', body: '', writerId: 'kim', createdAt: '2026-11-30T10:00:00' },
+          { postId: 1002, roomId: 7, title: '다른 글', body: '', writerId: 'kim', createdAt: '2026-11-30T10:01:00' },
+        ],
+      };
+    });
+
+    const page = await listPosts('7');
+    expect(page.items[0]).toMatchObject({ likeCount: 3, liked: true, bookmarked: false });
+    expect(page.items[1]).toMatchObject({ likeCount: 0, liked: false, bookmarked: false });
+    expect(api.apiGet).toHaveBeenCalledWith('/api/v1/common/reactions/summary?targetType=WORKSPACE_POST&ids=1001%2C1002');
+
+    const post = await getPost('1001');
+    expect(post).toMatchObject({ likeCount: 3, liked: true });
+    api.apiGet.mockReset();
+  });
+
+  it('keeps the event type only for system comments', async () => {
+    api.apiGet.mockResolvedValueOnce({
+      item: {
+        postId: 32, roomId: 1, title: '글', body: '', writerId: 'kim', createdAt: '2026-11-30T10:00:00',
+        comments: [
+          { commentId: 1, writerId: 'kim', body: '변경', createdAt: '2026-11-30T10:05:00', commentType: 'SYSTEM', eventType: 'DOC_UPDATED', replies: [] },
+          { commentId: 2, writerId: 'lee', body: '댓글', createdAt: '2026-11-30T10:06:00', commentType: 'USER', replies: [] },
+        ],
+      },
+    });
+    const post = await getPost('32');
+    expect(post.comments[0].systemEventType).toBe('DOC_UPDATED');
+    expect(post.comments[1].systemEventType).toBeUndefined();
   });
 
   it('requests a page with size, cursor and column and maps cursor, totals and column counts', async () => {

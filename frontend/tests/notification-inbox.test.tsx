@@ -11,6 +11,16 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../src/shared/services/notificationService', () => mocks);
+const bookmarkMocks = vi.hoisted(() => ({ listBookmarks: vi.fn() }));
+const activityMocks = vi.hoisted(() => ({ listMyActivities: vi.fn() }));
+vi.mock('../src/shared/services/myActivity.service', async () => ({
+  ...(await vi.importActual<object>('../src/shared/services/myActivity.service')),
+  listMyActivities: activityMocks.listMyActivities,
+}));
+vi.mock('../src/shared/services/reaction.service', async () => ({
+  ...(await vi.importActual<object>('../src/shared/services/reaction.service')),
+  listBookmarks: bookmarkMocks.listBookmarks,
+}));
 
 import { NotificationInboxPage } from '../src/pages/groupware/notifications/NotificationInboxPage';
 
@@ -61,6 +71,46 @@ describe('NotificationInboxPage', () => {
     });
     mocks.archiveNotification.mockResolvedValue(undefined);
     mocks.archiveReadNotifications.mockResolvedValue({ archivedCount: 1 });
+  });
+
+  it('switches between the alert list and the bookmark tab without losing the alert list', async () => {
+    bookmarkMocks.listBookmarks.mockResolvedValue({
+      items: [{ reactionId: 1, targetType: 'NOTICE', targetId: 3, title: '북마크한 공지', available: true, createdAt: '2026-12-15T09:00:00' }],
+      hasNext: false,
+      nextBeforeReactionId: null,
+    });
+    render(<MemoryRouter><NotificationInboxPage /></MemoryRouter>);
+    expect(await screen.findByText('문서 댓글 멘션')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '알림' })).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.click(screen.getByRole('tab', { name: '북마크' }));
+    expect(await screen.findByText('북마크한 공지')).toBeInTheDocument();
+    expect(screen.queryByText('문서 댓글 멘션')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '읽은 알림 정리' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: '알림' }));
+    expect(await screen.findByText('문서 댓글 멘션')).toBeInTheDocument();
+    expect(mocks.listNotifications).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the my-activity tab between alerts and bookmarks and hides the alert toolbar there', async () => {
+    activityMocks.listMyActivities.mockResolvedValue({
+      items: [{ kind: 'COMMENT', sourceId: 1, actionCd: 'CREATE', moduleCd: 'GROUPWARE', docType: 'NOTICE', docTypeLabel: '공지사항', docId: 3, docNo: null, excerpt: '내 댓글', occurredAt: '2026-12-15T09:00:00', canOpen: true }],
+      hasNext: false,
+      nextBefore: null,
+    });
+    render(<MemoryRouter><NotificationInboxPage /></MemoryRouter>);
+    await screen.findByText('문서 댓글 멘션');
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['알림', '내 활동', '북마크']);
+
+    fireEvent.click(screen.getByRole('tab', { name: '내 활동' }));
+    expect(await screen.findByText('공지사항에 댓글을 작성했습니다.')).toBeInTheDocument();
+    expect(screen.queryByText('문서 댓글 멘션')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '읽은 알림 정리' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: '알림' }));
+    expect(await screen.findByText('문서 댓글 멘션')).toBeInTheDocument();
+    expect(mocks.listNotifications).toHaveBeenCalledTimes(1);
   });
 
   it.each([

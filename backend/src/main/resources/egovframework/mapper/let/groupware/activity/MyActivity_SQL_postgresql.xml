@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="MyActivityDAO">
+
+    <resultMap id="activityMap" type="egovframework.let.groupware.activity.domain.model.MyActivityItemVO">
+        <result property="kind" column="kind"/>
+        <result property="sourceOrder" column="source_order"/>
+        <result property="sourceId" column="source_id"/>
+        <result property="actionCd" column="action_cd"/>
+        <result property="moduleCd" column="module_cd"/>
+        <result property="docType" column="doc_type"/>
+        <result property="docId" column="doc_id"/>
+        <result property="docNo" column="doc_no"/>
+        <result property="excerpt" column="excerpt"/>
+        <result property="occurredAt" column="occurred_at"/>
+        <result property="occurredKey" column="occurred_key"/>
+    </resultMap>
+
+    <!-- 본인(로그인 ID·사용자 번호) 활동 네 출처를 한 형태로 합쳐 필터·커서를 한 번에 적용한다. -->
+    <select id="selectActivities" parameterType="map" resultMap="activityMap">
+        SELECT a.*, to_char(a.occurred_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') AS occurred_key
+        FROM (
+            SELECT 'CHANGE' AS kind, 1 AS source_order, h.change_history_id AS source_id, h.action_cd,
+                   h.module_cd, h.doc_type, h.doc_id, h.doc_no, NULL::text AS excerpt, h.changed_at AS occurred_at
+            FROM tb_system_change_history h
+            WHERE h.tenant_id = #{tenantId}
+              AND h.changed_by IN <foreach collection="userIds" item="uid" open="(" separator="," close=")">#{uid}</foreach>
+            UNION ALL
+            SELECT 'COMMENT', 2, c.comment_id, 'CREATE',
+                   CASE WHEN c.owner_type IN ('APPROVAL', 'NOTICE', 'WORKSPACE') THEN 'GROUPWARE'
+                        WHEN c.owner_type LIKE 'SALES\_%' THEN 'SALES'
+                        WHEN c.owner_type LIKE 'PURCHASE\_%' THEN 'MATERIALS'
+                        WHEN c.owner_type LIKE 'QUALITY\_%' THEN 'QUALITY'
+                        WHEN c.owner_type LIKE 'STOCK\_%' THEN 'STOCK'
+                        ELSE 'COMMON' END,
+                   CASE c.owner_type WHEN 'APPROVAL' THEN 'APPROVAL_DOCUMENT'
+                                     WHEN 'WORKSPACE' THEN 'WORKSPACE_POST'
+                                     ELSE c.owner_type END,
+                   c.owner_id, NULL, c.content, c.created_at
+            FROM tb_common_comment c
+            WHERE c.tenant_id = #{tenantId}
+              AND c.writer_id IN <foreach collection="userIds" item="uid" open="(" separator="," close=")">#{uid}</foreach>
+              AND c.comment_type = 'USER' AND c.deleted_yn = 'N'
+            UNION ALL
+            SELECT 'APPROVAL', 3, l.electronic_approval_line_id, l.action_status, 'GROUPWARE', 'APPROVAL_DOCUMENT',
+                   l.electronic_approval_id, m.document_no, NULL, l.action_at
+            FROM tb_electronic_approval_line_info l
+            LEFT JOIN tb_electronic_approval_main m
+                   ON m.tenant_id = l.tenant_id AND m.electronic_approval_id = l.electronic_approval_id
+            WHERE l.tenant_id = #{tenantId}
+              AND l.participant_user_id IN <foreach collection="userIds" item="uid" open="(" separator="," close=")">#{uid}</foreach>
+              AND l.action_status IN ('APPROVED', 'REJECTED', 'RETURNED', 'CONFIRMED')
+              AND l.action_at IS NOT NULL
+            UNION ALL
+            SELECT 'REACTION', 4, r.reaction_id, r.reaction_type, 'GROUPWARE',
+                   CASE r.target_type WHEN 'DOCUMENT' THEN 'APPROVAL_DOCUMENT' ELSE r.target_type END,
+                   r.target_id, NULL, NULL, r.created_at
+            FROM tb_common_reaction r
+            WHERE r.tenant_id = #{tenantId}
+              AND r.user_id IN <foreach collection="userIds" item="uid" open="(" separator="," close=")">#{uid}</foreach>
+        ) a
+        <where>
+            <if test="kind != null">a.kind = #{kind}</if>
+            <if test="moduleCd != null">AND a.module_cd = #{moduleCd}</if>
+            <if test="fromAt != null">AND a.occurred_at &gt;= #{fromAt} AND a.occurred_at &lt; #{toBefore}</if>
+            <if test="cursorAt != null">
+                AND (a.occurred_at, a.source_order, a.source_id)
+                    &lt; (CAST(#{cursorAt} AS timestamp), #{cursorSource}, #{cursorId})
+            </if>
+        </where>
+        ORDER BY a.occurred_at DESC, a.source_order DESC, a.source_id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

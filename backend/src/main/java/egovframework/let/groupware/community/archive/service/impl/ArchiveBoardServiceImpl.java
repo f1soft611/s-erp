@@ -28,6 +28,10 @@ import egovframework.com.common.domain.model.CommonFileVO;
 import egovframework.com.common.service.CommonFileService;
 import egovframework.let.common.dto.ListResult;
 import egovframework.let.common.pagination.EgovPaginationSupport;
+import egovframework.let.groupware.shared.service.GroupwareDocumentNoGenerator;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
+import egovframework.let.groupware.shared.service.GroupwareDocumentNoGenerator.DocType;
 import egovframework.let.groupware.community.archive.domain.model.ArchiveBoardFileVO;
 import egovframework.let.groupware.community.archive.domain.model.ArchiveBoardFileItemVO;
 import egovframework.let.groupware.community.archive.domain.model.ArchiveBoardFileSearchVO;
@@ -51,8 +55,20 @@ public class ArchiveBoardServiceImpl extends EgovAbstractServiceImpl implements 
     @Resource(name = "propertiesService")
     private EgovPropertyService propertyService;
 
+    private final GroupwareDocumentNoGenerator documentNoGenerator;
+    private final SystemChangeHistoryService changeHistory;
+
     public ArchiveBoardServiceImpl(ArchiveBoardDAO archiveBoardDAO, CommonFileService commonFileService,
-            CommunityCategoryValidator categoryValidator) {
+            CommunityCategoryValidator categoryValidator, GroupwareDocumentNoGenerator documentNoGenerator) {
+        this(archiveBoardDAO, commonFileService, categoryValidator, documentNoGenerator, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ArchiveBoardServiceImpl(ArchiveBoardDAO archiveBoardDAO, CommonFileService commonFileService,
+            CommunityCategoryValidator categoryValidator, GroupwareDocumentNoGenerator documentNoGenerator,
+            SystemChangeHistoryService changeHistory) {
+        this.changeHistory = changeHistory;
+        this.documentNoGenerator = documentNoGenerator;
         this.archiveBoardDAO = archiveBoardDAO;
         this.commonFileService = commonFileService;
         this.categoryValidator = categoryValidator;
@@ -152,6 +168,7 @@ public class ArchiveBoardServiceImpl extends EgovAbstractServiceImpl implements 
         insertParams.put("categoryCode", normalizedFolderCode);
         insertParams.put("contents", null);
         insertParams.put("contentsText", null);
+        insertParams.put("docNo", documentNoGenerator.issue(DocType.ARCHIVE, user.getTenantId()));
 
         Long postId = archiveBoardDAO.insertArchivePost(insertParams);
         if (postId == null) {
@@ -169,6 +186,7 @@ public class ArchiveBoardServiceImpl extends EgovAbstractServiceImpl implements 
             if (item == null) {
                 throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "업로드 결과를 조회하지 못했습니다.");
             }
+            recordCreate(user, postId);
             return item;
         } catch (Exception ex) {
             archiveBoardDAO.softDeleteArchivePost(postParams(user, postId));
@@ -191,6 +209,7 @@ public class ArchiveBoardServiceImpl extends EgovAbstractServiceImpl implements 
         }
 
         ArchiveBoardFileVO file = requireAttachment(payload.getPostId(), boardFileId, user);
+        ArchiveBoardPostVO before = changeHistory == null ? null : snapshot(user, payload.getPostId());
         String categoryCode = StringUtils.hasText(payload.getFolderCode()) ? payload.getFolderCode().trim() : null;
         if (categoryCode != null) {
             categoryValidator.validate(user.getTenantId(), ARCHIVE, categoryCode);
@@ -209,6 +228,7 @@ public class ArchiveBoardServiceImpl extends EgovAbstractServiceImpl implements 
         if (item == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "파일을 찾을 수 없습니다.");
         }
+        recordUpdate(user, payload.getPostId(), before);
         return item;
     }
 
@@ -258,10 +278,12 @@ public class ArchiveBoardServiceImpl extends EgovAbstractServiceImpl implements 
     public ArchiveBoardPostVO createPost(ArchiveBoardPostSaveRequestVO payload, LoginVO user) throws Exception {
         requireMutation(user, false);
         Map<String, Object> params = saveParams(null, payload, user);
+        params.put("docNo", documentNoGenerator.issue(DocType.ARCHIVE, user.getTenantId()));
         Long postId = archiveBoardDAO.insertArchivePost(params);
         if (postId == null) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "자료를 저장하지 못했습니다.");
         }
+        recordCreate(user, postId);
         return getPost(postId, user);
     }
 
@@ -269,10 +291,11 @@ public class ArchiveBoardServiceImpl extends EgovAbstractServiceImpl implements 
     @Transactional(rollbackFor = Exception.class)
     public ArchiveBoardPostVO updatePost(Long postId, ArchiveBoardPostSaveRequestVO payload, LoginVO user) throws Exception {
         requireMutation(user, false);
-        requirePost(postId, user);
+        ArchiveBoardPostVO before = requirePost(postId, user);
         if (archiveBoardDAO.updateArchivePost(saveParams(postId, payload, user)) != 1) {
             throw missingPost();
         }
+        recordUpdate(user, postId, before);
         return getPost(postId, user);
     }
 
@@ -281,12 +304,41 @@ public class ArchiveBoardServiceImpl extends EgovAbstractServiceImpl implements 
     public void deletePost(Long postId, LoginVO user) throws Exception {
         requireMutation(user, false);
         requirePostForUpdate(postId, user);
+        ArchiveBoardPostVO before = changeHistory == null ? null : snapshot(user, postId);
         for (CommonFileVO file : ownedFiles(postId, user)) {
             commonFileService.deleteFile(user.getTenantId(), ARCHIVE, postId, file.getFileId());
         }
         if (archiveBoardDAO.softDeleteArchivePost(postParams(user, postId)) != 1) {
             throw missingPost();
         }
+        if (changeHistory != null && before != null) {
+            changeHistory.recordDelete(ChangeDoc.BOARD_ARCHIVE, user.getTenantId(), user.getId(), postId,
+                    before.getDocNo(), before);
+        }
+    }
+
+    /** 이력 스냅샷용 자료 한 건(파일 목록 없이 게시글 행만). */
+    private ArchiveBoardPostVO snapshot(LoginVO user, Long postId) throws Exception {
+        return archiveBoardDAO.selectArchivePostById(postParams(user, postId));
+    }
+
+    private void recordCreate(LoginVO user, Long postId) throws Exception {
+        if (changeHistory == null) {
+            return;
+        }
+        ArchiveBoardPostVO created = snapshot(user, postId);
+        if (created != null) {
+            changeHistory.recordCreate(ChangeDoc.BOARD_ARCHIVE, user.getTenantId(), user.getId(), postId,
+                    created.getDocNo(), created);
+        }
+    }
+
+    private void recordUpdate(LoginVO user, Long postId, ArchiveBoardPostVO before) throws Exception {
+        if (changeHistory == null || before == null) {
+            return;
+        }
+        changeHistory.recordUpdate(ChangeDoc.BOARD_ARCHIVE, user.getTenantId(), user.getId(), postId,
+                before.getDocNo(), before, snapshot(user, postId));
     }
 
     @Override

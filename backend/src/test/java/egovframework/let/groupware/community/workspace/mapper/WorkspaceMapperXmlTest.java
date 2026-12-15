@@ -46,6 +46,18 @@ class WorkspaceMapperXmlTest {
     }
 
     @Test
+    void postsCarryTheDocumentNumberOnReadAndInsert() throws Exception {
+        Configuration configuration = parse();
+
+        assertThat(configuration.getResultMap("WorkspaceDAO.workspacePostMap").getResultMappings())
+                .extracting(mapping -> mapping.getProperty())
+                .contains("docNo");
+        assertThat(sql(configuration, "selectPostById")).contains("p.doc_no");
+        assertThat(sql(configuration, "selectPosts")).contains("p.doc_no");
+        assertThat(sql(configuration, "insertPost")).contains("doc_no");
+    }
+
+    @Test
     void everyDaoMethodHasAMappedStatement() throws Exception {
         Configuration configuration = parse();
         List<String> missing = new ArrayList<>();
@@ -92,6 +104,17 @@ class WorkspaceMapperXmlTest {
         assertThat(sql(configuration, "selectPostCount")).contains("COUNT(*)", "p.tenant_id = ?");
         assertThat(sql(configuration, "selectColumnPostCounts")).contains("GROUP BY", "p.column_id");
         assertThat(sql(configuration, "selectColumns")).contains("deleted_yn = 'N'");
+    }
+
+    @Test
+    void commentListIncludesSystemCommentsButUserOnlyPathsStayUserOnly() throws Exception {
+        Configuration configuration = parse();
+        String list = sql(configuration, "selectComments");
+        assertThat(list).contains("c.comment_type", "c.event_type").doesNotContain("c.comment_type = 'USER'");
+        assertThat(configuration.getResultMap("WorkspaceDAO.workspaceCommentMap").getResultMappings())
+                .extracting(mapping -> mapping.getProperty()).contains("commentType", "eventType");
+        assertThat(sql(configuration, "selectCommentById")).contains("c.comment_type = 'USER'");
+        assertThat(sql(configuration, "selectCommentLocation")).contains("c.comment_type = 'USER'");
     }
 
     @Test

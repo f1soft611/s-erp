@@ -7,6 +7,8 @@ import { useTheme } from '@mui/material/styles';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
+import { useCopyWorkspacePostLink } from './hooks/useCopyWorkspacePostLink';
+import { formatDocumentNoSubtitle } from '../../shared/utils/documentNoSubtitle';
 import { PostDetailPanel } from '../../../../shared/components/feed/PostDetailPanel';
 import { ContentSplitLayout } from '../../../../shared/components/view-mode/ContentSplitLayout';
 import type { CommonViewMode } from '../../../../shared/components/view-mode/commonViewTypes';
@@ -81,7 +83,13 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
   const userId = useMemo(() => getWorkspaceUserId(), []);
   const [defaultMember, setDefaultMember] = useState<WorkspaceMember | null>(null);
   // 알림에서 넘어오면 `?roomId=`로 해당 방을 먼저 선택한다(없으면 첫 방).
-  const workspaceTarget = useLocation().state?.workspaceTarget as WorkspaceTargetState;
+  const locationState = useLocation().state;
+  const workspaceTarget = locationState?.workspaceTarget as WorkspaceTargetState;
+  const sharedPost = locationState?.shortLinkDetail;
+  const requestedPostId =
+    sharedPost?.contentType === 'WORKSPACE_POST' && Number.isSafeInteger(sharedPost.contentId) && sharedPost.contentId > 0
+      ? String(sharedPost.contentId)
+      : null;
   const requestedRoomId = readRequestedRoomId(workspaceTarget);
   const requestedCommentId = readRequestedCommentId(workspaceTarget);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(requestedRoomId);
@@ -223,8 +231,10 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
   };
 
   // 알림에서 넘어온 글은 최신 20건 밖일 수 있어 단건으로 가져온 글도 같이 찾는다(선택한 방의 글만).
+  const copyPostLink = useCopyWorkspacePostLink();
   const notified = useWorkspaceNotifiedPost({
     requestedCommentId,
+    requestedPostId,
     listedPosts: postsState.posts,
     onOpen: (roomId, postId) => {
       setSelectedRoomId(roomId);
@@ -486,7 +496,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
       ) : null}
       {room && detailPost ? (
         <PageAreaOverlay onClose={closeDetail}>
-          <PostDetailPanel title="글 상세" onClose={closeDetail}>
+          <PostDetailPanel title="글 상세" subtitle={formatDocumentNoSubtitle(detailPost.docNo)} onClose={closeDetail}>
             <WorkspaceFeedPost
               room={viewRoom ?? room}
               post={detailPost}
@@ -498,6 +508,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
               onDeleteComment={handleDeleteComment}
               onDownloadAttachment={handleDownload}
               onEditPost={(target) => setEditingPostId(target.id)}
+              onSharePost={(target) => void copyPostLink(target.id)}
             />
           </PostDetailPanel>
         </PageAreaOverlay>

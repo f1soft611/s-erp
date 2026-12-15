@@ -7,6 +7,7 @@
         <result property="title" column="title"/>
         <result property="contents" column="contents"/>
         <result property="contentsText" column="contents_text"/>
+        <result property="docNo" column="doc_no"/>
         <result property="categoryCode" column="category_code"/>
         <result property="writerId" column="writer_id"/>
         <result property="writerName" column="writer_name"/>
@@ -232,7 +233,7 @@
     </select>
 
     <sql id="postColumns">
-        p.post_id, p.board_type_code, p.title, p.contents, p.contents_text, p.category_code,
+        p.post_id, p.board_type_code, p.title, p.contents, p.contents_text, p.doc_no, p.category_code,
         p.writer_id, p.writer_name, p.created_at, p.updated_at,
         (SELECT COUNT(*) FROM tb_common_file bf
          WHERE bf.tenant_id = #{tenantId} AND bf.owner_type = 'ARCHIVE' AND bf.owner_id = p.post_id
@@ -275,11 +276,11 @@
     </select>
     <select id="insertArchivePost" parameterType="map" resultType="long">
         INSERT INTO tb_board_post (
-            tenant_id, board_type_code, title, category_code, contents, contents_text,
+            tenant_id, board_type_code, title, doc_no, category_code, contents, contents_text,
             writer_id, writer_name, last_modified_by, last_modified_by_name,
             is_deleted, created_at, updated_at
         ) VALUES (
-            #{tenantId}, 'ARCHIVE', #{title}, #{categoryCode}, #{contents}, #{contents},
+            #{tenantId}, 'ARCHIVE', #{title}, #{docNo}, #{categoryCode}, #{contents}, #{contents},
             #{writerId}, #{writerName}, #{lastModifiedBy}, #{lastModifiedByName},
             'N', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         ) RETURNING post_id

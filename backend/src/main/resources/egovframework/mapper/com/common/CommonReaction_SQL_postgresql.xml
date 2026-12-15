@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="CommonReactionDAO">
+
+    <resultMap id="reactionStateMap" type="egovframework.com.common.domain.model.CommonReactionStateVO">
+        <result property="targetType" column="target_type"/>
+        <result property="targetId" column="target_id"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="liked" column="liked"/>
+        <result property="bookmarked" column="bookmarked"/>
+    </resultMap>
+
+    <insert id="insertReaction" parameterType="map">
+        INSERT INTO tb_common_reaction (tenant_id, target_type, target_id, reaction_type, user_id)
+        VALUES (#{tenantId}, #{targetType}, #{targetId}, #{reactionType}, #{userId})
+        ON CONFLICT (tenant_id, target_type, target_id, reaction_type, user_id) DO NOTHING
+    </insert>
+
+    <delete id="deleteReaction" parameterType="map">
+        DELETE FROM tb_common_reaction
+        WHERE tenant_id = #{tenantId}
+          AND target_type = #{targetType}
+          AND target_id = #{targetId}
+          AND reaction_type = #{reactionType}
+          AND user_id = #{userId}
+    </delete>
+
+    <resultMap id="bookmarkItemMap" type="egovframework.com.common.domain.model.CommonBookmarkItemVO">
+        <id property="reactionId" column="reaction_id"/>
+        <result property="targetType" column="target_type"/>
+        <result property="targetId" column="target_id"/>
+        <result property="title" column="title"/>
+        <result property="available" column="available"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <select id="selectBookmarks" parameterType="map" resultMap="bookmarkItemMap">
+        SELECT r.reaction_id, r.target_type, r.target_id, r.created_at,
+               src.title, (src.title IS NOT NULL) AS available
+        FROM tb_common_reaction r
+        LEFT JOIN LATERAL (
+            SELECT m.title
+            FROM tb_electronic_approval_main m
+            WHERE r.target_type = 'DOCUMENT'
+              AND m.tenant_id = r.tenant_id AND m.electronic_approval_id = r.target_id
+              AND m.deleted_yn = 'N'
+            UNION ALL
+            SELECT p.title
+            FROM tb_board_post p
+            WHERE r.target_type = 'NOTICE' AND p.board_type_code = 'NOTICE'
+              AND p.tenant_id = r.tenant_id AND p.post_id = r.target_id
+              AND p.is_deleted = 'N'
+            UNION ALL
+            SELECT w.title
+            FROM tb_groupware_workspace_post w
+            WHERE r.target_type = 'WORKSPACE_POST'
+              AND w.tenant_id = r.tenant_id AND w.post_id = r.target_id
+        ) src ON TRUE
+        WHERE r.tenant_id = #{tenantId}
+          AND r.user_id = #{userId}
+          AND r.reaction_type = 'BOOKMARK'
+          <if test="beforeReactionId != null">
+              AND r.reaction_id &lt; #{beforeReactionId}
+          </if>
+        ORDER BY r.reaction_id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectReactionSummary" parameterType="map" resultMap="reactionStateMap">
+        SELECT target_type, target_id,
+               COUNT(*) FILTER (WHERE reaction_type = 'LIKE') AS like_count,
+               COALESCE(BOOL_OR(reaction_type = 'LIKE' AND user_id = #{userId}), FALSE) AS liked,
+               COALESCE(BOOL_OR(reaction_type = 'BOOKMARK' AND user_id = #{userId}), FALSE) AS bookmarked
+        FROM tb_common_reaction
+        WHERE tenant_id = #{tenantId}
+          AND target_type = #{targetType}
+          AND target_id IN
+          <foreach collection="targetIds" item="targetId" open="(" separator="," close=")">
+              #{targetId}
+          </foreach>
+        GROUP BY target_type, target_id
+    </select>
+</mapper>

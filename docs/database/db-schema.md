@@ -543,6 +543,7 @@
 | updated_at            | timestamp | 수정 일시                    |
 | last_modified_by      | varchar   | 마지막 수정자 ID             |
 | last_modified_by_name | varchar   | 마지막 행위자 이름           |
+| doc_no                | varchar(30) | 문서번호(공지 NT-·자료실 AR-YYYYMMDD-NNNN), NULL 허용, 부분 UNIQUE(tenant_id, doc_no). 20261214_001 |
 | last_comment_count    | int       | 마지막 댓글 수               |
 
 역할:
@@ -1625,7 +1626,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 | tb_groupware_workspace_column | column_id, tenant_id, room_id, column_nm, column_color, sort_order, deleted_yn | 칸반 컬럼(소프트 삭제) |
 | tb_groupware_workspace_group | group_id, tenant_id, room_id, group_nm, access_level(read/write/admin), sort_order | 방 권한 그룹. 설정 저장 시 전체 교체 |
 | tb_groupware_workspace_member | member_id, tenant_id, group_id, member_type(USER/DEPARTMENT), user_id, department_id | 그룹 구성원. 부서는 직속 소속만 조회 시점에 판정 |
-| tb_groupware_workspace_post | post_id, tenant_id, room_id, column_id(NULL 허용), title, contents_html, writer_id, writer_name | 글(칸반 카드). 삭제 기능 없음 |
+| tb_groupware_workspace_post | post_id, tenant_id, room_id, column_id(NULL 허용), title, contents_html, writer_id, writer_name, doc_no(WS-YYYYMMDD-NNNN, NULL 허용, 부분 UNIQUE) | 글(칸반 카드). 삭제 기능 없음 |
 
 - 댓글은 `tb_common_comment`(owner_type `WORKSPACE`), 첨부는 `tb_common_file`(글 `WORKSPACE`, 댓글 `WORKSPACE_COMMENT`)을 재사용한다.
 - 권한: 메뉴 read(진입)·create(방 만들기) 외 쓰기는 방 권한 그룹 수준(read<write<admin)으로 판정한다.
@@ -1774,6 +1775,8 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 
 - 2026-10-22: 지정 tenant MCP로 기존 `tb_material_info`의 타입/길이/주석/제약을 확인하고 품목관리와 IDS 초기화 `20261022_010`을 정의했다. DDL 변경과 SQL 적용은 수행하지 않았다.
 
+- 2026-12-14: 공지·자료실·협업공간 글 문서번호를 위해 `tb_board_post.doc_no`, `tb_groupware_workspace_post.doc_no`(NULL 허용)와 부분 UNIQUE 인덱스를 추가하고 기존 글 번호를 채우는 `20261214_001` 스크립트를 작성했다. **상태: 미적용(오너 확인 대기)**. [backend/DATABASE/20261214](../../backend/DATABASE/20261214) 및 [docs/database/20261214](20261214) 참고.
+- 2026-12-14: 그룹웨어 변경 이력을 위해 공통코드 `CHANGE_MODULE`(GROUPWARE)·`CHANGE_DOC_TYPE`(APPROVAL_DOCUMENT·NOTICE·BOARD_ARCHIVE·WORKSPACE_POST) seed `20261214_002`를 작성했다(데이터 seed, 스키마 변경 없음). **상태: 미적용(오너 확인 대기)**. [docs/database/20261214](20261214) 참고.
 - 2026-10-22: 신규 환경용 그룹웨어 기준 DDL 및 공통코드 시드를 작성했다. MCP로 확인한 현행 그룹웨어 스키마 13개 테이블과 공통코드 5개 그룹/23개 항목을 반영했으며 현재 DB에는 적용하지 않았다. [backend/DATABASE/20261022](../../backend/DATABASE/20261022) 및 [docs/database/20261022](20261022) 참고.
 - 2026-10-22: 기존 eGov `ids` 테이블의 `tb_customer_info` generator counter를 기존 거래처 코드 최댓값 기준으로 초기화하는 `20261022_005` migration을 정의했다. tenant 전용 PostgreSQL MCP에서 `tb_customer_info`/`ids` 컬럼과 제약 메타데이터를 확인했고 업무 데이터 및 ID 카운터 행은 조회하지 않았다. 실제 DB에는 적용하지 않았다. [backend/DATABASE/20261022](../../backend/DATABASE/20261022) 및 [docs/database/20261022](20261022) 참고.
 
@@ -1835,3 +1838,17 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 | `tb_stock_ledger` (변경) | | `ck_stock_ledger_io_type`에 `SALES_DELIVERY` 추가(출고 부호 −1은 기존 규칙 ELSE) |
 
 - 기존 납품 상세는 `stock_status='NA'`로 남는다. LOT 미관리 품목은 공용 고정 LOT 행을 `lot_id`로 쓴다. 롤백은 SALES_DELIVERY 수불·LOT 상세·재고 처리 행이 있으면 중단한다. [변경 이력](20261209/20261209_002_change_sales_delivery_stock_link.md)
+
+### 공통 좋아요·북마크: tb_common_reaction (20261215_001, 적용 전)
+
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| reaction_id | bigserial PK | |
+| tenant_id | bigint NOT NULL | |
+| target_type | varchar(40) NOT NULL | DOCUMENT·NOTICE·WORKSPACE_POST |
+| target_id | bigint NOT NULL | |
+| reaction_type | varchar(10) NOT NULL | LIKE·BOOKMARK (CHECK) |
+| user_id | varchar(100) NOT NULL | 로그인 ID |
+| created_at | timestamp NOT NULL | 기본 now |
+
+UNIQUE(tenant_id, target_type, target_id, reaction_type, user_id), 인덱스 idx_tb_common_reaction_user(tenant_id, user_id, reaction_type, created_at DESC).

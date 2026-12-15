@@ -28,6 +28,8 @@ import egovframework.let.co.master.commoncode.domain.model.CommonCodeItemVO;
 import egovframework.let.co.master.commoncode.domain.repository.CommonCodeGroupDAO;
 import egovframework.let.co.master.commoncode.domain.repository.CommonCodeItemDAO;
 import egovframework.let.groupware.community.archive.domain.model.*;
+import egovframework.let.groupware.shared.service.GroupwareDocumentNoGenerator;
+import egovframework.let.groupware.shared.service.GroupwareDocumentNoGenerator.DocType;
 import egovframework.let.groupware.community.archive.domain.repository.ArchiveBoardDAO;
 import egovframework.let.groupware.community.common.CommunityCategoryValidator;
 
@@ -35,6 +37,8 @@ class ArchiveBoardServiceImplTest {
     private ArchiveBoardDAO dao;
     private CommonFileService files;
     private CommunityCategoryValidator categories;
+    private GroupwareDocumentNoGenerator docNos;
+    private egovframework.let.system.history.change.service.SystemChangeHistoryService history;
     private ArchiveBoardServiceImpl service;
     private LoginVO user;
     private Map<String, Object> config;
@@ -45,7 +49,10 @@ class ArchiveBoardServiceImplTest {
         dao = mock(ArchiveBoardDAO.class);
         files = mock(CommonFileService.class);
         categories = mock(CommunityCategoryValidator.class);
-        service = new ArchiveBoardServiceImpl(dao, files, categories);
+        docNos = mock(GroupwareDocumentNoGenerator.class);
+        when(docNos.issue(DocType.ARCHIVE, 71L)).thenReturn("AR-20261214-0001");
+        history = mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class);
+        service = new ArchiveBoardServiceImpl(dao, files, categories, docNos, history);
         user = new LoginVO();
         user.setTenantId(71L);
         user.setId("test-admin");
@@ -182,7 +189,82 @@ class ArchiveBoardServiceImplTest {
                         && "test-admin".equals(params.get("writerId"))
                         && "Test administrator".equals(params.get("writerName"))
                         && "test-admin".equals(params.get("lastModifiedBy"))
-                        && "Test administrator".equals(params.get("lastModifiedByName"))));
+                        && "Test administrator".equals(params.get("lastModifiedByName"))
+                        && "AR-20261214-0001".equals(params.get("docNo"))));
+    }
+
+    private ArchiveBoardPostVO storedPost(String title) {
+        ArchiveBoardPostVO post = new ArchiveBoardPostVO();
+        post.setPostId(13L);
+        post.setTitle(title);
+        post.setDocNo("AR-20261214-0001");
+        return post;
+    }
+
+    @Test
+    void directUploadRecordsTheCreatedArchivePost() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "manual.txt", "text/plain", new byte[] {1, 2});
+        ArchiveBoardPostVO stored = storedPost("manual.txt");
+        when(dao.insertArchivePost(anyMap())).thenReturn(13L);
+        when(dao.selectArchivePostById(anyMap())).thenReturn(stored);
+        CommonFileVO uploaded = ownedFile(77L);
+        when(files.uploadFile(eq(71L), eq("ARCHIVE"), eq(13L), any(), eq("test-admin"))).thenReturn(uploaded);
+        when(dao.selectArchiveFileItemById(anyMap())).thenReturn(new ArchiveBoardFileItemVO());
+
+        service.uploadFile(file, null, user);
+
+        verify(history).recordCreate(egovframework.let.system.history.change.service.ChangeDoc.BOARD_ARCHIVE, 71L,
+                "test-admin", 13L, "AR-20261214-0001", stored);
+    }
+
+    @Test
+    void createUpdateAndDeletePostRecordHistory() throws Exception {
+        ArchiveBoardPostVO before = storedPost("이전");
+        ArchiveBoardPostVO after = storedPost("이후");
+        when(dao.insertArchivePost(anyMap())).thenReturn(13L);
+        when(dao.selectArchivePostById(anyMap())).thenReturn(before);
+
+        service.createPost(payload, user);
+        verify(history).recordCreate(egovframework.let.system.history.change.service.ChangeDoc.BOARD_ARCHIVE, 71L,
+                "test-admin", 13L, "AR-20261214-0001", before);
+
+        when(dao.selectArchivePostById(anyMap())).thenReturn(before, after);
+        service.updatePost(13L, payload, user);
+        verify(history).recordUpdate(egovframework.let.system.history.change.service.ChangeDoc.BOARD_ARCHIVE, 71L,
+                "test-admin", 13L, "AR-20261214-0001", before, after);
+
+        when(dao.selectArchivePostById(anyMap())).thenReturn(after);
+        service.deletePost(13L, user);
+        verify(history).recordDelete(egovframework.let.system.history.change.service.ChangeDoc.BOARD_ARCHIVE, 71L,
+                "test-admin", 13L, "AR-20261214-0001", after);
+    }
+
+    @Test
+    void renamingAFileRecordsTheArchivePostUpdate() throws Exception {
+        ArchiveBoardFileVO attachment = new ArchiveBoardFileVO();
+        attachment.setBoardFileId(31L);
+        attachment.setTenantId(71L);
+        attachment.setPostId(13L);
+        attachment.setOwnerType("ARCHIVE");
+        attachment.setFileUsageType("ATTACHMENT");
+        attachment.setDeletedYn("N");
+        when(dao.selectArchiveAttachmentById(anyMap())).thenReturn(attachment);
+        when(files.listFiles(71L, "ARCHIVE", 13L)).thenReturn(Collections.singletonList(ownedFile(31L)));
+        ArchiveBoardPostVO before = storedPost("old.txt");
+        ArchiveBoardPostVO after = storedPost("new.txt");
+        // 첨부 검증(requirePost) → 이력용 변경 전 조회 → 변경 후 조회 순서
+        when(dao.selectArchivePostById(anyMap())).thenReturn(before, before, after);
+        ArchiveBoardFileItemVO item = new ArchiveBoardFileItemVO();
+        item.setBoardFileId(31L);
+        when(dao.selectArchiveFileItemById(anyMap())).thenReturn(item);
+        ArchiveBoardFileUpdateRequestVO request = new ArchiveBoardFileUpdateRequestVO();
+        request.setPostId(13L);
+        request.setFileName("new.txt");
+
+        service.updateFile(31L, request, user);
+
+        verify(history).recordUpdate(egovframework.let.system.history.change.service.ChangeDoc.BOARD_ARCHIVE, 71L,
+                "test-admin", 13L, "AR-20261214-0001", before, after);
     }
 
     @Test
@@ -227,7 +309,7 @@ class ArchiveBoardServiceImplTest {
         assertThat(params.getValue()).containsEntry("tenantId", 71L).containsEntry("boardTypeCode", "ARCHIVE")
                 .containsEntry("contents", payload.getContents()).containsEntry("contentsText", payload.getContents())
                 .containsEntry("writerId", "test-admin").containsEntry("title", "Manual")
-                .containsEntry("categoryCode", "GENERAL");
+                .containsEntry("categoryCode", "GENERAL").containsEntry("docNo", "AR-20261214-0001");
         verify(dao).updateArchivePost(argThat(map -> payload.getContents().equals(map.get("contents"))
                 && payload.getContents().equals(map.get("contentsText")) && Long.valueOf(71).equals(map.get("tenantId"))));
         verify(categories, times(2)).validate(71L, "ARCHIVE", "GENERAL");
@@ -273,7 +355,7 @@ class ArchiveBoardServiceImplTest {
     void realValidatorAcceptsArchiveCategoryAndRejectsInactiveWrongGroupAndUnknown() throws Exception {
         CommonCodeGroupDAO groups = mock(CommonCodeGroupDAO.class);
         CommonCodeItemDAO items = mock(CommonCodeItemDAO.class);
-        service = new ArchiveBoardServiceImpl(dao, files, new CommunityCategoryValidator(groups, items));
+        service = new ArchiveBoardServiceImpl(dao, files, new CommunityCategoryValidator(groups, items), docNos);
         CommonCodeGroupVO group = new CommonCodeGroupVO();
         group.setCommonCodeGroupId(202L);
         group.setGroupCode("WF_ARCHIVE_CATEGORY");
@@ -400,10 +482,11 @@ class ArchiveBoardServiceImplTest {
         InOrder order = inOrder(dao, files);
         order.verify(dao).selectArchivePostForUpdate(argThat(map -> Long.valueOf(71).equals(map.get("tenantId"))
                 && Long.valueOf(13).equals(map.get("postId"))));
+        // 이력용 삭제 전 스냅샷은 잠금 뒤에 읽는다(잠금 전 조회 금지 원칙 유지).
+        order.verify(dao).selectArchivePostById(anyMap());
         order.verify(files).listFiles(71L, "ARCHIVE", 13L);
         order.verify(files).deleteFile(71L, "ARCHIVE", 13L, 31L);
         order.verify(dao).softDeleteArchivePost(anyMap());
-        verify(dao, never()).selectArchivePostById(anyMap());
     }
 
     @Test

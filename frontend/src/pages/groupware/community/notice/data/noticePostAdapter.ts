@@ -62,6 +62,7 @@ export function mapNoticePost(
 
   return {
     id: Number(post.postId ?? 0),
+    docNo: post.docNo ?? undefined,
     writerId: post.writerId ?? undefined,
     writerProfileImage: post.writerProfileImage,
     isPostOwner: Boolean(
@@ -89,9 +90,9 @@ export function mapNoticePost(
         : Number(post.commentCount) || 0,
     hasPreviousComments: post.hasPreviousComments,
     nextBeforeCommentId: post.nextBeforeCommentId,
-    likeCount: 0,
-    liked: false,
-    bookmarked: false,
+    likeCount: Number(post.likeCount ?? 0) || 0,
+    liked: Boolean(post.liked),
+    bookmarked: Boolean(post.bookmarked),
     isPinned: post.isPinned ?? 'N',
     loginPopupYn: post.loginPopupYn ?? 'N',
     popupEndDate: post.popupEndDate,

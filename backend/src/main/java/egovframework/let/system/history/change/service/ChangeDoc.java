@@ -34,7 +34,11 @@ public enum ChangeDoc {
     CUSTOMER("COMMON", "거래처", "/co/master/customers"),
     WAREHOUSE("COMMON", "창고", "/co/master/warehouse"),
     WAREHOUSE_LOCATION("COMMON", "Location", "/co/master/location"),
-    DEPARTMENT("HR", "부서", "/hr/info/department-manage");
+    DEPARTMENT("HR", "부서", "/hr/info/department-manage"),
+    APPROVAL_DOCUMENT("GROUPWARE", "전자결재 문서", "/groupware/doc/write"),
+    NOTICE("GROUPWARE", "공지사항", "/groupware/community/notice"),
+    BOARD_ARCHIVE("GROUPWARE", "자료실", "/groupware/community/archive"),
+    WORKSPACE_POST("GROUPWARE", "협업공간 글", "/groupware/community/workspace");
 
     private final String moduleCd;
     private final String label;

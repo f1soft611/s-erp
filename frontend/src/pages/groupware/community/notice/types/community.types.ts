@@ -1,3 +1,4 @@
+import type { OwnerCommentItem } from '../../../../../shared/comments/ownerCommentTree';
 import type { CommonCommentItem } from '../../../../../shared/services/commonContentApi';
 
 export type NoticeBoardAttachmentApi = {
@@ -25,7 +26,12 @@ export type NoticeEmbeddedImageApi = {
 
 export type NoticeBoardPostApi = {
   postId?: number | string | null;
+  /** 서버 좋아요·북마크 요약(`tb_common_reaction`). 목록·상세 조회 시 서비스가 채운다. */
+  likeCount?: number;
+  liked?: boolean;
+  bookmarked?: boolean;
   title?: string | null;
+  docNo?: string | null;
   noticeGubunCode?: string | null;
   contents?: string | null;
   contentsHtml?: string | null;
@@ -141,6 +147,8 @@ export type NoticeCommentItem = {
   content: string;
   isDeleted?: boolean;
   isEditable?: boolean;
+  isSystemEvent?: boolean;
+  systemEventBadge?: OwnerCommentItem['systemEventBadge'];
   attachments?: Array<{
     id: string;
     name: string;
@@ -154,6 +162,8 @@ export type NoticeCommentItem = {
 
 export type NoticeFeedItem = {
   id: number;
+  /** 문서번호(NT-YYYYMMDD-NNNN). 번호 부여 전 데이터는 없음 */
+  docNo?: string | null;
   writerId?: string | null;
   writerProfileImage?: string | null;
   isPostOwner?: boolean;

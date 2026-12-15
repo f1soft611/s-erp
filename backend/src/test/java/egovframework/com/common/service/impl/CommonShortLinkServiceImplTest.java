@@ -97,6 +97,7 @@ class CommonShortLinkServiceImplTest {
     @CsvSource({
         "DOCUMENT,/groupware/doc/write?documentId=42",
         "NOTICE,/groupware/community/notice?dashboardPostId=42",
+        "WORKSPACE_POST,/groupware/community/workspace?workspacePostId=42",
         "SALES_QUOTATION,/sales/quotation/quotation-status?quotationId=42",
         "SALES_ORDER,/sales/order/status?salesOrderId=42",
         "SALES_DELIVERY_PLAN,/sales/delivery-plan/delivery-plan-status?deliveryPlanId=42",
@@ -136,6 +137,21 @@ class CommonShortLinkServiceImplTest {
 
         assertThat(service.resolveInternalDetails(user, "AAAAAAAAAAAAAAAAAAAAAA"))
                 .containsEntry("preview", Collections.<String, Object>singletonMap("title", "공지"));
+    }
+
+    @Test
+    void workspacePostLinkResolvesWithPreview() throws Exception {
+        CommonShortLinkVO row = new CommonShortLinkVO();
+        row.setLinkScope("INTERNAL");
+        row.setTenantId(11L);
+        row.setContentType("WORKSPACE_POST");
+        row.setContentId(42L);
+        LoginVO user = user(11L);
+        when(dao.findByCode("AAAAAAAAAAAAAAAAAAAAAA")).thenReturn(row);
+        when(access.workspacePostPreview(user, 42L)).thenReturn(Collections.<String, Object>singletonMap("title", "글"));
+
+        assertThat(service.resolveInternalDetails(user, "AAAAAAAAAAAAAAAAAAAAAA"))
+                .containsEntry("preview", Collections.<String, Object>singletonMap("title", "글"));
     }
 
     @Test

@@ -206,6 +206,33 @@ describe('CommunityNoticePage local updates', () => {
     });
   });
 
+  it.each([
+    ['NT-20261214-0001', '문서번호: NT-20261214-0001'],
+    [undefined, null],
+  ])('shows the document number %s at the top of the requested notice detail panel', async (docNo, expectedSubtitle) => {
+    noticeServiceMocks.fetchNoticePostDetail.mockImplementation(async (id: number) => ({
+      ...detail, postId: id, title: `번호 공지 ${id}`, docNo,
+    }));
+    render(
+      <ThemeProvider theme={createTheme()}>
+        <NotificationProvider>
+          <CommunityNoticePage
+            selectedModule={selectedModule}
+            currentMenuName="공지사항"
+            content={content}
+            requestedPostId={61}
+          />
+        </NotificationProvider>
+      </ThemeProvider>,
+    );
+    await screen.findAllByText('번호 공지 61');
+    if (expectedSubtitle) {
+      expect(await screen.findByText(expectedSubtitle)).toBeInTheDocument();
+    } else {
+      expect(screen.queryByText(/문서번호/)).not.toBeInTheDocument();
+    }
+  });
+
   it('opens a different linked notice without remounting the notice page', async () => {
     const renderLinked = (requestedPostId: number) => (
       <ThemeProvider theme={createTheme()}>
@@ -234,6 +261,42 @@ describe('CommunityNoticePage local updates', () => {
       expect(noticeServiceMocks.fetchNoticePostDetail).toHaveBeenCalledWith(52);
     });
     await screen.findAllByText('연결 공지 52');
+  });
+
+  it('shows a change-history system comment as a read-only event without reply or menu', async () => {
+    const systemDetail = {
+      ...detail,
+      comments: [
+        {
+          commentId: 77,
+          writerName: '관리자',
+          writerId: noticeTestAuth.userId,
+          content: '공지사항을(를) 변경했습니다. (번호: NT-20261026-0001)',
+          commentType: 'SYSTEM',
+          eventType: 'DOC_UPDATED',
+        },
+      ],
+      commentCount: 1,
+    };
+    noticeServiceMocks.fetchNoticePostDetail.mockImplementation(async (id: number) => ({ ...systemDetail, postId: id }));
+    noticeServiceMocks.fetchNoticePosts.mockResolvedValue([{ ...systemDetail, isPinned: 'N' }]);
+    render(
+      <ThemeProvider theme={createTheme()}>
+        <NotificationProvider>
+          <CommunityNoticePage
+            selectedModule={selectedModule}
+            currentMenuName="공지사항"
+            content={content}
+            requestedPostId={61}
+          />
+        </NotificationProvider>
+      </ThemeProvider>,
+    );
+
+    expect((await screen.findAllByText(/공지사항을\(를\) 변경했습니다/)).length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId('system-event-badge')[0]).toHaveTextContent('변경');
+    expect(screen.queryByRole('button', { name: '답글' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /댓글 메뉴/ })).not.toBeInTheDocument();
   });
 
   it('keeps the initial skeleton until the notice API resolves', async () => {
@@ -876,7 +939,7 @@ describe('CommunityNoticePage local updates', () => {
         undefined,
       );
       expect(screen.getByText('새 댓글')).toBeInTheDocument();
-      expect(screen.getByText('댓글 6')).toBeInTheDocument();
+      expect(screen.getByText('댓글 (6)')).toBeInTheDocument();
     });
 
     expect(noticeServiceMocks.fetchNoticePostDetail).toHaveBeenCalledWith(1);
@@ -961,7 +1024,7 @@ describe('CommunityNoticePage local updates', () => {
         10,
       );
       expect(screen.getByText('새 답글')).toBeInTheDocument();
-      expect(screen.getByText('댓글 2')).toBeInTheDocument();
+      expect(screen.getByText('댓글 (2)')).toBeInTheDocument();
     });
 
     await act(async () => {
@@ -980,7 +1043,7 @@ describe('CommunityNoticePage local updates', () => {
         commentCount: 2,
       });
     });
-    expect(screen.getByText('댓글 2')).toBeInTheDocument();
+    expect(screen.getByText('댓글 (2)')).toBeInTheDocument();
   });
 
   it('keeps all loaded notice comments and the remaining count after creating a comment', async () => {
@@ -1916,7 +1979,7 @@ describe('CommunityNoticePage local updates', () => {
       await screen.findByText('[작성자에 의해 삭제 되었습니다.]'),
     ).toBeInTheDocument();
     expect(screen.getByText('보존할 답글')).toBeInTheDocument();
-    expect(screen.getByText('댓글 1')).toBeInTheDocument();
+    expect(screen.getByText('댓글 (1)')).toBeInTheDocument();
     if (!resolveDetail) throw new Error('Detail response was not requested.');
     await act(async () => {
       resolveDetail({ ...detail, comments, commentCount: 2 });
@@ -1925,7 +1988,7 @@ describe('CommunityNoticePage local updates', () => {
       screen.getByText('[작성자에 의해 삭제 되었습니다.]'),
     ).toBeInTheDocument();
     expect(screen.getByText('보존할 답글')).toBeInTheDocument();
-    expect(screen.getByText('댓글 1')).toBeInTheDocument();
+    expect(screen.getByText('댓글 (1)')).toBeInTheDocument();
   });
 
   it('keeps the notice when notice deletion fails', async () => {

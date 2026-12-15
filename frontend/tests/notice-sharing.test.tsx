@@ -10,6 +10,11 @@ import { ApiResponseError } from '../src/shared/services/apiErrors';
 import { getShortLinkScope } from '../src/shared/services/documentShareApi';
 import { resolveShortLink } from '../src/shared/services/shortLink.service';
 
+vi.mock('../src/shared/components/change-history/ChangeHistoryPanel', () => ({
+  ChangeHistoryPanel: (props: { docType: string; docId: number }) => (
+    <div data-testid="history-panel-stub">{props.docType}:{props.docId}</div>
+  ),
+}));
 vi.mock('../src/shared/services/documentShareApi', () => ({ getShortLinkScope: vi.fn() }));
 vi.mock('../src/shared/services/shortLink.service', () => ({ resolveShortLink: vi.fn() }));
 
@@ -86,6 +91,18 @@ describe('notice sharing UI', () => {
     expect(screen.queryByRole('button', { name: '상단 고정 패널 공지' })).not.toBeInTheDocument();
   });
 
+  it('shows the notice document number at the top of the linked notice panel', async () => {
+    noticeShareMocks.fetchNoticePostDetail.mockResolvedValueOnce({
+      postId: '99',
+      title: '패널 공지',
+      docNo: 'NT-20261214-0007',
+      contentsHtml: '<p>패널 본문</p>',
+    });
+    render(<NoticeLinkedDetailPanel noticeId={99} onClose={vi.fn()} onOpenNotice={vi.fn()} />);
+
+    expect(await screen.findByText('문서번호: NT-20261214-0007')).toBeInTheDocument();
+  });
+
   it('shows the common panel failure state with retry for a server failure', async () => {
     noticeShareMocks.fetchNoticePostDetail.mockRejectedValueOnce(new ApiResponseError('boom', 500));
     render(<NoticeLinkedDetailPanel noticeId={99} onClose={vi.fn()} onOpenNotice={vi.fn()} />);
@@ -115,6 +132,20 @@ describe('notice sharing UI', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: '공지 공유하기' }));
 
     expect(onShare).toHaveBeenCalledWith(item.id);
+  });
+
+  it('orders the more menu as share, divider, edit, history, delete and opens the change history', () => {
+    const item = noticeFeed[0];
+    render(<NoticeFeedList items={[item]} isDark={false} onShare={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: `공지 메뉴 ${item.title}` }));
+    const menu = screen.getByRole('menu');
+    expect(within(menu).getAllByRole('menuitem').map((entry) => entry.textContent))
+      .toEqual(['공지 공유하기', '수정', '이력보기', '삭제']);
+    expect(within(menu).getAllByRole('separator')).toHaveLength(1);
+
+    fireEvent.click(within(menu).getByRole('menuitem', { name: '이력보기' }));
+    expect(screen.getByTestId('history-panel-stub')).toHaveTextContent(`NOTICE:${item.id}`);
   });
 
   it('previews notice links in the body and comments and opens the linked notice', async () => {

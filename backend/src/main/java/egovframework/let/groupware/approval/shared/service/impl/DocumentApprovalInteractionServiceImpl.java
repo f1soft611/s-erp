@@ -37,6 +37,9 @@ import egovframework.let.groupware.approval.domain.model.DocumentApprovalWorkflo
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalReferenceConfirmationVO;
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalFinalConfirmationVO;
 import egovframework.let.groupware.approval.domain.repository.DocumentApprovalDAO;
+import egovframework.let.groupware.approval.domain.model.DocumentApprovalHistoryVO;
+import egovframework.let.groupware.approval.history.service.impl.DocumentApprovalHistoryRecorder;
+import org.springframework.beans.factory.annotation.Autowired;
 import egovframework.let.groupware.approval.shared.service.DocumentApprovalInteractionService;
 import egovframework.let.groupware.approval.common.service.DocumentApprovalDraftSupportService;
 import egovframework.let.groupware.approval.common.service.DocumentApprovalCommentSupportService;
@@ -62,12 +65,25 @@ public class DocumentApprovalInteractionServiceImpl extends EgovAbstractServiceI
     private final DocumentApprovalDraftSupportService draftSupportService;
     private final DocumentApprovalCommentSupportService commentSupportService;
     private final NotificationService notificationService;
+    private final DocumentApprovalHistoryRecorder historyRecorder;
     public DocumentApprovalInteractionServiceImpl(DocumentApprovalDAO documentApprovalDAO, CommonCommentDAO commonCommentDAO,
             CommonFileService commonFileService, EmbeddedImageStorageService imageStorageService,
             DocumentApprovalAccessService documentApprovalAccessService,
             DocumentApprovalDraftSupportService draftSupportService,
             DocumentApprovalCommentSupportService commentSupportService,
             NotificationService notificationService) {
+        this(documentApprovalDAO, commonCommentDAO, commonFileService, imageStorageService, documentApprovalAccessService,
+                draftSupportService, commentSupportService, notificationService, null);
+    }
+
+    @Autowired
+    public DocumentApprovalInteractionServiceImpl(DocumentApprovalDAO documentApprovalDAO, CommonCommentDAO commonCommentDAO,
+            CommonFileService commonFileService, EmbeddedImageStorageService imageStorageService,
+            DocumentApprovalAccessService documentApprovalAccessService,
+            DocumentApprovalDraftSupportService draftSupportService,
+            DocumentApprovalCommentSupportService commentSupportService,
+            NotificationService notificationService, DocumentApprovalHistoryRecorder historyRecorder) {
+        this.historyRecorder = historyRecorder;
         this.documentApprovalDAO = documentApprovalDAO;
         this.commonCommentDAO = commonCommentDAO;
         this.commonFileService = commonFileService;
@@ -129,6 +145,7 @@ public class DocumentApprovalInteractionServiceImpl extends EgovAbstractServiceI
         if (document == null || !user.getId().equals(document.getDrafterId())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "결재신청할 문서를 찾을 수 없습니다.");
         }
+        DocumentApprovalHistoryVO historyBefore = historyBefore(user, electronicApprovalId);
         String previousStatus = document.getDocumentStatus();
         if (!"DRAFT".equals(previousStatus) && !"REVISION_REQUESTED".equals(previousStatus)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "현재 상태에서는 결재신청할 수 없습니다.");
@@ -181,6 +198,7 @@ public class DocumentApprovalInteractionServiceImpl extends EgovAbstractServiceI
         String notificationTitle = businessContact ? "업무연락 도착"
                 : "RESUBMITTED".equals(eventType) ? "재상신 결재 요청" : "결재 요청";
         notifyApprovalRecipients(user, eventId, recipientUserIds, notificationTitle, request.getTitle());
+        historyUpdated(user, electronicApprovalId, historyBefore);
         return draftSupportService.persistedDraftResponse(user, electronicApprovalId);
     }
 
@@ -211,6 +229,7 @@ public class DocumentApprovalInteractionServiceImpl extends EgovAbstractServiceI
         if (document == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "결재 문서를 찾을 수 없습니다.");
         }
+        DocumentApprovalHistoryVO historyBefore = historyBefore(user, electronicApprovalId);
         String previousStatus = document.getDocumentStatus();
         if (!"PENDING".equals(previousStatus) && !"IN_PROGRESS".equals(previousStatus)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "현재 상태에서는 결재 처리할 수 없습니다.");
@@ -309,6 +328,7 @@ public class DocumentApprovalInteractionServiceImpl extends EgovAbstractServiceI
             notifyApprovalRecipients(user, completionEventId, Collections.singletonList(drafterUserId),
                     "최종 승인", document.getTitle());
         }
+        historyUpdated(user, electronicApprovalId, historyBefore);
         return draftSupportService.workflowResponse(electronicApprovalId, nextStatus);
     }
 
@@ -673,6 +693,7 @@ public class DocumentApprovalInteractionServiceImpl extends EgovAbstractServiceI
         if (!"PENDING".equals(document.getDocumentStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "현재 상태에서는 결재신청을 취소할 수 없습니다.");
         }
+        DocumentApprovalHistoryVO historyBefore = historyBefore(user, electronicApprovalId);
 
         Map<String, Object> documentParams = new HashMap<>(params);
         documentParams.put("actorId", user.getId());
@@ -681,6 +702,7 @@ public class DocumentApprovalInteractionServiceImpl extends EgovAbstractServiceI
             throw new ResponseStatusException(HttpStatus.CONFLICT, "문서 상태가 변경되어 결재신청을 취소할 수 없습니다.");
         }
         draftSupportService.insertSystemEvent(user, electronicApprovalId, "SUBMISSION_CANCELED", "결재신청이 취소되었습니다.");
+        historyUpdated(user, electronicApprovalId, historyBefore);
         return draftSupportService.workflowResponse(electronicApprovalId, "DRAFT");
     }
 
@@ -700,6 +722,7 @@ public class DocumentApprovalInteractionServiceImpl extends EgovAbstractServiceI
         if (document == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "결재 문서를 찾을 수 없습니다.");
         }
+        DocumentApprovalHistoryVO historyBefore = historyBefore(user, electronicApprovalId);
         String previousStatus = document.getDocumentStatus();
         if (!"PENDING".equals(previousStatus) && !"IN_PROGRESS".equals(previousStatus)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "현재 상태에서는 승인을 취소할 수 없습니다.");
@@ -736,6 +759,7 @@ public class DocumentApprovalInteractionServiceImpl extends EgovAbstractServiceI
             throw new ResponseStatusException(HttpStatus.CONFLICT, "문서 상태가 변경되어 승인을 취소할 수 없습니다.");
         }
         draftSupportService.insertSystemEvent(user, electronicApprovalId, "APPROVAL_CANCELED", "결재 승인이 취소되었습니다.");
+        historyUpdated(user, electronicApprovalId, historyBefore);
         return draftSupportService.workflowResponse(electronicApprovalId, nextStatus);
     }
 
@@ -807,11 +831,15 @@ public class DocumentApprovalInteractionServiceImpl extends EgovAbstractServiceI
         if (!canDelete) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "현재 상태에서는 문서를 삭제할 수 없습니다.");
         }
+        DocumentApprovalHistoryVO historyBefore = historyBefore(user, electronicApprovalId);
         params.put("actorId", user.getId());
         if (documentApprovalDAO.softDeleteDocumentApproval(params) != 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "문서 상태가 변경되어 삭제할 수 없습니다.");
         }
         draftSupportService.insertSystemEvent(user, electronicApprovalId, "DELETED", "문서가 삭제되었습니다.");
+        if (historyRecorder != null) {
+            historyRecorder.deleted(user, electronicApprovalId, historyBefore);
+        }
     }
 
     @Override
@@ -1111,6 +1139,17 @@ public class DocumentApprovalInteractionServiceImpl extends EgovAbstractServiceI
                         && "ATTACHMENT".equals(file.getFileUsageType()));
         if (!ownedFileExists) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "첨부파일을 찾을 수 없습니다.");
+        }
+    }
+
+    private DocumentApprovalHistoryVO historyBefore(LoginVO user, Long electronicApprovalId) throws Exception {
+        return historyRecorder == null ? null : historyRecorder.snapshot(user, electronicApprovalId);
+    }
+
+    private void historyUpdated(LoginVO user, Long electronicApprovalId, DocumentApprovalHistoryVO before)
+            throws Exception {
+        if (historyRecorder != null) {
+            historyRecorder.updated(user, electronicApprovalId, before);
         }
     }
 }

@@ -34,7 +34,8 @@ class ArchiveBoardTenantScopeMapperTest {
         BoundSql insert = sql(configuration, "insertArchivePost");
         assertThat(insert.getSql()).contains("tenant_id", "board_type_code", "'ARCHIVE'", "category_code",
                 "contents_text").doesNotContain("contents_html", "contents_json", "notice_gubun_code");
-        assertThat(properties(insert)).contains("tenantId", "categoryCode");
+        assertThat(insert.getSql()).contains("doc_no");
+        assertThat(properties(insert)).contains("tenantId", "categoryCode", "docNo");
         assertThat(properties(insert).stream().filter("contents"::equals).count()).isEqualTo(2);
         BoundSql update = sql(configuration, "updateArchivePost");
         assertThat(properties(update).stream().filter("contents"::equals).count()).isEqualTo(2);

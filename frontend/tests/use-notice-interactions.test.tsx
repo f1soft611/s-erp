@@ -20,6 +20,8 @@ const notice: NoticeFeedItem = {
 const apiMocks = vi.hoisted(() => ({
   fetchNoticePostDetail: vi.fn(),
 }));
+const reactionMocks = vi.hoisted(() => ({ setReaction: vi.fn() }));
+vi.mock('../src/shared/services/reaction.service', () => reactionMocks);
 
 vi.mock(
   '../src/pages/groupware/community/notice/services/noticeBoardService',
@@ -42,27 +44,67 @@ describe('useNoticeInteractions', () => {
     expect(result.current.selectedNotice?.title).toBe('오래된 고정 공지');
   });
 
-  it('updates likes and bookmarks optimistically and reports both actions', () => {
-    const showSuccess = vi.fn();
-    const { result } = renderHook(() => {
+  function renderInteractions(showError = vi.fn(), showSuccess = vi.fn()) {
+    return renderHook(() => {
       const [noticeItems, setNoticeItems] = useState([notice]);
+      const [pinnedNoticeItems, setPinnedNoticeItems] = useState<NoticeFeedItem[]>([{ ...notice }]);
       const interactions = useNoticeInteractions({
+        noticeItems,
         setNoticeItems,
-        setPinnedNoticeItems: () => undefined,
+        pinnedNoticeItems,
+        setPinnedNoticeItems,
         noticeGubunNamesRef: { current: new Map() },
-        showError: vi.fn(),
+        showError,
         showSuccess,
       });
-      return { noticeItems, interactions };
+      return { noticeItems, pinnedNoticeItems, interactions };
     });
+  }
 
-    act(() => result.current.interactions.handleToggleLike(1));
-    expect(result.current.noticeItems[0].liked).toBe(true);
-    expect(result.current.noticeItems[0].likeCount).toBe(3);
+  it('saves a like to the server, shows it at once and applies the server count to list and pinned copies', async () => {
+    const showSuccess = vi.fn();
+    let resolveServer: (value: unknown) => void = () => undefined;
+    reactionMocks.setReaction.mockReset();
+    reactionMocks.setReaction.mockReturnValue(new Promise((resolve) => { resolveServer = resolve; }));
+    const { result } = renderInteractions(vi.fn(), showSuccess);
 
-    act(() => result.current.interactions.handleToggleBookmark(1));
+    let pending: Promise<void> | void = undefined;
+    act(() => { pending = result.current.interactions.handleToggleLike(1); });
+    expect(result.current.noticeItems[0]).toMatchObject({ liked: true, likeCount: 3 });
+    expect(reactionMocks.setReaction).toHaveBeenCalledWith('NOTICE', 1, 'LIKE', true);
+
+    await act(async () => { resolveServer({ likeCount: 5, liked: true, bookmarked: false }); await pending; });
+    expect(result.current.noticeItems[0]).toMatchObject({ liked: true, likeCount: 5 });
+    expect(result.current.pinnedNoticeItems[0]).toMatchObject({ liked: true, likeCount: 5 });
+    expect(showSuccess).toHaveBeenCalledWith('좋아요 상태가 반영되었습니다.');
+  });
+
+  it('saves a bookmark with the target state and keeps the server result', async () => {
+    reactionMocks.setReaction.mockReset();
+    reactionMocks.setReaction.mockResolvedValue({ likeCount: 2, liked: false, bookmarked: true });
+    const showSuccess = vi.fn();
+    const { result } = renderInteractions(vi.fn(), showSuccess);
+
+    await act(async () => { await result.current.interactions.handleToggleBookmark(1); });
+
+    expect(reactionMocks.setReaction).toHaveBeenCalledWith('NOTICE', 1, 'BOOKMARK', true);
     expect(result.current.noticeItems[0].bookmarked).toBe(true);
-    expect(showSuccess).toHaveBeenCalledTimes(2);
+    expect(showSuccess).toHaveBeenCalledWith('북마크 상태가 반영되었습니다.');
+  });
+
+  it('rolls the like back and shows an error when the server rejects it', async () => {
+    reactionMocks.setReaction.mockReset();
+    reactionMocks.setReaction.mockRejectedValue(new Error('boom'));
+    const showError = vi.fn();
+    const showSuccess = vi.fn();
+    const { result } = renderInteractions(showError, showSuccess);
+
+    await act(async () => { await result.current.interactions.handleToggleLike(1); });
+
+    expect(result.current.noticeItems[0]).toMatchObject({ liked: false, likeCount: 2 });
+    expect(result.current.pinnedNoticeItems[0]).toMatchObject({ liked: false, likeCount: 2 });
+    expect(showError).toHaveBeenCalledWith('좋아요를 저장하지 못했습니다. 다시 시도해 주세요.');
+    expect(showSuccess).not.toHaveBeenCalled();
   });
 
   it('loads a selected notice detail while preserving local reaction state', async () => {

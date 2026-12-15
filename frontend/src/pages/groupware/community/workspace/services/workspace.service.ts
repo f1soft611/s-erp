@@ -7,6 +7,7 @@ import {
   apiPostFormData,
   apiPut,
 } from '../../../../../shared/services/apiClient';
+import { fetchReactionSummaries } from '../../../../../shared/services/reaction.service';
 import { isHexColor } from '../data/workspaceColors';
 import { defaultPrefs, reconcilePrefs } from '../data/workspacePrefs';
 import type {
@@ -40,6 +41,8 @@ type CommentApi = {
   body?: string;
   createdAt: string;
   deleted?: boolean;
+  commentType?: string | null;
+  eventType?: string | null;
   attachments?: AttachmentApi[];
   replies?: CommentApi[];
 };
@@ -47,6 +50,7 @@ type PostApi = {
   postId: Id;
   roomId: Id;
   title: string;
+  docNo?: string | null;
   body?: string;
   columnId?: Id | null;
   writerId: string;
@@ -85,12 +89,14 @@ const toComment = (item: CommentApi): WorkspaceComment => ({
   replies: (item.replies ?? []).map(toComment),
   ...((item.attachments ?? []).length > 0 ? { attachments: (item.attachments ?? []).map(toAttachment) } : {}),
   ...(item.deleted ? { deleted: true } : {}),
+  ...(item.commentType === 'SYSTEM' ? { systemEventType: item.eventType ?? '' } : {}),
 });
 
 const toPost = (item: PostApi): WorkspacePost => ({
   id: String(item.postId),
   roomId: String(item.roomId),
   title: item.title,
+  ...(item.docNo ? { docNo: item.docNo } : {}),
   body: item.body ?? '',
   authorId: item.writerId,
   authorName: item.writerName ?? '',
@@ -100,6 +106,17 @@ const toPost = (item: PostApi): WorkspacePost => ({
   attachments: (item.attachments ?? []).map(toAttachment),
   comments: (item.comments ?? []).map(toComment),
 });
+
+/** 글 목록·단건에 서버 좋아요·북마크 요약을 한 번에 붙인다. 조회 실패 시 0/false로 둔다. */
+async function withReactions(posts: WorkspacePost[]): Promise<WorkspacePost[]> {
+  const ids = posts.map((post) => Number(post.id)).filter((id) => Number.isSafeInteger(id) && id > 0);
+  if (ids.length === 0) return posts;
+  const summaries = await fetchReactionSummaries('WORKSPACE_POST', ids);
+  return posts.map((post) => {
+    const state = summaries[Number(post.id)];
+    return { ...post, likeCount: state?.likeCount ?? 0, liked: state?.liked ?? false, bookmarked: state?.bookmarked ?? false };
+  });
+}
 
 const toMember = (item: MemberApi): WorkspaceMember =>
   item.type === 'DEPARTMENT'
@@ -202,7 +219,7 @@ export async function listPosts(roomId: string, query: WorkspacePostPageQuery = 
     columnCounts?: Array<{ columnId: Id; totalCount: number }>;
   }>(`${API}/rooms/${roomId}/posts?${params.toString()}`);
   return {
-    items: (result.items ?? []).map(toPost),
+    items: await withReactions((result.items ?? []).map(toPost)),
     nextCursor: result.nextCursor ?? null,
     totalCount: result.totalCount ?? 0,
     columnCounts: (result.columnCounts ?? []).map((item) => ({ columnId: String(item.columnId), totalCount: item.totalCount })),
@@ -218,7 +235,7 @@ export async function locateComment(commentId: string): Promise<{ roomId: string
 /** 글 한 건(댓글·첨부 포함). 목록의 첫 페이지 밖에 있는 글도 열 수 있다. */
 export async function getPost(postId: string): Promise<WorkspacePost> {
   const result = await apiGet<{ item: PostApi }>(`${API}/posts/${postId}`);
-  return toPost(result.item);
+  return (await withReactions([toPost(result.item)]))[0];
 }
 
 const UPLOAD_FAILED = '첨부 파일을 올리지 못했습니다.';

@@ -627,7 +627,7 @@ describe('document approval service', () => {
 
     await expect(
       listDocumentApprovals('ALL', undefined, undefined, true),
-    ).resolves.toEqual([feedItem]);
+    ).resolves.toEqual([{ ...feedItem, likeCount: 0, liked: false, bookmarked: false }]);
     expect(api.get).toHaveBeenCalledWith(
       '/api/v1/groupware/approvals/documents?scope=ALL&includeDetails=true',
     );
@@ -638,6 +638,30 @@ describe('document approval service', () => {
     await expect(
       listDocumentApprovals('ALL', undefined, undefined, true),
     ).rejects.toThrow('전자결재 문서 피드 응답을 확인할 수 없습니다.');
+  });
+
+  it('merges the server like/bookmark summary into detailed feed pages and pinned feeds', async () => {
+    const feedItem = {
+      electronicApprovalId: 41, documentNo: 'EA-20261010-0001', eabusNo: '001', documentType: 'DRAFTING',
+      documentStatus: 'PENDING', title: '피드 문서', drafterName: '홍길동', summary: '요약', viewCount: 2,
+      isDrafter: false, draftingWorkCategoryId: null, contentsJson: '{"type":"doc"}', contentsHtml: '<p>본문</p>',
+      contentsText: '본문', approvalLines: [], attachments: [], systemEvents: [], comments: [], commentCount: 0,
+      hasPreviousComments: false, nextBeforeCommentId: null,
+    };
+    api.get.mockImplementation(async (path: string) => {
+      if (path.includes('/common/reactions/summary')) {
+        return { items: { '41': { likeCount: 5, liked: true, bookmarked: true } } };
+      }
+      if (path.includes('/documents/pinned')) return { resultList: [feedItem], totalRowCount: 1 };
+      return { resultList: [feedItem], totalRowCount: 1 };
+    });
+
+    const page = await listDocumentApprovals('ALL', undefined, undefined, true, { offset: 0, limit: 10 });
+    expect(page.resultList[0]).toMatchObject({ likeCount: 5, liked: true, bookmarked: true });
+    const pinned = await listPinnedDocumentApprovals('ALL', undefined, undefined, true);
+    expect(pinned[0]).toMatchObject({ likeCount: 5, liked: true, bookmarked: true });
+    expect(api.get).toHaveBeenCalledWith('/api/v1/common/reactions/summary?targetType=DOCUMENT&ids=41');
+    api.get.mockReset();
   });
 
   it('uses dedicated pinned routes and validates pin state responses', async () => {

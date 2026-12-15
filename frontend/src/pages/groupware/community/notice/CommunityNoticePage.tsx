@@ -16,6 +16,7 @@ import { ListViewSkeleton } from '../../../../shared/components/view-mode/ListVi
 import { PinnedItemsPanel } from '../../../../shared/components/view-mode/PinnedItemsPanel';
 import { PinnedViewToolbar } from '../../../../shared/components/view-mode/PinnedViewToolbar';
 import { PageAreaOverlay } from '../../../../shared/components/view-mode/PageAreaOverlay';
+import { formatDocumentNoSubtitle } from '../../shared/utils/documentNoSubtitle';
 import { PostDetailPanel } from '../../../../shared/components/feed/PostDetailPanel';
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import type { CommonViewMode } from '../../../../shared/components/view-mode/commonViewTypes';
@@ -268,6 +269,7 @@ export function CommunityNoticePage({
 
   const selectedNoticePanel = selectedNotice ? (
     <PostDetailPanel
+      subtitle={formatDocumentNoSubtitle(selectedNotice.docNo)}
       onClose={() => {
         handleCloseNoticeDetail();
         onRequestedPostClose?.();
