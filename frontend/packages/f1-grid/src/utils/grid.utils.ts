@@ -430,7 +430,10 @@ export function getAutoFitColumnWidth<T extends object>(
       ? AUTO_FIT_HEADER_CHECKBOX_WIDTH
       : 0);
   // 순번 컬럼은 필드값이 아니라 행 번호(1..N)를 표시하므로 가장 긴 번호로 측정한다.
-  const contentWidth = column.type === 'rownumber'
+  // 이미지 컬럼의 값은 데이터 URL/경로 문자열이라 글자 폭으로 재면 폭이 수만 px로 커진다. 헤더 폭 기준으로만 맞춘다.
+  const contentWidth = column.type === 'image'
+    ? 0
+    : column.type === 'rownumber'
     ? measureTextWidth(String(rows.length))
     : rows.reduce((widest, row) => {
     const rawValue = column.getValue?.(row) ?? row[column.field];
@@ -440,7 +443,8 @@ export function getAutoFitColumnWidth<T extends object>(
 
   const measuredWidth =
     Math.max(headerWidth, contentWidth) + AUTO_FIT_CELL_PADDING;
-  const clampedWidth = Math.max(options.minWidth, measuredWidth);
+  const imageFloor = column.type === 'image' ? (column.width ?? 0) : 0;
+  const clampedWidth = Math.max(options.minWidth, measuredWidth, imageFloor);
 
   return column.maxWidth !== undefined
     ? Math.min(column.maxWidth, clampedWidth)

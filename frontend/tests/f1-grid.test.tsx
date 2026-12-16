@@ -5523,6 +5523,14 @@ describe('F1-GRID column resize', () => {
     expect(getAutoFitColumnWidth(column, rows, { minWidth: 20 })).toBeLessThan(100);
   });
 
+  it('does not measure image columns by their data URL text', () => {
+    const column: F1GridColumn<MenuRow> = {
+      field: 'id', headerName: '사진', type: 'image',
+    };
+    const rows = [{ id: `data:image/jpeg;base64,${'A'.repeat(50000)}`, code: 'A', headerName: '' } as MenuRow];
+    expect(getAutoFitColumnWidth(column, rows, { minWidth: 20 })).toBeLessThan(150);
+  });
+
   it('auto-fits column width to content on resize handle double-click', () => {
     render(
       <F1Grid
