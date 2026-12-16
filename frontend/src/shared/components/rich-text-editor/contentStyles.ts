@@ -5,6 +5,25 @@ export const richTextContentStyles = {
     margin: 0,
     whiteSpace: 'pre-wrap',
   },
+  // 에디터(editorStyles.ts)와 동일한 제목 크기·굵기 위계
+  '& h1': {
+    margin: '0.25em 0',
+    fontSize: '24px',
+    fontWeight: 700,
+    lineHeight: 1.35,
+  },
+  '& h2': {
+    margin: '0.25em 0',
+    fontSize: '20px',
+    fontWeight: 700,
+    lineHeight: 1.4,
+  },
+  '& h3': {
+    margin: '0.25em 0',
+    fontSize: '18px',
+    fontWeight: 600,
+    lineHeight: 1.45,
+  },
   '& p:empty': {
     minHeight: '1.7em',
   },

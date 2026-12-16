@@ -30,7 +30,7 @@ export const richTextEditorContentStyles: SystemStyleObject<Theme> = {
     boxSizing: 'border-box',
     '& p': {
       margin: 0,
-      fontSize: '16px',
+      fontSize: 'inherit',
       fontWeight: 400,
       whiteSpace: 'pre-wrap',
     },
