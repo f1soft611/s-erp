@@ -4,10 +4,11 @@
 
     <select id="insertBatch" parameterType="map" resultType="long" flushCache="true" affectData="true">
         INSERT INTO tb_production_batch_dt (
-            tenant_id, batch_no, production_dt, group_material_id, batch_seq, batch_qty, qty_basis, qty_unit,
-            remark, created_by, created_at
+            tenant_id, batch_no, production_dt, weighing_dt, group_material_id, batch_seq, batch_qty, qty_basis,
+            qty_unit, remark, created_by, created_at
         ) VALUES (
             #{tenantId,jdbcType=BIGINT}, #{batchNo}, #{productionDt,jdbcType=DATE},
+            COALESCE(#{weighingDt,jdbcType=DATE}, #{productionDt,jdbcType=DATE}),
             #{groupMaterialId,jdbcType=BIGINT}, #{batchSeq,jdbcType=INTEGER}, #{batchQty,jdbcType=NUMERIC},
             #{qtyBasis}, #{qtyUnit,jdbcType=VARCHAR},
             COALESCE(#{remark,jdbcType=VARCHAR}, ''), #{createdBy}, CURRENT_TIMESTAMP
@@ -95,7 +96,7 @@
     </insert>
 
     <sql id="batchColumns">
-        b.production_batch_id, b.batch_no, b.production_dt,
+        b.production_batch_id, b.batch_no, b.production_dt, b.weighing_dt,
         b.group_material_id, gm.material_code AS group_material_code, gm.material_name AS group_material_name,
         gm.unit,
         b.batch_seq, b.batch_qty, b.qty_basis, b.qty_unit, b.remark, b.use_at, b.cancel_at,
@@ -130,6 +131,7 @@
         <id property="productionBatchId" column="production_batch_id"/>
         <result property="batchNo" column="batch_no"/>
         <result property="productionDt" column="production_dt"/>
+        <result property="weighingDt" column="weighing_dt"/>
         <result property="groupMaterialId" column="group_material_id"/>
         <result property="groupMaterialCode" column="group_material_code"/>
         <result property="groupMaterialName" column="group_material_name"/>
@@ -183,6 +185,17 @@
         UPDATE tb_production_batch_dt
         SET batch_qty = #{batchQty,jdbcType=NUMERIC},
             cancel_at = #{cancelAt,jdbcType=CHAR},
+            updated_by = #{updatedBy},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND production_batch_id = #{productionBatchId,jdbcType=BIGINT}
+          AND use_at = 'Y'
+    </update>
+
+    <update id="updateBatchSchedule" parameterType="map">
+        UPDATE tb_production_batch_dt
+        SET production_dt = #{productionDt,jdbcType=DATE},
+            weighing_dt = #{weighingDt,jdbcType=DATE},
             updated_by = #{updatedBy},
             updated_at = CURRENT_TIMESTAMP
         WHERE tenant_id = #{tenantId,jdbcType=BIGINT}

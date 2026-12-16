@@ -67,6 +67,11 @@ public class ProductionBatchDAO extends EgovAbstractMapper {
         return update(NS + "updateBatchQty", params);
     }
 
+    /** 배합일자·계량일자만 갱신한다(수량·이력은 건드리지 않음). */
+    public int updateBatchSchedule(Map<String, Object> params) throws Exception {
+        return update(NS + "updateBatchSchedule", params);
+    }
+
     public int cancelBatch(Map<String, Object> params) throws Exception {
         return update(NS + "cancelBatch", params);
     }

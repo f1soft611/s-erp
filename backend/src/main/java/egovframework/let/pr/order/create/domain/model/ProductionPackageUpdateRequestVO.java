@@ -28,6 +28,15 @@ public class ProductionPackageUpdateRequestVO implements Serializable {
     @Schema(description = "납기일", example = "2026-12-11")
     private LocalDate deliveryDt;
 
+    @Schema(description = "생산일자(포장일자). null이면 기존 값 유지. 배합일자·계량일자보다 이전으로는 바꿀 수 없음",
+            example = "2026-12-12")
+    private LocalDate productionDt;
+
+    @Schema(description = "생산일자를 바꿀 때 연결된 배치가 있으면 반드시 지정: "
+            + "PACKAGE_ONLY(이 포장계획만 변경) | CASCADE(연결된 배치와 그 배치의 다른 포장계획도 같은 날짜로 함께 변경)",
+            example = "PACKAGE_ONLY")
+    private String applyScope;
+
     @Schema(description = "비고")
     private String remark;
 

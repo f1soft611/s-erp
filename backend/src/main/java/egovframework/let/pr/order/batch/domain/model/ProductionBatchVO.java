@@ -29,8 +29,11 @@ public class ProductionBatchVO implements Serializable {
     @Schema(description = "배치 문서번호", example = "PB-20261211-0001")
     private String batchNo;
 
-    @Schema(description = "생산일자", example = "2026-12-11")
+    @Schema(description = "배합일자(생산일자)", example = "2026-12-11")
     private LocalDate productionDt;
+
+    @Schema(description = "계량일자. 배합일자보다 이전이거나 같아야 함", example = "2026-12-11")
+    private LocalDate weighingDt;
 
     @Schema(description = "품군(반제품) 품목 ID")
     private Long groupMaterialId;

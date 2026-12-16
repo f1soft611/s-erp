@@ -143,7 +143,7 @@ export function ProductionOrderStatusPage({
                 <F1Grid
                   ariaLabel="계량계획(BOM소요량) 목록(현황)"
                   storageKey="pr-production-order-status-material-summary-grid-v1"
-                  rows={state.materialSummary}
+                  rows={state.filteredMaterialSummary}
                   columns={materialColumns}
                   rowKey="rowId"
                   canExportExcel={false}

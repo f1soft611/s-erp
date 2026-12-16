@@ -32,12 +32,14 @@ import egovframework.let.pr.order.create.domain.model.ProductionPackageUpdateReq
 import egovframework.let.pr.order.create.domain.model.ProductionPackageVO;
 import egovframework.let.pr.order.create.domain.model.ProductionSalesOrderCandidateVO;
 import egovframework.let.pr.order.create.domain.repository.ProductionPackageDAO;
+import egovframework.let.pr.order.batch.domain.repository.ProductionBatchDAO;
 
 class ProductionPackageServiceImplTest {
     private static final Long TENANT_ID = 7L;
     private static final String USER_ID = "jkpark";
 
     private final ProductionPackageDAO dao = mock(ProductionPackageDAO.class);
+    private final ProductionBatchDAO batchDAO = mock(ProductionBatchDAO.class);
     private final WorkStandardService workStandardService = mock(WorkStandardService.class);
     private final IdSequenceService idSequenceService = mock(IdSequenceService.class);
     private final SystemChangeHistoryService changeHistory = mock(SystemChangeHistoryService.class);
@@ -45,7 +47,7 @@ class ProductionPackageServiceImplTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        service = new ProductionPackageServiceImpl(dao, workStandardService, idSequenceService, changeHistory);
+        service = new ProductionPackageServiceImpl(dao, batchDAO, workStandardService, idSequenceService, changeHistory);
         when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);
     }
 

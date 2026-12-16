@@ -4,8 +4,9 @@ import { HIDDEN, type FieldEntry } from './fieldEntry';
 export const PRODUCTION_BATCH_LABELS: Record<string, FieldEntry> = {
   productionBatchId: HIDDEN('배치 ID'),
   tenantId: HIDDEN('테넌트'),
-  batchNo: '배치번호',
-  productionDt: '생산일자',
+  batchNo: '배합번호',
+  productionDt: '배합일자',
+  weighingDt: '계량일자',
   groupMaterialId: HIDDEN('품군 ID'),
   groupMaterialCode: '품목코드',
   groupMaterialName: '품군',

@@ -7,7 +7,7 @@ import { usePageSearchDefaults } from '../../../../../shared/hooks/usePageSearch
 import { useNotification } from '../../../../../shared/context/notification';
 import { toPageSearchFields } from '../../../../../shared/components/page-search/searchFields';
 import type { PageSearchFieldValue } from '../../../../../shared/components/page-search/searchFields';
-import { createPackageColumns } from '../../create/data/productionOrderColumns';
+import { createPackageColumns, MATERIAL_CATEGORY_SEARCH_FIELD } from '../../create/data/productionOrderColumns';
 import { listBatches, listMaterialSummary, listPackages } from '../../create/services/productionOrder.service';
 import type {
   ProductionBatchItem,
@@ -31,7 +31,10 @@ export function useProductionOrderStatus() {
   const { validationMessages, warning, error, setError, clearMessages } = usePageMessages();
   const { showSuccess } = useNotification();
 
-  const detailFields = useMemo(() => toPageSearchFields(SEARCH_COLUMNS), []);
+  const detailFields = useMemo(
+    () => [...toPageSearchFields(SEARCH_COLUMNS), MATERIAL_CATEGORY_SEARCH_FIELD],
+    [],
+  );
   const {
     values: defaultValues, loading: defaultsLoading, error: defaultsError, retry: retryDefaults, initialLoad: defaultsInitialLoad,
   } = usePageSearchDefaults(detailFields, true);
@@ -52,6 +55,17 @@ export function useProductionOrderStatus() {
   const batchGridRef = useRef<F1GridRef<ProductionBatchItem>>(null);
 
   const [materialSummary, setMaterialSummary] = useState<ProductionMaterialSummary[]>([]);
+  // 계량계획(BOM소요량) 탭 전용 조회조건(품목구분, 조회조건 안의 "선택" 박스). 빈 값이면 전체 표시.
+  const materialCategoryFilter = useMemo(() => {
+    const raw = appliedDetailValues.materialCategory;
+    return typeof raw === 'string' && raw ? raw.split(',') : [];
+  }, [appliedDetailValues.materialCategory]);
+  const filteredMaterialSummary = useMemo(
+    () => (materialCategoryFilter.length === 0
+      ? materialSummary
+      : materialSummary.filter((row) => materialCategoryFilter.includes(row.category))),
+    [materialSummary, materialCategoryFilter],
+  );
 
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null);
   const [packageEditorMode, setPackageEditorMode] = useState<'view' | 'edit' | null>(null);
@@ -193,5 +207,6 @@ export function useProductionOrderStatus() {
     batchMaterialRows,
 
     materialSummary,
+    filteredMaterialSummary,
   };
 }

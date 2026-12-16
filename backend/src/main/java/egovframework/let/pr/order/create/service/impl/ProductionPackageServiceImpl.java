@@ -33,6 +33,8 @@ import egovframework.let.pr.order.create.domain.model.ProductionPackageVO;
 import egovframework.let.pr.order.create.domain.model.ProductionSalesOrderCandidateVO;
 import egovframework.let.pr.order.create.domain.repository.ProductionPackageDAO;
 import egovframework.let.pr.order.create.service.ProductionPackageService;
+import egovframework.let.pr.order.batch.domain.model.ProductionBatchVO;
+import egovframework.let.pr.order.batch.domain.repository.ProductionBatchDAO;
 
 /**
  * 생산지시 포장계획 후보 조회, 채번(PP), 저장·수정·취소를 처리하는 서비스 구현 클래스.
@@ -54,13 +56,16 @@ public class ProductionPackageServiceImpl extends EgovAbstractServiceImpl implem
             Collections.unmodifiableSet(new HashSet<String>(java.util.Arrays.asList("child", "single")));
 
     private final ProductionPackageDAO packageDAO;
+    private final ProductionBatchDAO batchDAO;
     private final WorkStandardService workStandardService;
     private final IdSequenceService idSequenceService;
     private final SystemChangeHistoryService changeHistory;
 
-    public ProductionPackageServiceImpl(ProductionPackageDAO packageDAO, WorkStandardService workStandardService,
-            IdSequenceService idSequenceService, SystemChangeHistoryService changeHistory) {
+    public ProductionPackageServiceImpl(ProductionPackageDAO packageDAO, ProductionBatchDAO batchDAO,
+            WorkStandardService workStandardService, IdSequenceService idSequenceService,
+            SystemChangeHistoryService changeHistory) {
         this.packageDAO = packageDAO;
+        this.batchDAO = batchDAO;
         this.workStandardService = workStandardService;
         this.idSequenceService = idSequenceService;
         this.changeHistory = changeHistory;
@@ -245,6 +250,8 @@ public class ProductionPackageServiceImpl extends EgovAbstractServiceImpl implem
         if (qtyOrDeliveryChanged && existing.getBatchCount() != null && existing.getBatchCount() > 0) {
             throw conflict("이미 공정계획(배치)에 연결된 포장계획은 수량·납기일을 바꿀 수 없습니다. 비고·취소·외주발주는 수정할 수 있습니다.");
         }
+        boolean productionDtChanged = payload.getProductionDt() != null
+                && !payload.getProductionDt().equals(existing.getProductionDt());
         Map<String, Object> params = tenantParams(tenantId);
         params.put("productionPackageId", productionPackageId);
         params.put("qtyEa", payload.getQtyEa());
@@ -256,11 +263,79 @@ public class ProductionPackageServiceImpl extends EgovAbstractServiceImpl implem
         if (packageDAO.updatePackage(params) != 1) {
             throw conflict("포장계획이 동시에 변경되었습니다. 다시 조회해 주세요.");
         }
+        if (productionDtChanged) {
+            applyPackageProductionDtChange(tenantId, userId, existing, payload.getProductionDt(), payload.getApplyScope());
+        }
         ProductionPackageVO updated = getPackage(tenantId, productionPackageId);
         // 업무 변경 이력(실패해도 예외를 던지지 않음). 같은 내용이면 서비스가 기록하지 않는다.
         changeHistory.recordUpdate(ChangeDoc.PRODUCTION_PACKAGE, tenantId, userId, productionPackageId,
                 updated.getPackageNo(), existing, updated);
         return updated;
+    }
+
+    /**
+     * 포장계획의 생산일자(포장일자)를 바꾼다. 배치가 없으면 자유롭게 바꾸고, 배치가 있으면 배합일자보다 이전으로는 바꿀 수 없으며
+     * applyScope로 "이 포장계획만"(PACKAGE_ONLY) 또는 "배치·같은 배치의 다른 포장계획까지 함께"(CASCADE)를 선택해야 한다.
+     */
+    private void applyPackageProductionDtChange(Long tenantId, String userId, ProductionPackageVO existing,
+            LocalDate targetProductionDt, String applyScope) throws Exception {
+        if (existing.getBatchCount() == null || existing.getBatchCount() == 0) {
+            Map<String, Object> soloParams = tenantParams(tenantId);
+            soloParams.put("productionPackageIds", Collections.singletonList(existing.getProductionPackageId()));
+            soloParams.put("productionDt", targetProductionDt);
+            soloParams.put("updatedBy", userId);
+            packageDAO.updatePackagesProductionDt(soloParams);
+            return;
+        }
+        if (!"PACKAGE_ONLY".equals(applyScope) && !"CASCADE".equals(applyScope)) {
+            throw badRequest("배치가 연결된 포장계획의 생산일자를 바꾸려면 적용 범위(이 포장계획만/배치까지 함께)를 선택해야 합니다.");
+        }
+        Map<String, Object> linkParams = tenantParams(tenantId);
+        linkParams.put("packageIds", Collections.singletonList(existing.getProductionPackageId()));
+        List<Long> batchIds = batchDAO.selectBatchIdsLinkedToPackages(linkParams);
+        if (batchIds.isEmpty()) {
+            throw conflict("연결된 배합계획을 찾을 수 없습니다. 다시 조회해 주세요.");
+        }
+        Long batchId = batchIds.get(0);
+        Map<String, Object> batchParams = tenantParams(tenantId);
+        batchParams.put("productionBatchId", batchId);
+        ProductionBatchVO batch = batchDAO.selectBatchById(batchParams);
+        if (batch == null) {
+            throw conflict("연결된 배합계획을 찾을 수 없습니다. 다시 조회해 주세요.");
+        }
+        if (targetProductionDt.isBefore(batch.getProductionDt())) {
+            throw badRequest("배합일자(" + batch.getProductionDt() + ")보다 이전으로는 생산일자를 바꿀 수 없습니다.");
+        }
+        if ("PACKAGE_ONLY".equals(applyScope)) {
+            Map<String, Object> soloParams = tenantParams(tenantId);
+            soloParams.put("productionPackageIds", Collections.singletonList(existing.getProductionPackageId()));
+            soloParams.put("productionDt", targetProductionDt);
+            soloParams.put("updatedBy", userId);
+            packageDAO.updatePackagesProductionDt(soloParams);
+            return;
+        }
+        // CASCADE: 배치의 배합일자와, 그 배치에 묶인 모든 포장계획의 생산일자를 전부 같은 날짜로 함께 바꾼다.
+        Map<String, Object> siblingParams = tenantParams(tenantId);
+        siblingParams.put("productionBatchId", batchId);
+        List<ProductionPackageVO> siblings = packageDAO.selectPackagesByBatchId(siblingParams);
+        List<Long> siblingIds = new ArrayList<Long>();
+        for (ProductionPackageVO sibling : siblings) {
+            siblingIds.add(sibling.getProductionPackageId());
+        }
+        if (!siblingIds.contains(existing.getProductionPackageId())) {
+            siblingIds.add(existing.getProductionPackageId());
+        }
+        Map<String, Object> bulkParams = tenantParams(tenantId);
+        bulkParams.put("productionPackageIds", siblingIds);
+        bulkParams.put("productionDt", targetProductionDt);
+        bulkParams.put("updatedBy", userId);
+        packageDAO.updatePackagesProductionDt(bulkParams);
+        Map<String, Object> scheduleParams = tenantParams(tenantId);
+        scheduleParams.put("productionBatchId", batchId);
+        scheduleParams.put("productionDt", targetProductionDt);
+        scheduleParams.put("weighingDt", batch.getWeighingDt());
+        scheduleParams.put("updatedBy", userId);
+        batchDAO.updateBatchSchedule(scheduleParams);
     }
 
     @Override

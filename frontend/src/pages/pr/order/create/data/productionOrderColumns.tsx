@@ -1,5 +1,6 @@
 import Link from '@mui/material/Link';
 import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
+import type { PageSearchField } from '../../../../../shared/components/page-search/searchFields';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 import type {
   ProductionBatchItem,
@@ -38,6 +39,20 @@ const PRODUCTION_DT_SEARCH = {
     from: { type: 'systemDate' as const, offset: { months: -1 } },
     to: { type: 'systemDate' as const },
   },
+};
+
+/** 생산지시현황 "계량계획(BOM소요량)" 탭 전용 조회조건(수주현황의 "선택" 그룹 박스와 같은 자리). */
+export const MATERIAL_CATEGORY_SEARCH_FIELD: PageSearchField = {
+  field: 'materialCategory',
+  label: '품목구분',
+  type: 'select',
+  searchSpan: 1,
+  group: '선택',
+  multiple: true,
+  options: [
+    { value: '원자재', label: '원자재' },
+    { value: '부자재', label: '부자재' },
+  ],
 };
 
 export function createPackageColumns(
@@ -167,7 +182,7 @@ export function createBatchColumns(
   return [
     {
       field: 'batchNo',
-      headerName: '배치번호',
+      headerName: '배합번호',
       width: 150,
       align: 'center',
       ...readOnly,
@@ -189,7 +204,8 @@ export function createBatchColumns(
         )
         : undefined,
     },
-    { field: 'productionDt', headerName: '생산일자', type: 'date', width: 110, align: 'center', ...readOnly, search: PRODUCTION_DT_SEARCH },
+    { field: 'productionDt', headerName: '배합일자', type: 'date', width: 110, align: 'center', ...readOnly, search: PRODUCTION_DT_SEARCH },
+    { field: 'weighingDt', headerName: '계량일자', type: 'date', width: 110, align: 'center', ...readOnly, ...noSearch },
     { field: 'groupMaterialName', headerName: '품군', width: 160, ...readOnly, ...noSearch },
     { field: 'groupMaterialCode', headerName: '품목코드', width: 110, align: 'center', ...readOnly, ...noSearch },
     { field: 'unit', headerName: '단위', width: 64, align: 'center', ...readOnly, ...noSearch },
@@ -219,8 +235,8 @@ export function createMaterialSummaryColumns(): F1GridColumn<ProductionMaterialS
   const readOnly = { editable: false } as const;
   return [
     { field: 'category', headerName: '구분', width: 80, align: 'center', pinned: 'left', ...readOnly },
-    { field: 'sourceNo', headerName: '원천번호', width: 140, align: 'center', ...readOnly },
-    { field: 'sourceName', headerName: '원천', width: 150, ...readOnly },
+    { field: 'sourceNo', headerName: '지시번호', width: 140, align: 'center', ...readOnly },
+    { field: 'sourceName', headerName: '지시품목명', width: 150, ...readOnly },
     { field: 'materialCode', headerName: '품번', width: 110, align: 'center', ...readOnly },
     { field: 'materialName', headerName: '품목명', width: 180, ...readOnly },
     { field: 'materialSpec', headerName: '규격', width: 120, ...readOnly },

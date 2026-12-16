@@ -55,12 +55,18 @@ export type ProductionPackageSaveRow = {
   remark: string;
 };
 
+export type ProductionPackageApplyScope = 'PACKAGE_ONLY' | 'CASCADE';
+
 export type ProductionPackageUpdatePayload = {
   qtyEa: number;
   deliveryDt: string | null;
   remark: string;
   cancelAt: 'Y' | 'N';
   outsourcedAt: 'Y' | 'N';
+  /** 생산일자(포장일자)를 바꿀 때만 채운다. 바꾸지 않으면 생략. */
+  productionDt?: string;
+  /** 배치가 연결된 포장계획의 생산일자를 바꿀 때만 필요. */
+  applyScope?: ProductionPackageApplyScope;
 };
 
 export type ProductionPackageCreateResult = {
@@ -126,7 +132,10 @@ export type ProductionPackageMaterial = {
 export type ProductionBatchItem = {
   productionBatchId: number;
   batchNo: string;
+  /** 배합일자 */
   productionDt: string;
+  /** 계량일자. 배합일자보다 이전이거나 같다. */
+  weighingDt: string;
   groupMaterialId: number;
   groupMaterialCode: string | null;
   groupMaterialName: string | null;
@@ -166,6 +175,10 @@ export type ProductionBatchGeneratePayload = {
 export type ProductionBatchUpdatePayload = {
   batchQty: number;
   cancelAt: 'Y' | 'N';
+  /** 배합일자를 바꿀 때만 채운다. 연결된 포장계획의 생산일자보다 늦게는 바꿀 수 없다. */
+  productionDt?: string;
+  /** 계량일자를 바꿀 때만 채운다. 배합일자보다 늦게는 바꿀 수 없다. */
+  weighingDt?: string;
 };
 
 /** 소요량(BOM) 탭 병합 조회 결과(원자재+포장재). rowId는 서버 응답에 없어 화면에서 조합해 채운다. */

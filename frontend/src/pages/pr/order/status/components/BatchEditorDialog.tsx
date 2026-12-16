@@ -3,6 +3,7 @@ import {
   Alert, Box, Button, TextField, Typography,
 } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
+import { FormDateField } from '../../../../../shared/components/FormDateField';
 import { useCommonConfirmDialog } from '../../../../../shared/hooks/useCommonConfirmDialog';
 import { cancelBatch, updateBatchQty } from '../../create/services/productionOrder.service';
 import type { ProductionBatchItem } from '../../create/types/productionOrder.types';
@@ -25,6 +26,8 @@ export function BatchEditorDialog({
 }: Props) {
   const open = mode !== null && item !== null;
   const [batchQty, setBatchQty] = useState(0);
+  const [productionDt, setProductionDt] = useState('');
+  const [weighingDt, setWeighingDt] = useState('');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const { confirm, dialog: confirmDialog } = useCommonConfirmDialog();
@@ -32,6 +35,8 @@ export function BatchEditorDialog({
   useEffect(() => {
     if (!item || !open) return;
     setBatchQty(item.batchQty);
+    setProductionDt(item.productionDt);
+    setWeighingDt(item.weighingDt);
     setFormError('');
   }, [item, open]);
 
@@ -41,10 +46,16 @@ export function BatchEditorDialog({
 
   const handleSave = async () => {
     if (!(batchQty > 0)) { setFormError('배치수량은 0보다 커야 합니다.'); return; }
+    if (weighingDt > productionDt) { setFormError('계량일자는 배합일자보다 이전이거나 같아야 합니다.'); return; }
     setSaving(true);
     setFormError('');
     try {
-      await updateBatchQty(item.productionBatchId, { batchQty, cancelAt: item.cancelAt });
+      await updateBatchQty(item.productionBatchId, {
+        batchQty,
+        cancelAt: item.cancelAt,
+        ...(productionDt !== item.productionDt ? { productionDt } : {}),
+        ...(weighingDt !== item.weighingDt ? { weighingDt } : {}),
+      });
       onSaved();
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : '저장하지 못했습니다.');
@@ -92,8 +103,27 @@ export function BatchEditorDialog({
           {!editable && mode === 'view' ? <Alert severity="info">조회 모드입니다. 수정하려면 메뉴에서 &quot;수정&quot;을 선택해 주세요.</Alert> : null}
           {!editable && mode === 'edit' ? <Alert severity="info">조회 권한만 있어 수정할 수 없습니다.</Alert> : null}
           <Typography variant="body2" color="text.secondary">
-            {item.groupMaterialName} · {item.productionDt} · 연결 포장계획 {item.packageCount}건
+            {item.groupMaterialName} · 연결 포장계획 {item.packageCount}건
           </Typography>
+          <FormDateField
+            label="배합일자"
+            value={productionDt}
+            disabled={!editable}
+            required
+            onChange={setProductionDt}
+          />
+          <FormDateField
+            label="계량일자"
+            value={weighingDt}
+            disabled={!editable}
+            required
+            onChange={setWeighingDt}
+          />
+          {editable ? (
+            <Typography variant="caption" color="text.secondary">
+              배합일자는 연결된 포장계획의 생산일자보다 늦을 수 없고, 계량일자는 배합일자보다 늦을 수 없습니다.
+            </Typography>
+          ) : null}
           <TextField
             label={`배치수량(${item.qtyUnit ?? ''})`}
             type="number"

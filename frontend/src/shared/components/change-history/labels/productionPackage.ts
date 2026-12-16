@@ -5,7 +5,7 @@ export const PRODUCTION_PACKAGE_LABELS: Record<string, FieldEntry> = {
   productionPackageId: HIDDEN('포장계획 ID'),
   tenantId: HIDDEN('테넌트'),
   packageNo: '포장계획번호',
-  productionDt: '생산일자',
+  productionDt: '포장일자',
   materialId: HIDDEN('품목 ID'),
   materialCode: '품목코드',
   materialName: '품목명',

@@ -213,6 +213,7 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
             Map<String, Object> batchParams = tenantParams(tenantId);
             batchParams.put("batchNo", generateNo(BATCH_NO_GENERATOR_KEY, "PB", tenantId, productionDt, "배치 문서번호"));
             batchParams.put("productionDt", productionDt);
+            batchParams.put("weighingDt", productionDt);
             batchParams.put("groupMaterialId", group.getGroupMaterialId());
             batchParams.put("batchSeq", seq);
             batchParams.put("batchQty", qty);
@@ -333,6 +334,30 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
         updateParams.put("updatedBy", userId);
         if (batchDAO.updateBatchQty(updateParams) != 1) {
             throw conflict("배치가 동시에 변경되었습니다. 다시 조회해 주세요.");
+        }
+        if (payload.getProductionDt() != null || payload.getWeighingDt() != null) {
+            LocalDate nextProductionDt = payload.getProductionDt() != null
+                    ? payload.getProductionDt() : existing.getProductionDt();
+            LocalDate nextWeighingDt = payload.getWeighingDt() != null
+                    ? payload.getWeighingDt() : existing.getWeighingDt();
+            if (nextWeighingDt.isAfter(nextProductionDt)) {
+                throw badRequest("계량일자는 배합일자보다 이전이거나 같아야 합니다.");
+            }
+            Map<String, Object> siblingParams = tenantParams(tenantId);
+            siblingParams.put("productionBatchId", productionBatchId);
+            List<ProductionPackageVO> siblings = packageDAO.selectPackagesByBatchId(siblingParams);
+            for (ProductionPackageVO sibling : siblings) {
+                if (nextProductionDt.isAfter(sibling.getProductionDt())) {
+                    throw badRequest("연결된 포장계획(" + sibling.getPackageNo() + ")의 생산일자("
+                            + sibling.getProductionDt() + ")보다 늦게는 배합일자를 바꿀 수 없습니다.");
+                }
+            }
+            Map<String, Object> scheduleParams = tenantParams(tenantId);
+            scheduleParams.put("productionBatchId", productionBatchId);
+            scheduleParams.put("productionDt", nextProductionDt);
+            scheduleParams.put("weighingDt", nextWeighingDt);
+            scheduleParams.put("updatedBy", userId);
+            batchDAO.updateBatchSchedule(scheduleParams);
         }
         List<ProductionBatchMaterialVO> currentMaterials = listBatchMaterials(tenantId, productionBatchId);
         Map<String, Object> deleteParams = tenantParams(tenantId);

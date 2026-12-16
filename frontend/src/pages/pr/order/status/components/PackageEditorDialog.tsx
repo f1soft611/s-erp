@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert, Box, Button, Checkbox, FormControlLabel, TextField, Typography,
 } from '@mui/material';
@@ -6,7 +6,7 @@ import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { FormDateField } from '../../../../../shared/components/FormDateField';
 import { useCommonConfirmDialog } from '../../../../../shared/hooks/useCommonConfirmDialog';
 import { cancelPackage, updatePackage } from '../../create/services/productionOrder.service';
-import type { ProductionPackageItem } from '../../create/types/productionOrder.types';
+import type { ProductionPackageApplyScope, ProductionPackageItem } from '../../create/types/productionOrder.types';
 
 type Props = {
   mode: 'view' | 'edit' | null;
@@ -24,17 +24,21 @@ export function PackageEditorDialog({
   const open = mode !== null && item !== null;
   const [qtyEa, setQtyEa] = useState(0);
   const [deliveryDt, setDeliveryDt] = useState('');
+  const [productionDt, setProductionDt] = useState('');
   const [remark, setRemark] = useState('');
   const [cancelAt, setCancelAt] = useState<'Y' | 'N'>('N');
   const [outsourcedAt, setOutsourcedAt] = useState<'Y' | 'N'>('N');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const { confirm, dialog: confirmDialog } = useCommonConfirmDialog();
+  const [scopeRequestOpen, setScopeRequestOpen] = useState(false);
+  const scopeResolverRef = useRef<((scope: ProductionPackageApplyScope | null) => void) | null>(null);
 
   useEffect(() => {
     if (!item || !open) return;
     setQtyEa(item.qtyEa);
     setDeliveryDt(item.deliveryDt ?? '');
+    setProductionDt(item.productionDt);
     setRemark(item.remark);
     setCancelAt(item.cancelAt);
     setOutsourcedAt(item.outsourcedAt);
@@ -46,13 +50,37 @@ export function PackageEditorDialog({
   const deliveryDtEditable = editable && item.sourceType === 'DIRECT';
   const handleClose = saving ? () => {} : onClose;
 
+  const askApplyScope = () => new Promise<ProductionPackageApplyScope | null>((resolve) => {
+    scopeResolverRef.current?.(null);
+    scopeResolverRef.current = resolve;
+    setScopeRequestOpen(true);
+  });
+  const settleApplyScope = (scope: ProductionPackageApplyScope | null) => {
+    const resolve = scopeResolverRef.current;
+    scopeResolverRef.current = null;
+    setScopeRequestOpen(false);
+    resolve?.(scope);
+  };
+
   const handleSave = async () => {
     if (!(qtyEa > 0)) { setFormError('생산량은 0보다 커야 합니다.'); return; }
+    const productionDtChanged = productionDt !== item.productionDt;
+    let applyScope: ProductionPackageApplyScope | undefined;
+    if (productionDtChanged && item.batchCount > 0) {
+      const scope = await askApplyScope();
+      if (!scope) return;
+      applyScope = scope;
+    }
     setSaving(true);
     setFormError('');
     try {
       await updatePackage(item.productionPackageId, {
-        qtyEa, deliveryDt: deliveryDt || null, remark, cancelAt, outsourcedAt,
+        qtyEa,
+        deliveryDt: deliveryDt || null,
+        remark,
+        cancelAt,
+        outsourcedAt,
+        ...(productionDtChanged ? { productionDt, applyScope } : {}),
       });
       onSaved();
     } catch (cause) {
@@ -108,8 +136,20 @@ export function PackageEditorDialog({
             <Alert severity="warning">배합계획이 연결돼 있어 취소할 수 없습니다. 배합계획을 먼저 삭제해 주세요.</Alert>
           ) : null}
           <Typography variant="body2" color="text.secondary">
-            {item.materialName} ({item.materialCode}) · {item.productionDt}
+            {item.materialName} ({item.materialCode})
           </Typography>
+          <FormDateField
+            label="생산일자(포장일자)"
+            value={productionDt}
+            disabled={!editable}
+            required
+            onChange={setProductionDt}
+          />
+          {editable && item.batchCount > 0 ? (
+            <Typography variant="caption" color="text.secondary">
+              배합계획이 연결돼 있어 생산일자를 바꾸면 적용 범위(이 포장계획만/배치까지 함께)를 다시 물어봅니다.
+            </Typography>
+          ) : null}
           <TextField
             label="생산량(EA)"
             type="number"
@@ -155,6 +195,27 @@ export function PackageEditorDialog({
             label="외주발주"
           />
         </Box>
+      </CommonDialog>
+      <CommonDialog
+        open={scopeRequestOpen}
+        onClose={() => settleApplyScope(null)}
+        title="생산일자 변경 범위"
+        description={`생산일자를 ${productionDt}(으)로 바꾸면 연결된 배합계획(배치)은 어떻게 할까요?`}
+        size="xs"
+        actions={(
+          <>
+            <Button onClick={() => settleApplyScope(null)}>아니오(취소)</Button>
+            <Button onClick={() => settleApplyScope('PACKAGE_ONLY')}>포장일자만 변경</Button>
+            <Button variant="contained" onClick={() => settleApplyScope('CASCADE')}>
+              예(배치까지 함께 변경)
+            </Button>
+          </>
+        )}
+      >
+        <Typography variant="body2" color="text.secondary">
+          &quot;예&quot;를 선택하면 연결된 배합계획과 그 배합계획에 묶인 다른 포장계획까지 전부 같은 생산일자로 바뀝니다.
+          &quot;포장일자만 변경&quot;은 이 포장계획만 바꾸고 배합계획은 그대로 둡니다. 단, 배합일자보다 이전으로는 바꿀 수 없습니다.
+        </Typography>
       </CommonDialog>
       {confirmDialog}
     </>
