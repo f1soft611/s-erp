@@ -114,7 +114,7 @@
     </select>
 
     <select id="selectCommonCommentCountsByOwnerIds" parameterType="map" resultType="map">
-        SELECT owner_id AS ownerId, COUNT(*) AS totalCount
+        SELECT owner_id AS "ownerId", COUNT(*) AS "totalCount"
         FROM tb_common_comment
         WHERE tenant_id = #{tenantId}
           AND owner_type = #{ownerType}
@@ -353,7 +353,7 @@
     </select>
 
     <select id="selectApprovalUserCommentCountsByOwnerIds" parameterType="map" resultType="map">
-        SELECT owner_id AS ownerId, COUNT(*) AS totalCount
+        SELECT owner_id AS "ownerId", COUNT(*) AS "totalCount"
         FROM tb_common_comment
         WHERE tenant_id = #{tenantId}
           AND owner_type = 'APPROVAL'

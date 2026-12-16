@@ -4,6 +4,11 @@
 
 ### 최근 작업내역
 
+- [완료·브라우저 확인 대기] 공지사항 목록 댓글 수 0 표시 오류 수정.
+  - 작업 유형: 백엔드 오류 수정(MyBatis 매퍼).
+  - 주요 변경사항: 댓글 수 일괄 조회 쿼리의 별칭이 따옴표가 없어 PostgreSQL이 소문자로 반환, 서비스가 키를 못 찾아 모든 공지 댓글 수가 0이던 문제를 수정했다. 같은 결함의 결재 사용자 댓글 수 쿼리도 함께 수정했다.
+  - 관련 파일: `backend/src/main/resources/egovframework/mapper/com/common/CommonComment_SQL_postgresql.xml`, `CommonCommentServiceTest`; [결과](docs/result/20261216/notice-comment-count-alias/20261216_002_공지사항_댓글수_별칭_수정_결과서.md).
+  - 작업 결과: `CommonCommentServiceTest`·`DocumentApprovalMapperTest`·`NoticeBoardServiceImplTest` 80건 통과. DB 스키마 변경 없음. 백엔드 재기동 후 브라우저 확인은 미수행이다.
 - [완료] `origin/main` 최신 상태를 `socra710`에 동기화했다.
   - 작업 유형: Git 동기화.
   - 주요 변경사항: fetch 시 `origin/main` 최신 커밋 `2b1d2ba2`가 로컬 `socra710` HEAD와 같아 추가 병합은 불필요했다. 기존 원격 `socra710`에 없던 3개 커밋을 검증 후 일반 push했다.
