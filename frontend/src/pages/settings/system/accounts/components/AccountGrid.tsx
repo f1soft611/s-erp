@@ -5,7 +5,7 @@ import LockResetOutlined from '@mui/icons-material/LockResetOutlined';
 import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
 import { Box, Chip, IconButton, Tooltip } from '@mui/material';
 import { useMemo } from 'react';
-import { F1Grid, type F1GridColumn } from '../../../../../shared/components/f1-grid';
+import { F1Grid, type F1GridColumn } from '@f1soft/f1-grid';
 import { ACCOUNT_STATUS_LABEL, resolveAccountStatus } from '../data/accountStatus';
 import type { AccountRow, AccountStatus } from '../types/account.types';
 

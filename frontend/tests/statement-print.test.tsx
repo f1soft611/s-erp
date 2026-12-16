@@ -4,7 +4,7 @@ import { StatementPrint } from '../src/pages/sales/shipment/statement/components
 import { StatementDetailPanel } from '../src/pages/sales/shipment/statement/status/components/StatementDetailPanel';
 import { createStatementStatusColumns } from '../src/pages/sales/shipment/statement/status/data/statementStatusColumns';
 import type { StatementItem } from '../src/pages/sales/shipment/statement/types/salesStatement.types';
-import * as decimalContext from '../src/shared/components/f1-grid/core/gridDecimalPolicyContext';
+import * as decimalContext from '../src/shared/grid-decimal-policy/gridDecimalPolicyContext';
 import * as decimalColumns from '../src/shared/services/decimalColumnContract';
 // 댓글 섹션은 별도 테스트에서 검증하므로 즉시 완료 처리하는 스텁으로 대체한다.vi.mock('../src/shared/components/feed/OwnerCommentsSection', async () => {  const { useEffect } = await import('react');  return {    OwnerCommentsSection: ({ ownerId, onSettled }: { ownerId: number; onSettled?: (id: number) => void }) => {      useEffect(() => { onSettled?.(ownerId); }, [ownerId, onSettled]);      return null;    },  };});
 

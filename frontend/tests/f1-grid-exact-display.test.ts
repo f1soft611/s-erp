@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { getCellDisplayValue } from '../src/shared/components/f1-grid/utils/grid.utils';
-import type { F1GridColumn } from '../src/shared/components/f1-grid';
+import { getCellDisplayValue } from '@f1soft/f1-grid/utils/grid.utils';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 
 it('rounds a read-only exact value according to the column policy without changing the source', () => {
   const column: F1GridColumn<{ amount: string }> = {

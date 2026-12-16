@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { DateEditor } from '../src/shared/components/f1-grid/editing/DateEditor';
+import { DateEditor } from '@f1soft/f1-grid/editing/DateEditor';
 
 it('disables both the form input and calendar trigger', () => {
   const onChange = vi.fn();

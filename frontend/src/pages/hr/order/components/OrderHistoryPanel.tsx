@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import ClearIcon from '@mui/icons-material/Clear';
 import { Box, IconButton, TextField } from '@mui/material';
-import { F1Grid } from '../../../../shared/components/f1-grid';
+import { F1Grid } from '@f1soft/f1-grid';
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import type { PageSearchField, PageSearchFieldValue } from '../../../../shared/components/page-search/searchFields';

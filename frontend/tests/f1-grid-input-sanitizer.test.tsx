@@ -2,10 +2,10 @@ import { createRef } from 'react';
 import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { F1Grid, type F1GridRef } from '../src/shared/components/f1-grid';
-import { CellEditor } from '../src/shared/components/f1-grid/editing/CellEditor';
-import { GridFormField } from '../src/shared/components/f1-grid/form/GridFormField';
-import type { F1GridColumn } from '../src/shared/components/f1-grid';
+import { F1Grid, type F1GridRef } from '@f1soft/f1-grid';
+import { CellEditor } from '@f1soft/f1-grid/editing/CellEditor';
+import { GridFormField } from '@f1soft/f1-grid/form/GridFormField';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 
 type InputRow = {
   value: string;

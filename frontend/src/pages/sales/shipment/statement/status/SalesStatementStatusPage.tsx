@@ -5,7 +5,7 @@ import { PageHeader } from '../../../../../shared/components/PageHeader';
 import { PageSearchArea } from '../../../../../shared/components/PageSearchArea';
 import { PageMessageArea } from '../../../../../shared/components/PageMessageArea';
 import { SearchResultMessage } from '../../../../../shared/components/SearchResultMessage';
-import { F1Grid } from '../../../../../shared/components/f1-grid';
+import { F1Grid } from '@f1soft/f1-grid';
 import { StatementDetailPanel } from './components/StatementDetailPanel';
 import { StatementEditorDialog } from './components/StatementEditorDialog';
 import { DeliveryStatusDetailPanel } from '../../delivery/status/components/DeliveryStatusDetailPanel';

@@ -1,6 +1,6 @@
 import Typography from '@mui/material/Typography';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
-import { F1Grid } from '../../../../../shared/components/f1-grid';
+import { F1Grid } from '@f1soft/f1-grid';
 import { createMaterialSummaryColumns } from '../../create/data/productionOrderColumns';
 import type { ProductionMaterialSummary } from '../../create/types/productionOrder.types';
 

@@ -20,7 +20,7 @@ import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfir
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import { CustomerPickerDialog } from '../../../../shared/components/customer-picker';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
-import { F1Grid, type F1GridChanges, type F1GridRef } from '../../../../shared/components/f1-grid';
+import { F1Grid, type F1GridChanges, type F1GridRef } from '@f1soft/f1-grid';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import type { MenuPermission, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
 import {
@@ -34,7 +34,7 @@ import { MaterialSelectDialog, type MaterialPickerOption } from '../../../../sha
 import { fetchPurchaseUseTypeOptions, PURCHASABLE_MATERIAL_TYPE_CODES } from '../../request/create/services/purchaseRequest.service';
 import { PurchaseOrderConfirmPicker } from './components/PurchaseOrderConfirmPicker';
 import { calculateOrderAmounts, isTaxable, resolvePurchaseAmountRules, sumOrderAmounts } from './data/purchaseOrderAmounts';
-import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalStatus } from '../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import {
   buildDiffNote,
   createPurchaseOrderColumns,

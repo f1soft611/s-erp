@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { F1GridColumn } from '../src/shared/components/f1-grid/types/grid.types';
-import { exportGridRowsToExcel } from '../src/shared/components/f1-grid/export/GridExcelExport';
+import type { F1GridColumn } from '@f1soft/f1-grid/types/grid.types';
+import { exportGridRowsToExcel } from '@f1soft/f1-grid/export/GridExcelExport';
 
 type ExportRow = {
   id: number;

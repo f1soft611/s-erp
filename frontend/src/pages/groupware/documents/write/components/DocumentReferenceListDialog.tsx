@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Box, Button, IconButton, TextField, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import type { F1GridUserOption } from '../../../../../shared/components/f1-grid/types/grid.types';
+import type { F1GridUserOption } from '@f1soft/f1-grid/types/grid.types';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { groupByDepartment } from '../data/documentReferenceGroups';
 

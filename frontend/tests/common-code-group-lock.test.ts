@@ -13,7 +13,7 @@ import type {
   CommonCodeGroupRow,
   CommonCodeItemRow,
 } from '../src/pages/co/master/common-code/types/commonCodeManagement.types';
-import type { F1GridColumn } from '../src/shared/components/f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 
 const group = (codeLockYn?: 'Y' | 'N'): CommonCodeGroupRow => ({
   id: '1',

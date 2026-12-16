@@ -1,4 +1,4 @@
-import type { F1GridColumn, F1GridOption } from '../../../../../shared/components/f1-grid';
+import type { F1GridColumn, F1GridOption } from '@f1soft/f1-grid';
 import type { CustomerRow } from '../types/customerManagement.types';
 import { sanitizeCustomerNumberInput } from '../utils/customerNumberInput';
 

@@ -1,10 +1,10 @@
 import { createRef, startTransition, Suspense } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { F1Grid, type F1GridColumn, type F1GridRef } from '../src/shared/components/f1-grid';
-import { GridHeader } from '../src/shared/components/f1-grid/core/GridHeader';
-import { GridCell } from '../src/shared/components/f1-grid/core/GridCell';
-import { GridRow } from '../src/shared/components/f1-grid/core/GridRow';
+import { F1Grid, type F1GridColumn, type F1GridRef } from '@f1soft/f1-grid';
+import { GridHeader } from '@f1soft/f1-grid/core/GridHeader';
+import { GridCell } from '@f1soft/f1-grid/core/GridCell';
+import { GridRow } from '@f1soft/f1-grid/core/GridRow';
 
 type Row = { id: string; name: string; code: string };
 

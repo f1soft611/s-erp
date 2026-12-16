@@ -3,7 +3,7 @@ import PrintIcon from '@mui/icons-material/Print';
 import { Box, Button } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { amountInKorean } from '../../../../../shared/utils/amountInKorean';
-import { usePolicyDecimalRule } from '../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalRule } from '../../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../shared/services/decimalColumnContract';
 import type { SalesAmountRule } from '../../../order/create/data/salesOrderAmounts';
 import type { StatementDetail, StatementItem } from '../types/salesStatement.types';

@@ -15,7 +15,7 @@ vi.mock('../src/shared/components/feed/OwnerCommentsSection', async () => {
     return <div />;
   } };
 });
-vi.mock('../src/shared/components/f1-grid', async (original) => ({
+vi.mock('@f1soft/f1-grid', async (original) => ({
   ...await original<object>(),
   F1Grid: () => <div data-testid="grid" />,
 }));

@@ -3,7 +3,7 @@ import { sanitizeCustomerNumberInput } from '../src/pages/co/master/customers/ut
 import {
   formatF1GridInput,
   normalizeF1GridInput,
-} from '../src/shared/components/f1-grid/editing/inputFormat';
+} from '@f1soft/f1-grid/editing/inputFormat';
 
 describe('sanitizeCustomerNumberInput', () => {
   it.each([

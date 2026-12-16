@@ -1,10 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { F1Grid } from '../src/shared/components/f1-grid';
+import { F1Grid } from '@f1soft/f1-grid';
 import type {
   F1GridColumn,
   F1GridDataSource,
-} from '../src/shared/components/f1-grid/types/grid.types';
+} from '@f1soft/f1-grid/types/grid.types';
 
 type Row = { id: string; code: string };
 

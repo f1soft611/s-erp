@@ -3,7 +3,7 @@ import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
 import FolderOpenOutlined from '@mui/icons-material/FolderOpenOutlined';
 import FolderOutlined from '@mui/icons-material/FolderOutlined';
 import { useMemo } from 'react';
-import { F1Tree, type F1GridColumn } from '../../../../shared/components/f1-grid';
+import { F1Tree, type F1GridColumn } from '@f1soft/f1-grid';
 import { COMPANY_ROW_ID } from '../data/departmentTree';
 import type { DepartmentTreeRow } from '../types/department.types';
 

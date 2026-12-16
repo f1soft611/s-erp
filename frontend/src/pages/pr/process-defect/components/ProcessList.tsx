@@ -1,5 +1,5 @@
 import { Box } from '@mui/material';
-import { F1Grid } from '../../../../shared/components/f1-grid';
+import { F1Grid } from '@f1soft/f1-grid';
 import { PROCESS_COLUMNS } from '../data/processDefect.columns';
 import type { DefectProcessRow } from '../types/processDefect.types';
 

@@ -8,7 +8,7 @@ import {
 } from '../src/pages/settings/system/menus/components/MenuManagementPanel';
 import { MenuManagementPage } from '../src/pages/settings/system/menus/MenuManagementPage';
 import { menuRows } from '../src/pages/settings/system/menus/data/menuManagement.data';
-import { F1Grid } from '../src/shared/components/f1-grid';
+import { F1Grid } from '@f1soft/f1-grid';
 import {
   fetchActivePermissions,
   fetchMenuRows,

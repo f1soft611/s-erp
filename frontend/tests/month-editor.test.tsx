@@ -5,8 +5,8 @@ import { PageSearchArea } from '../src/shared/components/PageSearchArea';
 import {
   formatMonthValue,
   normalizeMonthInput,
-} from '../src/shared/components/f1-grid/editing/monthInput';
-import { MonthEditor } from '../src/shared/components/f1-grid/editing/MonthEditor';
+} from '@f1soft/f1-grid/editing/monthInput';
+import { MonthEditor } from '@f1soft/f1-grid/editing/MonthEditor';
 import { toPageSearchFields, type PageSearchField } from '../src/shared/components/page-search/searchFields';
 
 describe('month helpers', () => {

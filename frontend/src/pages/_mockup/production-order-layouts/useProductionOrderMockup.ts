@@ -1,7 +1,7 @@
 import {
   useCallback, useMemo, useRef, useState,
 } from 'react';
-import type { F1GridRef } from '../../../shared/components/f1-grid';
+import type { F1GridRef } from '@f1soft/f1-grid';
 import { buildMockBom, INITIAL_PACKAGING_ROWS } from './mockData';
 import type { BomRow, PackagingRow, ProcessPlanRow } from './types';
 

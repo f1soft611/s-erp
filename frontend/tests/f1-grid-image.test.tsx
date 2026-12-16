@@ -1,8 +1,8 @@
 import { createRef } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { F1Grid, F1Tree, type F1GridColumn, type F1GridRef } from '../src/shared/components/f1-grid';
-import { GridFormField } from '../src/shared/components/f1-grid/form/GridFormField';
+import { F1Grid, F1Tree, type F1GridColumn, type F1GridRef } from '@f1soft/f1-grid';
+import { GridFormField } from '@f1soft/f1-grid/form/GridFormField';
 
 type Row = { id: string; image: string };
 const columns: F1GridColumn<Row>[] = [
@@ -103,7 +103,7 @@ describe('F1Grid image column', () => {
   });
 
   it('compresses a selected image instead of enforcing the 512KB limit when compress is set', async () => {
-    const resize = vi.spyOn(await import('../src/shared/components/f1-grid/editing/imageResize'), 'resizeImageToDataUrl')
+    const resize = vi.spyOn(await import('@f1soft/f1-grid/editing/imageResize'), 'resizeImageToDataUrl')
       .mockResolvedValue('data:image/jpeg;base64,small');
     const onPatch = vi.fn();
     const column: F1GridColumn<Row> = {
@@ -120,7 +120,7 @@ describe('F1Grid image column', () => {
   });
 
   it('fits images within the longest side and validates the compress input type and size', async () => {
-    const { fitWithin, validateCompressInput } = await import('../src/shared/components/f1-grid/editing/imageResize');
+    const { fitWithin, validateCompressInput } = await import('@f1soft/f1-grid/editing/imageResize');
     expect(fitWithin(1600, 800, 320)).toEqual({ width: 320, height: 160 });
     expect(fitWithin(200, 100, 320)).toEqual({ width: 200, height: 100 });
     expect(validateCompressInput({ type: 'image/webp', size: 1000 })).toBeNull();

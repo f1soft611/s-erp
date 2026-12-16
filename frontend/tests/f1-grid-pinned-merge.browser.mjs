@@ -30,7 +30,7 @@ for (const width of [375, 768, 1280]) {
           window.__vite_plugin_react_preamble_installed__ = true;
           const { default: React } = await import('/node_modules/.vite/deps/react.js');
           const { default: ReactDOM } = await import('/node_modules/.vite/deps/react-dom_client.js');
-          const { F1Grid } = await import('/src/shared/components/f1-grid/index.ts');
+          const { F1Grid } = await import('/packages/f1-grid/dist/index.js');
           const { createSalesOrderStatusColumns } = await import('/src/pages/sales/order/status/data/salesOrderStatusColumns.tsx');
           const rows = [2, 3].flatMap((span, group) =>
             Array.from({ length: span }, (_, index) => ({

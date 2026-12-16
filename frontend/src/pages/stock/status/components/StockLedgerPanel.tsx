@@ -3,7 +3,7 @@ import {
 } from '@mui/material';
 import { useMemo, type ReactNode } from 'react';
 import { CommonDialog } from '../../../../shared/components/CommonDialog';
-import { F1Grid, type F1GridColumn } from '../../../../shared/components/f1-grid';
+import { F1Grid, type F1GridColumn } from '@f1soft/f1-grid';
 import { defaultStockStatusPeriod, stockLedgerLink, type StockLedgerLink } from '../services/stockStatus.service';
 import type { StockLedgerResult, StockStatusRow, StockStatusView } from '../types/stockStatus.types';
 

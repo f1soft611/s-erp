@@ -2,7 +2,7 @@ import dayjs from 'dayjs';
 import type {
   F1GridDateDefault,
   F1GridDateRangeDefault,
-} from '../f1-grid/types/grid.types';
+} from '@f1soft/f1-grid/types/grid.types';
 import type {
   PageSearchField,
   PageSearchFieldValue,

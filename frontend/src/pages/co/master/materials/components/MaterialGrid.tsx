@@ -7,7 +7,7 @@ import {
   type F1GridRef,
   type F1GridRowId,
   type F1TreeRef,
-} from '../../../../../shared/components/f1-grid';
+} from '@f1soft/f1-grid';
 import {
   type MaterialRow,
   type MaterialViewMode,

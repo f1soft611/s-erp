@@ -9,7 +9,7 @@ import type {
   QuotationValidationErrors,
 } from '../types/quotation.types';
 import { isExactSalesPolicyNumber, multiplyExactSalesDecimals } from '../../../order/create/data/salesOrderAmounts';
-import { compareGridExactDecimals } from '../../../../../shared/components/f1-grid/utils/gridExactDecimal';
+import { compareGridExactDecimals } from '@f1soft/f1-grid/utils/gridExactDecimal';
 import type { SalesOrderDecimalValue } from '../../../order/create/data/salesOrderDetail';
 import type { GridDecimalModuleRule } from '../../../../../shared/services/gridDecimalPolicy.service';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../shared/services/decimalColumnContract';

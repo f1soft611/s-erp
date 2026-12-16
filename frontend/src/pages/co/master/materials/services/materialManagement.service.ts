@@ -1,6 +1,6 @@
 import { apiGet, apiPost } from '../../../../../shared/services/apiClient';
 import { normalizeClassificationId } from '../../classification/services/classification.service';
-import { GridSaveReconciliationError, resolveSavedGridRows, type F1GridSavedRow } from '../../../../../shared/components/f1-grid';
+import { GridSaveReconciliationError, resolveSavedGridRows, type F1GridSavedRow } from '@f1soft/f1-grid';
 import {
   emptyMaterialPayload, expiryStatuses, materialTextFields, materialUseAts,
   type ExpiryStatus, type MaterialBatchPayload, type MaterialFilters,

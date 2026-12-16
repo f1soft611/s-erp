@@ -1,6 +1,6 @@
 import { Alert, Box, Button } from '@mui/material';
-import { UserSelectEditor, type F1GridUserValue } from '../../../../../shared/components/f1-grid/editing/UserSelectEditor';
-import type { F1GridUserOption } from '../../../../../shared/components/f1-grid/types/grid.types';
+import { UserSelectEditor, type F1GridUserValue } from '@f1soft/f1-grid/editing/UserSelectEditor';
+import type { F1GridUserOption } from '@f1soft/f1-grid/types/grid.types';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 
 type DocumentReferenceAddDialogProps = {

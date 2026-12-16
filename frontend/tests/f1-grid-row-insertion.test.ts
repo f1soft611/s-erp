@@ -3,7 +3,7 @@ import {
   createGridData,
   getGridChanges,
   insertGridRow,
-} from '../src/shared/components/f1-grid/state/GridState';
+} from '@f1soft/f1-grid/state/GridState';
 
 type TestRow = {
   id: string;

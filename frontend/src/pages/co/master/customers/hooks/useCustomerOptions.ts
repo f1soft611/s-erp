@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { F1GridOption } from '../../../../../shared/components/f1-grid';
+import type { F1GridOption } from '@f1soft/f1-grid';
 import type { PageSearchFieldOption } from '../../../../../shared/components/page-search/searchFields';
 import { fetchClassifications } from '../../classification/services/classification.service';
 import type { Classification } from '../../classification/types/classification.types';

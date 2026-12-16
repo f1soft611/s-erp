@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Profiler, useState } from 'react';
-import { DateEditor } from '../src/shared/components/f1-grid/editing/DateEditor';
+import { DateEditor } from '@f1soft/f1-grid/editing/DateEditor';
 
 function Harness({
   initial = '2026-11-02',

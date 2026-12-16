@@ -1,5 +1,5 @@
 import { Link } from '@mui/material';
-import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 import { calculateOrderAmounts, type PurchaseAmountRules } from '../../../order/create/data/purchaseOrderAmounts';
 import {
   CLOSE_TYPE_OPTIONS,

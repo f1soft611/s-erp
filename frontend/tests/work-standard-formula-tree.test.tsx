@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkStandardFormulaTab } from '../src/pages/co/work-standard/components/WorkStandardFormulaTab';
 import { createFormulaRow } from '../src/pages/co/work-standard/data/workStandardFormula';
-import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
+import { GridDecimalModuleProvider } from '../src/shared/grid-decimal-policy/GridDecimalPolicy';
 import type { MaterialPickerOption, MaterialSelectDialogProps } from '../src/shared/components/material-picker';
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 import type { WorkStandardFormulaRow } from '../src/pages/co/work-standard/types/workStandard.types';

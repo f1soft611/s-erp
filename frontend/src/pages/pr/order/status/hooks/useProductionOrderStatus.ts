@@ -1,7 +1,7 @@
 import {
   useCallback, useEffect, useMemo, useRef, useState,
 } from 'react';
-import type { F1GridChanges, F1GridRef } from '../../../../../shared/components/f1-grid';
+import type { F1GridChanges, F1GridRef } from '@f1soft/f1-grid';
 import { usePageMessages } from '../../../../../shared/hooks/usePageMessages';
 import { usePageSearchDefaults } from '../../../../../shared/hooks/usePageSearchDefaults';
 import { useNotification } from '../../../../../shared/context/notification';

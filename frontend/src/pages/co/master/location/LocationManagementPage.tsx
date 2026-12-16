@@ -21,7 +21,7 @@ import type {
   F1GridRef,
   F1GridRowId,
   F1GridValidationError,
-} from '../../../../shared/components/f1-grid';
+} from '@f1soft/f1-grid';
 import { MaterialSelectDialog, type MaterialPickerOption } from '../../../../shared/components/material-picker';
 import { isPageSearchValues, type PageSearchFieldValue } from '../../../../shared/components/page-search/searchFields';
 import { useNotification } from '../../../../shared/context/notification';

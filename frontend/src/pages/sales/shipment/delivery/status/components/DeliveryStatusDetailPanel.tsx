@@ -13,7 +13,7 @@ import { PostDetailPanel } from '../../../../../../shared/components/feed/PostDe
 import { ProfileAvatar } from '../../../../../../shared/components/ProfileAvatar';
 import { useCopySalesDocumentLink } from '../../../../../../shared/hooks/useCopySalesDocumentLink';
 import { PageAreaOverlay } from '../../../../../../shared/components/view-mode/PageAreaOverlay';
-import { usePolicyDecimalRule } from '../../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalRule } from '../../../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../../shared/services/decimalColumnContract';
 import { formatSalesOrderAmount, type SalesAmountRule } from '../../../../order/create/data/salesOrderAmounts';
 import { getSalesOrderCodeLabel, type SalesOrderCodeOption } from '../../../../order/services/salesOrderCommonCode.service';

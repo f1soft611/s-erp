@@ -4,7 +4,7 @@ import PersonSearchOutlinedIcon from '@mui/icons-material/PersonSearchOutlined';
 import SearchIcon from '@mui/icons-material/Search';
 import { Box, Button, IconButton, InputAdornment, Paper, TextField, Tooltip, Typography } from '@mui/material';
 import { useState } from 'react';
-import type { F1GridOption } from '../../../../shared/components/f1-grid';
+import type { F1GridOption } from '@f1soft/f1-grid';
 import { EmployeePickerDialog, type EmployeePickerOption } from '../../../../shared/components/employee-picker';
 import { FormDateField } from '../../../../shared/components/FormDateField';
 import { MaterialSelectDialog, type MaterialPickerOption } from '../../../../shared/components/material-picker';

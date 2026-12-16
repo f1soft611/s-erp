@@ -14,7 +14,7 @@ import {
   F1Tree,
   type F1GridColumn,
   type F1GridRef,
-} from '../src/shared/components/f1-grid';
+} from '@f1soft/f1-grid';
 
 type FlatRow = {
   id: string;

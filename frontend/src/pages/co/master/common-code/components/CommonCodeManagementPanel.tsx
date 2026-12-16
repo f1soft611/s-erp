@@ -34,7 +34,7 @@ import {
   type F1GridColumn,
   type F1GridRef,
   type F1TreeRef,
-} from '../../../../../shared/components/f1-grid';
+} from '@f1soft/f1-grid';
 import type {
   CommonCodeGroupRow,
   CommonCodeItemRow,

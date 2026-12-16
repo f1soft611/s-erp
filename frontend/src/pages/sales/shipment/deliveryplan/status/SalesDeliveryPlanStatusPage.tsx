@@ -19,12 +19,12 @@ import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetai
 import { useOpenDetailFromQuery } from '../../../../../shared/hooks/useOpenDetailFromQuery';
 import { useCopySalesDocumentLink } from '../../../../../shared/hooks/useCopySalesDocumentLink';
 import { PageAreaOverlay } from '../../../../../shared/components/view-mode/PageAreaOverlay';
-import { F1Grid, F1GridHighlightText, type F1GridColumn, type F1GridRef } from '../../../../../shared/components/f1-grid';
+import { F1Grid, F1GridHighlightText, type F1GridColumn, type F1GridRef } from '@f1soft/f1-grid';
 import { SalesOrderStatusDetailPanel } from '../../../order/status/components/SalesOrderStatusDetailPanel';
 import { SalesOrderEditorDialog } from '../../../order/status/components/SalesOrderEditorDialog';
 import { useSalesOrderStatusDetail } from '../../../order/status/hooks/useSalesOrderStatusDetail';
 import { useSalesOrderCommonCodes } from '../../../order/hooks/useSalesOrderCommonCodes';
-import { usePolicyDecimalStatus } from '../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalStatus } from '../../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { decimalColumnOptions, getDecimalColumnContract, resolveDecimalColumn } from '../../../../../shared/services/decimalColumnContract';
 import { SalesDecimalPolicyError } from '../../../shared/SalesDecimalPolicyError';
 import { formatSalesOrderAmount, subtractExactSalesDecimals } from '../../../order/create/data/salesOrderAmounts';

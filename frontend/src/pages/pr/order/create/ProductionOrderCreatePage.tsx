@@ -6,7 +6,7 @@ import {
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
-import { F1Grid } from '../../../../shared/components/f1-grid';
+import { F1Grid } from '@f1soft/f1-grid';
 import { FormDateField } from '../../../../shared/components/FormDateField';
 import type { MenuPermission, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
 import { WorkStandardEditorDialog } from '../../../co/work-standard/status/components/WorkStandardEditorDialog';

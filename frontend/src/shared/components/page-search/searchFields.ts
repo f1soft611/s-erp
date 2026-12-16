@@ -4,7 +4,7 @@ import type {
   F1GridEditorType,
   F1GridInputFormat,
   F1GridOption,
-} from '../f1-grid';
+} from '@f1soft/f1-grid';
 
 export type PageSearchFieldType =
   | 'text'

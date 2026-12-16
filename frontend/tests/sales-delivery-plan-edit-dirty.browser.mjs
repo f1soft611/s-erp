@@ -45,7 +45,7 @@ try {
       const React = (await import('/node_modules/.vite/deps/react.js')).default;
       const ReactDOM = (await import('/node_modules/.vite/deps/react-dom_client.js')).default;
       const { NotificationProvider } = await import('/src/shared/context/NotificationContext.tsx');
-      const { GridDecimalModuleProvider } = await import('/src/shared/components/f1-grid/core/GridDecimalPolicy.tsx');
+      const { GridDecimalModuleProvider } = await import('/src/shared/grid-decimal-policy/GridDecimalPolicy.tsx');
       const { SalesDeliveryPlanStatusPage } = await import('/src/pages/sales/shipment/deliveryplan/status/SalesDeliveryPlanStatusPage.tsx');
       const routerUrl = performance.getEntriesByType('resource').map((entry) => entry.name)
         .find((url) => url.includes('/node_modules/.vite/deps/react-router-dom.js?v='));

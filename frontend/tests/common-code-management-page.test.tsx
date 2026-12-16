@@ -46,10 +46,10 @@ const treeRefState = vi.hoisted(() => ({
 
 vi.mock('../src/shared/services/apiClient', () => apiMocks);
 
-vi.mock('../src/shared/components/f1-grid', async () => {
+vi.mock('@f1soft/f1-grid', async () => {
   const actual = await vi.importActual<
-    typeof import('../src/shared/components/f1-grid')
-  >('../src/shared/components/f1-grid');
+    typeof import('@f1soft/f1-grid')
+  >('@f1soft/f1-grid');
   const React = await import('react');
 
   const MockTree = React.forwardRef(function MockTree(props: any, ref) {

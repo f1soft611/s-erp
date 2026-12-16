@@ -45,7 +45,7 @@ async function mount(kind) {
     const ReactDOM = (await import('/node_modules/.vite/deps/react-dom_client.js')).default;
     const { SalesStatementCreatePage } = await import('/src/pages/sales/shipment/statement/create/SalesStatementCreatePage.tsx');
     const { SalesStatementStatusPage } = await import('/src/pages/sales/shipment/statement/status/SalesStatementStatusPage.tsx');
-    const { GridDecimalModuleProvider } = await import('/src/shared/components/f1-grid/core/GridDecimalPolicy.tsx');
+    const { GridDecimalModuleProvider } = await import('/src/shared/grid-decimal-policy/GridDecimalPolicy.tsx');
     const routerUrl = performance.getEntriesByType('resource')
       .map((entry) => entry.name)
       .find((url) => url.includes('/node_modules/.vite/deps/react-router-dom.js?v='));

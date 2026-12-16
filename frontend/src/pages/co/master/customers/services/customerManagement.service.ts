@@ -1,6 +1,6 @@
 import { apiGet, apiPost, apiPut } from '../../../../../shared/services/apiClient';
 import { normalizeClassificationId } from '../../classification/services/classification.service';
-import { GridSaveReconciliationError, resolveSavedGridRows, type F1GridOption, type F1GridSavedRow } from '../../../../../shared/components/f1-grid';
+import { GridSaveReconciliationError, resolveSavedGridRows, type F1GridOption, type F1GridSavedRow } from '@f1soft/f1-grid';
 import { fetchCommonCodeGroups, fetchCommonCodeItems } from '../../common-code/services/commonCodeManagement.service';
 import type {
   CustomerBatchPayload,

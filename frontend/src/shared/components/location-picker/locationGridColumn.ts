@@ -1,4 +1,4 @@
-import type { F1GridColumn } from '../f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 import { findDefaultLocation, formatLocationLabel } from './locationPicker.service';
 import type { LocationDefault } from './locationPicker.types';
 

@@ -1,4 +1,4 @@
-import { roundGridNumber } from '../../../../shared/components/f1-grid/utils/grid.utils';
+import { roundGridNumber } from '@f1soft/f1-grid/utils/grid.utils';
 import {
   getDecimalColumnContract,
   resolveDecimalColumn,

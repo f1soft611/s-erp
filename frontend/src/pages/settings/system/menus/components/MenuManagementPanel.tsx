@@ -11,7 +11,7 @@ import {
   type F1GridChanges,
   type F1GridColumn,
   type F1TreeRef,
-} from '../../../../../shared/components/f1-grid';
+} from '@f1soft/f1-grid';
 import {
   DEFAULT_PERMISSION_GROUPS,
   hasPermissionGroup,

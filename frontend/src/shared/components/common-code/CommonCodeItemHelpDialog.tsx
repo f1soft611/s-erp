@@ -11,7 +11,7 @@ import {
   type F1GridChanges,
   type F1GridColumn,
   type F1GridRef,
-} from '../f1-grid';
+} from '@f1soft/f1-grid';
 import type { CommonCodeItemRow } from '../../../pages/co/master/common-code/types/commonCodeManagement.types';
 
 type ItemSavePayload = Pick<

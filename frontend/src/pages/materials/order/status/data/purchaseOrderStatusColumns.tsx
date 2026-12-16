@@ -1,12 +1,12 @@
 import { Link } from '@mui/material';
-import type { F1GridColumn } from '../../../../../shared/components/f1-grid/types/grid.types';
+import type { F1GridColumn } from '@f1soft/f1-grid/types/grid.types';
 import {
   PURCHASE_ORDER_RECEIPT_CLOSE_OPTIONS,
   PURCHASE_ORDER_SOURCE_OPTIONS,
   PURCHASE_ORDER_STATUS_OPTIONS,
 } from '../services/purchaseOrderStatus.service';
 import type { PurchaseOrderStatusRow } from '../types/purchaseOrderStatus.types';
-import { F1GridHighlightText } from '../../../../../shared/components/f1-grid';
+import { F1GridHighlightText } from '@f1soft/f1-grid';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 
 const DECIMAL_COLUMNS = getDecimalColumnContract('materials.order');

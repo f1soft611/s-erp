@@ -13,7 +13,7 @@ import {
 import { StockStatusPage } from '../src/pages/stock/status/StockStatusPage';
 import type { StockLedgerResult, StockLedgerRow, StockStatusRow } from '../src/pages/stock/status/types/stockStatus.types';
 import { toPageSearchFields } from '../src/shared/components/page-search/searchFields';
-import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
+import { GridDecimalModuleProvider } from '../src/shared/grid-decimal-policy/GridDecimalPolicy';
 import { resetGridDecimalPolicyCache } from '../src/shared/services/gridDecimalPolicy.service';
 import { apiGet } from '../src/shared/services/apiClient';
 import { readLinkedId } from '../src/shared/utils/linkedId';

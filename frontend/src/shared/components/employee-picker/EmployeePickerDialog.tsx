@@ -6,7 +6,7 @@ import FolderOutlined from '@mui/icons-material/FolderOutlined';
 import SearchIcon from '@mui/icons-material/Search';
 import { Alert, Avatar, Box, Button, Checkbox, CircularProgress, InputAdornment, TextField, Typography } from '@mui/material';
 import { CommonDialog } from '../CommonDialog';
-import { F1Grid, F1Tree, type F1GridColumn } from '../f1-grid';
+import { F1Grid, F1Tree, type F1GridColumn } from '@f1soft/f1-grid';
 import { fetchPickerDepartments } from '../department-picker/departmentPicker.service';
 import type { DepartmentPickerData, DepartmentPickerRow } from '../department-picker/departmentPicker.types';
 import { buildPickerRows, PICKER_COMPANY_ROW_ID } from '../department-picker/departmentPicker.utils';

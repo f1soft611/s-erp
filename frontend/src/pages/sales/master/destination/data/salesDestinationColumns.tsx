@@ -1,5 +1,5 @@
 import { Chip } from '@mui/material';
-import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 import type { DestinationCustomer, SalesDestinationGridRow } from '../types/salesDestination.types';
 
 export const customerColumns: F1GridColumn<DestinationCustomer>[] = [

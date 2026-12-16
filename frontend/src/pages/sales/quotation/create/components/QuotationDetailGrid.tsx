@@ -3,7 +3,7 @@ import {
   F1Grid,
   type F1GridChanges,
   type F1GridRef,
-} from '../../../../../shared/components/f1-grid';
+} from '@f1soft/f1-grid';
 import {
   createQuotationDetailColumns,
   createQuotationDetailRow,
@@ -12,7 +12,7 @@ import {
   type QuotationDetailRow,
 } from '../data/quotationDetail';
 import type { QuotationCodeOption } from '../services/quotationCommonCode.service';
-import { usePolicyDecimalRule } from '../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalRule } from '../../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 
 type Props = {
   gridRef: RefObject<F1GridRef<QuotationDetailRow> | null>;

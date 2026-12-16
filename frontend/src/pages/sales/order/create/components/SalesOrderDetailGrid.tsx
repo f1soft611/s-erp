@@ -3,7 +3,7 @@ import {
   F1Grid,
   type F1GridChanges,
   type F1GridRef,
-} from '../../../../../shared/components/f1-grid';
+} from '@f1soft/f1-grid';
 import {
   createSalesOrderDetailColumns,
   createSalesOrderDetailRow,
@@ -13,7 +13,7 @@ import {
 } from '../data/salesOrderDetail';
 import type { SalesOrderCodeOption } from '../../services/salesOrderCommonCode.service';
 import type { SalesTaxType } from '../data/salesOrderAmounts';
-import { usePolicyDecimalRule } from '../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalRule } from '../../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 
 type Props = {
   gridRef: RefObject<F1GridRef<SalesOrderDetailRow> | null>;

@@ -8,7 +8,7 @@ import {
   type F1GridOption,
   type F1GridRowId,
   type F1TreeRef,
-} from '../../../../shared/components/f1-grid';
+} from '@f1soft/f1-grid';
 import { MaterialSelectDialog, type MaterialPickerOption } from '../../../../shared/components/material-picker';
 import { WorkStandardGridHeader } from './WorkStandardGridHeader';
 import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
@@ -20,7 +20,7 @@ import {
   toFormulaMaterialPatch,
   resolveActiveFormulaRows,
 } from '../data/workStandardFormula';
-import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalStatus } from '../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../shared/services/decimalColumnContract';
 import { BOM_TYPE_SEMI } from '../data/workStandard.data';
 import { fetchSemiFormula } from '../services/workStandard.service';

@@ -2,8 +2,8 @@ import type {
   F1GridChanges,
   F1GridColumn,
   F1GridOption,
-} from '../../../../shared/components/f1-grid';
-import { getCellDisplayValue } from '../../../../shared/components/f1-grid/utils/grid.utils';
+} from '@f1soft/f1-grid';
+import { getCellDisplayValue } from '@f1soft/f1-grid/utils/grid.utils';
 import type { MaterialPickerOption } from '../../../../shared/components/material-picker';
 import {
   decimalColumnOptions,

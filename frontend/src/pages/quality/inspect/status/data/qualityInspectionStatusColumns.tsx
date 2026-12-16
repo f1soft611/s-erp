@@ -1,8 +1,8 @@
 import { Link } from '@mui/material';
-import type { F1GridColumn } from '../../../../../shared/components/f1-grid/types/grid.types';
+import type { F1GridColumn } from '@f1soft/f1-grid/types/grid.types';
 import { QUALITY_INSPECTION_STATUS_OPTIONS } from '../services/qualityInspectionStatus.service';
 import type { QualityInspectionStatusRow } from '../types/qualityInspectionStatus.types';
-import { F1GridHighlightText } from '../../../../../shared/components/f1-grid';
+import { F1GridHighlightText } from '@f1soft/f1-grid';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 
 const DECIMAL_COLUMNS = getDecimalColumnContract('quality.inspection');

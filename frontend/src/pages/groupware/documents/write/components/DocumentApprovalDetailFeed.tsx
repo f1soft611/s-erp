@@ -79,7 +79,7 @@ import type {
   DocumentApprovalSystemEvent,
 } from '../types/documentWrite.types';
 import type { CommentMentionOption } from '../../../../../shared/components/feed/CommentThread';
-import type { F1GridUserOption } from '../../../../../shared/components/f1-grid/types/grid.types';
+import type { F1GridUserOption } from '@f1soft/f1-grid/types/grid.types';
 
 type DocumentApprovalDetailFeedSharedProps = {
   open: boolean;

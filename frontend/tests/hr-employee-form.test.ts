@@ -9,8 +9,8 @@ import { toEmployeePayload } from '../src/pages/hr/employee/data/employeePayload
 import { toEmployeeFilters } from '../src/pages/hr/employee/data/employeeSearchFields';
 import { normalizeEmployeeRow } from '../src/pages/hr/employee/services/employee.service';
 import type { EmployeeCodeOptions, EmployeeRow } from '../src/pages/hr/employee/types/employee.types';
-import { buildGridFormSections } from '../src/shared/components/f1-grid/form/GridFormModel';
-import { validateGridRow } from '../src/shared/components/f1-grid/validation/GridValidation';
+import { buildGridFormSections } from '@f1soft/f1-grid/form/GridFormModel';
+import { validateGridRow } from '@f1soft/f1-grid/validation/GridValidation';
 
 const OPTIONS: EmployeeCodeOptions = {
   position: [{ value: 'MANAGER', label: '과장' }],

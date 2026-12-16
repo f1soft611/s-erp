@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiGet } from '../src/shared/services/apiClient';
 import { QuotationStatusPage } from '../src/pages/sales/quotation/status/QuotationStatusPage';
 import { QuotationStatusDetailPanel } from '../src/pages/sales/quotation/status/components/QuotationStatusDetailPanel';
-import * as decimalContext from '../src/shared/components/f1-grid/core/gridDecimalPolicyContext';
+import * as decimalContext from '../src/shared/grid-decimal-policy/gridDecimalPolicyContext';
 import * as decimalColumns from '../src/shared/services/decimalColumnContract';
 import { useQuotationStatusDetail } from '../src/pages/sales/quotation/status/hooks/useQuotationStatusDetail';
 import { useQuotationStatusList } from '../src/pages/sales/quotation/status/hooks/useQuotationStatusList';

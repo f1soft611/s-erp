@@ -1,5 +1,5 @@
 import { apiPost, apiPut } from '../../../../../shared/services/apiClient';
-import { GridSaveReconciliationError, resolveSavedGridRows, type F1GridSavedRow } from '../../../../../shared/components/f1-grid';
+import { GridSaveReconciliationError, resolveSavedGridRows, type F1GridSavedRow } from '@f1soft/f1-grid';
 import { normalizeWarehouseRow } from '../../../../../shared/services/warehouseQuery.service';
 export { fetchWarehouses, normalizeWarehouseRow } from '../../../../../shared/services/warehouseQuery.service';
 import type {

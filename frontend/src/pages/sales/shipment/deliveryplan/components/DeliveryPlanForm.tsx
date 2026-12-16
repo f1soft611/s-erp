@@ -3,11 +3,11 @@ import { Box, Button, IconButton, InputAdornment, Paper, TextField, Tooltip, Typ
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
 import SearchIcon from '@mui/icons-material/Search';
-import { F1Grid, type F1GridColumn, type F1GridRef } from '../../../../../shared/components/f1-grid';
-import { usePolicyDecimalRule } from '../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { F1Grid, type F1GridColumn, type F1GridRef } from '@f1soft/f1-grid';
+import { usePolicyDecimalRule } from '../../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { decimalColumnOptions, getDecimalColumnContract, resolveDecimalColumn } from '../../../../../shared/services/decimalColumnContract';
 import { addExactSalesDecimals, formatSalesOrderAmount } from '../../../order/create/data/salesOrderAmounts';
-import { compareGridExactDecimals } from '../../../../../shared/components/f1-grid/utils/gridExactDecimal';
+import { compareGridExactDecimals } from '@f1soft/f1-grid/utils/gridExactDecimal';
 import type { PlanRow } from '../types/salesDeliveryPlan.types';
 
 export function DeliveryPlanForm({ storageKey, planNo, orderNo, orderDt, customerName, rows, setRows, gridRef,

@@ -9,7 +9,7 @@ import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import Splitter from '../../../../shared/components/Splitter';
-import { F1Grid, type F1GridRef } from '../../../../shared/components/f1-grid';
+import { F1Grid, type F1GridRef } from '@f1soft/f1-grid';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import { useNotification } from '../../../../shared/context/notification';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';

@@ -2,11 +2,11 @@ import { render } from '@testing-library/react';
 import { createRef } from 'react';
 import { expect, it, vi } from 'vitest';
 import { DeliveryDetailGrid } from '../src/pages/sales/shipment/delivery/create/components/DeliveryDetailGrid';
-import type { F1GridColumn, F1GridRef } from '../src/shared/components/f1-grid';
+import type { F1GridColumn, F1GridRef } from '@f1soft/f1-grid';
 import type { DeliveryRow } from '../src/pages/sales/shipment/delivery/create/types/salesDelivery.types';
 
 const captured: { columns?: F1GridColumn<DeliveryRow>[] } = {};
-vi.mock('../src/shared/components/f1-grid', async (original) => ({
+vi.mock('@f1soft/f1-grid', async (original) => ({
   ...await original<object>(),
   F1Grid: (props: { columns: F1GridColumn<DeliveryRow>[] }) => { captured.columns = props.columns; return null; },
 }));
