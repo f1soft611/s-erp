@@ -1,4 +1,4 @@
-export type SearchCategory = 'MENU' | 'DOCUMENT' | 'NOTICE';
+export type SearchCategory = 'MENU' | 'DOCUMENT' | 'NOTICE' | 'FILE';
 export type SearchType = 'ALL' | SearchCategory;
 
 export type SearchItem = {
@@ -7,6 +7,7 @@ export type SearchItem = {
   title: string;
   description: string;
   path: string;
+  docTypeLabel?: string;
 };
 
 export type SearchGroup = {

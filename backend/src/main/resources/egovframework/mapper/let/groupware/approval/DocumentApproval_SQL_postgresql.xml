@@ -616,6 +616,7 @@
                 m.drafter_name, m.drafter_department_name
     </insert>
 
+    <!-- 통합검색 파일 검색(UnifiedSearchDAO visibleFiles)도 이 조각을 include 한다(별칭 m, 파라미터 drafterId/participantUserId). 변경 시 함께 확인. -->
     <sql id="documentReadAccess">
         AND (
             m.drafter_id = #{drafterId}

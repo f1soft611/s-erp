@@ -4,6 +4,11 @@
 
 ### 최근 작업내역
 
+- [구현 완료·브라우저 확인 대기] 통합검색 업무 문서·첨부 파일 확장.
+  - 작업 유형: 백엔드·프론트 기능 개선(DB 스키마 변경 없음).
+  - 주요 변경사항: 통합검색 DOCUMENT 그룹에 본인 작성 업무 문서 17종을 병합하고, FILE 그룹(첨부 파일명 검색, 부모 문서 열람 권한 연동)·구분 배지·파일 탭을 추가했다.
+  - 관련 파일: `backend/src/main/java/egovframework/let/search/`, `backend/src/main/resources/egovframework/mapper/let/search/`, `frontend/src/pages/search/UnifiedSearchPage.tsx`; [결과](docs/result/20261216/unified-search-docs-files/20261216_005_통합검색_문서파일확장_결과.md).
+  - 작업 결과: 백엔드 54건, 프론트 33건 통과, `javac --release 8` 확인. 검증용 계정이 없어 실브라우저(375·768·1280px) 확인은 미수행이다.
 - [구현·ERP 검증 완료] F1-Grid 독립 로컬 패키지 분리 및 ERP 호환 경로 정리.
   - 작업 유형: 프론트엔드 패키지화.
   - 범위: 공개 API·ERP 의존성 정리, 소수점 정책·공통 UI 결합 분리, 로컬 설치 및 기존 ERP 회귀 검증.
