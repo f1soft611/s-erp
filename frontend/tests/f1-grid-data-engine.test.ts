@@ -5,8 +5,8 @@ import {
   getGridRowById,
   rebaseGridData,
   updateGridRow,
-} from '../src/shared/components/f1-grid/state/GridState';
-import { findNextEditableCell } from '../src/shared/components/f1-grid/keyboard/GridKeyboard';
+} from '@f1soft/f1-grid/state/GridState';
+import { findNextEditableCell } from '@f1soft/f1-grid/keyboard/GridKeyboard';
 
 type Row = { id: string; code: string; quantity: number };
 

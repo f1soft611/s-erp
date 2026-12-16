@@ -1,4 +1,4 @@
-import type { F1GridOption } from '../../../../shared/components/f1-grid';
+import type { F1GridOption } from '@f1soft/f1-grid';
 import { createEmptyProcessRow } from './workStandardProcess';
 import { classifyItem, deriveInputMaterials, expandInputOrdersToRowIds } from '../services/workStandardRules';
 import type {

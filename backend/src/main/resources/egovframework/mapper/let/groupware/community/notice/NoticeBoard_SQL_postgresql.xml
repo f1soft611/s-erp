@@ -12,6 +12,7 @@
         <result property="contentsJson" column="contents_json"/>
         <result property="contentsText" column="contents_text"/>
         <result property="writerId" column="writer_id"/>
+        <result property="docNo" column="doc_no"/>
         <result property="writerName" column="writer_name"/>
         <result property="writerProfileImage" column="writer_profile_image"/>
         <result property="lastModifiedBy" column="last_modified_by"/>
@@ -50,6 +51,7 @@
             p.post_id,
             p.board_type_code,
             p.title,
+            p.doc_no,
             p.category_code,
             COALESCE(p.contents_html, p.contents, '') AS contents,
             p.contents_html,
@@ -125,6 +127,7 @@
             p.post_id,
             p.board_type_code,
             p.title,
+            p.doc_no,
             p.category_code,
             COALESCE(p.contents_html, p.contents, '') AS contents,
             p.contents_html,
@@ -238,6 +241,7 @@
             tenant_id,
             board_type_code,
             title,
+            doc_no,
             category_code,
             contents,
             contents_html,
@@ -258,6 +262,7 @@
             #{tenantId},
             #{boardTypeCode},
             #{title},
+            #{docNo},
             #{noticeGubunCode},
             #{contents},
             #{contentsHtml},

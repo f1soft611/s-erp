@@ -16,11 +16,13 @@ import egovframework.let.groupware.community.notice.domain.model.NoticeBoardPost
 import egovframework.let.groupware.community.notice.domain.model.NoticeBoardPostVO;
 import egovframework.let.groupware.community.notice.domain.repository.NoticeBoardDAO;
 import egovframework.let.groupware.community.notice.service.impl.NoticeBoardServiceImpl;
+import egovframework.let.groupware.shared.service.GroupwareDocumentNoGenerator;
 
 class NoticePopupSettingsTest {
     private final NoticeBoardDAO dao = mock(NoticeBoardDAO.class);
     private final NoticeBoardServiceImpl service = new NoticeBoardServiceImpl(
-            dao, mock(CommonFileService.class), mock(CommonCommentService.class));
+            dao, mock(CommonFileService.class), mock(CommonCommentService.class), null, null,
+            mock(GroupwareDocumentNoGenerator.class));
 
     private NoticeBoardPostSaveRequestVO payload() {
         NoticeBoardPostSaveRequestVO request = new NoticeBoardPostSaveRequestVO();

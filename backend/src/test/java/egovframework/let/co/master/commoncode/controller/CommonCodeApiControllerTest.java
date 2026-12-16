@@ -141,7 +141,7 @@ class CommonCodeApiControllerTest {
                 void saveBatchReturnsDuplicateCodeMessageAsResultMessage() throws Exception {
             allow(new MenuPermissionVO(false, false, true, false));
             String duplicateMessage = "이미 사용 중인 상세 코드입니다.";
-                when(commonCodeBatchService.saveBatch(eq(1L), any()))
+                when(commonCodeBatchService.saveBatch(eq(1L), any(), eq(false)))
                 .thenThrow(new IllegalArgumentException(duplicateMessage));
 
                 mockMvc.perform(post("/api/v1/co/master/common-code/save-batch")
@@ -160,7 +160,7 @@ class CommonCodeApiControllerTest {
         org.mockito.Mockito.doThrow(new ResponseStatusException(
                 HttpStatus.CONFLICT, "잠긴 공통코드 그룹은 상세코드를 변경할 수 없습니다."))
                 .when(commonCodeItemService).deleteItem(1L, 2L, 3L);
-        when(commonCodeBatchService.saveBatch(eq(1L), any())).thenThrow(new ResponseStatusException(
+        when(commonCodeBatchService.saveBatch(eq(1L), any(), eq(false))).thenThrow(new ResponseStatusException(
                 HttpStatus.CONFLICT, "잠긴 공통코드 그룹은 상세코드를 변경할 수 없습니다."));
 
         mockMvc.perform(delete("/api/v1/co/master/common-code/groups/2/items/3").principal(authenticationFor()))
@@ -185,9 +185,9 @@ class CommonCodeApiControllerTest {
         mockMvc.perform(write(put("/api/v1/co/master/common-code/groups/2/items/3"), "{}"))
                 .andExpect(status().isOk());
 
-        verify(commonCodeBatchService).saveBatch(eq(1L), any());
-        verify(commonCodeGroupService).createGroup(eq(1L), any());
-        verify(commonCodeGroupService).updateGroup(eq(1L), eq(2L), any());
+        verify(commonCodeBatchService).saveBatch(eq(1L), any(), eq(false));
+        verify(commonCodeGroupService).createGroup(eq(1L), any(), eq(false));
+        verify(commonCodeGroupService).updateGroup(eq(1L), eq(2L), any(), eq(false));
         verify(commonCodeItemService).createItem(eq(1L), eq(2L), any());
         verify(commonCodeItemService).updateItem(eq(1L), eq(2L), eq(3L), any());
     }
@@ -252,7 +252,7 @@ class CommonCodeApiControllerTest {
 
         verify(commonCodeGroupService).deleteGroup(1L, 2L);
         verify(commonCodeItemService).deleteItem(1L, 2L, 3L);
-        verify(commonCodeBatchService).saveBatch(eq(1L), any());
+        verify(commonCodeBatchService).saveBatch(eq(1L), any(), eq(false));
     }
 
     @Test
@@ -273,7 +273,7 @@ class CommonCodeApiControllerTest {
 
         mockMvc.perform(write(post("/api/v1/co/master/common-code/save-batch"), "{\"groups\":null,\"items\":null}"))
                 .andExpect(status().isOk());
-        verify(commonCodeBatchService).saveBatch(eq(1L), any());
+        verify(commonCodeBatchService).saveBatch(eq(1L), any(), eq(false));
     }
 
     @Test
@@ -304,6 +304,20 @@ class CommonCodeApiControllerTest {
                 .andExpect(status().isForbidden());
         mockMvc.perform(delete("/api/v1/co/master/common-code/groups/2/items/3").principal(authenticationFor()))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void groupWritesPassPlatformAdminFlagFromLoginRole() throws Exception {
+        user.setRoleCode("PLATFORM_ADMIN");
+        allow(new MenuPermissionVO(false, true, true, false));
+
+        mockMvc.perform(write(post("/api/v1/co/master/common-code/save-batch"), "{}")).andExpect(status().isOk());
+        mockMvc.perform(write(post("/api/v1/co/master/common-code/groups"), "{}")).andExpect(status().isCreated());
+        mockMvc.perform(write(put("/api/v1/co/master/common-code/groups/2"), "{}")).andExpect(status().isOk());
+
+        verify(commonCodeBatchService).saveBatch(eq(1L), any(), eq(true));
+        verify(commonCodeGroupService).createGroup(eq(1L), any(), eq(true));
+        verify(commonCodeGroupService).updateGroup(eq(1L), eq(2L), any(), eq(true));
     }
 
     private MockHttpServletRequestBuilder write(MockHttpServletRequestBuilder request, String payload) {

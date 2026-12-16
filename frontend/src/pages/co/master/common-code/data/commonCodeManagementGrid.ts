@@ -1,6 +1,6 @@
 import type {
   F1GridColumn,
-} from '../../../../../shared/components/f1-grid';
+} from '@f1soft/f1-grid';
 import type {
   CommonCodeGroupRow,
   CommonCodeItemRow,
@@ -171,6 +171,7 @@ export function resolveCreatedGroupIdMap(
 
 export const buildGroupColumns = (
   moduleOptions: CommonCodeModuleOption[] = [],
+  options: { canEditLock?: boolean } = {},
 ): F1GridColumn<CommonCodeGroupRow>[] => [
   {
     field: 'groupCode',
@@ -206,5 +207,20 @@ export const buildGroupColumns = (
     search: { span: 2 },
     highlightSearch: true,
     flex: 1,
+  },
+  {
+    field: 'codeLockYn',
+    headerName: '잠금',
+    type: 'checkbox',
+    headerCheckbox: false,
+    syncWithTreeCheckbox: false,
+    align: 'center',
+    headerAlign: 'center',
+    width: 80,
+    editable: options.canEditLock === true,
+    onValueChange: (_row, checked) => ({
+      codeLockYn: checked ? 'Y' : 'N',
+    }),
+    search: { hidden: true },
   },
 ];

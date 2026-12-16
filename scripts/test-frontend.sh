@@ -8,4 +8,5 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/env.sh"
 
 cd "$SERP_FRONTEND"   # vitest resolves its config and test paths from the frontend folder
 serp_log "frontend test: ${*:-all}"
+npm run build --workspace @f1soft/f1-grid
 npx vitest run "$@"

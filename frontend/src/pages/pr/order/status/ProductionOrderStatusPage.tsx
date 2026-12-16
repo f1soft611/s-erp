@@ -3,7 +3,7 @@ import {
 } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
-import { F1Grid } from '../../../../shared/components/f1-grid';
+import { F1Grid } from '@f1soft/f1-grid';
 import type {
   MenuPermission, MenuTreeNode, ModuleItem, PageContent,
 } from '../../../dashboard/types/dashboard';

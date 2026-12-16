@@ -37,6 +37,9 @@ import egovframework.let.groupware.approval.domain.model.DocumentApprovalWritePa
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalParticipantVO;
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalSummaryVO;
 import egovframework.let.groupware.approval.domain.repository.DocumentApprovalDAO;
+import egovframework.let.groupware.approval.domain.model.DocumentApprovalHistoryVO;
+import egovframework.let.groupware.approval.history.service.impl.DocumentApprovalHistoryRecorder;
+import org.springframework.beans.factory.annotation.Autowired;
 import egovframework.let.groupware.approval.write.service.DocumentApprovalWriteService;
 import egovframework.let.groupware.approval.common.service.DocumentApprovalDraftSupportService;
 import egovframework.let.groupware.approval.common.service.DocumentApprovalCommentSupportService;
@@ -65,12 +68,25 @@ public class DocumentApprovalWriteServiceImpl extends EgovAbstractServiceImpl
     private final DocumentApprovalDraftSupportService draftSupportService;
     private final DocumentApprovalCommentSupportService commentSupportService;
     private final IdSequenceService idSequenceService;
+    private final DocumentApprovalHistoryRecorder historyRecorder;
     public DocumentApprovalWriteServiceImpl(DocumentApprovalDAO documentApprovalDAO,
             CommonFileService commonFileService, EmbeddedImageStorageService imageStorageService,
             DocumentApprovalAccessService documentApprovalAccessService,
             DocumentApprovalDraftSupportService draftSupportService,
             DocumentApprovalCommentSupportService commentSupportService,
             IdSequenceService idSequenceService) {
+        this(documentApprovalDAO, commonFileService, imageStorageService, documentApprovalAccessService,
+                draftSupportService, commentSupportService, idSequenceService, null);
+    }
+
+    @Autowired
+    public DocumentApprovalWriteServiceImpl(DocumentApprovalDAO documentApprovalDAO,
+            CommonFileService commonFileService, EmbeddedImageStorageService imageStorageService,
+            DocumentApprovalAccessService documentApprovalAccessService,
+            DocumentApprovalDraftSupportService draftSupportService,
+            DocumentApprovalCommentSupportService commentSupportService,
+            IdSequenceService idSequenceService, DocumentApprovalHistoryRecorder historyRecorder) {
+        this.historyRecorder = historyRecorder;
         this.documentApprovalDAO = documentApprovalDAO;
         this.commonFileService = commonFileService;
         this.imageStorageService = imageStorageService;
@@ -107,6 +123,9 @@ public class DocumentApprovalWriteServiceImpl extends EgovAbstractServiceImpl
         draftSupportService.insertDraftSavedMessage(user, approvalId);
         imageStorageService.completeOwnerSave(user.getTenantId(), OWNER_TYPE, approvalId,
                 draftSupportService.toStorageUploads(request.getTemporaryImages()), imageSave.getRetainedFileIds());
+        if (historyRecorder != null) {
+            historyRecorder.created(user, approvalId);
+        }
         return draftSupportService.draftResponse(approvalId, documentNo);
     }
 
@@ -133,6 +152,8 @@ public class DocumentApprovalWriteServiceImpl extends EgovAbstractServiceImpl
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "임시저장 문서를 찾을 수 없습니다.");
         }
 
+        DocumentApprovalHistoryVO historyBefore =
+                historyRecorder == null ? null : historyRecorder.snapshot(user, electronicApprovalId);
         draftSupportService.validateCategory(request.getDraftingWorkCategoryId(), user.getTenantId());
         Map<String, DocumentApprovalParticipantVO> participants = draftSupportService.validateParticipants(request, user);
         Map<String, Object> documentParams = draftSupportService.documentParams(user, request, actor);
@@ -146,6 +167,9 @@ public class DocumentApprovalWriteServiceImpl extends EgovAbstractServiceImpl
         draftSupportService.insertDraftSavedMessage(user, electronicApprovalId);
         imageStorageService.completeOwnerSave(user.getTenantId(), OWNER_TYPE, electronicApprovalId,
                 draftSupportService.toStorageUploads(request.getTemporaryImages()), imageSave.getRetainedFileIds());
+        if (historyRecorder != null) {
+            historyRecorder.updated(user, electronicApprovalId, historyBefore);
+        }
         return draftSupportService.persistedDraftResponse(user, electronicApprovalId);
     }
 

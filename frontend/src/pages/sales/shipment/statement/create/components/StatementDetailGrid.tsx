@@ -1,7 +1,7 @@
-import { F1Grid } from '../../../../../../shared/components/f1-grid';
+import { F1Grid } from '@f1soft/f1-grid';
 import { statementDetailColumns } from '../data/statementDetailColumns';
 import type { StatementDetail } from '../../types/salesStatement.types';
-import type { F1GridRowId } from '../../../../../../shared/components/f1-grid';
+import type { F1GridRowId } from '@f1soft/f1-grid';
 
 export function StatementDetailGrid({ rows, selectable = false, selectedRowIds, onSelectionChange }: {
   rows: StatementDetail[];

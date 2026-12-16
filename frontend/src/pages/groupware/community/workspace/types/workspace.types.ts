@@ -58,12 +58,16 @@ export type WorkspaceComment = {
   attachments?: WorkspaceAttachment[];
   /** 삭제된 댓글. 답글 구조를 유지하려고 본문·첨부를 비우고 표시만 남긴다. */
   deleted?: boolean;
+  /** 변경 이력 시스템 댓글의 종류(DOC_CREATED/DOC_UPDATED/DOC_DELETED). 사용자 댓글에는 없다. */
+  systemEventType?: string;
 };
 
 export type WorkspacePost = {
   id: string;
   roomId: string;
   title: string;
+  /** 문서번호(WS-YYYYMMDD-NNNN). 번호 부여 전 데이터는 없음 */
+  docNo?: string | null;
   /** 서식(HTML) 본문. 옛 일반 텍스트 값도 화면에서 문단으로 변환해 보여준다. */
   body: string;
   authorId: string;
@@ -73,6 +77,10 @@ export type WorkspacePost = {
   columnId: string | null;
   attachments: WorkspaceAttachment[];
   comments: WorkspaceComment[];
+  /** 서버 좋아요·북마크 요약(`tb_common_reaction`). 조회 시 서비스가 채운다. */
+  likeCount?: number;
+  liked?: boolean;
+  bookmarked?: boolean;
 };
 
 export type WorkspaceViewPrefs = {

@@ -1,7 +1,7 @@
 import { apiGetWithExactDecimals, apiPostWithExactDecimals, apiPutWithExactDecimals } from '../../../../../shared/services/apiClient';
 import { localDate } from '../../delivery/create/services/salesDelivery.service';
 import { addExactSalesDecimals, isExactSalesPolicyNumber, type SalesAmountRule } from '../../../order/create/data/salesOrderAmounts';
-import { compareGridExactDecimals } from '../../../../../shared/components/f1-grid/utils/gridExactDecimal';
+import { compareGridExactDecimals } from '@f1soft/f1-grid/utils/gridExactDecimal';
 import type {
   DeliveryPlanDetail, DeliveryPlanFilters, DeliveryPlanItem, DeliveryPlanRequest, DeliveryPlanStatusRow, PlanRow, PlanSourceOrderRow,
 } from '../types/salesDeliveryPlan.types';

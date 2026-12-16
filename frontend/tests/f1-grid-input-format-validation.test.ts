@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { validateGridRow } from '../src/shared/components/f1-grid/validation/GridValidation';
-import type { F1GridColumn } from '../src/shared/components/f1-grid';
+import { validateGridRow } from '@f1soft/f1-grid/validation/GridValidation';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 
 type Row = {
   businessNo: string;

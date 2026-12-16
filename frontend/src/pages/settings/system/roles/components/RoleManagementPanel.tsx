@@ -25,7 +25,7 @@ import {
   type F1GridChanges,
   type F1GridColumn,
   type F1GridRef,
-} from '../../../../../shared/components/f1-grid';
+} from '@f1soft/f1-grid';
 import Splitter from '../../../../../shared/components/Splitter';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { UnsavedChangesConfirmDialog } from '../../../../../shared/components/UnsavedChangesConfirmDialog';

@@ -4,7 +4,7 @@ import {
   Alert, Box, Button, Checkbox, Chip, InputAdornment, ListItemText, MenuItem, TextField, ToggleButton, Typography,
 } from '@mui/material';
 import { CommonDialog } from '../CommonDialog';
-import { F1Grid, F1Tree, type F1GridColumn } from '../f1-grid';
+import { F1Grid, F1Tree, type F1GridColumn } from '@f1soft/f1-grid';
 import { fetchPickerMaterialOptions, fetchPickerMaterials } from './materialPicker.service';
 import {
   MATERIAL_PICKER_MAX_ROWS,

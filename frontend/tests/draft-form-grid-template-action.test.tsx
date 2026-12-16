@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createDraftFormColumns } from '../src/pages/co/workflow/form/data/draftFormGridData';
-import { F1Grid } from '../src/shared/components/f1-grid';
+import { F1Grid } from '@f1soft/f1-grid';
 import type { DraftFormRow } from '../src/pages/co/workflow/form/types/draftFormManagement.types';
 
 const row: DraftFormRow = {

@@ -1,5 +1,5 @@
 import { apiGetWithExactDecimals, apiPost } from '../../../../../shared/services/apiClient';
-import { compareGridExactDecimals } from '../../../../../shared/components/f1-grid/utils/gridExactDecimal';
+import { compareGridExactDecimals } from '@f1soft/f1-grid/utils/gridExactDecimal';
 import { MAX_STATEMENT_DETAIL_COUNT } from '../../../shared/statementDetailLimit';
 import type { MasterPickerOption } from '../../../../../shared/components/master-picker/masterPicker.types';
 import type {

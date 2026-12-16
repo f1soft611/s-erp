@@ -5,6 +5,9 @@ import { MemoryRouter } from 'react-router-dom';
 // 서버 대신 메모리 저장소로 서비스를 대체한다. 방 권한(myLevel)은 서버처럼 구성원 그룹에서 계산한다.
 const fake = vi.hoisted(() => ({ me: 'u1', store: null as any, listError: null as unknown }));
 const notify = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn() }));
+const shortLink = vi.hoisted(() => ({ createShortLink: vi.fn() }));
+
+vi.mock('../src/shared/services/shortLink.service', () => ({ createShortLink: shortLink.createShortLink }));
 
 vi.mock('../src/shared/context/notification', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/shared/context/notification')>()),
@@ -358,6 +361,61 @@ describe('Workspace page', () => {
     expect(within(panel).getByText('3조 확인했습니다. 단가 문구만 조정이 필요합니다.')).toBeTruthy();
     fireEvent.click(within(panel).getByRole('button', { name: '상세 닫기' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: '글 상세' })).toBeNull());
+  });
+
+  it('shows the document number at the top of the post detail panel only when the post has one', async () => {
+    renderWorkspace();
+    await openRoom();
+    fireEvent.click(screen.getByText('계약서 검토'));
+    let panel = await screen.findByRole('region', { name: '글 상세' });
+    expect(within(panel).getByText('문서번호: WS-20261126-0001')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: '상세 닫기' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: '글 상세' })).toBeNull());
+    fireEvent.click(screen.getByText('샘플 발송'));
+    panel = await screen.findByRole('region', { name: '글 상세' });
+    expect(within(panel).queryByText(/문서번호/)).toBeNull();
+  });
+
+  it('opens the post detail from a shared workspace post link', async () => {
+    renderWorkspace(fullPermissions, fake.me, {
+      pathname: '/',
+      state: { shortLinkDetail: { contentType: 'WORKSPACE_POST', contentId: 1002, paramName: 'workspacePostId' } },
+    });
+    const panel = await screen.findByRole('region', { name: '글 상세' });
+    expect(within(panel).getByText('문서번호: WS-20261126-0001')).toBeTruthy();
+    expect(within(panel).getByRole('heading', { name: '계약서 검토' })).toBeTruthy();
+  });
+
+  it.each([
+    ['read', 'u4'],
+    ['write', 'u2'],
+  ])('copies the post link from the more menu for a %s member and toasts success', async (_level, user) => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    shortLink.createShortLink.mockResolvedValue('http://localhost/s/AAAAAAAAAAAAAAAAAAAAAA');
+    renderWorkspace(fullPermissions, user);
+    await openRoom();
+    fireEvent.click(screen.getByText('계약서 검토'));
+    const panel = await screen.findByRole('region', { name: '글 상세' });
+    notify.showSuccess.mockClear();
+    fireEvent.click(within(panel).getByRole('button', { name: '글 더보기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '공유하기' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('http://localhost/s/AAAAAAAAAAAAAAAAAAAAAA'));
+    expect(shortLink.createShortLink).toHaveBeenCalledWith('WORKSPACE_POST', 1002);
+    expect(notify.showSuccess).toHaveBeenCalledWith('문서 링크가 복사되었습니다.');
+  });
+
+  it('shows an error when the share link cannot be created', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn() }, configurable: true });
+    shortLink.createShortLink.mockRejectedValue(new Error('denied'));
+    renderWorkspace();
+    await openRoom();
+    fireEvent.click(screen.getByText('계약서 검토'));
+    const panel = await screen.findByRole('region', { name: '글 상세' });
+    notify.showError.mockClear();
+    fireEvent.click(within(panel).getByRole('button', { name: '글 더보기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '공유하기' }));
+    await waitFor(() => expect(notify.showError).toHaveBeenCalled());
   });
 
   it('shows a success toast when a comment is edited or deleted', async () => {

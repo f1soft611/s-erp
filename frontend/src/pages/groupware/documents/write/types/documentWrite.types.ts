@@ -2,7 +2,7 @@ import type {
   ModuleItem,
   PageContent,
 } from '../../../../dashboard/types/dashboard';
-import type { F1GridUserOption } from '../../../../../shared/components/f1-grid/types/grid.types';
+import type { F1GridUserOption } from '@f1soft/f1-grid/types/grid.types';
 import type { JSONContent } from '@tiptap/core';
 import type { RichTextEditorImage } from '../../../../../shared/components/rich-text-editor/richTextEditor.types';
 import type { DocumentDateSourceLabel } from '../data/documentDate';
@@ -256,6 +256,10 @@ export type DocumentApprovalFeedRecord = DocumentApprovalRecord &
     commentCount: number;
     hasPreviousComments: boolean;
     nextBeforeCommentId: number | null;
+    /** 서버 좋아요·북마크 요약(`tb_common_reaction`). 피드 조회 시 서비스가 채운다. */
+    likeCount?: number;
+    liked?: boolean;
+    bookmarked?: boolean;
   };
 
 export type DocumentApprovalActionRequest = {

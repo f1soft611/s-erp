@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { validateGridRow } from '../src/shared/components/f1-grid/validation/GridValidation';
-import type { F1GridColumn } from '../src/shared/components/f1-grid';
+import { validateGridRow } from '@f1soft/f1-grid/validation/GridValidation';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 
 it('compares exact decimal values against numeric bounds without losing fractional digits', () => {
   const max: F1GridColumn<{ amount: string }>[] = [{

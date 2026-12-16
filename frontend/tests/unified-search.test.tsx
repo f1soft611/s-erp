@@ -10,9 +10,12 @@ const api = vi.hoisted(() => ({ apiGet: vi.fn() }));
 vi.mock('../src/shared/services/apiClient', () => api);
 
 function response(title = '검색 공지', path = '/groupware/community/notice?dashboardPostId=21') {
-  return { item: { groups: (['MENU', 'DOCUMENT', 'NOTICE'] as SearchCategory[]).map((type) => ({
+  return { item: { groups: (['MENU', 'DOCUMENT', 'NOTICE', 'FILE'] as SearchCategory[]).map((type) => ({
     type,
-    items: [{ id: 21, type, title: `${title} ${type}`, description: '그룹웨어 · 작성자', path }],
+    items: [{
+      id: 21, type, title: `${title} ${type}`, description: '그룹웨어 · 작성자', path,
+      ...(type === 'DOCUMENT' ? { docTypeLabel: '전자결재' } : type === 'FILE' ? { docTypeLabel: '결재 첨부' } : {}),
+    }],
     totalCount: type === 'NOTICE' ? 23 : 1, offset: 0, limit: 5,
   })) } };
 }
@@ -95,7 +98,7 @@ describe('unified search', () => {
     expect(screen.getByLabelText('통합검색 검색어')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.queryByText('검색어는 2~100자로 입력해 주세요.')).not.toBeInTheDocument();
     submit(' 검색 ');
-    await screen.findByRole('tab', { name: '전체 25' });
+    await screen.findByRole('tab', { name: '전체 26' });
     expect(screen.getByTestId('location')).toHaveTextContent('/search?keyword=%EA%B2%80%EC%83%89&type=ALL&page=1');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '통합검색 결과' })).toBeVisible();
@@ -123,7 +126,7 @@ describe('unified search', () => {
 
   it('preserves aggregate counts when switching to a category and paging by URL', async () => {
     setup('/search?keyword=공지&type=ALL&page=1');
-    await screen.findByRole('tab', { name: '전체 25' });
+    await screen.findByRole('tab', { name: '전체 26' });
     fireEvent.change(screen.getByLabelText('통합검색 검색어'), { target: { value: '미제출' } });
     fireEvent.click(screen.getByRole('button', { name: '공지 더보기' }));
     await waitFor(() => expect(screen.getByRole('tab', { name: '공지 23' })).toHaveAttribute('aria-selected', 'true'));
@@ -131,7 +134,7 @@ describe('unified search', () => {
     await screen.findByText('2페이지');
     expect(screen.getByTestId('location')).toHaveTextContent('type=NOTICE&page=2');
     expect(api.apiGet.mock.calls.some(([url]) => url.includes('offset=10') && !url.includes('미제출'))).toBe(true);
-    expect(screen.getByRole('tab', { name: '전체 25' })).toBeVisible();
+    expect(screen.getByRole('tab', { name: '전체 26' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: '뒤로' }));
     await screen.findByText('1페이지');
     expect(screen.getByLabelText('통합검색 검색어')).toHaveValue('공지');
@@ -143,7 +146,7 @@ describe('unified search', () => {
     expect(screen.getByLabelText('결과 검색어')).toHaveValue('이전');
     fireEvent.change(screen.getByLabelText('결과 검색어'), { target: { value: '새 검색' } });
     fireEvent.click(screen.getByRole('button', { name: '다시 검색' }));
-    await screen.findByRole('tab', { name: '전체 25' });
+    await screen.findByRole('tab', { name: '전체 26' });
     expect(screen.getByTestId('location')).toHaveTextContent('type=ALL&page=1');
     expect(screen.getByLabelText('통합검색 검색어')).toHaveValue('새 검색');
   });
@@ -164,7 +167,7 @@ describe('unified search', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('조회 실패');
     expect(screen.queryByRole('tab', { name: '전체 0' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '재시도' }));
-    await screen.findByRole('tab', { name: '전체 25' });
+    await screen.findByRole('tab', { name: '전체 26' });
   });
 
   it('shows the page connection error in the result area and keeps the search input', async () => {
@@ -177,7 +180,7 @@ describe('unified search', () => {
     expect(screen.queryByRole('button', { name: '재시도' })).not.toBeInTheDocument();
     expect(screen.getAllByLabelText('통합검색 검색어').length).toBeGreaterThan(0);
     fireEvent.click(retry);
-    await screen.findByRole('tab', { name: '전체 25' });
+    await screen.findByRole('tab', { name: '전체 26' });
   });
 
   it('shows an explicit empty state per category', async () => {
@@ -192,7 +195,7 @@ describe('unified search', () => {
 
   it('refreshes results when the same keyword is explicitly submitted again', async () => {
     setup('/search?keyword=검색&type=ALL&page=1');
-    await screen.findByRole('tab', { name: '전체 25' });
+    await screen.findByRole('tab', { name: '전체 26' });
     const calls = api.apiGet.mock.calls.length;
     submit('검색');
     await waitFor(() => expect(api.apiGet).toHaveBeenCalledTimes(calls + 1));
@@ -200,16 +203,103 @@ describe('unified search', () => {
 
   it('moves between category tabs with the keyboard', async () => {
     setup('/search?keyword=검색');
-    const allTab = await screen.findByRole('tab', { name: '전체 25' });
+    const allTab = await screen.findByRole('tab', { name: '전체 26' });
     act(() => { allTab.focus(); });
     fireEvent.keyDown(allTab, { key: 'End' });
-    await waitFor(() => expect(screen.getByRole('tab', { name: '공지 23' })).toHaveAttribute('aria-selected', 'true'));
-    expect(screen.getByRole('tab', { name: '공지 23' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('tab', { name: '파일 1' })).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.getByRole('tab', { name: '파일 1' })).toHaveFocus();
+  });
+
+  it('shows five tabs with counts in order', async () => {
+    setup('/search?keyword=검색');
+    await screen.findByRole('tab', { name: '전체 26' });
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent))
+      .toEqual(['전체 26', '메뉴 1', '문서 1', '공지 23', '파일 1']);
+  });
+
+  it('requests the FILE type with a 10-item page', async () => {
+    setup('/search?keyword=검색&type=FILE&page=1');
+    await screen.findByRole('tab', { name: '파일 1' });
+    const expected = `/api/v1/search?${new URLSearchParams({ keyword: '검색', type: 'FILE', offset: '0', limit: '10' })}`;
+    await waitFor(() => expect(api.apiGet).toHaveBeenCalledWith(expected));
+  });
+
+  it('shows the docTypeLabel badge only on items that carry it', async () => {
+    setup('/search?keyword=검색');
+    const doc = await screen.findByRole('button', { name: /검색 DOCUMENT/ });
+    expect(within(doc).getByText('전자결재')).toBeVisible();
+    expect(within(screen.getByRole('button', { name: /검색 FILE/ })).getByText('결재 첨부')).toBeVisible();
+    expect(within(screen.getByRole('button', { name: /검색 MENU/ })).queryByText('전자결재')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('button', { name: /검색 NOTICE/ })).queryByText('전자결재')).not.toBeInTheDocument();
+    expect(screen.getAllByText(/^(전자결재|결재 첨부)$/)).toHaveLength(2);
+  });
+
+  it('navigates to the response path when a document item is clicked', async () => {
+    setup('/search?keyword=검색');
+    fireEvent.click(await screen.findByRole('button', { name: /검색 DOCUMENT/ }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/groupware/community/notice?dashboardPostId=21');
+  });
+
+  it('describes menu, document, notice and file in the guidance text', async () => {
+    setup('/search');
+    expect(screen.getByText('메뉴, 문서, 공지사항, 파일을 한곳에서 찾아보세요.')).toBeVisible();
+  });
+
+  it('renders a file whose parent cannot be opened as non-clickable', async () => {
+    const data = response('열기불가');
+    data.item.groups[3].items[0].path = '';
+    api.apiGet.mockResolvedValue(data);
+    setup('/search?keyword=열기불가');
+    await screen.findByRole('tab', { name: '전체 26' });
+    expect(screen.queryByRole('button', { name: /열기불가 FILE/ })).not.toBeInTheDocument();
+    const item = screen.getByText(/이동할 수 없는 파일/).closest('li') as HTMLElement;
+    expect(item).toHaveTextContent('열기불가 FILE');
+    fireEvent.click(item);
+    expect(screen.getByTestId('location')).toHaveTextContent('/search?keyword=');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('renders same-id document items from different sources without duplicate React keys', async () => {
+    const data = response('중복키');
+    const doc = data.item.groups[1];
+    doc.items = [
+      { id: 7, type: 'DOCUMENT', title: '결재 중복키 문서', description: '전자결재', path: '/approval/7', docTypeLabel: '전자결재 문서' },
+      { id: 7, type: 'DOCUMENT', title: '수주 중복키 문서', description: '영업', path: '/sales/orders/7', docTypeLabel: '수주' },
+    ];
+    api.apiGet.mockResolvedValue(data);
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      setup('/search?keyword=중복키');
+      expect(await screen.findByRole('button', { name: /결재 중복키 문서/ })).toBeVisible();
+      expect(screen.getByRole('button', { name: /수주 중복키 문서/ })).toBeVisible();
+      expect(spy.mock.calls.some((call) => String(call[0]).includes('same key'))).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('shows the keyword highlight and the badge on the same item', async () => {
+    setup('/search?keyword=검색');
+    const doc = await screen.findByRole('button', { name: /검색 DOCUMENT/ });
+    expect(within(doc).getByText('검색', { selector: 'mark' })).toBeVisible();
+    expect(within(doc).getByText('전자결재')).toBeVisible();
+  });
+
+  it('cycles across five tabs with ArrowRight, ArrowLeft and Home', async () => {
+    setup('/search?keyword=검색&type=FILE&page=1');
+    const fileTab = await screen.findByRole('tab', { name: '파일 1' });
+    act(() => { fileTab.focus(); });
+    fireEvent.keyDown(fileTab, { key: 'ArrowRight' });
+    await waitFor(() => expect(screen.getByRole('tab', { name: '전체 26' })).toHaveAttribute('aria-selected', 'true'));
+    fireEvent.keyDown(screen.getByRole('tab', { name: '전체 26' }), { key: 'ArrowLeft' });
+    await waitFor(() => expect(screen.getByRole('tab', { name: '파일 1' })).toHaveAttribute('aria-selected', 'true'));
+    fireEvent.keyDown(screen.getByRole('tab', { name: '파일 1' }), { key: 'Home' });
+    await waitFor(() => expect(screen.getByRole('tab', { name: '전체 26' })).toHaveAttribute('aria-selected', 'true'));
   });
 
   it('restores the header keyword for a trailing-slash search URL', async () => {
     setup('/search/?keyword=검색');
-    await screen.findByRole('tab', { name: '전체 25' });
+    await screen.findByRole('tab', { name: '전체 26' });
     expect(screen.getByLabelText('통합검색 검색어')).toHaveValue('검색');
   });
 

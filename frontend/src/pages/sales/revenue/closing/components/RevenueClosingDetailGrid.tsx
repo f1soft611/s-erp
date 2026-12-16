@@ -6,7 +6,7 @@ import {
   type F1GridColumn,
   type F1GridRef,
   type F1GridRowId,
-} from '../../../../../shared/components/f1-grid';
+} from '@f1soft/f1-grid';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 import type { MenuPermission } from '../../../../dashboard/types/dashboard';
 import { StockPendingIncludedAlert, StockStatusChip } from '../../../../../shared/components/stock-pick';

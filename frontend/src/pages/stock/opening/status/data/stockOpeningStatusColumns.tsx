@@ -1,6 +1,6 @@
 import { Link } from '@mui/material';
-import { F1GridHighlightText } from '../../../../../shared/components/f1-grid';
-import type { F1GridColumn } from '../../../../../shared/components/f1-grid/types/grid.types';
+import { F1GridHighlightText } from '@f1soft/f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid/types/grid.types';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 import { STOCK_OPENING_STATUS_OPTIONS } from '../services/stockOpeningStatus.service';
 import type { StockOpeningStatusRow } from '../types/stockOpeningStatus.types';

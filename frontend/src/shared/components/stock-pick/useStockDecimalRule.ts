@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { resolveGridDecimalModuleCode } from '../f1-grid/core/gridDecimalModuleCode';
+import { resolveGridDecimalModuleCode } from '../../grid-decimal-policy/gridDecimalModuleCode';
 import {
   fetchGridDecimalPolicy,
   subscribeGridDecimalPolicy,

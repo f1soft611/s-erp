@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ClearIcon from '@mui/icons-material/Clear';
 import { Alert, Box, IconButton, TextField } from '@mui/material';
-import { F1Grid, type F1GridColumn } from '../../../../../shared/components/f1-grid';
+import { F1Grid, type F1GridColumn } from '@f1soft/f1-grid';
 import { PageLoadBoundary } from '../../../../../shared/components/PageLoadBoundary';
 import { PageMessageArea } from '../../../../../shared/components/PageMessageArea';
 import { PageMessageSlot } from '../../../../../shared/components/PageMessageSlot';

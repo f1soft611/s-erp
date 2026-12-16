@@ -23,7 +23,7 @@ import type {
 import type { MenuPermission } from '../src/pages/dashboard/types/dashboard';
 import { getSystemDate } from '../src/shared/services/systemDateService';
 import { fetchSalesOrderCommonCodes } from '../src/pages/sales/order/services/salesOrderCommonCode.service';
-import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
+import { GridDecimalModuleProvider } from '../src/shared/grid-decimal-policy/GridDecimalPolicy';
 import { uploadCommonFile } from '../src/shared/services/commonContentApi';
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 

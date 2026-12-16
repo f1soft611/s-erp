@@ -2,14 +2,14 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-li
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PropsWithChildren } from 'react';
-import type { F1GridSavedRow } from '../src/shared/components/f1-grid';
+import type { F1GridSavedRow } from '@f1soft/f1-grid';
 import { createMaterialColumns, createMaterialRow } from '../src/pages/co/master/materials/data/materialGridData';
 import { fetchMaterials, normalizeMaterialRow, toMaterialPayload } from '../src/pages/co/master/materials/services/materialManagement.service';
 import { useMaterialManagement } from '../src/pages/co/master/materials/hooks/useMaterialManagement';
 import { DashboardContent } from '../src/pages/dashboard/components/DashboardContent';
-import { F1GridFormModal } from '../src/shared/components/f1-grid/form/F1GridFormModal';
+import { F1GridFormModal } from '@f1soft/f1-grid/form/F1GridFormModal';
 import { NotificationProvider } from '../src/shared/context/NotificationContext';
-import { buildGridFormSections } from '../src/shared/components/f1-grid/form/GridFormModel';
+import { buildGridFormSections } from '@f1soft/f1-grid/form/GridFormModel';
 import { toPageSearchFields } from '../src/shared/components/page-search/searchFields';
 import { preloadDashboardPages } from '../src/pages/dashboard/components/dashboardPages';
 

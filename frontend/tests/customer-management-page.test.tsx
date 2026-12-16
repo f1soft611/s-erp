@@ -10,13 +10,13 @@ import {
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PropsWithChildren } from 'react';
-import type { F1GridSavedRow } from '../src/shared/components/f1-grid';
+import type { F1GridSavedRow } from '@f1soft/f1-grid';
 import {
   createCustomerColumns,
   createCustomerRow,
 } from '../src/pages/co/master/customers/data/customerGridData';
 import { DashboardContent } from '../src/pages/dashboard/components/DashboardContent';
-import { buildGridFormSections } from '../src/shared/components/f1-grid/form/GridFormModel';
+import { buildGridFormSections } from '@f1soft/f1-grid/form/GridFormModel';
 import { toPageSearchFields } from '../src/shared/components/page-search/searchFields';
 import { NotificationProvider } from '../src/shared/context/NotificationContext';
 import { useCustomerManagement } from '../src/pages/co/master/customers/hooks/useCustomerManagement';

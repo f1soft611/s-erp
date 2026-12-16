@@ -2,7 +2,7 @@ import { InputAdornment, IconButton, TextField } from '@mui/material';
 import { ThemeProvider } from '@mui/material/styles';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { GridFormField } from '../src/shared/components/f1-grid/form/GridFormField';
+import { GridFormField } from '@f1soft/f1-grid/form/GridFormField';
 import { MasterPicker } from '../src/shared/components/master-picker/MasterPicker';
 import { RichTextEditor } from '../src/shared/components/rich-text-editor/RichTextEditor';
 import { createAppTheme } from '../src/theme/theme';

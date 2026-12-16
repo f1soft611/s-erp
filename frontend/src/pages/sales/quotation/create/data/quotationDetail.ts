@@ -1,9 +1,9 @@
 import type {
   F1GridChanges,
   F1GridColumn,
-} from '../../../../../shared/components/f1-grid';
+} from '@f1soft/f1-grid';
 import type { MasterPickerOption } from '../../../../../shared/components/master-picker/masterPicker.types';
-import type { F1GridOption } from '../../../../../shared/components/f1-grid/types/grid.types';
+import type { F1GridOption } from '@f1soft/f1-grid/types/grid.types';
 import { addExactSalesDecimals, addSalesOrderAmounts, isExactSalesPolicyNumber, multiplyExactSalesDecimals, multiplySalesOrderAmount, sumExactSalesDecimals, type SalesAmountRule } from '../../../order/create/data/salesOrderAmounts';
 import type { SalesOrderDecimalValue } from '../../../order/create/data/salesOrderDetail';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../shared/services/decimalColumnContract';

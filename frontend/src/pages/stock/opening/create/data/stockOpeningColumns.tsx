@@ -1,4 +1,4 @@
-import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 import type { MaterialPickerOption } from '../../../../../shared/components/material-picker';
 import { UNASSIGNED_LOCATION_NAME, type LocationDefault } from '../../../../../shared/components/location-picker';
 import {

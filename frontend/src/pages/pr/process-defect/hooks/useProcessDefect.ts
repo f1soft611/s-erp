@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { F1GridChanges, F1GridRef } from '../../../../shared/components/f1-grid';
+import type { F1GridChanges, F1GridRef } from '@f1soft/f1-grid';
 import { useNotification } from '../../../../shared/context/notification';
 import { useInitialLoadState } from '../../../../shared/hooks/useInitialLoadState';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';

@@ -1,9 +1,9 @@
 import CloseIcon from '@mui/icons-material/Close';
 import { Box, Button, IconButton, Typography } from '@mui/material';
 import { useEffect, useRef, useState } from 'react';
-import { UserSelectEditor } from '../../../../../shared/components/f1-grid/editing/UserSelectEditor';
-import type { F1GridUserOption } from '../../../../../shared/components/f1-grid/types/grid.types';
-import type { F1GridUserValue } from '../../../../../shared/components/f1-grid/editing/UserSelectEditor';
+import { UserSelectEditor } from '@f1soft/f1-grid/editing/UserSelectEditor';
+import type { F1GridUserOption } from '@f1soft/f1-grid/types/grid.types';
+import type { F1GridUserValue } from '@f1soft/f1-grid/editing/UserSelectEditor';
 import type { DocumentApprovalStage } from '../types/documentWrite.types';
 import { ApprovalSequenceBadge } from './ApprovalSequenceBadge';
 import { DocumentReferenceField } from './DocumentReferenceField';

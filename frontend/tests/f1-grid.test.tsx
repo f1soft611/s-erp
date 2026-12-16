@@ -53,17 +53,17 @@ import {
   type F1GridColumn,
   type F1GridRef,
   type F1GridSort,
-} from '../src/shared/components/f1-grid';
-import { normalizeDateInput } from '../src/shared/components/f1-grid/editing/dateInput';
-import { getGridCellBottomBorder } from '../src/shared/components/f1-grid/core/gridCellUtils';
+} from '@f1soft/f1-grid';
+import { normalizeDateInput } from '@f1soft/f1-grid/editing/dateInput';
+import { getGridCellBottomBorder } from '@f1soft/f1-grid/core/gridCellUtils';
 import {
   getActiveMergeGroupStartKeys,
   getMergeGroupStartIndex,
-} from '../src/shared/components/f1-grid/core/gridRowUtils';
-import { NumberEditor } from '../src/shared/components/f1-grid/editing/NumberEditor';
-import { normalizeGridNumberInput } from '../src/shared/components/f1-grid/utils/grid.utils';
-import { SelectEditor } from '../src/shared/components/f1-grid/editing/SelectEditor';
-import { TextEditor } from '../src/shared/components/f1-grid/editing/TextEditor';
+} from '@f1soft/f1-grid/core/gridRowUtils';
+import { NumberEditor } from '@f1soft/f1-grid/editing/NumberEditor';
+import { normalizeGridNumberInput } from '@f1soft/f1-grid/utils/grid.utils';
+import { SelectEditor } from '@f1soft/f1-grid/editing/SelectEditor';
+import { TextEditor } from '@f1soft/f1-grid/editing/TextEditor';
 import { MenuManagementPanel } from '../src/pages/settings/system/menus/components/MenuManagementPanel';
 
 type MenuRow = {
@@ -5513,6 +5513,14 @@ describe('F1-GRID column resize', () => {
     const rows = [{ id: '1', code: 'A'.repeat(100), headerName: '' } as MenuRow];
     expect(getAutoFitColumnWidth(column, rows, options))
       .toBe(getAutoFitColumnWidth(plain, rows, options));
+  });
+
+  it('measures rownumber columns by the displayed row number, not the field value', () => {
+    const column: F1GridColumn<MenuRow> = {
+      field: 'id', headerName: '순번', type: 'rownumber',
+    };
+    const rows = [{ id: `item-${'9'.repeat(40)}`, code: 'A', headerName: '' } as MenuRow];
+    expect(getAutoFitColumnWidth(column, rows, { minWidth: 20 })).toBeLessThan(100);
   });
 
   it('auto-fits column width to content on resize handle double-click', () => {

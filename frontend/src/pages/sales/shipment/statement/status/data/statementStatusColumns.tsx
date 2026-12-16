@@ -1,5 +1,5 @@
 import { Link } from '@mui/material';
-import { F1GridHighlightText, type F1GridColumn } from '../../../../../../shared/components/f1-grid';
+import { F1GridHighlightText, type F1GridColumn } from '@f1soft/f1-grid';
 import type { StatementStatusRow } from '../../types/salesStatement.types';
 import { StockStatusChip } from '../../../../../../shared/components/stock-pick';
 import { SalesStatusBadge } from '../../../../shared/SalesStatusBadge';

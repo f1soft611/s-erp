@@ -21,7 +21,7 @@ import type {
   DraftFormRow,
   DraftFormUserOption,
 } from '../../../../co/workflow/form/types/draftFormManagement.types';
-import type { F1GridUserOption } from '../../../../../shared/components/f1-grid/types/grid.types';
+import type { F1GridUserOption } from '@f1soft/f1-grid/types/grid.types';
 import { useRichTextEditorSaveLifecycle } from '../../../../../shared/components/rich-text-editor/useRichTextEditorSaveLifecycle';
 import type {
   DocumentApprovalDraftRequest,
@@ -43,7 +43,7 @@ import {
   uploadDocumentDraftAttachment,
   uploadDocumentDraftEmbeddedImage,
 } from '../services/documentApproval.service';
-import type { F1GridUserValue } from '../../../../../shared/components/f1-grid/editing/UserSelectEditor';
+import type { F1GridUserValue } from '@f1soft/f1-grid/editing/UserSelectEditor';
 
 export const ALL_CATEGORY_VALUE = '__all__';
 

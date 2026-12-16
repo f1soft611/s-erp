@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { F1Grid } from '../../../../../shared/components/f1-grid';
+import { F1Grid } from '@f1soft/f1-grid';
 import { createDocumentStatusColumns } from '../data/documentStatusColumns';
 import type { DocumentStatusRow } from '../types/documentStatus.types';
 

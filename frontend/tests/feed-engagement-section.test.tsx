@@ -41,7 +41,19 @@ describe('FeedEngagementSection (reaction row, full-bleed divider, comments)', (
     fireEvent.click(screen.getByRole('button', { name: /북마크/ }));
     expect(onToggleLike).toHaveBeenCalledTimes(1);
     expect(onToggleBookmark).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('댓글 2')).toBeTruthy();
+    expect(screen.getByText('댓글 (2)')).toBeTruthy();
+  });
+
+  it.each([0, 1234])('renders the comment count %i like the sales detail heading', (commentCount) => {
+    renderSection({
+      reaction: {
+        liked: false, likeCount: 0, bookmarked: false, commentCount,
+        onToggleLike: vi.fn(), onToggleBookmark: vi.fn(),
+      },
+    });
+    const label = screen.getByText(`댓글 (${commentCount})`);
+    expect(label).toHaveStyle({ fontWeight: '700' });
+    expect(screen.queryByText(`댓글 ${commentCount}`)).toBeNull();
   });
 
   it('shows the previous-comments button below the divider when there are older comments', () => {

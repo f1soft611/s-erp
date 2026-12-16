@@ -32,6 +32,10 @@ import { SALES_DESTINATION_LABELS } from './labels/salesDestination';
 import { WORK_STANDARD_LABELS } from './labels/workStandard';
 import { PRODUCTION_PACKAGE_LABELS } from './labels/productionPackage';
 import { PRODUCTION_BATCH_LABELS } from './labels/productionBatch';
+import { APPROVAL_DOCUMENT_LABELS } from './labels/approvalDocument';
+import { NOTICE_LABELS } from './labels/notice';
+import { BOARD_ARCHIVE_LABELS } from './labels/boardArchive';
+import { WORKSPACE_POST_LABELS } from './labels/workspacePost';
 
 const SALES_ORDER: Record<string, FieldEntry> = {
   salesOrderId: HIDDEN('수주 ID'),
@@ -107,6 +111,10 @@ const FIELD_LABELS: Record<string, Record<string, FieldEntry>> = {
   DEPARTMENT: DEPARTMENT_LABELS,
   PRODUCTION_PACKAGE: PRODUCTION_PACKAGE_LABELS,
   PRODUCTION_BATCH: PRODUCTION_BATCH_LABELS,
+  APPROVAL_DOCUMENT: APPROVAL_DOCUMENT_LABELS,
+  NOTICE: NOTICE_LABELS,
+  BOARD_ARCHIVE: BOARD_ARCHIVE_LABELS,
+  WORKSPACE_POST: WORKSPACE_POST_LABELS,
 };
 
 export type ChangePathDescription = { label: string; hidden: boolean; valueLabels?: Record<string, string> };

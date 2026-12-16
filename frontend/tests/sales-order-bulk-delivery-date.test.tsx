@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SalesOrderDetailGrid } from '../src/pages/sales/order/create/components/SalesOrderDetailGrid';
 import { createSalesOrderDetailRow, type SalesOrderDetailRow } from '../src/pages/sales/order/create/data/salesOrderDetail';
 import { buildSalesOrderCreatePayload } from '../src/pages/sales/order/create/services/salesOrder.service';
-import type { F1GridRef } from '../src/shared/components/f1-grid';
+import type { F1GridRef } from '@f1soft/f1-grid';
 
 describe('수주 상세 납기일 일괄 입력', () => {
   it('선택된 여러 행에만 납기일을 반영한다', () => {

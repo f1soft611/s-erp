@@ -16,6 +16,7 @@ import {
   deleteNoticeEmbeddedImage,
   downloadNoticeAttachment,
   fetchNoticePosts,
+  fetchNoticePostDetail,
   getSharedNoticePreview,
   updateNoticePinned,
 } from '../src/pages/groupware/community/notice/services/noticeBoardService';
@@ -62,7 +63,9 @@ describe('notice board pagination', () => {
       '/api/v1/groupware/boards/notice/posts?pageIndex=2&pageUnit=20&keyword=maintenance&isPinned=Y',
     );
     expect(result).toEqual({
-      resultList: [{ postId: 7, isPinned: 'Y' }],
+      resultList: [
+        { postId: 7, isPinned: 'Y', likeCount: 0, liked: false, bookmarked: false },
+      ],
       resultCnt: 21,
     });
   });
@@ -124,6 +127,29 @@ describe('notice board pagination', () => {
     expect(apiMocks.apiPut).toHaveBeenCalledWith(
       '/api/v1/groupware/boards/notice/posts/77/pin',
       { isPinned: 'Y' },
+    );
+  });
+});
+
+describe('notice reactions', () => {
+  it('merges server like/bookmark state into list and detail responses', async () => {
+    apiMocks.apiGet.mockReset();
+    apiMocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.includes('/common/reactions/summary')) {
+        return { items: { '7': { likeCount: 4, liked: true, bookmarked: true } } };
+      }
+      if (path.includes('/notice/posts/7')) return { item: { postId: 7, title: '공지' } };
+      return { resultList: [{ postId: 7, title: '공지' }, { postId: 8, title: '다른 공지' }], resultCnt: 2 };
+    });
+
+    const list = await fetchNoticePosts(1, 20, '');
+    expect(list.resultList[0]).toMatchObject({ postId: 7, likeCount: 4, liked: true, bookmarked: true });
+    expect(list.resultList[1]).toMatchObject({ postId: 8, likeCount: 0, liked: false, bookmarked: false });
+
+    const detail = await fetchNoticePostDetail(7);
+    expect(detail).toMatchObject({ likeCount: 4, liked: true, bookmarked: true });
+    expect(apiMocks.apiGet).toHaveBeenCalledWith(
+      '/api/v1/common/reactions/summary?targetType=NOTICE&ids=7%2C8',
     );
   });
 });

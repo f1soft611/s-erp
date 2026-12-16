@@ -1,6 +1,6 @@
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import { Badge, Box, Chip } from '@mui/material';
-import { F1GridHighlightText, type F1GridColumn } from '../../../../../shared/components/f1-grid';
+import { F1GridHighlightText, type F1GridColumn } from '@f1soft/f1-grid';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 import {
   emptyMaterialPayload,

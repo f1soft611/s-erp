@@ -1,4 +1,4 @@
-import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 import type { MasterPickerOption } from '../../../../../shared/components/master-picker/masterPicker.types';
 import type { MaterialPickerOption } from '../../../../../shared/components/material-picker';
 import type { PurchaseRequestUseTypeOption } from '../types/purchaseRequest.types';

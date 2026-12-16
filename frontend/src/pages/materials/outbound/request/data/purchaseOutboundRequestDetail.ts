@@ -1,4 +1,4 @@
-import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 import type { MasterPickerOption } from '../../../../../shared/components/master-picker/masterPicker.types';
 import type { PurchaseOutboundSelectOption } from '../types/purchaseOutboundRequest.types';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';

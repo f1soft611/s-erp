@@ -47,7 +47,7 @@ public class CommonCodeBatchServiceImpl extends EgovAbstractServiceImpl implemen
 
     @Override
     @Transactional
-    public CommonCodeBatchSaveResultVO saveBatch(Long tenantId, CommonCodeBatchSaveRequestVO payload) throws Exception {
+    public CommonCodeBatchSaveResultVO saveBatch(Long tenantId, CommonCodeBatchSaveRequestVO payload, boolean platformAdmin) throws Exception {
         if (payload == null) {
             throw new IllegalArgumentException("저장 요청이 비어 있습니다.");
         }
@@ -63,7 +63,7 @@ public class CommonCodeBatchServiceImpl extends EgovAbstractServiceImpl implemen
         for (CommonCodeGroupChangeVO row : groupChanges.getInsertedRows()) {
             validateGroupRow(row);
             CommonCodeGroupSaveRequestVO groupPayload = toGroupPayload(row, tenantId, tempGroupIdToPersistedGroupId);
-            CommonCodeGroupVO created = commonCodeGroupService.createGroup(tenantId, groupPayload);
+            CommonCodeGroupVO created = commonCodeGroupService.createGroup(tenantId, groupPayload, platformAdmin);
             tempGroupIdToPersistedGroupId.put(String.valueOf(row.getId()), created.getCommonCodeGroupId());
             savedGroups.add(created);
         }
@@ -75,7 +75,7 @@ public class CommonCodeBatchServiceImpl extends EgovAbstractServiceImpl implemen
                 throw new IllegalArgumentException("그룹 수정 시 ID가 필요합니다.");
             }
             CommonCodeGroupSaveRequestVO groupPayload = toGroupPayload(row, tenantId, tempGroupIdToPersistedGroupId);
-            CommonCodeGroupVO updated = commonCodeGroupService.updateGroup(tenantId, groupId, groupPayload);
+            CommonCodeGroupVO updated = commonCodeGroupService.updateGroup(tenantId, groupId, groupPayload, platformAdmin);
             savedGroups.add(updated);
         }
 
@@ -157,6 +157,7 @@ public class CommonCodeBatchServiceImpl extends EgovAbstractServiceImpl implemen
         payload.setParentGroupId(resolveParentGroupId(tenantId, row.getParentGroupId(), tempGroupIdToPersistedGroupId));
         payload.setSortOrder(row.getSortOrder());
         payload.setUseAt(row.getUseAt());
+        payload.setCodeLockYn(row.getCodeLockYn());
         return payload;
     }
 

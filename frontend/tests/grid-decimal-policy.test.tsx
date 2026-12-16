@@ -1,13 +1,13 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useLayoutEffect, useMemo } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { F1Grid } from '../src/shared/components/f1-grid';
-import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
-import { usePolicyDecimalRule, usePolicyDecimalStatus } from '../src/shared/components/f1-grid/core/gridDecimalPolicyContext';
-import { roundGridNumber } from '../src/shared/components/f1-grid/utils/grid.utils';
+import { F1Grid } from '@f1soft/f1-grid';
+import { GridDecimalModuleProvider } from '../src/shared/grid-decimal-policy/GridDecimalPolicy';
+import { usePolicyDecimalRule, usePolicyDecimalStatus } from '../src/shared/grid-decimal-policy/gridDecimalPolicyContext';
+import { roundGridNumber } from '@f1soft/f1-grid/utils/grid.utils';
 import { resetGridDecimalPolicyCache } from '../src/shared/services/gridDecimalPolicy.service';
 import { ApiNetworkError, ApiResponseError } from '../src/shared/services/apiErrors';
-import type { F1GridColumn } from '../src/shared/components/f1-grid/types/grid.types';
+import type { F1GridColumn } from '@f1soft/f1-grid/types/grid.types';
 import { createSalesOrderDetailColumns, createSalesOrderDetailRow } from '../src/pages/sales/order/create/data/salesOrderDetail';
 
 const apiGet = vi.hoisted(() => vi.fn());
@@ -34,6 +34,12 @@ describe('F1Grid module decimal policy', () => {
   beforeEach(() => {
     apiGet.mockReset();
     resetGridDecimalPolicyCache();
+  });
+
+  it('does not request a policy when the module contains no grid or policy consumer', () => {
+    apiGet.mockResolvedValue({ item: {} });
+    render(<GridDecimalModuleProvider moduleCode="SALES"><div>내용</div></GridDecimalModuleProvider>);
+    expect(apiGet).not.toHaveBeenCalled();
   });
 
   it('preserves significant digits while formatting large values and 6-place fractions', () => {

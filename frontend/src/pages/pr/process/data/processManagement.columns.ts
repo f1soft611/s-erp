@@ -1,4 +1,4 @@
-import type { F1GridColumn } from '../../../../shared/components/f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 import { PROCESS_FLAG_COLUMNS, type ProcessRow } from '../types/processManagement.types';
 
 type ColumnOptions = {

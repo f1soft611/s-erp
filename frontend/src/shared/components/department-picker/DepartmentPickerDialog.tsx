@@ -6,7 +6,7 @@ import FolderOutlined from '@mui/icons-material/FolderOutlined';
 import SearchIcon from '@mui/icons-material/Search';
 import { Alert, Box, CircularProgress, InputAdornment, TextField, Typography } from '@mui/material';
 import { CommonDialog } from '../CommonDialog';
-import { F1Tree, type F1GridColumn } from '../f1-grid';
+import { F1Tree, type F1GridColumn } from '@f1soft/f1-grid';
 import { fetchPickerDepartments } from './departmentPicker.service';
 import type {
   DepartmentPickerData,

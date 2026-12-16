@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Stack, useMediaQuery } from '@mui/material';
 import { AppSaveButton } from '../../../../../shared/components/AppSaveButton';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
-import { F1Grid, type F1GridChanges, type F1GridRef } from '../../../../../shared/components/f1-grid';
+import { F1Grid, type F1GridChanges, type F1GridRef } from '@f1soft/f1-grid';
 import { UnsavedChangesConfirmDialog } from '../../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useNotification } from '../../../../../shared/context/notification';
 import { useUnsavedChangesBeforeUnload } from '../../../../../shared/hooks/useUnsavedChangesBeforeUnload';

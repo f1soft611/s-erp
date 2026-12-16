@@ -6,7 +6,7 @@ import { apiGet, apiPut } from '../src/shared/services/apiClient';
 import { SalesOrderStatusPage } from '../src/pages/sales/order/status/SalesOrderStatusPage';
 import { SalesOrderStatusGrid } from '../src/pages/sales/order/status/components/SalesOrderStatusGrid';
 import { SalesOrderStatusDetailPanel } from '../src/pages/sales/order/status/components/SalesOrderStatusDetailPanel';
-import * as decimalContext from '../src/shared/components/f1-grid/core/gridDecimalPolicyContext';
+import * as decimalContext from '../src/shared/grid-decimal-policy/gridDecimalPolicyContext';
 import * as decimalColumns from '../src/shared/services/decimalColumnContract';
 import { useSalesOrderStatusDetail } from '../src/pages/sales/order/status/hooks/useSalesOrderStatusDetail';
 import { useSalesOrderStatusList } from '../src/pages/sales/order/status/hooks/useSalesOrderStatusList';

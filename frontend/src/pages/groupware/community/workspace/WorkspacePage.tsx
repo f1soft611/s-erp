@@ -7,11 +7,15 @@ import { useTheme } from '@mui/material/styles';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
+import { useCopyWorkspacePostLink } from './hooks/useCopyWorkspacePostLink';
+import { formatDocumentNoSubtitle } from '../../shared/utils/documentNoSubtitle';
 import { PostDetailPanel } from '../../../../shared/components/feed/PostDetailPanel';
 import { ContentSplitLayout } from '../../../../shared/components/view-mode/ContentSplitLayout';
 import type { CommonViewMode } from '../../../../shared/components/view-mode/commonViewTypes';
 import { FeedView } from '../../../../shared/components/view-mode/FeedView';
 import { FeedViewSkeleton } from '../../../../shared/components/view-mode/FeedViewSkeleton';
+import { KanbanViewSkeleton } from '../../../../shared/components/view-mode/KanbanViewSkeleton';
+import { readStoredViewMode, writeStoredViewMode } from '../../../../shared/components/view-mode/viewModeStorage';
 import { FileView } from '../../../../shared/components/view-mode/FileView';
 import { ListView } from '../../../../shared/components/view-mode/ListView';
 import { ListViewSkeleton } from '../../../../shared/components/view-mode/ListViewSkeleton';
@@ -81,7 +85,13 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
   const userId = useMemo(() => getWorkspaceUserId(), []);
   const [defaultMember, setDefaultMember] = useState<WorkspaceMember | null>(null);
   // 알림에서 넘어오면 `?roomId=`로 해당 방을 먼저 선택한다(없으면 첫 방).
-  const workspaceTarget = useLocation().state?.workspaceTarget as WorkspaceTargetState;
+  const locationState = useLocation().state;
+  const workspaceTarget = locationState?.workspaceTarget as WorkspaceTargetState;
+  const sharedPost = locationState?.shortLinkDetail;
+  const requestedPostId =
+    sharedPost?.contentType === 'WORKSPACE_POST' && Number.isSafeInteger(sharedPost.contentId) && sharedPost.contentId > 0
+      ? String(sharedPost.contentId)
+      : null;
   const requestedRoomId = readRequestedRoomId(workspaceTarget);
   const requestedCommentId = readRequestedCommentId(workspaceTarget);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(requestedRoomId);
@@ -131,7 +141,10 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
     [room, prefs],
   );
   const hasColumns = (room?.columns.length ?? 0) > 0;
-  const requestedView = room ? (viewByRoom[room.id] ?? room.defaultView) : 'feed';
+  // 방별로 마지막에 고른 보기를 기억한다. 저장된 값이 없으면 방 기본 보기를 쓴다.
+  const requestedView = room
+    ? (viewByRoom[room.id] ?? readStoredViewMode(`workspace:${room.id}`) ?? room.defaultView)
+    : 'feed';
   const view: CommonViewMode = requestedView === 'kanban' && !hasColumns ? 'feed' : requestedView;
 
   // 칸반 보기는 컬럼별로, 나머지 보기는 방 전체를 20건씩 불러온다. 보기를 바꾸면 해당 방식으로 다시 조회한다.
@@ -223,8 +236,10 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
   };
 
   // 알림에서 넘어온 글은 최신 20건 밖일 수 있어 단건으로 가져온 글도 같이 찾는다(선택한 방의 글만).
+  const copyPostLink = useCopyWorkspacePostLink();
   const notified = useWorkspaceNotifiedPost({
     requestedCommentId,
+    requestedPostId,
     listedPosts: postsState.posts,
     onOpen: (roomId, postId) => {
       setSelectedRoomId(roomId);
@@ -276,7 +291,13 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
     if (postsState.loading) {
       return (
         <Box role="status" aria-label="글 불러오는 중" sx={{ width: '100%', py: 2 }}>
-          {view === 'list' ? <ListViewSkeleton /> : <FeedViewSkeleton />}
+          {view === 'list' ? (
+            <ListViewSkeleton />
+          ) : view === 'kanban' ? (
+            <KanbanViewSkeleton layout={isNarrow ? 'tabs' : 'board'} />
+          ) : (
+            <FeedViewSkeleton />
+          )}
         </Box>
       );
     }
@@ -395,7 +416,10 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
           enableFileView
           pinnedCount={postCount}
           mode={view}
-          onChange={(next) => setViewByRoom((current) => ({ ...current, [room.id]: next }))}
+          onChange={(next) => {
+            writeStoredViewMode(`workspace:${room.id}`, next);
+            setViewByRoom((current) => ({ ...current, [room.id]: next }));
+          }}
           countLabel="글"
           modeLabel="글 보기 방식"
           filterAction={
@@ -486,7 +510,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
       ) : null}
       {room && detailPost ? (
         <PageAreaOverlay onClose={closeDetail}>
-          <PostDetailPanel title="글 상세" onClose={closeDetail}>
+          <PostDetailPanel title="글 상세" subtitle={formatDocumentNoSubtitle(detailPost.docNo)} onClose={closeDetail}>
             <WorkspaceFeedPost
               room={viewRoom ?? room}
               post={detailPost}
@@ -498,6 +522,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
               onDeleteComment={handleDeleteComment}
               onDownloadAttachment={handleDownload}
               onEditPost={(target) => setEditingPostId(target.id)}
+              onSharePost={(target) => void copyPostLink(target.id)}
             />
           </PostDetailPanel>
         </PageAreaOverlay>

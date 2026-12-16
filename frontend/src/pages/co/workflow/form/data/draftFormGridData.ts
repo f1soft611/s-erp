@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import { Button, Typography } from '@mui/material';
-import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 import type { CommonCodeItemRow } from '../../../master/common-code/types/commonCodeManagement.types';
 import type {
   DraftFormRow,

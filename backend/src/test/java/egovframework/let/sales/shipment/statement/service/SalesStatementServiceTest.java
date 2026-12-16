@@ -345,6 +345,86 @@ class SalesStatementServiceTest {
         verify(dao).insertDetails(anyMap());
     }
 
+    private void stubIssue() throws Exception {
+        Map<String, Object> pending = line(21L, 15L, 31L, false, false);
+        when(dao.lockDelivery(anyMap())).thenReturn(15L);
+        when(dao.selectAvailableDetailIdsByDelivery(anyMap())).thenReturn(Arrays.asList(21L));
+        when(dao.lockDeliveryDetails(anyMap())).thenReturn(Collections.singletonList(pending));
+        when(sequence.nextValue("SALES_STATEMENT_NO", "71", "20261109")).thenReturn(1L);
+        when(dao.insertHeader(anyMap())).thenReturn(100L);
+        when(dao.insertDetails(anyMap())).thenReturn(1);
+        Map<String, Object> persisted = statement();
+        persisted.put("salesStatementId", 100L);
+        when(dao.selectHeader(anyMap())).thenReturn(persisted);
+        when(dao.selectDetails(anyMap())).thenReturn(Collections.<Map<String, Object>>emptyList());
+    }
+
+    @Test
+    void createAutoIssued_recordsAutoIssueSource() throws Exception {
+        stubIssue();
+
+        service.createAutoIssued(71L, "user01", 15L, "2026-11-09", "출하등록 자동 발행");
+
+        verify(dao).insertHeader(org.mockito.ArgumentMatchers.argThat(p -> "AUTO".equals(p.get("issueSource"))));
+    }
+
+    @Test
+    void create_recordsManualIssueSourceByDefault() throws Exception {
+        stubIssue();
+
+        service.create(71L, "user01", 15L, "2026-11-09", "수동");
+
+        verify(dao).insertHeader(org.mockito.ArgumentMatchers.argThat(p -> "MANUAL".equals(p.get("issueSource"))));
+    }
+
+    private Map<String, Object> deliveryStatement(long id, String source, long foreign) {
+        Map<String, Object> row = new HashMap<String, Object>();
+        row.put("salesStatementId", id);
+        row.put("statementNo", "TS-" + id);
+        row.put("issueSource", source);
+        row.put("foreignDetailCount", foreign);
+        return row;
+    }
+
+    @Test
+    void deleteAutoIssuedByDelivery_deletesOnlyAutoStatementsOfThisDelivery() throws Exception {
+        when(dao.selectStatementsByDelivery(anyMap())).thenReturn(Arrays.asList(
+                deliveryStatement(100L, "AUTO", 0L),
+                deliveryStatement(101L, "MANUAL", 0L),
+                deliveryStatement(102L, "AUTO", 2L)));
+        Map<String, Object> header = statement();
+        header.put("salesStatementId", 100L);
+        when(dao.selectHeader(anyMap())).thenReturn(header);
+        when(dao.selectDetails(anyMap())).thenReturn(Collections.<Map<String, Object>>emptyList());
+        when(dao.deleteHeader(anyMap())).thenReturn(1);
+
+        int deleted = service.deleteAutoIssuedByDelivery(71L, "user01", 15L);
+
+        assertThat(deleted).isEqualTo(1);
+        verify(dao, times(1)).deleteHeader(org.mockito.ArgumentMatchers.argThat(
+                p -> Long.valueOf(100L).equals(p.get("salesStatementId"))));
+        verify(history).recordDelete(org.mockito.ArgumentMatchers.eq(ChangeDoc.SALES_STATEMENT),
+                org.mockito.ArgumentMatchers.eq(71L), org.mockito.ArgumentMatchers.eq("user01"),
+                org.mockito.ArgumentMatchers.eq(100L), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void deleteAutoIssuedByDelivery_rejectsClosedStatement() throws Exception {
+        when(dao.selectStatementsByDelivery(anyMap()))
+                .thenReturn(Collections.singletonList(deliveryStatement(100L, "AUTO", 0L)));
+        Map<String, Object> header = statement();
+        header.put("salesStatementId", 100L);
+        when(dao.selectHeader(anyMap())).thenReturn(header);
+        when(dao.selectDetails(anyMap())).thenReturn(Collections.<Map<String, Object>>emptyList());
+        when(dao.countClosedDetailsByStatement(anyMap())).thenReturn(1);
+
+        assertThatThrownBy(() -> service.deleteAutoIssuedByDelivery(71L, "user01", 15L))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.CONFLICT));
+        verify(dao, never()).deleteHeader(anyMap());
+    }
+
     @Test
     void statementDetail_exposesStockPending() throws Exception {
         Map<String, Object> header = statement();

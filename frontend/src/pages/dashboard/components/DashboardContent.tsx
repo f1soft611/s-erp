@@ -601,6 +601,7 @@ function DashboardContentView({
         content={content}
         breadcrumbItems={breadcrumbItems}
         selectedMenuPermissions={selectedMenuPermissions}
+        isPlatformAdmin={isPlatformAdmin}
       />
     );
   }

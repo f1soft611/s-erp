@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { F1GridColumn } from '../src/shared/components/f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 import { toPageSearchFields } from '../src/shared/components/page-search/searchFields';
 
 type SearchRow = {

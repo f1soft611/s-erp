@@ -11,6 +11,7 @@ import {
   DEFAULT_DISPLAY_SCALE,
 } from './appSettings';
 import type { AppThemeMode } from '../../theme/theme';
+import { F1GridDisplayScaleProvider } from '@f1soft/f1-grid/core/GridDisplayScaleProvider';
 
 const THEME_STORAGE_KEY = 'erp-theme';
 const DISPLAY_SCALE_STORAGE_KEY = 'erp-display-scale';
@@ -81,7 +82,9 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     >
       <ThemeProvider theme={theme}>
         <CssBaseline />
-        {children}
+        <F1GridDisplayScaleProvider scale={displayScale}>
+          {children}
+        </F1GridDisplayScaleProvider>
       </ThemeProvider>
     </AppSettingsContext.Provider>
   );

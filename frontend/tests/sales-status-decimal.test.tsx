@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createRef } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
+import { GridDecimalModuleProvider } from '../src/shared/grid-decimal-policy/GridDecimalPolicy';
 import { resetGridDecimalPolicyCache } from '../src/shared/services/gridDecimalPolicy.service';
 import { SalesOrderStatusDetailPanel } from '../src/pages/sales/order/status/components/SalesOrderStatusDetailPanel';
 import { QuotationStatusDetailPanel } from '../src/pages/sales/quotation/status/components/QuotationStatusDetailPanel';
@@ -10,7 +10,7 @@ import { StatementDetailPanel } from '../src/pages/sales/shipment/statement/stat
 import { StatementPrint } from '../src/pages/sales/shipment/statement/components/StatementPrint';
 import { DeliveryPlanForm } from '../src/pages/sales/shipment/deliveryplan/components/DeliveryPlanForm';
 import type { PlanRow } from '../src/pages/sales/shipment/deliveryplan/types/salesDeliveryPlan.types';
-import type { F1GridRef } from '../src/shared/components/f1-grid';
+import type { F1GridRef } from '@f1soft/f1-grid';
 import type { SalesOrderItem } from '../src/pages/sales/order/create/types/salesOrder.types';
 import type { QuotationItem } from '../src/pages/sales/quotation/create/types/quotation.types';
 import type { DeliveryItem } from '../src/pages/sales/shipment/delivery/create/types/salesDelivery.types';

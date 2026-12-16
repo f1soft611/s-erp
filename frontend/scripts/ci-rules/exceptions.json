@@ -9,5 +9,20 @@
     "rule": "STOCK-002",
     "file": "backend/src/main/resources/egovframework/mapper/let/materials/arrival/create/EgovPurchaseArrivalCreate_SQL_postgresql.xml",
     "reason": "가입고는 검사 전 단계라 재고(수불부·현재고)에 반영하지 않는다. 재고 반영은 입고 등록(PurchaseReceipt)에서 한다"
+  },
+  {
+    "rule": "SEC-005",
+    "file": "backend/src/main/resources/egovframework/mapper/let/search/UnifiedSearch_SQL_postgresql.xml",
+    "reason": "통합검색은 문서 종류별 테이블·컬럼·조건 식별자를 서버 상수(SearchDocType enum)에서 ${}로 치환한다. 식별자는 #{}로 바인딩할 수 없고 사용자 입력이 들어가지 않는다. tenantId·loginCode·keyword 등 값은 모두 #{} 바인딩이다(리뷰어 승인 필요)"
+  },
+  {
+    "rule": "STOCK-001",
+    "file": "backend/src/main/resources/egovframework/mapper/let/search/UnifiedSearch_SQL_postgresql.xml",
+    "reason": "조회 전용 통합검색 매퍼(SELECT만 존재)이며 재고 테이블을 쓰지 않는다. 테이블명이 SearchDocType 상수로 동적 치환되어 정적 분석이 불가능해 uncertain 으로 잡힌 것이다(리뷰어 승인 필요)"
+  },
+  {
+    "rule": "STOCK-002",
+    "file": "backend/src/main/resources/egovframework/mapper/let/search/UnifiedSearch_SQL_postgresql.xml",
+    "reason": "조회 전용 통합검색 매퍼(SELECT만 존재)이며 재고 테이블을 쓰지 않는다. 테이블명이 SearchDocType 상수로 동적 치환되어 정적 분석이 불가능해 uncertain 으로 잡힌 것이다(리뷰어 승인 필요)"
   }
 ]

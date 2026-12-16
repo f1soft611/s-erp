@@ -13,7 +13,7 @@ import type {
   CommonCodeGroupRow,
   CommonCodeItemRow,
 } from '../src/pages/co/master/common-code/types/commonCodeManagement.types';
-import type { F1GridColumn } from '../src/shared/components/f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 
 const group = (codeLockYn?: 'Y' | 'N'): CommonCodeGroupRow => ({
   id: '1',
@@ -90,6 +90,48 @@ describe('common code group lock', () => {
     expect(editable(group('Y'))).toBe(false);
     expect(editable(group('N'))).toBe(true);
     expect(editable(group())).toBe(true);
+  });
+
+  it('adds a lock checkbox column that only a platform admin can edit', () => {
+    const readOnly = buildGroupColumns().find((c) => c.field === 'codeLockYn');
+    const admin = buildGroupColumns([], { canEditLock: true }).find(
+      (c) => c.field === 'codeLockYn',
+    );
+
+    expect(readOnly).toMatchObject({
+      headerName: '잠금',
+      type: 'checkbox',
+      editable: false,
+      syncWithTreeCheckbox: false,
+    });
+    expect(admin?.editable).toBe(true);
+    const patch = admin?.onValueChange as (row: unknown, v: unknown) => unknown;
+    expect(patch(group('N'), true)).toEqual({ codeLockYn: 'Y' });
+    expect(patch(group('Y'), false)).toEqual({ codeLockYn: 'N' });
+  });
+
+  it('keeps codeLockYn in the batch payload only when includeCodeLock is set', () => {
+    const row = group('Y');
+    const changes = {
+      groups: { insertedRows: [row], updatedRows: [row], deletedRows: [] },
+      items: { insertedRows: [], updatedRows: [], deletedRows: [] },
+    };
+
+    const kept = buildCommonCodeBatchPayload(changes, { includeCodeLock: true });
+    expect(kept.groups.insertedRows[0]).toHaveProperty('codeLockYn', 'Y');
+    expect(kept.groups.updatedRows[0]).toHaveProperty('codeLockYn', 'Y');
+    const pasted = { ...row, codeLockYn: true as unknown as 'Y' };
+    const normalized = buildCommonCodeBatchPayload(
+      {
+        groups: { insertedRows: [pasted], updatedRows: [pasted], deletedRows: [] },
+        items: changes.items,
+      },
+      { includeCodeLock: true },
+    );
+    expect(normalized.groups.updatedRows[0]).toHaveProperty('codeLockYn', 'Y');
+    expect(
+      buildCommonCodeBatchPayload(changes).groups.updatedRows[0],
+    ).not.toHaveProperty('codeLockYn');
   });
 
   it('explains what remains editable in a locked group', () => {

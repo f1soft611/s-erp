@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { F1GridColumn } from '../src/shared/components/f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 import { createClosingRowColumns } from '../src/pages/materials/receipt/closing/data/purchaseReceiptClosingColumns';
 import { createPurchaseArrivalStatusColumns } from '../src/pages/materials/arrival/status/data/purchaseArrivalStatusColumns';
 import { createPurchaseReceiptStatusColumns } from '../src/pages/materials/receipt/status/data/purchaseReceiptStatusColumns';

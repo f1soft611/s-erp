@@ -53,7 +53,7 @@ import { recordMenuOpen } from '../settings/system/history/services/accessHistor
 import { fetchModuleRows } from '../settings/system/modules/services/moduleManagement.service';
 import { DashboardSidebar } from './components/DashboardSidebar';
 import { DashboardContent } from './components/DashboardContent';
-import { GridDecimalModuleProvider } from '../../shared/components/f1-grid/core/GridDecimalPolicy';
+import { GridDecimalModuleProvider } from '../../shared/grid-decimal-policy/GridDecimalPolicy';
 import { useDashboardResponsive } from './hooks/useDashboardResponsive';
 import type {
   MenuTreeNode,

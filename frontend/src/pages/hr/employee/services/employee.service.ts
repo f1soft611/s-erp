@@ -1,4 +1,4 @@
-import { GridSaveReconciliationError, resolveSavedGridRows, type F1GridSavedRow } from '../../../../shared/components/f1-grid';
+import { GridSaveReconciliationError, resolveSavedGridRows, type F1GridSavedRow } from '@f1soft/f1-grid';
 import { apiGet, apiPost } from '../../../../shared/services/apiClient';
 import {
   fetchCommonCodeGroups,

@@ -42,7 +42,9 @@ F1-Grid 및 폼의 사각형 UI는 공통 테마의 4px 모서리를 사용한�
 
 ## 소스 모듈 경계
 
-F1-Grid의 렌더링 컴포넌트는 TSX 모듈에서 관리하고, 순수 행·셀 계산은 `core/gridRowUtils.ts`와 `core/gridCellUtils.ts`, 편집기 입력 정규화는 `editing/dateInput.ts`와 `editing/monthInput.ts`, decimal 정책 Context와 hook은 `core/gridDecimalPolicyContext.ts`에서 관리한다. Provider는 기존 `core/GridDecimalPolicy.tsx`에 둔다. 이 분리는 모듈 갱신 경계를 명확히 할 뿐 컴포넌트 동작이나 공개 API를 변경하지 않는다. 기존 `shared/components/f1-grid/index.ts` 공개 barrel은 그대로 유지한다.
+구현 원본은 `frontend/packages/f1-grid/src`의 비공개 npm workspace `@f1soft/f1-grid`에 둔다. ERP 화면과 테스트는 패키지를 직접 가져오며 기존 `shared/components/f1-grid` 호환 파일은 제거했다. 루트 진입점은 `F1Grid`, `F1Tree`, 타입과 기존 유틸리티를 공개한다. ERP 소수점 정책 조회와 모듈 매핑은 `shared/grid-decimal-policy`에 둔다. 공통 달력·다이얼로그 등의 구현은 패키지의 `common`에 두고 다른 ERP 화면을 위해 기존 공통 UI 경로로도 재수출한다.
+
+`F1GridDecimalProvider`는 외부에서 전달받은 소수점 규칙을 사용한다. ERP의 `GridDecimalModuleProvider`는 기존 모듈 정책을 연결하며 컬럼별 설정이 정책보다 우선한다. `F1GridDisplayScaleProvider`는 그리드 행 높이에 적용할 화면 배율을 제공하고 ERP 설정과 연결된다. 패키지 빌드·로컬 설치 방법은 [패키지 README](../../../packages/f1-grid/README.md)를 따른다.
 
 ## 금지
 
@@ -1071,6 +1073,12 @@ Escape
 수량/단가와 계산 금액을 행에 적용하지 않고 기존 값을 유지하며, 페이지 오류
 영역에 원인을 표시한다. 화면 금액은 입력 중 미리보기이며, 저장 시 서버가
 금액을 다시 계산한다.
+
+### 작업표준서 품목 다중 추가
+
+작업표준서 배합비의 기존 다중 추가와 부재료·셋트제품 추가는 공통 품목도움창에서 여러 품목을 선택한다. 적용된 선택값마다 `F1GridRef.addRow()`를 한 번씩 호출하면 선택 순서대로 행이 추가된다. `addRow()`는 먼저 `createRow()`로 기본 행을 만든 뒤 전달된 부분 행 값으로 해당 필드를 덮어쓴다. 따라서 품목 필드만 전달해도 탭별 기본값과 행 ID 생성이 유지된다. 현재 실행 API에는 `addRows()`가 없으며, 여러 행 추가는 반복 `addRow()` 호출로 수행한다.
+
+부재료는 `SUB`, 셋트제품은 `PRODUCT` 품목계정 필터를 유지한다. 셋트제품은 품군·품규 트리 문맥을 보여 주되 부모 문맥 행을 선택할 수 없다. 기존 행의 품목 수정 도움창은 단일 선택으로 유지하고 해당 행만 갱신한다.
 
 ## 행 폼 모달 플러그인
 

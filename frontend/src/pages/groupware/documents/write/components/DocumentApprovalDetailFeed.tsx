@@ -23,11 +23,13 @@ import { FEED_COMMENT_LIST_SX, FeedEngagementSection } from '../../../../../shar
 import { FeedCard } from '../../../../../shared/components/feed/FeedCard';
 import { ProfileAvatar } from '../../../../../shared/components/ProfileAvatar';
 import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetailPanel';
+import { useDocumentReaction } from '../../../../../shared/hooks/useDocumentReaction';
 import { toPanelLoadError, type PanelLoadError } from '../../../../../shared/hooks/useInitialLoadState';
 import { ImageViewerDialog } from '../../../../../shared/components/ImageViewerDialog';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { useNotification } from '../../../../../shared/context/notification';
 import { DocumentActionsMenu } from './DocumentActionsMenu';
+import { ChangeHistoryDialog } from '../../../../../shared/components/change-history/ChangeHistoryDialog';
 import { DocumentReferenceAddDialog } from './DocumentReferenceAddDialog';
 import { DocumentReferenceParticipants } from './DocumentReferenceParticipants';
 import { DocumentLinkPreviews } from './DocumentLinkPreviews';
@@ -77,7 +79,7 @@ import type {
   DocumentApprovalSystemEvent,
 } from '../types/documentWrite.types';
 import type { CommentMentionOption } from '../../../../../shared/components/feed/CommentThread';
-import type { F1GridUserOption } from '../../../../../shared/components/f1-grid/types/grid.types';
+import type { F1GridUserOption } from '@f1soft/f1-grid/types/grid.types';
 
 type DocumentApprovalDetailFeedSharedProps = {
   open: boolean;
@@ -414,12 +416,23 @@ export function DocumentApprovalDetailFeed(
     title: string;
   } | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [cancelDialogType, setCancelDialogType] = useState<
     'submission' | 'approval' | null
   >(null);
-  const [isLiked, setIsLiked] = useState(false);
-  const [isBookmarked, setIsBookmarked] = useState(false);
+  // 피드 카드는 목록 조회 때 받은 서버 값으로 시작하고(카드마다 조회하지 않음), 패널은 열릴 때 한 번 조회한다.
+  const reaction = useDocumentReaction({
+    targetType: 'DOCUMENT',
+    targetId: electronicApprovalId,
+    initial: preloadedFeedData
+      ? {
+          likeCount: preloadedFeedData.likeCount ?? 0,
+          liked: Boolean(preloadedFeedData.liked),
+          bookmarked: Boolean(preloadedFeedData.bookmarked),
+        }
+      : undefined,
+  });
   const [detailLoadError, setDetailLoadError] = useState<PanelLoadError | null>(null);
   const [detailRetryRequest, setDetailRetryRequest] = useState({
     version: 0,
@@ -506,8 +519,6 @@ export function DocumentApprovalDetailFeed(
       setActionError('');
       setActionComment('');
       setDetail(null);
-      setIsLiked(false);
-      setIsBookmarked(false);
       setIsBodyExpanded(true);
       setSelectedBodyImage(null);
       setPanelEmployeeId('');
@@ -788,7 +799,7 @@ export function DocumentApprovalDetailFeed(
     action: DocumentApprovalActionRequest['action'],
   ) => {
     if (electronicApprovalId === null || isActing) return;
-    const comment = actionComment.trim();
+    const comment = action === 'APPROVED' ? '' : actionComment.trim();
     if ((action === 'REJECTED' || action === 'RETURNED') && !comment) {
       setActionError('반려 또는 보완요청 사유를 입력해 주세요.');
       return;
@@ -1241,6 +1252,7 @@ export function DocumentApprovalDetailFeed(
         setIsReferenceAddDialogOpen(true);
       }}
       onEdit={() => onEditDocument(detail)}
+      onHistory={() => setIsHistoryOpen(true)}
       onDelete={() => setIsDeleteDialogOpen(true)}
     />
   ) : null;
@@ -2018,12 +2030,12 @@ export function DocumentApprovalDetailFeed(
               // 피드 카드와 문서 상세 패널의 카드는 안쪽 여백이 달라, 구분선이 튀어나오지 않게 각각에 맞춘다.
               bleed={isFeedPresentation ? undefined : { xs: 1.5, sm: 2 }}
               reaction={{
-                liked: isLiked,
-                likeCount: 0,
-                bookmarked: isBookmarked,
+                liked: reaction.state.liked,
+                likeCount: reaction.state.likeCount,
+                bookmarked: reaction.state.bookmarked,
                 commentCount,
-                onToggleLike: () => setIsLiked((value) => !value),
-                onToggleBookmark: () => setIsBookmarked((value) => !value),
+                onToggleLike: () => void reaction.toggleLike(),
+                onToggleBookmark: () => void reaction.toggleBookmark(),
               }}
               comments={{
                 showPrevious: hasPreviousComments,
@@ -2043,6 +2055,11 @@ export function DocumentApprovalDetailFeed(
               }}
             >
               <>
+                {reaction.error && (
+                  <Alert severity="error" sx={{ mb: 1 }}>
+                    {reaction.error}
+                  </Alert>
+                )}
                 {commentError && (
                   <Alert
                     severity="error"
@@ -2101,15 +2118,6 @@ export function DocumentApprovalDetailFeed(
           {!isFeedPresentation && canProcess && (
             <>
               <Divider />
-              <TextField
-                label="처리 의견"
-                value={actionComment}
-                onChange={(event) => setActionComment(event.target.value)}
-                multiline
-                minRows={2}
-                fullWidth
-                disabled={isActing}
-              />
               {actionError && !reasonAction && (
                 <Alert severity="error">{actionError}</Alert>
               )}
@@ -2274,6 +2282,15 @@ export function DocumentApprovalDetailFeed(
           </Alert>
         )}
       </CommonDialog>
+      {detail ? (
+        <ChangeHistoryDialog
+          open={isHistoryOpen}
+          onClose={() => setIsHistoryOpen(false)}
+          docType="APPROVAL_DOCUMENT"
+          docId={detail.electronicApprovalId}
+          description={`문서번호: ${detail.documentNo}`}
+        />
+      ) : null}
       <CommonDialog
         open={isDeleteDialogOpen}
         onClose={() => !isDeleting && setIsDeleteDialogOpen(false)}

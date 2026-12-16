@@ -8,6 +8,7 @@ import {
   apiPut,
   ApiResponseError,
 } from '../../../../../shared/services/apiClient';
+import { fetchReactionSummaries } from '../../../../../shared/services/reaction.service';
 import type {
   DocumentApprovalDraftRequest,
   DocumentApprovalDraftResponse,
@@ -282,6 +283,25 @@ export async function submitDocumentApproval(
   return item;
 }
 
+/** 피드 카드마다 따로 조회하지 않도록 서버 좋아요·북마크 요약을 한 번에 붙인다. 실패하면 0/false. */
+async function withReactions(
+  records: DocumentApprovalFeedRecord[],
+): Promise<DocumentApprovalFeedRecord[]> {
+  const summaries = await fetchReactionSummaries(
+    'DOCUMENT',
+    records.map((record) => record.electronicApprovalId),
+  );
+  return records.map((record) => {
+    const state = summaries[record.electronicApprovalId];
+    return {
+      ...record,
+      likeCount: state?.likeCount ?? 0,
+      liked: state?.liked ?? false,
+      bookmarked: state?.bookmarked ?? false,
+    };
+  });
+}
+
 export function listDocumentApprovals(
   scope: DocumentApprovalScope | undefined,
   documentType: DocumentApprovalRecord['documentType'] | undefined,
@@ -352,9 +372,12 @@ export async function listDocumentApprovals(
       if (!isValidDocumentApprovalPage(response.totalRowCount, records.length, page)) {
         throw new Error('전자결재 문서 페이지 응답을 확인할 수 없습니다.');
       }
-      return { resultList: records, totalRowCount: response.totalRowCount };
+      return {
+        resultList: await withReactions(records),
+        totalRowCount: response.totalRowCount,
+      };
     }
-    return records;
+    return withReactions(records);
   }
   const records = response.resultList.filter(isDocumentApprovalRecord);
   if (records.length !== response.resultList.length) {
@@ -424,7 +447,9 @@ export async function listPinnedDocumentApprovals(
   ) {
     throw new Error('고정 문서 피드 응답을 확인할 수 없습니다.');
   }
-  return resultList;
+  return includeDetails
+    ? withReactions(resultList as DocumentApprovalFeedRecord[])
+    : resultList;
 }
 
 export async function pinDocumentApproval(

@@ -614,6 +614,9 @@ class CommonCommentServiceTest {
         assertThat(pageQuery).contains("root_comment_id");
         assertThat(bulkCountQuery).contains("parent_comment_id IS NULL");
         assertThat(bulkCountQuery).contains("deleted_yn = 'N'");
+        // PostgreSQL은 따옴표 없는 별칭을 소문자로 바꿔 Map 키(ownerId/totalCount) 조회가 실패하고 댓글 수가 0이 된다.
+        assertThat(bulkCountQuery).contains("AS \"ownerId\"");
+        assertThat(bulkCountQuery).contains("AS \"totalCount\"");
         assertThat(countQuery).contains("parent_comment_id IS NULL");
         assertThat(countQuery).contains("deleted_yn = 'N'");
         assertThat(countQuery).doesNotContain("WITH RECURSIVE root_page AS");
@@ -691,5 +694,35 @@ class CommonCommentServiceTest {
             .contains("CommonCommentDAO.selectCommonCommentPageByOwnerIds")
             .contains("CommonCommentDAO.selectApprovalUserCommentPagesByOwnerIds")
             .contains("CommonCommentDAO.selectApprovalUserCommentCountsByOwnerIds");
+    }
+
+    @Test
+    void mapResultCountQueriesQuoteCamelCaseAliases() throws Exception {
+        String mapperXml;
+        try (java.io.InputStream input = getClass().getResourceAsStream(
+                "/egovframework/mapper/com/common/CommonComment_SQL_postgresql.xml")) {
+            assertThat(input).isNotNull();
+            mapperXml = new String(readAllBytes(input), StandardCharsets.UTF_8);
+        }
+        for (String id : new String[] {
+            "selectCommonCommentCountsByOwnerIds",
+            "selectApprovalUserCommentCountsByOwnerIds",
+            "selectApprovalCommentStreamCountsByOwnerIds"
+        }) {
+            int start = mapperXml.indexOf("<select id=\"" + id + "\"");
+            assertThat(start).as(id).isGreaterThanOrEqualTo(0);
+            String query = mapperXml.substring(start, mapperXml.indexOf("</select>", start));
+            assertThat(query).as(id).contains("AS \"ownerId\"").contains("AS \"totalCount\"");
+        }
+    }
+
+    private static byte[] readAllBytes(java.io.InputStream input) throws java.io.IOException {
+        java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+        byte[] chunk = new byte[4096];
+        int read;
+        while ((read = input.read(chunk)) != -1) {
+            buffer.write(chunk, 0, read);
+        }
+        return buffer.toByteArray();
     }
 }

@@ -8,7 +8,7 @@ import { PageLoadBoundary } from '../../../../../shared/components/PageLoadBound
 import { PageMessageArea } from '../../../../../shared/components/PageMessageArea';
 import { PageSearchArea } from '../../../../../shared/components/PageSearchArea';
 import { SearchResultMessage } from '../../../../../shared/components/SearchResultMessage';
-import { F1Grid, F1GridHighlightText, type F1GridColumn } from '../../../../../shared/components/f1-grid';
+import { F1Grid, F1GridHighlightText, type F1GridColumn } from '@f1soft/f1-grid';
 import type { PageSearchField, PageSearchFieldValue } from '../../../../../shared/components/page-search/searchFields';
 import { usePageSessionState } from '../../../../../shared/hooks/usePageSessionState';
 import { useOpenDetailFromQuery } from '../../../../../shared/hooks/useOpenDetailFromQuery';

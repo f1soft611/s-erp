@@ -42,6 +42,8 @@ import egovframework.let.groupware.community.workspace.domain.model.WorkspacePos
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceUserVO;
 import egovframework.let.groupware.community.workspace.domain.repository.WorkspaceDAO;
 import egovframework.let.groupware.community.workspace.service.WorkspaceAccessService;
+import egovframework.let.groupware.shared.service.GroupwareDocumentNoGenerator;
+import egovframework.let.groupware.shared.service.GroupwareDocumentNoGenerator.DocType;
 import egovframework.let.system.menus.domain.model.MenuPermissionVO;
 
 class WorkspacePostServiceImplTest {
@@ -51,8 +53,9 @@ class WorkspacePostServiceImplTest {
     private final CommonFileService files = mock(CommonFileService.class);
     private final egovframework.let.groupware.notification.service.NotificationService notifications =
             mock(egovframework.let.groupware.notification.service.NotificationService.class);
+    private final GroupwareDocumentNoGenerator docNos = mock(GroupwareDocumentNoGenerator.class);
     private final WorkspacePostServiceImpl service =
-            new WorkspacePostServiceImpl(dao, access, files, new RichTextDocumentSanitizer(), notifications);
+            new WorkspacePostServiceImpl(dao, access, files, new RichTextDocumentSanitizer(), notifications, docNos);
     private final LoginVO user = new LoginVO();
     private final WorkspaceUserVO me = new WorkspaceUserVO();
 
@@ -68,6 +71,7 @@ class WorkspacePostServiceImplTest {
         when(dao.selectPostById(anyMap())).thenReturn(post(5L, "login1", 100L));
         when(dao.selectColumns(anyMap())).thenReturn(Arrays.asList(column(100L), column(101L)));
         when(dao.insertPost(anyMap())).thenReturn(5L);
+        when(docNos.issue(DocType.WORKSPACE, 1L)).thenReturn("WS-20261214-0001");
         when(dao.insertComment(anyMap())).thenReturn(50L);
         when(dao.selectCommentById(anyMap())).thenReturn(comment(50L, 5L, "login1", false));
         when(files.listFiles(anyLong(), anyString(), anyLong())).thenReturn(Collections.<CommonFileVO>emptyList());
@@ -189,7 +193,8 @@ class WorkspacePostServiceImplTest {
         service.createPost(user, 10L, postRequest("제목", 999L));
         ArgumentCaptor<Map<String, Object>> captor = mapCaptor();
         verify(dao).insertPost(captor.capture());
-        assertThat(captor.getValue()).containsEntry("columnId", 100L).containsEntry("title", "제목");
+        assertThat(captor.getValue()).containsEntry("columnId", 100L).containsEntry("title", "제목")
+                .containsEntry("docNo", "WS-20261214-0001");
     }
 
     @Test

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert, Box, Button, Chip, CircularProgress, List, ListItemButton,
+  Alert, Box, Button, Chip, CircularProgress, List, ListItem, ListItemButton,
   Stack, Typography,
 } from '@mui/material';
 import ArrowForwardOutlined from '@mui/icons-material/ArrowForwardOutlined';
@@ -13,9 +13,9 @@ import { searchUnified } from '../../shared/services/unifiedSearchService';
 import type { SearchResponse, SearchType } from '../../shared/types/unifiedSearch.types';
 
 const labels: Record<SearchType, string> = {
-  ALL: '전체', MENU: '메뉴', DOCUMENT: '문서', NOTICE: '공지',
+  ALL: '전체', MENU: '메뉴', DOCUMENT: '문서', NOTICE: '공지', FILE: '파일',
 };
-const types: SearchType[] = ['ALL', 'MENU', 'DOCUMENT', 'NOTICE'];
+const types: SearchType[] = ['ALL', 'MENU', 'DOCUMENT', 'NOTICE', 'FILE'];
 type SearchState = { key: string; data?: SearchResponse; error?: string; network?: boolean };
 const failedState = (key: string, cause: unknown): SearchState => ({
   key,
@@ -103,7 +103,7 @@ export function UnifiedSearchPage() {
           <Box>
             <Typography component="h2" variant="h5" sx={{ fontWeight: 800, mb: 1 }}>통합검색 결과</Typography>
             <Typography color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-              메뉴, 전자결재 문서, 공지사항을 한곳에서 찾아보세요.
+              메뉴, 문서, 공지사항, 파일을 한곳에서 찾아보세요.
             </Typography>
           </Box>
           <UnifiedSearch variant="page" />
@@ -187,34 +187,56 @@ export function UnifiedSearchPage() {
                         <Typography color="text.secondary" sx={{ py: 3 }}>검색 결과가 없습니다.</Typography>
                       ) : (
                         <List disablePadding>
-                          {group.items.map((item) => (
-                            <ListItemButton
-                              key={`${item.type}-${item.id}`}
-                              onClick={() => {
-                                if (!item.path.startsWith('/') || item.path.startsWith('//')
-                                  || item.path.includes('\\')
-                                  || Array.from(item.path).some((character) => character.charCodeAt(0) < 32)) {
-                                  setNavigationError({ key: detailKey, message: '검색 결과의 이동 경로를 확인할 수 없습니다.' });
-                                  return;
-                                }
-                                navigate(item.path);
-                              }}
-                              sx={{ py: 2, px: { xs: 0.5, sm: 1.5 }, gap: 1.5, borderBottom: 1, borderColor: 'divider', alignItems: 'flex-start' }}
-                            >
-                              <Chip label={labels[item.type]} size="small" color="primary" variant="outlined" sx={{ mt: 0.25, flexShrink: 0 }} />
-                              <Box sx={{ minWidth: 0 }}>
-                                <Typography sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>
-                                  <Highlight title={item.title} keyword={keyword} />
-                                </Typography>
-                                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>
-                                  <Highlight
-                                    title={item.description}
-                                    keyword={keyword}
-                                  />
-                                </Typography>
-                              </Box>
-                            </ListItemButton>
-                          ))}
+                          {group.items.map((item) => {
+                            const content = (
+                              <>
+                                <Chip label={labels[item.type]} size="small" color="primary" variant="outlined" sx={{ mt: 0.25, flexShrink: 0 }} />
+                                <Box sx={{ minWidth: 0, flex: 1 }}>
+                                  <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+                                    {item.docTypeLabel && (
+                                      <Chip label={item.docTypeLabel} size="small" sx={{ maxWidth: '100%', flexShrink: 0 }} />
+                                    )}
+                                    <Typography sx={{ fontWeight: 700, overflowWrap: 'anywhere', minWidth: 0 }}>
+                                      <Highlight title={item.title} keyword={keyword} />
+                                    </Typography>
+                                  </Box>
+                                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>
+                                    <Highlight
+                                      title={item.description}
+                                      keyword={keyword}
+                                    />
+                                  </Typography>
+                                  {item.path === '' && item.type === 'FILE' && (
+                                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                                      이동할 수 없는 파일
+                                    </Typography>
+                                  )}
+                                </Box>
+                              </>
+                            );
+                            const itemKey = `${item.type}-${item.docTypeLabel ?? ""}-${item.path}-${item.id}`;
+                            const itemSx = { py: 2, px: { xs: 0.5, sm: 1.5 }, gap: 1.5, borderBottom: 1, borderColor: 'divider', alignItems: 'flex-start', minWidth: 0 };
+                            if (item.type === 'FILE' && item.path === '') {
+                              return <ListItem key={itemKey} sx={itemSx}>{content}</ListItem>;
+                            }
+                            return (
+                              <ListItemButton
+                                key={itemKey}
+                                onClick={() => {
+                                  if (!item.path.startsWith('/') || item.path.startsWith('//')
+                                    || item.path.includes('\\')
+                                    || Array.from(item.path).some((character) => character.charCodeAt(0) < 32)) {
+                                    setNavigationError({ key: detailKey, message: '검색 결과의 이동 경로를 확인할 수 없습니다.' });
+                                    return;
+                                  }
+                                  navigate(item.path);
+                                }}
+                                sx={itemSx}
+                              >
+                                {content}
+                              </ListItemButton>
+                            );
+                          })}
                         </List>
                       )}
                       {type !== 'ALL' && (

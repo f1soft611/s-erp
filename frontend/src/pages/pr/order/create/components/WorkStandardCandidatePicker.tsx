@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import SearchIcon from '@mui/icons-material/Search';
 import { Alert, Box, Button, TextField } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
-import { F1Grid, type F1GridColumn, type F1GridRef } from '../../../../../shared/components/f1-grid';
+import { F1Grid, type F1GridColumn, type F1GridRef } from '@f1soft/f1-grid';
 import { searchWorkStandardCandidates } from '../services/productionOrder.service';
 import type { ProductionWorkStandardCandidate } from '../types/productionOrder.types';
 

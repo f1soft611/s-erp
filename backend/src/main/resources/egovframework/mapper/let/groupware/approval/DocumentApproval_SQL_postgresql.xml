@@ -208,6 +208,39 @@
         RETURNING electronic_approval_id
     </select>
 
+    <resultMap id="historyMain"
+            type="egovframework.let.groupware.approval.domain.model.DocumentApprovalHistoryVO">
+        <id property="electronicApprovalId" column="electronic_approval_id"/>
+        <result property="documentNo" column="document_no"/>
+        <result property="documentType" column="document_type"/>
+        <result property="documentStatus" column="document_status"/>
+        <result property="title" column="title"/>
+        <result property="draftingWorkCategoryId" column="drafting_work_category_id"/>
+        <result property="drafterId" column="drafter_id"/>
+        <result property="drafterName" column="drafter_name"/>
+        <result property="contentsText" column="contents_text"/>
+        <result property="submittedAt" column="submitted_at"/>
+    </resultMap>
+
+    <select id="selectDocumentApprovalHistoryMain" parameterType="map" resultMap="historyMain">
+        SELECT electronic_approval_id, document_no, document_type, document_status, title,
+               drafting_work_category_id, drafter_id, drafter_name, contents_text, submitted_at
+        FROM public.tb_electronic_approval_main
+        WHERE tenant_id = #{tenantId}
+          AND electronic_approval_id = #{electronicApprovalId}
+          AND deleted_yn = 'N'
+    </select>
+
+    <select id="selectDocumentApprovalHistoryLines" parameterType="map" resultMap="approvalLine">
+        SELECT electronic_approval_line_id, stage_order, participant_order, participant_type,
+               participant_user_id, participant_name, participant_department_name,
+               action_status, action_at
+        FROM public.tb_electronic_approval_line_info
+        WHERE tenant_id = #{tenantId}
+          AND electronic_approval_id = #{electronicApprovalId}
+        ORDER BY stage_order, participant_order
+    </select>
+
     <select id="selectDocumentApprovalForUpdate" parameterType="map" resultMap="workflowDocument">
         SELECT electronic_approval_id, document_type, document_status, drafter_id, title
         FROM public.tb_electronic_approval_main
@@ -583,6 +616,7 @@
                 m.drafter_name, m.drafter_department_name
     </insert>
 
+    <!-- 통합검색 파일 검색(UnifiedSearchDAO visibleFiles)도 이 조각을 include 한다(별칭 m, 파라미터 drafterId/participantUserId). 변경 시 함께 확인. -->
     <sql id="documentReadAccess">
         AND (
             m.drafter_id = #{drafterId}

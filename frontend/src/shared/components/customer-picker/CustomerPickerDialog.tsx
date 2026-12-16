@@ -3,7 +3,7 @@ import ClearIcon from '@mui/icons-material/Clear';
 import SearchIcon from '@mui/icons-material/Search';
 import { Alert, Box, Button, IconButton, InputAdornment, MenuItem, TextField, Typography } from '@mui/material';
 import { CommonDialog } from '../CommonDialog';
-import { F1Grid, type F1GridColumn } from '../f1-grid';
+import { F1Grid, type F1GridColumn } from '@f1soft/f1-grid';
 import { fetchPickerCustomers, fetchPickerKind1Options } from './customerPicker.service';
 import {
   CUSTOMER_PICKER_MAX_ROWS,

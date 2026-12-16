@@ -5,11 +5,11 @@ import { SalesDeliveryStatusPage } from '../src/pages/sales/shipment/delivery/st
 import { DeliveryStatusDetailPanel } from '../src/pages/sales/shipment/delivery/status/components/DeliveryStatusDetailPanel';
 import { getDeliveryStatus } from '../src/pages/sales/shipment/delivery/create/services/salesDelivery.service';
 import type { ModuleItem } from '../src/pages/dashboard/types/dashboard';
-import type { F1GridColumn } from '../src/shared/components/f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 import type { DeliveryItem, DeliveryStatusRow } from '../src/pages/sales/shipment/delivery/create/types/salesDelivery.types';
 
 const captured: { columns?: F1GridColumn<DeliveryStatusRow>[] } = {};
-vi.mock('../src/shared/components/f1-grid', async (original) => ({
+vi.mock('@f1soft/f1-grid', async (original) => ({
   ...await original<object>(),
   F1Grid: (props: { columns: F1GridColumn<DeliveryStatusRow>[] }) => { captured.columns = props.columns; return null; },
 }));

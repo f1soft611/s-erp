@@ -1,9 +1,9 @@
 import { createRef } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { F1Grid, type F1GridRef } from '../src/shared/components/f1-grid';
-import { acceptSavedGridRows, addGridRow, createGridData, getGridChanges, updateGridRow } from '../src/shared/components/f1-grid/state/GridState';
-import { resolveSavedGridRows } from '../src/shared/components/f1-grid/state/GridSavedRows';
+import { F1Grid, type F1GridRef } from '@f1soft/f1-grid';
+import { acceptSavedGridRows, addGridRow, createGridData, getGridChanges, updateGridRow } from '@f1soft/f1-grid/state/GridState';
+import { resolveSavedGridRows } from '@f1soft/f1-grid/state/GridSavedRows';
 
 type Row = { id: string | number; name: string };
 const rows: Row[] = [{ id: 1, name: 'One' }, { id: 2, name: 'Two' }];

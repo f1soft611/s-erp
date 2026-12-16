@@ -18,10 +18,10 @@ import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import { usePageSessionState } from '../../../../shared/hooks/usePageSessionState';
-import { usePolicyDecimalRule } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalRule } from '../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { getDecimalColumnContract } from '../../../../shared/services/decimalColumnContract';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
-import type { F1GridRef, F1GridRowId, F1TreeRef } from '../../../../shared/components/f1-grid';
+import type { F1GridRef, F1GridRowId, F1TreeRef } from '@f1soft/f1-grid';
 import {
   isPageSearchValues,
   toPageSearchFields,

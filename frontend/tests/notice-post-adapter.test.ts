@@ -11,6 +11,12 @@ describe('notice post data adapter', () => {
     );
   });
 
+  it('keeps the document number from the API and leaves it empty when absent', () => {
+    expect(mapNoticePost({ postId: 7, title: '번호', docNo: 'NT-20261214-0003' }).docNo)
+      .toBe('NT-20261214-0003');
+    expect(mapNoticePost({ postId: 8, title: '번호 없음' }).docNo).toBeUndefined();
+  });
+
   it('maps API posts, filters embedded files, and nests comment replies', () => {
     const item = mapNoticePost(
       {

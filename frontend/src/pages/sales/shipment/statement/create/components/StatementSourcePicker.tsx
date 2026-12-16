@@ -5,7 +5,7 @@ import { CommonDialog } from '../../../../../../shared/components/CommonDialog';
 import { PageSearchArea } from '../../../../../../shared/components/PageSearchArea';
 import { toPageSearchFields, type PageSearchFieldValue } from '../../../../../../shared/components/page-search/searchFields';
 import { usePageSearchDefaults } from '../../../../../../shared/hooks/usePageSearchDefaults';
-import { F1Grid, type F1GridRef } from '../../../../../../shared/components/f1-grid';
+import { F1Grid, type F1GridRef } from '@f1soft/f1-grid';
 import { searchStatementSources } from '../../services/salesStatement.service';
 import type { StatementSource, StatementSourceFilters } from '../../types/salesStatement.types';
 import { createStatementSourceColumns, type StatementSourceGridRow } from '../data/statementSourceColumns';

@@ -222,7 +222,7 @@ class SalesDeliveryServiceImplTest {
         when(systemPolicyService.getStatementIssueMode(71L)).thenReturn("AUTO");
         service.createDelivery(71L, "user01", directPayload());
 
-        verify(statementService).create(org.mockito.ArgumentMatchers.eq(71L),
+        verify(statementService).createAutoIssued(org.mockito.ArgumentMatchers.eq(71L),
                 org.mockito.ArgumentMatchers.eq("user01"), org.mockito.ArgumentMatchers.eq(501L),
                 org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
     }
@@ -237,7 +237,8 @@ class SalesDeliveryServiceImplTest {
 
         service.createDelivery(71L, "user01", directPayload());
 
-        verifyNoInteractions(statementService);
+        verify(statementService, never()).createAutoIssued(any(), any(), any(), any(), any());
+        verify(statementService, never()).create(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -1157,6 +1158,79 @@ class SalesDeliveryServiceImplTest {
         verify(recorder, org.mockito.Mockito.times(2)).reverseLot(any(), any(), any());
         verify(recorder, never()).recordOutbound(any(), any(), any(), any(), any(), any(), any(), any(), any(),
                 any(), any());
+    }
+
+    @Test
+    void delete_cascadesAutoIssuedStatementBeforeSoftDelete() throws Exception {
+        SalesDeliveryVO stored = storedDirectDelivery(directStored(601L, "NA"));
+        stubStoredDelivery(stored);
+        when(dao.softDeleteDeliveryHeader(anyMap())).thenReturn(1);
+        when(statementService.deleteAutoIssuedByDelivery(71L, "user01", 501L)).thenReturn(1);
+
+        service.deleteDelivery(71L, "user01", 501L);
+
+        org.mockito.InOrder order = inOrder(dao, statementService, history);
+        order.verify(dao).countClosedDetails(anyMap());
+        order.verify(statementService).deleteAutoIssuedByDelivery(71L, "user01", 501L);
+        order.verify(dao).countStatementedOrClosedDetails(anyMap());
+        order.verify(dao).softDeleteDeliveryHeader(anyMap());
+        order.verify(history).recordDelete(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void delete_rejectsClosedDeliveryWithoutTouchingStatements() throws Exception {
+        SalesDeliveryVO stored = storedDirectDelivery(directStored(601L, "NA"));
+        stubStoredDelivery(stored);
+        when(dao.countClosedDetails(anyMap())).thenReturn(1);
+
+        assertStatus(HttpStatus.CONFLICT, () -> service.deleteDelivery(71L, "user01", 501L));
+
+        verify(statementService, never()).deleteAutoIssuedByDelivery(any(), any(), any());
+        verify(dao, never()).softDeleteDeliveryHeader(anyMap());
+    }
+
+    @Test
+    void delete_rejectsWhenManualOrMixedStatementRemains() throws Exception {
+        SalesDeliveryVO stored = storedDirectDelivery(directStored(601L, "NA"));
+        stubStoredDelivery(stored);
+        when(dao.countStatementedOrClosedDetails(anyMap())).thenReturn(1);
+
+        assertStatus(HttpStatus.CONFLICT, () -> service.deleteDelivery(71L, "user01", 501L));
+
+        verify(dao, never()).softDeleteDeliveryHeader(anyMap());
+        verify(history, never()).recordDelete(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void delete_doesNotProceedWhenCascadeStatementDeleteFails() throws Exception {
+        SalesDeliveryVO stored = storedDirectDelivery(directStored(601L, "NA"));
+        stubStoredDelivery(stored);
+        when(statementService.deleteAutoIssuedByDelivery(71L, "user01", 501L))
+                .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "마감"));
+
+        assertStatus(HttpStatus.CONFLICT, () -> service.deleteDelivery(71L, "user01", 501L));
+
+        verify(dao, never()).softDeleteDeliveryHeader(anyMap());
+    }
+
+    @Test
+    void getDelivery_marksCascadeDeletableAndBlockingStatements() throws Exception {
+        SalesDeliveryVO stored = storedDirectDelivery(directStored(601L, "NA"));
+        when(dao.selectDelivery(anyMap())).thenReturn(stored);
+        when(dao.selectDeliveryDetails(anyMap())).thenReturn(stored.getDetails());
+        Map<String, Object> auto = new java.util.HashMap<String, Object>();
+        auto.put("statementNo", "TS-1");
+        auto.put("issueSource", "AUTO");
+        auto.put("foreignDetailCount", 0L);
+        Map<String, Object> manual = new java.util.HashMap<String, Object>(auto);
+        manual.put("statementNo", "TS-2");
+        manual.put("issueSource", "MANUAL");
+        when(statementService.listByDelivery(71L, 501L)).thenReturn(Arrays.asList(auto, manual));
+
+        SalesDeliveryVO result = service.getDelivery(71L, "user01", 501L);
+
+        assertThat(result.getAutoStatementNos()).containsExactly("TS-1");
+        assertThat(result.getStatementBlocksDelete()).isTrue();
     }
 
     @Test

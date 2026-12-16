@@ -50,6 +50,35 @@ class SystemCommentWriterTest {
     }
 
     @Test
+    void noticeAndWorkspaceLeaveSystemCommentsOnTheirOwnCommentOwners() throws Exception {
+        writer.record(ChangeDoc.NOTICE, 71L, "hong", 42L, "NT-20261214-0001", "UPDATE");
+
+        Map<String, Object> p = inserted();
+        assertThat(p.get("ownerType")).isEqualTo("NOTICE");
+        assertThat(p.get("content")).isEqualTo("공지사항을(를) 변경했습니다. (번호: NT-20261214-0001)");
+    }
+
+    @Test
+    void workspacePostCommentsAreStoredUnderTheWorkspaceOwnerType() throws Exception {
+        writer.record(ChangeDoc.WORKSPACE_POST, 71L, "hong", 5L, "WS-20261214-0001", "CREATE");
+
+        Map<String, Object> p = inserted();
+        assertThat(p.get("ownerType")).isEqualTo("WORKSPACE");
+        assertThat(p.get("ownerId")).isEqualTo(5L);
+        assertThat(p.get("eventType")).isEqualTo("DOC_CREATED");
+    }
+
+    @Test
+    void approvalDocumentsAndArchiveKeepHistoryOnly() throws Exception {
+        assertThat(writer.supports(ChangeDoc.APPROVAL_DOCUMENT)).isFalse();
+        assertThat(writer.supports(ChangeDoc.BOARD_ARCHIVE)).isFalse();
+        assertThat(writer.supports(ChangeDoc.NOTICE)).isTrue();
+        assertThat(writer.supports(ChangeDoc.WORKSPACE_POST)).isTrue();
+        writer.record(ChangeDoc.BOARD_ARCHIVE, 71L, "hong", 9L, "AR-1", "CREATE");
+        org.mockito.Mockito.verifyNoInteractions(dao);
+    }
+
+    @Test
     void content_omitsNumberPhraseWhenDocNoMissing() throws Exception {
         writer.record(ChangeDoc.SALES_ORDER, 71L, "hong", 10L, "  ", "UPDATE");
 

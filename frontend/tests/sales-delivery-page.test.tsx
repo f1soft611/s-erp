@@ -8,7 +8,7 @@ import { SourceOrderPicker } from '../src/pages/sales/shipment/delivery/create/c
 import { createDelivery, getDelivery, updateDelivery, getDeliveryStatus, searchSourceOrders, deleteDelivery, OverDeliveryConfirmationRequired } from '../src/pages/sales/shipment/delivery/create/services/salesDelivery.service';
 import type { ModuleItem } from '../src/pages/dashboard/types/dashboard';
 import { getSystemDate } from '../src/shared/services/systemDateService';
-import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
+import { GridDecimalModuleProvider } from '../src/shared/grid-decimal-policy/GridDecimalPolicy';
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 import * as decimalColumns from '../src/shared/services/decimalColumnContract';
 import { ApiResponseError } from '../src/shared/services/apiErrors';
@@ -887,6 +887,34 @@ it('confirms deletion before requesting and resets to a new direct document', as
   fireEvent.click(screen.getByRole('button', { name: '계속', exact: true }));
   await waitFor(() => expect(deleteDelivery).toHaveBeenCalledWith(1));
   await screen.findByDisplayValue('저장 시 자동 채번');
+});
+const statementedItem = (status: string, extra: object = {}) => ({
+  ...item, writer: true, ...extra, details: [{ ...item.details[0], detailStatus: status }],
+});
+it('allows deleting a delivery whose only statement is auto-issued and warns it is deleted together', async () => {
+  vi.mocked(getDelivery).mockResolvedValue(statementedItem('명세서발행', { autoStatementNos: ['TS-1'], statementBlocksDelete: false }) as Awaited<ReturnType<typeof getDelivery>>);
+  vi.mocked(deleteDelivery).mockResolvedValue();
+  mount(<SalesDeliveryCreatePage {...props} salesDeliveryId={1} />);
+  await screen.findByDisplayValue('SD-1');
+  expect(screen.getByText(/삭제하면 자동 발행된 거래명세서\(TS-1\)도 함께 삭제됩니다/)).toBeInTheDocument();
+  const remove = screen.getByRole('button', { name: '삭제', exact: true });
+  expect(remove).toBeEnabled();
+  fireEvent.click(remove);
+  expect(screen.getByText('이 출하와 거래명세서(TS-1)를 함께 삭제하시겠습니까?')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '계속', exact: true }));
+  await waitFor(() => expect(deleteDelivery).toHaveBeenCalledWith(1));
+});
+it('keeps delete locked for revenue-closed or manually issued statements', async () => {
+  vi.mocked(getDelivery).mockResolvedValue(statementedItem('매출마감', { autoStatementNos: ['TS-1'], statementBlocksDelete: false }) as Awaited<ReturnType<typeof getDelivery>>);
+  const first = render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <SalesDeliveryCreatePage {...props} salesDeliveryId={1} /> }])} />);
+  await screen.findByDisplayValue('SD-1');
+  expect(screen.getByRole('button', { name: '삭제', exact: true })).toBeDisabled();
+  expect(screen.getByText(/수정\/삭제할 수 없습니다/)).toBeInTheDocument();
+  first.unmount();
+  vi.mocked(getDelivery).mockResolvedValue(statementedItem('명세서발행', { autoStatementNos: [], statementBlocksDelete: true }) as Awaited<ReturnType<typeof getDelivery>>);
+  mount(<SalesDeliveryCreatePage {...props} salesDeliveryId={1} />);
+  await screen.findByDisplayValue('SD-1');
+  expect(screen.getByRole('button', { name: '삭제', exact: true })).toBeDisabled();
 });
 it('matches order registration sections and keeps document actions in the page header', () => {
   mount(<SalesDeliveryCreatePage {...props} />);

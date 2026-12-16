@@ -20,8 +20,8 @@ import {
   F1GridHighlightText,
   F1Tree,
   type F1GridColumn,
-} from '../../../../../shared/components/f1-grid';
-import { usePolicyDecimalRule } from '../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+} from '@f1soft/f1-grid';
+import { usePolicyDecimalRule } from '../../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { formatFileSize, resolveFileSizeRule } from '../../../shared/utils/formatFileSize';
 import type { ArchiveBrowserRow, ArchiveFileRow } from '../types/archive.types';
 

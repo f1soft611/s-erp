@@ -17,9 +17,9 @@ import { resetGridDecimalPolicyCache } from '../../../../shared/services/gridDec
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
-import { F1Grid, type F1GridChanges, type F1GridRef } from '../../../../shared/components/f1-grid';
+import { F1Grid, type F1GridChanges, type F1GridRef } from '@f1soft/f1-grid';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
-import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalStatus } from '../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { MaterialSelectDialog, type MaterialPickerOption } from '../../../../shared/components/material-picker';
 import { usePageMessages } from '../../../../shared/hooks/usePageMessages';
 import { useServerDateDefault } from '../../../../shared/hooks/useServerDateDefault';

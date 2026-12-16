@@ -1,8 +1,8 @@
 import { createRef, Profiler } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { F1Tree, type F1TreeRef } from '../src/shared/components/f1-grid';
-import { projectTreeRows } from '../src/shared/components/f1-grid/tree/TreeProjection';
+import { F1Tree, type F1TreeRef } from '@f1soft/f1-grid';
+import { projectTreeRows } from '@f1soft/f1-grid/tree/TreeProjection';
 
 type TreeRow = {
   id: string;

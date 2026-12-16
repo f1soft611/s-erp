@@ -1,6 +1,6 @@
 import { type RefObject } from 'react';
 import { Box } from '@mui/material';
-import { F1Grid, type F1GridChanges, type F1GridRef } from '../../../../shared/components/f1-grid';
+import { F1Grid, type F1GridChanges, type F1GridRef } from '@f1soft/f1-grid';
 import { PROCESS_DEFECT_LINK_COLUMNS } from '../data/processDefect.columns';
 import type { ProcessDefectLinkRow } from '../types/processDefect.types';
 

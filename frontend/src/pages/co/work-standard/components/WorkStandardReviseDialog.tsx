@@ -2,7 +2,7 @@ import { Alert, Box, Button, Checkbox, ListItemText, MenuItem, TextField } from 
 import { useState } from 'react';
 import { AppSaveButton } from '../../../../shared/components/AppSaveButton';
 import { CommonDialog } from '../../../../shared/components/CommonDialog';
-import type { F1GridOption } from '../../../../shared/components/f1-grid';
+import type { F1GridOption } from '@f1soft/f1-grid';
 import { CHANGE_REASON_MAX_LENGTH } from '../services/workStandardRules';
 
 export type WorkStandardReviseValues = { changeTypeCodes: string[]; changeReason: string };

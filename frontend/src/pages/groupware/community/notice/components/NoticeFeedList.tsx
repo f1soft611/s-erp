@@ -3,6 +3,7 @@ import {
   Box,
   IconButton,
   Menu,
+  Divider,
   MenuItem,
   Skeleton,
   Typography,
@@ -11,6 +12,7 @@ import type { SxProps, Theme } from '@mui/material/styles';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined';
 import { AttachmentList } from '../../../../../shared/components/feed/AttachmentList';
+import { ChangeHistoryDialog } from '../../../../../shared/components/change-history/ChangeHistoryDialog';
 import { CommentThread } from '../../../../../shared/components/feed/CommentThread';
 import type { FeedCommentItem } from '../../../../../shared/components/feed/CommentThread';
 import { FeedCard } from '../../../../../shared/components/feed/FeedCard';
@@ -162,6 +164,10 @@ function normalizeCommentTree(
       content: comment.content,
       isEditable: comment.isEditable,
       isDeleted: comment.isDeleted,
+      isSystemEvent: comment.isSystemEvent,
+      systemEventBadge: comment.systemEventBadge
+        ? { ...comment.systemEventBadge, variant: 'filled' }
+        : undefined,
       attachments: (comment.attachments ?? []).map((attachment) => ({
         ...attachment,
         ...imagePreviews[
@@ -526,6 +532,7 @@ export function NoticeFeedList({
     null,
   );
   const [noticeMenuId, setNoticeMenuId] = useState<number | null>(null);
+  const [historyNotice, setHistoryNotice] = useState<{ id: number; docNo?: string | null } | null>(null);
   const [viewerImage, setViewerImage] = useState<{
     src: string;
     alt: string;
@@ -1061,6 +1068,7 @@ export function NoticeFeedList({
                             공지 공유하기
                           </MenuItem>
                         )}
+                        {onShare && <Divider />}
                         <MenuItem
                           onClick={() => {
                             setNoticeMenuAnchor(null);
@@ -1069,6 +1077,15 @@ export function NoticeFeedList({
                           }}
                         >
                           수정
+                        </MenuItem>
+                        <MenuItem
+                          onClick={() => {
+                            setNoticeMenuAnchor(null);
+                            setNoticeMenuId(null);
+                            setHistoryNotice(item);
+                          }}
+                        >
+                          이력보기
                         </MenuItem>
                         <MenuItem
                           onClick={() => {
@@ -1497,6 +1514,13 @@ export function NoticeFeedList({
         }}
       />
 
+      <ChangeHistoryDialog
+        open={historyNotice !== null}
+        onClose={() => setHistoryNotice(null)}
+        docType="NOTICE"
+        docId={historyNotice?.id}
+        description={historyNotice?.docNo ? `문서번호: ${historyNotice.docNo}` : undefined}
+      />
       <ImageViewerDialog
         open={Boolean(viewerImage)}
         src={viewerImage?.src ?? ''}

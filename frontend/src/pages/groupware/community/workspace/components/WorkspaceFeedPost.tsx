@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react';
 import MoreVert from '@mui/icons-material/MoreVert';
-import { Alert, Chip, IconButton, Menu, MenuItem, Stack } from '@mui/material';
+import { Alert, Chip, Divider, IconButton, Menu, MenuItem, Stack } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { AttachmentList } from '../../../../../shared/components/feed/AttachmentList';
-import { CommentThread, type CommentMentionOption } from '../../../../../shared/components/feed/CommentThread';
+import { ChangeHistoryDialog } from '../../../../../shared/components/change-history/ChangeHistoryDialog';
+import { CommentThread, type CommentMentionOption, type FeedCommentItem } from '../../../../../shared/components/feed/CommentThread';
 import { DocumentLinkPreviews } from '../../../documents/write/components/DocumentLinkPreviews';
 import { FeedBodyContent } from '../../../../../shared/components/feed/FeedBodyContent';
 import { FeedCard } from '../../../../../shared/components/feed/FeedCard';
 import { FEED_COMMENT_LIST_SX, FeedEngagementSection } from '../../../../../shared/components/feed/FeedEngagementSection';
 import { ImageViewerDialog } from '../../../../../shared/components/ImageViewerDialog';
+import { useDocumentReaction } from '../../../../../shared/hooks/useDocumentReaction';
 import { formatInboxDateTime } from '../../../shared/utils/formatInboxDateTime';
 import { authorLabel, buildBodyView, countComments, toFeedComments } from '../data/workspaceFeedAdapter';
 import { useWorkspaceAttachmentUrls } from '../hooks/useWorkspaceAttachmentUrls';
@@ -34,10 +36,21 @@ type WorkspaceFeedPostProps = {
   onDownloadAttachment: (attachment: WorkspaceAttachment) => void;
   /** 작성자 본인의 글에만 수정 버튼을 보여준다. */
   onEditPost?: (post: WorkspacePost) => void;
+  /** 링크 복사. 읽기 권한 구성원도 쓸 수 있어 수정 조건과 별도로 메뉴에 노출한다. */
+  onSharePost?: (post: WorkspacePost) => void;
   commentError?: string;
   /** 방을 읽을 수 있는 사용자만 담긴 멘션 후보. 비어 있으면 후보 없이 입력만 된다. */
   mentionOptions?: CommentMentionOption[];
 };
+
+const INITIAL_VISIBLE_COMMENTS = 3;
+
+/** 삭제·시스템 댓글을 뺀 댓글 수(답글 포함). */
+const countFeedComments = (comments: FeedCommentItem[]): number =>
+  comments.reduce(
+    (sum, comment) => sum + (comment.isDeleted || comment.isSystemEvent ? 0 : 1) + countFeedComments(comment.replies ?? []),
+    0,
+  );
 
 const findComment = (comments: WorkspaceComment[], id: string): WorkspaceComment | undefined => {
   for (const comment of comments) {
@@ -58,6 +71,7 @@ export function WorkspaceFeedPost({
   onDeleteComment,
   onDownloadAttachment,
   onEditPost,
+  onSharePost,
   commentError,
   mentionOptions = [],
 }: WorkspaceFeedPostProps) {
@@ -65,8 +79,17 @@ export function WorkspaceFeedPost({
   const isDark = theme.palette.mode === 'dark';
   const getAttachmentUrl = useWorkspaceAttachmentUrls();
   const [isBodyExpanded, setIsBodyExpanded] = useState(false);
-  const [isLiked, setIsLiked] = useState(false);
-  const [isBookmarked, setIsBookmarked] = useState(false);
+  const reaction = useDocumentReaction({
+    targetType: 'WORKSPACE_POST',
+    targetId: Number(post.id),
+    initial: {
+      likeCount: post.likeCount ?? 0,
+      liked: Boolean(post.liked),
+      bookmarked: Boolean(post.bookmarked),
+    },
+  });
+  const [showAllComments, setShowAllComments] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [selectedImage, setSelectedImage] = useState<{ src: string; alt: string } | null>(null);
 
@@ -77,7 +100,13 @@ export function WorkspaceFeedPost({
   const commentCount = countComments(post.comments);
   const author = authorLabel(post.authorName);
   const date = formatInboxDateTime(post.createdAt);
-  const feedComments = toFeedComments(post.comments, { currentUserId, canEdit: canWrite, getAttachmentUrl });
+  const allFeedComments = toFeedComments(post.comments, { currentUserId, canEdit: canWrite, getAttachmentUrl });
+  // 공지사항과 같게: 최근 댓글 3개만 먼저 보이고, '이전 댓글 보기 (남은 개수)'로 나머지를 펼친다.
+  const feedComments =
+    showAllComments || allFeedComments.length <= INITIAL_VISIBLE_COMMENTS
+      ? allFeedComments
+      : allFeedComments.slice(-INITIAL_VISIBLE_COMMENTS);
+  const remainingPreviousCount = countFeedComments(allFeedComments) - countFeedComments(feedComments);
 
   // spacing 대신 useFlexGap(gap)을 써야 아래 구분선에 준 음수 여백이 Stack의 margin 규칙에 덮어써지지 않는다.
   const content = (
@@ -116,16 +145,25 @@ export function WorkspaceFeedPost({
       <FeedEngagementSection
         sx={{ mt: -0.5 }}
         reaction={{
-          liked: isLiked,
-          likeCount: 0,
-          bookmarked: isBookmarked,
+          liked: reaction.state.liked,
+          likeCount: reaction.state.likeCount,
+          bookmarked: reaction.state.bookmarked,
           commentCount,
-          onToggleLike: () => setIsLiked((value) => !value),
-          onToggleBookmark: () => setIsBookmarked((value) => !value),
+          onToggleLike: () => void reaction.toggleLike(),
+          onToggleBookmark: () => void reaction.toggleBookmark(),
           isDark,
         }}
-        comments={{}}
+        comments={{
+          showPrevious: remainingPreviousCount > 0,
+          remainingPreviousCount,
+          onLoadPrevious: () => setShowAllComments(true),
+        }}
       >
+        {reaction.error ? (
+          <Alert severity="error" sx={{ mb: 1 }}>
+            {reaction.error}
+          </Alert>
+        ) : null}
         {commentError ? (
           <Alert severity="error" sx={{ mb: 1 }}>
             {commentError}
@@ -153,6 +191,13 @@ export function WorkspaceFeedPost({
           commentListSx={FEED_COMMENT_LIST_SX}
         />
       </FeedEngagementSection>
+      <ChangeHistoryDialog
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        docType="WORKSPACE_POST"
+        docId={Number(post.id)}
+        description={post.docNo ? `문서번호: ${post.docNo}` : undefined}
+      />
       <ImageViewerDialog
         open={selectedImage !== null}
         src={selectedImage?.src ?? ''}
@@ -169,23 +214,44 @@ export function WorkspaceFeedPost({
       meta={date}
       badges={statusChip}
       actions={
-        onEditPost && canWrite && post.authorId === currentUserId ? (
+        (
           <>
             <IconButton aria-label="글 더보기" size="small" onClick={(event) => setMenuAnchor(event.currentTarget)}>
               <MoreVert fontSize="small" />
             </IconButton>
             <Menu anchorEl={menuAnchor} open={menuAnchor !== null} onClose={() => setMenuAnchor(null)}>
+              {onSharePost ? (
+                <MenuItem
+                  onClick={() => {
+                    setMenuAnchor(null);
+                    onSharePost(post);
+                  }}
+                >
+                  공유하기
+                </MenuItem>
+              ) : null}
+              {onSharePost && onEditPost && canWrite && post.authorId === currentUserId ? <Divider /> : null}
+              {onEditPost && canWrite && post.authorId === currentUserId ? (
+                <MenuItem
+                  onClick={() => {
+                    setMenuAnchor(null);
+                    onEditPost(post);
+                  }}
+                >
+                  글 수정
+                </MenuItem>
+              ) : null}
               <MenuItem
                 onClick={() => {
                   setMenuAnchor(null);
-                  onEditPost(post);
+                  setHistoryOpen(true);
                 }}
               >
-                글 수정
+                이력보기
               </MenuItem>
             </Menu>
           </>
-        ) : undefined
+        )
       }
       title={post.title}
       isDark={isDark}

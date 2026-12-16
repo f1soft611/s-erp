@@ -16,7 +16,7 @@ import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfir
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import { MaterialSelectDialog, type MaterialPickerOption } from '../../../../shared/components/material-picker';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
-import type { F1GridChanges, F1GridRef } from '../../../../shared/components/f1-grid';
+import type { F1GridChanges, F1GridRef } from '@f1soft/f1-grid';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import type { MenuPermission, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
 import { fetchMyProfile } from '../../../dashboard/services/profileSettings.service';

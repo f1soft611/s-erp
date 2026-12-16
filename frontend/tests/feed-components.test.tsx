@@ -430,7 +430,7 @@ describe('shared feed components', () => {
       />,
     );
 
-    expect(screen.getByText('댓글 8')).toBeInTheDocument();
+    expect(screen.getByText('댓글 (8)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '좋아요 4' })).toHaveAttribute(
       'aria-pressed',
       'false',
@@ -440,6 +440,19 @@ describe('shared feed components', () => {
 
     expect(onToggleLike).toHaveBeenCalledTimes(1);
     expect(onToggleBookmark).toHaveBeenCalledTimes(1);
+  });
+
+  it('fills the heart and bookmark icons only while they are active', () => {
+    const props = { likeCount: 1, commentCount: 0, onToggleLike: vi.fn(), onToggleBookmark: vi.fn() };
+    const { rerender } = render(<FeedReactionBar {...props} liked={false} bookmarked={false} />);
+    expect(screen.getByTestId('FavoriteBorderOutlinedIcon')).toBeInTheDocument();
+    expect(screen.queryByTestId('FavoriteIcon')).not.toBeInTheDocument();
+    expect(screen.getByTestId('BookmarkBorderOutlinedIcon')).toBeInTheDocument();
+
+    rerender(<FeedReactionBar {...props} liked bookmarked />);
+    expect(screen.getByTestId('FavoriteIcon')).toBeInTheDocument();
+    expect(screen.queryByTestId('FavoriteBorderOutlinedIcon')).not.toBeInTheDocument();
+    expect(screen.getByTestId('BookmarkIcon')).toBeInTheDocument();
   });
 
   it('renders and invokes the optional previous-comments action', () => {

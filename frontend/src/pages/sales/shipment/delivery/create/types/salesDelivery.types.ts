@@ -75,6 +75,10 @@ export type DeliveryItem = {
   createdByProfileImage?: string | null;
   createdAt?: string | null;
   writer?: boolean | null;
+  /** 삭제 시 함께 삭제될 자동 발행 거래명세서 번호(서버 계산). 구버전 응답은 없다. */
+  autoStatementNos?: string[] | null;
+  /** 수동 발행 등 삭제를 막는 거래명세서가 남아 있으면 true. */
+  statementBlocksDelete?: boolean | null;
   details: ExactDeliveryDetail[];
 };
 export type DeliveryRow = Omit<DeliveryDetail, 'salesDeliveryDetailId' | 'lineNo' | 'materialId' | 'deliveryQty' | 'unitPrice' | 'supplyAmt' | 'vatAmt' | 'totalAmt'

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { F1Grid } from '../src/shared/components/f1-grid/core/F1Grid';
+import { F1Grid } from '@f1soft/f1-grid/core/F1Grid';
 
 describe('F1Grid pinned-column drag selection', () => {
   it('keeps the overlay aligned when a pinned left column is part of the drag range', () => {

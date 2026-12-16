@@ -1,4 +1,4 @@
-import type { F1GridChanges } from '../../../../shared/components/f1-grid';
+import type { F1GridChanges } from '@f1soft/f1-grid';
 
 /** 그리드의 기준 행에 추가·수정·삭제 변경을 반영한 현재 행 목록 */
 export function resolveActiveRows<T extends { rowId: string }>(

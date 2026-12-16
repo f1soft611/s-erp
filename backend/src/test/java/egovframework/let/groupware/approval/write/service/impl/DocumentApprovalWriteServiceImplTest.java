@@ -56,6 +56,7 @@ import egovframework.let.groupware.approval.domain.model.DocumentApprovalWorkflo
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalEmbeddedImageVO;
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalParticipantVO;
 import egovframework.let.groupware.approval.domain.repository.DocumentApprovalDAO;
+import egovframework.let.groupware.approval.history.service.impl.DocumentApprovalHistoryRecorder;
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalFileItemVO;
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalFilePageVO;
 import egovframework.let.groupware.approval.common.service.DocumentApprovalAccessService;
@@ -74,6 +75,9 @@ class DocumentApprovalWriteServiceImplTest {
     private final CommonCommentDAO commentDAO = mock(CommonCommentDAO.class);
     private final CommonFileService fileService = mock(CommonFileService.class);
     private final DocumentApprovalDAO approvalDAO = mock(DocumentApprovalDAO.class);
+    private final DocumentApprovalHistoryRecorder historyRecorder = mock(DocumentApprovalHistoryRecorder.class);
+    private final egovframework.let.groupware.approval.domain.model.DocumentApprovalHistoryVO historyBefore =
+        new egovframework.let.groupware.approval.domain.model.DocumentApprovalHistoryVO();
     private final IdSequenceService idSequenceService = mock(IdSequenceService.class, invocation -> 1L);
     private final EmbeddedImageStorageService imageStorageService = mock(EmbeddedImageStorageService.class);
     private final LoginVO author = author();
@@ -425,6 +429,7 @@ class DocumentApprovalWriteServiceImplTest {
 
         DocumentApprovalDraftVO saved = writeService().saveDraft(author, request());
 
+        verify(historyRecorder).created(author, 77L);
         assertThat(saved.getElectronicApprovalId()).isEqualTo(77L);
         assertThat(saved.getDocumentNo()).matches("EA-\\d{8}-0001");
         assertThat(saved.getDocumentStatus()).isEqualTo("DRAFT");
@@ -527,8 +532,11 @@ class DocumentApprovalWriteServiceImplTest {
         when(commentDAO.insertSystemComment(anyMap())).thenReturn(92L);
         when(approvalDAO.selectDraftDocumentStatus(anyMap())).thenReturn(draftResponse("DRAFT"));
 
+        when(historyRecorder.snapshot(author, 77L)).thenReturn(historyBefore);
+
         DocumentApprovalDraftVO saved = writeService().saveDraft(author, 77L, request());
 
+        verify(historyRecorder).updated(author, 77L, historyBefore);
         assertThat(saved.getElectronicApprovalId()).isEqualTo(77L);
         assertThat(saved.getDocumentNo()).isEqualTo("EA-20261010-0001");
         verify(approvalDAO, never()).insertDocumentApprovalMain(anyMap());
@@ -754,7 +762,7 @@ class DocumentApprovalWriteServiceImplTest {
     private DocumentApprovalWriteServiceImpl writeService(EmbeddedImageStorageService storage) {
         DocumentApprovalAccessServiceImpl access = accessService();
         return new DocumentApprovalWriteServiceImpl(approvalDAO, fileService, storage, access,
-                draftSupportService(storage, access), commentSupportService(), idSequenceService);
+                draftSupportService(storage, access), commentSupportService(), idSequenceService, historyRecorder);
     }
 
     private DocumentApprovalInteractionServiceImpl sharedService() { return sharedService(imageStorageService); }

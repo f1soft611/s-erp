@@ -5,11 +5,11 @@ import {
   getVirtualColumnIndexes,
   getVirtualRowWindow,
   isRowWindowStillCovering,
-} from '../src/shared/components/f1-grid/core/GridVirtualization';
+} from '@f1soft/f1-grid/core/GridVirtualization';
 import {
   createGridCellRange,
   getGridCellRangeBounds,
-} from '../src/shared/components/f1-grid/selection/GridSelection';
+} from '@f1soft/f1-grid/selection/GridSelection';
 
 describe('F1Grid virtualization engine', () => {
   it('uses a default row overscan wide enough to hide blank areas while scrolling', () => {

@@ -6,7 +6,7 @@ import {
   type F1GridRef,
   type F1GridRowId,
   type F1GridValidationError,
-} from '../../../../../shared/components/f1-grid';
+} from '@f1soft/f1-grid';
 import type { CustomerRow } from '../types/customerManagement.types';
 import { createCustomerRow } from '../data/customerGridData';
 

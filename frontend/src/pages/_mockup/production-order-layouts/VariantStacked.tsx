@@ -3,7 +3,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import {
   Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, InputAdornment, Paper, TextField, Typography,
 } from '@mui/material';
-import { F1Grid } from '../../../shared/components/f1-grid';
+import { F1Grid } from '@f1soft/f1-grid';
 import { bomColumns, buildProcessPlanColumns, packagingColumns } from './columns';
 import type { ProductionOrderMockup } from './useProductionOrderMockup';
 

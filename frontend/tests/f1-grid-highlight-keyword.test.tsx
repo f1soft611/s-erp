@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { F1Grid, F1GridHighlightText, type F1GridColumn } from '../src/shared/components/f1-grid';
-import { splitByHighlight } from '../src/shared/components/f1-grid/utils/grid.utils';
+import { F1Grid, F1GridHighlightText, type F1GridColumn } from '@f1soft/f1-grid';
+import { splitByHighlight } from '@f1soft/f1-grid/utils/grid.utils';
 
 type Row = { id: string; name: string; code: string };
 const rows: Row[] = [

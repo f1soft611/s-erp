@@ -51,7 +51,7 @@ const SYSTEM_EVENT_ACTIONS: Record<string, ChangeActionCd> = {
   DOC_DELETED: 'DELETE',
 };
 
-const toSystemEventBadge = (
+export const toSystemEventBadge = (
   eventType: string,
 ): OwnerCommentItem['systemEventBadge'] => {
   const action = SYSTEM_EVENT_ACTIONS[eventType];

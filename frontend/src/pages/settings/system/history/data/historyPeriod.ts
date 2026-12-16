@@ -1,4 +1,4 @@
-import { normalizeDateInput } from '../../../../../shared/components/f1-grid/editing/dateInput';
+import { normalizeDateInput } from '@f1soft/f1-grid/editing/dateInput';
 import type { PageSearchFieldValue } from '../../../../../shared/components/page-search/searchFields';
 import { localDate } from './accessHistoryFormat';
 

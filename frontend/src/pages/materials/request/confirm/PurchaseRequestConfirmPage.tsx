@@ -14,7 +14,7 @@ import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import { useNotification } from '../../../../shared/context/notification';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
-import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalStatus } from '../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { resetGridDecimalPolicyCache } from '../../../../shared/services/gridDecimalPolicy.service';
 import { useInitialLoadTracker } from '../../../../shared/hooks/useInitialLoadTracker';
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
@@ -22,7 +22,7 @@ import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfir
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import { CustomerPickerDialog } from '../../../../shared/components/customer-picker';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
-import { F1Grid, type F1GridChanges, type F1GridRef } from '../../../../shared/components/f1-grid';
+import { F1Grid, type F1GridChanges, type F1GridRef } from '@f1soft/f1-grid';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import type { MenuPermission, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
 import { PurchaseConfirmPicker } from './components/PurchaseConfirmPicker';

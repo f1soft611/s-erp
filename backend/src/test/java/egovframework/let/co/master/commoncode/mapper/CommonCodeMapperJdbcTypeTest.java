@@ -32,13 +32,14 @@ class CommonCodeMapperJdbcTypeTest {
     }
 
     @Test
-    void postgresGroupMapperReadsCodeLockYnButNeverWritesIt() throws Exception {
+    void postgresGroupMapperReadsAndWritesCodeLockYn() throws Exception {
         String xml = readResource("egovframework/mapper/let/co/master/commoncode/CommonCodeGroup_SQL_postgresql.xml");
 
         assertThat(xml).contains("<result property=\"codeLockYn\" column=\"code_lock_yn\"/>");
         assertThat(countOccurrences(xml, "g.code_lock_yn")).isEqualTo(2);
-        assertThat(xml).doesNotContain("code_lock_yn = ");
-        assertThat(xml).doesNotContain("#{codeLockYn");
+        assertThat(xml).contains("<if test=\"codeLockYn != null\">");
+        assertThat(xml).contains("code_lock_yn = #{codeLockYn}");
+        assertThat(countOccurrences(xml, "#{codeLockYn}")).isEqualTo(2);
     }
 
     @Test

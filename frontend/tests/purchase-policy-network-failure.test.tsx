@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
+import { GridDecimalModuleProvider } from '../src/shared/grid-decimal-policy/GridDecimalPolicy';
 import { DashboardContent } from '../src/pages/dashboard/components/DashboardContent';
 import { preloadDashboardPages } from '../src/pages/dashboard/components/dashboardPages';
 import { NotificationProvider } from '../src/shared/context/NotificationContext';

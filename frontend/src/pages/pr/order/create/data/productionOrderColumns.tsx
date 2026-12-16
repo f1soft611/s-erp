@@ -1,5 +1,5 @@
 import Link from '@mui/material/Link';
-import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 import type { PageSearchField } from '../../../../../shared/components/page-search/searchFields';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 import type {

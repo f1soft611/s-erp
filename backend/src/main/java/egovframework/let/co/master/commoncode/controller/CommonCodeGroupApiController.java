@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import egovframework.com.cmm.LoginVO;
+import egovframework.let.system.protection.PlatformAdminGuard;
 import egovframework.com.cmm.ResponseCode;
 import egovframework.com.cmm.service.ResultVO;
 import egovframework.com.cmm.util.ResultVoHelper;
@@ -72,7 +73,7 @@ public class CommonCodeGroupApiController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, ResponseCode.AUTH_ERROR.getMessage());
         }
         try {
-            CommonCodeBatchSaveResultVO result = commonCodeBatchService.saveBatch(user.getTenantId(), payload);
+            CommonCodeBatchSaveResultVO result = commonCodeBatchService.saveBatch(user.getTenantId(), payload, PlatformAdminGuard.isPlatformAdmin(user));
             Map<String, Object> resultMap = new HashMap<>();
             resultMap.put("item", result);
             return ResponseEntity.ok(resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS));
@@ -115,7 +116,7 @@ public class CommonCodeGroupApiController {
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         requirePermission(user, PermissionAction.WRITE);
         try {
-            CommonCodeGroupVO group = commonCodeGroupService.createGroup(user.getTenantId(), payload);
+            CommonCodeGroupVO group = commonCodeGroupService.createGroup(user.getTenantId(), payload, PlatformAdminGuard.isPlatformAdmin(user));
             Map<String, Object> resultMap = new HashMap<>();
             resultMap.put("item", group);
             return ResponseEntity.status(HttpStatus.CREATED)
@@ -132,7 +133,7 @@ public class CommonCodeGroupApiController {
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         requirePermission(user, PermissionAction.WRITE);
         try {
-            CommonCodeGroupVO group = commonCodeGroupService.updateGroup(user.getTenantId(), groupId, payload);
+            CommonCodeGroupVO group = commonCodeGroupService.updateGroup(user.getTenantId(), groupId, payload, PlatformAdminGuard.isPlatformAdmin(user));
             Map<String, Object> resultMap = new HashMap<>();
             resultMap.put("item", group);
             return ResponseEntity.ok(resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS));

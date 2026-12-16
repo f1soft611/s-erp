@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEven
 import SearchIcon from '@mui/icons-material/Search';
 import { Alert, Box, Button, Chip, InputAdornment, TextField, Typography } from '@mui/material';
 import { CommonDialog } from '../CommonDialog';
-import { F1Grid, type F1GridColumn } from '../f1-grid';
+import { F1Grid, type F1GridColumn } from '@f1soft/f1-grid';
 import { fetchPickerLocations, formatLocationLabel, locationKindLabel } from './locationPicker.service';
 import type { LocationPickerRow, LocationSelectDialogProps } from './locationPicker.types';
 

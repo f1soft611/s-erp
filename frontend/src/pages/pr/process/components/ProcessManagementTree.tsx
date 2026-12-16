@@ -1,5 +1,5 @@
 import { useCallback, useMemo, type RefObject } from 'react';
-import { F1Tree, type F1GridChanges, type F1TreeRef } from '../../../../shared/components/f1-grid';
+import { F1Tree, type F1GridChanges, type F1TreeRef } from '@f1soft/f1-grid';
 import { createProcessColumns } from '../data/processManagement.columns';
 import { createWorkplaceRow } from '../data/processManagement.data';
 import type { ProcessRow } from '../types/processManagement.types';

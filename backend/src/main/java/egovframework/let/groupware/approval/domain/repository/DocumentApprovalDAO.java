@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalParticipantVO;
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalDraftVO;
+import egovframework.let.groupware.approval.domain.model.DocumentApprovalHistoryVO;
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalDetailVO;
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalLineBatchVO;
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalLineVO;
@@ -47,6 +48,16 @@ public class DocumentApprovalDAO extends EgovAbstractMapper {
 
     public List<Long> selectApprovalWorkflowReferenceRecipientUserIds(Map<String, Object> params) throws Exception {
         return selectList("DocumentApprovalDAO.selectApprovalWorkflowReferenceRecipientUserIds", params);
+    }
+
+    /** 변경 이력 스냅샷용 문서 헤더(본문 HTML/JSON 제외, 삭제 문서 제외). */
+    public DocumentApprovalHistoryVO selectDocumentApprovalHistoryMain(Map<String, Object> params) throws Exception {
+        return (DocumentApprovalHistoryVO) selectOne("DocumentApprovalDAO.selectDocumentApprovalHistoryMain", params);
+    }
+
+    /** 변경 이력 스냅샷용 결재선 요약(처리 의견·이미지 제외). */
+    public List<DocumentApprovalLineVO> selectDocumentApprovalHistoryLines(Map<String, Object> params) throws Exception {
+        return selectList("DocumentApprovalDAO.selectDocumentApprovalHistoryLines", params);
     }
 
     public Long selectApprovalWorkflowDrafterRecipientUserId(Map<String, Object> params) throws Exception {

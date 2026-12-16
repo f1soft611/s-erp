@@ -74,6 +74,7 @@ public class CommonShortLinkServiceImpl implements CommonShortLinkService {
         switch (row.getContentType()) {
             case "DOCUMENT": destination = "/groupware/doc/write?documentId="; break;
             case "NOTICE": destination = "/groupware/community/notice?dashboardPostId="; break;
+            case "WORKSPACE_POST": destination = "/groupware/community/workspace?workspacePostId="; break;
             case "SALES_QUOTATION": destination = "/sales/quotation/quotation-status?quotationId="; break;
             case "SALES_ORDER": destination = "/sales/order/status?salesOrderId="; break;
             case "SALES_DELIVERY_PLAN": destination = "/sales/delivery-plan/delivery-plan-status?deliveryPlanId="; break;
@@ -97,6 +98,8 @@ public class CommonShortLinkServiceImpl implements CommonShortLinkService {
         item.put("destination", destination + row.getContentId());
         if ("NOTICE".equals(row.getContentType())) {
             item.put("preview", access.noticePreview(user, row.getContentId()));
+        } else if ("WORKSPACE_POST".equals(row.getContentType())) {
+            item.put("preview", access.workspacePostPreview(user, row.getContentId()));
         }
         return item;
     }

@@ -33,4 +33,10 @@ public class SalesDeliveryVO implements Serializable {
     private String createdAt;
     private Boolean writer;
     private List<SalesDeliveryDetailVO> details;
+    /** 표시 전용: 출하 삭제 시 함께 삭제될 자동 발행 거래명세서 번호. */
+    @HistoryIgnore
+    private List<String> autoStatementNos;
+    /** 표시 전용: 삭제를 막는 거래명세서(수동 발행 등)가 남아 있는지. */
+    @HistoryIgnore
+    private Boolean statementBlocksDelete;
 }

@@ -1,5 +1,5 @@
 import { apiGet, apiPost } from '../../../../shared/services/apiClient';
-import type { F1GridChanges } from '../../../../shared/components/f1-grid';
+import type { F1GridChanges } from '@f1soft/f1-grid';
 import type { ProcessRow } from '../types/processManagement.types';
 
 const invalid = () => new Error('공정 목록 응답을 확인해 주세요.');

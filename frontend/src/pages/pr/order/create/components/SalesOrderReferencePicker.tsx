@@ -4,7 +4,7 @@ import { Alert, Box, Button, TextField } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { PickerDateRangeFields } from '../../../../../shared/components/PickerDateRangeFields';
 import { usePickerDateRange } from '../../../../../shared/hooks/usePickerDateRange';
-import { F1Grid, type F1GridColumn, type F1GridRef } from '../../../../../shared/components/f1-grid';
+import { F1Grid, type F1GridColumn, type F1GridRef } from '@f1soft/f1-grid';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 import { searchSalesOrderCandidates } from '../services/productionOrder.service';
 import type { ProductionSalesOrderCandidate } from '../types/productionOrder.types';

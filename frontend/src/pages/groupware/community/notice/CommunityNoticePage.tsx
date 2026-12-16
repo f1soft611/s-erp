@@ -9,6 +9,7 @@ import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
+import { usePersistedViewMode } from '../../../../shared/components/view-mode/viewModeStorage';
 import { FeedViewSkeleton } from '../../../../shared/components/view-mode/FeedViewSkeleton';
 import { ContentSplitLayout } from '../../../../shared/components/view-mode/ContentSplitLayout';
 import { ListView } from '../../../../shared/components/view-mode/ListView';
@@ -16,6 +17,7 @@ import { ListViewSkeleton } from '../../../../shared/components/view-mode/ListVi
 import { PinnedItemsPanel } from '../../../../shared/components/view-mode/PinnedItemsPanel';
 import { PinnedViewToolbar } from '../../../../shared/components/view-mode/PinnedViewToolbar';
 import { PageAreaOverlay } from '../../../../shared/components/view-mode/PageAreaOverlay';
+import { formatDocumentNoSubtitle } from '../../shared/utils/documentNoSubtitle';
 import { PostDetailPanel } from '../../../../shared/components/feed/PostDetailPanel';
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import type { CommonViewMode } from '../../../../shared/components/view-mode/commonViewTypes';
@@ -84,7 +86,7 @@ export function CommunityNoticePage({
     noticeGubunCode: '',
     attachments: [],
   });
-  const [viewMode, setViewMode] = useState<CommonViewMode>('feed');
+  const [viewMode, setViewMode] = usePersistedViewMode('groupware-notice', 'feed', ['feed', 'list']);
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
   const { noticeGubunOptions, selectedNoticeFilter, setSelectedNoticeFilter } =
     useNoticeCategories();
@@ -268,6 +270,7 @@ export function CommunityNoticePage({
 
   const selectedNoticePanel = selectedNotice ? (
     <PostDetailPanel
+      subtitle={formatDocumentNoSubtitle(selectedNotice.docNo)}
       onClose={() => {
         handleCloseNoticeDetail();
         onRequestedPostClose?.();

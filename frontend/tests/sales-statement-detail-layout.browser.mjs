@@ -47,7 +47,7 @@ try {
       window.__vite_plugin_react_preamble_installed__ = true;
       const React = (await import('/node_modules/.vite/deps/react.js')).default;
       const { default: ReactDOM } = await import('/node_modules/.vite/deps/react-dom_client.js');
-      const { GridDecimalModuleProvider } = await import('/src/shared/components/f1-grid/core/GridDecimalPolicy.tsx');
+      const { GridDecimalModuleProvider } = await import('/src/shared/grid-decimal-policy/GridDecimalPolicy.tsx');
       const { StatementDetailPanel } = await import('/src/pages/sales/shipment/statement/status/components/StatementDetailPanel.tsx');
       const item = {
         salesStatementId: 3, salesDeliveryId: 1, customerId: 5, customerCode: 'C5',

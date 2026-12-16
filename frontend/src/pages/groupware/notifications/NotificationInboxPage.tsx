@@ -8,6 +8,8 @@ import {
   CircularProgress,
   IconButton,
   List,
+  Tab,
+  Tabs,
   Tooltip,
 } from '@mui/material';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -28,6 +30,8 @@ import type {
   NotificationItem,
 } from '../../../shared/types/notification.types';
 import { resolveNotificationTarget } from '../../../shared/utils/notificationPath';
+import { NotificationBookmarksPanel } from './NotificationBookmarksPanel';
+import { NotificationMyActivityPanel } from './NotificationMyActivityPanel';
 import {
   InboxEmptyState,
   InboxFilterToggle,
@@ -36,6 +40,7 @@ import {
   InboxPanel,
 } from '../shared/components/InboxPageLayout';
 
+type InboxTab = 'alerts' | 'activity' | 'bookmarks';
 type NotificationFilter = 'ALL' | 'UNREAD';
 type NotificationTypeFilter = 'ALL' | NotificationEventType;
 
@@ -66,6 +71,7 @@ export function NotificationInboxPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { showError, showSuccess } = useNotification();
+  const [tab, setTab] = useState<InboxTab>('alerts');
   const [filter, setFilter] = useState<NotificationFilter>('ALL');
   const [typeFilter, setTypeFilter] = useState<NotificationTypeFilter>('ALL');
   const [items, setItems] = useState<NotificationItem[]>([]);
@@ -263,8 +269,22 @@ export function NotificationInboxPage() {
   return (
     <InboxPageShell
       title="알림함"
-      description="      전자결재, 업무 멘션과 쪽지 알림을 확인하고 정리합니다."
+      description="      전자결재, 업무 멘션과 쪽지 알림을 확인하고 정리하며, 내 활동과 북마크한 문서를 모아 봅니다."
       toolbar={
+        <>
+        <Tabs
+          value={tab}
+          onChange={(_event, next: InboxTab) => setTab(next)}
+          aria-label="알림함 구분"
+          variant="scrollable"
+          allowScrollButtonsMobile
+          sx={{ minHeight: 40, mb: tab === 'alerts' ? 1 : 0 }}
+        >
+          <Tab value="alerts" label="알림" sx={{ minHeight: 40 }} />
+          <Tab value="activity" label="내 활동" sx={{ minHeight: 40 }} />
+          <Tab value="bookmarks" label="북마크" sx={{ minHeight: 40 }} />
+        </Tabs>
+        {tab === 'alerts' ? (
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
             <InboxFilterToggle
@@ -296,8 +316,11 @@ export function NotificationInboxPage() {
             읽은 알림 정리
           </Button>
         </Box>
+        ) : null}
+        </>
       }
     >
+      {tab === 'bookmarks' ? <NotificationBookmarksPanel /> : tab === 'activity' ? <NotificationMyActivityPanel /> : (
       <PageLoadBoundary {...initialLoad} label="알림함" onRetry={() => void load()}>
       {error ? (
         <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void load()}>다시 시도</Button>}>
@@ -357,6 +380,7 @@ export function NotificationInboxPage() {
         </Box>
       )}
       </PageLoadBoundary>
+      )}
       <CommonDialog
         open={confirmArchiveRead}
         onClose={() => !archivingRead && setConfirmArchiveRead(false)}
