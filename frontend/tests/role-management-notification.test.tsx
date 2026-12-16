@@ -14,7 +14,7 @@ import {
   type RoleManagementPanelHandle,
 } from '../src/pages/settings/system/roles/components/RoleManagementPanel';
 import type { RoleManagementRow } from '../src/pages/settings/system/roles/types/roleManagement.types';
-import { F1Grid, type F1GridColumn } from '../src/shared/components/f1-grid';
+import { F1Grid, type F1GridColumn } from '@f1soft/f1-grid';
 import { NotificationProvider } from '../src/shared/context/NotificationContext';
 
 const apiMocks = vi.hoisted(() => ({

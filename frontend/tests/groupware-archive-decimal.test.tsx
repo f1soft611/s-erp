@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { F1Grid } from '../src/shared/components/f1-grid';
-import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
+import { F1Grid } from '@f1soft/f1-grid';
+import { GridDecimalModuleProvider } from '../src/shared/grid-decimal-policy/GridDecimalPolicy';
 import { createArchivePostColumns } from '../src/pages/groupware/community/archive/data/archivePostGridData';
 import type { ArchivePost } from '../src/pages/groupware/community/archive/types/archive.types';
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';

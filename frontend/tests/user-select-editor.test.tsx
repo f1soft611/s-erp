@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { describe, expect, it, vi } from 'vitest';
-import { UserSelectEditor } from '../src/shared/components/f1-grid/editing/UserSelectEditor';
-import type { F1GridUserOption } from '../src/shared/components/f1-grid/types/grid.types';
+import { UserSelectEditor } from '@f1soft/f1-grid/editing/UserSelectEditor';
+import type { F1GridUserOption } from '@f1soft/f1-grid/types/grid.types';
 
 const options: F1GridUserOption[] = [
   { value: 'user-1', label: 'User 1', departmentName: 'Planning' },

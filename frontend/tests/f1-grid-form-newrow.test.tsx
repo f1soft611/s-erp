@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { F1GridColumn } from '../src/shared/components/f1-grid';
-import { F1GridFormModal } from '../src/shared/components/f1-grid/form/F1GridFormModal';
-import { buildGridFormSections } from '../src/shared/components/f1-grid/form/GridFormModel';
+import type { F1GridColumn } from '@f1soft/f1-grid';
+import { F1GridFormModal } from '@f1soft/f1-grid/form/F1GridFormModal';
+import { buildGridFormSections } from '@f1soft/f1-grid/form/GridFormModel';
 
 type Row = { id: number; a: string; b: string; c: string; d: string };
 

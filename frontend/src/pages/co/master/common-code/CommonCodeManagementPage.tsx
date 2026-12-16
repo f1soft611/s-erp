@@ -5,7 +5,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import SaveIcon from '@mui/icons-material/Save';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
-import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalStatus } from '../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { resetGridDecimalPolicyCache } from '../../../../shared/services/gridDecimalPolicy.service';
 import { useInitialLoadState } from '../../../../shared/hooks/useInitialLoadState';
 import { type PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';

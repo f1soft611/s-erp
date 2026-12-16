@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGridData, insertGridRow, markRowsDeleted, updateGridRow, updateGridRows } from '../src/shared/components/f1-grid/state/GridState';
+import { createGridData, insertGridRow, markRowsDeleted, updateGridRow, updateGridRows } from '@f1soft/f1-grid/state/GridState';
 
 describe('일괄 행 변경 상태', () => {
   it('기존 변경과 삽입·삭제 상태를 유지하며 각 행의 변경 추적을 동일하게 처리한다', () => {

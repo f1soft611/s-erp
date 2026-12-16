@@ -17,12 +17,12 @@ import { resetGridDecimalPolicyCache } from '../../../../shared/services/gridDec
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
-import { F1Grid, type F1GridChanges, type F1GridRef } from '../../../../shared/components/f1-grid';
+import { F1Grid, type F1GridChanges, type F1GridRef } from '@f1soft/f1-grid';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import type { MenuPermission, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
 import { fetchWarehouseOptions } from '../../request/confirm/services/purchaseRequestConfirm.service';
 import { isTaxable, resolvePurchaseAmountRules, sumOrderAmounts } from '../../order/create/data/purchaseOrderAmounts';
-import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalStatus } from '../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { DEFAULT_CURRENCY, fetchTaxTypeOptions } from '../../order/create/services/purchaseOrder.service';
 import type { PurchaseOrderSelectOption, PurchaseOrderTaxType } from '../../order/create/types/purchaseOrder.types';
 import { PurchaseArrivalOrderPicker } from './components/PurchaseArrivalOrderPicker';

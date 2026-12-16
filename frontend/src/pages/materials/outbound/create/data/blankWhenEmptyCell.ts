@@ -1,4 +1,4 @@
-import { getCellDisplayValue, type F1GridCellRenderContext } from '../../../../../shared/components/f1-grid';
+import { getCellDisplayValue, type F1GridCellRenderContext } from '@f1soft/f1-grid';
 
 /**
  * 값이 없는(null) 숫자 칸을 0이 아니라 빈 칸으로 그린다. 그리드 숫자 서식은 null을 0으로 표시하므로

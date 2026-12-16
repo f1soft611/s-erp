@@ -4,7 +4,7 @@ import {
   apiPost,
   apiPut,
 } from '../../../../../shared/services/apiClient';
-import type { F1GridChanges } from '../../../../../shared/components/f1-grid';
+import type { F1GridChanges } from '@f1soft/f1-grid';
 import type {
   MenuManagementRow,
   MenuModuleOption,

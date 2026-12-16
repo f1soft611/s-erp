@@ -37,7 +37,7 @@
     "tool": "ci-rules(TypeScript AST)",
     "source": "frontend/AGENTS.md 기존 화면 레이아웃 일치(F1Grid 공유), 팀 규칙 표",
     "violation": "import { DataGrid } from '@mui/x-data-grid'",
-    "allowed": "shared/components/f1-grid 의 F1Grid",
+    "allowed": "@f1soft/f1-grid 의 F1Grid",
     "exception": "exceptions.json에 사유와 함께 등록",
     "fix": "F1Grid를 사용하세요. 금지 목록은 rules.config.json 의 UI-002.modules 입니다(현재 값은 후보이며 팀 확정 시 갱신)."
   },

@@ -1,7 +1,7 @@
 import type {
   F1GridChanges,
   F1GridColumn,
-} from '../../../../../shared/components/f1-grid';
+} from '@f1soft/f1-grid';
 import type { MasterPickerOption } from '../../../../../shared/components/master-picker/masterPicker.types';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../shared/services/decimalColumnContract';
 import type { GridDecimalModuleRule } from '../../../../../shared/services/gridDecimalPolicy.service';

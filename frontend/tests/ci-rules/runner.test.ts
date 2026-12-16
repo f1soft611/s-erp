@@ -83,6 +83,18 @@ describe('report helpers', () => {
 });
 
 describe('collectFiles / loadRules', () => {
+  it('scans relocated grid package source with its legacy rule path', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ci-grid-rules-'));
+    const dir = join(root, 'frontend', 'packages', 'f1-grid', 'src', 'core');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'F1Grid.tsx'), 'export const grid = 1;');
+    const files = collectFiles(root).map((f: { path: string; repoPath: string }) => [f.path, f.repoPath]);
+    expect(files).toContainEqual([
+      'src/shared/components/f1-grid/core/F1Grid.tsx',
+      'frontend/packages/f1-grid/src/core/F1Grid.tsx',
+    ]);
+  });
+
   it('collects frontend ts/tsx and backend java with repo relative paths', () => {
     const root = mkdtempSync(join(tmpdir(), 'ci-rules-'));
     mkdirSync(join(root, 'frontend', 'src', 'a'), { recursive: true });

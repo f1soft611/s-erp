@@ -14,7 +14,7 @@ import { useInitialLoadTracker } from '../../../../shared/hooks/useInitialLoadTr
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
-import { F1Grid, type F1GridChanges, type F1GridRef } from '../../../../shared/components/f1-grid';
+import { F1Grid, type F1GridChanges, type F1GridRef } from '@f1soft/f1-grid';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import type { MenuPermission, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
 import { QualityInspectionArrivalPicker } from './components/QualityInspectionArrivalPicker';

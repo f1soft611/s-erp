@@ -34,7 +34,7 @@ vi.mock(
 import { DocumentApprovalSettingsDialog } from '../src/pages/groupware/documents/write/components/DocumentApprovalSettingsDialog';
 import { createAppTheme } from '../src/theme/theme';
 import type { DocumentApprovalStage } from '../src/pages/groupware/documents/write/types/documentWrite.types';
-import type { F1GridUserOption } from '../src/shared/components/f1-grid/types/grid.types';
+import type { F1GridUserOption } from '@f1soft/f1-grid/types/grid.types';
 
 beforeEach(() => {
   vi.resetAllMocks();

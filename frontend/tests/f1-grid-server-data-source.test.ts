@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createGridDataSourceController } from '../src/shared/components/f1-grid/query/GridDataSource';
-import type { F1GridDataSource } from '../src/shared/components/f1-grid/types/grid.types';
+import { createGridDataSourceController } from '@f1soft/f1-grid/query/GridDataSource';
+import type { F1GridDataSource } from '@f1soft/f1-grid/types/grid.types';
 
 type Row = { id: string };
 

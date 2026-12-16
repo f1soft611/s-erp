@@ -2,7 +2,7 @@ import { apiGet } from '../../../../../shared/services/apiClient';
 import type {
   F1GridDataSource,
   F1GridDataSourceQuery,
-} from '../../../../../shared/components/f1-grid/types/grid.types';
+} from '@f1soft/f1-grid/types/grid.types';
 import type {
   DocumentStatusFilters,
   DocumentStatusRow,

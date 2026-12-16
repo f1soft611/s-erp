@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createTreeIndex,
   projectTreeIndex,
-} from '../src/shared/components/f1-grid/tree/TreeProjection';
+} from '@f1soft/f1-grid/tree/TreeProjection';
 
 type Row = { id: string; parentId: string | null; order: number };
 

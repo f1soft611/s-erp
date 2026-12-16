@@ -6,7 +6,7 @@ import {
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
-import { F1Grid } from '../../../../shared/components/f1-grid';
+import { F1Grid } from '@f1soft/f1-grid';
 import type { MenuPermission, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
 import { BatchGenerateDialog } from '../create/components/BatchGenerateDialog';
 import { createBatchColumns, createMaterialSummaryColumns, createPackageColumns } from '../create/data/productionOrderColumns';

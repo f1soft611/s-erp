@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { StatementDetailPanel } from '../src/pages/sales/shipment/statement/status/components/StatementDetailPanel';
-import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
+import { GridDecimalModuleProvider } from '../src/shared/grid-decimal-policy/GridDecimalPolicy';
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 import * as decimalColumns from '../src/shared/services/decimalColumnContract';
 import type { StatementItem } from '../src/pages/sales/shipment/statement/types/salesStatement.types';

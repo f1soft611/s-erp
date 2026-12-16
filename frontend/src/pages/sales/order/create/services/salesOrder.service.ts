@@ -15,7 +15,7 @@ import type {
   SalesOrderValidationErrors,
 } from '../types/salesOrder.types';
 import { calculateExactSalesAmounts, isExactSalesPolicyNumber, isSalesTaxable, SALES_TAX_TYPES, type SalesTaxType } from '../data/salesOrderAmounts';
-import { compareGridExactDecimals } from '../../../../../shared/components/f1-grid/utils/gridExactDecimal';
+import { compareGridExactDecimals } from '@f1soft/f1-grid/utils/gridExactDecimal';
 import type { SalesOrderDecimalValue } from '../data/salesOrderDetail';
 import type { GridDecimalModuleRule } from '../../../../../shared/services/gridDecimalPolicy.service';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../shared/services/decimalColumnContract';

@@ -42,7 +42,9 @@ F1-Grid 및 폼의 사각형 UI는 공통 테마의 4px 모서리를 사용한�
 
 ## 소스 모듈 경계
 
-F1-Grid의 렌더링 컴포넌트는 TSX 모듈에서 관리하고, 순수 행·셀 계산은 `core/gridRowUtils.ts`와 `core/gridCellUtils.ts`, 편집기 입력 정규화는 `editing/dateInput.ts`와 `editing/monthInput.ts`, decimal 정책 Context와 hook은 `core/gridDecimalPolicyContext.ts`에서 관리한다. Provider는 기존 `core/GridDecimalPolicy.tsx`에 둔다. 이 분리는 모듈 갱신 경계를 명확히 할 뿐 컴포넌트 동작이나 공개 API를 변경하지 않는다. 기존 `shared/components/f1-grid/index.ts` 공개 barrel은 그대로 유지한다.
+구현 원본은 `frontend/packages/f1-grid/src`의 비공개 npm workspace `@f1soft/f1-grid`에 둔다. ERP 화면과 테스트는 패키지를 직접 가져오며 기존 `shared/components/f1-grid` 호환 파일은 제거했다. 루트 진입점은 `F1Grid`, `F1Tree`, 타입과 기존 유틸리티를 공개한다. ERP 소수점 정책 조회와 모듈 매핑은 `shared/grid-decimal-policy`에 둔다. 공통 달력·다이얼로그 등의 구현은 패키지의 `common`에 두고 다른 ERP 화면을 위해 기존 공통 UI 경로로도 재수출한다.
+
+`F1GridDecimalProvider`는 외부에서 전달받은 소수점 규칙을 사용한다. ERP의 `GridDecimalModuleProvider`는 기존 모듈 정책을 연결하며 컬럼별 설정이 정책보다 우선한다. `F1GridDisplayScaleProvider`는 그리드 행 높이에 적용할 화면 배율을 제공하고 ERP 설정과 연결된다. 패키지 빌드·로컬 설치 방법은 [패키지 README](../../../packages/f1-grid/README.md)를 따른다.
 
 ## 금지
 

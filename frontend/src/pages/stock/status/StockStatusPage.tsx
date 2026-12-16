@@ -3,7 +3,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import { Box, IconButton, TextField, Typography } from '@mui/material';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { F1Grid } from '../../../shared/components/f1-grid';
+import { F1Grid } from '@f1soft/f1-grid';
 import { PageHeader } from '../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../shared/components/PageLoadBoundary';
 import { PageMessageArea } from '../../../shared/components/PageMessageArea';

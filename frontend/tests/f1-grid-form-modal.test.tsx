@@ -7,15 +7,15 @@ import {
 } from '@testing-library/react';
 import { createRef, Profiler, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { F1Grid } from '../src/shared/components/f1-grid';
-import { getGridColumnPinOffsets } from '../src/shared/components/f1-grid/columns/GridColumnPin';
-import { F1GridFormModal } from '../src/shared/components/f1-grid/form/F1GridFormModal';
-import { GridFormField } from '../src/shared/components/f1-grid/form/GridFormField';
+import { F1Grid } from '@f1soft/f1-grid';
+import { getGridColumnPinOffsets } from '@f1soft/f1-grid/columns/GridColumnPin';
+import { F1GridFormModal } from '@f1soft/f1-grid/form/F1GridFormModal';
+import { GridFormField } from '@f1soft/f1-grid/form/GridFormField';
 import {
   buildGridFormSections,
   isGridFormFieldReadOnly,
-} from '../src/shared/components/f1-grid/form/GridFormModel';
-import type { F1GridColumn, F1GridRef } from '../src/shared/components/f1-grid';
+} from '@f1soft/f1-grid/form/GridFormModel';
+import type { F1GridColumn, F1GridRef } from '@f1soft/f1-grid';
 
 type FormRow = {
   id: string;
@@ -397,7 +397,7 @@ describe('typed form field', () => {
   });
 
   it('shows a non-editable column read-only in the row form only when form.visible allows it', async () => {
-    const { buildGridFormSections } = await import('../src/shared/components/f1-grid/form/GridFormModel');
+    const { buildGridFormSections } = await import('@f1soft/f1-grid/form/GridFormModel');
     type R = { id: string; no: string; extra: string };
     const cols: F1GridColumn<R>[] = [
       { field: 'no', headerName: '번호', editable: false, form: { visible: true } },
@@ -431,7 +431,7 @@ describe('typed form field', () => {
   });
 
   it('orders row form sections by form.groupOrder instead of column position when given', async () => {
-    const { buildGridFormSections } = await import('../src/shared/components/f1-grid/form/GridFormModel');
+    const { buildGridFormSections } = await import('@f1soft/f1-grid/form/GridFormModel');
     type R = { a: string; b: string; c: string };
     const cols: F1GridColumn<R>[] = [
       { field: 'a', headerName: '첫째', form: { group: '아래', groupOrder: 99 } },

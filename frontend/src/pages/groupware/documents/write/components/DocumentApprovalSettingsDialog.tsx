@@ -18,16 +18,16 @@ import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { AppSaveButton } from '../../../../../shared/components/AppSaveButton';
 import { UnsavedChangesConfirmDialog } from '../../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../../shared/hooks/useUnsavedChangesBeforeUnload';
-import { F1Grid } from '../../../../../shared/components/f1-grid';
+import { F1Grid } from '@f1soft/f1-grid';
 import {
   UserSelectEditor,
   type F1GridUserValue,
-} from '../../../../../shared/components/f1-grid/editing/UserSelectEditor';
+} from '@f1soft/f1-grid/editing/UserSelectEditor';
 import type {
   F1GridColumn,
   F1GridRef,
   F1GridUserOption,
-} from '../../../../../shared/components/f1-grid/types/grid.types';
+} from '@f1soft/f1-grid/types/grid.types';
 import {
   createApprovalLineTemplate,
   deleteApprovalLineTemplate,

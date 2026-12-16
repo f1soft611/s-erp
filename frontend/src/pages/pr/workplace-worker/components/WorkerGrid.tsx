@@ -1,6 +1,6 @@
 import { useMemo, type RefObject } from 'react';
 import { Box } from '@mui/material';
-import { F1Grid, type F1GridChanges, type F1GridRef } from '../../../../shared/components/f1-grid';
+import { F1Grid, type F1GridChanges, type F1GridRef } from '@f1soft/f1-grid';
 import { createWorkplaceWorkerColumns } from '../data/workplaceWorker.columns';
 import type { WorkplaceWorkerRow } from '../types/workplaceWorker.types';
 

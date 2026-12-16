@@ -3,7 +3,7 @@ import { ApiResponseError } from '../../../../../../shared/services/apiErrors';
 import type { DeliveryFilters, DeliveryForm, DeliveryItem, DeliveryPayload, DeliveryRow, DeliveryStatusRow, DeliveryStockProcessPayload, SourceOrderRow, SourceOrderSearchFilters } from '../types/salesDelivery.types';
 import { isFullyAllocated, rowStockFromDetail, toLotPayload } from '../data/deliveryStock';
 import { addSalesOrderAmounts, calculateExactSalesAmounts, calculateSalesOrderAmounts, isExactSalesPolicyNumber, isSalesTaxable, type SalesAmountRule, type SalesTaxType } from '../../../../order/create/data/salesOrderAmounts';
-import { compareGridExactDecimals } from '../../../../../../shared/components/f1-grid/utils/gridExactDecimal';
+import { compareGridExactDecimals } from '@f1soft/f1-grid/utils/gridExactDecimal';
 import type { GridDecimalModuleRule } from '../../../../../../shared/services/gridDecimalPolicy.service';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../../shared/services/decimalColumnContract';
 

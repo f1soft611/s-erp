@@ -2,7 +2,7 @@ import type {
   ModuleItem,
   PageContent,
 } from '../../../../dashboard/types/dashboard';
-import type { F1GridUserOption } from '../../../../../shared/components/f1-grid/types/grid.types';
+import type { F1GridUserOption } from '@f1soft/f1-grid/types/grid.types';
 import type { JSONContent } from '@tiptap/core';
 import type { RichTextEditorImage } from '../../../../../shared/components/rich-text-editor/richTextEditor.types';
 import type { DocumentDateSourceLabel } from '../data/documentDate';

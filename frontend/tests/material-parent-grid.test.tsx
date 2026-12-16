@@ -8,7 +8,7 @@ import {
   isParentMaterialType,
 } from '../src/pages/co/master/materials/data/materialHierarchy';
 import type { MaterialRow } from '../src/pages/co/master/materials/types/materialManagement.types';
-import { buildGridFormSections } from '../src/shared/components/f1-grid/form/GridFormModel';
+import { buildGridFormSections } from '@f1soft/f1-grid/form/GridFormModel';
 import { toPageSearchFields } from '../src/shared/components/page-search/searchFields';
 
 const options = [

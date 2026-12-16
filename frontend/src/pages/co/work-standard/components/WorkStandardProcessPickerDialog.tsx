@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Box, Button, CircularProgress, Radio } from '@mui/material';
 import { CommonDialog } from '../../../../shared/components/CommonDialog';
-import { F1Tree, type F1GridColumn, type F1GridRowId } from '../../../../shared/components/f1-grid';
+import { F1Tree, type F1GridColumn, type F1GridRowId } from '@f1soft/f1-grid';
 import { PROCESS_FLAG_COLUMNS } from '../../../pr/process/types/processManagement.types';
 import { getWorkStandardProcessOptions } from '../services/workStandard.service';
 import type { WorkStandardProcessOption } from '../types/workStandard.types';

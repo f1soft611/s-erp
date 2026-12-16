@@ -1,4 +1,4 @@
-import type { F1GridChanges } from '../../../../../shared/components/f1-grid';
+import type { F1GridChanges } from '@f1soft/f1-grid';
 import type { CustomerRow } from '../types/customerManagement.types';
 
 /** 거래처 분류1 시스템 코드 중 본사. 본사 거래처는 회사정보와 연동된다. */

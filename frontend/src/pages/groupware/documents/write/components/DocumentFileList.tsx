@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { FileView } from '../../../../../shared/components/view-mode/FileView';
-import { usePolicyDecimalRule } from '../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalRule } from '../../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { useNotification } from '../../../../../shared/context/notification';
 import { formatFileSize, resolveFileSizeRule } from '../../../shared/utils/formatFileSize';
 import { downloadApprovalCommentAttachment, downloadDocumentApprovalAttachment } from '../services/documentApproval.service';

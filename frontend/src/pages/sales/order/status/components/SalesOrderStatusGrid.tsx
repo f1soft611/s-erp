@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { F1Grid } from '../../../../../shared/components/f1-grid';
+import { F1Grid } from '@f1soft/f1-grid';
 import { createSalesOrderStatusColumns } from '../data/salesOrderStatusColumns';
 import type { SalesOrderStatusRow } from '../types/salesOrderStatus.types';
 import type { SalesOrderCodeOption } from '../../services/salesOrderCommonCode.service';

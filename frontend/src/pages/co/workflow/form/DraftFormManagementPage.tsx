@@ -14,7 +14,7 @@ import { UnsavedChangesConfirmDialog } from '../../../../shared/components/Unsav
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import { usePageSessionState } from '../../../../shared/hooks/usePageSessionState';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
-import { type F1GridRef } from '../../../../shared/components/f1-grid';
+import { type F1GridRef } from '@f1soft/f1-grid';
 import {
   isPageSearchValues,
   toPageSearchFields,

@@ -1,5 +1,5 @@
 import { apiGet, apiPost } from '../../../../../shared/services/apiClient';
-import { GridSaveReconciliationError, resolveSavedGridRows, type F1GridSavedRow } from '../../../../../shared/components/f1-grid';
+import { GridSaveReconciliationError, resolveSavedGridRows, type F1GridSavedRow } from '@f1soft/f1-grid';
 import type { CustomerContactBatchPayload, CustomerContactRow } from '../types/customerContact.types';
 
 type ApiRow = Record<string, unknown>;

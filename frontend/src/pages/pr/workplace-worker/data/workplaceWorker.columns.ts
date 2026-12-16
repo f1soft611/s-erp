@@ -1,4 +1,4 @@
-import type { F1GridColumn } from '../../../../shared/components/f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 import type { WorkplaceRow, WorkplaceWorkerRow } from '../types/workplaceWorker.types';
 
 /** 좌측 작업장 목록(조회 전용). */

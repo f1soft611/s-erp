@@ -11,7 +11,7 @@ import { useInitialLoadState } from '../../../../shared/hooks/useInitialLoadStat
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
 import { getSystemDate } from '../../../../shared/services/systemDateService';
-import { type F1GridRef, type F1GridRowId } from '../../../../shared/components/f1-grid';
+import { type F1GridRef, type F1GridRowId } from '@f1soft/f1-grid';
 import { CustomerMultiPicker } from '../../../../shared/components/master-picker/MasterPickers';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
 import type { PageSearchField, PageSearchFieldValue } from '../../../../shared/components/page-search/searchFields';

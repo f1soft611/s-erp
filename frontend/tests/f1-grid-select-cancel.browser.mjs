@@ -26,7 +26,7 @@ for (const width of [375, 768, 1280]) {
         const ReactDOM = (
           await import('/node_modules/.vite/deps/react-dom_client.js')
         ).default;
-        const { F1Grid } = await import('/src/shared/components/f1-grid/index.ts');
+        const { F1Grid } = await import('/packages/f1-grid/dist/index.js');
         window.gridRef = React.createRef();
         window.endEditCount = 0;
         const root = ReactDOM.createRoot(document.getElementById('root'));
@@ -55,6 +55,7 @@ for (const width of [375, 768, 1280]) {
               ],
               rowKey: 'id',
               showCheckbox: false,
+              rowFormPlugin: { enabled: false },
               editorPlugins: [
                 { endEdit: () => { window.endEditCount += 1; } },
               ],

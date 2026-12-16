@@ -1,7 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import HistoryIcon from '@mui/icons-material/History';
 import { ChangeHistoryDialog } from '../../../../../shared/components/change-history/ChangeHistoryDialog';
-import type { F1GridRowId } from '../../../../../shared/components/f1-grid';
+import type { F1GridRowId } from '@f1soft/f1-grid';
 import type { PermissionActionDefinition } from '../../../../../shared/components/PermissionGroup';
 import type { ItemPartnerPriceRow, ItemPartnerPriceTradeType } from '../types/itemPartnerPrice.types';
 

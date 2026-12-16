@@ -1,6 +1,6 @@
 import { Link } from '@mui/material';
-import { F1GridHighlightText } from '../../../../../shared/components/f1-grid';
-import type { F1GridColumn, F1GridOption } from '../../../../../shared/components/f1-grid/types/grid.types';
+import { F1GridHighlightText } from '@f1soft/f1-grid';
+import type { F1GridColumn, F1GridOption } from '@f1soft/f1-grid/types/grid.types';
 import {
   PURCHASE_OUTBOUND_PROGRESS_OPTIONS,
   PURCHASE_OUTBOUND_STATUS_OPTIONS,

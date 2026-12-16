@@ -8,7 +8,7 @@ import {
 import { fetchStockLots, fetchStockSuggestion } from '../src/shared/components/stock-pick/stockPick.service';
 import { NotificationContext } from '../src/shared/context/notification';
 import { getSystemDate } from '../src/shared/services/systemDateService';
-import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
+import { GridDecimalModuleProvider } from '../src/shared/grid-decimal-policy/GridDecimalPolicy';
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 import type { ModuleItem } from '../src/pages/dashboard/types/dashboard';
 import type { DeliveryItem } from '../src/pages/sales/shipment/delivery/create/types/salesDelivery.types';

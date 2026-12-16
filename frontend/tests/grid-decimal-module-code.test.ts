@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveGridDecimalModuleCode } from '../src/shared/components/f1-grid/core/gridDecimalModuleCode';
+import { resolveGridDecimalModuleCode } from '../src/shared/grid-decimal-policy/gridDecimalModuleCode';
 
 describe('resolveGridDecimalModuleCode', () => {
   it('maps the module ids whose policy module code differs', () => {

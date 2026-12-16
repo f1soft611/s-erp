@@ -1,4 +1,4 @@
-import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 import type { PurchaseOrderSelectOption, PurchaseOrderTaxType } from '../types/purchaseOrder.types';
 import { calculateOrderAmounts, isTaxable, type PurchaseAmountRules } from './purchaseOrderAmounts';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';

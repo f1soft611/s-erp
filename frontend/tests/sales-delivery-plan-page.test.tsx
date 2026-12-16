@@ -11,9 +11,9 @@ import { createDeliveryPlan, getDeliveryPlan, getDeliveryPlanByOrder, getDeliver
 import type { DeliveryPlanItem, DeliveryPlanStatusRow, PlanSourceOrderRow } from '../src/pages/sales/shipment/deliveryplan/types/salesDeliveryPlan.types';
 import { getSalesOrder } from '../src/pages/sales/order/create/services/salesOrder.service';
 import type { ModuleItem } from '../src/pages/dashboard/types/dashboard';
-import type { F1GridRef } from '../src/shared/components/f1-grid';
+import type { F1GridRef } from '@f1soft/f1-grid';
 import { AppSettingsContext } from '../src/shared/context/appSettings';
-import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
+import { GridDecimalModuleProvider } from '../src/shared/grid-decimal-policy/GridDecimalPolicy';
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 import * as decimalColumns from '../src/shared/services/decimalColumnContract';
 import { ApiResponseError } from '../src/shared/services/apiErrors';

@@ -8,7 +8,7 @@ import { createEmptyWorkStandardHeader, SAMPLE_MATERIALS, SAMPLE_WORK_STANDARDS 
 import { WorkStandardStatusPage } from '../src/pages/co/work-standard/status/WorkStandardStatusPage';
 import * as workStandardService from '../src/pages/co/work-standard/services/workStandard.service';
 import type { MenuPermission } from '../src/pages/dashboard/types/dashboard';
-import { GridDecimalModuleProvider } from '../src/shared/components/f1-grid/core/GridDecimalPolicy';
+import { GridDecimalModuleProvider } from '../src/shared/grid-decimal-policy/GridDecimalPolicy';
 import { NotificationContext } from '../src/shared/context/notification';
 import * as apiClient from '../src/shared/services/apiClient';
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';

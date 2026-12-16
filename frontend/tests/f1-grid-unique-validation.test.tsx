@@ -7,7 +7,7 @@ import {
   validateGridRow,
   type F1GridColumn,
   type F1GridRef,
-} from '../src/shared/components/f1-grid';
+} from '@f1soft/f1-grid';
 
 type Row = { id: string; name: string; count: number; enabled: boolean };
 const row = (id: string, name: string): Row => ({ id, name, count: 0, enabled: false });

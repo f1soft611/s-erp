@@ -20,9 +20,9 @@ import {
   type F1GridChanges,
   type F1GridColumn,
   type F1GridRef,
-} from '../../../../shared/components/f1-grid';
-import { DateEditor } from '../../../../shared/components/f1-grid/editing/DateEditor';
-import { normalizeDateInput } from '../../../../shared/components/f1-grid/editing/dateInput';
+} from '@f1soft/f1-grid';
+import { DateEditor } from '@f1soft/f1-grid/editing/DateEditor';
+import { normalizeDateInput } from '@f1soft/f1-grid/editing/dateInput';
 import { CommonDialog } from '../../../../shared/components/CommonDialog';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import type {

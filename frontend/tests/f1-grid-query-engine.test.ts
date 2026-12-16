@@ -3,7 +3,7 @@ import {
   createGridQueryWorkerClient,
   runGridQuery,
   type GridQueryResponse,
-} from '../src/shared/components/f1-grid/query/GridQueryEngine';
+} from '@f1soft/f1-grid/query/GridQueryEngine';
 
 type Row = { id: string; name: string; amount: number };
 

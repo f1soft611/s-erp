@@ -1,9 +1,9 @@
 import { useMemo, type CSSProperties, type RefObject } from 'react';
-import { F1Grid, getCellDisplayValue, type F1GridChanges, type F1GridColumn, type F1GridRef } from '../../../../../../shared/components/f1-grid';
+import { F1Grid, getCellDisplayValue, type F1GridChanges, type F1GridColumn, type F1GridRef } from '@f1soft/f1-grid';
 import type { DeliveryRow } from '../types/salesDelivery.types';
 import type { MasterPickerOption } from '../../../../../../shared/components/master-picker/masterPicker.types';
 import { deliveryTaxLabel, deliveryTaxOf, newDeliveryRow, recalculateDeliveryRow } from '../services/salesDelivery.service';
-import { usePolicyDecimalRule } from '../../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalRule } from '../../../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { getDecimalColumnContract } from '../../../../../../shared/services/decimalColumnContract';
 import { StockLotChip } from '../../../../../../shared/components/stock-pick';
 import { formatStockQty, isPositiveStockQty } from '../../../../../../shared/components/stock-pick/stockDecimal';

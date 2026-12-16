@@ -13,7 +13,7 @@ import { UnsavedChangesConfirmDialog } from '../../../shared/components/UnsavedC
 import { ChangeHistoryDialog } from '../../../shared/components/change-history/ChangeHistoryDialog';
 import { DepartmentPickerDialog } from '../../../shared/components/department-picker';
 import type { PermissionActionGroupDefinition } from '../../../shared/components/PermissionGroup';
-import type { F1GridRef, F1GridRowId, F1GridValidationError } from '../../../shared/components/f1-grid';
+import type { F1GridRef, F1GridRowId, F1GridValidationError } from '@f1soft/f1-grid';
 import type { PageSearchFieldValue } from '../../../shared/components/page-search/searchFields';
 import { useUnsavedChangesBeforeUnload } from '../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import { loadPostcodeScript, openPostcodeSearch } from '../../../shared/services/postcode';

@@ -1,8 +1,8 @@
 import { Link } from '@mui/material';
-import type { F1GridColumn, F1GridOption } from '../../../../../shared/components/f1-grid/types/grid.types';
+import type { F1GridColumn, F1GridOption } from '@f1soft/f1-grid/types/grid.types';
 import { PURCHASE_REQUEST_STATUS_OPTIONS } from '../../create/services/purchaseRequest.service';
 import type { PurchaseRequestStatusRow } from '../types/purchaseRequestStatus.types';
-import { F1GridHighlightText } from '../../../../../shared/components/f1-grid';
+import { F1GridHighlightText } from '@f1soft/f1-grid';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 
 const DECIMAL_COLUMNS = getDecimalColumnContract('materials.request');

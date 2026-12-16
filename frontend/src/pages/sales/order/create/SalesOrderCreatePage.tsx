@@ -28,8 +28,8 @@ import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfir
 import { SalesOrderAttachments } from './components/SalesOrderAttachments';
 import { useSalesOrderAttachments } from './hooks/useSalesOrderAttachments';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
-import { DateEditor } from '../../../../shared/components/f1-grid/editing/DateEditor';
-import { normalizeDateInput } from '../../../../shared/components/f1-grid/editing/dateInput';
+import { DateEditor } from '@f1soft/f1-grid/editing/DateEditor';
+import { normalizeDateInput } from '@f1soft/f1-grid/editing/dateInput';
 import {
   MaterialPickerDialog,
   CustomerPicker,
@@ -38,7 +38,7 @@ import type { MasterPickerOption } from '../../../../shared/components/master-pi
 import { MasterPickerDialog } from '../../../../shared/components/master-picker/MasterPickerDialog';
 import { MasterPicker } from '../../../../shared/components/master-picker/MasterPicker';
 import { searchSalesDestinations } from '../../master/destination/services/salesDestination.service';
-import type { F1GridChanges, F1GridRef } from '../../../../shared/components/f1-grid';
+import type { F1GridChanges, F1GridRef } from '@f1soft/f1-grid';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import type {
   MenuPermission,
@@ -48,7 +48,7 @@ import type {
 import { getSystemDate } from '../../../../shared/services/systemDateService';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../shared/services/decimalColumnContract';
 import { formatSalesOrderAmount, isSalesTaxable, sumExactSalesAmounts, type SalesAmountRule, type SalesTaxType } from './data/salesOrderAmounts';
-import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalStatus } from '../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { SalesDecimalPolicyError } from '../../shared/SalesDecimalPolicyError';
 import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import { DEFAULT_SALES_TAX_TYPE_OPTIONS, getSalesOrderCodeLabel } from '../services/salesOrderCommonCode.service';

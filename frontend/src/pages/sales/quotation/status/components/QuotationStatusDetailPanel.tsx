@@ -20,7 +20,7 @@ import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetai
 import { useCopySalesDocumentLink } from '../../../../../shared/hooks/useCopySalesDocumentLink';
 import { ProfileAvatar } from '../../../../../shared/components/ProfileAvatar';
 import { PageAreaOverlay } from '../../../../../shared/components/view-mode/PageAreaOverlay';
-import { usePolicyDecimalRule } from '../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalRule } from '../../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../shared/services/decimalColumnContract';
 import { formatSalesOrderAmount, type SalesAmountRule } from '../../../order/create/data/salesOrderAmounts';
 import type { QuotationItem } from '../../create/types/quotation.types';

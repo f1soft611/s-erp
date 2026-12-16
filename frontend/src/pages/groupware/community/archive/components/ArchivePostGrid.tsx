@@ -3,7 +3,7 @@ import {
   F1Grid,
   type F1GridColumn,
   type F1GridDataSource,
-} from '../../../../../shared/components/f1-grid';
+} from '@f1soft/f1-grid';
 import type { ArchivePost } from '../types/archive.types';
 
 type ArchivePostGridProps = {

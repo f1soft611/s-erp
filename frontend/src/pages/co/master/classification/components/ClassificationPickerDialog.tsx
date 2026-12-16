@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Box, Button, Stack } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { AppLoadingSpinner } from '../../../../../shared/components/AppLoadingSpinner';
-import { F1Tree, type F1GridColumn } from '../../../../../shared/components/f1-grid';
+import { F1Tree, type F1GridColumn } from '@f1soft/f1-grid';
 import { fetchClassifications } from '../services/classification.service';
 import type { Classification, ClassificationKind } from '../types/classification.types';
 

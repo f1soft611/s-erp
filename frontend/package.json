@@ -3,18 +3,28 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "workspaces": [
+    "packages/f1-grid"
+  ],
   "scripts": {
+    "predev": "npm run build --workspace @f1soft/f1-grid",
     "dev": "vite --host 127.0.0.1 --port 4173 --open",
+    "prebuild": "npm run build --workspace @f1soft/f1-grid",
     "build": "tsc -b && vite build",
+    "pretypecheck": "npm run build --workspace @f1soft/f1-grid",
     "typecheck": "tsc -b",
     "ci:rules": "node scripts/ci-rules/run.mjs",
     "lint": "oxlint",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "pretest": "npm run build --workspace @f1soft/f1-grid",
     "test": "vitest run",
+    "pretest:ci": "npm run build --workspace @f1soft/f1-grid",
     "test:ci": "vitest run --pool=threads --maxWorkers=2 --reporter=default",
+    "pretest:watch": "npm run build --workspace @f1soft/f1-grid",
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@f1soft/f1-grid": "file:packages/f1-grid",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^9.3.1",

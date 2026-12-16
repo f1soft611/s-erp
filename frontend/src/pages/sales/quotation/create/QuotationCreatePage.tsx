@@ -22,14 +22,14 @@ import { useInitialLoadState } from '../../../../shared/hooks/useInitialLoadStat
 import { UnsavedChangesConfirmDialog } from '../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../shared/hooks/useUnsavedChangesBeforeUnload';
-import { DateEditor } from '../../../../shared/components/f1-grid/editing/DateEditor';
-import { normalizeDateInput } from '../../../../shared/components/f1-grid/editing/dateInput';
+import { DateEditor } from '@f1soft/f1-grid/editing/DateEditor';
+import { normalizeDateInput } from '@f1soft/f1-grid/editing/dateInput';
 import {
   CustomerPicker,
   MaterialPickerDialog,
 } from '../../../../shared/components/master-picker/MasterPickers';
 import type { MasterPickerOption } from '../../../../shared/components/master-picker/masterPicker.types';
-import type { F1GridChanges, F1GridRef } from '../../../../shared/components/f1-grid';
+import type { F1GridChanges, F1GridRef } from '@f1soft/f1-grid';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import type {
   MenuPermission,
@@ -37,7 +37,7 @@ import type {
   PageContent,
 } from '../../../dashboard/types/dashboard';
 import { getSystemDate } from '../../../../shared/services/systemDateService';
-import { usePolicyDecimalStatus } from '../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalStatus } from '../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { SalesDecimalPolicyError } from '../../shared/SalesDecimalPolicyError';
 import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import { formatSalesOrderAmount, type SalesAmountRule } from '../../order/create/data/salesOrderAmounts';

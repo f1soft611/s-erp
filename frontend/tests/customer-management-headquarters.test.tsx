@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { F1GridChanges } from '../src/shared/components/f1-grid';
+import type { F1GridChanges } from '@f1soft/f1-grid';
 import {
   createCustomerColumns,
   createCustomerRow,
@@ -14,7 +14,7 @@ import {
 import type { CustomerRow } from '../src/pages/co/master/customers/types/customerManagement.types';
 import { firstHeadquartersNames } from '../src/pages/co/master/customers/utils/headquarters';
 import { NotificationProvider } from '../src/shared/context/NotificationContext';
-import { buildGridFormSections } from '../src/shared/components/f1-grid/form/GridFormModel';
+import { buildGridFormSections } from '@f1soft/f1-grid/form/GridFormModel';
 
 const apiMocks = vi.hoisted(() => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiPut: vi.fn() }));
 vi.mock('../src/shared/services/apiClient', () => apiMocks);

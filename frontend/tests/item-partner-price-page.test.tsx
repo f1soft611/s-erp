@@ -7,7 +7,7 @@ import { NotificationProvider } from '../src/shared/context/NotificationContext'
 import { createItemPartnerPriceColumns, createItemPartnerPriceRow } from '../src/pages/co/master/item-partner-prices/components/itemPartnerPriceGridModel';
 import { ItemPartnerPriceGrid } from '../src/pages/co/master/item-partner-prices/components/ItemPartnerPriceGrid';
 import type { ItemPartnerPriceRow } from '../src/pages/co/master/item-partner-prices/types/itemPartnerPrice.types';
-import type { F1GridRef } from '../src/shared/components/f1-grid';
+import type { F1GridRef } from '@f1soft/f1-grid';
 import type { MasterPickerOption } from '../src/shared/components/master-picker/masterPicker.types';
 import { preloadDashboardPages } from '../src/pages/dashboard/components/dashboardPages';
 

@@ -5,7 +5,7 @@ import {
 } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { AppSaveButton } from '../../../../../shared/components/AppSaveButton';
-import { F1Tree, type F1GridColumn, type F1TreeRef } from '../../../../../shared/components/f1-grid';
+import { F1Tree, type F1GridColumn, type F1TreeRef } from '@f1soft/f1-grid';
 import { UnsavedChangesConfirmDialog } from '../../../../../shared/components/UnsavedChangesConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import {

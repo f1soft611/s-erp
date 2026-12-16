@@ -40,7 +40,7 @@ for (const width of [375, 768, 1280]) {
         const ReactDOM = (
           await import('/node_modules/.vite/deps/react-dom_client.js')
         ).default;
-        const { F1Grid } = await import('/src/shared/components/f1-grid/index.ts');
+        const { F1Grid } = await import('/packages/f1-grid/dist/index.js');
         const rows = Array.from({ length: 10_000 }, (_, index) => ({
           id: `row-${index}`,
           code: `CODE-${index}`,
@@ -84,7 +84,9 @@ for (const width of [375, 768, 1280]) {
       }
       const bodyScroll = page.getByTestId('f1-grid-body-scroll');
       await bodyScroll.evaluate((element) => {
-        element.scrollTop = 160_000;
+        const cell = element.querySelector('[data-f1-grid-row-id] [role="gridcell"]');
+        if (!cell) throw new Error('The initial grid cell is not rendered');
+        element.scrollTop = cell.getBoundingClientRect().height * 5000;
         element.dispatchEvent(new Event('scroll', { bubbles: true }));
       });
       await page.locator('[data-f1-grid-row-id="row-5000"]').waitFor();
@@ -137,7 +139,8 @@ for (const width of [375, 768, 1280]) {
       const screenshotDir =
         process.env.F1_GRID_SCREENSHOT_DIR ??
         path.resolve(
-          process.cwd(),
+          import.meta.dirname,
+          '..',
           '..',
           'docs',
           'result',

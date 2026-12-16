@@ -10,7 +10,7 @@ import { PageMessageArea } from '../../../shared/components/PageMessageArea';
 import { DepartmentPickerDialog } from '../../../shared/components/department-picker';
 import { EmployeePickerDialog } from '../../../shared/components/employee-picker';
 import type { PermissionActionGroupDefinition } from '../../../shared/components/PermissionGroup';
-import type { F1GridRef } from '../../../shared/components/f1-grid';
+import type { F1GridRef } from '@f1soft/f1-grid';
 import { useCommonConfirmDialog } from '../../../shared/hooks/useCommonConfirmDialog';
 import type { MenuPermission, ModuleItem, PageContent } from '../../dashboard/types/dashboard';
 import { OrderHistoryPanel } from './components/OrderHistoryPanel';

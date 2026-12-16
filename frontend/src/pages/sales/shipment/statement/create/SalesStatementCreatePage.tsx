@@ -6,14 +6,14 @@ import DeleteForeverOutlinedIcon from '@mui/icons-material/DeleteForeverOutlined
 import PrintIcon from '@mui/icons-material/Print';
 import { Alert, Box, IconButton, InputAdornment, Paper, TextField, Typography } from '@mui/material';
 import { StockPendingIncludedAlert } from '../../../../../shared/components/stock-pick';
-import { usePolicyDecimalStatus } from '../../../../../shared/components/f1-grid/core/gridDecimalPolicyContext';
+import { usePolicyDecimalStatus } from '../../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { getDecimalColumnContract, resolveDecimalColumn } from '../../../../../shared/services/decimalColumnContract';
 import { formatSalesOrderAmount, sumExactSalesAmounts } from '../../../order/create/data/salesOrderAmounts';
 import { PageLoadBoundary } from '../../../../../shared/components/PageLoadBoundary';
 import { resetGridDecimalPolicyCache } from '../../../../../shared/services/gridDecimalPolicy.service';
 import { PageHeader } from '../../../../../shared/components/PageHeader';
 import { UnsavedChangesConfirmDialog } from '../../../../../shared/components/UnsavedChangesConfirmDialog';
-import { DateEditor } from '../../../../../shared/components/f1-grid/editing/DateEditor';
+import { DateEditor } from '@f1soft/f1-grid/editing/DateEditor';
 import { StatementSourcePicker } from './components/StatementSourcePicker';
 import { StatementDetailGrid } from './components/StatementDetailGrid';
 import { StatementPrint } from '../components/StatementPrint';

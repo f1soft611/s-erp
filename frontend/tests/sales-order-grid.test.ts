@@ -5,7 +5,7 @@ import {
   duplicateSalesOrderDetailRow,
   resolveActiveSalesOrderRows,
 } from '../src/pages/sales/order/create/data/salesOrderDetail';
-import { validateGridRow } from '../src/shared/components/f1-grid/validation/GridValidation';
+import { validateGridRow } from '@f1soft/f1-grid/validation/GridValidation';
 import { createQuotationDetailColumns, calculateQuotationTotals } from '../src/pages/sales/quotation/create/data/quotationDetail';
 import { createSalesOrderStatusColumns } from '../src/pages/sales/order/status/data/salesOrderStatusColumns';
 import { createQuotationStatusColumns } from '../src/pages/sales/quotation/status/data/quotationStatusColumns';

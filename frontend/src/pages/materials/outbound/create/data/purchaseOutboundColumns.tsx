@@ -1,4 +1,4 @@
-import type { F1GridColumn } from '../../../../../shared/components/f1-grid';
+import type { F1GridColumn } from '@f1soft/f1-grid';
 import { renderBlankWhenEmpty } from './blankWhenEmptyCell';
 import type { PurchaseOutboundSelectOption } from '../../request/types/purchaseOutboundRequest.types';
 import { UNASSIGNED_LOCATION_NAME, type LocationDefault } from '../../../../../shared/components/location-picker';

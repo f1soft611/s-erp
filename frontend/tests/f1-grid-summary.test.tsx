@@ -1,7 +1,7 @@
 import { createRef } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { F1Grid, type F1GridColumn, type F1GridRef } from '../src/shared/components/f1-grid';
+import { F1Grid, type F1GridColumn, type F1GridRef } from '@f1soft/f1-grid';
 
 type Row = { id: string; sum: number | string | null; average: number | null; min: number; max: number };
 

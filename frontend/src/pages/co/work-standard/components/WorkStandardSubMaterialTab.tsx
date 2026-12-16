@@ -8,7 +8,7 @@ import {
   type F1GridColumn,
   type F1GridRef,
   type F1GridRowId,
-} from '../../../../shared/components/f1-grid';
+} from '@f1soft/f1-grid';
 import { MaterialSelectDialog, type MaterialPickerOption } from '../../../../shared/components/material-picker';
 import { WorkStandardGridHeader } from './WorkStandardGridHeader';
 import { hasGridChanges, resolveActiveRows } from '../data/workStandardRows';
@@ -20,7 +20,7 @@ import {
   toMaterialPatch,
   type OpenRowMaterialPicker,
 } from '../data/workStandardSubMaterial';
-import type { F1GridOption } from '../../../../shared/components/f1-grid';
+import type { F1GridOption } from '@f1soft/f1-grid';
 import type {
   WorkStandardProcessRow,
   WorkStandardSetProductRow,

@@ -5,7 +5,7 @@ import {
   materializeGridRowSelection,
   selectAllGridRows,
   setGridRowSelected,
-} from '../src/shared/components/f1-grid/selection/GridSelection';
+} from '@f1soft/f1-grid/selection/GridSelection';
 
 describe('F1Grid Set row selection', () => {
   it('stores individual selection in a Set', () => {

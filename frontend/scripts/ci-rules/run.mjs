@@ -22,7 +22,7 @@ function walkFiles(dir, extensions, out) {
   return out;
 }
 
-// 저장소 루트에서 frontend/src(ts, tsx)와 backend/src/main/java(java)를 읽는다.
+// 저장소 루트에서 frontend/src와 F1-Grid 패키지(ts, tsx), backend/src/main/java(java)를 읽는다.
 // frontend 파일의 path 는 `src/...`(frontend 기준), repoPath 는 저장소 루트 기준이다.
 export function collectFiles(repoRoot, scannable = null) {
   const toRel = (base, full) => full.slice(base.length).replace(/\\/g, '/').replace(/^\/+/, '');
@@ -32,6 +32,16 @@ export function collectFiles(repoRoot, scannable = null) {
     for (const full of walkFiles(join(frontend, 'src'), ['.ts', '.tsx'], []).sort()) {
       const path = toRel(frontend, full);
       files.push({ ...parseSource(path, readFileSync(full, 'utf8')), repoPath: `frontend/${path}` });
+    }
+  }
+  const gridRoot = join(frontend, 'packages', 'f1-grid', 'src');
+  if (existsSync(gridRoot)) {
+    for (const full of walkFiles(gridRoot, ['.ts', '.tsx'], []).sort()) {
+      const relative = toRel(gridRoot, full);
+      const path = relative.startsWith('common/')
+        ? `src/shared/components/${relative.slice('common/'.length)}`
+        : `src/shared/components/f1-grid/${relative}`;
+      files.push({ ...parseSource(path, readFileSync(full, 'utf8')), repoPath: `frontend/packages/f1-grid/src/${relative}` });
     }
   }
   const javaRoot = join(repoRoot, 'backend', 'src', 'main', 'java');

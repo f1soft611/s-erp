@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { F1GridDataSourceQuery } from '../src/shared/components/f1-grid/types/grid.types';
+import type { F1GridDataSourceQuery } from '@f1soft/f1-grid/types/grid.types';
 
 const api = vi.hoisted(() => ({
   get: vi.fn(),

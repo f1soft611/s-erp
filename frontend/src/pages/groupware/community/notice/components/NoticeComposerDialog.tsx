@@ -30,8 +30,8 @@ import {
   getAttachmentIconMeta,
 } from '../../../../../shared/components/feed/attachmentIconMeta';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
-import { DateEditor } from '../../../../../shared/components/f1-grid/editing/DateEditor';
-import { normalizeDateInput } from '../../../../../shared/components/f1-grid/editing/dateInput';
+import { DateEditor } from '@f1soft/f1-grid/editing/DateEditor';
+import { normalizeDateInput } from '@f1soft/f1-grid/editing/dateInput';
 import type {
   NoticeComposerDialogProps,
   NoticeComposerDraftAttachment,

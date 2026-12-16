@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Alert, Box, Button, TextField, Typography } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
-import { F1Grid, type F1GridColumn } from '../../../../../shared/components/f1-grid';
+import { F1Grid, type F1GridColumn } from '@f1soft/f1-grid';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 import { fetchOutboundStockLots } from '../services/purchaseOutbound.service';
 import type { PurchaseOutboundStockLot } from '../types/purchaseOutbound.types';

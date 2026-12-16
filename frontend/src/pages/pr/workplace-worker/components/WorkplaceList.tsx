@@ -1,5 +1,5 @@
 import { Box } from '@mui/material';
-import { F1Grid } from '../../../../shared/components/f1-grid';
+import { F1Grid } from '@f1soft/f1-grid';
 import { WORKPLACE_COLUMNS } from '../data/workplaceWorker.columns';
 import type { WorkplaceRow } from '../types/workplaceWorker.types';
 

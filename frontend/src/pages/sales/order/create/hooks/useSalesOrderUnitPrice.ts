@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import type { F1GridRef } from '../../../../../shared/components/f1-grid';
-import { normalizeDateInput } from '../../../../../shared/components/f1-grid/editing/dateInput';
+import type { F1GridRef } from '@f1soft/f1-grid';
+import { normalizeDateInput } from '@f1soft/f1-grid/editing/dateInput';
 import type { MasterPickerOption } from '../../../../../shared/components/master-picker/masterPicker.types';
 import type { GridDecimalModuleRule } from '../../../../../shared/services/gridDecimalPolicy.service';
 import { isSalesTaxable, type SalesAmountRule, type SalesTaxType } from '../data/salesOrderAmounts';
