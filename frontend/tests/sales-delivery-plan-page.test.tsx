@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createRef, type ReactNode } from 'react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { DeliveryDetailGrid } from '../src/pages/sales/shipment/delivery/create/components/DeliveryDetailGrid';
 import { newDeliveryRow } from '../src/pages/sales/shipment/delivery/create/services/salesDelivery.service';
@@ -12,7 +12,7 @@ import type { DeliveryPlanItem, DeliveryPlanStatusRow, PlanSourceOrderRow } from
 import { getSalesOrder } from '../src/pages/sales/order/create/services/salesOrder.service';
 import type { ModuleItem } from '../src/pages/dashboard/types/dashboard';
 import type { F1GridRef } from '@f1soft/f1-grid';
-import { AppSettingsContext } from '../src/shared/context/appSettings';
+import { AppSettingsProvider } from '../src/shared/context/AppSettingsContext';
 import { GridDecimalModuleProvider } from '../src/shared/grid-decimal-policy/GridDecimalPolicy';
 import * as decimalPolicyService from '../src/shared/services/gridDecimalPolicy.service';
 import * as decimalColumns from '../src/shared/services/decimalColumnContract';
@@ -139,6 +139,10 @@ beforeEach(() => {
   vi.mocked(getDeliveryPlan).mockResolvedValue(plan);
   vi.mocked(getDeliveryPlanByOrder).mockResolvedValue(plan);
   vi.mocked(updateDeliveryPlan).mockResolvedValue(plan);
+});
+
+afterEach(() => {
+  localStorage.removeItem('erp-display-scale');
 });
 
 it('blocks plan editing and saving when the decimal policy cannot be loaded', async () => {
@@ -482,11 +486,8 @@ it('disables the delivery plan edit save until a cell changes and disables it ag
 it.each([[null, 28.8], [1.2, 38.4]])(
   'matches shipment form row height and spacing at display scale %s',
   async (scale, expectedHeight) => {
-    const wrap = (node: ReactNode) => scale === null ? node : (
-      <AppSettingsContext.Provider value={{
-        themeMode: 'light', setThemeMode: vi.fn(), displayScale: scale, setDisplayScale: vi.fn(),
-      }}>{node}</AppSettingsContext.Provider>
-    );
+    if (scale !== null) localStorage.setItem('erp-display-scale', String(scale));
+    const wrap = (node: ReactNode) => scale === null ? node : <AppSettingsProvider>{node}</AppSettingsProvider>;
     const shipment = await renderReady(wrap(<DeliveryDetailGrid rows={[newDeliveryRow()]}
       gridRef={createRef<F1GridRef<DeliveryRow>>()} disabled={false} source={false}
       onChanges={vi.fn()} onSelection={vi.fn()} onMaterial={vi.fn()} />));
