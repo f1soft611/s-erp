@@ -1,15 +1,19 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { F1GridColumn } from '../types/grid.types';
-import { getGridRowId } from '../utils/grid.utils';
+import { getCellDisplayValue, getGridRowId, isCellEditable } from '../utils/grid.utils';
 
 const BATCH_SIZE = 80;
 const CELL_PADDING = 16;
+// 텍스트 셀(캔버스 측정)과 같은 좌우 여백
+const ADORNED_CELL_PADDING = 32;
 
 type Props<T extends object> = {
   columns: F1GridColumn<T>[];
   rows: T[];
   rowKey: keyof T;
   highlightKeyword?: string;
+  cellAdornment?: (row: T, column: F1GridColumn<T>) => ReactNode;
   onComplete: (widths: Record<string, number>) => void;
 };
 
@@ -18,6 +22,7 @@ export function GridAutoFitMeasure<T extends object>({
   rows,
   rowKey,
   highlightKeyword,
+  cellAdornment,
   onComplete,
 }: Props<T>) {
   const [offset, setOffset] = useState(0);
@@ -40,7 +45,10 @@ export function GridAutoFitMeasure<T extends object>({
       if (!field) return;
       widthsRef.current[field] = Math.max(
         widthsRef.current[field] ?? 0,
-        Math.ceil(cell.getBoundingClientRect().width + CELL_PADDING),
+        Math.ceil(
+          cell.getBoundingClientRect().width +
+            Number(cell.dataset.f1GridAutofitPadding ?? CELL_PADDING),
+        ),
       );
     });
 
@@ -69,10 +77,12 @@ export function GridAutoFitMeasure<T extends object>({
       highlightKeyword: column.highlightSearch ? highlightKeyword : undefined,
     };
     const cellProps = column.getCellProps?.(context);
+    const adornment = cellAdornment?.(row, column);
     cells.push(
       <div
         key={index}
         data-f1-grid-autofit-cell={String(column.field)}
+        data-f1-grid-autofit-padding={adornment ? ADORNED_CELL_PADDING : CELL_PADDING}
         className={cellProps?.className}
         style={{
           ...column.getCellStyle?.(context),
@@ -84,7 +94,10 @@ export function GridAutoFitMeasure<T extends object>({
           whiteSpace: 'nowrap',
         }}
       >
-        {column.renderCell?.(context)}
+        {adornment}
+        {column.renderCell
+          ? column.renderCell(context)
+          : <span>{getCellDisplayValue(column, value as T[keyof T], isCellEditable(column, row))}</span>}
       </div>,
     );
   }
