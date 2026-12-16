@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInitialLoadState } from '../../../../../shared/hooks/useInitialLoadState';
-import type { CommonViewMode } from '../../../../../shared/components/view-mode/commonViewTypes';
+import { usePersistedViewMode } from '../../../../../shared/components/view-mode/viewModeStorage';
 import { fetchMyProfile } from '../../../../dashboard/services/profileSettings.service';
 import {
   getDocumentApprovalSummary,
@@ -88,7 +88,7 @@ export function useDocumentWritePage(
   initialScope: DocumentApprovalScope = 'ALL',
   onScopeChange?: (scope: DocumentApprovalScope | null) => void,
 ) {
-  const [viewMode, setViewMode] = useState<CommonViewMode>('list');
+  const [viewMode, setViewMode] = usePersistedViewMode('groupware-document-write', 'list', ['feed', 'list', 'file']);
   const [selectedKind, setSelectedKind] = useState<DocumentKind | ''>('');
   const [scope, setScope] = useState<DocumentApprovalScope>(initialScope);
   const [selectedDocumentId, setSelectedDocumentId] = useState<number | undefined>();

@@ -1,8 +1,11 @@
 package egovframework.let.search.service.impl;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -19,31 +22,52 @@ import org.springframework.web.server.ResponseStatusException;
 import egovframework.com.cmm.LoginVO;
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalListQueryVO;
 import egovframework.let.groupware.approval.domain.model.DocumentApprovalListPageVO;
+import egovframework.let.groupware.approval.domain.model.DocumentApprovalStatusListItemVO;
 import egovframework.let.groupware.approval.status.service.DocumentApprovalStatusService;
 import egovframework.let.groupware.community.notice.domain.model.NoticeBoardPostVO;
 import egovframework.let.groupware.community.notice.domain.repository.NoticeBoardDAO;
+import egovframework.let.search.domain.model.BusinessDocumentRowVO;
+import egovframework.let.search.domain.model.FileRowVO;
+import egovframework.let.search.domain.model.SearchDocType;
+import egovframework.let.search.domain.model.SearchFileParent;
 import egovframework.let.search.domain.model.SearchGroupVO;
 import egovframework.let.search.domain.model.SearchItemVO;
 import egovframework.let.search.domain.model.SearchResponseVO;
+import egovframework.let.search.domain.repository.UnifiedSearchDAO;
 import egovframework.let.search.service.UnifiedSearchService;
 import egovframework.let.system.menus.domain.model.MenuTreeNodeVO;
 import egovframework.let.system.menus.domain.model.MyMenuResponseVO;
+import egovframework.let.system.history.change.service.ChangeDoc;
 import egovframework.let.system.menus.service.SystemMenuService;
 
 @Service("unifiedSearchService")
 public class UnifiedSearchServiceImpl implements UnifiedSearchService {
     private static final String DOCUMENT_PATH = "/groupware/doc/write";
     private static final String NOTICE_PATH = "/groupware/community/notice";
-    private static final List<String> TYPES = Collections.unmodifiableList(Arrays.asList("MENU", "DOCUMENT", "NOTICE"));
+    private static final List<String> TYPES =
+            Collections.unmodifiableList(Arrays.asList("MENU", "DOCUMENT", "NOTICE", "FILE"));
+    /** 결재 목록 서비스가 허용하는 한 번의 최대 조회 건수. */
+    private static final int APPROVAL_CHUNK_SIZE = 200;
+    private static final int REMARK_MAX_LENGTH = 30;
+    /** 같은 일시에서 결재를 업무 문서(SearchDocType 선언 순서)보다 앞에 둔다. */
+    private static final int APPROVAL_RANK = -1;
+    private static final Comparator<DocumentCandidate> CANDIDATE_ORDER = (a, b) -> {
+        int compared = Long.compare(b.sortAt, a.sortAt);
+        if (compared != 0) return compared;
+        compared = Integer.compare(a.rank, b.rank);
+        return compared != 0 ? compared : Long.compare(b.id, a.id);
+    };
     private final SystemMenuService menuService;
     private final DocumentApprovalStatusService documentService;
     private final NoticeBoardDAO noticeDAO;
+    private final UnifiedSearchDAO searchDAO;
 
     public UnifiedSearchServiceImpl(SystemMenuService menuService,
-            DocumentApprovalStatusService documentService, NoticeBoardDAO noticeDAO) {
+            DocumentApprovalStatusService documentService, NoticeBoardDAO noticeDAO, UnifiedSearchDAO searchDAO) {
         this.menuService = menuService;
         this.documentService = documentService;
         this.noticeDAO = noticeDAO;
+        this.searchDAO = searchDAO;
     }
 
     @Override
@@ -51,7 +75,8 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
     public SearchResponseVO search(LoginVO user, String keyword, String type, int offset, int limit)
             throws Exception {
         if (user == null || user.getTenantId() == null || user.getTenantId() <= 0
-                || user.getUniqId() == null || !user.getUniqId().matches("[1-9][0-9]*")
+                // 18자리 이하로 제한해 SQL 의 CAST(userId AS bigint) 가 넘치지 않게 한다.
+                || user.getUniqId() == null || !user.getUniqId().matches("[1-9][0-9]{0,17}")
                 || !StringUtils.hasText(user.getId())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
         }
@@ -86,12 +111,14 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
                             matches.size(), offset, limit));
                     break;
                 case "DOCUMENT":
-                    groups.add(readablePaths.contains(DOCUMENT_PATH)
-                            ? documents(user, text, offset, limit) : empty(current, offset, limit));
+                    groups.add(documents(user, text, readablePaths, offset, limit));
                     break;
                 case "NOTICE":
                     groups.add(readablePaths.contains(NOTICE_PATH)
                             ? notices(user, text, offset, limit) : empty(current, offset, limit));
+                    break;
+                case "FILE":
+                    groups.add(files(user, text, readablePaths, offset, limit));
                     break;
                 default:
                     throw new IllegalStateException("Unsupported search type");
@@ -118,7 +145,65 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
                 && !path.contains("\\") && path.chars().noneMatch(Character::isISOControl);
     }
 
-    private SearchGroupVO documents(LoginVO user, String keyword, int offset, int limit) throws Exception {
+    /**
+     * 전자결재와 업무 문서를 하나의 목록으로 병합한다. 두 소스를 같은 윈도(0 ~ offset+limit)로 조회한 뒤
+     * 정렬 키(일시 DESC, 종류 순서 ASC - 결재 먼저, ID DESC)로 병합하고 요청 페이지만 잘라 낸다.
+     */
+    private SearchGroupVO documents(LoginVO user, String keyword, Set<String> readablePaths, int offset, int limit)
+            throws Exception {
+        int window = offset + limit;
+        List<DocumentCandidate> approvals = new ArrayList<>();
+        long approvalTotal = 0L;
+        if (readablePaths.contains(DOCUMENT_PATH)) {
+            // 결재 목록 서비스는 한 번에 200건까지만 허용하므로 윈도를 나누어 조회한다.
+            int fetched = 0;
+            while (fetched < window) {
+                int size = Math.min(APPROVAL_CHUNK_SIZE, window - fetched);
+                DocumentApprovalListPageVO page = approvalPage(user, keyword, fetched, size);
+                if (fetched == 0) {
+                    approvalTotal = page.getTotalRowCount();
+                }
+                for (DocumentApprovalStatusListItemVO item : page.getResultList()) {
+                    approvals.add(approvalCandidate(item));
+                }
+                fetched += size;
+                if (page.getResultList().size() < size || fetched >= approvalTotal) {
+                    break;
+                }
+            }
+        }
+        List<SearchDocType> types = SearchDocType.businessTypes().stream()
+                .filter(docType -> readablePaths.contains(docType.getReadMenuPath()))
+                .collect(Collectors.toList());
+        List<DocumentCandidate> businesses = new ArrayList<>();
+        long businessTotal = 0L;
+        if (!types.isEmpty()) {
+            Map<String, Object> params = new HashMap<>();
+            params.put("tenantId", user.getTenantId());
+            params.put("loginCode", user.getId());
+            // 작업표준서 작성자(created_by bigint)는 사용자 ID 로 비교한다. search() 가 숫자 형식을 검증했다.
+            params.put("userId", user.getUniqId());
+            params.put("keyword", UnifiedSearchDAO.escapeLike(keyword));
+            params.put("types", types);
+            params.put("firstIndex", 0);
+            params.put("recordCountPerPage", window);
+            List<BusinessDocumentRowVO> rows = searchDAO.selectBusinessDocuments(params);
+            Long count = searchDAO.selectBusinessDocumentCount(params);
+            if (rows == null || count == null) {
+                throw new IllegalStateException("업무 문서 검색 결과를 확인할 수 없습니다.");
+            }
+            for (BusinessDocumentRowVO row : rows) {
+                businesses.add(businessCandidate(row));
+            }
+            businessTotal = count;
+        }
+        List<SearchItemVO> items = merge(approvals, businesses).stream()
+                .skip(offset).limit(limit).map(candidate -> candidate.item).collect(Collectors.toList());
+        return new SearchGroupVO("DOCUMENT", items, approvalTotal + businessTotal, offset, limit);
+    }
+
+    private DocumentApprovalListPageVO approvalPage(LoginVO user, String keyword, int offset, int limit)
+            throws Exception {
         DocumentApprovalListQueryVO query = new DocumentApprovalListQueryVO();
         query.setKeyword(keyword);
         query.setOffset(offset);
@@ -129,12 +214,73 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
         if (page == null || page.getResultList() == null) {
             throw new IllegalStateException("문서 검색 결과를 확인할 수 없습니다.");
         }
-        List<SearchItemVO> items = page.getResultList().stream()
-                .map(item -> new SearchItemVO(item.getElectronicApprovalId(), "DOCUMENT", item.getTitle(),
-                        description(item.getDocumentNo(), item.getDrafterName()),
-                        DOCUMENT_PATH + "?approvalId=" + item.getElectronicApprovalId()))
-                .collect(Collectors.toList());
-        return new SearchGroupVO("DOCUMENT", items, page.getTotalRowCount(), offset, limit);
+        return page;
+    }
+
+    private DocumentCandidate approvalCandidate(DocumentApprovalStatusListItemVO item) {
+        SearchItemVO searchItem = new SearchItemVO(item.getElectronicApprovalId(), "DOCUMENT", item.getTitle(),
+                description(item.getDocumentNo(), item.getDrafterName()),
+                DOCUMENT_PATH + "?approvalId=" + item.getElectronicApprovalId(),
+                ChangeDoc.APPROVAL_DOCUMENT.getLabel());
+        // 결재 목록은 updated_at DESC, electronic_approval_id DESC 로 정렬되어 온다.
+        return new DocumentCandidate(searchItem, item.getUpdatedAt(), APPROVAL_RANK, item.getElectronicApprovalId());
+    }
+
+    private DocumentCandidate businessCandidate(BusinessDocumentRowVO row) {
+        SearchDocType docType;
+        try {
+            docType = SearchDocType.valueOf(row.getDocType());
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new IllegalStateException("알 수 없는 업무 문서 종류입니다.", e);
+        }
+        String date = row.getCreatedAt() == null ? null : new SimpleDateFormat("yyyy-MM-dd").format(row.getCreatedAt());
+        SearchItemVO searchItem = new SearchItemVO(row.getDocId(), "DOCUMENT", row.getDocNo(),
+                java.util.stream.Stream.of(date, row.getPartnerName(), ellipsis(row.getRemark()))
+                        .filter(StringUtils::hasText).collect(Collectors.joining(" · ")),
+                docType.getReadMenuPath(), docType.getLabel());
+        return new DocumentCandidate(searchItem, row.getCreatedAt(), docType.ordinal(), row.getDocId());
+    }
+
+    private String ellipsis(String text) {
+        if (!StringUtils.hasText(text)) {
+            return null;
+        }
+        String value = text.trim();
+        if (value.codePointCount(0, value.length()) <= REMARK_MAX_LENGTH) {
+            return value;
+        }
+        return value.substring(0, value.offsetByCodePoints(0, REMARK_MAX_LENGTH)) + "…";
+    }
+
+    /** 두 소스 각각의 정렬 순서를 보존하며 병합한다. */
+    private List<DocumentCandidate> merge(List<DocumentCandidate> left, List<DocumentCandidate> right) {
+        List<DocumentCandidate> merged = new ArrayList<>(left.size() + right.size());
+        int i = 0;
+        int j = 0;
+        while (i < left.size() && j < right.size()) {
+            if (CANDIDATE_ORDER.compare(left.get(i), right.get(j)) <= 0) {
+                merged.add(left.get(i++));
+            } else {
+                merged.add(right.get(j++));
+            }
+        }
+        merged.addAll(left.subList(i, left.size()));
+        merged.addAll(right.subList(j, right.size()));
+        return merged;
+    }
+
+    private static final class DocumentCandidate {
+        private final SearchItemVO item;
+        private final long sortAt;
+        private final int rank;
+        private final long id;
+
+        private DocumentCandidate(SearchItemVO item, Date sortAt, int rank, Long id) {
+            this.item = item;
+            this.sortAt = sortAt == null ? Long.MIN_VALUE : sortAt.getTime();
+            this.rank = rank;
+            this.id = id == null ? Long.MIN_VALUE : id;
+        }
     }
 
     private SearchGroupVO notices(LoginVO user, String keyword, int offset, int limit) throws Exception {
@@ -155,6 +301,49 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
                         NOTICE_PATH + "?dashboardPostId=" + post.getPostId()))
                 .collect(Collectors.toList());
         return new SearchGroupVO("NOTICE", items, count, offset, limit);
+    }
+
+    /**
+     * 파일 검색. (a) 내가 올린 파일 또는 (b) 열람 가능한 부모 문서의 파일. (b) 규칙은 부모 종류의 메뉴 READ 가 있는
+     * 매핑만 전달하며, 실제 부모 문서 열람 판정(작성자·결재 관련자·삭제 여부)은 SQL 이 한다.
+     * 부모로 이동할 수 없는 파일(매핑 없음, 부모 열람 불가)은 path 를 빈 문자열로 둔다.
+     */
+    private SearchGroupVO files(LoginVO user, String keyword, Set<String> readablePaths, int offset, int limit)
+            throws Exception {
+        List<SearchFileParent> rules = SearchFileParent.all().stream()
+                .filter(parent -> readablePaths.contains(parent.getReadMenuPath()))
+                .collect(Collectors.toList());
+        Map<String, Object> params = new HashMap<>();
+        params.put("tenantId", user.getTenantId());
+        params.put("loginCode", user.getId());
+        params.put("userId", user.getUniqId());
+        // 전자결재 관련자 규칙(DocumentApprovalDAO.documentReadAccess)의 파라미터. 결재 서비스 actorParams 와 같다.
+        params.put("drafterId", user.getId());
+        params.put("participantUserId", user.getUniqId());
+        params.put("keyword", UnifiedSearchDAO.escapeLike(keyword));
+        params.put("ownerRules", rules);
+        params.put("firstIndex", offset);
+        params.put("recordCountPerPage", limit);
+        List<FileRowVO> rows = searchDAO.selectFiles(params);
+        Long count = searchDAO.selectFileCount(params);
+        if (rows == null || count == null) {
+            throw new IllegalStateException("파일 검색 결과를 확인할 수 없습니다.");
+        }
+        List<SearchItemVO> items = new ArrayList<>(rows.size());
+        for (FileRowVO row : rows) {
+            items.add(fileItem(row));
+        }
+        return new SearchGroupVO("FILE", items, count, offset, limit);
+    }
+
+    private SearchItemVO fileItem(FileRowVO row) {
+        SearchFileParent parent = SearchFileParent.fromOwnerType(row.getParentType());
+        boolean navigable = parent != null && row.isParentVisible() && row.getParentId() != null;
+        String date = row.getCreatedAt() == null ? null : new SimpleDateFormat("yyyy-MM-dd").format(row.getCreatedAt());
+        String description = java.util.stream.Stream.of(date, navigable ? row.getParentNo() : null)
+                .filter(StringUtils::hasText).collect(Collectors.joining(" · "));
+        return new SearchItemVO(row.getFileId(), "FILE", row.getFileName(), description,
+                navigable ? parent.path(row.getParentId()) : "", parent == null ? null : parent.getLabel());
     }
 
     private String description(String number, String author) {

@@ -14,6 +14,8 @@ import { ContentSplitLayout } from '../../../../shared/components/view-mode/Cont
 import type { CommonViewMode } from '../../../../shared/components/view-mode/commonViewTypes';
 import { FeedView } from '../../../../shared/components/view-mode/FeedView';
 import { FeedViewSkeleton } from '../../../../shared/components/view-mode/FeedViewSkeleton';
+import { KanbanViewSkeleton } from '../../../../shared/components/view-mode/KanbanViewSkeleton';
+import { readStoredViewMode, writeStoredViewMode } from '../../../../shared/components/view-mode/viewModeStorage';
 import { FileView } from '../../../../shared/components/view-mode/FileView';
 import { ListView } from '../../../../shared/components/view-mode/ListView';
 import { ListViewSkeleton } from '../../../../shared/components/view-mode/ListViewSkeleton';
@@ -139,7 +141,10 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
     [room, prefs],
   );
   const hasColumns = (room?.columns.length ?? 0) > 0;
-  const requestedView = room ? (viewByRoom[room.id] ?? room.defaultView) : 'feed';
+  // 방별로 마지막에 고른 보기를 기억한다. 저장된 값이 없으면 방 기본 보기를 쓴다.
+  const requestedView = room
+    ? (viewByRoom[room.id] ?? readStoredViewMode(`workspace:${room.id}`) ?? room.defaultView)
+    : 'feed';
   const view: CommonViewMode = requestedView === 'kanban' && !hasColumns ? 'feed' : requestedView;
 
   // 칸반 보기는 컬럼별로, 나머지 보기는 방 전체를 20건씩 불러온다. 보기를 바꾸면 해당 방식으로 다시 조회한다.
@@ -286,7 +291,13 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
     if (postsState.loading) {
       return (
         <Box role="status" aria-label="글 불러오는 중" sx={{ width: '100%', py: 2 }}>
-          {view === 'list' ? <ListViewSkeleton /> : <FeedViewSkeleton />}
+          {view === 'list' ? (
+            <ListViewSkeleton />
+          ) : view === 'kanban' ? (
+            <KanbanViewSkeleton layout={isNarrow ? 'tabs' : 'board'} />
+          ) : (
+            <FeedViewSkeleton />
+          )}
         </Box>
       );
     }
@@ -405,7 +416,10 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
           enableFileView
           pinnedCount={postCount}
           mode={view}
-          onChange={(next) => setViewByRoom((current) => ({ ...current, [room.id]: next }))}
+          onChange={(next) => {
+            writeStoredViewMode(`workspace:${room.id}`, next);
+            setViewByRoom((current) => ({ ...current, [room.id]: next }));
+          }}
           countLabel="글"
           modeLabel="글 보기 방식"
           filterAction={

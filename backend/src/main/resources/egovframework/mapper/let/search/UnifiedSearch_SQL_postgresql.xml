@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="UnifiedSearchDAO">
+
+    <resultMap id="businessDocumentRowMap" type="egovframework.let.search.domain.model.BusinessDocumentRowVO">
+        <result property="docType" column="doc_type"/>
+        <result property="docId" column="doc_id"/>
+        <result property="docNo" column="doc_no"/>
+        <result property="partnerName" column="partner_name"/>
+        <result property="remark" column="remark"/>
+        <!-- 정렬 기준 시각: GREATEST(created_at, updated_at) -->
+        <result property="createdAt" column="sort_at"/>
+    </resultMap>
+
+    <!--
+      작성자 비교값. 작업표준서(created_by bigint = 사용자 ID)는 userId(LoginVO.uniqId, 서비스가 숫자 검증)를,
+      그 외는 로그인 코드를 바인딩한다. ${type} 은 foreach 항목 이름(t 또는 r.docType)이다.
+    -->
+    <sql id="authorValue"><choose><when test="${type}.authorUserId">CAST(#{userId} AS bigint)</when><otherwise>#{loginCode}</otherwise></choose></sql>
+
+    <!--
+      종류별 SELECT 를 UNION ALL 로 결합한다. 식별자(테이블/컬럼/조건)는 SearchDocType 상수의 ${} 이고
+      tenantId, loginCode, keyword 는 모두 #{} 바인딩이다. keyword 는 호출 측에서 escapeLike 를 적용한다.
+    -->
+    <sql id="unionBody">
+        <foreach collection="types" item="t" separator=" UNION ALL ">
+            SELECT '${t.name()}'::varchar AS doc_type,
+                   ${t.ordinal()} AS type_order,
+                   h.${t.idColumn}::bigint AS doc_id,
+                   h.${t.numberColumn}::varchar AS doc_no,
+                   <if test="t.partnerNameSql != null">(${t.partnerNameSql})::varchar</if><if test="t.partnerNameSql == null">NULL::varchar</if> AS partner_name,
+                   <if test="t.hasRemark()">h.remark::varchar</if><if test="!t.hasRemark()">NULL::varchar</if> AS remark,
+                   GREATEST(h.created_at, h.updated_at) AS sort_at
+              FROM ${t.table} h
+             WHERE h.tenant_id = #{tenantId}
+               AND h.${t.authorColumn} = <include refid="authorValue"><property name="type" value="t"/></include>
+               <if test="t.activeCondition != null">AND ${t.activeCondition}</if>
+               <if test="keyword != null and keyword != ''">
+               AND (h.${t.numberColumn} ILIKE ('%' || #{keyword} || '%') ESCAPE '\'
+                   <if test="t.hasRemark()">OR h.remark ILIKE ('%' || #{keyword} || '%') ESCAPE '\'</if>
+                   <if test="t.partnerNameSql != null">OR (${t.partnerNameSql}) ILIKE ('%' || #{keyword} || '%') ESCAPE '\'</if>
+                   )
+               </if>
+        </foreach>
+    </sql>
+
+    <select id="selectBusinessDocuments" parameterType="map" resultMap="businessDocumentRowMap">
+        SELECT d.doc_type, d.doc_id, d.doc_no, d.partner_name, d.remark, d.sort_at
+          FROM (<include refid="unionBody"/>) d
+         ORDER BY sort_at DESC, type_order ASC, doc_id DESC
+         LIMIT #{recordCountPerPage} OFFSET #{firstIndex}
+    </select>
+
+    <select id="selectBusinessDocumentCount" parameterType="map" resultType="long">
+        SELECT COUNT(*) FROM (<include refid="unionBody"/>) d
+    </select>
+
+    <resultMap id="fileRowMap" type="egovframework.let.search.domain.model.FileRowVO">
+        <id property="fileId" column="file_id"/>
+        <result property="fileName" column="file_name"/>
+        <result property="ownerType" column="owner_type"/>
+        <result property="ownerId" column="owner_id"/>
+        <result property="uploadedBy" column="uploaded_by"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="parentType" column="parent_type"/>
+        <result property="parentId" column="parent_id"/>
+        <result property="parentVisible" column="parent_visible"/>
+        <result property="parentNo" column="parent_no"/>
+    </resultMap>
+
+    <!--
+      파일 후보(같은 tenant, 삭제 안 됨, 첨부(ATTACHMENT)만 - 본문 삽입 이미지 EMBEDDED 제외, 파일명 부분일치). 저장 위치 컬럼은 읽지 않는다.
+      댓글 첨부(*_COMMENT)의 owner_id 는 댓글 ID 이므로 tb_common_comment 의 owner_type/owner_id 로 부모 문서를 환원한다.
+    -->
+    <sql id="fileBase">
+        SELECT f.file_id, f.tenant_id, f.file_name, f.owner_type, f.owner_id, f.uploaded_by, f.created_at,
+               CASE WHEN f.owner_type LIKE '%\_COMMENT' ESCAPE '\' THEN c.owner_type ELSE f.owner_type END AS parent_type,
+               CASE WHEN f.owner_type LIKE '%\_COMMENT' ESCAPE '\' THEN c.owner_id ELSE f.owner_id END AS parent_id
+          FROM tb_common_file f
+          LEFT JOIN tb_common_comment c
+            ON f.owner_type LIKE '%\_COMMENT' ESCAPE '\'
+           AND c.tenant_id = f.tenant_id
+           AND c.comment_id = f.owner_id
+           AND c.owner_type || '_COMMENT' = f.owner_type
+           AND c.deleted_yn = 'N'
+         WHERE f.tenant_id = #{tenantId}
+           AND f.deleted_yn = 'N'
+           AND f.file_usage_type = 'ATTACHMENT'
+           <if test="keyword != null and keyword != ''">
+           AND f.file_name ILIKE ('%' || #{keyword} || '%') ESCAPE '\'
+           </if>
+    </sql>
+
+    <!--
+      parent_visible: 부모 문서를 열람할 수 있는지((b) 조건). ownerRules 는 서비스가 메뉴 READ 로 거른 SearchFileParent 목록이다.
+      전자결재는 결재 Mapper 의 관련자 조건(DocumentApprovalDAO.documentReadAccess)을 그대로 공유한다.
+    -->
+    <sql id="visibleFiles">
+        SELECT b.*,
+               <choose>
+                   <when test="ownerRules != null and !ownerRules.isEmpty()">
+                   CASE
+                   <foreach collection="ownerRules" item="r">
+                       WHEN b.parent_type = '${r.ownerType}' THEN EXISTS (
+                       <choose>
+                           <when test="r.kind == 'APPROVAL'">
+                           SELECT 1 FROM public.tb_electronic_approval_main m
+                            WHERE m.tenant_id = b.tenant_id
+                              AND m.electronic_approval_id = b.parent_id
+                              AND m.deleted_yn = 'N'
+                              <include refid="DocumentApprovalDAO.documentReadAccess"/>
+                           </when>
+                           <when test="r.kind == 'NOTICE'">
+                           SELECT 1 FROM tb_board_post h
+                            WHERE h.tenant_id = b.tenant_id
+                              AND h.post_id = b.parent_id
+                              AND h.board_type_code = 'NOTICE'
+                              AND h.is_deleted = 'N'
+                           </when>
+                           <otherwise>
+                           SELECT 1 FROM ${r.docType.table} h
+                            WHERE h.tenant_id = b.tenant_id
+                              AND h.${r.docType.idColumn} = b.parent_id
+                              AND h.${r.docType.authorColumn} = <include refid="authorValue"><property name="type" value="r.docType"/></include>
+                              <if test="r.docType.activeCondition != null">AND ${r.docType.activeCondition}</if>
+                           </otherwise>
+                       </choose>
+                       )
+                   </foreach>
+                   ELSE FALSE END
+                   </when>
+                   <otherwise>FALSE</otherwise>
+               </choose> AS parent_visible
+          FROM (<include refid="fileBase"/>) b
+    </sql>
+
+    <select id="selectFiles" parameterType="map" resultMap="fileRowMap">
+        SELECT v.file_id, v.file_name, v.owner_type, v.owner_id, v.uploaded_by, v.created_at,
+               v.parent_type, v.parent_id, v.parent_visible,
+               <choose>
+                   <when test="ownerRules != null and !ownerRules.isEmpty()">
+                   CASE WHEN v.parent_visible THEN
+                       CASE
+                       <foreach collection="ownerRules" item="r">
+                           WHEN v.parent_type = '${r.ownerType}' THEN (
+                           <choose>
+                               <when test="r.kind == 'APPROVAL'">
+                               SELECT m.document_no::varchar FROM public.tb_electronic_approval_main m
+                                WHERE m.tenant_id = v.tenant_id AND m.electronic_approval_id = v.parent_id
+                               </when>
+                               <when test="r.kind == 'NOTICE'">
+                               SELECT h.doc_no::varchar FROM tb_board_post h
+                                WHERE h.tenant_id = v.tenant_id AND h.post_id = v.parent_id
+                               </when>
+                               <otherwise>
+                               SELECT h.${r.docType.numberColumn}::varchar FROM ${r.docType.table} h
+                                WHERE h.tenant_id = v.tenant_id AND h.${r.docType.idColumn} = v.parent_id
+                               </otherwise>
+                           </choose>
+                           )
+                       </foreach>
+                       END
+                   END
+                   </when>
+                   <otherwise>NULL::varchar</otherwise>
+               </choose> AS parent_no
+          FROM (<include refid="visibleFiles"/>) v
+         WHERE (v.uploaded_by = #{loginCode} OR v.parent_visible)
+         ORDER BY v.created_at DESC, v.file_id DESC
+         LIMIT #{recordCountPerPage} OFFSET #{firstIndex}
+    </select>
+
+    <select id="selectFileCount" parameterType="map" resultType="long">
+        SELECT COUNT(*)
+          FROM (<include refid="visibleFiles"/>) v
+         WHERE (v.uploaded_by = #{loginCode} OR v.parent_visible)
+    </select>
+</mapper>
