@@ -9,6 +9,7 @@ import AppRouter from './routes/AppRouter';
 import { AppSettingsProvider } from './shared/context/AppSettingsContext';
 import { NotificationProvider } from './shared/context/NotificationContext';
 import { RealtimeBridge } from './shared/components/RealtimeBridge';
+import { RouteErrorFallback } from './shared/components/RouteErrorFallback';
 
 const NoticeLoginPopupHost = lazy(() =>
   import('./pages/groupware/community/notice/components/NoticeLoginPopupHost').then(
@@ -21,6 +22,7 @@ function App() {
     const routes = [
       {
         path: '*',
+        errorElement: <RouteErrorFallback />,
         element: (
           <>
             <AppRouter />

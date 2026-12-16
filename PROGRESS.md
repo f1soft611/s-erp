@@ -4,6 +4,11 @@
 
 ### 최근 작업내역
 
+- [완료·배포 확인 대기] 배포 후 청크 로드 오류(`Failed to fetch dynamically imported module`) 자동 복구.
+  - 작업 유형: 프론트엔드 오류 수정.
+  - 주요 변경사항: 청크 로드 실패 시 1회 자동 새로고침(30초 내 재시도 차단)과 라우터 `errorElement` 한글 안내 화면을 추가했다.
+  - 관련 파일: `frontend/src/shared/chunkReload.ts`, `frontend/src/shared/components/RouteErrorFallback.tsx`, `main.tsx`, `App.tsx`; [결과](docs/result/20261216/chunk-load-error-reload/20261216_004_청크로드오류_자동복구_결과서.md).
+  - 작업 결과: 단위 테스트 2건·`tsc -b` 통과. 빌드 스크립트·전체 테스트·배포 환경 확인은 미수행이다.
 - [완료·브라우저 확인 대기] 공지사항 목록 댓글 수 0 표시 오류 수정.
   - 작업 유형: 백엔드 오류 수정(MyBatis 매퍼).
   - 주요 변경사항: 댓글 수 일괄 조회 쿼리의 별칭이 따옴표가 없어 PostgreSQL이 소문자로 반환, 서비스가 키를 못 찾아 모든 공지 댓글 수가 0이던 문제를 수정했다. 같은 결함의 결재 사용자 댓글 수 쿼리도 함께 수정했다.
