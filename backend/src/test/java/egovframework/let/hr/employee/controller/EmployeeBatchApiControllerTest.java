@@ -21,6 +21,7 @@ import egovframework.let.hr.employee.domain.model.EmployeeBatchSaveRequestVO;
 import egovframework.let.hr.employee.domain.model.EmployeeBatchSaveResultVO;
 import egovframework.let.hr.employee.service.EmployeeBatchService;
 import egovframework.let.hr.employee.service.EmployeeService;
+import egovframework.let.system.protection.MenuPermissionGuard;
 
 class EmployeeBatchApiControllerTest {
 
@@ -34,7 +35,8 @@ class EmployeeBatchApiControllerTest {
     }
 
     private static EmployeeApiController controller(EmployeeBatchService batch) {
-        return new EmployeeApiController(new ResultVoHelper(), mock(EmployeeService.class), batch);
+        return new EmployeeApiController(
+                new ResultVoHelper(), mock(EmployeeService.class), batch, mock(MenuPermissionGuard.class));
     }
 
     @Test

@@ -17,5 +17,7 @@ export const SHORT_LINK_DESTINATIONS: Record<ShortLinkContentType, { path: strin
   QUALITY_INSPECTION: { path: '/quality/inspect/inspect-status', param: 'qualityInspectionId' },
   WORK_STANDARD: { path: '/co/work-standard/work-standard-status', param: 'workStandardId' },
   STOCK_OPENING: { path: '/stock/opening-status', param: 'openingId' },
+  PRODUCTION_PACKAGE: { path: '/pr/order/status', param: 'productionPackageId' },
+  PRODUCTION_BATCH: { path: '/pr/order/status', param: 'productionBatchId' },
   WORKSPACE_POST: { path: '/groupware/community/workspace', param: 'workspacePostId' },
 };

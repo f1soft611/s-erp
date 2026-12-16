@@ -1,31 +1,20 @@
 import {
   useCallback, useEffect, useMemo, useRef, useState,
 } from 'react';
-import type { F1GridChanges, F1GridRef } from '@f1soft/f1-grid';
+import type { F1GridRef } from '@f1soft/f1-grid';
 import { usePageMessages } from '../../../../../shared/hooks/usePageMessages';
 import { usePageSearchDefaults } from '../../../../../shared/hooks/usePageSearchDefaults';
 import { useNotification } from '../../../../../shared/context/notification';
 import { toPageSearchFields } from '../../../../../shared/components/page-search/searchFields';
 import type { PageSearchFieldValue } from '../../../../../shared/components/page-search/searchFields';
-import type { BatchGenerateGroupDraft } from '../../create/components/BatchGenerateDialog';
-import { createPackageColumns } from '../../create/data/productionOrderColumns';
-import {
-  cancelPackage,
-  generateBatches,
-  listBatches,
-  listMaterialSummary,
-  listPackages,
-  previewBatches,
-  updateBatchQty,
-  updatePackage,
-} from '../../create/services/productionOrder.service';
+import { createPackageColumns, MATERIAL_CATEGORY_SEARCH_FIELD } from '../../create/data/productionOrderColumns';
+import { listBatches, listMaterialSummary, listPackages } from '../../create/services/productionOrder.service';
 import type {
   ProductionBatchItem,
   ProductionMaterialSummary,
   ProductionPackageItem,
 } from '../../create/types/productionOrder.types';
 
-type RowId = string | number;
 type SearchValues = Record<string, PageSearchFieldValue>;
 
 const SEARCH_COLUMNS = createPackageColumns(false);
@@ -42,7 +31,10 @@ export function useProductionOrderStatus() {
   const { validationMessages, warning, error, setError, clearMessages } = usePageMessages();
   const { showSuccess } = useNotification();
 
-  const detailFields = useMemo(() => toPageSearchFields(SEARCH_COLUMNS), []);
+  const detailFields = useMemo(
+    () => [...toPageSearchFields(SEARCH_COLUMNS), MATERIAL_CATEGORY_SEARCH_FIELD],
+    [],
+  );
   const {
     values: defaultValues, loading: defaultsLoading, error: defaultsError, retry: retryDefaults, initialLoad: defaultsInitialLoad,
   } = usePageSearchDefaults(detailFields, true);
@@ -54,25 +46,31 @@ export function useProductionOrderStatus() {
 
   const [tabIndex, setTabIndex] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [searched, setSearched] = useState(false);
 
   const [packageBaseline, setPackageBaseline] = useState<ProductionPackageItem[]>([]);
-  const [packageActive, setPackageActive] = useState<ProductionPackageItem[]>([]);
-  const [packageDirty, setPackageDirty] = useState(false);
-  const [selectedPackageIds, setSelectedPackageIds] = useState<RowId[]>([]);
   const packageGridRef = useRef<F1GridRef<ProductionPackageItem>>(null);
 
   const [batchBaseline, setBatchBaseline] = useState<ProductionBatchItem[]>([]);
-  const [batchActive, setBatchActive] = useState<ProductionBatchItem[]>([]);
-  const [batchDirty, setBatchDirty] = useState(false);
   const batchGridRef = useRef<F1GridRef<ProductionBatchItem>>(null);
 
   const [materialSummary, setMaterialSummary] = useState<ProductionMaterialSummary[]>([]);
-  const [openedSourceNo, setOpenedSourceNo] = useState<string | null>(null);
+  // 계량계획(BOM소요량) 탭 전용 조회조건(품목구분, 조회조건 안의 "선택" 박스). 빈 값이면 전체 표시.
+  const materialCategoryFilter = useMemo(() => {
+    const raw = appliedDetailValues.materialCategory;
+    return typeof raw === 'string' && raw ? raw.split(',') : [];
+  }, [appliedDetailValues.materialCategory]);
+  const filteredMaterialSummary = useMemo(
+    () => (materialCategoryFilter.length === 0
+      ? materialSummary
+      : materialSummary.filter((row) => materialCategoryFilter.includes(row.category))),
+    [materialSummary, materialCategoryFilter],
+  );
 
-  const [batchGenerateOpen, setBatchGenerateOpen] = useState(false);
-  const [batchGenerateGroups, setBatchGenerateGroups] = useState<BatchGenerateGroupDraft[]>([]);
+  const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null);
+  const [packageEditorMode, setPackageEditorMode] = useState<'view' | 'edit' | null>(null);
+  const [selectedBatchId, setSelectedBatchId] = useState<number | null>(null);
+  const [batchEditorMode, setBatchEditorMode] = useState<'view' | 'edit' | null>(null);
 
   const runSearch = useCallback(async (values: SearchValues) => {
     const { from, to } = toDateRange(values);
@@ -89,12 +87,7 @@ export function useProductionOrderStatus() {
         listMaterialSummary(undefined, from, to),
       ]);
       setPackageBaseline(packages);
-      setPackageActive(packages);
-      setPackageDirty(false);
-      setSelectedPackageIds([]);
       setBatchBaseline(batches);
-      setBatchActive(batches);
-      setBatchDirty(false);
       setMaterialSummary(materials);
       setSearched(true);
     } catch (cause) {
@@ -126,153 +119,66 @@ export function useProductionOrderStatus() {
     void runSearch(defaultValues);
   }, [defaultValues, runSearch]);
 
-  const runBusy = useCallback(async (work: () => Promise<void>) => {
-    setBusy(true);
-    clearMessages();
-    try {
-      await work();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '처리 중 오류가 발생했습니다.');
-    } finally {
-      setBusy(false);
-    }
-  }, [clearMessages, setError]);
-
-  const handlePackageSelectionChange = useCallback((nextIds: RowId[]) => {
-    setSelectedPackageIds(nextIds);
+  const openPackageDetail = useCallback((row: ProductionPackageItem) => {
+    setSelectedBatchId(null);
+    setBatchEditorMode(null);
+    setSelectedPackageId(row.productionPackageId);
   }, []);
-
-  const handlePackageChangesChange = useCallback((changes: F1GridChanges<ProductionPackageItem>) => {
-    const updated = new Map(changes.updatedRows.map((row) => [row.productionPackageId, row]));
-    if (updated.size > 0) setPackageDirty(true);
-    setPackageActive(packageBaseline.map((row) => updated.get(row.productionPackageId) ?? row));
-  }, [packageBaseline]);
-
-  const savePackageChanges = useCallback(() => {
-    const current = packageGridRef.current?.getRows() ?? packageActive;
-    const baselineById = new Map(packageBaseline.map((row) => [row.productionPackageId, row]));
-    const changed = current.filter((row) => {
-      const base = baselineById.get(row.productionPackageId);
-      return base && (base.qtyEa !== row.qtyEa || base.deliveryDt !== row.deliveryDt || base.remark !== row.remark
-        || base.cancelAt !== row.cancelAt || base.outsourcedAt !== row.outsourcedAt);
-    });
-    if (changed.length === 0) return;
-    void runBusy(async () => {
-      await Promise.all(changed.map((row) => updatePackage(row.productionPackageId, {
-        qtyEa: row.qtyEa,
-        deliveryDt: row.deliveryDt,
-        remark: row.remark,
-        cancelAt: row.cancelAt,
-        outsourcedAt: row.outsourcedAt,
-      })));
-      await runSearch(appliedDetailValues);
-      showSuccess(`포장계획 ${changed.length}건을 저장했습니다.`);
-    });
-  }, [appliedDetailValues, packageActive, packageBaseline, runBusy, runSearch, showSuccess]);
-
-  const removeSelectedPackages = useCallback(() => {
-    if (selectedPackageIds.length === 0) return;
-    void runBusy(async () => {
-      const ids = selectedPackageIds.map((id) => Number(id));
-      const failed: string[] = [];
-      await Promise.all(ids.map(async (id) => {
-        try {
-          await cancelPackage(id);
-        } catch (cause) {
-          const row = packageActive.find((item) => item.productionPackageId === id);
-          failed.push(`${row?.packageNo ?? id}: ${cause instanceof Error ? cause.message : '삭제 실패'}`);
-        }
-      }));
-      await runSearch(appliedDetailValues);
-      if (failed.length > 0) setError(`일부 행을 뺄 수 없습니다(연결된 배치가 있으면 배합계획을 먼저 취소하세요).\n${failed.join('\n')}`);
-      else showSuccess('선택한 포장계획을 취소했습니다.');
-    });
-  }, [appliedDetailValues, packageActive, runBusy, runSearch, selectedPackageIds, setError, showSuccess]);
-
-  const openBatchGenerateDialog = useCallback(() => {
-    clearMessages();
-    const selected = new Set(selectedPackageIds.map((id) => Number(id)));
-    const rows = packageActive.filter((row) => selected.has(row.productionPackageId));
-    if (rows.length === 0) return;
-    void runBusy(async () => {
-      const preview = await previewBatches({ rows: rows.map((row) => ({ materialId: row.materialId, qtyEa: row.qtyEa })) });
-      if (preview.groups.length === 0) {
-        setError('같은 품군(반제품)으로 묶을 수 있는 포장계획 행을 체크해 주세요.');
-        return;
-      }
-      const groups: BatchGenerateGroupDraft[] = preview.groups.map((group) => ({
-        groupMaterialId: group.groupMaterialId,
-        groupMaterialName: group.groupMaterialName ?? '',
-        packageCount: group.packageCount,
-        totalQty: group.totalQty,
-        qtyBasis: group.qtyBasis,
-        qtyUnit: group.qtyUnit,
-        blocked: group.blocked,
-        blockedReason: group.blockedReason,
-        hasExistingBatch: rows.some((row) => row.groupMaterialId === group.groupMaterialId && row.batchCount > 0),
-        existingBatchCount: rows.find((row) => row.groupMaterialId === group.groupMaterialId)?.batchCount ?? 0,
-      }));
-      setBatchGenerateGroups(groups);
-      setBatchGenerateOpen(true);
-    });
-  }, [clearMessages, packageActive, runBusy, selectedPackageIds, setError]);
-
-  const confirmBatchGenerate = useCallback((batchCounts: Record<number, number>) => {
-    setBatchGenerateOpen(false);
-    const selected = new Set(selectedPackageIds.map((id) => Number(id)));
-    const groups = Array.from(new Set(packageActive
-      .filter((row) => selected.has(row.productionPackageId) && row.groupMaterialId !== null)
-      .map((row) => row.groupMaterialId as number)))
-      .map((groupMaterialId) => ({
-        groupMaterialId,
-        packageIds: packageActive
-          .filter((row) => selected.has(row.productionPackageId) && row.groupMaterialId === groupMaterialId)
-          .map((row) => row.productionPackageId),
-        batchCount: batchCounts[groupMaterialId] ?? 1,
-      }));
-    if (groups.length === 0) return;
-    void runBusy(async () => {
-      const created = await generateBatches({ groups });
-      await runSearch(appliedDetailValues);
-      showSuccess(`배합계획 ${created.length}건을 생성했습니다.`);
-      setTabIndex(1);
-    });
-  }, [appliedDetailValues, packageActive, runBusy, runSearch, selectedPackageIds, showSuccess]);
-
-  const handleBatchChangesChange = useCallback((changes: F1GridChanges<ProductionBatchItem>) => {
-    const updated = new Map(changes.updatedRows.map((row) => [row.productionBatchId, row]));
-    if (updated.size > 0) setBatchDirty(true);
-    setBatchActive(batchBaseline.map((row) => updated.get(row.productionBatchId) ?? row));
-  }, [batchBaseline]);
-
-  const saveBatchChanges = useCallback(() => {
-    const current = batchGridRef.current?.getRows() ?? batchActive;
-    const baselineById = new Map(batchBaseline.map((row) => [row.productionBatchId, row]));
-    const changed = current.filter((row) => {
-      const base = baselineById.get(row.productionBatchId);
-      return base && (base.batchQty !== row.batchQty || base.cancelAt !== row.cancelAt);
-    });
-    if (changed.length === 0) return;
-    void runBusy(async () => {
-      await Promise.all(changed.map((row) => updateBatchQty(row.productionBatchId, {
-        batchQty: row.batchQty,
-        cancelAt: row.cancelAt,
-      })));
-      await runSearch(appliedDetailValues);
-      showSuccess(`배치 ${changed.length}건의 수량을 저장했습니다.`);
-    });
-  }, [appliedDetailValues, batchActive, batchBaseline, runBusy, runSearch, showSuccess]);
-
-  const openSourcePackage = useCallback((row: ProductionPackageItem) => {
-    setOpenedSourceNo(row.packageNo);
+  const closePackageDetail = useCallback(() => {
+    setSelectedPackageId(null);
+    setPackageEditorMode(null);
   }, []);
-  const openSourceBatch = useCallback((row: ProductionBatchItem) => {
-    setOpenedSourceNo(row.batchNo);
+  const selectedPackage = useMemo(
+    () => packageBaseline.find((row) => row.productionPackageId === selectedPackageId) ?? null,
+    [packageBaseline, selectedPackageId],
+  );
+  const openPackageEditor = useCallback((mode: 'view' | 'edit') => setPackageEditorMode(mode), []);
+  const closePackageEditor = useCallback(() => setPackageEditorMode(null), []);
+  const handlePackageSaved = useCallback(() => {
+    setPackageEditorMode(null);
+    void runSearch(appliedDetailValues);
+    showSuccess('포장계획을 저장했습니다.');
+  }, [appliedDetailValues, runSearch, showSuccess]);
+  const handlePackageCanceled = useCallback(() => {
+    setSelectedPackageId(null);
+    setPackageEditorMode(null);
+    void runSearch(appliedDetailValues);
+    showSuccess('포장계획을 취소했습니다.');
+  }, [appliedDetailValues, runSearch, showSuccess]);
+  const packageMaterialRows = useMemo(
+    () => (selectedPackage ? materialSummary.filter((row) => row.sourceNo === selectedPackage.packageNo) : []),
+    [materialSummary, selectedPackage],
+  );
+
+  const openBatchDetail = useCallback((row: ProductionBatchItem) => {
+    setSelectedPackageId(null);
+    setPackageEditorMode(null);
+    setSelectedBatchId(row.productionBatchId);
   }, []);
-  const closeSourceMaterial = useCallback(() => setOpenedSourceNo(null), []);
-  const sourceMaterialRows = useMemo(
-    () => (openedSourceNo ? materialSummary.filter((row) => row.sourceNo === openedSourceNo) : []),
-    [materialSummary, openedSourceNo],
+  const closeBatchDetail = useCallback(() => {
+    setSelectedBatchId(null);
+    setBatchEditorMode(null);
+  }, []);
+  const selectedBatch = useMemo(
+    () => batchBaseline.find((row) => row.productionBatchId === selectedBatchId) ?? null,
+    [batchBaseline, selectedBatchId],
+  );
+  const openBatchEditor = useCallback((mode: 'view' | 'edit') => setBatchEditorMode(mode), []);
+  const closeBatchEditor = useCallback(() => setBatchEditorMode(null), []);
+  const handleBatchSaved = useCallback(() => {
+    setBatchEditorMode(null);
+    void runSearch(appliedDetailValues);
+    showSuccess('배치 수량을 저장했습니다.');
+  }, [appliedDetailValues, runSearch, showSuccess]);
+  const handleBatchDeleted = useCallback(() => {
+    setSelectedBatchId(null);
+    setBatchEditorMode(null);
+    void runSearch(appliedDetailValues);
+    showSuccess('배합계획을 삭제했습니다.');
+  }, [appliedDetailValues, runSearch, showSuccess]);
+  const batchMaterialRows = useMemo(
+    () => (selectedBatch ? materialSummary.filter((row) => row.sourceNo === selectedBatch.batchNo) : []),
+    [materialSummary, selectedBatch],
   );
 
   return {
@@ -287,18 +193,20 @@ export function useProductionOrderStatus() {
     retryDefaults,
     searched,
     tabIndex, setTabIndex,
-    loading, busy,
+    loading,
     validationMessages, warning, error, setError, clearMessages,
 
-    packageGridRef, packageBaseline, selectedPackageIds, packageDirty,
-    handlePackageSelectionChange, handlePackageChangesChange, savePackageChanges, removeSelectedPackages,
+    packageGridRef, packageBaseline,
+    selectedPackageId, selectedPackage, openPackageDetail, closePackageDetail,
+    packageEditorMode, openPackageEditor, closePackageEditor, handlePackageSaved, handlePackageCanceled,
+    packageMaterialRows,
 
-    batchGridRef, batchBaseline, batchActive, batchDirty,
-    handleBatchChangesChange, saveBatchChanges,
+    batchGridRef, batchBaseline,
+    selectedBatchId, selectedBatch, openBatchDetail, closeBatchDetail,
+    batchEditorMode, openBatchEditor, closeBatchEditor, handleBatchSaved, handleBatchDeleted,
+    batchMaterialRows,
 
     materialSummary,
-    openedSourceNo, sourceMaterialRows, openSourcePackage, openSourceBatch, closeSourceMaterial,
-
-    batchGenerateOpen, setBatchGenerateOpen, batchGenerateGroups, openBatchGenerateDialog, confirmBatchGenerate,
+    filteredMaterialSummary,
   };
 }

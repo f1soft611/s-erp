@@ -1,5 +1,6 @@
 import Link from '@mui/material/Link';
 import type { F1GridColumn } from '@f1soft/f1-grid';
+import type { PageSearchField } from '../../../../../shared/components/page-search/searchFields';
 import { decimalColumnOptions, getDecimalColumnContract } from '../../../../../shared/services/decimalColumnContract';
 import type {
   ProductionBatchItem,
@@ -40,10 +41,24 @@ const PRODUCTION_DT_SEARCH = {
   },
 };
 
+/** 생산지시현황 "계량계획(BOM소요량)" 탭 전용 조회조건(수주현황의 "선택" 그룹 박스와 같은 자리). */
+export const MATERIAL_CATEGORY_SEARCH_FIELD: PageSearchField = {
+  field: 'materialCategory',
+  label: '품목구분',
+  type: 'select',
+  searchSpan: 1,
+  group: '선택',
+  multiple: true,
+  options: [
+    { value: '원자재', label: '원자재' },
+    { value: '부자재', label: '부자재' },
+  ],
+};
+
 export function createPackageColumns(
   editable: boolean,
   onOpenWorkStandard?: (workStandardId: number) => void,
-  onOpenPackage?: (row: ProductionPackageItem) => void,
+  onOpenDetail?: (row: ProductionPackageItem) => void,
 ): F1GridColumn<ProductionPackageItem>[] {
   const readOnly = { editable: false } as const;
   const noSearch = { search: { hidden: true } } as const;
@@ -55,16 +70,16 @@ export function createPackageColumns(
       align: 'center',
       ...readOnly,
       ...noSearch,
-      renderCell: onOpenPackage
+      renderCell: onOpenDetail
         ? ({ row }) => (
           <Link
             component="button"
             type="button"
             underline="hover"
-            aria-label={`${row.packageNo} 소요자재 보기`}
+            aria-label={`${row.packageNo} 상세보기`}
             onClick={(event) => {
               event.stopPropagation();
-              onOpenPackage(row);
+              onOpenDetail(row);
             }}
           >
             {row.packageNo}
@@ -160,28 +175,28 @@ export function createPackageColumns(
 
 export function createBatchColumns(
   editable: boolean,
-  onOpenBatch?: (row: ProductionBatchItem) => void,
+  onOpenDetail?: (row: ProductionBatchItem) => void,
 ): F1GridColumn<ProductionBatchItem>[] {
   const readOnly = { editable: false } as const;
   const noSearch = { search: { hidden: true } } as const;
   return [
     {
       field: 'batchNo',
-      headerName: '배치번호',
+      headerName: '배합번호',
       width: 150,
       align: 'center',
       ...readOnly,
       ...noSearch,
-      renderCell: onOpenBatch
+      renderCell: onOpenDetail
         ? ({ row }) => (
           <Link
             component="button"
             type="button"
             underline="hover"
-            aria-label={`${row.batchNo} 소요자재 보기`}
+            aria-label={`${row.batchNo} 상세보기`}
             onClick={(event) => {
               event.stopPropagation();
-              onOpenBatch(row);
+              onOpenDetail(row);
             }}
           >
             {row.batchNo}
@@ -189,7 +204,8 @@ export function createBatchColumns(
         )
         : undefined,
     },
-    { field: 'productionDt', headerName: '생산일자', type: 'date', width: 110, align: 'center', ...readOnly, search: PRODUCTION_DT_SEARCH },
+    { field: 'productionDt', headerName: '배합일자', type: 'date', width: 110, align: 'center', ...readOnly, search: PRODUCTION_DT_SEARCH },
+    { field: 'weighingDt', headerName: '계량일자', type: 'date', width: 110, align: 'center', ...readOnly, ...noSearch },
     { field: 'groupMaterialName', headerName: '품군', width: 160, ...readOnly, ...noSearch },
     { field: 'groupMaterialCode', headerName: '품목코드', width: 110, align: 'center', ...readOnly, ...noSearch },
     { field: 'unit', headerName: '단위', width: 64, align: 'center', ...readOnly, ...noSearch },
@@ -210,7 +226,7 @@ export function createBatchColumns(
     { field: 'stockQty', headerName: '재고수량', ...decimalColumnOptions(DECIMAL_COLUMNS, 'stockQty'), width: 100, align: 'right', ...readOnly, ...noSearch },
     { field: 'deliveryDt', headerName: '납기일', type: 'date', width: 120, ...readOnly, ...noSearch },
     { field: 'packageCount', headerName: '연결포장계획수', width: 100, align: 'center', ...readOnly, ...noSearch },
-    { field: 'cancelAt', headerName: '취소', width: 72, ...ynColumn<ProductionBatchItem>('cancelAt', editable), ...noSearch },
+    { field: 'cancelAt', headerName: '취소', width: 72, ...ynColumn<ProductionBatchItem>('cancelAt', false), ...noSearch },
     { field: 'remark', headerName: '비고', width: 180, ...readOnly, ...noSearch },
   ];
 }
@@ -219,8 +235,8 @@ export function createMaterialSummaryColumns(): F1GridColumn<ProductionMaterialS
   const readOnly = { editable: false } as const;
   return [
     { field: 'category', headerName: '구분', width: 80, align: 'center', pinned: 'left', ...readOnly },
-    { field: 'sourceNo', headerName: '원천번호', width: 140, align: 'center', ...readOnly },
-    { field: 'sourceName', headerName: '원천', width: 150, ...readOnly },
+    { field: 'sourceNo', headerName: '지시번호', width: 140, align: 'center', ...readOnly },
+    { field: 'sourceName', headerName: '지시품목명', width: 150, ...readOnly },
     { field: 'materialCode', headerName: '품번', width: 110, align: 'center', ...readOnly },
     { field: 'materialName', headerName: '품목명', width: 180, ...readOnly },
     { field: 'materialSpec', headerName: '규격', width: 120, ...readOnly },

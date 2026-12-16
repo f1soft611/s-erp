@@ -40,4 +40,20 @@ class CommentOwnerMapperContractTest {
                 .doesNotContain("SELECT 1 WHERE FALSE");
         assertThat(bound.getParameterMappings()).extracting("property").containsExactly("tenantId", "ownerId");
     }
+
+    @Test
+    void productionPackageCommentOwnerLookupIsTenantScoped() {
+        Map<String, Object> parameters = new HashMap<String, Object>();
+        parameters.put("ownerType", "PRODUCTION_PACKAGE");
+        parameters.put("tenantId", 7L);
+        parameters.put("ownerId", 12L);
+
+        BoundSql bound = configuration.getMappedStatement("CommentOwnerDAO.selectOwnerExists").getBoundSql(parameters);
+        String sql = bound.getSql().replaceAll("\\s+", " ").trim();
+
+        assertThat(sql).contains("FROM tb_production_package_dt")
+                .contains("tenant_id = ? AND production_package_id = ?")
+                .doesNotContain("SELECT 1 WHERE FALSE");
+        assertThat(bound.getParameterMappings()).extracting("property").containsExactly("tenantId", "ownerId");
+    }
 }

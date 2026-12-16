@@ -35,6 +35,8 @@ public enum ChangeDoc {
     WAREHOUSE("COMMON", "창고", "/co/master/warehouse"),
     WAREHOUSE_LOCATION("COMMON", "Location", "/co/master/location"),
     DEPARTMENT("HR", "부서", "/hr/info/department-manage"),
+    PRODUCTION_PACKAGE("PRODUCTION", "포장계획", "/pr/order/status"),
+    PRODUCTION_BATCH("PRODUCTION", "배합계획", "/pr/order/status"),
     APPROVAL_DOCUMENT("GROUPWARE", "전자결재 문서", "/groupware/doc/write"),
     NOTICE("GROUPWARE", "공지사항", "/groupware/community/notice"),
     BOARD_ARCHIVE("GROUPWARE", "자료실", "/groupware/community/archive"),

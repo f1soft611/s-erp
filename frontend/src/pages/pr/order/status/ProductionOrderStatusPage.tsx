@@ -1,18 +1,30 @@
-import SaveIcon from '@mui/icons-material/Save';
-import { useMemo } from 'react';
 import {
-  Alert, Box, Button, Paper, Tab, Tabs, Typography,
+  Alert, Box, Button, Paper, Tab, Tabs,
 } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
-import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import { F1Grid } from '@f1soft/f1-grid';
-import type { MenuPermission, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
-import { BatchGenerateDialog } from '../create/components/BatchGenerateDialog';
+import type {
+  MenuPermission, MenuTreeNode, ModuleItem, PageContent,
+} from '../../../dashboard/types/dashboard';
 import { createBatchColumns, createMaterialSummaryColumns, createPackageColumns } from '../create/data/productionOrderColumns';
+import { BatchEditorDialog } from './components/BatchEditorDialog';
+import { PackageEditorDialog } from './components/PackageEditorDialog';
+import { ProductionBatchDetailPanel } from './components/ProductionBatchDetailPanel';
 import { ProductionOrderStatusSearchArea } from './components/ProductionOrderStatusSearchArea';
-import { SourceMaterialDialog } from './components/SourceMaterialDialog';
+import { ProductionPackageDetailPanel } from './components/ProductionPackageDetailPanel';
 import { useProductionOrderStatus } from './hooks/useProductionOrderStatus';
+
+const CREATE_PAGE_KEY = 'create';
+
+function findMenuPermissions(nodes: MenuTreeNode[], pageKey: string): MenuPermission | undefined {
+  for (const node of nodes) {
+    if (!node.children?.length && node.pageKey === pageKey) return node.permissions;
+    const found = node.children ? findMenuPermissions(node.children, pageKey) : undefined;
+    if (found) return found;
+  }
+  return undefined;
+}
 
 type Props = {
   selectedModule: ModuleItem;
@@ -25,38 +37,21 @@ type Props = {
 const TAB_LABELS = ['포장계획', '배합계획', '계량계획(BOM소요량)'];
 
 export function ProductionOrderStatusPage({
-  selectedModule, currentMenuName, content, breadcrumbItems, selectedMenuPermissions,
+  selectedModule, currentMenuName, content, breadcrumbItems,
 }: Props) {
-  const canWrite = Boolean(selectedMenuPermissions?.update);
   const state = useProductionOrderStatus();
-  const packageColumns = createPackageColumns(canWrite, undefined, state.openSourcePackage);
-  const batchColumns = createBatchColumns(canWrite, state.openSourceBatch);
+  // 수정·삭제 권한은 생산지시등록 메뉴의 UPDATE 권한을 쓴다(발주현황과 같은 방식).
+  const createPermissions = findMenuPermissions(selectedModule.tree, CREATE_PAGE_KEY);
+  const canEdit = Boolean(createPermissions?.update);
+  const packageColumns = createPackageColumns(false, undefined, state.openPackageDetail);
+  const batchColumns = createBatchColumns(false, state.openBatchDetail);
   const materialColumns = createMaterialSummaryColumns();
 
-  const actionGroups = useMemo<PermissionActionGroupDefinition[]>(() => [
-    {
-      key: 'write',
-      actions: [
-        {
-          label: '저장', icon: SaveIcon, saving: state.busy,
-          visible: canWrite && state.tabIndex === 0, disabled: !state.packageDirty,
-          onClick: () => state.savePackageChanges(),
-        },
-        {
-          label: '배치수량 저장', icon: SaveIcon, saving: state.busy,
-          visible: canWrite && state.tabIndex === 1, disabled: !state.batchDirty,
-          onClick: () => state.saveBatchChanges(),
-        },
-      ],
-    },
-  ], [canWrite, state]);
-
   return (
-    <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
+    <Box sx={{ flex: 1, position: 'relative', display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
       <PageHeader
         breadcrumbItems={breadcrumbItems.length ? breadcrumbItems : [selectedModule.name, currentMenuName]}
         description={content.description}
-        actionGroups={actionGroups}
       />
       <Box sx={{ display: 'flex', flex: 1, flexDirection: 'column', gap: 2, minHeight: 0, minWidth: 0, overflowX: 'hidden', overflowY: 'auto', px: 2, pt: 2, pb: 2 }}>
         <PageMessageSlot>
@@ -101,13 +96,6 @@ export function ProductionOrderStatusPage({
               {TAB_LABELS.map((label) => <Tab key={label} label={label} sx={{ minHeight: 44 }} />)}
             </Tabs>
             <Box role="tabpanel" hidden={state.tabIndex !== 0} sx={{ display: state.tabIndex === 0 ? 'flex' : 'none', flex: 1, flexDirection: 'column', gap: 1, minHeight: 0, minWidth: 0, p: 2 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-                <Typography variant="caption" color="text.secondary">체크하면 같은 품군(반제품)의 다른 품목도 함께 체크됩니다.</Typography>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                  <Button size="small" variant="outlined" color="inherit" disabled={!canWrite || state.selectedPackageIds.length === 0} onClick={state.removeSelectedPackages}>선택 행 취소</Button>
-                  <Button size="small" variant="contained" disabled={!canWrite || state.selectedPackageIds.length === 0} onClick={state.openBatchGenerateDialog}>배합계획 생성</Button>
-                </Box>
-              </Box>
               <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
                 <F1Grid
                   ref={state.packageGridRef}
@@ -117,11 +105,6 @@ export function ProductionOrderStatusPage({
                   columns={packageColumns}
                   rowKey="productionPackageId"
                   loading={state.loading}
-                  showCheckbox={canWrite}
-                  multiSelect
-                  isRowSelectable={(row) => row.batchCount === 0}
-                  onSelectionChange={state.handlePackageSelectionChange}
-                  onChangesChange={state.handlePackageChangesChange}
                   canExportExcel={false}
                   allowAddRowInContextMenu={false}
                   allowDeleteRowInContextMenu={false}
@@ -140,10 +123,9 @@ export function ProductionOrderStatusPage({
                     ref={state.batchGridRef}
                     ariaLabel="배합계획(배치) 목록(현황)"
                     storageKey="pr-production-order-status-batch-grid-v1"
-                    rows={state.batchActive}
+                    rows={state.batchBaseline}
                     columns={batchColumns}
                     rowKey="productionBatchId"
-                    onChangesChange={state.handleBatchChangesChange}
                     canExportExcel={false}
                     allowAddRowInContextMenu={false}
                     allowDeleteRowInContextMenu={false}
@@ -161,7 +143,7 @@ export function ProductionOrderStatusPage({
                 <F1Grid
                   ariaLabel="계량계획(BOM소요량) 목록(현황)"
                   storageKey="pr-production-order-status-material-summary-grid-v1"
-                  rows={state.materialSummary}
+                  rows={state.filteredMaterialSummary}
                   columns={materialColumns}
                   rowKey="rowId"
                   canExportExcel={false}
@@ -176,18 +158,43 @@ export function ProductionOrderStatusPage({
           </Paper>
         )}
       </Box>
-      <BatchGenerateDialog
-        open={state.batchGenerateOpen}
-        groups={state.batchGenerateGroups}
-        onClose={() => state.setBatchGenerateOpen(false)}
-        onConfirm={state.confirmBatchGenerate}
+      <PackageEditorDialog
+        mode={state.packageEditorMode}
+        item={state.selectedPackage}
+        canEdit={canEdit}
+        onClose={state.closePackageEditor}
+        onSaved={state.handlePackageSaved}
+        onCanceled={state.handlePackageCanceled}
       />
-      <SourceMaterialDialog
-        open={state.openedSourceNo !== null}
-        sourceNo={state.openedSourceNo}
-        rows={state.sourceMaterialRows}
-        onClose={state.closeSourceMaterial}
+      <BatchEditorDialog
+        mode={state.batchEditorMode}
+        item={state.selectedBatch}
+        canEdit={canEdit}
+        onClose={state.closeBatchEditor}
+        onSaved={state.handleBatchSaved}
+        onDeleted={state.handleBatchDeleted}
       />
+      {state.selectedPackageId !== null ? (
+        <ProductionPackageDetailPanel
+          item={state.selectedPackage}
+          materialRows={state.packageMaterialRows}
+          canEdit={canEdit}
+          selectedModule={selectedModule}
+          onClose={state.closePackageDetail}
+          onView={() => state.openPackageEditor('view')}
+          onEdit={() => state.openPackageEditor('edit')}
+        />
+      ) : null}
+      {state.selectedBatchId !== null ? (
+        <ProductionBatchDetailPanel
+          item={state.selectedBatch}
+          materialRows={state.batchMaterialRows}
+          canEdit={canEdit}
+          onClose={state.closeBatchDetail}
+          onView={() => state.openBatchEditor('view')}
+          onEdit={() => state.openBatchEditor('edit')}
+        />
+      ) : null}
     </Box>
   );
 }

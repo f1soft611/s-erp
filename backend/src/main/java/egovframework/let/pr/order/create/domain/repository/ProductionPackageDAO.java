@@ -70,6 +70,16 @@ public class ProductionPackageDAO extends EgovAbstractMapper {
         return selectList(NS + "selectPackagesByIds", params);
     }
 
+    /** 특정 배치에 연결된(묶음) 포장계획 전체. 생산일자 일괄 변경 대상 조회용. */
+    public List<ProductionPackageVO> selectPackagesByBatchId(Map<String, Object> params) throws Exception {
+        return selectList(NS + "selectPackagesByBatchId", params);
+    }
+
+    /** 포장계획 여러 건의 생산일자(포장일자)를 한 번에 바꾼다(배치 일정 변경 시 묶음 반영용). */
+    public int updatePackagesProductionDt(Map<String, Object> params) throws Exception {
+        return update(NS + "updatePackagesProductionDt", params);
+    }
+
     public boolean existsPackageMaterials(Map<String, Object> params) throws Exception {
         return Boolean.TRUE.equals(selectOne(NS + "existsPackageMaterials", params));
     }

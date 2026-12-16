@@ -139,7 +139,7 @@ export function ProductionOrderCreatePage({
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
               <Typography variant="caption" color="text.secondary">
                 체크하면 같은 품군(반제품)의 다른 품목도 함께 체크됩니다. 개별 해제는 가능합니다.
-                이미 배합계획이 생성된 행은 선택할 수 없습니다(배합계획 탭에서 먼저 취소해 주세요).
+                이미 배합계획이 생성된 행은 선택할 수 없습니다(생산지시현황에서 배합계획을 삭제해 주세요).
               </Typography>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                 <Button size="small" variant="outlined" disabled={!canWrite || !state.productionDt} onClick={() => state.setSalesOrderPickerOpen(true)}>수주 참조</Button>

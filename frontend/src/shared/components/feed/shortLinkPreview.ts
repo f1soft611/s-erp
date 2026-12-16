@@ -25,6 +25,8 @@ const LABELS: Record<ShortLinkContentType, string> = {
   QUALITY_INSPECTION: '수입검사 문서',
   WORK_STANDARD: '작업표준서 문서',
   STOCK_OPENING: '기초재고 문서',
+  PRODUCTION_PACKAGE: '포장계획 문서',
+  PRODUCTION_BATCH: '배합계획 문서',
   WORKSPACE_POST: '협업공간 글',
 };
 

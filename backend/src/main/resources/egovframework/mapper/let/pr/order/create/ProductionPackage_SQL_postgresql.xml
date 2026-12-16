@@ -351,6 +351,31 @@
           </foreach>
     </select>
 
+    <select id="selectPackagesByBatchId" parameterType="map" resultMap="packageMap">
+        SELECT <include refid="packageColumns"/>
+        FROM tb_production_package_dt pkg
+        <include refid="packageJoins"/>
+        JOIN tb_production_package_batch_link_dt link
+          ON link.production_package_id = pkg.production_package_id
+         AND link.tenant_id = pkg.tenant_id
+        WHERE pkg.tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND pkg.use_at = 'Y'
+          AND link.production_batch_id = #{productionBatchId,jdbcType=BIGINT}
+    </select>
+
+    <update id="updatePackagesProductionDt" parameterType="map">
+        UPDATE tb_production_package_dt
+        SET production_dt = #{productionDt,jdbcType=DATE},
+            updated_by = #{updatedBy},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId,jdbcType=BIGINT}
+          AND use_at = 'Y'
+          AND production_package_id IN
+          <foreach collection="productionPackageIds" item="id" open="(" separator="," close=")">
+              #{id,jdbcType=BIGINT}
+          </foreach>
+    </update>
+
     <select id="existsPackageMaterials" parameterType="map" resultType="boolean">
         SELECT EXISTS (
             SELECT 1 FROM tb_production_package_material_dt

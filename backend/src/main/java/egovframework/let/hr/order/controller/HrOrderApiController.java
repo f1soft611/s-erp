@@ -24,23 +24,30 @@ import egovframework.com.cmm.util.ResultVoHelper;
 import egovframework.let.hr.order.domain.model.HrOrderProcessRequestVO;
 import egovframework.let.hr.order.domain.model.HrOrderProcessResultVO;
 import egovframework.let.hr.order.service.HrOrderService;
+import egovframework.let.system.protection.MenuPermissionGuard;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
-/** 인사명령. 인사 정보를 바꾸고 이력을 다루므로 모든 API가 테넌트 관리자 전용이다. 이력은 수정·삭제 API가 없다. */
+/**
+ * 인사명령. 인사 정보를 바꾸는 처리는 테넌트 관리자 전용이다.
+ * 조회(유형·이력)는 인사명령 메뉴 조회 권한을 가진 일반 사용자도 가능하다. 이력은 수정·삭제 API가 없다.
+ */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/hr/orders")
 @Tag(name = "HrOrderApiController", description = "인사명령")
 public class HrOrderApiController {
 
+    private static final String MENU_PATH = "/hr/info/order-manage";
+
     private final ResultVoHelper resultVoHelper;
     private final HrOrderService hrOrderService;
+    private final MenuPermissionGuard menuPermissionGuard;
 
     @GetMapping("/types")
-    public ResultVO listTypes(@Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) {
-        requireAdmin(user);
+    public ResultVO listTypes(@Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        requireRead(user);
         Map<String, Object> resultMap = new HashMap<>();
         resultMap.put("resultList", hrOrderService.listTypes());
         return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
@@ -65,7 +72,7 @@ public class HrOrderApiController {
             @RequestParam(required = false) String orderType,
             @RequestParam(required = false) String source,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        requireAdmin(user);
+        requireRead(user);
         Map<String, Object> resultMap = new HashMap<>();
         resultMap.put("resultList", hrOrderService.listHistory(user.getTenantId(), from, to, keyword, orderType, source));
         return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
@@ -75,6 +82,13 @@ public class HrOrderApiController {
         if (!EgovAccessControlHelper.isTenantAdmin(user)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, ResponseCode.AUTH_ERROR.getMessage());
         }
+    }
+
+    private void requireRead(LoginVO user) throws Exception {
+        if (EgovAccessControlHelper.isTenantAdmin(user)) {
+            return;
+        }
+        menuPermissionGuard.require(user, MENU_PATH, MenuPermissionGuard.Action.READ);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

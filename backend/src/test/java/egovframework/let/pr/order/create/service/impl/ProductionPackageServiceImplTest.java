@@ -23,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardHeaderVO;
 import egovframework.let.co.master.workstandard.service.WorkStandardService;
 import egovframework.let.common.idsequence.service.IdSequenceService;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.pr.order.create.domain.model.ProductionMaterialRefVO;
 import egovframework.let.pr.order.create.domain.model.ProductionPackageCreateRequestVO;
 import egovframework.let.pr.order.create.domain.model.ProductionPackageCreateResultVO;
@@ -31,19 +32,22 @@ import egovframework.let.pr.order.create.domain.model.ProductionPackageUpdateReq
 import egovframework.let.pr.order.create.domain.model.ProductionPackageVO;
 import egovframework.let.pr.order.create.domain.model.ProductionSalesOrderCandidateVO;
 import egovframework.let.pr.order.create.domain.repository.ProductionPackageDAO;
+import egovframework.let.pr.order.batch.domain.repository.ProductionBatchDAO;
 
 class ProductionPackageServiceImplTest {
     private static final Long TENANT_ID = 7L;
     private static final String USER_ID = "jkpark";
 
     private final ProductionPackageDAO dao = mock(ProductionPackageDAO.class);
+    private final ProductionBatchDAO batchDAO = mock(ProductionBatchDAO.class);
     private final WorkStandardService workStandardService = mock(WorkStandardService.class);
     private final IdSequenceService idSequenceService = mock(IdSequenceService.class);
+    private final SystemChangeHistoryService changeHistory = mock(SystemChangeHistoryService.class);
     private ProductionPackageServiceImpl service;
 
     @BeforeEach
     void setUp() throws Exception {
-        service = new ProductionPackageServiceImpl(dao, workStandardService, idSequenceService);
+        service = new ProductionPackageServiceImpl(dao, batchDAO, workStandardService, idSequenceService, changeHistory);
         when(idSequenceService.nextValue(anyString(), anyString(), anyString())).thenReturn(1L);
     }
 

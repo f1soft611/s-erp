@@ -70,6 +70,16 @@
                 WHERE tenant_id = #{tenantId} AND stock_opening_id = #{ownerId}
                 LIMIT 1
             </when>
+            <when test="ownerType == 'PRODUCTION_PACKAGE'">
+                SELECT 1 FROM tb_production_package_dt
+                WHERE tenant_id = #{tenantId} AND production_package_id = #{ownerId}
+                LIMIT 1
+            </when>
+            <when test="ownerType == 'PRODUCTION_BATCH'">
+                SELECT 1 FROM tb_production_batch_dt
+                WHERE tenant_id = #{tenantId} AND production_batch_id = #{ownerId}
+                LIMIT 1
+            </when>
             <otherwise>
                 SELECT 1 WHERE FALSE
             </otherwise>

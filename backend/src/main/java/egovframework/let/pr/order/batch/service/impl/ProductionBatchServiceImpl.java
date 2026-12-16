@@ -25,6 +25,8 @@ import egovframework.let.co.master.workstandard.domain.model.WorkStandardFormula
 import egovframework.let.co.master.workstandard.domain.model.WorkStandardSubMaterialVO;
 import egovframework.let.co.master.workstandard.service.WorkStandardService;
 import egovframework.let.common.idsequence.service.IdSequenceService;
+import egovframework.let.system.history.change.service.ChangeDoc;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.pr.order.batch.domain.model.ProductionBatchGenerateRequestVO;
 import egovframework.let.pr.order.batch.domain.model.ProductionBatchMaterialVO;
 import egovframework.let.pr.order.batch.domain.model.ProductionBatchPreviewRequestVO;
@@ -62,13 +64,16 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
     private final ProductionPackageDAO packageDAO;
     private final WorkStandardService workStandardService;
     private final IdSequenceService idSequenceService;
+    private final SystemChangeHistoryService changeHistory;
 
     public ProductionBatchServiceImpl(ProductionBatchDAO batchDAO, ProductionPackageDAO packageDAO,
-            WorkStandardService workStandardService, IdSequenceService idSequenceService) {
+            WorkStandardService workStandardService, IdSequenceService idSequenceService,
+            SystemChangeHistoryService changeHistory) {
         this.batchDAO = batchDAO;
         this.packageDAO = packageDAO;
         this.workStandardService = workStandardService;
         this.idSequenceService = idSequenceService;
+        this.changeHistory = changeHistory;
     }
 
     @Override
@@ -102,6 +107,11 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
         List<ProductionBatchVO> created = new ArrayList<ProductionBatchVO>();
         for (Long id : allCreatedBatchIds) {
             created.add(getBatch(tenantId, id));
+        }
+        for (ProductionBatchVO batch : created) {
+            final ProductionBatchVO snapshot = batch;
+            changeHistory.recordCreateWithSnapshot(ChangeDoc.PRODUCTION_BATCH, tenantId, userId,
+                    snapshot.getProductionBatchId(), snapshot.getBatchNo(), () -> snapshot);
         }
         return created;
     }
@@ -203,6 +213,7 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
             Map<String, Object> batchParams = tenantParams(tenantId);
             batchParams.put("batchNo", generateNo(BATCH_NO_GENERATOR_KEY, "PB", tenantId, productionDt, "배치 문서번호"));
             batchParams.put("productionDt", productionDt);
+            batchParams.put("weighingDt", productionDt);
             batchParams.put("groupMaterialId", group.getGroupMaterialId());
             batchParams.put("batchSeq", seq);
             batchParams.put("batchQty", qty);
@@ -324,6 +335,30 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
         if (batchDAO.updateBatchQty(updateParams) != 1) {
             throw conflict("배치가 동시에 변경되었습니다. 다시 조회해 주세요.");
         }
+        if (payload.getProductionDt() != null || payload.getWeighingDt() != null) {
+            LocalDate nextProductionDt = payload.getProductionDt() != null
+                    ? payload.getProductionDt() : existing.getProductionDt();
+            LocalDate nextWeighingDt = payload.getWeighingDt() != null
+                    ? payload.getWeighingDt() : existing.getWeighingDt();
+            if (nextWeighingDt.isAfter(nextProductionDt)) {
+                throw badRequest("계량일자는 배합일자보다 이전이거나 같아야 합니다.");
+            }
+            Map<String, Object> siblingParams = tenantParams(tenantId);
+            siblingParams.put("productionBatchId", productionBatchId);
+            List<ProductionPackageVO> siblings = packageDAO.selectPackagesByBatchId(siblingParams);
+            for (ProductionPackageVO sibling : siblings) {
+                if (nextProductionDt.isAfter(sibling.getProductionDt())) {
+                    throw badRequest("연결된 포장계획(" + sibling.getPackageNo() + ")의 생산일자("
+                            + sibling.getProductionDt() + ")보다 늦게는 배합일자를 바꿀 수 없습니다.");
+                }
+            }
+            Map<String, Object> scheduleParams = tenantParams(tenantId);
+            scheduleParams.put("productionBatchId", productionBatchId);
+            scheduleParams.put("productionDt", nextProductionDt);
+            scheduleParams.put("weighingDt", nextWeighingDt);
+            scheduleParams.put("updatedBy", userId);
+            batchDAO.updateBatchSchedule(scheduleParams);
+        }
         List<ProductionBatchMaterialVO> currentMaterials = listBatchMaterials(tenantId, productionBatchId);
         Map<String, Object> deleteParams = tenantParams(tenantId);
         deleteParams.put("batchIds", java.util.Collections.singletonList(productionBatchId));
@@ -347,7 +382,11 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
             insertParams.put("createdBy", userId);
             batchDAO.insertBatchMaterials(insertParams);
         }
-        return getBatch(tenantId, productionBatchId);
+        ProductionBatchVO updated = getBatch(tenantId, productionBatchId);
+        // 업무 변경 이력(실패해도 예외를 던지지 않음). 같은 내용이면 서비스가 기록하지 않는다.
+        changeHistory.recordUpdate(ChangeDoc.PRODUCTION_BATCH, tenantId, userId, productionBatchId,
+                updated.getBatchNo(), existing, updated);
+        return updated;
     }
 
     @Override
@@ -370,6 +409,9 @@ public class ProductionBatchServiceImpl extends EgovAbstractServiceImpl implemen
         if (batchDAO.cancelBatch(cancelParams) != 1) {
             throw conflict("이미 취소된 배치입니다.");
         }
+        // 업무 변경 이력(실패해도 예외를 던지지 않음)
+        changeHistory.recordDelete(ChangeDoc.PRODUCTION_BATCH, tenantId, userId, productionBatchId,
+                existing.getBatchNo(), existing);
     }
 
     @Override
