@@ -291,7 +291,8 @@ describe('RichTextEditor', () => {
     const editor = await screen.findByRole('textbox', { name: '본문' });
     const paragraph = editor.querySelector('p');
     expect(paragraph).toHaveTextContent('본문');
-    expect(getComputedStyle(paragraph as HTMLElement).fontSize).toBe('16px');
+    // 피드 본문(0.95rem)과 같은 크기를 상속한다.
+    expect(getComputedStyle(paragraph as HTMLElement).fontSize).toBe('0.95rem');
     expect(getComputedStyle(paragraph as HTMLElement).fontWeight).toBe('400');
 
     fireEvent.click(await screen.findByRole('button', { name: '툴바 열기' }));
@@ -323,7 +324,7 @@ describe('RichTextEditor', () => {
       ['h1', '24px', '700'],
       ['h2', '20px', '700'],
       ['h3', '18px', '600'],
-      ['p', '16px', '400'],
+      ['p', '0.95rem', '400'],
     ] as const;
 
     for (const [selector, fontSize, fontWeight] of styles) {
