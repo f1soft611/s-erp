@@ -429,7 +429,10 @@ export function getAutoFitColumnWidth<T extends object>(
     (column.type === 'checkbox' && column.headerCheckbox
       ? AUTO_FIT_HEADER_CHECKBOX_WIDTH
       : 0);
-  const contentWidth = rows.reduce((widest, row) => {
+  // 순번 컬럼은 필드값이 아니라 행 번호(1..N)를 표시하므로 가장 긴 번호로 측정한다.
+  const contentWidth = column.type === 'rownumber'
+    ? measureTextWidth(String(rows.length))
+    : rows.reduce((widest, row) => {
     const rawValue = column.getValue?.(row) ?? row[column.field];
     const displayValue = getCellDisplayValue(column, rawValue as T[keyof T], isCellEditable(column, row));
     return Math.max(widest, measureTextWidth(displayValue));

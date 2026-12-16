@@ -5515,6 +5515,14 @@ describe('F1-GRID column resize', () => {
       .toBe(getAutoFitColumnWidth(plain, rows, options));
   });
 
+  it('measures rownumber columns by the displayed row number, not the field value', () => {
+    const column: F1GridColumn<MenuRow> = {
+      field: 'id', headerName: '순번', type: 'rownumber',
+    };
+    const rows = [{ id: `item-${'9'.repeat(40)}`, code: 'A', headerName: '' } as MenuRow];
+    expect(getAutoFitColumnWidth(column, rows, { minWidth: 20 })).toBeLessThan(100);
+  });
+
   it('auto-fits column width to content on resize handle double-click', () => {
     render(
       <F1Grid

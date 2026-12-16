@@ -2872,7 +2872,10 @@ function F1GridInner<T extends object>(
       getAutoFitColumnWidth(column, visibleRows, { minWidth: minColumnWidth }),
     ]));
     const customColumns = targetColumns.filter(
-      (column) => column.renderCell && column.type !== 'checkbox',
+      (column) =>
+        column.type !== 'checkbox' &&
+        (column.renderCell ||
+          visibleRows.some((row) => cellAdornment?.(row, column))),
     );
     const id = ++autoFitSequence.current;
     if (customColumns.length === 0 || visibleRows.length === 0) {
@@ -3539,6 +3542,7 @@ function F1GridInner<T extends object>(
           rows={autoFitRequest.rows}
           rowKey={rowKey}
           highlightKeyword={highlightKeyword}
+          cellAdornment={cellAdornment}
           onComplete={(measured) => {
             if (
               autoFitSequence.current !== autoFitRequest.id ||
