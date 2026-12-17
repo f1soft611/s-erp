@@ -6,6 +6,7 @@ import java.util.Map;
 import org.egovframe.rte.psl.dataaccess.EgovAbstractMapper;
 import org.springframework.stereotype.Repository;
 
+import egovframework.let.sales.calendar.domain.model.SalesCalendarAuthorVO;
 import egovframework.let.sales.calendar.domain.model.SalesCalendarEventVO;
 import egovframework.let.sales.calendar.domain.model.SalesCalendarIncomingOrderVO;
 import egovframework.let.sales.calendar.domain.model.SalesCalendarLinkedDeliveryVO;
@@ -26,6 +27,14 @@ public class SalesCalendarDAO extends EgovAbstractMapper {
 
     public SalesCalendarEventVO selectPlanEvent(Map<String, Object> params) throws Exception {
         return selectOne("SalesCalendarDAO.selectPlanEvent", params);
+    }
+
+    public SalesCalendarAuthorVO selectPlanAuthor(Map<String, Object> params) throws Exception {
+        return selectOne("SalesCalendarDAO.selectPlanAuthor", params);
+    }
+
+    public SalesCalendarAuthorVO selectOrderAuthor(Map<String, Object> params) throws Exception {
+        return selectOne("SalesCalendarDAO.selectOrderAuthor", params);
     }
 
     public SalesCalendarEventVO selectOrderDueEvent(Map<String, Object> params) throws Exception {

@@ -203,7 +203,7 @@ describe('SalesCalendarPage calendar navigation', () => {
     fireEvent.click(await screen.findByText(/클릭업체 제품A/));
     expect(screen.queryByTestId('page-area-overlay')).not.toBeNull();
     expect(within(screen.getByTestId('page-area-overlay')).getByRole('region', { name: '출하계획 상세' })).toBeInTheDocument();
-    expect(within(screen.getByTestId('sales-calendar-detail')).getByText('DP-1')).toBeInTheDocument();
+    expect(within(screen.getByTestId('sales-calendar-detail')).getByText('SO-1')).toBeInTheDocument();
     expect(detail).toHaveBeenCalledWith(1, expect.anything());
     fireEvent.click(screen.getByRole('button', { name: '검색' }));
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
@@ -268,7 +268,7 @@ describe('SalesCalendarPage timeline tab', () => {
     fireEvent.click(screen.getByRole('tab', { name: '업체별 타임라인' }));
     const row = (await screen.findByText('타임라인업체')).closest('tr') as HTMLElement;
     fireEvent.click(within(row).getByRole('button'));
-    expect(within(screen.getByTestId('sales-calendar-detail')).getByText('DP-1')).toBeInTheDocument();
+    expect(within(screen.getByTestId('sales-calendar-detail')).getByText('SO-1')).toBeInTheDocument();
     expect(get).toHaveBeenCalledTimes(1);
   });
 });

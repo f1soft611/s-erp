@@ -135,7 +135,17 @@ public class SalesCalendarServiceImpl implements SalesCalendarService {
         SalesCalendarPlanDetailVO detail = new SalesCalendarPlanDetailVO();
         detail.setEvent(event);
         detail.setDeliveries(nullSafe(dao.selectLinkedDeliveries(params)));
+        if (event.getSalesDeliveryPlanId() != null) {
+            detail.setAuthor(dao.selectPlanAuthor(authorParams(tenantId, event.getSalesDeliveryPlanId())));
+        }
         return detail;
+    }
+
+    private static Map<String, Object> authorParams(Long tenantId, Long documentId) {
+        Map<String, Object> params = new HashMap<String, Object>();
+        params.put("tenantId", tenantId);
+        params.put("documentId", documentId);
+        return params;
     }
 
     @Override
@@ -191,6 +201,9 @@ public class SalesCalendarServiceImpl implements SalesCalendarService {
         SalesCalendarOrderLineDetailVO detail = new SalesCalendarOrderLineDetailVO();
         detail.setEvent(event);
         detail.setPlans(plans);
+        if (event.getSalesOrderId() != null) {
+            detail.setAuthor(dao.selectOrderAuthor(authorParams(tenantId, event.getSalesOrderId())));
+        }
         return detail;
     }
 

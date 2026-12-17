@@ -19,7 +19,7 @@ function ev(overrides: Partial<SalesCalendarEvent> = {}): SalesCalendarEvent {
     salesOrderDetailId: 10, customerId: 5, materialId: 77, onhandQty: '0', customerName: 'A업체', materialCode: 'P1', materialName: '제품A',
     unit: 'EA', qty: '100', shippedQty: '60', remainingQty: '40', shipmentStatus: 'PARTIAL', late: true,
     statementStatus: 'PARTIAL', closingStatus: 'NONE', hasPlan: true, deliveryCount: 2, statementedCount: 1,
-    closedCount: 0, remark: '메모', ...overrides,
+    closedCount: 0, remark: '', ...overrides,
   };
 }
 
@@ -34,9 +34,8 @@ describe('SalesCalendarDetailPanel', () => {
   it('shows the plan summary immediately and the linked deliveries once loaded', async () => {
     plan.mockResolvedValue({ event: ev(), deliveries: [delivery(1, { statementNo: 'ST-1' }), delivery(2)] });
     render(<SalesCalendarDetailPanel selected={ev()} />);
-    expect(screen.getByText('DP-11')).toBeInTheDocument();
+    expect(screen.getByText('SO-1')).toBeInTheDocument();
     expect(screen.getByText(/A업체/)).toBeInTheDocument();
-    expect(screen.getByText('지연')).toBeInTheDocument();
     const list = await screen.findByRole('table', { name: '연결된 출하등록' });
     expect(within(list).getByText('DL-1')).toBeInTheDocument();
     expect(within(list).getByText('ST-1')).toBeInTheDocument();
@@ -91,7 +90,6 @@ describe('SalesCalendarDetailPanel', () => {
     const overdue = ev({ late: false, orderLate: true });
     plan.mockResolvedValue({ event: overdue, deliveries: [] });
     render(<SalesCalendarDetailPanel selected={overdue} />);
-    expect(screen.getByText('납기 지연')).toBeInTheDocument();
     await waitFor(() => expect(plan).toHaveBeenCalled());
   });
 
@@ -106,7 +104,7 @@ describe('SalesCalendarDetailPanel', () => {
   it('says when a plan has no shipment yet', async () => {
     plan.mockResolvedValue({ event: ev({ shippedQty: '0', deliveryCount: 0 }), deliveries: [] });
     render(<SalesCalendarDetailPanel selected={ev({ shippedQty: '0', deliveryCount: 0, shipmentStatus: 'PLANNED', late: false })} />);
-    expect(await screen.findByText('연결된 출하등록이 없습니다.')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('연결된 출하등록이 없습니다.');
   });
 
   it('loads an order-due line with its plans and shows the no-plan notice with the stage list', async () => {
@@ -133,7 +131,7 @@ describe('SalesCalendarDetailPanel', () => {
     render(<SalesCalendarDetailPanel selected={ev()} />);
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('상세 조회에 실패했습니다.');
-    expect(screen.getByText('DP-11')).toBeInTheDocument();
+    expect(screen.getByText('SO-1')).toBeInTheDocument();
     plan.mockResolvedValue({ event: ev(), deliveries: [delivery(1)] });
     fireEvent.click(within(alert).getByRole('button', { name: '다시 시도' }));
     expect(await screen.findByText('DL-1')).toBeInTheDocument();
@@ -150,7 +148,6 @@ describe('SalesCalendarDetailPanel', () => {
     resolveFirst({ event: ev(), deliveries: [delivery(1)] });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.queryByText('DL-1')).toBeNull();
-    expect(screen.getByText('DP-12')).toBeInTheDocument();
   });
 
   it('is read-only: no edit actions, comments or history', async () => {

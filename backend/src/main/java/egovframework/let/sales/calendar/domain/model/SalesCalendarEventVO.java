@@ -16,6 +16,8 @@ public class SalesCalendarEventVO implements Serializable {
     private static final long serialVersionUID = 1L;
     private String kind;
     private Long eventId;
+    /** 출하계획 헤더 ID(PLAN 일정만 값이 있고 수주 일정은 null). 상세 패널의 댓글·변경이력 대상이다. */
+    private Long salesDeliveryPlanId;
     private String eventDate;
     private String planNo;
     private String orderNo;
