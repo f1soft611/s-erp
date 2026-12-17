@@ -1,5 +1,8 @@
 export type ArchiveId = number | string;
 
+/** 자료실 탐색기 보기 방식: 자세히(표) / 아이콘(타일). */
+export type ArchiveViewMode = 'details' | 'icons';
+
 export type ArchiveFileType =
   | 'ALL'
   | 'DOCUMENT'
@@ -25,7 +28,10 @@ export type ArchiveFileRow = {
   fileSize?: number | string | null;
   mimeType?: string | null;
   uploadedAt?: string | Date | null;
+  writerId?: string | null;
   writerName?: string | null;
+  /** 현재 로그인 사용자가 올린 자료인지(서버 계산). 수정·삭제 버튼 표시에 쓴다. */
+  owned?: boolean;
   categoryCode?: string | null;
 };
 

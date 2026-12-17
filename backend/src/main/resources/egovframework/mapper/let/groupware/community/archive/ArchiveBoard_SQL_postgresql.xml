@@ -36,6 +36,7 @@
         <result property="fileSize" column="file_size"/>
         <result property="mimeType" column="mime_type"/>
         <result property="uploadedAt" column="uploaded_at"/>
+        <result property="writerId" column="writer_id"/>
         <result property="writerName" column="writer_name"/>
         <result property="categoryCode" column="category_code"/>
     </resultMap>
@@ -208,7 +209,7 @@
     </sql>
     <select id="selectArchiveFileList" parameterType="map" resultMap="archiveFileItemMap">
         SELECT f.file_id AS board_file_id, p.post_id, f.file_name, f.file_size, f.mime_type,
-               f.created_at AS uploaded_at, p.writer_name, p.category_code
+               f.created_at AS uploaded_at, p.writer_id, p.writer_name, p.category_code
         FROM tb_common_file f
         JOIN tb_board_post p ON p.post_id = f.owner_id
         WHERE <include refid="archiveFileScope"/>
@@ -224,7 +225,7 @@
     </select>
     <select id="selectArchiveFileItemById" parameterType="map" resultMap="archiveFileItemMap">
         SELECT f.file_id AS board_file_id, p.post_id, f.file_name, f.file_size, f.mime_type,
-               f.created_at AS uploaded_at, p.writer_name, p.category_code
+               f.created_at AS uploaded_at, p.writer_id, p.writer_name, p.category_code
         FROM tb_common_file f
         JOIN tb_board_post p ON p.post_id = f.owner_id
         WHERE <include refid="archiveFileScope"/>

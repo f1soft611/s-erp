@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAttachmentIconMeta } from '../src/shared/components/feed/attachmentIconMeta';
 import { DashboardContent } from '../src/pages/dashboard/components/DashboardContent';
 import type { MenuPermission, ModuleItem } from '../src/pages/dashboard/types/dashboard';
+import { readStoredViewMode } from '../src/shared/components/view-mode/viewModeStorage';
 import { pageContentMap } from '../src/pages/dashboard/services/dashboardData';
 import { ArchiveFileEditDialog } from '../src/pages/groupware/community/archive/components/ArchiveFileEditDialog';
 import type { ArchiveFileRow } from '../src/pages/groupware/community/archive/types/archive.types';
@@ -75,6 +76,9 @@ const adminPermissions: MenuPermission = {
   delete: true,
   excel: true,
 };
+
+// 폴더 트리에도 같은 이름이 있으므로 목록(그리드) 안으로 범위를 좁힌다.
+const archiveGrid = async () => within(await screen.findByRole('grid', { name: '자료실' }));
 
 function renderArchive(
   permissions: MenuPermission = adminPermissions,
@@ -201,6 +205,7 @@ describe('Archive dashboard page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.sessionStorage.clear();
+    window.localStorage.clear();
     archiveServices.getSystemDate.mockResolvedValue('2024-02-29');
     archiveServices.fetchArchiveFiles.mockImplementation(async (filters) => ({
       resultList:
@@ -211,6 +216,7 @@ describe('Archive dashboard page', () => {
                 postId: 14,
                 fileName: '이전 자료.pdf',
                 writerName: '홍길동',
+                owned: true,
                 uploadedAt: '2026-10-15T09:00:00',
                 fileSize: 1024,
                 categoryCode: 'OLD',
@@ -224,6 +230,7 @@ describe('Archive dashboard page', () => {
                   postId: 12,
                   fileName: '업무 가이드.pdf',
                   writerName: '홍길동',
+                  owned: true,
                   uploadedAt: '2026-10-15T09:00:00',
                   fileSize: 1024,
                   categoryCode: 'GUIDE',
@@ -267,10 +274,10 @@ describe('Archive dashboard page', () => {
       screen.getByRole('button', { name: '폴더 접기' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '파일 접기' })).toBeInTheDocument();
-    expect(await screen.findByText('업무양식')).toBeInTheDocument();
-    expect(screen.getByText('매뉴얼')).toBeInTheDocument();
+    expect(await (await archiveGrid()).findByText('업무양식')).toBeInTheDocument();
+    expect((await archiveGrid()).getByText('매뉴얼')).toBeInTheDocument();
     const textPrimary = createTheme().palette.text.primary;
-    const folderButton = screen.getByRole('button', { name: '업무양식' });
+    const folderButton = (await archiveGrid()).getByRole('button', { name: '업무양식' });
     const fileButton = screen.getByRole('button', { name: '업무 가이드.pdf' });
     const folderIcon = folderButton.parentElement?.querySelector('svg');
     expect(folderButton).toHaveStyle({
@@ -290,7 +297,7 @@ describe('Archive dashboard page', () => {
         color: attachmentIcon.color,
         backgroundColor: attachmentIcon.bg,
       });
-    fireEvent.click(screen.getByRole('button', { name: '업무양식' }));
+    fireEvent.click((await archiveGrid()).getByRole('button', { name: '업무양식' }));
 
     await waitFor(() =>
       expect(archiveServices.fetchArchiveFiles).toHaveBeenLastCalledWith(
@@ -541,7 +548,7 @@ describe('Archive dashboard page', () => {
   it('reapplies the recent-year defaults on detailed-search reset', async () => {
     renderArchive();
 
-    fireEvent.click(await screen.findByRole('button', { name: '업무양식' }));
+    fireEvent.click(await (await archiveGrid()).findByRole('button', { name: '업무양식' }));
     await waitFor(() =>
       expect(archiveServices.fetchArchiveFiles).toHaveBeenLastCalledWith(
         expect.objectContaining({ folderCode: 'GUIDE' }),
@@ -652,6 +659,158 @@ describe('Archive dashboard page', () => {
     expect(screen.queryByRole('button', { name: '삭제' })).toBeNull();
   });
 
+  it('lets a non-admin user write by menu permission and control only owned files', async () => {
+    renderArchive(adminPermissions, false);
+    expect(await screen.findByText('업무 가이드.pdf')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '파일 업로드' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '파일 정보 수정' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '삭제' })).toBeInTheDocument();
+  });
+
+  it('hides edit and delete for files uploaded by someone else even with write permission', async () => {
+    archiveServices.fetchArchiveFiles.mockImplementation(async () => ({
+      resultList: [
+        {
+          boardFileId: 31,
+          postId: 12,
+          fileName: '업무 가이드.pdf',
+          writerName: '다른 사람',
+          owned: false,
+          uploadedAt: '2026-10-15T09:00:00',
+          fileSize: 1024,
+          categoryCode: 'GUIDE',
+        },
+      ],
+      resultCnt: 1,
+    }));
+    renderArchive(adminPermissions, false);
+    expect(await screen.findByText('업무 가이드.pdf')).toBeInTheDocument();
+    expect(await screen.findByRole('grid', { name: '자료실' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '파일 정보 수정' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '삭제' })).toBeNull();
+    expect(screen.getByRole('button', { name: '다운로드' })).toBeInTheDocument();
+  });
+
+  it('shows the explorer folder tree with the current folder marked', async () => {
+    renderArchive();
+    await screen.findByText('업무 가이드.pdf');
+    const tree = await screen.findByRole('navigation', { name: '폴더 트리' });
+    expect(within(tree).getByText('전체 자료')).toBeInTheDocument();
+    expect(within(tree).getByText('업무양식')).toBeInTheDocument();
+    expect(within(tree).getByText('매뉴얼')).toBeInTheDocument();
+    expect(within(tree).getByText('이전 폴더')).toBeInTheDocument();
+    expect(within(tree).getByText('사용 중지')).toBeInTheDocument();
+    expect(within(tree).getByRole('button', { name: '전체 자료' })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('button', { name: '상위 폴더' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '뒤로' })).toBeDisabled();
+    expect(await screen.findByText('1개 파일')).toBeInTheDocument();
+  });
+
+  it('moves between folders from the tree with back, forward and up buttons', async () => {
+    renderArchive();
+    await screen.findByText('업무 가이드.pdf');
+    const tree = await screen.findByRole('navigation', { name: '폴더 트리' });
+    const lastFolder = () =>
+      archiveServices.fetchArchiveFiles.mock.calls[archiveServices.fetchArchiveFiles.mock.calls.length - 1][0]
+        .folderCode;
+
+    fireEvent.click(within(tree).getByRole('button', { name: /매뉴얼/ }));
+    await waitFor(() => expect(lastFolder()).toBe('MANUAL'));
+    expect(within(tree).getByRole('button', { name: /매뉴얼/ })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('button', { name: '상위 폴더' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '뒤로' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '앞으로' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: '뒤로' }));
+    await waitFor(() => expect(lastFolder()).toBe(''));
+    expect(screen.getByRole('button', { name: '앞으로' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: '앞으로' }));
+    await waitFor(() => expect(lastFolder()).toBe('MANUAL'));
+
+    fireEvent.click(screen.getByRole('button', { name: '상위 폴더' }));
+    await waitFor(() => expect(lastFolder()).toBe(''));
+    expect(screen.getByRole('button', { name: '상위 폴더' })).toBeDisabled();
+  });
+
+  describe('icon view', () => {
+    const switchToIcons = async () => {
+      expect(await screen.findByRole('grid', { name: '자료실' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: '아이콘 보기' }));
+      return screen.findByRole('list', { name: '자료실 아이콘 보기' });
+    };
+
+    it('defaults to the detail grid and swaps it for tiles on toggle', async () => {
+      renderArchive();
+      await screen.findByText('업무 가이드.pdf');
+      expect(screen.getByRole('button', { name: '자세히 보기' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.queryByRole('list', { name: '자료실 아이콘 보기' })).toBeNull();
+
+      const list = await switchToIcons();
+      expect(screen.queryByRole('grid', { name: '자료실' })).toBeNull();
+      expect(screen.getByRole('button', { name: '아이콘 보기' })).toHaveAttribute('aria-pressed', 'true');
+      expect(within(list).getByRole('button', { name: '업무양식' })).toBeInTheDocument();
+      expect(within(list).getByRole('button', { name: '매뉴얼' })).toBeInTheDocument();
+      expect(within(list).getByRole('button', { name: '업무 가이드.pdf' })).toBeInTheDocument();
+      expect(within(list).getAllByRole('listitem').length).toBeGreaterThanOrEqual(4);
+    });
+
+    it('opens a folder tile and downloads from a file tile', async () => {
+      renderArchive();
+      const list = await switchToIcons();
+      fireEvent.click(within(list).getByRole('button', { name: '업무 가이드.pdf' }));
+      await waitFor(() =>
+        expect(archiveServices.downloadArchiveAttachment).toHaveBeenCalledWith(
+          expect.objectContaining({ boardFileId: 31, postId: 12 }),
+        ),
+      );
+      fireEvent.click(within(list).getByRole('button', { name: '매뉴얼' }));
+      await waitFor(() =>
+        expect(archiveServices.fetchArchiveFiles).toHaveBeenLastCalledWith(
+          expect.objectContaining({ folderCode: 'MANUAL' }),
+          expect.any(AbortSignal),
+        ),
+      );
+    });
+
+    it('shows edit and delete only on tiles of files the user owns', async () => {
+      renderArchive();
+      const owned = await switchToIcons();
+      expect(within(owned).getByRole('button', { name: '파일 정보 수정' })).toBeInTheDocument();
+      expect(within(owned).getByRole('button', { name: '삭제' })).toBeInTheDocument();
+      expect(within(owned).getByRole('button', { name: '다운로드' })).toBeInTheDocument();
+    });
+
+    it('hides edit and delete on tiles of other people files', async () => {
+      archiveServices.fetchArchiveFiles.mockImplementation(async () => ({
+        resultList: [
+          { boardFileId: 31, postId: 12, fileName: '업무 가이드.pdf', writerName: '다른 사람', owned: false,
+            uploadedAt: '2026-10-15T09:00:00', fileSize: 1024, categoryCode: 'GUIDE' },
+        ],
+        resultCnt: 1,
+      }));
+      renderArchive();
+      const list = await switchToIcons();
+      expect(within(list).getByRole('button', { name: '다운로드' })).toBeInTheDocument();
+      expect(within(list).queryByRole('button', { name: '파일 정보 수정' })).toBeNull();
+      expect(within(list).queryByRole('button', { name: '삭제' })).toBeNull();
+    });
+
+    it('remembers the chosen view for the next visit', async () => {
+      const first = renderArchive();
+      await switchToIcons();
+      expect(readStoredViewMode('groupware-archive')).toBe('file');
+      first.unmount();
+
+      renderArchive();
+      expect(await screen.findByRole('list', { name: '자료실 아이콘 보기' })).toBeInTheDocument();
+      expect(screen.queryByRole('grid', { name: '자료실' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: '자세히 보기' }));
+      expect(await screen.findByRole('grid', { name: '자료실' })).toBeInTheDocument();
+      expect(readStoredViewMode('groupware-archive')).toBe('list');
+    });
+  });
+
   it('opens the edit dialog and updates the file name and folder', async () => {
     let finish!: () => void;
     archiveServices.updateArchiveFile.mockImplementationOnce(() => new Promise((resolve) => {
@@ -688,7 +847,7 @@ describe('Archive dashboard page', () => {
 
   it('keeps files in inactive folders downloadable and read-only', async () => {
     renderArchive();
-    fireEvent.click(await screen.findByRole('button', { name: '이전 폴더' }));
+    fireEvent.click(await (await archiveGrid()).findByRole('button', { name: '이전 폴더' }));
 
     expect(await screen.findByText('이전 자료.pdf')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '다운로드' })).toBeInTheDocument();

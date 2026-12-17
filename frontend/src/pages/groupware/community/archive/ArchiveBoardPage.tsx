@@ -6,7 +6,6 @@ import {
   Box,
   Button,
   Chip,
-  Stack,
   TextField,
   Typography,
 } from '@mui/material';
@@ -33,7 +32,13 @@ import type {
   PageContent,
 } from '../../../dashboard/types/dashboard';
 import { ArchiveFileEditDialog } from './components/ArchiveFileEditDialog';
+import { ArchiveExplorerToolbar } from './components/ArchiveExplorerToolbar';
 import { ArchiveFileGrid } from './components/ArchiveFileGrid';
+import { ArchiveFolderTree } from './components/ArchiveFolderTree';
+import { explorerChromeBg } from './data/archiveExplorerStyle';
+import { ArchiveIconView } from './components/ArchiveIconView';
+import { useArchiveViewMode } from './hooks/useArchiveViewMode';
+import { useArchiveFolderHistory } from './hooks/useArchiveFolderHistory';
 import { useArchiveCategories } from './hooks/useArchiveCategories';
 import { useArchiveList } from './hooks/useArchiveList';
 import { useArchiveMutations } from './hooks/useArchiveMutations';
@@ -249,6 +254,8 @@ export function ArchiveBoardPage({
   const [currentFolderCode, setCurrentFolderCode] = useState(
     searchSession?.folderCode ?? '',
   );
+  const [viewMode, setViewMode] = useArchiveViewMode();
+  const folderHistory = useArchiveFolderHistory(searchSession?.folderCode ?? '');
   const [detailValues, setDetailValues] = useState<
     Record<string, PageSearchFieldValue>
   >(searchSession?.detailValues ?? {});
@@ -258,9 +265,10 @@ export function ArchiveBoardPage({
   const [deletingFile, setDeletingFile] = useState<ArchiveFileRow | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const canCreate = isTenantAdmin && Boolean(selectedMenuPermissions?.create);
-  const canUpdate = isTenantAdmin && Boolean(selectedMenuPermissions?.update);
-  const canDelete = isTenantAdmin && Boolean(selectedMenuPermissions?.delete);
+  // 읽기·쓰기는 역할별 메뉴 권한을 따른다. 수정·삭제는 여기에 더해 본인이 올린 자료(row.owned)만 가능하다.
+  const canCreate = Boolean(selectedMenuPermissions?.create);
+  const canUpdate = Boolean(selectedMenuPermissions?.update);
+  const canDelete = Boolean(selectedMenuPermissions?.delete);
   const canEditCategories = Boolean(
     isTenantAdmin &&
     (selectedMenuPermissions?.create || selectedMenuPermissions?.update),
@@ -405,6 +413,21 @@ export function ArchiveBoardPage({
     });
   };
 
+  // 트리·그리드 폴더 행·주소 경로가 모두 이 함수를 거쳐 이동 기록에 쌓인다.
+  const goToFolder = (folderCode: string) => {
+    if (folderCode === currentFolderCode) return;
+    folderHistory.push(folderCode);
+    handleFolderChange(folderCode);
+  };
+  const handleBack = () => {
+    const target = folderHistory.back();
+    if (target !== null) handleFolderChange(target);
+  };
+  const handleForward = () => {
+    const target = folderHistory.forward();
+    if (target !== null) handleFolderChange(target);
+  };
+
   const handleUploadClick = () => {
     fileInputRef.current?.click();
   };
@@ -434,6 +457,10 @@ export function ArchiveBoardPage({
 
   const showReadDenied =
     selectedMenuPermissions != null && !selectedMenuPermissions.read;
+  // 알림이 하나도 없을 때는 래퍼가 간격을 만들지 않게 한다(검색 영역과 탐색기 사이 빈 여백 방지).
+  const hasNotice = Boolean(
+    defaultsError || showReadDenied || categories.error || archiveList.error,
+  );
 
   return (
     <Box
@@ -549,7 +576,15 @@ export function ArchiveBoardPage({
         />
       </PageSearchArea>
 
-      <Box sx={{ px: 2, pt: 2, pb: 2 }}>
+      <Box
+        sx={{
+          px: 2,
+          pt: hasNotice ? 2 : 0,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1,
+        }}
+      >
         {defaultsError && (
           <Alert
             severity="error"
@@ -599,32 +634,6 @@ export function ArchiveBoardPage({
             자료 파일을 불러오지 못했습니다: {archiveList.error.message}
           </Alert>
         )}
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{ alignItems: 'center', mt: 1, minWidth: 0, flexWrap: 'wrap' }}
-          aria-label="자료실 경로"
-        >
-          <Button
-            type="button"
-            size="small"
-            variant={currentFolderCode ? 'text' : 'contained'}
-            onClick={() => handleFolderChange('')}
-          >
-            자료실
-          </Button>
-          {currentFolderCode && (
-            <>
-              <Typography color="text.secondary">/</Typography>
-              <Typography variant="body2" noWrap>
-                {currentFolderName}
-              </Typography>
-              {!currentFolder?.active && (
-                <Chip label="사용 중지" size="small" variant="outlined" />
-              )}
-            </>
-          )}
-        </Stack>
       </Box>
 
       {defaultsInitialized &&
@@ -651,24 +660,92 @@ export function ArchiveBoardPage({
           minHeight: 0,
           minWidth: 0,
           px: 2,
+          pt: 2,
           pb: 2,
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
         }}
       >
-        <ArchiveFileGrid
-          rows={rows}
-          loading={isQueryLoading}
-          onFolderOpen={handleFolderChange}
-          onDownload={(row) => void handleDownload(row)}
-          onEdit={setEditingFile}
-          onDelete={setDeletingFile}
-          canUpdate={canUpdate}
-          canDelete={canDelete}
-          canExportExcel={selectedMenuPermissions?.excel ?? false}
-          highlightKeyword={archiveList.filters.keyword}
-        />
+        <Box
+          data-testid="archive-explorer"
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            border: 1,
+            borderColor: 'divider',
+            borderRadius: 1,
+            overflow: 'hidden',
+            bgcolor: 'background.paper',
+          }}
+        >
+          <ArchiveExplorerToolbar
+            currentFolderCode={currentFolderCode}
+            currentFolderName={currentFolderName}
+            currentFolderActive={currentFolder?.active ?? true}
+            canGoBack={folderHistory.canGoBack}
+            canGoForward={folderHistory.canGoForward}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            onBack={handleBack}
+            onForward={handleForward}
+            onUp={() => goToFolder('')}
+            onRoot={() => goToFolder('')}
+          />
+          <Box
+            sx={{
+              flex: 1,
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: { xs: 'column', md: 'row' },
+            }}
+          >
+            <ArchiveFolderTree
+              categories={categories.categories}
+              currentFolderCode={currentFolderCode}
+              onSelect={goToFolder}
+            />
+            <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+              {viewMode === 'icons' ? (
+                <ArchiveIconView
+                  rows={rows}
+                  loading={isQueryLoading}
+                  onFolderOpen={goToFolder}
+                  onDownload={(row) => void handleDownload(row)}
+                  onEdit={setEditingFile}
+                  onDelete={setDeletingFile}
+                  canUpdate={canUpdate}
+                  canDelete={canDelete}
+                />
+              ) : (
+                <ArchiveFileGrid
+                  rows={rows}
+                  loading={isQueryLoading}
+                  onFolderOpen={goToFolder}
+                  onDownload={(row) => void handleDownload(row)}
+                  onEdit={setEditingFile}
+                  onDelete={setDeletingFile}
+                  canUpdate={canUpdate}
+                  canDelete={canDelete}
+                  canExportExcel={selectedMenuPermissions?.excel ?? false}
+                  highlightKeyword={archiveList.filters.keyword}
+                />
+              )}
+            </Box>
+          </Box>
+          {!isQueryLoading && (
+            <Box
+              data-testid="archive-status-bar"
+              sx={{ px: 1.5, py: 0.5, borderTop: 1, borderColor: 'divider', bgcolor: explorerChromeBg }}
+            >
+              <Typography variant="caption" color="text.secondary">
+                {fileCount}개 파일
+              </Typography>
+            </Box>
+          )}
+        </Box>
       </Box>
 
       </PageLoadBoundary>
