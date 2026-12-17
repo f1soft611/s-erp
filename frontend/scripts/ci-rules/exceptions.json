@@ -24,5 +24,15 @@
     "rule": "STOCK-002",
     "file": "backend/src/main/resources/egovframework/mapper/let/search/UnifiedSearch_SQL_postgresql.xml",
     "reason": "조회 전용 통합검색 매퍼(SELECT만 존재)이며 재고 테이블을 쓰지 않는다. 테이블명이 SearchDocType 상수로 동적 치환되어 정적 분석이 불가능해 uncertain 으로 잡힌 것이다(리뷰어 승인 필요)"
+  },
+  {
+    "rule": "UI-007",
+    "file": "frontend/src/pages/sales/calendar/SalesCalendarPage.tsx",
+    "reason": "영업 종합캘린더는 수주·출하계획 등 원본 문서를 모아 보여주는 조회 전용 집계 화면이며 자체 문서(댓글 소유자)가 없다. 상세 패널은 원본 문서(수주·출하계획)의 요약일 뿐이므로 댓글은 원본 화면에서 쓴다. 우측 패널 모양만 다른 화면과 통일했다(리뷰어 승인 필요)"
+  },
+  {
+    "rule": "UI-008",
+    "file": "frontend/src/pages/sales/calendar/SalesCalendarPage.tsx",
+    "reason": "영업 종합캘린더는 데이터를 저장하지 않는 조회 전용 화면이라 등록·변경·삭제 이력이 생기지 않는다. 변경 이력은 원본 문서(수주·출하계획) 화면에서 본다(리뷰어 승인 필요)"
   }
 ]

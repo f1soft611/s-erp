@@ -72,6 +72,7 @@ export const QuotationStatusPage = lazyPage(() => import('../../sales/quotation/
 export const SalesDeliveryCreatePage = lazyPage(() => import('../../sales/shipment/delivery/create/SalesDeliveryCreatePage'), 'SalesDeliveryCreatePage');
 export const SalesDeliveryStatusPage = lazyPage(() => import('../../sales/shipment/delivery/status/SalesDeliveryStatusPage'), 'SalesDeliveryStatusPage');
 export const SalesDeliveryPlanCreatePage = lazyPage(() => import('../../sales/shipment/deliveryplan/create/SalesDeliveryPlanCreatePage'), 'SalesDeliveryPlanCreatePage');
+export const SalesCalendarPage = lazyPage(() => import('../../sales/calendar/SalesCalendarPage'), 'SalesCalendarPage');
 export const SalesDeliveryPlanStatusPage = lazyPage(() => import('../../sales/shipment/deliveryplan/status/SalesDeliveryPlanStatusPage'), 'SalesDeliveryPlanStatusPage');
 export const SalesStatementCreatePage = lazyPage(() => import('../../sales/shipment/statement/create/SalesStatementCreatePage'), 'SalesStatementCreatePage');
 export const SalesStatementStatusPage = lazyPage(() => import('../../sales/shipment/statement/status/SalesStatementStatusPage'), 'SalesStatementStatusPage');
