@@ -53,6 +53,7 @@ import {
   SalesDeliveryCreatePage,
   SalesDeliveryStatusPage,
   SalesDeliveryPlanCreatePage,
+  SalesCalendarPage,
   SalesDeliveryPlanStatusPage,
   SalesStatementCreatePage,
   SalesStatementStatusPage,
@@ -216,6 +217,11 @@ function DashboardContentView({
 }: DashboardContentProps) {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
+
+  if (selectedModule.id === 'sales' && currentPageKey === 'calendar') {
+    return <SalesCalendarPage selectedModule={selectedModule} currentMenuName={currentMenuName}
+      content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
+  }
 
   if (selectedModule.id === 'sales' && currentPageKey === 'destinations') {
     return <SalesDestinationPage selectedModule={selectedModule} currentMenuName={currentMenuName}

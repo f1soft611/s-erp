@@ -1,0 +1,294 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 영업 종합캘린더(읽기 전용). 상태 판정은 서비스(SalesCalendarStatusRules)가 하고, 여기서는 원값·건수만 집계한다.
+     납품·명세서는 서브쿼리/EXISTS로만 연결해 조인 팬아웃(수량·건수 중복)을 막는다. -->
+<mapper namespace="SalesCalendarDAO">
+
+    <!-- 출하계획 상세 1행 = 일정 1건. 연결 납품 합계·건수는 납품 상세를 계획 상세별로 한 번만 집계한다. -->
+    <sql id="planEventSelect">
+        SELECT 'PLAN' AS kind,
+               pd.sales_delivery_plan_detail_id AS eventId,
+               to_char(pd.plan_dt, 'YYYY-MM-DD') AS eventDate,
+               ph.plan_no AS planNo,
+               oh.order_no AS orderNo,
+               pd.sales_order_id AS salesOrderId,
+               pd.sales_order_detail_id AS salesOrderDetailId,
+               oh.customer_id AS customerId,
+               c.customer_name AS customerName,
+               pd.material_id AS materialId,
+               (SELECT COALESCE(SUM(oh2.stock_qty), 0) FROM tb_stock_onhand oh2
+                 WHERE oh2.tenant_id = pd.tenant_id AND oh2.material_id = pd.material_id) AS onhandQty,
+               m.material_code AS materialCode,
+               m.material_name AS materialName,
+               m.unit AS unit,
+               pd.planned_qty AS qty,
+               COALESCE(ds.shipped_qty, 0) AS shippedQty,
+               COALESCE(ds.delivery_count, 0) AS deliveryCount,
+               COALESCE(ds.statemented_count, 0) AS statementedCount,
+               COALESCE(ds.closed_count, 0) AS closedCount,
+               TRUE AS hasPlan,
+               FALSE AS closedOrCancelled,
+               to_char(od0.delivery_dt, 'YYYY-MM-DD') AS orderDueDt,
+               od0.order_qty AS orderQty,
+               COALESCE(od0.shipped_qty, 0) AS orderShippedQty,
+               (od0.line_status = '매출마감' OR oh.status = '취소') AS orderClosed,
+               oh.remark AS remark
+        FROM tb_sales_delivery_plan_dt pd
+        JOIN tb_sales_delivery_plan_hd ph
+          ON ph.sales_delivery_plan_id = pd.sales_delivery_plan_id
+         AND ph.tenant_id = pd.tenant_id
+        JOIN tb_sales_order_hd oh
+          ON oh.sales_order_id = pd.sales_order_id
+         AND oh.tenant_id = pd.tenant_id
+        LEFT JOIN tb_sales_order_dt od0
+          ON od0.sales_order_detail_id = pd.sales_order_detail_id
+         AND od0.tenant_id = pd.tenant_id
+        JOIN tb_customer_info c
+          ON c.customer_id = oh.customer_id
+         AND c.tenant_id = oh.tenant_id
+        JOIN tb_material_info m
+          ON m.material_id = pd.material_id
+         AND m.tenant_id = pd.tenant_id
+        LEFT JOIN (
+            SELECT d.sales_delivery_plan_detail_id AS plan_detail_id,
+                   d.tenant_id AS tenant_id,
+                   SUM(d.delivery_qty) AS shipped_qty,
+                   COUNT(*) AS delivery_count,
+                   COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM tb_sales_statement_dt s
+                                                  JOIN tb_sales_statement_hd sh
+                                                    ON sh.sales_statement_id = s.sales_statement_id
+                                                   AND sh.tenant_id = s.tenant_id
+                                                  WHERE s.sales_delivery_detail_id = d.sales_delivery_detail_id
+                                                    AND s.tenant_id = d.tenant_id
+                                                    AND sh.use_at = 'Y')) AS statemented_count,
+                   COUNT(*) FILTER (WHERE d.revenue_closed_at IS NOT NULL) AS closed_count
+            FROM tb_sales_delivery_dt d
+            JOIN tb_sales_delivery_hd dh
+              ON dh.sales_delivery_id = d.sales_delivery_id
+             AND dh.tenant_id = d.tenant_id
+             AND dh.use_at = 'Y'
+            WHERE d.tenant_id = #{tenantId, jdbcType=BIGINT}
+              AND d.sales_delivery_plan_detail_id IS NOT NULL
+            <if test="startDate != null and endDate != null">
+              AND EXISTS (SELECT 1 FROM tb_sales_delivery_plan_dt pp
+                           WHERE pp.sales_delivery_plan_detail_id = d.sales_delivery_plan_detail_id
+                             AND pp.tenant_id = d.tenant_id
+                             AND pp.plan_dt BETWEEN CAST(#{startDate} AS DATE) AND CAST(#{endDate} AS DATE))
+            </if>
+            GROUP BY d.sales_delivery_plan_detail_id, d.tenant_id
+        ) ds ON ds.plan_detail_id = pd.sales_delivery_plan_detail_id
+            AND ds.tenant_id = pd.tenant_id
+        WHERE pd.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND ph.use_at = 'Y'
+          AND oh.use_at = 'Y'
+          AND pd.plan_dt IS NOT NULL
+    </sql>
+
+    <!-- 수주 품목 라인 1행 = 납기 일정 1건. 납기는 라인(od.delivery_dt)만 쓰고 헤더 납기는 쓰지 않는다. -->
+    <sql id="orderDueSelect">
+        SELECT 'ORDER_DUE' AS kind,
+               od.sales_order_detail_id AS eventId,
+               to_char(od.delivery_dt, 'YYYY-MM-DD') AS eventDate,
+               NULL AS planNo,
+               oh.order_no AS orderNo,
+               od.sales_order_id AS salesOrderId,
+               od.sales_order_detail_id AS salesOrderDetailId,
+               oh.customer_id AS customerId,
+               c.customer_name AS customerName,
+               od.material_id AS materialId,
+               (SELECT COALESCE(SUM(oh2.stock_qty), 0) FROM tb_stock_onhand oh2
+                 WHERE oh2.tenant_id = od.tenant_id AND oh2.material_id = od.material_id) AS onhandQty,
+               m.material_code AS materialCode,
+               m.material_name AS materialName,
+               m.unit AS unit,
+               od.order_qty AS qty,
+               COALESCE(od.shipped_qty, 0) AS shippedQty,
+               EXISTS (SELECT 1 FROM tb_sales_delivery_plan_dt p
+                       JOIN tb_sales_delivery_plan_hd pph
+                         ON pph.sales_delivery_plan_id = p.sales_delivery_plan_id
+                        AND pph.tenant_id = p.tenant_id
+                       WHERE p.sales_order_detail_id = od.sales_order_detail_id
+                         AND p.tenant_id = od.tenant_id
+                         AND p.plan_dt IS NOT NULL
+                         AND pph.use_at = 'Y') AS hasPlan,
+               (od.line_status = '매출마감' OR oh.status = '취소') AS closedOrCancelled,
+               oh.remark AS remark
+        FROM tb_sales_order_dt od
+        JOIN tb_sales_order_hd oh
+          ON oh.sales_order_id = od.sales_order_id
+         AND oh.tenant_id = od.tenant_id
+        JOIN tb_customer_info c
+          ON c.customer_id = oh.customer_id
+         AND c.tenant_id = oh.tenant_id
+        JOIN tb_material_info m
+          ON m.material_id = od.material_id
+         AND m.tenant_id = od.tenant_id
+        WHERE od.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND oh.use_at = 'Y'
+          AND od.delivery_dt IS NOT NULL
+    </sql>
+
+    <!-- 통합검색: 출하처·품목·수주번호(공통). 계획번호는 출하계획 조회 전용 조각에서만 더한다(수주납기에는 ph 별칭이 없다) -->
+    <sql id="keywordFilter">
+        <if test="keyword != null and keyword != ''">
+          AND (c.customer_name ILIKE '%' || #{keyword} || '%'
+               OR c.customer_code ILIKE '%' || #{keyword} || '%'
+               OR m.material_name ILIKE '%' || #{keyword} || '%'
+               OR m.material_code ILIKE '%' || #{keyword} || '%'
+               OR oh.order_no ILIKE '%' || #{keyword} || '%')
+        </if>
+    </sql>
+
+    <sql id="keywordFilterPlan">
+        <if test="keyword != null and keyword != ''">
+          AND (c.customer_name ILIKE '%' || #{keyword} || '%'
+               OR c.customer_code ILIKE '%' || #{keyword} || '%'
+               OR m.material_name ILIKE '%' || #{keyword} || '%'
+               OR m.material_code ILIKE '%' || #{keyword} || '%'
+               OR oh.order_no ILIKE '%' || #{keyword} || '%'
+               OR ph.plan_no ILIKE '%' || #{keyword} || '%')
+        </if>
+    </sql>
+
+    <sql id="searchFilters">
+        <if test="customerKeyword != null and customerKeyword != ''">
+          AND (c.customer_name ILIKE '%' || #{customerKeyword} || '%'
+               OR c.customer_code ILIKE '%' || #{customerKeyword} || '%')
+        </if>
+        <if test="itemKeyword != null and itemKeyword != ''">
+          AND (m.material_code ILIKE '%' || #{itemKeyword} || '%'
+               OR m.material_name ILIKE '%' || #{itemKeyword} || '%')
+        </if>
+        <if test="orderNo != null and orderNo != ''">
+          AND oh.order_no ILIKE '%' || #{orderNo} || '%'
+        </if>
+    </sql>
+
+    <select id="selectPlanEvents"
+            parameterType="egovframework.let.sales.calendar.domain.model.SalesCalendarSearchVO"
+            resultType="egovframework.let.sales.calendar.domain.model.SalesCalendarEventVO">
+        <include refid="planEventSelect"/>
+          AND pd.plan_dt BETWEEN CAST(#{startDate} AS DATE) AND CAST(#{endDate} AS DATE)
+        <include refid="searchFilters"/>
+        <include refid="keywordFilterPlan"/>
+        ORDER BY pd.plan_dt, c.customer_name, pd.sales_delivery_plan_detail_id
+    </select>
+
+    <select id="selectOrderDueEvents"
+            parameterType="egovframework.let.sales.calendar.domain.model.SalesCalendarSearchVO"
+            resultType="egovframework.let.sales.calendar.domain.model.SalesCalendarEventVO">
+        <include refid="orderDueSelect"/>
+          AND od.delivery_dt BETWEEN CAST(#{startDate} AS DATE) AND CAST(#{endDate} AS DATE)
+        <include refid="searchFilters"/>
+        <include refid="keywordFilter"/>
+        ORDER BY od.delivery_dt, c.customer_name, od.sales_order_detail_id
+    </select>
+
+    <select id="selectPlanEvent" parameterType="map"
+            resultType="egovframework.let.sales.calendar.domain.model.SalesCalendarEventVO">
+        <include refid="planEventSelect"/>
+          AND pd.sales_delivery_plan_detail_id = #{eventId, jdbcType=BIGINT}
+    </select>
+
+    <select id="selectOrderDueEvent" parameterType="map"
+            resultType="egovframework.let.sales.calendar.domain.model.SalesCalendarEventVO">
+        <include refid="orderDueSelect"/>
+          AND od.sales_order_detail_id = #{eventId, jdbcType=BIGINT}
+    </select>
+
+    <!-- 수주 라인에 연결된 출하계획(상세 패널의 '연결 출하계획'). eventId = 수주 상세 ID -->
+    <select id="selectPlansOfOrderLine" parameterType="map"
+            resultType="egovframework.let.sales.calendar.domain.model.SalesCalendarEventVO">
+        <include refid="planEventSelect"/>
+          AND pd.sales_order_detail_id = #{eventId, jdbcType=BIGINT}
+        ORDER BY pd.plan_dt, pd.sales_delivery_plan_detail_id
+    </select>
+
+    <!-- 출하계획 상세에 연결된 납품 행. eventId = 계획 상세 ID -->
+    <select id="selectLinkedDeliveries" parameterType="map"
+            resultType="egovframework.let.sales.calendar.domain.model.SalesCalendarLinkedDeliveryVO">
+        SELECT d.sales_delivery_detail_id AS salesDeliveryDetailId,
+               dh.delivery_no AS deliveryNo,
+               to_char(dh.delivery_dt, 'YYYY-MM-DD') AS deliveryDt,
+               d.delivery_qty AS deliveryQty,
+               (SELECT string_agg(sh.statement_no, ', ' ORDER BY sh.statement_no)
+                  FROM tb_sales_statement_dt s
+                  JOIN tb_sales_statement_hd sh
+                    ON sh.sales_statement_id = s.sales_statement_id
+                   AND sh.tenant_id = s.tenant_id
+                 WHERE s.sales_delivery_detail_id = d.sales_delivery_detail_id
+                   AND s.tenant_id = d.tenant_id
+                   AND sh.use_at = 'Y') AS statementNo,
+               (d.revenue_closed_at IS NOT NULL) AS closed
+        FROM tb_sales_delivery_dt d
+        JOIN tb_sales_delivery_hd dh
+          ON dh.sales_delivery_id = d.sales_delivery_id
+         AND dh.tenant_id = d.tenant_id
+        WHERE d.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND d.sales_delivery_plan_detail_id = #{eventId, jdbcType=BIGINT}
+          AND dh.use_at = 'Y'
+        ORDER BY dh.delivery_dt, d.sales_delivery_detail_id
+    </select>
+
+    <!-- 품목 재고 상태(상세 패널). 읽기 전용 -->
+    <select id="selectOnhandByWarehouse" parameterType="map"
+            resultType="egovframework.let.sales.calendar.domain.model.SalesCalendarStockWarehouseVO">
+        SELECT w.warehouse_name AS warehouseName,
+               SUM(o.stock_qty) AS stockQty
+          FROM tb_stock_onhand o
+          JOIN tb_warehouse w
+            ON w.warehouse_id = o.warehouse_id
+           AND w.tenant_id = o.tenant_id
+         WHERE o.tenant_id = #{tenantId, jdbcType=BIGINT}
+           AND o.material_id = #{materialId, jdbcType=BIGINT}
+         GROUP BY w.warehouse_id, w.warehouse_name
+        HAVING SUM(o.stock_qty) != 0
+         ORDER BY w.warehouse_name
+    </select>
+
+    <!-- 되돌림 행(reverse_ledger_id가 있는 행)과, 되돌려진 원본은 제외한다 -->
+    <select id="selectRecentMovements" parameterType="map"
+            resultType="egovframework.let.sales.calendar.domain.model.SalesCalendarStockMovementVO">
+        SELECT to_char(l.posting_dt, 'YYYY-MM-DD') AS postingDt,
+               l.io_qty AS qty,
+               l.source_no AS sourceNo
+          FROM tb_stock_ledger l
+         WHERE l.tenant_id = #{tenantId, jdbcType=BIGINT}
+           AND l.material_id = #{materialId, jdbcType=BIGINT}
+           AND l.io_type = #{ioType, jdbcType=VARCHAR}
+           AND l.io_sign = #{ioSign, jdbcType=SMALLINT}
+           AND l.reverse_ledger_id IS NULL
+           AND NOT EXISTS (SELECT 1 FROM tb_stock_ledger r WHERE r.reverse_ledger_id = l.stock_ledger_id
+                              AND r.tenant_id = l.tenant_id)
+         ORDER BY l.posting_dt DESC, l.stock_ledger_id DESC
+         LIMIT #{limit, jdbcType=INTEGER}
+    </select>
+
+    <select id="selectIncomingOrders" parameterType="map"
+            resultType="egovframework.let.sales.calendar.domain.model.SalesCalendarIncomingOrderVO">
+        SELECT oh.order_no AS orderNo,
+               to_char(od.delivery_dt, 'YYYY-MM-DD') AS deliveryDt,
+               od.order_qty AS orderQty,
+               COALESCE(SUM(rd.receipt_qty), 0) AS receivedQty,
+               od.order_qty - COALESCE(SUM(rd.receipt_qty), 0) AS remainingQty
+          FROM tb_purchase_order_dt od
+          JOIN tb_purchase_order_hd oh
+            ON oh.purchase_order_id = od.purchase_order_id
+           AND oh.tenant_id = od.tenant_id
+          LEFT JOIN (tb_purchase_receipt_dt rd
+                     JOIN tb_purchase_receipt_hd rh
+                       ON rh.purchase_receipt_id = rd.purchase_receipt_id
+                      AND rh.tenant_id = rd.tenant_id
+                      AND rh.use_at = 'Y')
+            ON rd.purchase_order_detail_id = od.purchase_order_detail_id
+           AND rd.tenant_id = od.tenant_id
+         WHERE od.tenant_id = #{tenantId, jdbcType=BIGINT}
+           AND od.material_id = #{materialId, jdbcType=BIGINT}
+           AND oh.use_at = 'Y'
+           AND od.receipt_close_at = 'N'
+         GROUP BY oh.order_no, od.delivery_dt, od.order_qty, od.purchase_order_detail_id
+        HAVING od.order_qty - COALESCE(SUM(rd.receipt_qty), 0) &gt; 0
+         ORDER BY od.delivery_dt, od.purchase_order_detail_id
+         LIMIT 10
+    </select>
+</mapper>
