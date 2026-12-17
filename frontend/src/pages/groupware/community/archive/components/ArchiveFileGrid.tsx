@@ -14,7 +14,6 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material';
-import type { GridDecimalRule } from '../../../../../shared/services/gridDecimalPolicy.service';
 import { getAttachmentIconMeta } from '../../../../../shared/components/feed/attachmentIconMeta';
 import {
   F1GridHighlightText,
@@ -22,7 +21,8 @@ import {
   type F1GridColumn,
 } from '@f1soft/f1-grid';
 import { usePolicyDecimalRule } from '../../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
-import { formatFileSize, resolveFileSizeRule } from '../../../shared/utils/formatFileSize';
+import { resolveFileSizeRule } from '../../../shared/utils/formatFileSize';
+import { formatDate, formatSize } from '../data/archiveFormat';
 import type { ArchiveBrowserRow, ArchiveFileRow } from '../types/archive.types';
 
 type ArchiveFileGridProps = {
@@ -37,20 +37,6 @@ type ArchiveFileGridProps = {
   onEdit: (row: ArchiveFileRow) => void;
   onDelete: (row: ArchiveFileRow) => void;
 };
-
-function formatSize(value: number | string | null | undefined, rule: GridDecimalRule | undefined) {
-  const size = Number(value ?? 0);
-  if (!Number.isFinite(size) || size <= 0) return '—';
-  return formatFileSize(size, rule);
-}
-
-function formatDate(value?: string | Date | null) {
-  if (!value) return '—';
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime())
-    ? String(value)
-    : date.toLocaleDateString('ko-KR');
-}
 
 export function ArchiveFileGrid({
   rows,
@@ -248,7 +234,7 @@ export function ArchiveFileGrid({
                 <DownloadOutlined fontSize="small" />
               </IconButton>
             </Tooltip>
-            {row.active && canUpdate && (
+            {row.active && canUpdate && row.file.owned && (
               <Tooltip title="파일 정보 수정">
                 <IconButton
                   type="button"
@@ -260,7 +246,7 @@ export function ArchiveFileGrid({
                 </IconButton>
               </Tooltip>
             )}
-            {row.active && canDelete && (
+            {row.active && canDelete && row.file.owned && (
               <Tooltip title="삭제">
                 <IconButton
                   type="button"
@@ -291,7 +277,20 @@ export function ArchiveFileGrid({
   ]);
 
   return (
-    <Box sx={{ flex: 1, minHeight: 320, minWidth: 0, overflow: 'hidden' }}>
+    <Box
+      sx={{
+        flex: 1,
+        minHeight: 320,
+        minWidth: 0,
+        overflow: 'hidden',
+        // 탐색기 패널(툴바·트리·상태바)이 이미 테두리를 그리므로 그리드 바깥 테두리는 없애
+        // 선이 겹쳐 보이지 않게 하고, 헤더 배경은 흰색으로 둔다. 이 화면의 그리드에만 적용된다.
+        '& [role="grid"]': { border: 0, borderRadius: 0 },
+        '& [role="grid"] > div:first-of-type [role="row"]': {
+          backgroundColor: 'background.paper',
+        },
+      }}
+    >
       <F1Tree
         ariaLabel="자료실"
         rows={rows}

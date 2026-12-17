@@ -39,6 +39,7 @@ class ArchiveBoardServiceImplTest {
     private CommunityCategoryValidator categories;
     private GroupwareDocumentNoGenerator docNos;
     private egovframework.let.system.history.change.service.SystemChangeHistoryService history;
+    private ArchiveMenuAccess menuAccess;
     private ArchiveBoardServiceImpl service;
     private LoginVO user;
     private Map<String, Object> config;
@@ -52,7 +53,8 @@ class ArchiveBoardServiceImplTest {
         docNos = mock(GroupwareDocumentNoGenerator.class);
         when(docNos.issue(DocType.ARCHIVE, 71L)).thenReturn("AR-20261214-0001");
         history = mock(egovframework.let.system.history.change.service.SystemChangeHistoryService.class);
-        service = new ArchiveBoardServiceImpl(dao, files, categories, docNos, history);
+        menuAccess = mock(ArchiveMenuAccess.class);
+        service = new ArchiveBoardServiceImpl(dao, files, categories, docNos, history, menuAccess);
         user = new LoginVO();
         user.setTenantId(71L);
         user.setId("test-admin");
@@ -65,6 +67,7 @@ class ArchiveBoardServiceImplTest {
         when(dao.selectArchiveBoardConfig()).thenReturn(config);
         ArchiveBoardPostVO post = new ArchiveBoardPostVO();
         post.setPostId(13L);
+        post.setWriterId("test-admin");
         when(dao.selectArchivePostById(anyMap())).thenReturn(post);
         when(dao.selectArchivePostForUpdate(anyMap())).thenReturn(post);
         when(dao.updateArchivePost(anyMap())).thenReturn(1);
@@ -198,6 +201,7 @@ class ArchiveBoardServiceImplTest {
         post.setPostId(13L);
         post.setTitle(title);
         post.setDocNo("AR-20261214-0001");
+        post.setWriterId("test-admin");
         return post;
     }
 
@@ -252,8 +256,8 @@ class ArchiveBoardServiceImplTest {
         when(files.listFiles(71L, "ARCHIVE", 13L)).thenReturn(Collections.singletonList(ownedFile(31L)));
         ArchiveBoardPostVO before = storedPost("old.txt");
         ArchiveBoardPostVO after = storedPost("new.txt");
-        // 첨부 검증(requirePost) → 이력용 변경 전 조회 → 변경 후 조회 순서
-        when(dao.selectArchivePostById(anyMap())).thenReturn(before, before, after);
+        // 소유자 확인 → 첨부 검증(requirePost) → 이력용 변경 전 조회 → 변경 후 조회 순서
+        when(dao.selectArchivePostById(anyMap())).thenReturn(before, before, before, after);
         ArchiveBoardFileItemVO item = new ArchiveBoardFileItemVO();
         item.setBoardFileId(31L);
         when(dao.selectArchiveFileItemById(anyMap())).thenReturn(item);
@@ -355,7 +359,8 @@ class ArchiveBoardServiceImplTest {
     void realValidatorAcceptsArchiveCategoryAndRejectsInactiveWrongGroupAndUnknown() throws Exception {
         CommonCodeGroupDAO groups = mock(CommonCodeGroupDAO.class);
         CommonCodeItemDAO items = mock(CommonCodeItemDAO.class);
-        service = new ArchiveBoardServiceImpl(dao, files, new CommunityCategoryValidator(groups, items), docNos);
+        service = new ArchiveBoardServiceImpl(dao, files, new CommunityCategoryValidator(groups, items), docNos, null,
+                menuAccess);
         CommonCodeGroupVO group = new CommonCodeGroupVO();
         group.setCommonCodeGroupId(202L);
         group.setGroupCode("WF_ARCHIVE_CATEGORY");
@@ -412,13 +417,14 @@ class ArchiveBoardServiceImplTest {
     }
 
     @Test
-    void everyMutationRequiresAdminAndEnabledBoard() throws Exception {
-        user.setRoleCode("MEMBER");
+    void everyMutationRequiresMenuPermissionAndEnabledBoard() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN)).when(menuAccess).require(eq(user), any());
         for (Action action : mutations()) {
             assertStatus(HttpStatus.FORBIDDEN, action);
         }
         verifyNoInteractions(files);
-        user.setRoleCode("ADMIN");
+        verify(dao, never()).insertArchivePost(anyMap());
+        doNothing().when(menuAccess).require(eq(user), any());
         config.put("useYn", "N");
         for (Action action : mutations()) {
             assertStatus(HttpStatus.FORBIDDEN, action);
@@ -426,6 +432,42 @@ class ArchiveBoardServiceImplTest {
         config.put("useYn", "Y");
         config.put("writeAuthLevel", "NONE");
         assertStatus(HttpStatus.FORBIDDEN, () -> service.createPost(payload, user));
+    }
+
+    @Test
+    void mutationsAskForTheMatchingMenuAction() throws Exception {
+        when(dao.insertArchivePost(anyMap())).thenReturn(13L);
+        service.createPost(payload, user);
+        verify(menuAccess).require(user, ArchiveMenuAccess.Action.CREATE);
+        service.updatePost(13L, payload, user);
+        verify(menuAccess).require(user, ArchiveMenuAccess.Action.UPDATE);
+        service.deletePost(13L, user);
+        verify(menuAccess).require(user, ArchiveMenuAccess.Action.DELETE);
+    }
+
+    @Test
+    void readsRequireMenuReadPermission() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN)).when(menuAccess)
+                .require(user, ArchiveMenuAccess.Action.READ);
+        assertStatus(HttpStatus.FORBIDDEN, () -> service.listFiles(null, user));
+        assertStatus(HttpStatus.FORBIDDEN, () -> service.listPosts(new ArchiveBoardPostSearchVO(), user));
+        assertStatus(HttpStatus.FORBIDDEN, () -> service.getPost(13L, user));
+        assertStatus(HttpStatus.FORBIDDEN,
+                () -> service.downloadAttachment(13L, 31L, new MockHttpServletResponse(), user));
+        verifyNoInteractions(files);
+    }
+
+    @Test
+    void onlyThePostOwnerCanUpdateOrDeleteEvenWithMenuPermission() throws Exception {
+        user.setId("someone-else");
+        assertStatus(HttpStatus.FORBIDDEN, () -> service.updatePost(13L, payload, user));
+        assertStatus(HttpStatus.FORBIDDEN, () -> service.deletePost(13L, user));
+        assertStatus(HttpStatus.FORBIDDEN, () -> service.uploadAttachment(13L, upload(), user));
+        assertStatus(HttpStatus.FORBIDDEN, () -> service.deleteAttachment(13L, 31L, user));
+        verify(dao, never()).updateArchivePost(anyMap());
+        verify(dao, never()).softDeleteArchivePost(anyMap());
+        verify(files, never()).deleteFile(anyLong(), anyString(), anyLong(), anyLong());
+        verify(files, never()).uploadFile(anyLong(), anyString(), anyLong(), any(), anyString());
     }
 
     @Test
@@ -557,8 +599,9 @@ class ArchiveBoardServiceImplTest {
         assertStatus(HttpStatus.NOT_FOUND, () -> service.deletePost(13L, user));
         assertStatus(HttpStatus.NOT_FOUND, () -> service.uploadAttachment(13L, upload(), user));
         verifyNoInteractions(files);
-        when(dao.selectArchivePostById(anyMap())).thenReturn(new ArchiveBoardPostVO());
-        when(dao.selectArchivePostForUpdate(anyMap())).thenReturn(new ArchiveBoardPostVO());
+        ArchiveBoardPostVO owned = storedPost("owned");
+        when(dao.selectArchivePostById(anyMap())).thenReturn(owned);
+        when(dao.selectArchivePostForUpdate(anyMap())).thenReturn(owned);
         doThrow(new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR)).when(files)
                 .listFiles(71L, "ARCHIVE", 13L);
         assertStatus(HttpStatus.INTERNAL_SERVER_ERROR, () -> service.getPost(13L, user));
