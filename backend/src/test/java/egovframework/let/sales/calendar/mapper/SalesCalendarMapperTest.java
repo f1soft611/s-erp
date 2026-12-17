@@ -64,6 +64,12 @@ class SalesCalendarMapperTest {
     }
 
     @Test
+    void planEventsCarryPlanHeaderIdForCommentsAndHistory() throws Exception {
+        String plan = normalize(searchSql(parse(), "selectPlanEvents"));
+        assertThat(plan).contains("ph.sales_delivery_plan_id AS salesDeliveryPlanId");
+    }
+
+    @Test
     void eventsCarryMaterialIdAndOnhandAsSubqueryNotJoin() throws Exception {
         for (String id : Arrays.asList("selectPlanEvents", "selectOrderDueEvents")) {
             String sql = normalize(searchSql(parse(), id));
@@ -98,6 +104,18 @@ class SalesCalendarMapperTest {
                         "EXISTS (SELECT 1 FROM tb_sales_delivery_plan_dt")
                 .doesNotContain("oh.delivery_dt")
                 .doesNotContain("${");
+    }
+
+    @Test
+    void authorQueriesJoinLoginAccountAndAreTenantScoped() throws Exception {
+        Configuration configuration = parse();
+        for (String id : Arrays.asList("selectPlanAuthor", "selectOrderAuthor")) {
+            String sql = normalize(mapSql(configuration, id));
+            assertThat(sql).as(id).contains("AS createdByName", "AS createdByProfileImage", "AS createdAt",
+                    "JOIN tb_login_account la", "la.tenant_id = ", "tenant_id = ?").doesNotContain("${");
+        }
+        assertThat(normalize(mapSql(configuration, "selectPlanAuthor"))).contains("FROM tb_sales_delivery_plan_hd");
+        assertThat(normalize(mapSql(configuration, "selectOrderAuthor"))).contains("FROM tb_sales_order_hd");
     }
 
     @Test

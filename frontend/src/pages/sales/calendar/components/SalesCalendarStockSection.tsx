@@ -24,7 +24,7 @@ function Movements({ label, rows, emptyText }: { label: string; rows: SalesCalen
  * 선택한 품목의 재고 상태(현재고·최근 입고/출고·입고예정). 일정 상세와 따로 조회하며,
  * 실패는 이 영역 안에서만 표시하고 이 영역만 다시 시도한다.
  */
-export function SalesCalendarStockSection({ materialId, unit }: { materialId: number; unit?: string | null }) {
+export function SalesCalendarStockSection({ materialId, unit, onSettled }: { materialId: number; unit?: string | null; onSettled?: (materialId: number) => void }) {
   const [stock, setStock] = useState<SalesCalendarItemStock | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -35,15 +35,19 @@ export function SalesCalendarStockSection({ materialId, unit }: { materialId: nu
     const controller = new AbortController();
     setError('');
     fetchItemStock(materialId, controller.signal)
-      .then((result) => { if (id === requestId.current) setStock(result); })
+      .then((result) => { if (id === requestId.current) { setStock(result); onSettled?.(materialId); } })
       .catch((cause: unknown) => {
         if (id !== requestId.current || controller.signal.aborted) return;
         setError(cause instanceof Error && cause.message ? cause.message : '재고 상태를 불러오지 못했습니다.');
+        onSettled?.(materialId);
       });
     return () => controller.abort();
+    // onSettled는 부모의 상태 setter라 의존성에서 제외한다(재조회 트리거는 materialId·attempt뿐).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 재조회 트리거는 materialId·attempt뿐이고 onSettled는 부모 setter라 제외한다
   }, [materialId, attempt]);
 
-  if (!stock && !error && attempt === 0) return <Typography variant="body2" color="text.secondary">재고 상태를 불러오는 중입니다.</Typography>;
+  // 처음 조회 중에는 상세 패널의 단일 스피너가 가려 주므로 여기서는 따로 로딩을 표시하지 않는다.
+  if (!stock && !error && attempt === 0) return null;
 
   // 회색 배경 없이 흰 카드 + 구분선으로 나눈다(출하 업무 진행 현황 카드와 같은 톤).
   return <Box component="section" aria-label="재고 현황" sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, bgcolor: 'background.paper', minWidth: 0 }}>

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, Chip, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { Alert, Box, Button, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { formatQty } from '../data/salesCalendarView';
 import { progress, stageView, type StageDisplay } from '../data/salesCalendarStages';
 import { fetchOrderLineDetail, fetchPlanDetail } from '../services/salesCalendar.service';
+import { SalesCalendarDetailSummary } from './SalesCalendarDetailSummary';
 import { SalesCalendarDetailTable } from './SalesCalendarDetailTable';
 import { SalesCalendarStockSection } from './SalesCalendarStockSection';
-import type { SalesCalendarEvent, SalesCalendarLinkedDelivery } from '../types/salesCalendar.types';
+import type { SalesCalendarAuthor, SalesCalendarEvent, SalesCalendarLinkedDelivery } from '../types/salesCalendar.types';
 
-type Loaded = { key: string; deliveries: SalesCalendarLinkedDelivery[]; plans: SalesCalendarEvent[] };
+type Loaded = { key: string; deliveries: SalesCalendarLinkedDelivery[]; plans: SalesCalendarEvent[]; author: SalesCalendarAuthor | null };
 
 const SHIPMENT_LABEL: Record<string, string> = { PLANNED: '계획', PARTIAL: '부분출하', DONE: '출하완료' };
 
@@ -51,18 +52,16 @@ function Stages({ event }: { event: SalesCalendarEvent }) {
 
 const eventKey = (event: SalesCalendarEvent) => `${event.kind}-${event.eventId}`;
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return <Box sx={{ display: 'flex', gap: 1, minWidth: 0 }}>
-    <Typography variant="body2" color="text.secondary" sx={{ width: 72, flexShrink: 0 }}>{label}</Typography>
-    <Typography variant="body2" component="div" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{children}</Typography>
-  </Box>;
-}
-
 /**
  * 선택한 일정의 상세(조회 전용). 요약은 선택 즉시 목록 데이터로 보여주고, 연결된 출하등록·출하계획만 별도 조회한다.
  * 조회 실패는 이 패널 안에서만 표시하며 페이지 전체 메시지로 올리지 않는다.
  */
-export function SalesCalendarDetailPanel({ selected }: { selected: SalesCalendarEvent }) {
+export function SalesCalendarDetailPanel({ selected, onDetailSettled, onStockSettled }: {
+  selected: SalesCalendarEvent;
+  /** 연결 출하등록/출하계획 조회가 성공·실패로 끝나면 호출한다(상세 패널 단일 스피너용). 성공이면 작성자를 함께 넘긴다. */
+  onDetailSettled?: (key: string, author: SalesCalendarAuthor | null) => void;
+  onStockSettled?: (materialId: number) => void;
+}) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -74,16 +73,17 @@ export function SalesCalendarDetailPanel({ selected }: { selected: SalesCalendar
     const controller = new AbortController();
     setError('');
     const request = selected.kind === 'PLAN'
-      ? fetchPlanDetail(selected.eventId, controller.signal).then((item): Loaded => ({ key, deliveries: item.deliveries, plans: [] }))
-      : fetchOrderLineDetail(selected.eventId, controller.signal).then((item): Loaded => ({ key, deliveries: [], plans: item.plans }));
-    request.then((result) => { if (id === requestId.current) setLoaded(result); })
+      ? fetchPlanDetail(selected.eventId, controller.signal).then((item): Loaded => ({ key, deliveries: item.deliveries, plans: [], author: item.author ?? null }))
+      : fetchOrderLineDetail(selected.eventId, controller.signal).then((item): Loaded => ({ key, deliveries: [], plans: item.plans, author: item.author ?? null }));
+    request.then((result) => { if (id === requestId.current) { setLoaded(result); onDetailSettled?.(key, result.author); } })
       .catch((cause: unknown) => {
         if (id !== requestId.current || controller.signal.aborted) return;
         setError(cause instanceof Error && cause.message ? cause.message : '상세 정보를 불러오지 못했습니다.');
+        onDetailSettled?.(key, null);
       });
     return () => controller.abort();
     // selected 객체가 아니라 식별자만 기준으로 다시 조회한다.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- selected 객체가 아니라 식별자(key)·attempt만 기준으로 재조회한다
   }, [key, attempt]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
@@ -92,23 +92,7 @@ export function SalesCalendarDetailPanel({ selected }: { selected: SalesCalendar
   const isPlan = selected.kind === 'PLAN';
 
   return <Box data-testid="sales-calendar-detail" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-      {isPlan ? <Chip size="small" label={SHIPMENT_LABEL[selected.shipmentStatus] ?? selected.shipmentStatus} /> : <Chip size="small" color="warning" label="계획 미등록" />}
-      {selected.late ? <Chip size="small" color="error" label="지연" /> : null}
-      {!selected.late && selected.orderLate ? <Chip size="small" color="error" label="납기 지연" /> : null}
-    </Box>
-
-    <Box sx={{ display: 'grid', gap: 0.5 }}>
-      {isPlan ? <Row label="계획번호">{selected.planNo}</Row> : null}
-      <Row label="출하처">{selected.customerName}</Row>
-      <Row label="품목">{`${selected.materialName} (${selected.materialCode})`}</Row>
-      {isPlan ? <Row label="수주번호">{selected.orderNo}</Row> : null}
-      <Row label={isPlan ? '출하계획일' : '납기일'}>{selected.eventDate}</Row>
-      <Row label="수량">{`${formatQty(selected.qty)} ${selected.unit ?? ''}`.trim()}</Row>
-      <Row label="출하수량">{`${formatQty(selected.shippedQty)} ${selected.unit ?? ''}`.trim()}</Row>
-      <Row label="잔량">{`${formatQty(selected.remainingQty)} ${selected.unit ?? ''}`.trim()}</Row>
-      {selected.remark ? <Row label="비고">{selected.remark}</Row> : null}
-    </Box>
+    <SalesCalendarDetailSummary selected={selected} />
 
     <Stages event={selected} />
 
@@ -117,7 +101,7 @@ export function SalesCalendarDetailPanel({ selected }: { selected: SalesCalendar
     {!isPlan && !selected.hasPlan ? <Alert severity="warning" icon={false}>출하계획 미등록</Alert> : null}
 
     {isPlan && ready ? (ready.deliveries.length === 0
-      ? <Typography variant="body2" color="text.secondary">연결된 출하등록이 없습니다.</Typography>
+      ? <Alert severity="warning" icon={false}>연결된 출하등록이 없습니다.</Alert>
       : <SalesCalendarDetailTable title="연결된 출하등록" count={ready.deliveries.length} label="연결된 출하등록" minWidth={480}>
         <TableHead><TableRow><TableCell align="center">No</TableCell><TableCell>출하번호</TableCell><TableCell>출하일</TableCell><TableCell align="right">출하수량</TableCell><TableCell>명세서</TableCell><TableCell>마감</TableCell></TableRow></TableHead>
         <TableBody>{ready.deliveries.map((delivery, index) => <TableRow key={delivery.salesDeliveryDetailId}>
@@ -136,6 +120,6 @@ export function SalesCalendarDetailPanel({ selected }: { selected: SalesCalendar
         </TableRow>)}</TableBody>
       </SalesCalendarDetailTable> : null}
 
-    {selected.materialId ? <SalesCalendarStockSection key={selected.materialId} materialId={selected.materialId} unit={selected.unit} /> : null}
+    {selected.materialId ? <SalesCalendarStockSection key={selected.materialId} materialId={selected.materialId} unit={selected.unit} onSettled={onStockSettled} /> : null}
   </Box>;
 }

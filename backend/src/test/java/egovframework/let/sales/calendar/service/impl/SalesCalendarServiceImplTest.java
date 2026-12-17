@@ -23,6 +23,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import egovframework.let.sales.calendar.domain.model.SalesCalendarAuthorVO;
 import egovframework.let.sales.calendar.domain.model.SalesCalendarEventVO;
 import egovframework.let.sales.calendar.domain.model.SalesCalendarIncomingOrderVO;
 import egovframework.let.sales.calendar.domain.model.SalesCalendarItemStockVO;
@@ -365,6 +366,40 @@ class SalesCalendarServiceImplTest {
         assertThat(detail.getEvent().isLate()).isTrue();
         assertThat(detail.getEvent().getStatementStatus()).isEqualTo("ALL");
         assertThat(detail.getDeliveries()).hasSize(1);
+    }
+
+    @Test
+    void planDetailCarriesThePlanDocumentAuthor() throws Exception {
+        SalesCalendarEventVO event = plan(5, "2026-12-16", "100", "60", 1, 1, 0);
+        event.setSalesDeliveryPlanId(77L);
+        when(dao.selectPlanEvent(anyMap())).thenReturn(event);
+        SalesCalendarAuthorVO author = new SalesCalendarAuthorVO();
+        author.setCreatedByName("관리자");
+        when(dao.selectPlanAuthor(anyMap())).thenReturn(author);
+
+        SalesCalendarPlanDetailVO detail = service.getPlanDetail(TENANT, USER, 5L);
+
+        assertThat(detail.getAuthor().getCreatedByName()).isEqualTo("관리자");
+        org.mockito.ArgumentCaptor<java.util.Map<String, Object>> captor = org.mockito.ArgumentCaptor.forClass(java.util.Map.class);
+        verify(dao).selectPlanAuthor(captor.capture());
+        assertThat(captor.getValue()).containsEntry("tenantId", TENANT).containsEntry("documentId", 77L);
+    }
+
+    @Test
+    void orderLineDetailCarriesTheOrderDocumentAuthor() throws Exception {
+        SalesCalendarEventVO event = orderDue(10, "2026-12-16", "100", "60", false, false);
+        event.setSalesOrderId(33L);
+        when(dao.selectOrderDueEvent(anyMap())).thenReturn(event);
+        SalesCalendarAuthorVO author = new SalesCalendarAuthorVO();
+        author.setCreatedByName("관리자");
+        when(dao.selectOrderAuthor(anyMap())).thenReturn(author);
+
+        SalesCalendarOrderLineDetailVO detail = service.getOrderLineDetail(TENANT, USER, 10L);
+
+        assertThat(detail.getAuthor().getCreatedByName()).isEqualTo("관리자");
+        org.mockito.ArgumentCaptor<java.util.Map<String, Object>> captor = org.mockito.ArgumentCaptor.forClass(java.util.Map.class);
+        verify(dao).selectOrderAuthor(captor.capture());
+        assertThat(captor.getValue()).containsEntry("documentId", 33L);
     }
 
     @Test

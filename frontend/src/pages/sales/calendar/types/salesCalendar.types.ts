@@ -9,6 +9,8 @@ export type SalesCalendarView = 'calendar' | 'timeline' | 'items';
 export interface SalesCalendarEvent {
   kind: SalesCalendarKind;
   eventId: number;
+  /** 출하계획 헤더 ID(PLAN 일정만). 상세 패널의 댓글·변경이력 대상이다. */
+  salesDeliveryPlanId?: number | null;
   /** yyyy-MM-dd. Date로 변환하지 않고 문자열 그대로 쓴다. */
   eventDate: string;
   planNo: string | null;
@@ -70,13 +72,24 @@ export interface SalesCalendarLinkedDelivery {
   closed: boolean;
 }
 
+/** 상세 패널 머리글에 표시하는 원본 문서(출하계획/수주) 작성자. */
+export interface SalesCalendarAuthor {
+  createdBy?: string | null;
+  createdByName?: string | null;
+  createdByProfileImage?: string | null;
+  /** yyyy-MM-dd HH:mm */
+  createdAt?: string | null;
+}
+
 export interface SalesCalendarPlanDetail {
   event: SalesCalendarEvent;
+  author?: SalesCalendarAuthor | null;
   deliveries: SalesCalendarLinkedDelivery[];
 }
 
 export interface SalesCalendarOrderLineDetail {
   event: SalesCalendarEvent;
+  author?: SalesCalendarAuthor | null;
   plans: SalesCalendarEvent[];
 }
 

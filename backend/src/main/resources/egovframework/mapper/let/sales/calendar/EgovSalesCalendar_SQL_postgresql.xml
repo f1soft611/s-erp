@@ -8,6 +8,7 @@
     <sql id="planEventSelect">
         SELECT 'PLAN' AS kind,
                pd.sales_delivery_plan_detail_id AS eventId,
+               ph.sales_delivery_plan_id AS salesDeliveryPlanId,
                to_char(pd.plan_dt, 'YYYY-MM-DD') AS eventDate,
                ph.plan_no AS planNo,
                oh.order_no AS orderNo,
@@ -194,6 +195,43 @@
             resultType="egovframework.let.sales.calendar.domain.model.SalesCalendarEventVO">
         <include refid="orderDueSelect"/>
           AND od.sales_order_detail_id = #{eventId, jdbcType=BIGINT}
+    </select>
+
+    <!-- 상세 패널 헤더의 작성자(프로필·이름·등록일시). 원본 문서 헤더 기준이며 작성자 계정이 없어도 행은 나온다. -->
+    <select id="selectPlanAuthor" parameterType="map"
+            resultType="egovframework.let.sales.calendar.domain.model.SalesCalendarAuthorVO">
+        SELECT ph.created_by AS createdBy,
+               u.user_nm AS createdByName,
+               la.profile_image AS createdByProfileImage,
+               to_char(ph.created_at, 'YYYY-MM-DD HH24:MI') AS createdAt
+        FROM tb_sales_delivery_plan_hd ph
+        LEFT JOIN tb_login_account la
+          ON la.login_code = ph.created_by
+         AND la.tenant_id = ph.tenant_id
+        LEFT JOIN tb_user u
+          ON u.login_id = la.login_id
+         AND u.tenant_id = la.tenant_id
+        WHERE ph.sales_delivery_plan_id = #{documentId, jdbcType=BIGINT}
+          AND ph.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND ph.use_at = 'Y'
+    </select>
+
+    <select id="selectOrderAuthor" parameterType="map"
+            resultType="egovframework.let.sales.calendar.domain.model.SalesCalendarAuthorVO">
+        SELECT oh.created_by AS createdBy,
+               u.user_nm AS createdByName,
+               la.profile_image AS createdByProfileImage,
+               to_char(oh.created_at, 'YYYY-MM-DD HH24:MI') AS createdAt
+        FROM tb_sales_order_hd oh
+        LEFT JOIN tb_login_account la
+          ON la.login_code = oh.created_by
+         AND la.tenant_id = oh.tenant_id
+        LEFT JOIN tb_user u
+          ON u.login_id = la.login_id
+         AND u.tenant_id = la.tenant_id
+        WHERE oh.sales_order_id = #{documentId, jdbcType=BIGINT}
+          AND oh.tenant_id = #{tenantId, jdbcType=BIGINT}
+          AND oh.use_at = 'Y'
     </select>
 
     <!-- 수주 라인에 연결된 출하계획(상세 패널의 '연결 출하계획'). eventId = 수주 상세 ID -->

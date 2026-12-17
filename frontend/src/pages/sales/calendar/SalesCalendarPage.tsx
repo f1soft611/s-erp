@@ -1,28 +1,36 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Tab, Tabs, TextField } from '@mui/material';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
+import { Box, IconButton, Menu, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
+import { ChangeHistoryPanel } from '../../../shared/components/change-history/ChangeHistoryPanel';
+import { CommonDialog } from '../../../shared/components/CommonDialog';
 import { PageHeader } from '../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../shared/components/PageLoadBoundary';
 import { PageMessageArea } from '../../../shared/components/PageMessageArea';
 import { PageMessageSlot } from '../../../shared/components/PageMessageSlot';
 import { PageSearchArea } from '../../../shared/components/PageSearchArea';
+import { OwnerCommentsSection } from '../../../shared/components/feed/OwnerCommentsSection';
 import { PostDetailPanel } from '../../../shared/components/feed/PostDetailPanel';
+import { renderGroupwareLinkPreview } from '../../groupware/shared/components/renderGroupwareLinkPreview';
 import { PageAreaOverlay } from '../../../shared/components/view-mode/PageAreaOverlay';
 import type { PageSearchFieldValue } from '../../../shared/components/page-search/searchFields';
 import { SalesCalendarCalendarView } from './components/SalesCalendarCalendarView';
 import { SalesCalendarItemTimelineView } from './components/SalesCalendarItemTimelineView';
 import { SalesCalendarTimelineView } from './components/SalesCalendarTimelineView';
+import { SalesCalendarDetailHeader } from './components/SalesCalendarDetailHeader';
 import { SalesCalendarDetailPanel } from './components/SalesCalendarDetailPanel';
 import { SalesCalendarSummaryCards } from './components/SalesCalendarSummaryCards';
+import { resolveCommentTarget } from './data/salesCalendarComments';
 import { filtersToSearchValues, SALES_CALENDAR_SEARCH_FIELDS, searchValuesToFilters } from './data/salesCalendarSearch';
 import { useSalesCalendarData } from './hooks/useSalesCalendarData';
 import { focusDateOf } from './services/salesCalendar.service';
-import type { SalesCalendarPageProps, SalesCalendarView } from './types/salesCalendar.types';
+import type { SalesCalendarAuthor, SalesCalendarEvent, SalesCalendarPageProps, SalesCalendarView } from './types/salesCalendar.types';
+import type { MenuTreeNode } from '../../../shared/types/dashboard';
 
 /**
  * 영업 종합캘린더(조회 전용). 기준 화면: 출하계획현황(SalesDeliveryPlanStatusPage)의 헤더·검색·메시지 배치.
  * 달력과 타임라인은 같은 검색 조건·같은 서버 응답을 공유한다.
  */
-export function SalesCalendarPage({ currentMenuName, content, breadcrumbItems }: SalesCalendarPageProps) {
+export function SalesCalendarPage({ selectedModule, currentMenuName, content, breadcrumbItems }: SalesCalendarPageProps) {
   const data = useSalesCalendarData();
   const [detailValues, setDetailValues] = useState<Record<string, PageSearchFieldValue>>(() => filtersToSearchValues(data.filters));
   const [keyword, setKeyword] = useState(data.filters.keyword);
@@ -88,11 +96,47 @@ export function SalesCalendarPage({ currentMenuName, content, breadcrumbItems }:
         </Box>
       </Box>
     </PageLoadBoundary>
-    {data.selected ? <PageAreaOverlay onClose={closeDetail}>
-      <PostDetailPanel bordered title={data.selected.kind === 'PLAN' ? '출하계획 상세' : '수주 상세'}
-        subtitle={data.selected.kind === 'PLAN' ? `계획번호: ${data.selected.planNo}` : `수주번호: ${data.selected.orderNo}`} onClose={closeDetail}>
-        <SalesCalendarDetailPanel selected={data.selected} />
-      </PostDetailPanel>
-    </PageAreaOverlay> : null}
+    {data.selected ? <SalesCalendarDetailOverlay key={`${data.selected.kind}:${data.selected.eventId}`} selected={data.selected} tree={selectedModule.tree} onClose={closeDetail} /> : null}
   </Box>;
+}
+
+/**
+ * 우측 상세 오버레이. 수주상세처럼 본문·재고·댓글 조회가 모두 끝날 때까지 스피너 1개만 보이고(자식은 마운트 유지),
+ * 끝나면 한 번에 보여 준다. 선택이 바뀌면 key로 다시 만들어져 로딩 상태가 초기화된다.
+ * 댓글·이력은 원본 문서(출하계획/수주) 기준이며 원본 메뉴 읽기 권한이 없으면 숨긴다.
+ */
+function SalesCalendarDetailOverlay({ selected, tree, onClose }: { selected: SalesCalendarEvent; tree: MenuTreeNode[]; onClose: () => void }) {
+  const commentTarget = resolveCommentTarget(selected, tree);
+  const key = `${selected.kind}-${selected.eventId}`;
+  const [detailKey, setDetailKey] = useState<string | null>(null);
+  const [author, setAuthor] = useState<SalesCalendarAuthor | null>(null);
+  const [stockId, setStockId] = useState<number | null>(null);
+  const [commentsId, setCommentsId] = useState<number | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const loading = detailKey !== key
+    || (selected.materialId ? stockId !== selected.materialId : false)
+    || (commentTarget ? commentsId !== commentTarget.docId : false);
+  const subtitle = selected.kind === 'PLAN' ? `계획번호: ${selected.planNo}` : `수주번호: ${selected.orderNo}`;
+
+  return <PageAreaOverlay onClose={onClose}>
+    <PostDetailPanel bordered title={selected.kind === 'PLAN' ? '출하계획 상세' : '수주 상세'} subtitle={subtitle} onClose={onClose}
+      isLoading={loading} keepChildrenMountedWhileLoading loadingLabel="상세를 불러오는 중입니다.">
+      <Stack spacing={2} sx={{ minWidth: 0 }}>
+        <SalesCalendarDetailHeader selected={selected} author={author} actions={commentTarget ? <>
+          <IconButton aria-label="상세 더보기" size="small" onClick={(e) => setMenuAnchor(e.currentTarget)}><MoreVertIcon fontSize="small" /></IconButton>
+          <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
+            <MenuItem onClick={() => { setMenuAnchor(null); setHistoryOpen(true); }}>이력보기</MenuItem>
+          </Menu>
+        </> : null} />
+        <SalesCalendarDetailPanel selected={selected} onDetailSettled={(settledKey, settledAuthor) => { setAuthor(settledAuthor); setDetailKey(settledKey); }} onStockSettled={setStockId} />
+        {commentTarget?.docType === 'SALES_DELIVERY_PLAN' ? <OwnerCommentsSection ownerType="SALES_DELIVERY_PLAN" ownerId={commentTarget.docId} renderContentPreview={renderGroupwareLinkPreview} onSettled={setCommentsId} /> : null}
+        {commentTarget?.docType === 'SALES_ORDER' ? <OwnerCommentsSection ownerType="SALES_ORDER" ownerId={commentTarget.docId} renderContentPreview={renderGroupwareLinkPreview} onSettled={setCommentsId} /> : null}
+      </Stack>
+    </PostDetailPanel>
+    {commentTarget ? <CommonDialog open={historyOpen} onClose={() => setHistoryOpen(false)} title="변경 이력" description={subtitle} size="lg" fullScreenOnMobile>
+      {commentTarget.docType === 'SALES_DELIVERY_PLAN' ? <ChangeHistoryPanel docType="SALES_DELIVERY_PLAN" docId={commentTarget.docId} /> : null}
+      {commentTarget.docType === 'SALES_ORDER' ? <ChangeHistoryPanel docType="SALES_ORDER" docId={commentTarget.docId} /> : null}
+    </CommonDialog> : null}
+  </PageAreaOverlay>;
 }
