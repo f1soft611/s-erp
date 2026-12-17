@@ -94,7 +94,16 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
       : null;
   const requestedRoomId = readRequestedRoomId(workspaceTarget);
   const requestedCommentId = readRequestedCommentId(workspaceTarget);
-  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(requestedRoomId);
+  // 알림 등으로 요청된 방이 없으면 마지막에 선택한 방을 이어서 연다(보기 방식과 같이 사용자별 localStorage).
+  const lastRoomKey = `workspace-last-room:${userId}`;
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(() => {
+    if (requestedRoomId) return requestedRoomId;
+    try {
+      return localStorage.getItem(lastRoomKey);
+    } catch {
+      return null;
+    }
+  });
   // 협업공간이 이미 열려 있을 때 같은 화면으로 다시 알림 이동하면 `?roomId=`만 바뀐다. 값이 바뀐 시점에 그 방을 선택한다.
   const lastRequestedRoomIdRef = useRef(requestedRoomId);
   useEffect(() => {
@@ -128,6 +137,16 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
   const room: WorkspaceRoom | null =
     roomsState.rooms.find((item) => item.id === selectedRoomId) ?? roomsState.rooms[0] ?? null;
   const level = room?.myLevel ?? null;
+  // 실제로 열린 방을 기억한다. 저장된 방이 사라졌으면 첫 방으로 대체되고 그 방이 저장된다.
+  const currentRoomId = room?.id ?? null;
+  useEffect(() => {
+    if (!currentRoomId) return;
+    try {
+      localStorage.setItem(lastRoomKey, currentRoomId);
+    } catch {
+      // 저장소를 쓸 수 없어도 방 선택 자체는 동작해야 한다.
+    }
+  }, [currentRoomId, lastRoomKey]);
   // 글·댓글·방 설정은 방 권한(서버 myLevel)으로만 판정한다. 메뉴 권한은 진입(read)과 방 만들기(create)만 본다.
   const canWrite = can(level, 'write');
   const canAdmin = can(level, 'admin');
