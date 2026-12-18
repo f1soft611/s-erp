@@ -88,7 +88,7 @@ export function SalesCalendarPage({ selectedModule, currentMenuName, content, br
         <SalesCalendarSummaryCards summary={data.summary} />
         {/* 페이지 배경과 구분되도록 탭과 본문을 하나의 흰색 카드로 묶는다(위 요약 카드와 같은 톤). */}
         <Box data-testid="sales-calendar-main-card" sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper', px: 2, pt: 0.5, pb: 2, minWidth: 0 }}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
+        <Stack direction="row" sx={{ mb: 2, alignItems: 'center', justifyContent: 'space-between' }}>
           <Tabs value={data.view} onChange={(_, next: SalesCalendarView) => data.setView(next)} aria-label="보기 방식">
             <Tab value="calendar" label="달력" />
             <Tab value="timeline" label="업체별 타임라인" />
