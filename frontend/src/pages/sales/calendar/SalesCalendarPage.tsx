@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
+import SearchIcon from '@mui/icons-material/Search';
 import { Box, IconButton, Menu, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
 import { ChangeHistoryPanel } from '../../../shared/components/change-history/ChangeHistoryPanel';
 import { CommonDialog } from '../../../shared/components/CommonDialog';
@@ -7,6 +8,7 @@ import { PageHeader } from '../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../shared/components/PageLoadBoundary';
 import { PageMessageArea } from '../../../shared/components/PageMessageArea';
 import { PageMessageSlot } from '../../../shared/components/PageMessageSlot';
+import type { PermissionActionGroupDefinition } from '../../../shared/components/PermissionGroup';
 import { PageSearchArea } from '../../../shared/components/PageSearchArea';
 import { OwnerCommentsSection } from '../../../shared/components/feed/OwnerCommentsSection';
 import { PostDetailPanel } from '../../../shared/components/feed/PostDetailPanel';
@@ -30,7 +32,7 @@ import type { MenuTreeNode } from '../../../shared/types/dashboard';
  * 영업 종합캘린더(조회 전용). 기준 화면: 출하계획현황(SalesDeliveryPlanStatusPage)의 헤더·검색·메시지 배치.
  * 달력과 타임라인은 같은 검색 조건·같은 서버 응답을 공유한다.
  */
-export function SalesCalendarPage({ selectedModule, currentMenuName, content, breadcrumbItems }: SalesCalendarPageProps) {
+export function SalesCalendarPage({ selectedModule, currentMenuName, content, breadcrumbItems, selectedMenuPermissions }: SalesCalendarPageProps) {
   const data = useSalesCalendarData();
   const [detailValues, setDetailValues] = useState<Record<string, PageSearchFieldValue>>(() => filtersToSearchValues(data.filters));
   const [keyword, setKeyword] = useState(data.filters.keyword);
@@ -55,6 +57,12 @@ export function SalesCalendarPage({ selectedModule, currentMenuName, content, br
 
   const closeDetail = () => data.select(null);
 
+  // 우측 상단 조회 버튼: 메뉴별 조회 권한이 있을 때만 보이며, 마지막 적용 조건으로 다시 조회한다.
+  const actions: PermissionActionGroupDefinition[] = [{
+    key: 'read',
+    actions: [{ label: '다시 조회', icon: SearchIcon, visible: Boolean(selectedMenuPermissions?.read), disabled: data.loading, onClick: () => void data.reload() }],
+  }];
+
   const body = <Box data-testid="sales-calendar-body" data-view={data.view} sx={{ flex: '0 0 auto', minHeight: 320, minWidth: 0 }}>
     {data.view === 'calendar'
       ? <SalesCalendarCalendarView events={data.events} rangeStart={data.filters.startDate} rangeEnd={data.filters.endDate}
@@ -67,7 +75,7 @@ export function SalesCalendarPage({ selectedModule, currentMenuName, content, br
   </Box>;
 
   return <Box sx={{ position: 'relative', display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
-    <PageHeader breadcrumbItems={breadcrumbItems.length ? breadcrumbItems : [currentMenuName]} description={content.description} />
+    <PageHeader breadcrumbItems={breadcrumbItems.length ? breadcrumbItems : [currentMenuName]} description={content.description} actionGroups={actions} />
     <PageLoadBoundary {...data.initialLoad} label="영업 종합캘린더" onRetry={() => void data.reload()}>
       <PageSearchArea detailFields={SALES_CALENDAR_SEARCH_FIELDS} detailValues={detailValues} appliedDetailValues={appliedValues}
         onDetailValuesChange={setDetailValues} detailLoading={data.loading}
@@ -87,11 +95,13 @@ export function SalesCalendarPage({ selectedModule, currentMenuName, content, br
         <SalesCalendarSummaryCards summary={data.summary} />
         {/* 페이지 배경과 구분되도록 탭과 본문을 하나의 흰색 카드로 묶는다(위 요약 카드와 같은 톤). */}
         <Box data-testid="sales-calendar-main-card" sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper', px: 2, pt: 0.5, pb: 2, minWidth: 0 }}>
-        <Tabs sx={{ mb: 2 }} value={data.view} onChange={(_, next: SalesCalendarView) => data.setView(next)} aria-label="보기 방식">
-          <Tab value="calendar" label="달력" />
-          <Tab value="timeline" label="업체별 타임라인" />
-          <Tab value="items" label="품목별 타임라인" />
-        </Tabs>
+        <Stack direction="row" sx={{ mb: 2, alignItems: 'center', justifyContent: 'space-between' }}>
+          <Tabs value={data.view} onChange={(_, next: SalesCalendarView) => data.setView(next)} aria-label="보기 방식">
+            <Tab value="calendar" label="달력" />
+            <Tab value="timeline" label="업체별 타임라인" />
+            <Tab value="items" label="품목별 타임라인" />
+          </Tabs>
+        </Stack>
         {body}
         </Box>
       </Box>
