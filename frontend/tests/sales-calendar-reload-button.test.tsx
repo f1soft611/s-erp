@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SalesCalendarPage } from '../src/pages/sales/calendar/SalesCalendarPage';
 import { fetchSalesCalendarEvents } from '../src/pages/sales/calendar/services/salesCalendar.service';
 import type { SalesCalendarResult } from '../src/pages/sales/calendar/types/salesCalendar.types';
-import type { ModuleItem } from '../src/pages/dashboard/types/dashboard';
+import type { MenuPermission, ModuleItem } from '../src/pages/dashboard/types/dashboard';
 
 vi.mock('../src/pages/sales/calendar/services/salesCalendar.service', async (original) => ({
   ...await original<object>(), fetchSalesCalendarEvents: vi.fn(),
@@ -30,7 +30,8 @@ describe('SalesCalendarPage reload button', () => {
       selectedModule={{ id: 'sales', tree: [] } as unknown as ModuleItem}
       currentMenuName="영업 종합캘린더"
       content={{ title: '영업 종합캘린더', description: '설명', cards: [], items: [] }}
-      breadcrumbItems={['영업관리', '영업 종합캘린더']} /></MemoryRouter>);
+      breadcrumbItems={['영업관리', '영업 종합캘린더']}
+      selectedMenuPermissions={{ read: true } as unknown as MenuPermission} /></MemoryRouter>);
     await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
     const button = await screen.findByRole('button', { name: /다시 조회|재조회|새로고침/ });
     await waitFor(() => expect(button).toBeEnabled());
