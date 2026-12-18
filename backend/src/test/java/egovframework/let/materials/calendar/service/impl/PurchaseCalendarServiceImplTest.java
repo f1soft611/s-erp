@@ -122,6 +122,26 @@ class PurchaseCalendarServiceImplTest {
     }
 
     @Test
+    void 무검사_라인은_검사대기_집계와_필터에서_제외된다() throws Exception {
+        PurchaseCalendarEventVO raw = rawEvent("2026-12-20", new BigDecimal("100"), new BigDecimal("40"),
+                "N", BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, 0);
+        when(dao.selectEvents(any())).thenReturn(Collections.singletonList(raw));
+
+        PurchaseCalendarSearchVO summarySearch = new PurchaseCalendarSearchVO();
+        summarySearch.setStartDate("2026-12-01");
+        summarySearch.setEndDate("2026-12-31");
+        PurchaseCalendarResultVO summaryResult = service.listEvents(1L, summarySearch);
+        assertThat(summaryResult.getSummary().getInspectWaitingCount()).isEqualTo(0);
+
+        PurchaseCalendarSearchVO filterSearch = new PurchaseCalendarSearchVO();
+        filterSearch.setStartDate("2026-12-01");
+        filterSearch.setEndDate("2026-12-31");
+        filterSearch.setProgressFilter("INSPECT_WAITING");
+        PurchaseCalendarResultVO filterResult = service.listEvents(1L, filterSearch);
+        assertThat(filterResult.getEvents()).isEmpty();
+    }
+
+    @Test
     void 존재하지_않는_발주상세_상세조회는_404() throws Exception {
         when(dao.selectEvent(anyMap())).thenReturn(null);
 

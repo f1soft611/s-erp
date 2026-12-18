@@ -161,7 +161,8 @@ public class PurchaseCalendarServiceImpl implements PurchaseCalendarService {
             case "RECEIVED":
                 return "DONE".equals(event.getReceiptStatus());
             case "INSPECT_WAITING":
-                return !"NONE".equals(event.getArrivalStatus()) && !"DONE".equals(event.getInspectionStatus());
+                return "Y".equals(event.getInspectAt()) && !"NONE".equals(event.getArrivalStatus())
+                        && !"DONE".equals(event.getInspectionStatus());
             case "LATE":
                 return event.isLate();
             case "CLOSING_PENDING":
@@ -182,7 +183,8 @@ public class PurchaseCalendarServiceImpl implements PurchaseCalendarService {
             if ("DONE".equals(event.getReceiptStatus())) {
                 received++;
             }
-            if (!"NONE".equals(event.getArrivalStatus()) && !"DONE".equals(event.getInspectionStatus())) {
+            if ("Y".equals(event.getInspectAt()) && !"NONE".equals(event.getArrivalStatus())
+                    && !"DONE".equals(event.getInspectionStatus())) {
                 inspectWaiting++;
             }
             if (event.isLate()) {
