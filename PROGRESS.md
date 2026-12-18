@@ -25,7 +25,7 @@
 - [완료] 개발 진행현황 및 Git 동기화 결과를 갱신했다.
   - 작업 유형: 현황 문서화·Git 동기화.
   - 주요 변경사항: fetch 결과 `origin/main`, `origin/socra710`, 로컬 `socra710`이 모두 `0f737359`여서 main 변경을 이미 포함하고 있었다. 추가 merge는 불필요했다.
-  - 검증: 프론트 빌드, 캘린더 프론트 113건, 백엔드 캘린더 54건 통과. 보고 문서를 `socra710`에 push한 뒤 최종 브랜치 상태를 기록한다.
+  - 검증: 프론트 빌드, 캘린더 프론트 113건, 백엔드 캘린더 54건 통과. 보고 문서를 `socra710`에 일반 push했고, fetch 후 로컬·원격 브랜치 차이 0/0을 확인했다.
   - 결과: [동기화 결과서](docs/result/20261218/development-progress-git-sync/20261218_001_개발진행현황_Git동기화_결과서.md).
 
 ### 다음 진행내역
@@ -81,7 +81,7 @@
 - `fetch origin --prune` 후 원격 최신 `origin/main`: `0f737359f87f612c9588e468ff95352dbf644c70` (PR #193 병합).
 - fetch 시점에 로컬 `socra710`, `origin/socra710`, `origin/main`이 모두 같은 커밋이어서 merge/fast-forward는 불필요했고, 충돌도 없었다.
 - 검증: `npm --prefix .\frontend run build` 성공; 영업 종합캘린더 프론트 테스트 13개 파일 113건 통과; `mvn ... -Dmaven.compiler.release=8 test`로 캘린더 백엔드 54건 통과.
-- 보고 문서 커밋은 `socra710`에 일반 push하고, push 후 로컬·원격 `socra710`의 차이 0/0 및 `origin/main` 포함 상태를 확인한다. `main` 직접 push·강제 push는 하지 않는다.
+- 보고 문서 커밋은 `socra710`에 일반 push했고, push 후 로컬·원격 `socra710` 차이 0/0 및 `origin/main` 포함 상태를 확인했다. `main` 직접 push·강제 push는 하지 않았다.
 - Maven 최초 테스트 호출은 PowerShell 인수 분리로 Maven이 테스트 전에 옵션을 lifecycle phase로 해석해 실패했다. 인수를 인용해 재실행한 결과는 성공했으며 테스트 코드 실패는 없었다.
 
 ### 미해결 이슈
