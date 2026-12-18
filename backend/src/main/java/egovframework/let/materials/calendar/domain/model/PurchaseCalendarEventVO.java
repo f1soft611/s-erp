@@ -65,7 +65,7 @@ public class PurchaseCalendarEventVO implements Serializable {
     @Schema(description = "검사 필요 여부(Y/N)")
     private String inspectAt;
 
-    @Schema(description = "입고 수량")
+    @Schema(description = "가입고 수량")
     private BigDecimal arrivedQty;
 
     @Schema(description = "검사 합격 수량")
@@ -86,16 +86,16 @@ public class PurchaseCalendarEventVO implements Serializable {
     @Schema(description = "남은 발주 수량")
     private BigDecimal remainQty;
 
-    @Schema(description = "입고 상태(PENDING, PARTIAL, RECEIVED)")
+    @Schema(description = "가입고 진행 상태(NONE/PARTIAL/DONE 중 하나). NONE 미가입고, PARTIAL 일부 가입고, DONE 가입고완료")
     private String arrivalStatus;
 
-    @Schema(description = "검사 상태(NOT_REQUIRED, PENDING, PASSED, FAILED, MIXED)")
+    @Schema(description = "검사 진행 상태(NONE/PARTIAL/DONE 중 하나). NONE 미검사, PARTIAL 일부 합격, DONE 검사완료(무검사 라인은 가입고 상태를 그대로 따름)")
     private String inspectionStatus;
 
-    @Schema(description = "수입 상태(PENDING, PARTIAL, COMPLETED)")
+    @Schema(description = "입고 진행 상태(NONE/PARTIAL/DONE 중 하나). NONE 미입고, PARTIAL 일부 입고, DONE 입고완료")
     private String receiptStatus;
 
-    @Schema(description = "마감 상태(OPEN, CLOSING_PENDING, CLOSED)")
+    @Schema(description = "매입마감 진행 상태(NONE/PARTIAL/DONE 중 하나). NONE 마감 전, PARTIAL 일부 마감, DONE 전체 마감완료")
     private String closingStatus;
 
     @Schema(description = "지연 여부")

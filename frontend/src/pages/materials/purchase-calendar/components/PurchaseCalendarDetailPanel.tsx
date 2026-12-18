@@ -105,7 +105,7 @@ export function PurchaseCalendarDetailPanel({ selected, tree, onDetailSettled, o
   const isSelected = (docType: PurchaseCalendarDocType, docId: number) => effectiveTarget?.docType === docType && effectiveTarget?.docId === docId;
   const radio = (docType: PurchaseCalendarDocType, docId: number, label: string) => {
     const permitted = canReadCommentTarget(docType, tree);
-    return <input type="radio" aria-label={`${label} 대상으로 보기`} checked={isSelected(docType, docId)} disabled={!permitted}
+    return <input type="radio" name="purchase-calendar-comment-target" aria-label={`${label} 대상으로 보기`} checked={isSelected(docType, docId)} disabled={!permitted}
       onChange={() => setManualTarget({ docType, docId })} />;
   };
 

@@ -3,7 +3,7 @@
 - 작성일: 2026-12-18
 - 스크립트: [20261218_001_seed_purchase_calendar_menu.sql](20261218_001_seed_purchase_calendar_menu.sql)
 - 롤백: [20261218_001_seed_purchase_calendar_menu_rollback.sql](20261218_001_seed_purchase_calendar_menu_rollback.sql)
-- 근거: [2026-12-18-purchase-calendar-design.md](../../superpowers/specs/2026-12-18-purchase-calendar-design.md)
+- 근거: `docs/superpowers/specs/2026-12-18-purchase-calendar-design.md` (저장소 루트 기준 경로 — 이 사본은 `backend/DATABASE/`에 있어 상대 링크로 연결할 수 없음, 원본은 `docs/database/20261218/20261218_001_change_purchase_calendar_menu.md` 참고)
 
 ## 내용
 - `tb_menu`에 `PURCHASE_CALENDAR`(구매 종합캘린더, `/materials/purchase-calendar`) 최상위 메뉴 추가.

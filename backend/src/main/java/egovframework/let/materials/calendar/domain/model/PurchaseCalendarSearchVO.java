@@ -22,7 +22,7 @@ public class PurchaseCalendarSearchVO implements Serializable {
     @Schema(description = "조회 종료일(YYYY-MM-DD)")
     private String endDate;
 
-    @Schema(description = "통합 검색어(발주번호·구매처·품목명·발주담당자 부분일치)")
+    @Schema(description = "통합 검색어(구매처명·품목명·품목코드·발주번호 부분일치)")
     private String keyword;
 
     @Schema(description = "구매처 검색어(이름 부분일치)")
