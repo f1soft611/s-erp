@@ -96,6 +96,7 @@ export const QualityInspectionCreatePage = lazyPage(() => import('../../quality/
 export const QualityInspectionStatusPage = lazyPage(() => import('../../quality/inspect/status/QualityInspectionStatusPage'), 'QualityInspectionStatusPage');
 export const PurchaseReceiptStatusPage = lazyPage(() => import('../../materials/receipt/status/PurchaseReceiptStatusPage'), 'PurchaseReceiptStatusPage');
 export const PurchaseRequestConfirmPage = lazyPage(() => import('../../materials/request/confirm/PurchaseRequestConfirmPage'), 'PurchaseRequestConfirmPage');
+export const PurchaseCalendarPage = lazyPage(() => import('../../materials/purchase-calendar/PurchaseCalendarPage'), 'PurchaseCalendarPage');
 export const DraftFormManagementPage = lazyPage(() => import('../../co/workflow/form/DraftFormManagementPage'), 'DraftFormManagementPage');
 export const DepartmentManagePage = lazyPage(() => import('../../hr/department/DepartmentManagePage'), 'DepartmentManagePage');
 export const EmployeeManagePage = lazyPage(() => import('../../hr/employee/EmployeeManagePage'), 'EmployeeManagePage');

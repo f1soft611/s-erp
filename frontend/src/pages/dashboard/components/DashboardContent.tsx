@@ -77,6 +77,7 @@ import {
   QualityInspectionStatusPage,
   PurchaseReceiptStatusPage,
   PurchaseRequestConfirmPage,
+  PurchaseCalendarPage,
   DraftFormManagementPage,
   DepartmentManagePage,
   EmployeeManagePage,
@@ -220,6 +221,11 @@ function DashboardContentView({
 
   if (selectedModule.id === 'sales' && currentPageKey === 'calendar') {
     return <SalesCalendarPage selectedModule={selectedModule} currentMenuName={currentMenuName}
+      content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
+  }
+
+  if (selectedModule.id === 'materials' && currentPageKey === 'purchase-calendar') {
+    return <PurchaseCalendarPage selectedModule={selectedModule} currentMenuName={currentMenuName}
       content={content} breadcrumbItems={breadcrumbItems} selectedMenuPermissions={selectedMenuPermissions} />;
   }
 
