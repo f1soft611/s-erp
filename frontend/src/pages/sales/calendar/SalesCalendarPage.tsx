@@ -60,7 +60,7 @@ export function SalesCalendarPage({ selectedModule, currentMenuName, content, br
   // 우측 상단 조회 버튼: 메뉴별 조회 권한이 있을 때만 보이며, 마지막 적용 조건으로 다시 조회한다.
   const actions: PermissionActionGroupDefinition[] = [{
     key: 'read',
-    actions: [{ label: '조회', icon: SearchIcon, visible: Boolean(selectedMenuPermissions?.read), disabled: data.loading, onClick: () => void data.reload() }],
+    actions: [{ label: '다시 조회', icon: SearchIcon, visible: Boolean(selectedMenuPermissions?.read), disabled: data.loading, onClick: () => void data.reload() }],
   }];
 
   const body = <Box data-testid="sales-calendar-body" data-view={data.view} sx={{ flex: '0 0 auto', minHeight: 320, minWidth: 0 }}>
