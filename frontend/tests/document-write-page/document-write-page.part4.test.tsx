@@ -552,7 +552,7 @@ describe('Document write page', () => {
     );
     expect(getComputedStyle(firstBlock).marginTop).toBe('0px');
     expect(getComputedStyle(lastBlock).marginBottom).toBe('0px');
-  }, 20000);
+  });
 
   it('shows read-only draft metadata and the default category and form fields', async () => {
     render(<DashboardContent {...pageProps} />);
