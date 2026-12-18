@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PurchaseCalendarDetailPanel } from '../src/pages/materials/purchase-calendar/components/PurchaseCalendarDetailPanel';
 import * as service from '../src/pages/materials/purchase-calendar/services/purchaseCalendar.service';
@@ -63,7 +63,7 @@ describe('PurchaseCalendarDetailPanel', () => {
     await waitFor(() => expect(onCommentTargetChange).toHaveBeenCalledWith({ docType: 'PURCHASE_RECEIPT', docId: 10 }));
 
     const arrivalRow = screen.getByText('A-1').closest('tr') as HTMLElement;
-    within(arrivalRow).getByRole('radio', { name: /대상으로 보기/ }).click();
+    fireEvent.click(within(arrivalRow).getByRole('radio', { name: /대상으로 보기/ }));
 
     await waitFor(() => expect(onCommentTargetChange).toHaveBeenLastCalledWith({ docType: 'PURCHASE_ARRIVAL', docId: 5 }));
   });
