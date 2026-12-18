@@ -12,6 +12,7 @@ backend/src/main/resources/application-dev.properties
 backend/src/main/resources/application-prod.properties
 backend/target/
 backend/.idea/
+backend/backend
 backend/backend-dev
 backend/backend-prod
 
