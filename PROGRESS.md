@@ -17,7 +17,7 @@
   - 작업 유형: 영업관리 조회 기능 개발 및 상세 화면 개선.
   - 주요 변경사항: 수주~마감 달력, 업체·품목 타임라인, 재고 상태, 검색·요약을 구현하고 상세 패널에 원본 문서 댓글·변경이력, 작성자 헤더와 정보 요약 카드를 추가했다. 원본 메뉴 읽기 권한이 없으면 댓글·이력 기능을 숨긴다. 작업지시서·계획서·상세사양서가 작성됐으며 메뉴 seed 적용은 결과서에서 완료로 기록됐다.
   - 관련 파일: `backend/src/main/java/egovframework/let/sales/calendar/`, `backend/src/main/resources/egovframework/mapper/let/sales/calendar/`, `frontend/src/pages/sales/calendar/`, `frontend/tests/sales-calendar-*.test.*`; [작업 결과](docs/result/20261217/sales-calendar/20261217_003_영업종합캘린더_결과.md), [댓글·이력 지시서](docs/directions/20261217/20261217_006_영업종합캘린더_댓글이력_작업지시서.md).
-  - 검증: 이번 확인에서 프론트 빌드 성공, 캘린더 프론트 13개 파일 113건 및 백엔드 `SalesCalendar*Test` 54건 통과(Java 8 release 옵션). 일부 프론트 테스트에서 React `act(...)` 경고가 출력됐으나 테스트 실패는 없다. 실제 브라우저의 반응형·댓글·이력·권한 동작은 미확인이다.
+  - 검증: 이번 확인에서 프론트 빌드 성공, 캘린더 프론트 13개 파일 113건 및 백엔드 `SalesCalendar*Test` 54건 통과. Maven 컴파일 대상은 최신 상태여서 재컴파일하지 않았으므로 이번 실행만으로 Java 8 재컴파일을 확인한 것은 아니다. 일부 프론트 테스트에서 React `act(...)` 경고가 출력됐으나 테스트 실패는 없다. 실제 브라우저의 반응형·댓글·이력·권한 동작은 미확인이다.
 - [완료] 백엔드의 미사용 MySQL 드라이버 의존성을 제거했다(PR #192).
   - 작업 유형: 의존성 정리.
   - 관련 파일: `backend/pom.xml`.
@@ -80,7 +80,7 @@
 - 기준 브랜치: `main`; 작업 브랜치: `socra710`.
 - `fetch origin --prune` 후 원격 최신 `origin/main`: `0f737359f87f612c9588e468ff95352dbf644c70` (PR #193 병합).
 - fetch 시점에 로컬 `socra710`, `origin/socra710`, `origin/main`이 모두 같은 커밋이어서 merge/fast-forward는 불필요했고, 충돌도 없었다.
-- 검증: `npm --prefix .\frontend run build` 성공; 영업 종합캘린더 프론트 테스트 13개 파일 113건 통과; `mvn ... -Dmaven.compiler.release=8 test`로 캘린더 백엔드 54건 통과.
+- 검증: `npm --prefix .\frontend run build` 성공; 영업 종합캘린더 프론트 테스트 13개 파일 113건 통과; `mvn ... -Dmaven.compiler.release=8 test`로 캘린더 백엔드 54건 통과. Maven 컴파일은 최신 상태로 생략되어 이번 실행에서 새 Java 8 컴파일은 수행되지 않았다.
 - 보고 문서 커밋은 `socra710`에 일반 push했고, push 후 로컬·원격 `socra710` 차이 0/0 및 `origin/main` 포함 상태를 확인했다. `main` 직접 push·강제 push는 하지 않았다.
 - Maven 최초 테스트 호출은 PowerShell 인수 분리로 Maven이 테스트 전에 옵션을 lifecycle phase로 해석해 실패했다. 인수를 인용해 재실행한 결과는 성공했으며 테스트 코드 실패는 없었다.
 
