@@ -29,7 +29,8 @@ READINESS: READY
 - [x] README 외 파일이 변경되지 않는다(문서 변경만, 이 SPEC/PLAN 제외). (근거: 리뷰 시점 diff에 README와 SPEC/PLAN만 포함)
 
 > 참고: 위 완료 기준 7개는 README 문서 내용에 대한 리뷰(APPROVE) 기준이며, 테스트 실행 성공 기준이 아니다.
-> 최신 F1 검증 결과(이번 revise 기준): `npm ci`, `typecheck`, `build`는 PASSED. `test:ci`는 테스트가 0개 수집되어 UNVERIFIED이며, 성공으로 간주하지 않는다.
+> 최신 F1 검증 결과(근거 출처: JOB-050의 최신 `tests.json`): `npm ci`, `typecheck`, `build`는 PASSED. `test:ci`는 테스트가 0개 수집되어 UNVERIFIED이며, 성공으로 간주하지 않는다.
+> 위 완료 기준 7개는 이 실행 결과와 무관하게 README 문서 리뷰 기준이며, 테스트 성공 기준으로 읽지 않는다.
 
 ## 제약/가정
 - 가정: 문서 전용 이슈이며 이슈 본문이 비어 있어 위 범위를 제목에서 추론했다.
