@@ -20,13 +20,15 @@ READINESS: READY
 - `docs/ci/ci-rules.md:19-26`: CI는 `npm run lint`, `npm run typecheck && npm run build`, `npm run test:ci`, `npm run ci:rules`, `npm audit --omit=dev --audit-level=high`(경고만)를 실행. `docs/ci/ci-rules.md:13`에 로컬 실행 `cd frontend && npm run ci:rules`.
 
 ## 완료 기준
-- [ ] README "검증" 절에 `cd frontend` 후 `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test`, `npm run ci:rules`가 나열된다.
-- [ ] 각 명령이 `frontend/package.json`에 실제 존재하는 스크립트 이름과 정확히 일치한다.
-- [ ] 각 명령의 용도(oxlint, tsc, vite 빌드, vitest, 팀 공통 규칙 검사)가 한 줄로 설명된다.
-- [ ] CI가 `test:ci`를 쓰고 `npm audit`는 경고 전용임을 언급하거나 `docs/ci/ci-rules.md`로 링크한다(링크 경로가 실존).
-- [ ] 빌드·테스트 전에 `@f1soft/f1-grid`가 `pre*` 훅으로 자동 빌드된다는 점이 명시된다.
-- [ ] 기존 백엔드 `mvn test`와 Windows 파일 핸들 오류 안내가 유지된다.
-- [ ] README 외 파일이 변경되지 않는다(문서 변경만, 이 SPEC/PLAN 제외).
+- [x] README "검증" 절에 `cd frontend` 후 `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test`, `npm run ci:rules`가 나열된다. (근거: README.md:42-49, 리뷰 APPROVE)
+- [x] 각 명령이 `frontend/package.json`에 실제 존재하는 스크립트 이름과 정확히 일치한다. (근거: 리뷰 APPROVE, 읽기 전용 대조)
+- [x] 각 명령의 용도(oxlint, tsc, vite 빌드, vitest, 팀 공통 규칙 검사)가 한 줄로 설명된다. (근거: README.md:44-48)
+- [x] CI가 `test:ci`를 쓰고 `npm audit`는 경고 전용임을 언급하거나 `docs/ci/ci-rules.md`로 링크한다(링크 경로가 실존). (근거: README.md:52)
+- [x] 빌드·테스트 전에 `@f1soft/f1-grid`가 `pre*` 훅으로 자동 빌드된다는 점이 명시된다. (근거: README.md:51)
+- [x] 기존 백엔드 `mvn test`와 Windows 파일 핸들 오류 안내가 유지된다. (근거: README.md:54-61)
+- [x] README 외 파일이 변경되지 않는다(문서 변경만, 이 SPEC/PLAN 제외). (근거: 리뷰 시점 diff에 README와 SPEC/PLAN만 포함)
+
+> 참고: 위 체크는 문서 내용에 대한 리뷰(APPROVE) 근거다. `test:ci` 등 실행 검증은 이 SPEC의 완료 기준에 포함되지 않으며, 새 F1 실행 결과는 확인하지 않았으므로 PASSED로 간주하지 않는다.
 
 ## 제약/가정
 - 가정: 문서 전용 이슈이며 이슈 본문이 비어 있어 위 범위를 제목에서 추론했다.
