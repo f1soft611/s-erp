@@ -183,6 +183,62 @@ describe('SalesCalendarPage', () => {
   });
 });
 
+describe('SalesCalendarPage reload button', () => {
+  beforeEach(() => { get.mockReset(); detail.mockReset(); detail.mockResolvedValue({ event: event(), deliveries: [] }); });
+
+  it('reloads with the same conditions and keeps the keyword, tab and calendar month', async () => {
+    get.mockResolvedValue(result(3));
+    const { container } = renderPage();
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    fireEvent.change(screen.getByRole('textbox', { name: '영업 종합캘린더 빠른 검색' }), { target: { value: '에프원' } });
+    fireEvent.click(screen.getByRole('button', { name: '빠른 검색' }));
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    fireEvent.click(await screen.findByTitle(/다음/));
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(3));
+    const title = () => container.querySelector('.fc-toolbar-title')?.textContent;
+    const navigated = title();
+    await waitFor(() => expect(screen.getByRole('button', { name: '다시 조회' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: '다시 조회' }));
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(4));
+    expect(get.mock.calls[3][0]).toEqual(get.mock.calls[2][0]);
+    await waitFor(() => expect(screen.getByRole('button', { name: '다시 조회' })).toBeEnabled());
+    expect(title()).toBe(navigated);
+    expect(screen.getByRole('textbox', { name: '영업 종합캘린더 빠른 검색' })).toHaveValue('에프원');
+    expect(screen.getByTestId('sales-calendar-body')).toHaveAttribute('data-view', 'calendar');
+  });
+
+  it('disables the button and shows progress while loading, calling the server once', async () => {
+    get.mockResolvedValueOnce(result(3));
+    renderPage();
+    await waitFor(() => expect(within(card('total')).getByText('3')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: '다시 조회' })).toBeEnabled());
+    let resolveReload!: (value: SalesCalendarResult) => void;
+    get.mockImplementationOnce(() => new Promise((resolve) => { resolveReload = resolve; }));
+    const button = screen.getByRole('button', { name: '다시 조회' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toBeDisabled());
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(button).toHaveTextContent('조회 중');
+    expect(get).toHaveBeenCalledTimes(2);
+    resolveReload(result(5));
+    await waitFor(() => expect(within(card('total')).getByText('5')).toBeInTheDocument());
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the data, shows the error and re-enables the button when the reload fails', async () => {
+    get.mockResolvedValueOnce(result(3));
+    renderPage();
+    await waitFor(() => expect(within(card('total')).getByText('3')).toBeInTheDocument());
+    get.mockRejectedValueOnce(new Error('재조회 실패'));
+    fireEvent.click(screen.getByRole('button', { name: '다시 조회' }));
+    expect(await screen.findByText('재조회 실패')).toBeInTheDocument();
+    expect(within(card('total')).getByText('3')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: '다시 조회' })).toBeEnabled());
+  });
+});
+
 describe('SalesCalendarPage calendar navigation', () => {
   beforeEach(() => { get.mockReset(); detail.mockReset(); detail.mockResolvedValue({ event: event(), deliveries: [] }); });
 

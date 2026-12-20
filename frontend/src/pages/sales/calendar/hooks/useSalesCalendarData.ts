@@ -22,6 +22,8 @@ export function useSalesCalendarData() {
   const [view, setView] = useState<SalesCalendarView>('calendar');
   const requestId = useRef(0);
   const lastRequested = useRef(filters);
+  // 조회 진행 중 여부. 다시 조회(reload)의 중복 요청을 막는 데 쓴다.
+  const inFlight = useRef(false);
   const { start, succeed, fail, ...initialLoad } = useInitialLoadState({ networkOnly: true });
 
   const load = useCallback(async (next: SalesCalendarFilters) => {
@@ -30,6 +32,7 @@ export function useSalesCalendarData() {
     // 가장 마지막 요청만 반영한다(느린 이전 응답이 새 결과를 덮어쓰지 않도록).
     const id = ++requestId.current;
     lastRequested.current = next;
+    inFlight.current = true;
     setLoading(true);
     setError('');
     start();
@@ -49,7 +52,7 @@ export function useSalesCalendarData() {
       fail(cause);
       setError(cause instanceof Error ? cause.message : '영업 종합캘린더 조회에 실패했습니다.');
     } finally {
-      if (id === requestId.current) setLoading(false);
+      if (id === requestId.current) { inFlight.current = false; setLoading(false); }
     }
   }, [start, succeed, fail]);
 
@@ -61,7 +64,11 @@ export function useSalesCalendarData() {
     void load(next);
     return next;
   }, [load]);
-  const reload = useCallback(() => load(lastRequested.current), [load]);
+  // 마지막 조회 조건 그대로 다시 조회한다. 진행 중이면 무시한다.
+  const reload = useCallback(async () => {
+    if (inFlight.current) return;
+    await load(lastRequested.current);
+  }, [load]);
 
   return {
     filters, events, summary, loading, loaded, error, setError, searchCount, selected, select: setSelected,
