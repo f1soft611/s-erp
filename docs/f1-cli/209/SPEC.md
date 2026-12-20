@@ -20,7 +20,7 @@
 - [x] 재조회 후에도 검색 영역 값, 현재 탭(view), 달력이 보던 날짜가 유지된다.
 - [x] 조회 중에는 버튼이 비활성화되고 진행 상태가 표시되며, 조회 중 추가 클릭/호출은 API를 더 호출하지 않는다.
 - [x] 조회 완료(성공/실패) 후 버튼이 다시 활성화되고, 실패 시 기존 오류 메시지 영역에 표시된다.
-- [ ] 위 동작을 검증하는 vitest 테스트가 추가되고 기존 sales-calendar 테스트가 통과한다.
+- [x] 위 동작을 검증하는 vitest 테스트가 추가되고 기존 sales-calendar 테스트가 통과한다.
 
 ## 제약/가정
 - 근거: `useSalesCalendarData.ts`의 `reload = load(lastRequested.current)`가 이미 있으나 PageLoadBoundary `onRetry`(첫 로드 오류)에서만 쓰이고 일반 UI 버튼이 없다. `load`는 중복 요청을 막지 않고 최신 요청만 반영(requestId)한다.
