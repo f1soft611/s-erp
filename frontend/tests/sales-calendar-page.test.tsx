@@ -183,6 +183,47 @@ describe('SalesCalendarPage', () => {
   });
 });
 
+describe('SalesCalendarPage re-query button', () => {
+  beforeEach(() => { get.mockReset(); detail.mockReset(); detail.mockResolvedValue({ event: event(), deliveries: [] }); });
+
+  it('re-queries with the current conditions and keyword on every tab', async () => {
+    get.mockResolvedValue(result(3));
+    renderPage();
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    fireEvent.change(screen.getByRole('textbox', { name: '영업 종합캘린더 빠른 검색' }), { target: { value: ' 에프원 ' } });
+    fireEvent.click(screen.getByRole('button', { name: '다시 조회' }));
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    expect(get.mock.calls[1][0]).toMatchObject({ keyword: '에프원', includePlan: true, includeOrderDue: true });
+    for (const tab of ['업체별 타임라인', '품목별 타임라인']) {
+      fireEvent.click(screen.getByRole('tab', { name: tab }));
+      const before = get.mock.calls.length;
+      await waitFor(() => expect(screen.getByRole('button', { name: '다시 조회' })).toBeEnabled());
+      fireEvent.click(screen.getByRole('button', { name: '다시 조회' }));
+      await waitFor(() => expect(get).toHaveBeenCalledTimes(before + 1));
+    }
+  });
+
+  it('disables the button while loading', async () => {
+    let resolveFirst!: (value: SalesCalendarResult) => void;
+    get.mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }));
+    renderPage();
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('button', { name: '다시 조회' })).toBeDisabled();
+    resolveFirst(result(3));
+    await waitFor(() => expect(screen.getByRole('button', { name: '다시 조회' })).toBeEnabled());
+  });
+
+  it('keeps the data and shows the error when the re-query fails', async () => {
+    get.mockResolvedValueOnce(result(3));
+    renderPage();
+    await waitFor(() => expect(within(card('total')).getByText('3')).toBeInTheDocument());
+    get.mockRejectedValueOnce(new Error('재조회 실패'));
+    fireEvent.click(screen.getByRole('button', { name: '다시 조회' }));
+    expect(await screen.findByText('재조회 실패')).toBeInTheDocument();
+    expect(within(card('total')).getByText('3')).toBeInTheDocument();
+  });
+});
+
 describe('SalesCalendarPage calendar navigation', () => {
   beforeEach(() => { get.mockReset(); detail.mockReset(); detail.mockResolvedValue({ event: event(), deliveries: [] }); });
 

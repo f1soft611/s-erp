@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
-import { Box, IconButton, Menu, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import { Box, Button, IconButton, Menu, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
 import { ChangeHistoryPanel } from '../../../shared/components/change-history/ChangeHistoryPanel';
 import { CommonDialog } from '../../../shared/components/CommonDialog';
 import { PageHeader } from '../../../shared/components/PageHeader';
@@ -87,11 +88,17 @@ export function SalesCalendarPage({ selectedModule, currentMenuName, content, br
         <SalesCalendarSummaryCards summary={data.summary} />
         {/* 페이지 배경과 구분되도록 탭과 본문을 하나의 흰색 카드로 묶는다(위 요약 카드와 같은 톤). */}
         <Box data-testid="sales-calendar-main-card" sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper', px: 2, pt: 0.5, pb: 2, minWidth: 0 }}>
-        <Tabs sx={{ mb: 2 }} value={data.view} onChange={(_, next: SalesCalendarView) => data.setView(next)} aria-label="보기 방식">
-          <Tab value="calendar" label="달력" />
-          <Tab value="timeline" label="업체별 타임라인" />
-          <Tab value="items" label="품목별 타임라인" />
-        </Tabs>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 2 }}>
+          <Tabs sx={{ minWidth: 0, maxWidth: '100%' }} variant="scrollable" scrollButtons="auto" value={data.view} onChange={(_, next: SalesCalendarView) => data.setView(next)} aria-label="보기 방식">
+            <Tab value="calendar" label="달력" />
+            <Tab value="timeline" label="업체별 타임라인" />
+            <Tab value="items" label="품목별 타임라인" />
+          </Tabs>
+          <Button size="small" variant="outlined" startIcon={<RefreshIcon fontSize="small" />} aria-label="다시 조회"
+            disabled={data.loading} onClick={() => void runSearch({ ...searchValuesToFilters(detailValues), keyword: keyword.trim() })}>
+            조회
+          </Button>
+        </Box>
         {body}
         </Box>
       </Box>
