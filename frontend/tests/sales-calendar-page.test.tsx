@@ -183,6 +183,55 @@ describe('SalesCalendarPage', () => {
   });
 });
 
+describe('SalesCalendarPage reload button', () => {
+  beforeEach(() => { get.mockReset(); detail.mockReset(); detail.mockResolvedValue({ event: event(), deliveries: [] }); });
+
+  it('re-calls the API with the same filters and keeps the tab and search values', async () => {
+    get.mockResolvedValue(result(3));
+    renderPage();
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    fireEvent.change(screen.getByLabelText('영업 종합캘린더 빠른 검색'), { target: { value: 'A업체' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole('tab', { name: '업체별 타임라인' }));
+    fireEvent.click(await screen.findByRole('button', { name: '다시 조회' }));
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(3));
+    expect(get.mock.calls[2][0]).toEqual(get.mock.calls[1][0]);
+    expect(get.mock.calls[2][0].keyword).toBe('A업체');
+    expect(screen.getByRole('tab', { name: '업체별 타임라인' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByLabelText('영업 종합캘린더 빠른 검색')).toHaveValue('A업체');
+  });
+
+  it('disables the button with a progress label while loading and blocks duplicate requests', async () => {
+    get.mockResolvedValue(result(3));
+    renderPage();
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    let resolveReload!: (value: SalesCalendarResult) => void;
+    get.mockImplementationOnce(() => new Promise((resolve) => { resolveReload = resolve; }));
+    const button = await screen.findByRole('button', { name: '다시 조회' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    const busy = await screen.findByRole('button', { name: '조회 중...' });
+    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(busy);
+    expect(get).toHaveBeenCalledTimes(2);
+    resolveReload(result(5));
+    await waitFor(() => expect(within(card('total')).getByText('5')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: '다시 조회' })).toBeEnabled();
+  });
+
+  it('shows the error message and re-enables the button when the reload fails', async () => {
+    get.mockResolvedValueOnce(result(3));
+    renderPage();
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    get.mockRejectedValueOnce(new Error('재조회 실패'));
+    fireEvent.click(await screen.findByRole('button', { name: '다시 조회' }));
+    expect(await screen.findByText('재조회 실패')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다시 조회' })).toBeEnabled();
+  });
+});
+
 describe('SalesCalendarPage calendar navigation', () => {
   beforeEach(() => { get.mockReset(); detail.mockReset(); detail.mockResolvedValue({ event: event(), deliveries: [] }); });
 

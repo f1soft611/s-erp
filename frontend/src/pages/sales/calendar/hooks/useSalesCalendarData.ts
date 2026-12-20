@@ -61,7 +61,13 @@ export function useSalesCalendarData() {
     void load(next);
     return next;
   }, [load]);
-  const reload = useCallback(() => load(lastRequested.current), [load]);
+  // 다시 조회: 현재 조건 그대로 재호출. 진행 중이면 무시해 중복 요청을 막는다(동기 연속 클릭 대비 ref 가드).
+  const reloading = useRef(false);
+  const reload = useCallback(async () => {
+    if (reloading.current) return;
+    reloading.current = true;
+    try { await load(lastRequested.current); } finally { reloading.current = false; }
+  }, [load]);
 
   return {
     filters, events, summary, loading, loaded, error, setError, searchCount, selected, select: setSelected,
