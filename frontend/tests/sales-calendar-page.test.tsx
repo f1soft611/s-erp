@@ -183,6 +183,49 @@ describe('SalesCalendarPage', () => {
   });
 });
 
+describe('SalesCalendarPage refresh button', () => {
+  beforeEach(() => { get.mockReset(); detail.mockReset(); detail.mockResolvedValue({ event: event(), deliveries: [] }); });
+
+  it('reloads with the last applied filters, updates data and keeps the active tab', async () => {
+    get.mockResolvedValueOnce(result(3));
+    renderPage();
+    await waitFor(() => expect(within(card('total')).getByText('3')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('tab', { name: '업체별 타임라인' }));
+    // 입력 중인(미적용) 키워드는 재조회에 반영되지 않는다.
+    fireEvent.change(screen.getByRole('textbox', { name: '영업 종합캘린더 빠른 검색' }), { target: { value: '미적용' } });
+    get.mockResolvedValueOnce(result(8));
+    fireEvent.click(screen.getByRole('button', { name: '새로고침' }));
+    await waitFor(() => expect(within(card('total')).getByText('8')).toBeInTheDocument());
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(get.mock.calls[1][0]).toEqual(get.mock.calls[0][0]);
+    expect(screen.getByTestId('sales-calendar-body')).toHaveAttribute('data-view', 'timeline');
+  });
+
+  it('disables the button while loading so requests are not duplicated', async () => {
+    get.mockResolvedValueOnce(result(3));
+    renderPage();
+    await waitFor(() => expect(within(card('total')).getByText('3')).toBeInTheDocument());
+    let resolveSecond!: (value: SalesCalendarResult) => void;
+    get.mockImplementationOnce(() => new Promise((resolve) => { resolveSecond = resolve; }));
+    const button = screen.getByRole('button', { name: '새로고침' });
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toBeDisabled());
+    fireEvent.click(button);
+    expect(get).toHaveBeenCalledTimes(2);
+    resolveSecond(result(5));
+    await waitFor(() => expect(button).toBeEnabled());
+  });
+
+  it('shows an error message when the reload fails', async () => {
+    get.mockResolvedValueOnce(result(3));
+    renderPage();
+    await waitFor(() => expect(within(card('total')).getByText('3')).toBeInTheDocument());
+    get.mockRejectedValueOnce(new Error('재조회 실패'));
+    fireEvent.click(screen.getByRole('button', { name: '새로고침' }));
+    expect(await screen.findByText('재조회 실패')).toBeInTheDocument();
+  });
+});
+
 describe('SalesCalendarPage calendar navigation', () => {
   beforeEach(() => { get.mockReset(); detail.mockReset(); detail.mockResolvedValue({ event: event(), deliveries: [] }); });
 
