@@ -23,7 +23,7 @@
 - [x] 조회 실패 시 기존 데이터를 유지하고 상단 메시지 영역에 오류가 표시된다(기존 동작 유지).
 - [x] 달력/업체별/품목별 타임라인 탭 모두에서 버튼이 동작한다.
 - [x] 375/768/1280px에서 버튼이 겹치거나 잘리지 않는다. 세 너비의 브라우저 검증 결과와 캡처는 `docs/result/20261220/sales-calendar-requery/`에 기록했다.
-- [ ] 관련 vitest(`sales-calendar-page.test.tsx`)에 테스트가 추가되고(추가 완료), `npm run test`·`npm run build`·`npm run ci:rules`가 통과한다. 원본 로그(39개 파일/639개 통과)와 GitHub CI는 통과했으나 F1의 `tests.json` 요약이 `UNVERIFIED`이므로 F1 검증 확정 전까지 미체크로 둔다. 상세 내용은 검증 결과 문서를 참고한다.
+- [x] 관련 vitest(`sales-calendar-page.test.tsx`) 테스트가 추가되고, `npm run test:ci -- --changed origin/socra710`(39개 파일/639개 통과), `npm run typecheck`, `npm run build` 및 GitHub frontend-rules 체크가 통과한다. F1 `tests.json`도 `PASSED`(639/639, 실패 0)를 기록한다. 상세 내용은 검증 결과 문서를 참고한다.
 
 ## 제약/가정
 - 프론트엔드 AGENTS.md 규칙 준수: 기존 공통 컴포넌트 재사용, 메시지 단일 슬롯, 반응형 확인, 변경 범위는 `frontend/src`.
