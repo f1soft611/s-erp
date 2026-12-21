@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
+import SearchIcon from '@mui/icons-material/Search';
 import { Box, IconButton, Menu, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
 import { ChangeHistoryPanel } from '../../../shared/components/change-history/ChangeHistoryPanel';
 import { CommonDialog } from '../../../shared/components/CommonDialog';
@@ -13,6 +14,7 @@ import { PostDetailPanel } from '../../../shared/components/feed/PostDetailPanel
 import { renderGroupwareLinkPreview } from '../../groupware/shared/components/renderGroupwareLinkPreview';
 import { PageAreaOverlay } from '../../../shared/components/view-mode/PageAreaOverlay';
 import type { PageSearchFieldValue } from '../../../shared/components/page-search/searchFields';
+import type { PermissionActionGroupDefinition } from '../../../shared/components/permissionGroupData';
 import { SalesCalendarCalendarView } from './components/SalesCalendarCalendarView';
 import { SalesCalendarItemTimelineView } from './components/SalesCalendarItemTimelineView';
 import { SalesCalendarTimelineView } from './components/SalesCalendarTimelineView';
@@ -55,6 +57,15 @@ export function SalesCalendarPage({ selectedModule, currentMenuName, content, br
 
   const closeDetail = () => data.select(null);
 
+  // 헤더 "조회" 버튼: 현재 입력된 검색어·검색조건으로 다시 조회한다(Enter 검색과 동일).
+  const actions: PermissionActionGroupDefinition[] = [{
+    key: 'read',
+    actions: [{
+      label: '조회', icon: SearchIcon, disabled: data.loading,
+      onClick: () => void runSearch({ ...searchValuesToFilters(detailValues), keyword: keyword.trim() }),
+    }],
+  }];
+
   const body = <Box data-testid="sales-calendar-body" data-view={data.view} sx={{ flex: '0 0 auto', minHeight: 320, minWidth: 0 }}>
     {data.view === 'calendar'
       ? <SalesCalendarCalendarView events={data.events} rangeStart={data.filters.startDate} rangeEnd={data.filters.endDate}
@@ -67,7 +78,7 @@ export function SalesCalendarPage({ selectedModule, currentMenuName, content, br
   </Box>;
 
   return <Box sx={{ position: 'relative', display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
-    <PageHeader breadcrumbItems={breadcrumbItems.length ? breadcrumbItems : [currentMenuName]} description={content.description} />
+    <PageHeader breadcrumbItems={breadcrumbItems.length ? breadcrumbItems : [currentMenuName]} description={content.description} actionGroups={actions} />
     <PageLoadBoundary {...data.initialLoad} label="영업 종합캘린더" onRetry={() => void data.reload()}>
       <PageSearchArea detailFields={SALES_CALENDAR_SEARCH_FIELDS} detailValues={detailValues} appliedDetailValues={appliedValues}
         onDetailValuesChange={setDetailValues} detailLoading={data.loading}
