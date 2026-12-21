@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
-import { Box, IconButton, Menu, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import { Box, Button, IconButton, Menu, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
 import { ChangeHistoryPanel } from '../../../shared/components/change-history/ChangeHistoryPanel';
 import { CommonDialog } from '../../../shared/components/CommonDialog';
 import { PageHeader } from '../../../shared/components/PageHeader';
@@ -87,11 +88,15 @@ export function SalesCalendarPage({ selectedModule, currentMenuName, content, br
         <SalesCalendarSummaryCards summary={data.summary} />
         {/* 페이지 배경과 구분되도록 탭과 본문을 하나의 흰색 카드로 묶는다(위 요약 카드와 같은 톤). */}
         <Box data-testid="sales-calendar-main-card" sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper', px: 2, pt: 0.5, pb: 2, minWidth: 0 }}>
-        <Tabs sx={{ mb: 2 }} value={data.view} onChange={(_, next: SalesCalendarView) => data.setView(next)} aria-label="보기 방식">
-          <Tab value="calendar" label="달력" />
-          <Tab value="timeline" label="업체별 타임라인" />
-          <Tab value="items" label="품목별 타임라인" />
-        </Tabs>
+        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
+          <Tabs value={data.view} onChange={(_, next: SalesCalendarView) => data.setView(next)} aria-label="보기 방식">
+            <Tab value="calendar" label="달력" />
+            <Tab value="timeline" label="업체별 타임라인" />
+            <Tab value="items" label="품목별 타임라인" />
+          </Tabs>
+          {/* 마지막 조회 조건 그대로 서버를 다시 조회한다(조회 중에는 중복 요청을 막는다). */}
+          <Button size="small" startIcon={<RefreshIcon fontSize="small" />} disabled={data.loading} onClick={() => void data.reload()}>다시 조회</Button>
+        </Stack>
         {body}
         </Box>
       </Box>
