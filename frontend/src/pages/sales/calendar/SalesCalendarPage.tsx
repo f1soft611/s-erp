@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
-import SearchIcon from '@mui/icons-material/Search';
+import RefreshIcon from '@mui/icons-material/Refresh';
 import { Box, IconButton, Menu, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
 import { ChangeHistoryPanel } from '../../../shared/components/change-history/ChangeHistoryPanel';
 import { CommonDialog } from '../../../shared/components/CommonDialog';
@@ -57,11 +57,11 @@ export function SalesCalendarPage({ selectedModule, currentMenuName, content, br
 
   const closeDetail = () => data.select(null);
 
-  // 헤더 "조회" 버튼: 현재 입력된 검색어·검색조건으로 다시 조회한다(Enter 검색과 동일).
+  // 헤더 "새로고침" 버튼: 현재 입력된 검색어·검색조건으로 다시 조회한다(Enter 검색과 동일).
   const actions: PermissionActionGroupDefinition[] = [{
     key: 'read',
     actions: [{
-      label: '조회', icon: SearchIcon, disabled: data.loading,
+      label: '새로고침', icon: RefreshIcon, disabled: data.loading,
       onClick: () => void runSearch({ ...searchValuesToFilters(detailValues), keyword: keyword.trim() }),
     }],
   }];

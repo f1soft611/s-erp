@@ -158,28 +158,28 @@ describe('SalesCalendarPage', () => {
     expect(within(card('total')).getByText('3')).toBeInTheDocument();
   });
 
-  it('re-queries from the header 조회 button with the current keyword and disables it while loading', async () => {
+  it('re-queries from the header 새로고침 button with the current keyword and disables it while loading', async () => {
     get.mockResolvedValueOnce(result(3));
     renderPage();
     await waitFor(() => expect(within(card('total')).getByText('3')).toBeInTheDocument());
     fireEvent.change(screen.getByRole('textbox', { name: '영업 종합캘린더 빠른 검색' }), { target: { value: ' 에프원 ' } });
     let resolveNext!: (value: SalesCalendarResult) => void;
     get.mockImplementationOnce(() => new Promise((resolve) => { resolveNext = resolve; }));
-    fireEvent.click(screen.getByRole('button', { name: '조회' }));
+    fireEvent.click(screen.getByRole('button', { name: '새로고침' }));
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
     expect(get.mock.calls[1][0]).toMatchObject({ keyword: '에프원' });
-    await waitFor(() => expect(screen.getByRole('button', { name: '조회' })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: '새로고침' })).toBeDisabled());
     resolveNext(result(7));
     await waitFor(() => expect(within(card('total')).getByText('7')).toBeInTheDocument());
-    expect(screen.getByRole('button', { name: '조회' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '새로고침' })).toBeEnabled();
   });
 
-  it('keeps the data and shows a message when the header 조회 re-query fails', async () => {
+  it('keeps the data and shows a message when the header 새로고침 re-query fails', async () => {
     get.mockResolvedValueOnce(result(3));
     renderPage();
     await waitFor(() => expect(within(card('total')).getByText('3')).toBeInTheDocument());
     get.mockRejectedValueOnce(new Error('재조회 실패'));
-    fireEvent.click(screen.getByRole('button', { name: '조회' }));
+    fireEvent.click(screen.getByRole('button', { name: '새로고침' }));
     expect(await screen.findByText('재조회 실패')).toBeInTheDocument();
     expect(within(card('total')).getByText('3')).toBeInTheDocument();
   });
