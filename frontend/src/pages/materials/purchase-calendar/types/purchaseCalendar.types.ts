@@ -106,21 +106,10 @@ export interface PurchaseCalendarOrderLineDetail {
 }
 
 export interface PurchaseCalendarStockWarehouse { warehouseName: string; stockQty: string | number }
-export interface PurchaseCalendarStockMovement { postingDt: string; qty: string | number; sourceNo: string | null }
-export interface PurchaseCalendarIncomingOrder {
-  orderNo: string;
-  deliveryDt: string;
-  orderQty: string | number;
-  receivedQty: string | number;
-  remainingQty: string | number;
-}
 export interface PurchaseCalendarItemStock {
   materialId: number;
   onhandQty: string | number;
   warehouses: PurchaseCalendarStockWarehouse[];
-  recentReceipts: PurchaseCalendarStockMovement[];
-  recentOutbound: PurchaseCalendarStockMovement[];
-  incoming: PurchaseCalendarIncomingOrder[];
 }
 
 export type PurchaseCalendarPageProps = {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PurchaseCalendarDetailPanel } from '../src/pages/materials/purchase-calendar/components/PurchaseCalendarDetailPanel';
 import * as service from '../src/pages/materials/purchase-calendar/services/purchaseCalendar.service';
@@ -26,7 +26,7 @@ const fullReadTree: MenuTreeNode[] = [
 ];
 
 function stubFetchItemStock() {
-  vi.spyOn(service, 'fetchItemStock').mockResolvedValue({ materialId: 9, onhandQty: 0, warehouses: [], recentReceipts: [], recentOutbound: [], incoming: [] });
+  vi.spyOn(service, 'fetchItemStock').mockResolvedValue({ materialId: 9, onhandQty: 0, warehouses: [] });
 }
 
 describe('PurchaseCalendarDetailPanel', () => {
@@ -47,7 +47,7 @@ describe('PurchaseCalendarDetailPanel', () => {
     expect(screen.getByText('연결된 수입검사가 없습니다.')).toBeInTheDocument();
   });
 
-  it('기본 댓글·이력 대상은 가장 진행된 문서(입고)이고, 가입고 행을 고르면 대상이 바뀐다', async () => {
+  it('댓글·이력 대상은 가장 진행된 문서(입고)로 자동 결정된다', async () => {
     stubFetchItemStock();
     vi.spyOn(service, 'fetchOrderLineDetail').mockResolvedValue({
       event: event({}),
@@ -61,11 +61,6 @@ describe('PurchaseCalendarDetailPanel', () => {
     render(<PurchaseCalendarDetailPanel selected={event({})} tree={fullReadTree} onCommentTargetChange={onCommentTargetChange} />);
 
     await waitFor(() => expect(onCommentTargetChange).toHaveBeenCalledWith({ docType: 'PURCHASE_RECEIPT', docId: 10 }));
-
-    const arrivalRow = screen.getByText('A-1').closest('tr') as HTMLElement;
-    fireEvent.click(within(arrivalRow).getByRole('radio', { name: /대상으로 보기/ }));
-
-    await waitFor(() => expect(onCommentTargetChange).toHaveBeenLastCalledWith({ docType: 'PURCHASE_ARRIVAL', docId: 5 }));
   });
 
   it('STEP 진행 현황 박스를 보여준다', async () => {

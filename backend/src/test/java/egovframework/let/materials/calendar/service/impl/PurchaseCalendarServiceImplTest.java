@@ -159,15 +159,9 @@ class PurchaseCalendarServiceImplTest {
         w2.setWarehouseName("2창고");
         w2.setStockQty(new BigDecimal("120"));
         when(dao.selectOnhandByWarehouse(anyMap())).thenReturn(java.util.Arrays.asList(w1, w2));
-        when(dao.selectRecentMovements(anyMap())).thenReturn(new ArrayList<>());
-        when(dao.selectIncomingOrders(anyMap())).thenReturn(new ArrayList<>());
 
         PurchaseCalendarItemStockVO stock = service.getItemStock(1L, 5L);
 
         assertThat(stock.getOnhandQty()).isEqualByComparingTo(new BigDecimal("320"));
-        ArgumentCaptor<Map> captor = ArgumentCaptor.forClass(Map.class);
-        verify(dao, org.mockito.Mockito.times(2)).selectRecentMovements(captor.capture());
-        assertThat(captor.getAllValues().get(0).get("ioType")).isEqualTo("PURCHASE_RECEIPT");
-        assertThat(captor.getAllValues().get(1).get("ioType")).isEqualTo("PURCHASE_OUTBOUND");
     }
 }

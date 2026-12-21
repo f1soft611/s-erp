@@ -76,19 +76,4 @@ class PurchaseCalendarMapperTest {
         assertThat(sql).contains("closing_month");
         assertThat(sql).contains("purchase_order_detail_id");
     }
-
-    @Test
-    void selectRecentMovements는_역분개_행을_제외한다() {
-        Map<String, Object> params = new HashMap<>();
-        params.put("tenantId", 1L);
-        params.put("materialId", 1L);
-        params.put("ioType", "PURCHASE_RECEIPT");
-        params.put("ioSign", (short) 1);
-        params.put("limit", 5);
-        String sql = boundSql("selectRecentMovements", params);
-
-        assertThat(sql).contains("tb_stock_ledger");
-        assertThat(sql).contains("reverse_ledger_id IS NULL");
-        assertThat(sql).doesNotContain("${");
-    }
 }

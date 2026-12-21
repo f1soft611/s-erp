@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
-import { alpha, Alert, Box, IconButton, Typography } from '@mui/material';
+import { alpha, Box, IconButton, Typography } from '@mui/material';
 import { formatQty } from '../data/purchaseCalendarView';
 import type { PurchaseCalendarEvent } from '../types/purchaseCalendar.types';
 
@@ -57,7 +57,10 @@ export function PurchaseCalendarDetailSummary({ selected }: { selected: Purchase
         <QtyTile testId="qty-arrived" label="가입고수량" value={selected.arrivedQty} unit={unit} />
         <QtyTile testId="qty-remain" label="잔량" value={selected.remainQty} unit={unit} highlight pill={waitingPill(selected)} />
       </Box>
-      {selected.remark ? <Alert severity="warning" sx={{ alignItems: 'center' }}>{selected.remark}</Alert> : null}
+      {selected.remark ? <Box sx={{ borderRadius: 1.5, bgcolor: 'action.hover', px: 1.5, py: 1 }}>
+        <Typography variant="caption" color="text.secondary" component="div">비고</Typography>
+        <Typography variant="body2" component="div" sx={{ overflowWrap: 'anywhere' }}>{selected.remark}</Typography>
+      </Box> : null}
     </Box>
   </Box>;
 }

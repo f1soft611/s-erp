@@ -8,12 +8,10 @@ import org.springframework.stereotype.Repository;
 
 import egovframework.let.materials.calendar.domain.model.PurchaseCalendarAuthorVO;
 import egovframework.let.materials.calendar.domain.model.PurchaseCalendarEventVO;
-import egovframework.let.materials.calendar.domain.model.PurchaseCalendarIncomingOrderVO;
 import egovframework.let.materials.calendar.domain.model.PurchaseCalendarLinkedArrivalVO;
 import egovframework.let.materials.calendar.domain.model.PurchaseCalendarLinkedInspectionVO;
 import egovframework.let.materials.calendar.domain.model.PurchaseCalendarLinkedReceiptVO;
 import egovframework.let.materials.calendar.domain.model.PurchaseCalendarSearchVO;
-import egovframework.let.materials.calendar.domain.model.PurchaseCalendarStockMovementVO;
 import egovframework.let.materials.calendar.domain.model.PurchaseCalendarStockWarehouseVO;
 
 @Repository
@@ -45,13 +43,5 @@ public class PurchaseCalendarDAO extends EgovAbstractMapper {
 
     public List<PurchaseCalendarStockWarehouseVO> selectOnhandByWarehouse(Map<String, Object> params) throws Exception {
         return selectList("PurchaseCalendarDAO.selectOnhandByWarehouse", params);
-    }
-
-    public List<PurchaseCalendarStockMovementVO> selectRecentMovements(Map<String, Object> params) throws Exception {
-        return selectList("PurchaseCalendarDAO.selectRecentMovements", params);
-    }
-
-    public List<PurchaseCalendarIncomingOrderVO> selectIncomingOrders(Map<String, Object> params) throws Exception {
-        return selectList("PurchaseCalendarDAO.selectIncomingOrders", params);
     }
 }

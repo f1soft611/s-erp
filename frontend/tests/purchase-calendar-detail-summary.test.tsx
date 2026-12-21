@@ -28,4 +28,16 @@ describe('PurchaseCalendarDetailSummary', () => {
     expect(screen.getByText('PO-1')).toBeInTheDocument();
     expect(screen.getByText('품목A (M1)')).toBeInTheDocument();
   });
+
+  it('비고는 경고 아이콘 없이 라벨 박스로 보여준다', () => {
+    render(<PurchaseCalendarDetailSummary selected={event({ remark: '분할 입고 예정' })} />);
+    expect(screen.getByText('비고')).toBeInTheDocument();
+    expect(screen.getByText('분할 입고 예정')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('비고가 없으면 비고 박스를 보여주지 않는다', () => {
+    render(<PurchaseCalendarDetailSummary selected={event({ remark: null })} />);
+    expect(screen.queryByText('비고')).toBeNull();
+  });
 });

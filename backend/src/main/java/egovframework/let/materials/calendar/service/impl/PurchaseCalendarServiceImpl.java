@@ -28,7 +28,6 @@ import egovframework.let.materials.calendar.service.PurchaseCalendarService;
 @Service
 public class PurchaseCalendarServiceImpl implements PurchaseCalendarService {
     static final int MAX_PERIOD_DAYS = 93;
-    private static final int RECENT_MOVEMENT_LIMIT = 5;
 
     private final PurchaseCalendarDAO dao;
     private final Clock clock;
@@ -106,23 +105,10 @@ public class PurchaseCalendarServiceImpl implements PurchaseCalendarService {
             onhandQty = onhandQty.add(warehouse.getStockQty());
         }
 
-        Map<String, Object> receiptParams = new HashMap<>(params);
-        receiptParams.put("ioType", "PURCHASE_RECEIPT");
-        receiptParams.put("ioSign", (short) 1);
-        receiptParams.put("limit", RECENT_MOVEMENT_LIMIT);
-
-        Map<String, Object> outboundParams = new HashMap<>(params);
-        outboundParams.put("ioType", "PURCHASE_OUTBOUND");
-        outboundParams.put("ioSign", (short) -1);
-        outboundParams.put("limit", RECENT_MOVEMENT_LIMIT);
-
         PurchaseCalendarItemStockVO stock = new PurchaseCalendarItemStockVO();
         stock.setMaterialId(materialId);
         stock.setOnhandQty(onhandQty);
         stock.setWarehouses(warehouses);
-        stock.setRecentReceipts(dao.selectRecentMovements(receiptParams));
-        stock.setRecentOutbound(dao.selectRecentMovements(outboundParams));
-        stock.setIncoming(dao.selectIncomingOrders(params));
         return stock;
     }
 

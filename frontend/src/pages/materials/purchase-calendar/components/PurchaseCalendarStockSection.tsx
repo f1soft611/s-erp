@@ -1,27 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
-import { PurchaseCalendarDetailTable } from './PurchaseCalendarDetailTable';
+import { Alert, Box, Button, Typography } from '@mui/material';
 import { formatQty } from '../data/purchaseCalendarView';
 import { fetchItemStock } from '../services/purchaseCalendar.service';
-import type { PurchaseCalendarItemStock, PurchaseCalendarStockMovement } from '../types/purchaseCalendar.types';
-
-function Movements({ label, rows, emptyText }: { label: string; rows: PurchaseCalendarStockMovement[]; emptyText: string }) {
-  if (rows.length === 0) {
-    return <Box sx={{ minWidth: 0 }}>
-      <Typography component="h4" variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>{label}</Typography>
-      <Typography variant="body2" color="text.secondary">{emptyText}</Typography>
-    </Box>;
-  }
-  return <PurchaseCalendarDetailTable title={label} count={rows.length} label={label} minWidth={320}>
-    <TableHead><TableRow><TableCell align="center">No</TableCell><TableCell>일자</TableCell><TableCell align="right">수량</TableCell><TableCell>문서번호</TableCell></TableRow></TableHead>
-    <TableBody>{rows.map((row, index) => <TableRow key={`${row.sourceNo}-${index}`}>
-      <TableCell align="center">{index + 1}</TableCell><TableCell>{row.postingDt}</TableCell><TableCell align="right">{formatQty(row.qty)}</TableCell><TableCell>{row.sourceNo ?? '-'}</TableCell>
-    </TableRow>)}</TableBody>
-  </PurchaseCalendarDetailTable>;
-}
+import type { PurchaseCalendarItemStock } from '../types/purchaseCalendar.types';
 
 /**
- * 선택한 품목의 재고 상태(현재고·창고별 재고·최근 입고/출고·미입고 발주). 일정 상세와 따로 조회하며,
+ * 선택한 품목의 재고 상태(현재고·창고별 재고). 일정 상세와 따로 조회하며,
  * 실패는 이 영역 안에서만 표시하고 이 영역만 다시 시도한다. 읽기 전용(StockLedgerService 호출 없음).
  */
 export function PurchaseCalendarStockSection({ materialId, unit, onSettled }: { materialId: number; unit?: string | null; onSettled?: (materialId: number) => void }) {
@@ -73,21 +57,6 @@ export function PurchaseCalendarStockSection({ materialId, unit, onSettled }: { 
               <Typography component="span" sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{formatQty(warehouse.stockQty)}</Typography>
             </Box>)}
           </Box>}
-      </Box>
-      <Box sx={{ borderTop: '1px solid', borderColor: 'divider', p: 2, display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
-      <Movements label="최근 입고" rows={stock.recentReceipts} emptyText="입고 내역이 없습니다." />
-      <Movements label="최근 출고" rows={stock.recentOutbound} emptyText="출고 내역이 없습니다." />
-      <Box sx={{ minWidth: 0 }}>
-        {stock.incoming.length === 0 ? <><Typography component="h4" variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>미입고 발주</Typography><Typography variant="body2" color="text.secondary">미입고 발주가 없습니다.</Typography></>
-          : <PurchaseCalendarDetailTable title="미입고 발주" count={stock.incoming.length} label="미입고 발주" minWidth={420}>
-            <TableHead><TableRow><TableCell>발주번호</TableCell><TableCell>납기</TableCell><TableCell align="right">발주</TableCell><TableCell align="right">입고</TableCell><TableCell align="right">잔량</TableCell></TableRow></TableHead>
-            <TableBody>{stock.incoming.map((order, index) => <TableRow key={`${order.orderNo}-${index}`}>
-              <TableCell>{order.orderNo}</TableCell><TableCell>{order.deliveryDt}</TableCell>
-              <TableCell align="right">{formatQty(order.orderQty)}</TableCell><TableCell align="right">{formatQty(order.receivedQty)}</TableCell>
-              <TableCell align="right">{formatQty(order.remainingQty)}</TableCell>
-            </TableRow>)}</TableBody>
-          </PurchaseCalendarDetailTable>}
-      </Box>
       </Box>
     </> : null}
   </Box>;

@@ -22,13 +22,4 @@ public class PurchaseCalendarItemStockVO implements Serializable {
 
     @Schema(description = "창고별 재고 목록")
     private List<PurchaseCalendarStockWarehouseVO> warehouses;
-
-    @Schema(description = "최근 입고 내역 목록")
-    private List<PurchaseCalendarStockMovementVO> recentReceipts;
-
-    @Schema(description = "최근 출고 내역 목록")
-    private List<PurchaseCalendarStockMovementVO> recentOutbound;
-
-    @Schema(description = "예정 발주 목록")
-    private List<PurchaseCalendarIncomingOrderVO> incoming;
 }

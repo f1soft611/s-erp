@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
-import {
-  canReadCommentTarget, resolveDefaultCommentTarget, type PurchaseCalendarCommentTarget, type PurchaseCalendarDocType,
-} from '../data/purchaseCalendarComments';
+import { resolveDefaultCommentTarget, type PurchaseCalendarCommentTarget } from '../data/purchaseCalendarComments';
 import { formatQty } from '../data/purchaseCalendarView';
 import { progress, stageView, type StageDisplay } from '../data/purchaseCalendarStages';
 import { fetchOrderLineDetail } from '../services/purchaseCalendar.service';
@@ -57,7 +55,7 @@ function targetEquals(a: PurchaseCalendarCommentTarget | null, b: PurchaseCalend
   return a?.docType === b?.docType && a?.docId === b?.docId;
 }
 
-/** 선택한 발주 라인의 상세(조회 전용). 연결된 가입고·검사·입고를 표로 보여주고, 행을 고르면 댓글·이력 대상이 바뀐다. */
+/** 선택한 발주 라인의 상세(조회 전용). 연결된 가입고·검사·입고를 표로 보여준다. 댓글·이력 대상은 가장 진행된 문서로 자동 결정된다. */
 export function PurchaseCalendarDetailPanel({ selected, tree, onDetailSettled, onStockSettled, onCommentTargetChange }: {
   selected: PurchaseCalendarEvent;
   tree: MenuTreeNode[];
@@ -68,7 +66,6 @@ export function PurchaseCalendarDetailPanel({ selected, tree, onDetailSettled, o
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const [manualTarget, setManualTarget] = useState<PurchaseCalendarCommentTarget | null>(null);
   const requestId = useRef(0);
   const key = selected.purchaseOrderDetailId;
   const reportedTarget = useRef<PurchaseCalendarCommentTarget | null>(null);
@@ -77,7 +74,6 @@ export function PurchaseCalendarDetailPanel({ selected, tree, onDetailSettled, o
     const id = ++requestId.current;
     const controller = new AbortController();
     setError('');
-    setManualTarget(null);
     fetchOrderLineDetail(selected.purchaseOrderDetailId, controller.signal)
       .then((detail) => { if (id === requestId.current) { setLoaded({ key, detail, author: detail.author ?? null }); onDetailSettled?.(key, detail.author ?? null); } })
       .catch((cause: unknown) => {
@@ -92,8 +88,7 @@ export function PurchaseCalendarDetailPanel({ selected, tree, onDetailSettled, o
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
   const ready = loaded && loaded.key === key ? loaded : null;
 
-  const defaultTarget = ready ? resolveDefaultCommentTarget(ready.detail, tree) : null;
-  const effectiveTarget = manualTarget ?? defaultTarget;
+  const effectiveTarget = ready ? resolveDefaultCommentTarget(ready.detail, tree) : null;
 
   useEffect(() => {
     if (!targetEquals(reportedTarget.current, effectiveTarget)) {
@@ -101,13 +96,6 @@ export function PurchaseCalendarDetailPanel({ selected, tree, onDetailSettled, o
       onCommentTargetChange?.(effectiveTarget);
     }
   }, [effectiveTarget, onCommentTargetChange]);
-
-  const isSelected = (docType: PurchaseCalendarDocType, docId: number) => effectiveTarget?.docType === docType && effectiveTarget?.docId === docId;
-  const radio = (docType: PurchaseCalendarDocType, docId: number, label: string) => {
-    const permitted = canReadCommentTarget(docType, tree);
-    return <input type="radio" name="purchase-calendar-comment-target" aria-label={`${label} 대상으로 보기`} checked={isSelected(docType, docId)} disabled={!permitted}
-      onChange={() => setManualTarget({ docType, docId })} />;
-  };
 
   return <Box data-testid="purchase-calendar-detail" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
     <PurchaseCalendarDetailSummary selected={selected} />
@@ -118,10 +106,9 @@ export function PurchaseCalendarDetailPanel({ selected, tree, onDetailSettled, o
 
     {ready ? (ready.detail.linkedArrivals.length === 0
       ? <Alert severity="warning" icon={false}>연결된 가입고가 없습니다.</Alert>
-      : <PurchaseCalendarDetailTable title="연결된 가입고" count={ready.detail.linkedArrivals.length} label="연결된 가입고" minWidth={420}>
-        <TableHead><TableRow><TableCell align="center">선택</TableCell><TableCell align="center">No</TableCell><TableCell>가입고번호</TableCell><TableCell>가입고일</TableCell><TableCell align="right">가입고수량</TableCell></TableRow></TableHead>
+      : <PurchaseCalendarDetailTable title="연결된 가입고" count={ready.detail.linkedArrivals.length} label="연결된 가입고" minWidth={380}>
+        <TableHead><TableRow><TableCell align="center">No</TableCell><TableCell>가입고번호</TableCell><TableCell>가입고일</TableCell><TableCell align="right">가입고수량</TableCell></TableRow></TableHead>
         <TableBody>{ready.detail.linkedArrivals.map((row, index) => <TableRow key={row.purchaseArrivalDetailId}>
-          <TableCell align="center">{radio('PURCHASE_ARRIVAL', row.purchaseArrivalId, row.arrivalNo)}</TableCell>
           <TableCell align="center">{index + 1}</TableCell><TableCell>{row.arrivalNo}</TableCell><TableCell>{row.arrivalDt}</TableCell>
           <TableCell align="right">{formatQty(row.arrivalQty)}</TableCell>
         </TableRow>)}</TableBody>
@@ -129,10 +116,9 @@ export function PurchaseCalendarDetailPanel({ selected, tree, onDetailSettled, o
 
     {ready ? (ready.detail.linkedInspections.length === 0
       ? <Alert severity="warning" icon={false}>연결된 수입검사가 없습니다.</Alert>
-      : <PurchaseCalendarDetailTable title="연결된 수입검사" count={ready.detail.linkedInspections.length} label="연결된 수입검사" minWidth={460}>
-        <TableHead><TableRow><TableCell align="center">선택</TableCell><TableCell align="center">No</TableCell><TableCell>검사번호</TableCell><TableCell>검사일</TableCell><TableCell align="right">합격</TableCell><TableCell align="right">불합격</TableCell></TableRow></TableHead>
+      : <PurchaseCalendarDetailTable title="연결된 수입검사" count={ready.detail.linkedInspections.length} label="연결된 수입검사" minWidth={420}>
+        <TableHead><TableRow><TableCell align="center">No</TableCell><TableCell>검사번호</TableCell><TableCell>검사일</TableCell><TableCell align="right">합격</TableCell><TableCell align="right">불합격</TableCell></TableRow></TableHead>
         <TableBody>{ready.detail.linkedInspections.map((row, index) => <TableRow key={row.qualityInspectionDetailId}>
-          <TableCell align="center">{radio('QUALITY_INSPECTION', row.qualityInspectionId, row.inspectionNo)}</TableCell>
           <TableCell align="center">{index + 1}</TableCell><TableCell>{row.inspectionNo}</TableCell><TableCell>{row.inspectionDt}</TableCell>
           <TableCell align="right">{formatQty(row.passQty)}</TableCell><TableCell align="right">{formatQty(row.failQty)}</TableCell>
         </TableRow>)}</TableBody>
@@ -140,10 +126,9 @@ export function PurchaseCalendarDetailPanel({ selected, tree, onDetailSettled, o
 
     {ready ? (ready.detail.linkedReceipts.length === 0
       ? <Alert severity="warning" icon={false}>연결된 입고가 없습니다.</Alert>
-      : <PurchaseCalendarDetailTable title="연결된 입고" count={ready.detail.linkedReceipts.length} label="연결된 입고" minWidth={460}>
-        <TableHead><TableRow><TableCell align="center">선택</TableCell><TableCell align="center">No</TableCell><TableCell>입고번호</TableCell><TableCell>입고일</TableCell><TableCell align="right">입고수량</TableCell><TableCell>마감</TableCell></TableRow></TableHead>
+      : <PurchaseCalendarDetailTable title="연결된 입고" count={ready.detail.linkedReceipts.length} label="연결된 입고" minWidth={420}>
+        <TableHead><TableRow><TableCell align="center">No</TableCell><TableCell>입고번호</TableCell><TableCell>입고일</TableCell><TableCell align="right">입고수량</TableCell><TableCell>마감</TableCell></TableRow></TableHead>
         <TableBody>{ready.detail.linkedReceipts.map((row, index) => <TableRow key={row.purchaseReceiptDetailId}>
-          <TableCell align="center">{radio('PURCHASE_RECEIPT', row.purchaseReceiptId, row.receiptNo)}</TableCell>
           <TableCell align="center">{index + 1}</TableCell><TableCell>{row.receiptNo}</TableCell><TableCell>{row.receiptDt}</TableCell>
           <TableCell align="right">{formatQty(row.receiptQty)}</TableCell><TableCell>{row.closingMonth ?? '-'}</TableCell>
         </TableRow>)}</TableBody>
