@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
+import SearchIcon from '@mui/icons-material/Search';
+import type { PermissionActionGroupDefinition } from '../../../shared/components/PermissionGroup';
 import { Box, IconButton, Menu, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
 import { ChangeHistoryPanel } from '../../../shared/components/change-history/ChangeHistoryPanel';
 import { CommonDialog } from '../../../shared/components/CommonDialog';
@@ -30,7 +32,7 @@ import type { MenuTreeNode } from '../../../shared/types/dashboard';
  * 영업 종합캘린더(조회 전용). 기준 화면: 출하계획현황(SalesDeliveryPlanStatusPage)의 헤더·검색·메시지 배치.
  * 달력과 타임라인은 같은 검색 조건·같은 서버 응답을 공유한다.
  */
-export function SalesCalendarPage({ selectedModule, currentMenuName, content, breadcrumbItems }: SalesCalendarPageProps) {
+export function SalesCalendarPage({ selectedModule, currentMenuName, content, breadcrumbItems, selectedMenuPermissions: permissions }: SalesCalendarPageProps) {
   const data = useSalesCalendarData();
   const [detailValues, setDetailValues] = useState<Record<string, PageSearchFieldValue>>(() => filtersToSearchValues(data.filters));
   const [keyword, setKeyword] = useState(data.filters.keyword);
@@ -55,6 +57,15 @@ export function SalesCalendarPage({ selectedModule, currentMenuName, content, br
 
   const closeDetail = () => data.select(null);
 
+  // 헤더 조회: 마지막 조회 조건 + 빠른 검색어로 다시 조회한다(달력이 보던 날짜·탭은 그대로 유지).
+  const actions: PermissionActionGroupDefinition[] = [{
+    key: 'read',
+    actions: [{
+      label: '조회', icon: SearchIcon, visible: Boolean(permissions?.read),
+      disabled: data.loading, onClick: () => void data.search({ ...data.filters, keyword: keyword.trim() }),
+    }],
+  }];
+
   const body = <Box data-testid="sales-calendar-body" data-view={data.view} sx={{ flex: '0 0 auto', minHeight: 320, minWidth: 0 }}>
     {data.view === 'calendar'
       ? <SalesCalendarCalendarView events={data.events} rangeStart={data.filters.startDate} rangeEnd={data.filters.endDate}
@@ -67,7 +78,7 @@ export function SalesCalendarPage({ selectedModule, currentMenuName, content, br
   </Box>;
 
   return <Box sx={{ position: 'relative', display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
-    <PageHeader breadcrumbItems={breadcrumbItems.length ? breadcrumbItems : [currentMenuName]} description={content.description} />
+    <PageHeader breadcrumbItems={breadcrumbItems.length ? breadcrumbItems : [currentMenuName]} description={content.description} actionGroups={actions} />
     <PageLoadBoundary {...data.initialLoad} label="영업 종합캘린더" onRetry={() => void data.reload()}>
       <PageSearchArea detailFields={SALES_CALENDAR_SEARCH_FIELDS} detailValues={detailValues} appliedDetailValues={appliedValues}
         onDetailValuesChange={setDetailValues} detailLoading={data.loading}

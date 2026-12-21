@@ -51,8 +51,9 @@ function result(total: number, overrides: Partial<SalesCalendarResult['summary']
   };
 }
 
-function renderPage() {
+function renderPage(read = true) {
   return render(<MemoryRouter><SalesCalendarPage
+    selectedMenuPermissions={{ read } as never}
     selectedModule={{ id: 'sales', tree: [] } as unknown as ModuleItem}
     currentMenuName="영업 종합캘린더"
     content={{ title: '영업 종합캘린더', description: '설명', cards: [], items: [] }}
@@ -129,6 +130,29 @@ describe('SalesCalendarPage', () => {
     await waitFor(() => expect(get).toHaveBeenCalledTimes(3));
     expect(get.mock.calls[2][0].keyword).toBe('');
     expect(screen.getByRole('textbox', { name: '영업 종합캘린더 빠른 검색' })).toHaveValue('');
+  });
+
+  it('re-queries with the last conditions when the header 조회 button is clicked', async () => {
+    get.mockResolvedValue(result(3));
+    renderPage();
+    await waitFor(() => expect(within(card('total')).getByText('3')).toBeInTheDocument());
+    const button = screen.getByRole('button', { name: '조회' });
+    expect(button).toBeEnabled();
+    fireEvent.click(screen.getByRole('tab', { name: '업체별 타임라인' }));
+    fireEvent.change(screen.getByRole('textbox', { name: '영업 종합캘린더 빠른 검색' }), { target: { value: ' 에프원 ' } });
+    get.mockResolvedValue(result(7));
+    fireEvent.click(button);
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    expect(get.mock.calls[1][0]).toMatchObject({ startDate: get.mock.calls[0][0].startDate, endDate: get.mock.calls[0][0].endDate, keyword: '에프원' });
+    await waitFor(() => expect(within(card('total')).getByText('7')).toBeInTheDocument());
+    expect(screen.getByTestId('sales-calendar-body')).toHaveAttribute('data-view', 'timeline');
+  });
+
+  it('hides the header 조회 button without read permission', async () => {
+    get.mockResolvedValue(result(3));
+    renderPage(false);
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('button', { name: '조회' })).toBeNull();
   });
 
   it('shows an API failure in the message area and keeps the page usable', async () => {
