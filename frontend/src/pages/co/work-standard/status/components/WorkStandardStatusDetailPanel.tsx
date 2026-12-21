@@ -18,6 +18,7 @@ import { useCopyWorkStandardLink } from '../../hooks/useCopyWorkStandardLink';
 import { WorkStandardActionsMenu } from './WorkStandardActionsMenu';
 import { WorkStandardFormulaOverview } from './WorkStandardFormulaOverview';
 import { WorkStandardProcessFlow } from './WorkStandardProcessFlow';
+import { WorkStandardProcessOverview } from './WorkStandardProcessOverview';
 
 type Props = {
   workStandardId: number;
@@ -87,7 +88,8 @@ export function WorkStandardStatusDetailPanel({
   }, [refreshToken, workStandardId]);
 
   const isChild = item?.itemKind === 'child';
-  const processCount = (item?.processRows.length ?? 0) + (isChild ? (groupSource?.processRows.length ?? 0) : 0);
+  const processRows = item ? (isChild ? [...(groupSource?.processRows ?? []), ...item.processRows] : item.processRows) : [];
+  const processCount = processRows.length;
   const formulaCount = isChild ? (groupSource?.formulaRows.length ?? 0) : (item?.formulaRows.length ?? 0);
   const groupNewer = isChild && hasNewerGroupRevision(item?.groupRevision ?? null, groupSource?.latestRevision ?? 0);
   const editDisabledReason = isLatest ? undefined : '이전 Revision은 수정할 수 없습니다.';
@@ -221,9 +223,10 @@ export function WorkStandardStatusDetailPanel({
               <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
                 공정절차{isChild ? ' (품군 + 품규)' : ''}
               </Typography>
-              <WorkStandardProcessFlow
-                rows={isChild ? [...(groupSource?.processRows ?? []), ...item.processRows] : item.processRows}
-              />
+              <Stack spacing={1.5}>
+                <WorkStandardProcessFlow rows={processRows} />
+                {processRows.length > 0 ? <WorkStandardProcessOverview rows={processRows} /> : null}
+              </Stack>
             </Box>
 
             <Box component="section" aria-label="배합비 보기">
