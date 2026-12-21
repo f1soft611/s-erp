@@ -14,6 +14,7 @@ import { renderGroupwareLinkPreview } from '../../groupware/shared/components/re
 import { PageAreaOverlay } from '../../../shared/components/view-mode/PageAreaOverlay';
 import type { PageSearchFieldValue } from '../../../shared/components/page-search/searchFields';
 import { SalesCalendarCalendarView } from './components/SalesCalendarCalendarView';
+import { SalesCalendarEmptyNotice } from './components/SalesCalendarEmptyNotice';
 import { SalesCalendarItemTimelineView } from './components/SalesCalendarItemTimelineView';
 import { SalesCalendarTimelineView } from './components/SalesCalendarTimelineView';
 import { SalesCalendarDetailHeader } from './components/SalesCalendarDetailHeader';
@@ -55,7 +56,11 @@ export function SalesCalendarPage({ selectedModule, currentMenuName, content, br
 
   const closeDetail = () => data.select(null);
 
+  // 조회가 성공했고 일정이 0건일 때만 안내한다(조회 중·오류 상태에서는 숨긴다).
+  const showEmpty = data.loaded && !data.loading && !data.error && data.events.length === 0;
+
   const body = <Box data-testid="sales-calendar-body" data-view={data.view} sx={{ flex: '0 0 auto', minHeight: 320, minWidth: 0 }}>
+    {showEmpty ? <SalesCalendarEmptyNotice /> : null}
     {data.view === 'calendar'
       ? <SalesCalendarCalendarView events={data.events} rangeStart={data.filters.startDate} rangeEnd={data.filters.endDate}
         initialDate={calendarFocus.current.date} initialViewType={calendarFocus.current.viewType}

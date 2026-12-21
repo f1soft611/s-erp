@@ -116,6 +116,50 @@ describe('SalesCalendarPage', () => {
     expect(screen.queryByText(/조회 결과/)).toBeNull();
   });
 
+  describe('empty state notice', () => {
+    const empty = () => result(0, { scheduledPlans: 0, completedPlans: 0, latePlans: 0, lateOrderLines: 0 }, []);
+
+    it('shows the notice on every view when a successful search has no events', async () => {
+      get.mockResolvedValue(empty());
+      renderPage();
+      expect(await screen.findByText('조회된 일정이 없습니다')).toBeInTheDocument();
+      for (const name of ['업체별 타임라인', '품목별 타임라인', '달력']) {
+        fireEvent.click(screen.getByRole('tab', { name }));
+        expect(screen.getByTestId('sales-calendar-empty')).toHaveTextContent('조회된 일정이 없습니다');
+      }
+    });
+
+    it('hides the notice while loading and when events exist', async () => {
+      get.mockImplementationOnce(() => new Promise(() => {}));
+      const view = renderPage();
+      await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+      expect(screen.queryByTestId('sales-calendar-empty')).toBeNull();
+      view.unmount();
+      get.mockReset();
+      get.mockResolvedValue(result(3));
+      renderPage();
+      await waitFor(() => expect(within(card('total')).getByText('3')).toBeInTheDocument());
+      expect(screen.queryByTestId('sales-calendar-empty')).toBeNull();
+    });
+
+    it('hides the notice on errors', async () => {
+      get.mockRejectedValue(new Error('조회에 실패했습니다.'));
+      renderPage();
+      expect(await screen.findByText('조회에 실패했습니다.')).toBeInTheDocument();
+      expect(screen.queryByTestId('sales-calendar-empty')).toBeNull();
+    });
+
+    it('replaces the notice with events after a later search returns data', async () => {
+      get.mockResolvedValueOnce(empty());
+      renderPage();
+      expect(await screen.findByTestId('sales-calendar-empty')).toBeInTheDocument();
+      get.mockResolvedValueOnce(result(3));
+      fireEvent.click(screen.getByRole('button', { name: '검색' }));
+      await waitFor(() => expect(within(card('total')).getByText('3')).toBeInTheDocument());
+      expect(screen.queryByTestId('sales-calendar-empty')).toBeNull();
+    });
+  });
+
   it('searches with the unified keyword from the quick search field', async () => {
     get.mockResolvedValue(result(3));
     renderPage();
