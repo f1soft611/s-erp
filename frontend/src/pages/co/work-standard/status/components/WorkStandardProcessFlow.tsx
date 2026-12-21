@@ -27,7 +27,7 @@ export function WorkStandardProcessFlow({ rows }: Props) {
       sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 1, listStyle: 'none', m: 0, p: 0 }}
     >
       {rows.map((row, index) => {
-        const workplaceAndProcess = [row.processGroup, row.processName].filter(Boolean).join('/') || '-';
+        const workplaceAndProcess = row.processName || '-';
         return (
           <Box component="li" key={row.rowId} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Box
