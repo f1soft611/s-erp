@@ -171,6 +171,32 @@ describe('SalesCalendarPage', () => {
     expect(within(card('total')).getByText('7')).toBeInTheDocument();
   });
 
+  it('header 조회 button reloads with the last applied conditions and is disabled while loading', async () => {
+    get.mockResolvedValueOnce(result(3));
+    renderPage();
+    await waitFor(() => expect(within(card('total')).getByText('3')).toBeInTheDocument());
+    const first = get.mock.calls[0][0];
+    let resolveNext!: (value: SalesCalendarResult) => void;
+    get.mockImplementationOnce(() => new Promise((resolve) => { resolveNext = resolve; }));
+    fireEvent.click(screen.getByRole('button', { name: '조회' }));
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    expect(get.mock.calls[1][0]).toEqual(first);
+    expect(screen.getByRole('button', { name: '조회' })).toBeDisabled();
+    resolveNext(result(9));
+    await waitFor(() => expect(within(card('total')).getByText('9')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: '조회' })).toBeEnabled();
+  });
+
+  it('keeps the data and shows a message when the header 조회 reload fails', async () => {
+    get.mockResolvedValueOnce(result(3));
+    renderPage();
+    await waitFor(() => expect(within(card('total')).getByText('3')).toBeInTheDocument());
+    get.mockRejectedValueOnce(new Error('재조회 실패'));
+    fireEvent.click(screen.getByRole('button', { name: '조회' }));
+    expect(await screen.findByText('재조회 실패')).toBeInTheDocument();
+    expect(within(card('total')).getByText('3')).toBeInTheDocument();
+  });
+
   it('reset restores the default period and both targets then reloads', async () => {
     get.mockResolvedValue(result(3));
     renderPage();
