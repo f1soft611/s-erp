@@ -1,6 +1,6 @@
 # PROGRESS — 재고·LOT·Location (stock_process_build2)
 
-## 최신 진행현황 (2026-12-18)
+## 최신 진행현황 (2026-12-21)
 
 ### 최근 작업내역
 
@@ -27,6 +27,15 @@
   - 주요 변경사항: fetch 결과 `origin/main`, `origin/socra710`, 로컬 `socra710`이 모두 `0f737359`여서 main 변경을 이미 포함하고 있었다. 추가 merge는 불필요했다.
   - 검증: 프론트 빌드, 캘린더 프론트 113건, 백엔드 캘린더 54건 통과. 보고 문서를 `socra710`에 일반 push했고, fetch 후 로컬·원격 브랜치 차이 0/0을 확인했다.
   - 결과: [동기화 결과서](docs/result/20261218/development-progress-git-sync/20261218_001_개발진행현황_Git동기화_결과서.md).
+- [완료] 백엔드 빌드 산출물 추적을 제거했다(PR #198).
+  - 작업 유형: 저장소 정리.
+  - 주요 변경사항: `.gitignore`에 백엔드 산출물 경로를 추가하고 추적되던 `backend/backend` 산출물을 제거했다. 애플리케이션 소스 변경은 없다.
+  - 작업 결과: PR #198이 `main`에 병합됐다.
+- [완료] `origin/main` 최신 내용을 `socra710`에 동기화했다(PR #198).
+  - 작업 유형: Git 동기화·진행현황 문서화.
+  - 주요 변경사항: `origin/main`의 `532211df`를 fast-forward 병합했다. 해당 커밋의 소스 트리는 기존 `socra710` HEAD와 동일하며, 코드 충돌은 없었다.
+  - 검증: 프론트엔드 빌드와 백엔드 Java 8 release 패키징이 통과했다. 백엔드 단위·통합 테스트와 브라우저 검증은 실행하지 않았다.
+  - 결과: [동기화 결과서](docs/result/20261221/development-progress-git-sync/20261221_001_개발진행현황_Git동기화_결과서.md).
 
 ### 다음 진행내역
 
@@ -78,11 +87,11 @@
 ### Git 동기화 내역
 
 - 기준 브랜치: `main`; 작업 브랜치: `socra710`.
-- `fetch origin --prune` 후 원격 최신 `origin/main`: `0f737359f87f612c9588e468ff95352dbf644c70` (PR #193 병합).
-- fetch 시점에 로컬 `socra710`, `origin/socra710`, `origin/main`이 모두 같은 커밋이어서 merge/fast-forward는 불필요했고, 충돌도 없었다.
-- 검증: `npm --prefix .\frontend run build` 성공; 영업 종합캘린더 프론트 테스트 13개 파일 113건 통과; `mvn ... -Dmaven.compiler.release=8 test`로 캘린더 백엔드 54건 통과. Maven 컴파일은 최신 상태로 생략되어 이번 실행에서 새 Java 8 컴파일은 수행되지 않았다.
-- 보고 문서 커밋은 `socra710`에 일반 push했고, push 후 로컬·원격 `socra710` 차이 0/0 및 `origin/main` 포함 상태를 확인했다. `main` 직접 push·강제 push는 하지 않았다.
-- Maven 최초 테스트 호출은 PowerShell 인수 분리로 Maven이 테스트 전에 옵션을 lifecycle phase로 해석해 실패했다. 인수를 인용해 재실행한 결과는 성공했으며 테스트 코드 실패는 없었다.
+- `fetch origin` 후 원격 최신 `origin/main`: `532211dfcde27557f32d6d4aa74fa1df681cfa26` (PR #198 병합).
+- 로컬 `socra710`은 `99e08879`에서 `origin/main`을 `--ff-only`로 fast-forward했다. 충돌은 없으며 원격 main과의 소스 트리 차이는 없다.
+- 검증: `npm --prefix .\frontend run build` 통과; `scripts/build-backend.sh -Dmaven.compiler.release=8` 통과(JDK 17.0.5, Maven 3.9.6). 자동화 기능 테스트와 브라우저 검증은 미실행이다.
+- 백엔드 빌드 스크립트 기본 환경의 Adoptium JDK 17/Maven 3.8.8은 설치되어 있지 않아, 설치된 JDK 17.0.5와 Maven 3.9.6 경로를 일회성으로 지정해 패키징했다. 첫 스크립트 호출은 셸/JDK 경로 설정 문제로 초기화되지 않았고, 제품 코드 실패는 없었다.
+- 진행현황·결과서 커밋을 `socra710`에 일반 push했고, fetch 후 로컬·원격 차이 0/0 및 `origin/main` 포함 상태를 확인했다. `main` 직접 push·강제 push는 하지 않았다.
 
 ### 미해결 이슈
 
