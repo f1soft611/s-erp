@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { WorkStandardFormulaOverview } from '../src/pages/co/work-standard/status/components/WorkStandardFormulaOverview';
+import { WorkStandardProcessOverview } from '../src/pages/co/work-standard/status/components/WorkStandardProcessOverview';
 import { WorkStandardProcessFlow } from '../src/pages/co/work-standard/status/components/WorkStandardProcessFlow';
 import { createEmptyProcessRow } from '../src/pages/co/work-standard/data/workStandardProcess';
 import { createFormulaRow } from '../src/pages/co/work-standard/data/workStandardFormula';
@@ -16,6 +17,7 @@ describe('work standard process flow', () => {
     const steps = within(list).getAllByRole('listitem');
     expect(steps).toHaveLength(2);
     expect(steps[0]).toHaveTextContent('해동');
+    expect(steps[0]).not.toHaveTextContent('전처리');
     expect(steps[1]).toHaveTextContent('가열');
     expect(steps[1]).toHaveTextContent('중요');
     expect(steps[1]).not.toHaveTextContent('80~90');
@@ -42,6 +44,32 @@ describe('work standard process flow', () => {
 
   it('shows an empty message when there are no steps', () => {
     render(<WorkStandardProcessFlow rows={[]} />);
+    expect(screen.getByText('등록된 공정절차가 없습니다.')).toBeInTheDocument();
+  });
+});
+
+describe('work standard process overview', () => {
+  it('lists order, workplace, process, description and input materials', () => {
+    const rows = [
+      { ...createEmptyProcessRow(), rowId: 'a', processGroup: '전처리', processName: '해동', description: '상온 해동', inputMaterials: '1 > 2' },
+      { ...createEmptyProcessRow(), rowId: 'b', processGroup: '조리', processName: '가열', description: '중요 설명', important: true },
+    ];
+    render(<WorkStandardProcessOverview rows={rows} />);
+    expect(getComputedStyle(screen.getByText('중요 설명')).fontWeight).toBe('700');
+    expect(getComputedStyle(screen.getByText('상온 해동')).fontWeight).toBe('400');
+    const table = screen.getByRole('table', { name: '공정절차 목록' });
+    const body = within(table).getAllByRole('row');
+    expect(body).toHaveLength(3);
+    ['순서', '작업장', '공정명', '작업설명', '투입원료'].forEach((h) =>
+      expect(within(table).getByRole('columnheader', { name: h })).toBeInTheDocument(),
+    );
+    ['1', '전처리', '해동', '상온 해동', '1 > 2'].forEach((t) => expect(body[1]).toHaveTextContent(t));
+    expect(body[2]).toHaveTextContent('2');
+    expect(body[2]).toHaveTextContent('가열');
+  });
+
+  it('shows an empty message when there are no steps', () => {
+    render(<WorkStandardProcessOverview rows={[]} />);
     expect(screen.getByText('등록된 공정절차가 없습니다.')).toBeInTheDocument();
   });
 });
