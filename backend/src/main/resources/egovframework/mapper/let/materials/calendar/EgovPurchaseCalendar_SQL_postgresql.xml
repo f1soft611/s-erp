@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 구매 종합캘린더(읽기 전용). 일정 1건 = 발주상세 1행. 가입고·검사·입고·마감 집계는
+     purchase_order_detail_id로 GROUP BY한 서브쿼리만 LEFT JOIN한다(조인 팬아웃 금지). -->
+<mapper namespace="PurchaseCalendarDAO">
+
+    <!-- 가입고 집계: 유효 가입고 합 - 유효 수입검사 불합격 합(발주현황 arrivedQty와 동일 공식) -->
+    <sql id="arrivalAgg">
+        LEFT JOIN (
+            SELECT ad.purchase_order_detail_id AS purchase_order_detail_id,
+                   SUM(ad.arrival_qty) - COALESCE((
+                       SELECT SUM(fd.fail_qty) FROM tb_quality_inspection_dt fd
+                       JOIN tb_quality_inspection_hd ih
+                         ON ih.quality_inspection_id = fd.quality_inspection_id
+                        AND ih.tenant_id = fd.tenant_id
+                       WHERE fd.purchase_order_detail_id = ad.purchase_order_detail_id
+                         AND ih.tenant_id = #{tenantId, jdbcType=BIGINT}
+                         AND ih.use_at = 'Y'
+                   ), 0) AS arrived_qty
+              FROM tb_purchase_arrival_dt ad
+              JOIN tb_purchase_arrival_hd ah
+                ON ah.purchase_arrival_id = ad.purchase_arrival_id
+               AND ah.tenant_id = ad.tenant_id
+             WHERE ah.tenant_id = #{tenantId, jdbcType=BIGINT}
+               AND ah.use_at = 'Y'
+             GROUP BY ad.purchase_order_detail_id
+        ) arr ON arr.purchase_order_detail_id = od.purchase_order_detail_id
+    </sql>
+
+    <!-- 검사 집계: 발주상세에 연결된 전체 검사상세의 합격·불합격 합 -->
+    <sql id="inspectAgg">
+        LEFT JOIN (
+            SELECT fd.purchase_order_detail_id AS purchase_order_detail_id,
+                   SUM(fd.pass_qty) AS pass_qty,
+                   SUM(fd.fail_qty) AS fail_qty
+              FROM tb_quality_inspection_dt fd
+              JOIN tb_quality_inspection_hd ih
+                ON ih.quality_inspection_id = fd.quality_inspection_id
+               AND ih.tenant_id = fd.tenant_id
+             WHERE ih.tenant_id = #{tenantId, jdbcType=BIGINT}
+               AND ih.use_at = 'Y'
+             GROUP BY fd.purchase_order_detail_id
+        ) insp ON insp.purchase_order_detail_id = od.purchase_order_detail_id
+    </sql>
+
+    <!-- 입고·마감 집계: 유효 입고 합과, 그중 매입마감(closing_month 채워짐) 건수·수량 -->
+    <sql id="receiptAgg">
+        LEFT JOIN (
+            SELECT rd.purchase_order_detail_id AS purchase_order_detail_id,
+                   SUM(rd.receipt_qty) AS received_qty,
+                   COUNT(*) AS receipt_count,
+                   COUNT(*) FILTER (WHERE rd.closing_month IS NOT NULL) AS closed_count
+              FROM tb_purchase_receipt_dt rd
+              JOIN tb_purchase_receipt_hd rh
+                ON rh.purchase_receipt_id = rd.purchase_receipt_id
+               AND rh.tenant_id = rd.tenant_id
+             WHERE rh.tenant_id = #{tenantId, jdbcType=BIGINT}
+               AND rh.use_at = 'Y'
+             GROUP BY rd.purchase_order_detail_id
+        ) rcpt ON rcpt.purchase_order_detail_id = od.purchase_order_detail_id
+    </sql>
+
+    <!-- 공급처명(c)·담당자명(u)·품목(m) JOIN: EgovPurchaseOrderStatus_SQL_postgresql.xml의
+         selectOrderStatusList에서 쓰는 JOIN 조각을 그대로 가져온 것(추측 없음).
+         tb_user는 실제 매퍼에서도 tenant_id 조건 없이 user_id(PK)만으로 조인한다. -->
+    <sql id="eventSelect">
+        SELECT od.purchase_order_detail_id AS purchaseOrderDetailId,
+               oh.purchase_order_id AS purchaseOrderId,
+               oh.order_no AS orderNo,
+               to_char(oh.order_dt, 'YYYY-MM-DD') AS orderDt,
+               to_char(od.delivery_dt, 'YYYY-MM-DD') AS eventDate,
+               oh.supplier_id AS supplierId,
+               c.customer_name AS supplierName,
+               u.user_nm AS ordererName,
+               od.material_id AS materialId,
+               m.material_code AS materialCode,
+               m.material_name AS materialName,
+               m.material_spec AS materialSpec,
+               m.unit AS unit,
+               od.order_qty AS orderQty,
+               od.inspect_at AS inspectAt,
+               (SELECT COALESCE(SUM(oh2.stock_qty), 0) FROM tb_stock_onhand oh2
+                 WHERE oh2.tenant_id = od.tenant_id AND oh2.material_id = od.material_id) AS onhandQty,
+               COALESCE(arr.arrived_qty, 0) AS arrivedQty,
+               COALESCE(insp.pass_qty, 0) AS inspectPassQty,
+               COALESCE(insp.fail_qty, 0) AS inspectFailQty,
+               COALESCE(rcpt.received_qty, 0) AS receivedQty,
+               COALESCE(rcpt.receipt_count, 0) AS receiptCount,
+               COALESCE(rcpt.closed_count, 0) AS closedCount,
+               GREATEST(od.order_qty - COALESCE(arr.arrived_qty, 0), 0) AS remainQty,
+               od.remark AS remark
+          FROM tb_purchase_order_dt od
+          JOIN tb_purchase_order_hd oh
+            ON oh.purchase_order_id = od.purchase_order_id
+           AND oh.tenant_id = od.tenant_id
+          LEFT JOIN tb_customer_info c
+            ON c.customer_id = oh.supplier_id
+           AND c.tenant_id = oh.tenant_id
+          LEFT JOIN tb_user u
+            ON u.user_id = oh.orderer_id
+          LEFT JOIN tb_material_info m
+            ON m.material_id = od.material_id
+           AND m.tenant_id = od.tenant_id
+          <include refid="arrivalAgg"/>
+          <include refid="inspectAgg"/>
+          <include refid="receiptAgg"/>
+         WHERE od.tenant_id = #{tenantId, jdbcType=BIGINT}
+           AND oh.use_at = 'Y'
+           AND od.delivery_dt IS NOT NULL
+    </sql>
+
+    <sql id="searchFilters">
+        <if test="supplierKeyword != null and supplierKeyword != ''">
+          AND (c.customer_name ILIKE '%' || #{supplierKeyword} || '%'
+               OR c.customer_code ILIKE '%' || #{supplierKeyword} || '%')
+        </if>
+        <if test="itemKeyword != null and itemKeyword != ''">
+          AND (m.material_code ILIKE '%' || #{itemKeyword} || '%'
+               OR m.material_name ILIKE '%' || #{itemKeyword} || '%')
+        </if>
+        <if test="orderNo != null and orderNo != ''">
+          AND oh.order_no ILIKE '%' || #{orderNo} || '%'
+        </if>
+        <if test="keyword != null and keyword != ''">
+          AND (c.customer_name ILIKE '%' || #{keyword} || '%'
+               OR m.material_name ILIKE '%' || #{keyword} || '%'
+               OR m.material_code ILIKE '%' || #{keyword} || '%'
+               OR oh.order_no ILIKE '%' || #{keyword} || '%')
+        </if>
+    </sql>
+
+    <select id="selectEvents"
+            parameterType="egovframework.let.materials.calendar.domain.model.PurchaseCalendarSearchVO"
+            resultType="egovframework.let.materials.calendar.domain.model.PurchaseCalendarEventVO">
+        <include refid="eventSelect"/>
+          AND od.delivery_dt BETWEEN CAST(#{startDate} AS DATE) AND CAST(#{endDate} AS DATE)
+        <include refid="searchFilters"/>
+        ORDER BY od.delivery_dt, c.customer_name, od.purchase_order_detail_id
+    </select>
+
+    <select id="selectEvent" parameterType="map"
+            resultType="egovframework.let.materials.calendar.domain.model.PurchaseCalendarEventVO">
+        <include refid="eventSelect"/>
+          AND od.purchase_order_detail_id = #{eventId, jdbcType=BIGINT}
+    </select>
+
+    <!-- 작성자(프로필·이름·등록일시): 영업 캘린더 selectOrderAuthor의 tb_login_account/tb_user JOIN을
+         그대로 복사하고 tb_sales_order_hd -> tb_purchase_order_hd, sales_order_id -> purchase_order_id로 바꾼 것. -->
+    <select id="selectOrderAuthor" parameterType="map"
+            resultType="egovframework.let.materials.calendar.domain.model.PurchaseCalendarAuthorVO">
+        SELECT oh.created_by AS createdBy,
+               u.user_nm AS createdByName,
+               la.profile_image AS createdByProfileImage,
+               to_char(oh.created_at, 'YYYY-MM-DD HH24:MI') AS createdAt
+          FROM tb_purchase_order_hd oh
+          LEFT JOIN tb_login_account la
+            ON la.login_code = oh.created_by
+           AND la.tenant_id = oh.tenant_id
+          LEFT JOIN tb_user u
+            ON u.login_id = la.login_id
+           AND u.tenant_id = la.tenant_id
+         WHERE oh.purchase_order_id = #{documentId, jdbcType=BIGINT}
+           AND oh.tenant_id = #{tenantId, jdbcType=BIGINT}
+           AND oh.use_at = 'Y'
+    </select>
+
+    <select id="selectLinkedArrivals" parameterType="map"
+            resultType="egovframework.let.materials.calendar.domain.model.PurchaseCalendarLinkedArrivalVO">
+        SELECT ad.purchase_arrival_id AS purchaseArrivalId,
+               ad.purchase_arrival_detail_id AS purchaseArrivalDetailId,
+               ah.arrival_no AS arrivalNo,
+               to_char(ah.arrival_dt, 'YYYY-MM-DD') AS arrivalDt,
+               ad.arrival_qty AS arrivalQty,
+               ad.inspect_at AS inspectAt
+          FROM tb_purchase_arrival_dt ad
+          JOIN tb_purchase_arrival_hd ah
+            ON ah.purchase_arrival_id = ad.purchase_arrival_id
+           AND ah.tenant_id = ad.tenant_id
+         WHERE ad.tenant_id = #{tenantId, jdbcType=BIGINT}
+           AND ad.purchase_order_detail_id = #{eventId, jdbcType=BIGINT}
+           AND ah.use_at = 'Y'
+         ORDER BY ah.arrival_dt, ad.purchase_arrival_detail_id
+    </select>
+
+    <select id="selectLinkedInspections" parameterType="map"
+            resultType="egovframework.let.materials.calendar.domain.model.PurchaseCalendarLinkedInspectionVO">
+        SELECT idt.quality_inspection_id AS qualityInspectionId,
+               idt.quality_inspection_detail_id AS qualityInspectionDetailId,
+               ih.inspection_no AS inspectionNo,
+               to_char(ih.inspection_dt, 'YYYY-MM-DD') AS inspectionDt,
+               idt.pass_qty AS passQty,
+               idt.fail_qty AS failQty
+          FROM tb_quality_inspection_dt idt
+          JOIN tb_quality_inspection_hd ih
+            ON ih.quality_inspection_id = idt.quality_inspection_id
+           AND ih.tenant_id = idt.tenant_id
+         WHERE idt.tenant_id = #{tenantId, jdbcType=BIGINT}
+           AND idt.purchase_order_detail_id = #{eventId, jdbcType=BIGINT}
+           AND ih.use_at = 'Y'
+         ORDER BY ih.inspection_dt, idt.quality_inspection_detail_id
+    </select>
+
+    <select id="selectLinkedReceipts" parameterType="map"
+            resultType="egovframework.let.materials.calendar.domain.model.PurchaseCalendarLinkedReceiptVO">
+        SELECT rd.purchase_receipt_id AS purchaseReceiptId,
+               rd.purchase_receipt_detail_id AS purchaseReceiptDetailId,
+               rh.receipt_no AS receiptNo,
+               to_char(rh.receipt_dt, 'YYYY-MM-DD') AS receiptDt,
+               rd.receipt_qty AS receiptQty,
+               rd.closing_month AS closingMonth
+          FROM tb_purchase_receipt_dt rd
+          JOIN tb_purchase_receipt_hd rh
+            ON rh.purchase_receipt_id = rd.purchase_receipt_id
+           AND rh.tenant_id = rd.tenant_id
+         WHERE rd.tenant_id = #{tenantId, jdbcType=BIGINT}
+           AND rd.purchase_order_detail_id = #{eventId, jdbcType=BIGINT}
+           AND rh.use_at = 'Y'
+         ORDER BY rh.receipt_dt, rd.purchase_receipt_detail_id
+    </select>
+
+    <!-- 품목 재고 상태(상세 패널 재고 서브패널). 영업 캘린더 selectOnhandByWarehouse와 동일 쿼리(읽기 전용). -->
+    <select id="selectOnhandByWarehouse" parameterType="map"
+            resultType="egovframework.let.materials.calendar.domain.model.PurchaseCalendarStockWarehouseVO">
+        SELECT w.warehouse_name AS warehouseName,
+               SUM(o.stock_qty) AS stockQty
+          FROM tb_stock_onhand o
+          JOIN tb_warehouse w
+            ON w.warehouse_id = o.warehouse_id
+           AND w.tenant_id = o.tenant_id
+         WHERE o.tenant_id = #{tenantId, jdbcType=BIGINT}
+           AND o.material_id = #{materialId, jdbcType=BIGINT}
+         GROUP BY w.warehouse_id, w.warehouse_name
+        HAVING SUM(o.stock_qty) != 0
+         ORDER BY w.warehouse_name
+    </select>
+</mapper>

@@ -92,6 +92,12 @@ export const pageContentMap: Record<string, PageContent> = {
     cards: [],
     items: [],
   },
+  'purchase-calendar': {
+    title: '구매 종합캘린더',
+    description: '발주부터 가입고·검사·입고·매입마감까지 진행 상태를 달력·타임라인으로 조회합니다.',
+    cards: [],
+    items: [],
+  },
   'delivery-plan-create': {
     title: '출하계획등록',
     description: '수주를 기준으로 예정일별 출하계획을 등록하고 분할 수량을 관리합니다.',
