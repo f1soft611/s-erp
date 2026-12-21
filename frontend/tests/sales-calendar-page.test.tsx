@@ -252,6 +252,16 @@ describe('SalesCalendarPage calendar navigation', () => {
     fireEvent.click(screen.getByRole('button', { name: '상세 닫기' }));
     expect(screen.queryByTestId('page-area-overlay')).toBeNull();
   });
+
+  it('closes an open detail overlay after the reload button re-queries', async () => {
+    get.mockResolvedValue(result(1, {}, [event({ eventDate: new Date().toISOString().slice(0, 7) + '-15', customerName: '클릭업체' })]));
+    renderPage();
+    fireEvent.click(await screen.findByText(/클릭업체 제품A/));
+    expect(screen.queryByTestId('page-area-overlay')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '재조회' }));
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByTestId('page-area-overlay')).toBeNull());
+  });
 });
 
 describe('SalesCalendarPage period consistency', () => {
