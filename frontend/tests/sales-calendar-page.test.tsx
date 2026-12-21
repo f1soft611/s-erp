@@ -96,6 +96,45 @@ describe('SalesCalendarPage', () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
 
+  it('re-queries with the last applied conditions from the always-visible reload button', async () => {
+    get.mockResolvedValue(result(3));
+    renderPage();
+    await waitFor(() => expect(within(card('total')).getByText('3')).toBeInTheDocument());
+    fireEvent.change(screen.getByRole('textbox', { name: '영업 종합캘린더 빠른 검색' }), { target: { value: '미적용' } });
+    get.mockResolvedValue(result(9));
+    fireEvent.click(screen.getByRole('button', { name: '재조회' }));
+    await waitFor(() => expect(within(card('total')).getByText('9')).toBeInTheDocument());
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(get.mock.calls[1][0]).toEqual(get.mock.calls[0][0]);
+    expect(get.mock.calls[1][0].keyword).toBe('');
+  });
+
+  it('shows the reload button on every tab', async () => {
+    get.mockResolvedValue(result(3));
+    renderPage();
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    for (const name of ['달력', '업체별 타임라인', '품목별 타임라인']) {
+      fireEvent.click(screen.getByRole('tab', { name }));
+      expect(screen.getByRole('button', { name: '재조회' })).toBeInTheDocument();
+    }
+  });
+
+  it('disables the reload button while loading and shows a message when it fails', async () => {
+    get.mockResolvedValueOnce(result(3));
+    renderPage();
+    await waitFor(() => expect(within(card('total')).getByText('3')).toBeInTheDocument());
+    let rejectReload!: (reason: Error) => void;
+    get.mockImplementationOnce(() => new Promise((_, reject) => { rejectReload = reject; }));
+    fireEvent.click(screen.getByRole('button', { name: '재조회' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '재조회' })).toBeDisabled());
+    fireEvent.click(screen.getByRole('button', { name: '재조회' }));
+    expect(get).toHaveBeenCalledTimes(2);
+    rejectReload(new Error('재조회 실패'));
+    expect(await screen.findByText('재조회 실패')).toBeInTheDocument();
+    expect(within(card('total')).getByText('3')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: '재조회' })).toBeEnabled());
+  });
+
   it('rejects a period over 93 days without calling the server', async () => {
     get.mockResolvedValue(result(3));
     renderPage();

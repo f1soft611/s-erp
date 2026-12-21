@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
-import { Box, IconButton, Menu, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
+import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
+import { Box, Button, IconButton, Menu, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
 import { ChangeHistoryPanel } from '../../../shared/components/change-history/ChangeHistoryPanel';
 import { CommonDialog } from '../../../shared/components/CommonDialog';
 import { PageHeader } from '../../../shared/components/PageHeader';
@@ -87,11 +88,16 @@ export function SalesCalendarPage({ selectedModule, currentMenuName, content, br
         <SalesCalendarSummaryCards summary={data.summary} />
         {/* 페이지 배경과 구분되도록 탭과 본문을 하나의 흰색 카드로 묶는다(위 요약 카드와 같은 톤). */}
         <Box data-testid="sales-calendar-main-card" sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper', px: 2, pt: 0.5, pb: 2, minWidth: 0 }}>
-        <Tabs sx={{ mb: 2 }} value={data.view} onChange={(_, next: SalesCalendarView) => data.setView(next)} aria-label="보기 방식">
-          <Tab value="calendar" label="달력" />
-          <Tab value="timeline" label="업체별 타임라인" />
-          <Tab value="items" label="품목별 타임라인" />
-        </Tabs>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 2 }}>
+          <Tabs value={data.view} onChange={(_, next: SalesCalendarView) => data.setView(next)} aria-label="보기 방식">
+            <Tab value="calendar" label="달력" />
+            <Tab value="timeline" label="업체별 타임라인" />
+            <Tab value="items" label="품목별 타임라인" />
+          </Tabs>
+          {/* 상세 검색을 열지 않아도 마지막으로 조회한 조건으로 다시 조회할 수 있게 한다. */}
+          <Button type="button" variant="outlined" size="small" startIcon={<RefreshRoundedIcon fontSize="small" />}
+            disabled={data.loading} onClick={() => void data.reload()}>재조회</Button>
+        </Box>
         {body}
         </Box>
       </Box>
