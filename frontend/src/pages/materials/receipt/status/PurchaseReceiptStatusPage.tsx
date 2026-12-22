@@ -257,7 +257,6 @@ export function PurchaseReceiptStatusPage({
           onView={() => detail.openEditor('view')}
           onEdit={() => detail.openEditor('edit')}
           onShare={() => { if (detail.item) void copyPurchaseLink('purchase-receipt', detail.item.purchaseReceiptId); }}
-          onOpenArrival={handleOpenArrival}
         />
       ) : null}
       <PurchaseReceiptEditorDialog

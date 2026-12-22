@@ -271,15 +271,30 @@
                ah.remark AS remark,
                ah.use_at AS useAt,
                ah.created_by AS createdBy,
-               ah.created_at AS createdAt,
+               cu.user_nm AS createdByName,
+               cla.profile_image AS createdByProfileImage,
+               to_char(ah.created_at, 'YYYY-MM-DD HH24:MI') AS createdAt,
                ah.updated_by AS updatedBy,
-               ah.updated_at AS updatedAt
+               uu.user_nm AS updatedByName,
+               to_char(ah.updated_at, 'YYYY-MM-DD HH24:MI') AS updatedAt
         FROM tb_purchase_arrival_hd ah
         LEFT JOIN tb_customer_info c
           ON c.customer_id = ah.supplier_id
          AND c.tenant_id = ah.tenant_id
         LEFT JOIN tb_user u
           ON u.user_id = ah.receiver_id
+        LEFT JOIN tb_login_account cla
+          ON cla.login_code = ah.created_by
+         AND cla.tenant_id = ah.tenant_id
+        LEFT JOIN tb_user cu
+          ON cu.login_id = cla.login_id
+         AND cu.tenant_id = cla.tenant_id
+        LEFT JOIN tb_login_account ula
+          ON ula.login_code = ah.updated_by
+         AND ula.tenant_id = ah.tenant_id
+        LEFT JOIN tb_user uu
+          ON uu.login_id = ula.login_id
+         AND uu.tenant_id = ula.tenant_id
         WHERE ah.purchase_arrival_id = #{purchaseArrivalId, jdbcType=BIGINT}
           AND ah.tenant_id = #{tenantId, jdbcType=BIGINT}
     </select>

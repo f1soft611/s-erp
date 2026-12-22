@@ -75,6 +75,18 @@ public class PurchaseOrderVO implements Serializable {
     @Schema(description = "사용 여부(Y 사용, N 취소·삭제)", example = "Y")
     private String useAt;
 
+    @Schema(description = "작성자 로그인코드", example = "user01")
+    private String createdBy;
+
+    @Schema(description = "작성자 이름", example = "홍길동")
+    private String createdByName;
+
+    @Schema(description = "작성자 프로필 이미지 URL")
+    private String createdByProfileImage;
+
+    @Schema(description = "등록일시(YYYY-MM-DD HH24:MI)", example = "2026-11-13 09:30")
+    private String createdAt;
+
     @Schema(description = "상세 행 목록")
     private List<PurchaseOrderDetailVO> details;
 

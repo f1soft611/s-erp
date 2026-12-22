@@ -3,7 +3,6 @@ package egovframework.let.materials.arrival.create.domain.model;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 
 import egovframework.let.system.history.change.service.HistoryIgnore;
@@ -73,14 +72,23 @@ public class PurchaseArrivalVO implements Serializable {
     @Schema(description = "등록자(로그인 ID)", example = "admin")
     private String createdBy;
 
-    @Schema(description = "등록 일시", example = "2026-11-17T10:00:00")
-    private LocalDateTime createdAt;
+    @Schema(description = "등록자 이름", example = "홍길동")
+    private String createdByName;
+
+    @Schema(description = "등록자 프로필 이미지 URL")
+    private String createdByProfileImage;
+
+    @Schema(description = "등록 일시(YYYY-MM-DD HH24:MI)", example = "2026-11-17 10:00")
+    private String createdAt;
 
     @Schema(description = "수정자(로그인 ID)", example = "admin")
     private String updatedBy;
 
-    @Schema(description = "수정 일시", example = "2026-11-17T11:00:00")
-    private LocalDateTime updatedAt;
+    @Schema(description = "수정자 이름", example = "홍길동")
+    private String updatedByName;
+
+    @Schema(description = "수정 일시(YYYY-MM-DD HH24:MI)", example = "2026-11-17 11:00")
+    private String updatedAt;
 
     @Schema(description = "상세 행 목록")
     private List<PurchaseArrivalDetailVO> details;

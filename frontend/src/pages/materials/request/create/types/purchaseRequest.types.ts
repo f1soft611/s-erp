@@ -25,6 +25,7 @@ export type PurchaseRequestItem = {
   status: PurchaseRequestStatus | string;
   remark: string | null;
   createdByName: string | null;
+  createdByProfileImage?: string | null;
   createdAt: string | null;
   updatedByName: string | null;
   updatedAt: string | null;

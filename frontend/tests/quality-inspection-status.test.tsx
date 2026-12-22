@@ -106,12 +106,36 @@ describe('QualityInspectionStatusPage', () => {
   it('opens the detail from the inspection number and summarizes the quantities and the pass rate', async () => {
     await openDetail();
     const summary = screen.getByLabelText('검사 요약');
-    expect(summary).toHaveTextContent('12');
-    expect(summary).toHaveTextContent('10');
     expect(summary).toHaveTextContent('83.3%');
+    const detailInfo = screen.getByLabelText('검사 정보');
+    expect(detailInfo).toHaveTextContent('12');
+    expect(detailInfo).toHaveTextContent('10');
     fireEvent.click(screen.getByRole('button', { name: '검사 더보기' }));
     expect(screen.getByRole('menuitem', { name: '자세히보기' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: '수정' })).toBeInTheDocument();
+  });
+
+  it('작성자 메타데이터와 품목 건수 Chip, 행별 입고 진행상태를 보여준다', async () => {
+    current = {
+      ...inspectionItem('Y'),
+      createdByName: '김검사',
+      createdByProfileImage: null,
+      createdAt: '2026-11-17 09:10',
+      details: [{ ...detail(71), receivedQty: 5 }, detail(72)],
+    };
+    await openDetail();
+    expect(screen.getByText('김검사')).toBeInTheDocument();
+    expect(screen.getByText('작성자 · 등록 2026-11-17 09:10')).toBeInTheDocument();
+    expect(screen.getByText('검사 품목')).toBeInTheDocument();
+    expect(screen.getAllByText('2건').length).toBeGreaterThan(0);
+    const table = await screen.findByRole('table', { name: '검사 품목 목록' });
+    expect(within(table).getByText('입고완료')).toBeInTheDocument();
+    expect(within(table).getByText('입고대기')).toBeInTheDocument();
+  });
+
+  it('댓글 섹션이 붙어 있다', async () => {
+    await openDetail();
+    expect(await screen.findByRole('region', { name: '댓글' })).toBeInTheDocument();
   });
 
   it('does not offer edit for canceled inspections and opens a read-only view', async () => {
