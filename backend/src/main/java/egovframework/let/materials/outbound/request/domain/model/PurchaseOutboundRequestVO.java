@@ -56,6 +56,9 @@ public class PurchaseOutboundRequestVO implements Serializable {
     @Schema(description = "등록자 이름", example = "홍길동")
     private String createdByName;
 
+    @Schema(description = "등록자 프로필 이미지 URL")
+    private String createdByProfileImage;
+
     @Schema(description = "등록일시", example = "2026-11-24 08:38")
     private String createdAt;
 

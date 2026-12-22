@@ -48,6 +48,20 @@ class PurchaseArrivalMapperTest {
     }
 
     @Test
+    void arrivalSelectExposesWriterMetadataViaLoginAccountJoin() throws Exception {
+        String select = sql(parse(RESOURCE), "PurchaseArrivalDAO.selectArrival", null);
+        assertThat(select).contains(
+                "ah.created_by AS createdBy",
+                "cu.user_nm AS createdByName",
+                "cla.profile_image AS createdByProfileImage",
+                "to_char(ah.created_at, 'YYYY-MM-DD HH24:MI') AS createdAt",
+                "LEFT JOIN tb_login_account cla",
+                "ON cla.login_code = ah.created_by",
+                "LEFT JOIN tb_user cu",
+                "ON cu.login_id = cla.login_id");
+    }
+
+    @Test
     void arrivalRowsStoreSeparateAmountsAndLinkToTheOrderRow() throws Exception {
         Configuration configuration = parse(RESOURCE);
         assertThat(sql(configuration, "PurchaseArrivalDAO.insertArrivalHeader", null))

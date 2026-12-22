@@ -108,8 +108,11 @@ export type PurchaseArrivalItem = {
   remark?: string | null;
   useAt?: 'Y' | 'N';
   createdBy?: string | null;
+  createdByName?: string | null;
+  createdByProfileImage?: string | null;
   createdAt?: string | null;
   updatedBy?: string | null;
+  updatedByName?: string | null;
   updatedAt?: string | null;
   details?: PurchaseArrivalDetailItem[];
   /** 가입고 저장 직후 무검사 행으로 자동 등록된 입고(저장 응답에만 있다). */

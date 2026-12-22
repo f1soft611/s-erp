@@ -19,6 +19,7 @@ public enum CommentOwner {
     PURCHASE_ARRIVAL("/materials/arrival/arrival-status"),
     PURCHASE_RECEIPT("/materials/receipt/receipt-status"),
     PURCHASE_OUTBOUND_REQUEST("/materials/outbound/outbound-request-status"),
+    PURCHASE_OUTBOUND("/materials/outbound/outbound-request-status"),
     QUALITY_INSPECTION("/quality/inspect/inspect-status"),
     WORK_STANDARD("/co/work-standard/work-standard-recipe"),
     STOCK_OPENING("/stock/opening-status"),

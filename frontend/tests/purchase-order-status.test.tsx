@@ -412,10 +412,41 @@ describe('PurchaseOrderStatusPage', () => {
 
   it('lists rows with Korean status labels and offers edit for active orders', async () => {
     await openDetail();
-    expect(screen.getByLabelText('발주 요약')).toHaveTextContent('15,402');
+    expect(screen.getByLabelText('발주 요약')).toHaveTextContent('테스트 구매처');
+    expect(screen.getByLabelText('발주 요약')).toHaveTextContent('16,942.2');
+    expect(screen.getByLabelText('발주 정보')).toHaveTextContent('15,402');
     fireEvent.click(screen.getByRole('button', { name: '발주 더보기' }));
     expect(screen.getByRole('menuitem', { name: '자세히보기' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: '수정' })).toBeInTheDocument();
+  });
+
+  it('작성자 메타데이터와 품목 건수 Chip, 행별 진행상태를 보여준다', async () => {
+    current = {
+      ...orderItem('Y'),
+      details: [
+        { ...detail(11, 'a'), arrivedQty: 10 }, // 발주수량과 같음 -> 입고완료
+        { ...detail(12, 'b'), arrivedQty: 4 }, // 발주수량 10보다 적음 -> 부분입고
+      ],
+    };
+    await openDetail();
+    expect(screen.getByText('김구매')).toBeInTheDocument();
+    expect(screen.getByText('작성자 · 등록 2026-11-13 09:30')).toBeInTheDocument();
+    expect(screen.getByText('발주 품목')).toBeInTheDocument();
+    expect(screen.getByText('2건')).toBeInTheDocument();
+    const grid = await screen.findByRole('table', { name: '발주 상세 목록' });
+    expect(within(grid).getByText('입고완료')).toBeInTheDocument();
+    expect(within(grid).getByText('부분입고')).toBeInTheDocument();
+  });
+
+  it('작성자명이 없으면 로그인코드를 대신 보여준다', async () => {
+    current = { ...orderItem('Y'), createdByName: null };
+    await openDetail();
+    expect(screen.getByText('user01')).toBeInTheDocument();
+  });
+
+  it('댓글 섹션이 붙어 있다', async () => {
+    await openDetail();
+    expect(await screen.findByRole('region', { name: '댓글' })).toBeInTheDocument();
   });
 
   it('does not offer edit for canceled orders and opens a read-only view', async () => {
@@ -869,6 +900,10 @@ function orderItem(useAt: 'Y' | 'N'): PurchaseOrderItem {
     printAt: 'N',
     remark: null,
     useAt,
+    createdBy: 'user01',
+    createdByName: '김구매',
+    createdByProfileImage: null,
+    createdAt: '2026-11-13 09:30',
     details: [detail(11, 'a'), detail(12, 'b')],
   };
 }

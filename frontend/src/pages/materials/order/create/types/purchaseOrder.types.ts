@@ -129,6 +129,10 @@ export type PurchaseOrderItem = {
   printAt?: 'Y' | 'N';
   remark?: string | null;
   useAt?: 'Y' | 'N';
+  createdBy?: string | null;
+  createdByName?: string | null;
+  createdByProfileImage?: string | null;
+  createdAt?: string | null;
   details?: PurchaseOrderDetailItem[];
   overOrderedLineNos?: number[] | null;
 };

@@ -96,6 +96,20 @@ class PurchaseOrderMapperTest {
     }
 
     @Test
+    void orderSelectExposesWriterMetadataViaLoginAccountJoin() throws Exception {
+        String select = sql(parse(RESOURCE), "PurchaseOrderDAO.selectOrder", null);
+        assertThat(select).contains(
+                "oh.created_by AS createdBy",
+                "u2.user_nm AS createdByName",
+                "la.profile_image AS createdByProfileImage",
+                "to_char(oh.created_at, 'YYYY-MM-DD HH24:MI') AS createdAt",
+                "LEFT JOIN tb_login_account la",
+                "ON la.login_code = oh.created_by",
+                "LEFT JOIN tb_user u2",
+                "ON u2.login_id = la.login_id");
+    }
+
+    @Test
     void printQueryPrefersSnapshotAndFallsBackToCurrentInformation() throws Exception {
         Configuration configuration = parse(RESOURCE);
         String print = sql(configuration, "PurchaseOrderDAO.selectOrderPrint", null);

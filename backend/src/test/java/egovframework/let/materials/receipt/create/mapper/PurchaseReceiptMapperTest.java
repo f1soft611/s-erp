@@ -30,6 +30,20 @@ class PurchaseReceiptMapperTest {
     }
 
     @Test
+    void receiptSelectExposesWriterMetadataViaLoginAccountJoin() throws Exception {
+        String select = sql(parse(RESOURCE), "PurchaseReceiptDAO.selectReceipt");
+        assertThat(select).contains(
+                "rh.created_by AS createdBy",
+                "cu.user_nm AS createdByName",
+                "cla.profile_image AS createdByProfileImage",
+                "to_char(rh.created_at, 'YYYY-MM-DD HH24:MI') AS createdAt",
+                "LEFT JOIN tb_login_account cla",
+                "ON cla.login_code = rh.created_by",
+                "LEFT JOIN tb_user cu",
+                "ON cu.login_id = cla.login_id");
+    }
+
+    @Test
     void receiptRowsStoreAmountsAndTheArrivalLinkWithItsNumber() throws Exception {
         Configuration configuration = parse(RESOURCE);
         assertThat(sql(configuration, "PurchaseReceiptDAO.insertReceiptHeader"))
