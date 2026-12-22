@@ -262,6 +262,7 @@ export function useProductionOrderCreate() {
       updatedAt: null,
     }));
     setDraftPackages((current) => [...current, ...rows]);
+    setPackageActive((current) => [...current, ...rows]);
     showSuccess(`포장계획 ${rows.length}건을 목록에 담았습니다. "저장"을 눌러야 반영됩니다.`);
   }, [clearMessages, nextDraftId, productionDt, showSuccess]);
 
@@ -308,6 +309,7 @@ export function useProductionOrderCreate() {
       updatedAt: null,
     }));
     setDraftPackages((current) => [...current, ...rows]);
+    setPackageActive((current) => [...current, ...rows]);
     showSuccess(`포장계획 ${rows.length}건을 목록에 담았습니다. 생산량을 확인하고 "저장"을 눌러주세요.`);
   }, [clearMessages, nextDraftId, productionDt, showSuccess]);
 
@@ -325,6 +327,7 @@ export function useProductionOrderCreate() {
     const savedIds = removable.filter((row) => row.productionPackageId > 0).map((row) => row.productionPackageId);
     if (draftIds.size > 0) {
       setDraftPackages((current) => current.filter((row) => !draftIds.has(row.productionPackageId)));
+      setPackageActive((current) => current.filter((row) => !draftIds.has(row.productionPackageId)));
     }
     if (savedIds.length > 0) {
       setRemovedPackageIds((current) => new Set([...current, ...savedIds]));

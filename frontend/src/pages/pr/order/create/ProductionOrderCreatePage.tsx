@@ -148,7 +148,7 @@ export function ProductionOrderCreatePage({
                 <Button size="small" variant="contained" disabled={!canWrite || state.selectedPackageIds.length === 0} onClick={state.openBatchGenerateDialog}>배합계획 생성</Button>
               </Box>
             </Box>
-            <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+            <Box sx={{ flex: '1 0 360px', minHeight: 360, minWidth: 0, overflow: 'hidden' }}>
               <F1Grid
                 ref={state.packageGridRef}
                 ariaLabel="포장계획 목록"
@@ -178,7 +178,7 @@ export function ProductionOrderCreatePage({
             sx={{ display: state.tabIndex === 1 ? 'flex' : 'none', flex: 1, flexDirection: 'column', gap: 1, minHeight: 0, minWidth: 0, p: 2 }}
           >
             {state.batchBaseline.length > 0 ? (
-              <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+              <Box sx={{ flex: '1 0 360px', minHeight: 360, minWidth: 0, overflow: 'hidden' }}>
                 <F1Grid
                   ref={state.batchGridRef}
                   ariaLabel="배합계획(배치) 목록"
@@ -236,23 +236,25 @@ export function ProductionOrderCreatePage({
             sx={{ display: state.tabIndex === 2 ? 'flex' : 'none', flex: 1, flexDirection: 'column', gap: 1, minHeight: 0, minWidth: 0, p: 2 }}
           >
             {state.materialSummary.length > 0 ? (
-              <F1Grid
-                ariaLabel="계량계획(BOM소요량) 목록"
-                storageKey="pr-production-order-material-summary-grid-v1"
-                rows={state.materialSummary}
-                columns={materialColumns}
-                rowKey="rowId"
-                canExportExcel={false}
-                allowAddRowInContextMenu={false}
-                allowDeleteRowInContextMenu={false}
-                allowDuplicateRowInContextMenu={false}
-                height="100%"
-                minHeight={360}
-              />
+              <Box sx={{ flex: '1 0 360px', minHeight: 360, minWidth: 0, overflow: 'hidden' }}>
+                <F1Grid
+                  ariaLabel="계량계획(BOM소요량) 목록"
+                  storageKey="pr-production-order-material-summary-grid-v1"
+                  rows={state.materialSummary}
+                  columns={materialColumns}
+                  rowKey="rowId"
+                  canExportExcel={false}
+                  allowAddRowInContextMenu={false}
+                  allowDeleteRowInContextMenu={false}
+                  allowDuplicateRowInContextMenu={false}
+                  height="100%"
+                  minHeight={360}
+                />
+              </Box>
             ) : state.batchPreview.materialSummary.length > 0 ? (
               <>
                 <Alert severity="info">아직 저장되지 않은 미리보기입니다.</Alert>
-                <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+                <Box sx={{ flex: '1 0 360px', minHeight: 360, minWidth: 0, overflow: 'hidden' }}>
                   <F1Grid
                     ariaLabel="계량계획(BOM소요량) 미리보기 목록"
                     storageKey="pr-production-order-material-summary-preview-grid-v1"
