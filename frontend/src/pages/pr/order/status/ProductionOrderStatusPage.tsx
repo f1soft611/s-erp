@@ -73,21 +73,19 @@ export function ProductionOrderStatusPage({
             </Alert>
           ) : null}
         </PageMessageSlot>
-        <Paper variant="outlined" sx={{ p: 2, minWidth: 0, borderRadius: 1 }}>
-          <ProductionOrderStatusSearchArea
-            keyword={state.keyword}
-            onKeywordChange={state.setKeyword}
-            detailFields={state.detailFields}
-            detailValues={state.detailValues}
-            appliedDetailValues={state.appliedDetailValues}
-            defaultValues={state.searchAreaDefaultValues}
-            onDetailValuesChange={state.setDetailValues}
-            onSearch={state.applySearch}
-            onReset={state.resetSearch}
-            initialized={state.defaultsInitialized}
-            loading={state.defaultsLoading || state.loading}
-          />
-        </Paper>
+        <ProductionOrderStatusSearchArea
+          keyword={state.keyword}
+          onKeywordChange={state.setKeyword}
+          detailFields={state.detailFields}
+          detailValues={state.detailValues}
+          appliedDetailValues={state.appliedDetailValues}
+          defaultValues={state.searchAreaDefaultValues}
+          onDetailValuesChange={state.setDetailValues}
+          onSearch={state.applySearch}
+          onReset={state.resetSearch}
+          initialized={state.defaultsInitialized}
+          loading={state.defaultsLoading || state.loading}
+        />
         {!state.searched ? (
           <Alert severity="info">생산일자 조회 기간을 입력하고 조회해 주세요.</Alert>
         ) : (
@@ -96,7 +94,7 @@ export function ProductionOrderStatusPage({
               {TAB_LABELS.map((label) => <Tab key={label} label={label} sx={{ minHeight: 44 }} />)}
             </Tabs>
             <Box role="tabpanel" hidden={state.tabIndex !== 0} sx={{ display: state.tabIndex === 0 ? 'flex' : 'none', flex: 1, flexDirection: 'column', gap: 1, minHeight: 0, minWidth: 0, p: 2 }}>
-              <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+              <Box sx={{ flex: '1 0 360px', minHeight: 360, minWidth: 0, overflow: 'hidden' }}>
                 <F1Grid
                   ref={state.packageGridRef}
                   ariaLabel="포장계획 목록(현황)"
@@ -118,7 +116,7 @@ export function ProductionOrderStatusPage({
               {state.batchBaseline.length === 0 ? (
                 <Alert severity="info">조회 기간에 배합계획이 없습니다.</Alert>
               ) : (
-                <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+                <Box sx={{ flex: '1 0 360px', minHeight: 360, minWidth: 0, overflow: 'hidden' }}>
                   <F1Grid
                     ref={state.batchGridRef}
                     ariaLabel="배합계획(배치) 목록(현황)"
@@ -140,19 +138,21 @@ export function ProductionOrderStatusPage({
               {state.materialSummary.length === 0 ? (
                 <Alert severity="info">조회 기간에 계량계획(BOM소요량)이 없습니다.</Alert>
               ) : (
-                <F1Grid
-                  ariaLabel="계량계획(BOM소요량) 목록(현황)"
-                  storageKey="pr-production-order-status-material-summary-grid-v1"
-                  rows={state.filteredMaterialSummary}
-                  columns={materialColumns}
-                  rowKey="rowId"
-                  canExportExcel={false}
-                  allowAddRowInContextMenu={false}
-                  allowDeleteRowInContextMenu={false}
-                  allowDuplicateRowInContextMenu={false}
-                  height="100%"
-                  minHeight={360}
-                />
+                <Box sx={{ flex: '1 0 360px', minHeight: 360, minWidth: 0, overflow: 'hidden' }}>
+                  <F1Grid
+                    ariaLabel="계량계획(BOM소요량) 목록(현황)"
+                    storageKey="pr-production-order-status-material-summary-grid-v1"
+                    rows={state.filteredMaterialSummary}
+                    columns={materialColumns}
+                    rowKey="rowId"
+                    canExportExcel={false}
+                    allowAddRowInContextMenu={false}
+                    allowDeleteRowInContextMenu={false}
+                    allowDuplicateRowInContextMenu={false}
+                    height="100%"
+                    minHeight={360}
+                  />
+                </Box>
               )}
             </Box>
           </Paper>
