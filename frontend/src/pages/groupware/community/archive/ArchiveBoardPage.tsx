@@ -579,7 +579,7 @@ export function ArchiveBoardPage({
       <Box
         sx={{
           px: 2,
-          pt: hasNotice ? 2 : 0,
+          pt: hasNotice ? 1 : 0,
           display: 'flex',
           flexDirection: 'column',
           gap: 1,
@@ -640,7 +640,7 @@ export function ArchiveBoardPage({
         !isQueryLoading &&
         !archiveList.error &&
         fileCount === 0 && (
-        <Box sx={{ px: 2, pb: 2 }}>
+        <Box sx={{ px: 2, pt: 1, pb: 1 }}>
           <Alert severity="info">조건에 맞는 파일이 없습니다.</Alert>
         </Box>
         )}
@@ -648,7 +648,7 @@ export function ArchiveBoardPage({
       {(mutations.isUploading ||
         mutations.isDeleting ||
         mutations.isUpdating) && (
-        <Box sx={{ px: 2, pb: 2 }}>
+        <Box sx={{ px: 2, pt: 1, pb: 1 }}>
           <Alert severity="info">요청 처리 중입니다.</Alert>
         </Box>
       )}
@@ -660,7 +660,7 @@ export function ArchiveBoardPage({
           minHeight: 0,
           minWidth: 0,
           px: 2,
-          pt: 2,
+          pt: 1,
           pb: 2,
           display: 'flex',
           flexDirection: 'column',
