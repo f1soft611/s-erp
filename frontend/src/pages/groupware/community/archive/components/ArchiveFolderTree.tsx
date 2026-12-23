@@ -1,7 +1,9 @@
 import FolderOutlined from '@mui/icons-material/FolderOutlined';
+import StarOutlined from '@mui/icons-material/StarOutlined';
 import FolderOpenOutlined from '@mui/icons-material/FolderOpenOutlined';
 import { Box, Chip, List, ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material';
 import { explorerChromeBg } from '../data/archiveExplorerStyle';
+import { ARCHIVE_FAVORITES_FOLDER } from '../services/archiveBoardService';
 import type { ArchiveCategory } from '../types/archive.types';
 
 type ArchiveFolderTreeProps = {
@@ -38,6 +40,13 @@ export function ArchiveFolderTree({
       </Typography>
       <List dense disablePadding>
         <TreeItem
+          label="즐겨찾기"
+          depth={0}
+          selected={currentFolderCode === ARCHIVE_FAVORITES_FOLDER}
+          icon={StarOutlined}
+          onClick={() => onSelect(ARCHIVE_FAVORITES_FOLDER)}
+        />
+        <TreeItem
           label="전체 자료"
           depth={0}
           selected={currentFolderCode === ''}
@@ -63,15 +72,17 @@ function TreeItem({
   depth,
   selected,
   inactive = false,
+  icon,
   onClick,
 }: {
   label: string;
   depth: number;
   selected: boolean;
   inactive?: boolean;
+  icon?: typeof FolderOutlined;
   onClick: () => void;
 }) {
-  const Icon = selected ? FolderOpenOutlined : FolderOutlined;
+  const Icon = icon ?? (selected ? FolderOpenOutlined : FolderOutlined);
   return (
     <ListItemButton
       selected={selected}

@@ -1,4 +1,6 @@
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
+import StarBorderOutlined from '@mui/icons-material/StarBorderOutlined';
+import StarOutlined from '@mui/icons-material/StarOutlined';
 import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import FolderOutlined from '@mui/icons-material/FolderOutlined';
@@ -17,6 +19,7 @@ type ArchiveIconViewProps = {
   canDelete: boolean;
   onFolderOpen: (folderCode: string) => void;
   onDownload: (row: ArchiveFileRow) => void;
+  onToggleFavorite: (row: ArchiveFileRow) => void;
   onEdit: (row: ArchiveFileRow) => void;
   onDelete: (row: ArchiveFileRow) => void;
 };
@@ -55,6 +58,7 @@ export function ArchiveIconView({
   canDelete,
   onFolderOpen,
   onDownload,
+  onToggleFavorite,
   onEdit,
   onDelete,
 }: ArchiveIconViewProps) {
@@ -142,6 +146,21 @@ export function ArchiveIconView({
                     {row.file.writerName ?? '—'} · {formatSize(row.file.fileSize, sizeRule)}
                   </Typography>
                   <Stack direction="row" spacing={0.25}>
+                    <Tooltip title={row.file.favorite ? '즐겨찾기 해제' : '즐겨찾기 추가'}>
+                      <IconButton
+                        type="button"
+                        size="small"
+                        aria-label={row.file.favorite ? '즐겨찾기 해제' : '즐겨찾기 추가'}
+                        aria-pressed={row.file.favorite === true}
+                        onClick={() => onToggleFavorite(row.file)}
+                      >
+                        {row.file.favorite ? (
+                          <StarOutlined fontSize="small" color="warning" />
+                        ) : (
+                          <StarBorderOutlined fontSize="small" />
+                        )}
+                      </IconButton>
+                    </Tooltip>
                     <Tooltip title="다운로드">
                       <IconButton type="button" size="small" aria-label="다운로드" onClick={() => onDownload(row.file)}>
                         <DownloadOutlined fontSize="small" />

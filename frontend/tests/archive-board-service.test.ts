@@ -23,7 +23,9 @@ vi.mock(
 import {
   deleteArchiveAttachment,
   downloadArchiveAttachment,
+  ARCHIVE_FAVORITES_FOLDER,
   fetchArchiveFiles,
+  setArchiveFileFavorite,
   updateArchiveFile,
   uploadArchiveFile,
 } from '../src/pages/groupware/community/archive/services/archiveBoardService';
@@ -54,6 +56,29 @@ describe('archive board service', () => {
     });
     expect(apiMocks.apiGet).toHaveBeenCalledWith(
       '/api/v1/groupware/boards/archive/files?keyword=travel+policy&folderCode=GUIDE&uploadedFrom=2025-10-20&uploadedTo=2026-10-20&fileType=PDF',
+    );
+  });
+
+  it('requests favorites without a folder code for the virtual favorites folder', async () => {
+    apiMocks.apiGet.mockResolvedValue({ resultList: [], resultCnt: 0 });
+    await fetchArchiveFiles({
+      keyword: '',
+      folderCode: ARCHIVE_FAVORITES_FOLDER,
+      uploadedFrom: '',
+      uploadedTo: '',
+      fileType: 'ALL',
+    });
+    expect(apiMocks.apiGet).toHaveBeenCalledWith(
+      '/api/v1/groupware/boards/archive/files?favoriteOnly=true',
+    );
+  });
+
+  it('puts the favorite flag for a file and returns the stored state', async () => {
+    apiMocks.apiPut.mockResolvedValue({ item: { favorite: true } });
+    await expect(setArchiveFileFavorite(31, true)).resolves.toBe(true);
+    expect(apiMocks.apiPut).toHaveBeenCalledWith(
+      '/api/v1/groupware/boards/archive/files/31/favorite',
+      { favorite: true },
     );
   });
 

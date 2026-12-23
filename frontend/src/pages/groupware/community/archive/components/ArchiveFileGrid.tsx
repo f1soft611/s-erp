@@ -3,6 +3,8 @@ import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import FolderOutlined from '@mui/icons-material/FolderOutlined';
+import StarBorderOutlined from '@mui/icons-material/StarBorderOutlined';
+import StarOutlined from '@mui/icons-material/StarOutlined';
 import {
   Box,
   Button,
@@ -34,6 +36,7 @@ type ArchiveFileGridProps = {
   highlightKeyword?: string;
   onFolderOpen: (folderCode: string) => void;
   onDownload: (row: ArchiveFileRow) => void;
+  onToggleFavorite: (row: ArchiveFileRow) => void;
   onEdit: (row: ArchiveFileRow) => void;
   onDelete: (row: ArchiveFileRow) => void;
 };
@@ -47,6 +50,7 @@ export function ArchiveFileGrid({
   highlightKeyword,
   onFolderOpen,
   onDownload,
+  onToggleFavorite,
   onEdit,
   onDelete,
 }: ArchiveFileGridProps) {
@@ -216,7 +220,7 @@ export function ArchiveFileGrid({
     result.push({
       field: 'rowKey',
       headerName: '작업',
-      width: isNarrow ? 112 : 120,
+      width: isNarrow ? 144 : 152,
       align: 'center',
       editable: false,
       search: { hidden: true },
@@ -224,6 +228,21 @@ export function ArchiveFileGrid({
         if (row.rowType !== 'file') return '—';
         return (
           <Stack direction="row" spacing={0.25}>
+            <Tooltip title={row.file.favorite ? '즐겨찾기 해제' : '즐겨찾기 추가'}>
+              <IconButton
+                type="button"
+                size="small"
+                aria-label={row.file.favorite ? '즐겨찾기 해제' : '즐겨찾기 추가'}
+                aria-pressed={row.file.favorite === true}
+                onClick={() => onToggleFavorite(row.file)}
+              >
+                {row.file.favorite ? (
+                  <StarOutlined fontSize="small" color="warning" />
+                ) : (
+                  <StarBorderOutlined fontSize="small" />
+                )}
+              </IconButton>
+            </Tooltip>
             <Tooltip title="다운로드">
               <IconButton
                 type="button"
@@ -273,6 +292,7 @@ export function ArchiveFileGrid({
     onDownload,
     onEdit,
     onFolderOpen,
+    onToggleFavorite,
     sizeRule,
   ]);
 

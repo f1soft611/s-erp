@@ -13,6 +13,9 @@ import type {
   ArchivePageResult,
 } from '../types/archive.types';
 
+/** 폴더 트리의 가상 "즐겨찾기" 폴더 코드. 서버에는 폴더 코드가 아니라 favoriteOnly 로 전달한다. */
+export const ARCHIVE_FAVORITES_FOLDER = '__FAVORITES__';
+
 type ArchiveListApiResponse = {
   resultList?: ArchiveFileRow[];
   resultCnt?: number | string | null;
@@ -37,7 +40,11 @@ export async function fetchArchiveFiles(
   const normalizedKeyword = filters.keyword.trim();
   if (normalizedKeyword) query.set('keyword', normalizedKeyword);
   const normalizedFolderCode = filters.folderCode.trim();
-  if (normalizedFolderCode) query.set('folderCode', normalizedFolderCode);
+  if (normalizedFolderCode === ARCHIVE_FAVORITES_FOLDER) {
+    query.set('favoriteOnly', 'true');
+  } else if (normalizedFolderCode) {
+    query.set('folderCode', normalizedFolderCode);
+  }
   if (filters.uploadedFrom) query.set('uploadedFrom', filters.uploadedFrom);
   if (filters.uploadedTo) query.set('uploadedTo', filters.uploadedTo);
   if (filters.fileType !== 'ALL') query.set('fileType', filters.fileType);
@@ -79,6 +86,17 @@ export async function updateArchiveFile(
     payload,
   );
   return requireItem(response, 'file update');
+}
+
+export async function setArchiveFileFavorite(
+  boardFileId: ArchiveId,
+  favorite: boolean,
+): Promise<boolean> {
+  const response = await apiPut<ArchiveItemApiResponse<{ favorite?: boolean }>>(
+    `/api/v1/groupware/boards/archive/files/${encodeURIComponent(String(boardFileId))}/favorite`,
+    { favorite },
+  );
+  return requireItem(response, 'file favorite').favorite === true;
 }
 
 export function deleteArchiveAttachment(

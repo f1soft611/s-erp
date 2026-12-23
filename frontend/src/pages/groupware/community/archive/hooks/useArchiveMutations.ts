@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   deleteArchiveAttachment,
+  setArchiveFileFavorite,
   updateArchiveFile,
   uploadArchiveFile,
 } from '../services/archiveBoardService';
@@ -87,7 +88,17 @@ export function useArchiveMutations({
     }
   };
 
+  const toggleFavorite = async (row: ArchiveFileRow) => {
+    try {
+      await setArchiveFileFavorite(row.boardFileId, !row.favorite);
+      await reloadList();
+    } catch (error) {
+      showError(`즐겨찾기 변경에 실패했습니다: ${messageOf(error)}`);
+    }
+  };
+
   return {
+    toggleFavorite,
     uploadFiles,
     updateFile,
     deleteFile,

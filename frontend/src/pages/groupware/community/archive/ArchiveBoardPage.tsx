@@ -43,7 +43,10 @@ import { useArchiveFolderHistory } from './hooks/useArchiveFolderHistory';
 import { useArchiveCategories } from './hooks/useArchiveCategories';
 import { useArchiveList } from './hooks/useArchiveList';
 import { useArchiveMutations } from './hooks/useArchiveMutations';
-import { downloadArchiveAttachment } from './services/archiveBoardService';
+import {
+  ARCHIVE_FAVORITES_FOLDER,
+  downloadArchiveAttachment,
+} from './services/archiveBoardService';
 import type {
   ArchiveBrowserRow,
   ArchiveFileRow,
@@ -324,7 +327,10 @@ export function ArchiveBoardPage({
   const currentFolder = categories.categories.find(
     (item) => item.code === currentFolderCode,
   );
-  const currentFolderName = currentFolder?.name ?? currentFolderCode;
+  const isFavoritesFolder = currentFolderCode === ARCHIVE_FAVORITES_FOLDER;
+  const currentFolderName = isFavoritesFolder
+    ? '즐겨찾기'
+    : (currentFolder?.name ?? currentFolderCode);
   const defaultDateRange = getDateRange(defaultValues?.uploadedAt);
   const dateSummary = defaultsError
     ? '날짜 기본값 오류'
@@ -437,7 +443,11 @@ export function ArchiveBoardPage({
     event: ChangeEvent<HTMLInputElement>,
   ) => {
     const files = Array.from(event.target.files ?? []);
-    await mutations.uploadFiles(files, currentFolderCode || null);
+    // 즐겨찾기는 가상 폴더라 서버 폴더 코드가 아니다. 그 안에서 올리면 루트로 올린다.
+    await mutations.uploadFiles(
+      files,
+      isFavoritesFolder ? null : currentFolderCode || null,
+    );
     event.target.value = '';
   };
 
@@ -698,6 +708,7 @@ export function ArchiveBoardPage({
                   loading={isQueryLoading}
                   onFolderOpen={goToFolder}
                   onDownload={(row) => void handleDownload(row)}
+                  onToggleFavorite={(row) => void mutations.toggleFavorite(row)}
                   onEdit={setEditingFile}
                   onDelete={setDeletingFile}
                   canUpdate={canUpdate}
@@ -709,6 +720,7 @@ export function ArchiveBoardPage({
                   loading={isQueryLoading}
                   onFolderOpen={goToFolder}
                   onDownload={(row) => void handleDownload(row)}
+                  onToggleFavorite={(row) => void mutations.toggleFavorite(row)}
                   onEdit={setEditingFile}
                   onDelete={setDeletingFile}
                   canUpdate={canUpdate}

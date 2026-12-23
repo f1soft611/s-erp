@@ -21,6 +21,7 @@ const archiveServices = vi.hoisted(() => ({
   updateArchiveFile: vi.fn(),
   deleteArchiveAttachment: vi.fn(),
   downloadArchiveAttachment: vi.fn(),
+  setArchiveFileFavorite: vi.fn(),
   fetchCommonCodeGroups: vi.fn(),
   fetchCommonCodeItems: vi.fn(),
   createCommonCodeItem: vi.fn(),
@@ -45,6 +46,7 @@ vi.mock(
     updateArchiveFile: archiveServices.updateArchiveFile,
     deleteArchiveAttachment: archiveServices.deleteArchiveAttachment,
     downloadArchiveAttachment: archiveServices.downloadArchiveAttachment,
+    setArchiveFileFavorite: archiveServices.setArchiveFileFavorite,
   }),
 );
 
@@ -252,6 +254,7 @@ describe('Archive dashboard page', () => {
     });
     archiveServices.deleteArchiveAttachment.mockResolvedValue(undefined);
     archiveServices.downloadArchiveAttachment.mockResolvedValue(undefined);
+    archiveServices.setArchiveFileFavorite.mockResolvedValue(true);
     archiveServices.fetchCommonCodeGroups.mockResolvedValue([
       { id: 8, groupCode: 'WF_ARCHIVE_CATEGORY', useAt: 'Y' },
     ]);
@@ -895,6 +898,38 @@ describe('Archive dashboard page', () => {
     await waitFor(() =>
       expect(archiveServices.deleteArchiveAttachment).toHaveBeenCalledWith(31, 12),
     );
+  });
+
+  it('toggles a file favorite from the star button and reloads the list', async () => {
+    renderArchive();
+    const star = (await screen.findAllByRole('button', { name: '즐겨찾기 추가' }))[0];
+    const before = archiveServices.fetchArchiveFiles.mock.calls.length;
+
+    fireEvent.click(star);
+
+    await waitFor(() =>
+      expect(archiveServices.setArchiveFileFavorite).toHaveBeenCalledWith(expect.anything(), true),
+    );
+    await waitFor(() =>
+      expect(archiveServices.fetchArchiveFiles.mock.calls.length).toBeGreaterThan(before),
+    );
+  });
+
+  it('shows favorites from the tree and uploads to the root from there', async () => {
+    renderArchive();
+    fireEvent.click(await screen.findByRole('button', { name: '즐겨찾기' }));
+
+    await waitFor(() =>
+      expect(archiveServices.fetchArchiveFiles).toHaveBeenLastCalledWith(
+        expect.objectContaining({ folderCode: '__FAVORITES__' }),
+        expect.anything(),
+      ),
+    );
+    const upload = await screen.findByLabelText('자료 파일 선택');
+    const file = new File(['x'], 'x.pdf', { type: 'application/pdf' });
+    fireEvent.change(upload, { target: { files: [file] } });
+
+    await waitFor(() => expect(archiveServices.uploadArchiveFile).toHaveBeenCalledWith(file, undefined));
   });
 
   it('opens file picker and uploads selected files immediately', async () => {
