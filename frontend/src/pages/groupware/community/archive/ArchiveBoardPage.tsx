@@ -121,6 +121,24 @@ function getDateSummary(
   return `${from || '시작 제한 없음'} ~ ${to || '종료 제한 없음'}`;
 }
 
+function getEmptyNoticeMessage({
+  hasSearchCondition,
+  inFolder,
+  canUpload,
+}: {
+  hasSearchCondition: boolean;
+  inFolder: boolean;
+  canUpload: boolean;
+}) {
+  if (hasSearchCondition) {
+    return '검색 조건에 맞는 파일이 없습니다. 검색어나 조건을 바꿔 보세요.';
+  }
+  if (inFolder) return '이 폴더에 등록된 파일이 없습니다.';
+  return canUpload
+    ? '등록된 파일이 없습니다. 파일을 업로드해 보세요.'
+    : '등록된 파일이 없습니다.';
+}
+
 function getFileType(value: PageSearchFieldValue | undefined): ArchiveFileType {
   if (typeof value !== 'string') return 'ALL';
   return FILE_TYPE_VALUES.find((fileType) => fileType === value) ?? 'ALL';
@@ -460,6 +478,16 @@ export function ArchiveBoardPage({
     selectedMenuPermissions != null && !selectedMenuPermissions.read;
   const showEmptyNotice =
     defaultsInitialized && !isQueryLoading && !archiveList.error && fileCount === 0;
+  const hasSearchCondition =
+    archiveList.filters.keyword.trim() !== '' ||
+    archiveList.filters.fileType !== 'ALL' ||
+    archiveList.filters.uploadedFrom !== defaultDateRange.from ||
+    archiveList.filters.uploadedTo !== defaultDateRange.to;
+  const emptyNoticeMessage = getEmptyNoticeMessage({
+    hasSearchCondition,
+    inFolder: Boolean(currentFolderCode),
+    canUpload: canCreate,
+  });
   const isProcessing =
     mutations.isUploading || mutations.isDeleting || mutations.isUpdating;
   // 알림이 하나도 없을 때는 래퍼가 간격을 만들지 않게 한다(검색 영역과 탐색기 사이 빈 여백 방지).
@@ -632,7 +660,7 @@ export function ArchiveBoardPage({
           ) : null}
           {isProcessing ? <Alert severity="info">요청 처리 중입니다.</Alert> : null}
           {showEmptyNotice ? (
-            <Alert severity="info">조건에 맞는 파일이 없습니다.</Alert>
+            <Alert severity="info">{emptyNoticeMessage}</Alert>
           ) : null}
         </PageMessageSlot>
       </Box>

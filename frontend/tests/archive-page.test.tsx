@@ -342,7 +342,7 @@ describe('Archive dashboard page', () => {
   it('gives the empty-list notice the same outer spacing as other page messages', async () => {
     archiveServices.fetchArchiveFiles.mockResolvedValue({ resultList: [], resultCnt: 0 });
     renderArchive();
-    const notice = await screen.findByText('조건에 맞는 파일이 없습니다.');
+    const notice = await screen.findByText('등록된 파일이 없습니다. 파일을 업로드해 보세요.');
 
     const messageArea = screen.getByTestId('archive-message-area');
     expect(messageArea).toContainElement(notice);
@@ -354,6 +354,38 @@ describe('Archive dashboard page', () => {
     expect(getComputedStyle(screen.getByTestId('archive-grid-container')).paddingTop).toBe('16px');
   });
 
+  it('tells a keyword search with no hits apart from an empty archive', async () => {
+    archiveServices.fetchArchiveFiles.mockResolvedValue({ resultList: [], resultCnt: 0 });
+    renderArchive();
+    await screen.findByText('등록된 파일이 없습니다. 파일을 업로드해 보세요.');
+
+    const search = screen.getByRole('textbox', { name: '자료 검색' });
+    fireEvent.change(search, { target: { value: '없는파일' } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+
+    expect(
+      await screen.findByText('검색 조건에 맞는 파일이 없습니다. 검색어나 조건을 바꿔 보세요.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('등록된 파일이 없습니다. 파일을 업로드해 보세요.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('omits the upload hint when the user cannot upload', async () => {
+    archiveServices.fetchArchiveFiles.mockResolvedValue({ resultList: [], resultCnt: 0 });
+    renderArchive({ ...adminPermissions, create: false });
+
+    expect(await screen.findByText('등록된 파일이 없습니다.')).toBeInTheDocument();
+  });
+
+  it('says the folder is empty when a folder without filters has no files', async () => {
+    archiveServices.fetchArchiveFiles.mockResolvedValue({ resultList: [], resultCnt: 0 });
+    renderArchive();
+    fireEvent.click(await (await archiveGrid()).findByRole('button', { name: '업무양식' }));
+
+    expect(await screen.findByText('이 폴더에 등록된 파일이 없습니다.')).toBeInTheDocument();
+  });
+
   it('shows only the highest-priority page message at a time', async () => {
     archiveServices.fetchArchiveFiles.mockResolvedValue({ resultList: [], resultCnt: 0 });
     renderArchive({ ...adminPermissions, read: false });
@@ -363,7 +395,7 @@ describe('Archive dashboard page', () => {
       expect(screen.queryByTestId('f1-grid-loading-overlay')).not.toBeInTheDocument(),
     );
     expect(messageArea).toHaveTextContent('조회 권한이 없어 자료실을 볼 수 없습니다.');
-    expect(screen.queryByText('조건에 맞는 파일이 없습니다.')).not.toBeInTheDocument();
+    expect(screen.queryByText('등록된 파일이 없습니다. 파일을 업로드해 보세요.')).not.toBeInTheDocument();
     expect(within(messageArea).getAllByRole('alert')).toHaveLength(1);
   });
 
@@ -485,7 +517,7 @@ describe('Archive dashboard page', () => {
     expect(screen.getByTestId('f1-grid-loading-overlay')).toBeInTheDocument();
     expect(screen.getByLabelText('적용된 날짜: —')).toBeInTheDocument();
     expect(screen.queryByText('분류 정보를 불러오는 중입니다.')).not.toBeInTheDocument();
-    expect(screen.queryByText('조건에 맞는 파일이 없습니다.')).not.toBeInTheDocument();
+    expect(screen.queryByText('등록된 파일이 없습니다. 파일을 업로드해 보세요.')).not.toBeInTheDocument();
 
     resolveSystemDate('2024-02-29');
 
@@ -516,11 +548,11 @@ describe('Archive dashboard page', () => {
     expect(screen.getByRole('grid', { name: '자료실' })).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByTestId('f1-grid-loading-overlay')).toBeInTheDocument();
     expect(screen.queryByText('분류 정보를 불러오는 중입니다.')).not.toBeInTheDocument();
-    expect(screen.queryByText('조건에 맞는 파일이 없습니다.')).not.toBeInTheDocument();
+    expect(screen.queryByText('등록된 파일이 없습니다. 파일을 업로드해 보세요.')).not.toBeInTheDocument();
 
     resolveCategories([]);
 
-    expect(await screen.findByText('조건에 맞는 파일이 없습니다.')).toBeInTheDocument();
+    expect(await screen.findByText('등록된 파일이 없습니다. 파일을 업로드해 보세요.')).toBeInTheDocument();
     expect(screen.queryByTestId('f1-grid-loading-overlay')).not.toBeInTheDocument();
     expect(screen.getByRole('grid', { name: '자료실' })).not.toHaveAttribute('aria-busy');
   });
@@ -537,11 +569,11 @@ describe('Archive dashboard page', () => {
     expect(screen.getByRole('grid', { name: '자료실' })).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByTestId('f1-grid-loading-overlay')).toBeInTheDocument();
     expect(screen.queryByText('분류 정보를 불러오는 중입니다.')).not.toBeInTheDocument();
-    expect(screen.queryByText('조건에 맞는 파일이 없습니다.')).not.toBeInTheDocument();
+    expect(screen.queryByText('등록된 파일이 없습니다. 파일을 업로드해 보세요.')).not.toBeInTheDocument();
 
     resolveFiles({ resultList: [], resultCnt: 0 });
 
-    expect(await screen.findByText('조건에 맞는 파일이 없습니다.')).toBeInTheDocument();
+    expect(await screen.findByText('등록된 파일이 없습니다. 파일을 업로드해 보세요.')).toBeInTheDocument();
     expect(screen.queryByTestId('f1-grid-loading-overlay')).not.toBeInTheDocument();
   });
 
