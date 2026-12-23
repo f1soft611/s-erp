@@ -847,7 +847,9 @@ describe('Archive dashboard page', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '즐겨찾기' }));
     expect(screen.getByText('업무 가이드.pdf')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '업무양식' })).toBeNull();
+    // 왼쪽 폴더 트리는 항상 보이므로 파일 영역(그리드) 안에서만 폴더 행이 사라졌는지 확인한다.
+    const grid = screen.getByRole('grid', { name: '자료실' });
+    expect(within(grid).queryByRole('button', { name: '업무양식' })).toBeNull();
     first.unmount();
 
     renderArchive();
