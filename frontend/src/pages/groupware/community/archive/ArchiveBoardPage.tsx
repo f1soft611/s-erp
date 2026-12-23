@@ -13,6 +13,7 @@ import { CommonCodeItemHelpDialog } from '../../../../shared/components/common-c
 import { CommonDialog } from '../../../../shared/components/CommonDialog';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
+import { PageMessageSlot } from '../../../../shared/components/PageMessageSlot';
 import { PageSearchArea } from '../../../../shared/components/PageSearchArea';
 import { useNotification } from '../../../../shared/context/notification';
 import { usePageSearchDefaults } from '../../../../shared/hooks/usePageSearchDefaults';
@@ -457,9 +458,14 @@ export function ArchiveBoardPage({
 
   const showReadDenied =
     selectedMenuPermissions != null && !selectedMenuPermissions.read;
+  const showEmptyNotice =
+    defaultsInitialized && !isQueryLoading && !archiveList.error && fileCount === 0;
+  const isProcessing =
+    mutations.isUploading || mutations.isDeleting || mutations.isUpdating;
   // 알림이 하나도 없을 때는 래퍼가 간격을 만들지 않게 한다(검색 영역과 탐색기 사이 빈 여백 방지).
   const hasNotice = Boolean(
-    defaultsError || showReadDenied || categories.error || archiveList.error,
+    defaultsError || showReadDenied || categories.error || archiveList.error
+      || showEmptyNotice || isProcessing,
   );
 
   return (
@@ -576,82 +582,60 @@ export function ArchiveBoardPage({
         />
       </PageSearchArea>
 
-      <Box
-        sx={{
-          px: 2,
-          pt: hasNotice ? 2 : 0,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 1,
-        }}
-      >
-        {defaultsError && (
-          <Alert
-            severity="error"
-            action={
-              <Button
-                color="inherit"
-                size="small"
-                onClick={retryDefaults}
-              >
-                재시도
-              </Button>
-            }
-          >
-            {defaultsError}
-          </Alert>
-        )}
-        {showReadDenied && (
-          <Alert severity="warning">
-            조회 권한이 없어 자료실을 볼 수 없습니다.
-          </Alert>
-        )}
-        {categories.error && (
-          <Alert
-            severity="error"
-            action={
-              <Button
-                color="inherit"
-                size="small"
-                onClick={() => void categories.loadCategories()}
-              >
-                재시도
-              </Button>
-            }
-          >
-            {categories.error.message}
-          </Alert>
-        )}
-        {archiveList.error && (
-          <Alert
-            severity="error"
-            action={
-              <Button color="inherit" size="small" onClick={archiveList.retry}>
-                재시도
-              </Button>
-            }
-          >
-            자료 파일을 불러오지 못했습니다: {archiveList.error.message}
-          </Alert>
-        )}
+      <Box data-testid="archive-message-area" sx={{ px: 2, pt: hasNotice ? 2 : 0 }}>
+        {/* 상단 메시지는 우선순위대로 하나만: 권한·조회 오류 → 처리 중 → 빈 목록 안내 */}
+        <PageMessageSlot>
+          {defaultsError ? (
+            <Alert
+              severity="error"
+              action={
+                <Button color="inherit" size="small" onClick={retryDefaults}>
+                  재시도
+                </Button>
+              }
+            >
+              {defaultsError}
+            </Alert>
+          ) : null}
+          {showReadDenied ? (
+            <Alert severity="warning">
+              조회 권한이 없어 자료실을 볼 수 없습니다.
+            </Alert>
+          ) : null}
+          {categories.error ? (
+            <Alert
+              severity="error"
+              action={
+                <Button
+                  color="inherit"
+                  size="small"
+                  onClick={() => void categories.loadCategories()}
+                >
+                  재시도
+                </Button>
+              }
+            >
+              {categories.error.message}
+            </Alert>
+          ) : null}
+          {archiveList.error ? (
+            <Alert
+              severity="error"
+              action={
+                <Button color="inherit" size="small" onClick={archiveList.retry}>
+                  재시도
+                </Button>
+              }
+            >
+              자료 파일을 불러오지 못했습니다: {archiveList.error.message}
+            </Alert>
+          ) : null}
+          {isProcessing ? <Alert severity="info">요청 처리 중입니다.</Alert> : null}
+          {showEmptyNotice ? (
+            <Alert severity="info">조건에 맞는 파일이 없습니다.</Alert>
+          ) : null}
+        </PageMessageSlot>
       </Box>
-
-      {defaultsInitialized &&
-        !isQueryLoading &&
-        !archiveList.error &&
-        fileCount === 0 && (
-        <Box sx={{ px: 2, pb: 2 }}>
-          <Alert severity="info">조건에 맞는 파일이 없습니다.</Alert>
-        </Box>
-        )}
-
-      {(mutations.isUploading ||
-        mutations.isDeleting ||
-        mutations.isUpdating) && (
-        <Box sx={{ px: 2, pb: 2 }}>
-          <Alert severity="info">요청 처리 중입니다.</Alert>
-        </Box>
-      )}
 
       <Box
         data-testid="archive-grid-container"
