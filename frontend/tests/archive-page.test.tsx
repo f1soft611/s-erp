@@ -357,6 +357,8 @@ describe('Archive dashboard page', () => {
   it('does not add message spacing between the search area and the explorer when there is no message', async () => {
     renderArchive();
     await screen.findByRole('grid', { name: '자료실' });
+    // 파일 목록 조회가 끝나 빈 목록 안내가 사라진 뒤 확인한다.
+    await screen.findByText('업무 가이드.pdf');
 
     const messageArea = screen.getByTestId('archive-message-area');
     expect(messageArea).toBeEmptyDOMElement();
