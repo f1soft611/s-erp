@@ -704,6 +704,7 @@
                 m.document_no ILIKE '%' || #{keyword} || '%'
                 OR m.title ILIKE '%' || #{keyword} || '%'
                 OR m.drafter_name ILIKE '%' || #{keyword} || '%'
+                <if test="commentMatchedIds != null">OR m.electronic_approval_id = ANY(string_to_array(#{commentMatchedIds}, ',')::bigint[])</if>
             )
         </if>
         <if test="eabusNoFilter != null and eabusNoFilter != ''">

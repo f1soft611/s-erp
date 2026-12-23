@@ -92,6 +92,14 @@ public enum SearchDocType {
         return changeDoc;
     }
 
+    /** 댓글(tb_common_comment)·첨부의 owner_type. 자료실·협업글만 enum 이름과 다르다. */
+    public String getCommentOwnerType() {
+        if (this == BOARD_ARCHIVE) {
+            return "ARCHIVE";
+        }
+        return this == WORKSPACE_POST ? "WORKSPACE" : name();
+    }
+
     /** 구분 배지에 쓰는 표시명(ChangeDoc 표시명). */
     public String getLabel() {
         return changeDoc.getLabel();

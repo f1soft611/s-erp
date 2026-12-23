@@ -89,6 +89,7 @@
               p.title ILIKE '%' || #{keyword} || '%'
               OR p.writer_name ILIKE '%' || #{keyword} || '%'
               OR p.contents_text ILIKE '%' || #{keyword} || '%'
+              <if test="commentMatchedIds != null">OR p.post_id = ANY(string_to_array(#{commentMatchedIds}, ',')::bigint[])</if>
           )
         </if>
                 <if test="noticeGubunCode != null and noticeGubunCode != ''">
@@ -112,6 +113,7 @@
               p.title ILIKE '%' || #{keyword} || '%'
               OR p.writer_name ILIKE '%' || #{keyword} || '%'
               OR p.contents_text ILIKE '%' || #{keyword} || '%'
+              <if test="commentMatchedIds != null">OR p.post_id = ANY(string_to_array(#{commentMatchedIds}, ',')::bigint[])</if>
           )
         </if>
         <if test="noticeGubunCode != null and noticeGubunCode != ''">

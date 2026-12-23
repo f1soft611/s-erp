@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -27,6 +28,7 @@ import egovframework.let.groupware.approval.status.service.DocumentApprovalStatu
 import egovframework.let.groupware.community.notice.domain.model.NoticeBoardPostVO;
 import egovframework.let.groupware.community.notice.domain.repository.NoticeBoardDAO;
 import egovframework.let.search.domain.model.BusinessDocumentRowVO;
+import egovframework.let.search.domain.model.CommentMatchVO;
 import egovframework.let.search.domain.model.FileRowVO;
 import egovframework.let.search.domain.model.SearchDocType;
 import egovframework.let.search.domain.model.SearchFileParent;
@@ -49,6 +51,8 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
     /** 결재 목록 서비스가 허용하는 한 번의 최대 조회 건수. */
     private static final int APPROVAL_CHUNK_SIZE = 200;
     private static final int REMARK_MAX_LENGTH = 30;
+    private static final int SNIPPET_LEAD_LENGTH = 20;
+    private static final int SNIPPET_MAX_LENGTH = 50;
     /** 같은 일시에서 결재를 업무 문서(SearchDocType 선언 순서)보다 앞에 둔다. */
     private static final int APPROVAL_RANK = -1;
     private static final Comparator<DocumentCandidate> CANDIDATE_ORDER = (a, b) -> {
@@ -98,7 +102,12 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
         }
         Set<String> readablePaths = menus.stream().map(SearchItemVO::getPath).collect(Collectors.toSet());
         List<SearchGroupVO> groups = new ArrayList<>();
-        for (String current : "ALL".equals(type) ? TYPES : Collections.singletonList(type)) {
+        List<String> targets = "ALL".equals(type) ? TYPES : Collections.singletonList(type);
+        // 댓글 평문은 연속 공백을 하나로 줄였으므로 댓글 검색어도 같게 맞춘다.
+        String commentText = text.replaceAll("\\s+", " ");
+        Map<String, Map<Long, String>> comments =
+                matchedComments(user, commentText, commentOwnerTypes(targets, readablePaths));
+        for (String current : targets) {
             switch (current) {
                 case "MENU":
                     String lowerText = text.toLowerCase(Locale.ROOT);
@@ -111,11 +120,11 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
                             matches.size(), offset, limit));
                     break;
                 case "DOCUMENT":
-                    groups.add(documents(user, text, readablePaths, offset, limit));
+                    groups.add(documents(user, text, commentText, readablePaths, comments, offset, limit));
                     break;
                 case "NOTICE":
                     groups.add(readablePaths.contains(NOTICE_PATH)
-                            ? notices(user, text, offset, limit) : empty(current, offset, limit));
+                            ? notices(user, text, commentText, comments, offset, limit) : empty(current, offset, limit));
                     break;
                 case "FILE":
                     groups.add(files(user, text, readablePaths, offset, limit));
@@ -149,8 +158,8 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
      * 전자결재와 업무 문서를 하나의 목록으로 병합한다. 두 소스를 같은 윈도(0 ~ offset+limit)로 조회한 뒤
      * 정렬 키(일시 DESC, 종류 순서 ASC - 결재 먼저, ID DESC)로 병합하고 요청 페이지만 잘라 낸다.
      */
-    private SearchGroupVO documents(LoginVO user, String keyword, Set<String> readablePaths, int offset, int limit)
-            throws Exception {
+    private SearchGroupVO documents(LoginVO user, String keyword, String commentText, Set<String> readablePaths,
+            Map<String, Map<Long, String>> comments, int offset, int limit) throws Exception {
         int window = offset + limit;
         List<DocumentCandidate> approvals = new ArrayList<>();
         long approvalTotal = 0L;
@@ -159,12 +168,12 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
             int fetched = 0;
             while (fetched < window) {
                 int size = Math.min(APPROVAL_CHUNK_SIZE, window - fetched);
-                DocumentApprovalListPageVO page = approvalPage(user, keyword, fetched, size);
+                DocumentApprovalListPageVO page = approvalPage(user, keyword, joinIds(comments.get("APPROVAL")), fetched, size);
                 if (fetched == 0) {
                     approvalTotal = page.getTotalRowCount();
                 }
                 for (DocumentApprovalStatusListItemVO item : page.getResultList()) {
-                    approvals.add(approvalCandidate(item));
+                    approvals.add(approvalCandidate(item, commentText, comments.get("APPROVAL")));
                 }
                 fetched += size;
                 if (page.getResultList().size() < size || fetched >= approvalTotal) {
@@ -185,6 +194,14 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
             params.put("userId", user.getUniqId());
             params.put("keyword", UnifiedSearchDAO.escapeLike(keyword));
             params.put("types", types);
+            Map<String, String> commentIds = new HashMap<>();
+            for (SearchDocType docType : types) {
+                String ids = joinIds(comments.get(docType.getCommentOwnerType()));
+                if (ids != null) {
+                    commentIds.put(docType.name(), ids);
+                }
+            }
+            params.put("commentIds", commentIds);
             params.put("firstIndex", 0);
             params.put("recordCountPerPage", window);
             List<BusinessDocumentRowVO> rows = searchDAO.selectBusinessDocuments(params);
@@ -193,7 +210,7 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
                 throw new IllegalStateException("업무 문서 검색 결과를 확인할 수 없습니다.");
             }
             for (BusinessDocumentRowVO row : rows) {
-                businesses.add(businessCandidate(row));
+                businesses.add(businessCandidate(row, commentText, comments));
             }
             businessTotal = count;
         }
@@ -202,10 +219,12 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
         return new SearchGroupVO("DOCUMENT", items, approvalTotal + businessTotal, offset, limit);
     }
 
-    private DocumentApprovalListPageVO approvalPage(LoginVO user, String keyword, int offset, int limit)
-            throws Exception {
+    private DocumentApprovalListPageVO approvalPage(LoginVO user, String keyword, String commentMatchedIds,
+            int offset, int limit) throws Exception {
         DocumentApprovalListQueryVO query = new DocumentApprovalListQueryVO();
-        query.setKeyword(keyword);
+        // 결재 SQL 의 ILIKE 는 기본 이스케이프 문자가 \ 이므로 %, _ 를 글자 그대로 비교한다.
+        query.setKeyword(UnifiedSearchDAO.escapeLike(keyword));
+        query.applyCommentMatchedIds(commentMatchedIds);
         query.setOffset(offset);
         query.setLimit(limit);
         query.setSortField("updatedAt");
@@ -217,16 +236,19 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
         return page;
     }
 
-    private DocumentCandidate approvalCandidate(DocumentApprovalStatusListItemVO item) {
+    private DocumentCandidate approvalCandidate(DocumentApprovalStatusListItemVO item, String keyword,
+            Map<Long, String> comments) {
         SearchItemVO searchItem = new SearchItemVO(item.getElectronicApprovalId(), "DOCUMENT", item.getTitle(),
-                description(item.getDocumentNo(), item.getDrafterName()),
+                description(item.getDocumentNo(), item.getDrafterName(),
+                        commentSnippet(comments, item.getElectronicApprovalId(), keyword)),
                 DOCUMENT_PATH + "?approvalId=" + item.getElectronicApprovalId(),
                 ChangeDoc.APPROVAL_DOCUMENT.getLabel());
         // 결재 목록은 updated_at DESC, electronic_approval_id DESC 로 정렬되어 온다.
         return new DocumentCandidate(searchItem, item.getUpdatedAt(), APPROVAL_RANK, item.getElectronicApprovalId());
     }
 
-    private DocumentCandidate businessCandidate(BusinessDocumentRowVO row) {
+    private DocumentCandidate businessCandidate(BusinessDocumentRowVO row, String keyword,
+            Map<String, Map<Long, String>> comments) {
         SearchDocType docType;
         try {
             docType = SearchDocType.valueOf(row.getDocType());
@@ -235,8 +257,10 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
         }
         String date = row.getCreatedAt() == null ? null : new SimpleDateFormat("yyyy-MM-dd").format(row.getCreatedAt());
         SearchItemVO searchItem = new SearchItemVO(row.getDocId(), "DOCUMENT", row.getDocNo(),
-                java.util.stream.Stream.of(date, row.getPartnerName(), ellipsis(row.getRemark()))
-                        .filter(StringUtils::hasText).collect(Collectors.joining(" · ")),
+                description(date, row.getPartnerName(), ellipsis(row.getRemark()),
+                        row.isCommentVisible()
+                                ? commentSnippet(comments.get(docType.getCommentOwnerType()), row.getDocId(), keyword)
+                                : null),
                 docType.getReadMenuPath(), docType.getLabel());
         return new DocumentCandidate(searchItem, row.getCreatedAt(), docType.ordinal(), row.getDocId());
     }
@@ -283,11 +307,80 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
         }
     }
 
-    private SearchGroupVO notices(LoginVO user, String keyword, int offset, int limit) throws Exception {
+    /** 이번 검색에서 결과에 쓸 수 있는(조회 권한이 있는) 댓글 owner_type. */
+    private List<String> commentOwnerTypes(List<String> targets, Set<String> readablePaths) {
+        List<String> ownerTypes = new ArrayList<>();
+        if (targets.contains("DOCUMENT")) {
+            if (readablePaths.contains(DOCUMENT_PATH)) {
+                ownerTypes.add("APPROVAL");
+            }
+            for (SearchDocType docType : SearchDocType.businessTypes()) {
+                if (readablePaths.contains(docType.getReadMenuPath())) {
+                    ownerTypes.add(docType.getCommentOwnerType());
+                }
+            }
+        }
+        if (targets.contains("NOTICE") && readablePaths.contains(NOTICE_PATH)) {
+            ownerTypes.add("NOTICE");
+        }
+        return ownerTypes;
+    }
+
+    /** owner_type → (문서 ID → 댓글 평문). */
+    private Map<String, Map<Long, String>> matchedComments(LoginVO user, String keyword, List<String> ownerTypes)
+            throws Exception {
+        if (ownerTypes.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<String, Object> params = new HashMap<>();
+        params.put("tenantId", user.getTenantId());
+        params.put("ownerTypes", ownerTypes);
+        params.put("keyword", UnifiedSearchDAO.escapeLike(keyword));
+        List<CommentMatchVO> rows = searchDAO.selectMatchedComments(params);
+        if (rows == null) {
+            throw new IllegalStateException("댓글 검색 결과를 확인할 수 없습니다.");
+        }
+        Map<String, Map<Long, String>> result = new HashMap<>();
+        for (CommentMatchVO row : rows) {
+            result.computeIfAbsent(row.getOwnerType(), key -> new LinkedHashMap<>())
+                    .put(row.getOwnerId(), row.getText());
+        }
+        return result;
+    }
+
+    private String joinIds(Map<Long, String> comments) {
+        return comments == null || comments.isEmpty() ? null
+                : comments.keySet().stream().map(String::valueOf).collect(Collectors.joining(","));
+    }
+
+    /** "댓글: …" 발췌. 검색어 앞 20자부터 최대 50자(코드포인트), 잘린 쪽에 말줄임표. */
+    private String commentSnippet(Map<Long, String> comments, Long ownerId, String keyword) {
+        String text = comments == null ? null : comments.get(ownerId);
+        if (!StringUtils.hasText(text)) {
+            return null;
+        }
+        int found = 0;
+        for (int i = 0; i + keyword.length() <= text.length(); i++) {
+            if (text.regionMatches(true, i, keyword, 0, keyword.length())) {
+                found = i;
+                break;
+            }
+        }
+        int total = text.codePointCount(0, text.length());
+        int start = Math.max(0, text.codePointCount(0, found) - SNIPPET_LEAD_LENGTH);
+        int end = Math.min(total, start + SNIPPET_MAX_LENGTH);
+        return "댓글: " + (start > 0 ? "…" : "")
+                + text.substring(text.offsetByCodePoints(0, start), text.offsetByCodePoints(0, end))
+                + (end < total ? "…" : "");
+    }
+
+    private SearchGroupVO notices(LoginVO user, String keyword, String commentText,
+            Map<String, Map<Long, String>> comments, int offset, int limit) throws Exception {
         Map<String, Object> params = new HashMap<>();
         params.put("tenantId", user.getTenantId());
         params.put("boardTypeCode", "NOTICE");
-        params.put("keyword", keyword);
+        params.put("keyword", UnifiedSearchDAO.escapeLike(keyword));
+        params.put("commentMatchedIds", joinIds(comments.get("NOTICE")));
         params.put("firstIndex", offset);
         params.put("recordCountPerPage", limit);
         List<NoticeBoardPostVO> posts = noticeDAO.selectNoticePostList(params);
@@ -297,7 +390,8 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
         }
         List<SearchItemVO> items = posts.stream()
                 .map(post -> new SearchItemVO(post.getPostId(), "NOTICE", post.getTitle(),
-                        post.getWriterName() == null ? "" : post.getWriterName(),
+                        description(post.getWriterName(),
+                                commentSnippet(comments.get("NOTICE"), post.getPostId(), commentText)),
                         NOTICE_PATH + "?dashboardPostId=" + post.getPostId()))
                 .collect(Collectors.toList());
         return new SearchGroupVO("NOTICE", items, count, offset, limit);
@@ -346,8 +440,8 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
                 navigable ? parent.path(row.getParentId()) : "", parent == null ? null : parent.getLabel());
     }
 
-    private String description(String number, String author) {
-        return java.util.stream.Stream.of(number, author)
+    private String description(String... parts) {
+        return java.util.stream.Stream.of(parts)
                 .filter(StringUtils::hasText).collect(Collectors.joining(" · "));
     }
 

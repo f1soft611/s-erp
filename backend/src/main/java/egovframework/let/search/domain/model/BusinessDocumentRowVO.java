@@ -17,6 +17,16 @@ public class BusinessDocumentRowVO {
     private String partnerName;
     private String remark;
     private Date createdAt;
+    /** 댓글 발췌를 보여 줄 수 있는지. 협업글은 현재 방 구성원일 때만 true. */
+    private boolean commentVisible;
+
+    public boolean isCommentVisible() {
+        return commentVisible;
+    }
+
+    public void setCommentVisible(boolean commentVisible) {
+        this.commentVisible = commentVisible;
+    }
 
     public String getDocType() {
         return docType;

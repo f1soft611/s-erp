@@ -116,6 +116,7 @@ public class DocumentApprovalStatusServiceImpl extends EgovAbstractServiceImpl
         params.put("electronicApprovalIdFilter", electronicApprovalId);
         params.put("documentNoFilter", normalizeText(query.getDocumentNo()));
         params.put("keyword", normalizeText(query.getKeyword()));
+        params.put("commentMatchedIds", normalizeText(query.getCommentMatchedIds()));
         params.put("eabusNoFilter", normalizeText(query.getEabusNo()));
         params.put("titleFilter", normalizeText(query.getTitle()));
         params.put("drafterNameFilter", normalizeText(query.getDrafterName()));
