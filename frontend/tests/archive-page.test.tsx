@@ -346,12 +346,12 @@ describe('Archive dashboard page', () => {
 
     const messageArea = screen.getByTestId('archive-message-area');
     expect(messageArea).toContainElement(notice);
-    expect(getComputedStyle(messageArea).paddingTop).toBe('16px');
+    expect(getComputedStyle(messageArea).paddingTop).toBe('8px');
     expect(getComputedStyle(messageArea).paddingLeft).toBe('16px');
     expect(getComputedStyle(messageArea).paddingRight).toBe('16px');
-    // 아래 간격은 탐색기의 pt 16px만 담당한다(겹치면 32px).
-    expect(getComputedStyle(messageArea).paddingBottom).not.toBe('16px');
-    expect(getComputedStyle(screen.getByTestId('archive-grid-container')).paddingTop).toBe('16px');
+    // 메시지 위·아래 여백을 8px로 통일한다(아래는 탐색기 pt가 담당).
+    expect(getComputedStyle(messageArea).paddingBottom).toBe('0px');
+    expect(getComputedStyle(screen.getByTestId('archive-grid-container')).paddingTop).toBe('8px');
   });
 
   it('shows only the highest-priority page message at a time', async () => {

@@ -582,7 +582,7 @@ export function ArchiveBoardPage({
         />
       </PageSearchArea>
 
-      <Box data-testid="archive-message-area" sx={{ px: 2, pt: hasNotice ? 2 : 0 }}>
+      <Box data-testid="archive-message-area" sx={{ px: 2, py: 0, pt: hasNotice ? 1 : 0 }}>
         {/* 상단 메시지는 우선순위대로 하나만: 권한·조회 오류 → 처리 중 → 빈 목록 안내 */}
         <PageMessageSlot>
           {defaultsError ? (
@@ -644,7 +644,8 @@ export function ArchiveBoardPage({
           minHeight: 0,
           minWidth: 0,
           px: 2,
-          pt: 2,
+          // 메시지가 있으면 메시지 위·아래 여백을 8px로 맞춘다.
+          pt: hasNotice ? 1 : 2,
           pb: 2,
           display: 'flex',
           flexDirection: 'column',
