@@ -23,6 +23,7 @@ import {
 import { usePolicyDecimalRule } from '../../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { resolveFileSizeRule } from '../../../shared/utils/formatFileSize';
 import { formatDate, formatSize } from '../data/archiveFormat';
+import { ArchiveFavoriteButton } from './ArchiveFavoriteButton';
 import type { ArchiveBrowserRow, ArchiveFileRow } from '../types/archive.types';
 
 type ArchiveFileGridProps = {
@@ -32,6 +33,8 @@ type ArchiveFileGridProps = {
   canDelete: boolean;
   canExportExcel: boolean;
   highlightKeyword?: string;
+  isFavorite: (id: ArchiveFileRow['boardFileId']) => boolean;
+  onToggleFavorite: (id: ArchiveFileRow['boardFileId']) => void;
   onFolderOpen: (folderCode: string) => void;
   onDownload: (row: ArchiveFileRow) => void;
   onEdit: (row: ArchiveFileRow) => void;
@@ -45,6 +48,8 @@ export function ArchiveFileGrid({
   canDelete,
   canExportExcel,
   highlightKeyword,
+  isFavorite,
+  onToggleFavorite,
   onFolderOpen,
   onDownload,
   onEdit,
@@ -216,7 +221,7 @@ export function ArchiveFileGrid({
     result.push({
       field: 'rowKey',
       headerName: '작업',
-      width: isNarrow ? 112 : 120,
+      width: isNarrow ? 144 : 152,
       align: 'center',
       editable: false,
       search: { hidden: true },
@@ -224,6 +229,11 @@ export function ArchiveFileGrid({
         if (row.rowType !== 'file') return '—';
         return (
           <Stack direction="row" spacing={0.25}>
+            <ArchiveFavoriteButton
+              favorite={isFavorite(row.file.boardFileId)}
+              fileName={row.file.fileName}
+              onToggle={() => onToggleFavorite(row.file.boardFileId)}
+            />
             <Tooltip title="다운로드">
               <IconButton
                 type="button"
@@ -268,11 +278,13 @@ export function ArchiveFileGrid({
   }, [
     canDelete,
     canUpdate,
+    isFavorite,
     isNarrow,
     onDelete,
     onDownload,
     onEdit,
     onFolderOpen,
+    onToggleFavorite,
     sizeRule,
   ]);
 

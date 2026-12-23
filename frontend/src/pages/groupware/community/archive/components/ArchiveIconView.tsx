@@ -8,6 +8,7 @@ import { getAttachmentIconMeta } from '../../../../../shared/components/feed/att
 import { usePolicyDecimalRule } from '../../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { resolveFileSizeRule } from '../../../shared/utils/formatFileSize';
 import { formatSize } from '../data/archiveFormat';
+import { ArchiveFavoriteButton } from './ArchiveFavoriteButton';
 import type { ArchiveBrowserRow, ArchiveFileRow } from '../types/archive.types';
 
 type ArchiveIconViewProps = {
@@ -15,6 +16,8 @@ type ArchiveIconViewProps = {
   loading: boolean;
   canUpdate: boolean;
   canDelete: boolean;
+  isFavorite: (id: ArchiveFileRow['boardFileId']) => boolean;
+  onToggleFavorite: (id: ArchiveFileRow['boardFileId']) => void;
   onFolderOpen: (folderCode: string) => void;
   onDownload: (row: ArchiveFileRow) => void;
   onEdit: (row: ArchiveFileRow) => void;
@@ -53,6 +56,8 @@ export function ArchiveIconView({
   loading,
   canUpdate,
   canDelete,
+  isFavorite,
+  onToggleFavorite,
   onFolderOpen,
   onDownload,
   onEdit,
@@ -142,6 +147,11 @@ export function ArchiveIconView({
                     {row.file.writerName ?? '—'} · {formatSize(row.file.fileSize, sizeRule)}
                   </Typography>
                   <Stack direction="row" spacing={0.25}>
+                    <ArchiveFavoriteButton
+                      favorite={isFavorite(row.file.boardFileId)}
+                      fileName={row.file.fileName}
+                      onToggle={() => onToggleFavorite(row.file.boardFileId)}
+                    />
                     <Tooltip title="다운로드">
                       <IconButton type="button" size="small" aria-label="다운로드" onClick={() => onDownload(row.file)}>
                         <DownloadOutlined fontSize="small" />

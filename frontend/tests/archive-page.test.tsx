@@ -839,6 +839,21 @@ describe('Archive dashboard page', () => {
     });
   });
 
+  it('marks a file as favorite, filters to favorites, and remembers it', async () => {
+    const first = renderArchive();
+    await screen.findByText('업무 가이드.pdf');
+    fireEvent.click(screen.getByRole('button', { name: '즐겨찾기 추가: 업무 가이드.pdf' }));
+    expect(screen.getByRole('button', { name: '즐겨찾기 해제: 업무 가이드.pdf' })).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: '즐겨찾기' }));
+    expect(screen.getByText('업무 가이드.pdf')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '업무양식' })).toBeNull();
+    first.unmount();
+
+    renderArchive();
+    expect(await screen.findByRole('button', { name: '즐겨찾기 해제: 업무 가이드.pdf' })).toBeInTheDocument();
+  });
+
   it('opens the edit dialog and updates the file name and folder', async () => {
     let finish!: () => void;
     archiveServices.updateArchiveFile.mockImplementationOnce(() => new Promise((resolve) => {

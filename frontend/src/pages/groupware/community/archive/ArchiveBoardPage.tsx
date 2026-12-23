@@ -38,6 +38,7 @@ import { ArchiveFileGrid } from './components/ArchiveFileGrid';
 import { ArchiveFolderTree } from './components/ArchiveFolderTree';
 import { explorerChromeBg } from './data/archiveExplorerStyle';
 import { ArchiveIconView } from './components/ArchiveIconView';
+import { useArchiveFavorites } from './hooks/useArchiveFavorites';
 import { useArchiveViewMode } from './hooks/useArchiveViewMode';
 import { useArchiveFolderHistory } from './hooks/useArchiveFolderHistory';
 import { useArchiveCategories } from './hooks/useArchiveCategories';
@@ -159,6 +160,7 @@ function buildBrowserRows(
   files: ArchiveFileRow[],
   folderCode: string,
   keyword: string,
+  favoritesOnly = false,
 ): ArchiveBrowserRow[] {
   const fileRows: ArchiveBrowserRow[] = files.map((file) => {
     const category = categories.find((item) => item.code === file.categoryCode);
@@ -176,7 +178,8 @@ function buildBrowserRows(
     };
   });
 
-  if (folderCode) {
+  // 즐겨찾기 모드는 폴더 구분 없이 파일 섹션만 보여 준다.
+  if (folderCode || favoritesOnly) {
     return [
       {
         rowKey: FILES_SECTION_ID,
@@ -256,6 +259,8 @@ export function ArchiveBoardPage({
     searchSession?.folderCode ?? '',
   );
   const [viewMode, setViewMode] = useArchiveViewMode();
+  const favorites = useArchiveFavorites();
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const folderHistory = useArchiveFolderHistory(searchSession?.folderCode ?? '');
   const [detailValues, setDetailValues] = useState<
     Record<string, PageSearchFieldValue>
@@ -339,18 +344,25 @@ export function ArchiveBoardPage({
     () =>
       buildBrowserRows(
         categories.categories,
-        archiveList.rows,
+        favoritesOnly
+          ? archiveList.rows.filter((file) => favorites.isFavorite(file.boardFileId))
+          : archiveList.rows,
         currentFolderCode,
         archiveList.filters.keyword,
+        favoritesOnly,
       ),
     [
       archiveList.filters.keyword,
       archiveList.rows,
       categories.categories,
       currentFolderCode,
+      favorites.isFavorite,
+      favoritesOnly,
     ],
   );
-  const fileCount = archiveList.rows.length;
+  const fileCount = favoritesOnly
+    ? rows.filter((row) => row.rowType === 'file').length
+    : archiveList.rows.length;
 
   const applySearch = (
     values: Record<string, PageSearchFieldValue>,
@@ -673,6 +685,12 @@ export function ArchiveBoardPage({
             canGoForward={folderHistory.canGoForward}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
+            favoritesOnly={favoritesOnly}
+            onFavoritesOnlyChange={(next) => {
+              // 폴더 안에서 켜도 전체 자료실의 즐겨찾기를 바로 보도록 최상위로 이동한다.
+              if (next) goToFolder('');
+              setFavoritesOnly(next);
+            }}
             onBack={handleBack}
             onForward={handleForward}
             onUp={() => goToFolder('')}
@@ -702,12 +720,16 @@ export function ArchiveBoardPage({
                   onDelete={setDeletingFile}
                   canUpdate={canUpdate}
                   canDelete={canDelete}
+                  isFavorite={favorites.isFavorite}
+                  onToggleFavorite={favorites.toggleFavorite}
                 />
               ) : (
                 <ArchiveFileGrid
                   rows={rows}
                   loading={isQueryLoading}
                   onFolderOpen={goToFolder}
+                  isFavorite={favorites.isFavorite}
+                  onToggleFavorite={favorites.toggleFavorite}
                   onDownload={(row) => void handleDownload(row)}
                   onEdit={setEditingFile}
                   onDelete={setDeletingFile}

@@ -1,6 +1,8 @@
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
 import ArrowForwardOutlined from '@mui/icons-material/ArrowForwardOutlined';
 import ArrowUpwardOutlined from '@mui/icons-material/ArrowUpwardOutlined';
+import StarBorderOutlined from '@mui/icons-material/StarBorderOutlined';
+import StarOutlined from '@mui/icons-material/StarOutlined';
 import ViewListOutlined from '@mui/icons-material/ViewListOutlined';
 import ViewModuleOutlined from '@mui/icons-material/ViewModuleOutlined';
 import { Box, Button, Chip, IconButton, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
@@ -15,6 +17,8 @@ type ArchiveExplorerToolbarProps = {
   canGoForward: boolean;
   viewMode: ArchiveViewMode;
   onViewModeChange: (mode: ArchiveViewMode) => void;
+  favoritesOnly: boolean;
+  onFavoritesOnlyChange: (next: boolean) => void;
   onBack: () => void;
   onForward: () => void;
   onUp: () => void;
@@ -30,6 +34,8 @@ export function ArchiveExplorerToolbar({
   canGoForward,
   viewMode,
   onViewModeChange,
+  favoritesOnly,
+  onFavoritesOnlyChange,
   onBack,
   onForward,
   onUp,
@@ -108,6 +114,16 @@ export function ArchiveExplorerToolbar({
           </>
         )}
       </Box>
+      <Chip
+        clickable
+        size="small"
+        color={favoritesOnly ? 'warning' : 'default'}
+        variant={favoritesOnly ? 'filled' : 'outlined'}
+        icon={favoritesOnly ? <StarOutlined /> : <StarBorderOutlined />}
+        label="즐겨찾기"
+        aria-pressed={favoritesOnly}
+        onClick={() => onFavoritesOnlyChange(!favoritesOnly)}
+      />
       <ToggleButtonGroup
         exclusive
         size="small"
