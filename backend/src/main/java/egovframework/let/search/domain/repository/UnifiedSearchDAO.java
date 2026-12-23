@@ -9,6 +9,7 @@ import org.egovframe.rte.psl.dataaccess.EgovAbstractMapper;
 import org.springframework.stereotype.Repository;
 
 import egovframework.let.search.domain.model.BusinessDocumentRowVO;
+import egovframework.let.search.domain.model.CommentMatchVO;
 import egovframework.let.search.domain.model.FileRowVO;
 
 /**
@@ -46,6 +47,12 @@ public class UnifiedSearchDAO extends EgovAbstractMapper {
 
     public Long selectFileCount(Map<String, Object> params) throws Exception {
         return (Long) selectOne("UnifiedSearchDAO.selectFileCount", params);
+    }
+
+    /** 검색어가 일치한 USER 댓글. params: tenantId, keyword(escapeLike 적용). */
+    @SuppressWarnings("unchecked")
+    public List<CommentMatchVO> selectMatchedComments(Map<String, Object> params) throws Exception {
+        return selectList("UnifiedSearchDAO.selectMatchedComments", params);
     }
 
     /** LIKE 와일드카드 및 이스케이프 문자(\, %, _)를 \ 로 이스케이프한다. null 은 빈 문자열. */
