@@ -1858,3 +1858,14 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 | created_at | timestamp NOT NULL | 기본 now |
 
 UNIQUE(tenant_id, target_type, target_id, reaction_type, user_id), 인덱스 idx_tb_common_reaction_user(tenant_id, user_id, reaction_type, created_at DESC).
+
+### tb_archive_file_favorite (자료실 파일 즐겨찾기, 2026-12-23, 개발 DB 미적용)
+
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| tenant_id | bigint NOT NULL | 테넌트 |
+| user_id | varchar(100) NOT NULL | 로그인 ID |
+| file_id | bigint NOT NULL | tb_common_file.file_id (자료실 첨부) |
+| created_at | timestamp NOT NULL | 기본 now |
+
+PK(tenant_id, user_id, file_id), 인덱스 idx_tb_archive_file_favorite_file(tenant_id, file_id).
