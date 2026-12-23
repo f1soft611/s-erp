@@ -42,6 +42,35 @@ class ArchiveBoardTenantScopeMapperTest {
     }
 
     @Test
+    void fileListExposesBookmarkFlagAndBookmarkedOnlyFilter() throws Exception {
+        BoundSql sql = sql(parse(), "selectArchiveFileList");
+
+        assertThat(sql.getSql()).contains("tb_common_reaction", "'ARCHIVE_FILE'", "AS bookmarked");
+        assertThat(properties(sql)).contains("userId");
+        Map<String, Object> params = new HashMap<>();
+        params.put("tenantId", 1L);
+        params.put("userId", "u");
+        params.put("bookmarkedOnly", true);
+        BoundSql only = parse().getMappedStatement("ArchiveBoardDAO.selectArchiveFileList").getBoundSql(params);
+        assertThat(only.getSql()).contains("EXISTS");
+        assertThat(only.getSql()).doesNotContain("category_code IS NULL");
+    }
+
+    @Test
+    void commonBookmarkListIgnoresArchiveFiles() throws Exception {
+        Configuration configuration = new Configuration();
+        try (InputStream in = Resources.getResourceAsStream("egovframework/mapper/com/common/CommonReaction_SQL_postgresql.xml")) {
+            new XMLMapperBuilder(in, configuration, "CommonReaction", configuration.getSqlFragments()).parse();
+        }
+        Map<String, Object> params = new HashMap<>();
+        params.put("tenantId", 1L);
+        params.put("userId", "u");
+        params.put("limit", 21);
+        String sql = configuration.getMappedStatement("CommonReactionDAO.selectBookmarks").getBoundSql(params).getSql();
+        assertThat(sql).contains("r.target_type IN ('DOCUMENT', 'NOTICE', 'WORKSPACE_POST')");
+    }
+
+    @Test
     void uploadAndDeletePostLookupLocksOnlyAnActiveTenantArchivePost() throws Exception {
         BoundSql sql = sql(parse(), "selectArchivePostForUpdate");
 

@@ -11,13 +11,13 @@ import {
   resolveBookmarkTarget,
   setReaction,
   type BookmarkItem,
-  type ReactionTargetType,
+  type BookmarkListTargetType,
 } from '../../../shared/services/reaction.service';
 import { InboxEmptyState, InboxListItem, InboxPanel } from '../shared/components/InboxPageLayout';
 
 const UNAVAILABLE_TITLE = '접근할 수 없거나 삭제된 문서입니다.';
 
-const targetIndicators: Record<ReactionTargetType, { label: string; icon: ReactNode }> = {
+const targetIndicators: Record<BookmarkListTargetType, { label: string; icon: ReactNode }> = {
   DOCUMENT: { label: '문서작성', icon: <DescriptionOutlined fontSize="small" /> },
   NOTICE: { label: '공지사항', icon: <CampaignOutlined fontSize="small" /> },
   WORKSPACE_POST: { label: '협업공간', icon: <ForumOutlined fontSize="small" /> },

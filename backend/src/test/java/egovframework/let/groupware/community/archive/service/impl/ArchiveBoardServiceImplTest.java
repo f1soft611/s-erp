@@ -131,6 +131,35 @@ class ArchiveBoardServiceImplTest {
     }
 
     @Test
+    void listFilesBookmarkedOnlyIgnoresFolderScopeAndBindsTheUser() throws Exception {
+        ArchiveBoardFileSearchVO search = new ArchiveBoardFileSearchVO();
+        search.setBookmarkedOnly(true);
+        when(dao.selectArchiveFileList(anyMap())).thenReturn(Collections.emptyList());
+        when(dao.selectArchiveFileCount(anyMap())).thenReturn(0L);
+
+        service.listFiles(search, user);
+
+        verify(dao).selectArchiveFileList(argThat((Map<String, Object> params) ->
+                Boolean.TRUE.equals(params.get("bookmarkedOnly"))
+                        && "test-admin".equals(params.get("userId"))
+                        && Boolean.FALSE.equals(params.get("rootOnly"))));
+    }
+
+    @Test
+    void requireReadableFileRejectsMissingFilesWith404() throws Exception {
+        when(dao.selectArchiveFileReadable(anyMap())).thenReturn(null);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.requireReadableFile(user, 5L));
+        assertThat(ex.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        when(dao.selectArchiveFileReadable(anyMap())).thenReturn(new ArchiveBoardFileItemVO());
+        service.requireReadableFile(user, 5L);
+        verify(dao, times(2)).selectArchiveFileReadable(argThat(map -> Long.valueOf(71L).equals(map.get("tenantId"))
+                && Long.valueOf(5L).equals(map.get("boardFileId"))));
+    }
+
+    @Test
     void listFilesAllowsAnOpenDateBoundAndOmitsAllTypeFilter() throws Exception {
         ArchiveBoardFileSearchVO search = new ArchiveBoardFileSearchVO();
         search.setUploadedFrom("2026-01-01");

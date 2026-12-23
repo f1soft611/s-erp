@@ -1,7 +1,9 @@
 import { apiGet, apiPut } from './apiClient';
 
 /** 서버 `CommonReactionService`의 대상 종류. 공유 링크 contentType과 같은 이름을 쓴다. */
-export type ReactionTargetType = 'DOCUMENT' | 'NOTICE' | 'WORKSPACE_POST';
+export type ReactionTargetType = 'DOCUMENT' | 'NOTICE' | 'WORKSPACE_POST' | 'ARCHIVE_FILE';
+/** 내 북마크 모아보기(공통 화면)에서 다루는 대상 종류. 자료실 파일은 자료실 즐겨찾기 보기에서만 쓴다. */
+export type BookmarkListTargetType = Exclude<ReactionTargetType, 'ARCHIVE_FILE'>;
 export type ReactionKind = 'LIKE' | 'BOOKMARK';
 
 export type ReactionState = {
@@ -65,7 +67,7 @@ export async function fetchReactionSummaries(
 
 export type BookmarkItem = {
   reactionId: number;
-  targetType: ReactionTargetType;
+  targetType: BookmarkListTargetType;
   targetId: number;
   /** 삭제되었거나 열람 권한이 없으면 null */
   title: string | null;
@@ -79,13 +81,13 @@ export type BookmarkPage = {
   nextBeforeReactionId: number | null;
 };
 
-const TARGET_TYPES: ReactionTargetType[] = ['DOCUMENT', 'NOTICE', 'WORKSPACE_POST'];
+const TARGET_TYPES: BookmarkListTargetType[] = ['DOCUMENT', 'NOTICE', 'WORKSPACE_POST'];
 
 function isBookmarkItem(value: unknown): value is BookmarkItem {
   const item = value as Partial<BookmarkItem> | null;
   return !!item && typeof item === 'object'
     && Number.isSafeInteger(item.reactionId) && Number.isSafeInteger(item.targetId)
-    && TARGET_TYPES.includes(item.targetType as ReactionTargetType)
+    && TARGET_TYPES.includes(item.targetType as BookmarkListTargetType)
     && typeof item.available === 'boolean'
     && (item.title === null || typeof item.title === 'string')
     && typeof item.createdAt === 'string';
@@ -111,14 +113,14 @@ export async function listBookmarks(beforeReactionId?: number | null): Promise<B
   };
 }
 
-const BOOKMARK_DESTINATIONS: Record<ReactionTargetType, { pathname: string; paramName: string }> = {
+const BOOKMARK_DESTINATIONS: Record<BookmarkListTargetType, { pathname: string; paramName: string }> = {
   DOCUMENT: { pathname: '/groupware/doc/write', paramName: 'documentId' },
   NOTICE: { pathname: '/groupware/community/notice', paramName: 'dashboardPostId' },
   WORKSPACE_POST: { pathname: '/groupware/community/workspace', paramName: 'workspacePostId' },
 };
 
 /** 공유 링크(`InternalShortLinkPage`)가 문서를 열 때와 같은 이동 목적지. */
-export function resolveBookmarkTarget(targetType: ReactionTargetType, targetId: number) {
+export function resolveBookmarkTarget(targetType: BookmarkListTargetType, targetId: number) {
   const { pathname, paramName } = BOOKMARK_DESTINATIONS[targetType];
   return {
     pathname,

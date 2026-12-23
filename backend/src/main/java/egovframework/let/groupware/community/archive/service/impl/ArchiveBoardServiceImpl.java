@@ -93,7 +93,10 @@ public class ArchiveBoardServiceImpl extends EgovAbstractServiceImpl implements 
         params.put("tenantId", user.getTenantId());
         params.put("keyword", keyword);
         params.put("folderCode", folderCode);
-        params.put("rootOnly", folderCode == null);
+        boolean bookmarkedOnly = Boolean.TRUE.equals(actual.getBookmarkedOnly());
+        params.put("userId", user.getId());
+        params.put("bookmarkedOnly", bookmarkedOnly);
+        params.put("rootOnly", folderCode == null && !bookmarkedOnly);
         if (uploadedFrom != null) {
             params.put("uploadedFrom", uploadedFrom);
         }
@@ -108,6 +111,19 @@ public class ArchiveBoardServiceImpl extends EgovAbstractServiceImpl implements 
         markOwned(files, user);
         Long count = archiveBoardDAO.selectArchiveFileCount(params);
         return new ListResult<>(files == null ? new ArrayList<>() : files, count == null ? 0L : count);
+    }
+
+    @Override
+    public void requireReadableFile(LoginVO user, Long boardFileId) throws Exception {
+        requireAuthenticated(user);
+        requireMenu(user, ArchiveMenuAccess.Action.READ);
+        requireBoard();
+        Map<String, Object> params = new HashMap<>();
+        params.put("tenantId", user.getTenantId());
+        params.put("boardFileId", boardFileId);
+        if (archiveBoardDAO.selectArchiveFileReadable(params) == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "파일을 찾을 수 없습니다.");
+        }
     }
 
     private String normalizeDate(String value) {

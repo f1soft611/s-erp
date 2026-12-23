@@ -39,6 +39,7 @@
         <result property="writerId" column="writer_id"/>
         <result property="writerName" column="writer_name"/>
         <result property="categoryCode" column="category_code"/>
+        <result property="bookmarked" column="bookmarked"/>
     </resultMap>
 
     <sql id="archiveFileScope">
@@ -60,6 +61,12 @@
         </if>
         <if test="rootOnly != null and rootOnly">
             AND p.category_code IS NULL
+        </if>
+        <if test="bookmarkedOnly != null and bookmarkedOnly">
+            AND EXISTS (SELECT 1 FROM tb_common_reaction r
+                        WHERE r.tenant_id = f.tenant_id AND r.target_type = 'ARCHIVE_FILE'
+                          AND r.target_id = f.file_id AND r.reaction_type = 'BOOKMARK'
+                          AND r.user_id = #{userId})
         </if>
         <if test="uploadedFrom != null and uploadedFrom != ''">
             AND f.created_at >= CAST(#{uploadedFrom} AS date)
@@ -207,9 +214,21 @@
             </when>
         </choose>
     </sql>
-    <select id="selectArchiveFileList" parameterType="map" resultMap="archiveFileItemMap">
+    <select id="selectArchiveFileReadable" parameterType="map" resultMap="archiveFileItemMap">
         SELECT f.file_id AS board_file_id, p.post_id, f.file_name, f.file_size, f.mime_type,
                f.created_at AS uploaded_at, p.writer_id, p.writer_name, p.category_code
+        FROM tb_common_file f
+        JOIN tb_board_post p ON p.post_id = f.owner_id
+        WHERE <include refid="archiveFileScope"/>
+          AND f.file_id = #{boardFileId}
+    </select>
+    <select id="selectArchiveFileList" parameterType="map" resultMap="archiveFileItemMap">
+        SELECT f.file_id AS board_file_id, p.post_id, f.file_name, f.file_size, f.mime_type,
+               f.created_at AS uploaded_at, p.writer_id, p.writer_name, p.category_code,
+               EXISTS (SELECT 1 FROM tb_common_reaction br
+                       WHERE br.tenant_id = f.tenant_id AND br.target_type = 'ARCHIVE_FILE'
+                         AND br.target_id = f.file_id AND br.reaction_type = 'BOOKMARK'
+                         AND br.user_id = #{userId}) AS bookmarked
         FROM tb_common_file f
         JOIN tb_board_post p ON p.post_id = f.owner_id
         WHERE <include refid="archiveFileScope"/>

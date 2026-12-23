@@ -5,6 +5,7 @@ import {
   apiPostFormData,
   apiPut,
 } from '../../../../../shared/services/apiClient';
+import { setReaction } from '../../../../../shared/services/reaction.service';
 import type {
   ArchiveFileRow,
   ArchiveFileSearchFilters,
@@ -41,6 +42,7 @@ export async function fetchArchiveFiles(
   if (filters.uploadedFrom) query.set('uploadedFrom', filters.uploadedFrom);
   if (filters.uploadedTo) query.set('uploadedTo', filters.uploadedTo);
   if (filters.fileType !== 'ALL') query.set('fileType', filters.fileType);
+  if (filters.bookmarkedOnly) query.set('bookmarkedOnly', 'true');
 
   const queryString = query.toString();
   const url = `/api/v1/groupware/boards/archive/files${queryString ? `?${queryString}` : ''}`;
@@ -99,4 +101,13 @@ export function downloadArchiveAttachment(file: {
   const query = new URLSearchParams({ postId: String(file.postId) });
   const path = `/api/v1/groupware/boards/archive/attachments/${encodeURIComponent(String(file.boardFileId))}/download?${query.toString()}`;
   return apiDownload(path, file.fileName);
+}
+
+/** 파일 즐겨찾기를 목표 상태로 설정하고 서버가 돌려준 상태를 반환한다. */
+export async function setArchiveFileBookmark(
+  boardFileId: ArchiveId,
+  active: boolean,
+): Promise<boolean> {
+  const state = await setReaction('ARCHIVE_FILE', Number(boardFileId), 'BOOKMARK', active);
+  return state.bookmarked;
 }

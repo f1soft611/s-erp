@@ -22,6 +22,7 @@ vi.mock(
 
 import {
   deleteArchiveAttachment,
+  setArchiveFileBookmark,
   downloadArchiveAttachment,
   fetchArchiveFiles,
   updateArchiveFile,
@@ -55,6 +56,34 @@ describe('archive board service', () => {
     expect(apiMocks.apiGet).toHaveBeenCalledWith(
       '/api/v1/groupware/boards/archive/files?keyword=travel+policy&folderCode=GUIDE&uploadedFrom=2025-10-20&uploadedTo=2026-10-20&fileType=PDF',
     );
+  });
+
+  it('requests only bookmarked files when the favorites view is on', async () => {
+    apiMocks.apiGet.mockResolvedValue({});
+    await fetchArchiveFiles({
+      keyword: '',
+      folderCode: '',
+      uploadedFrom: '',
+      uploadedTo: '',
+      fileType: 'ALL',
+      bookmarkedOnly: true,
+    });
+    expect(apiMocks.apiGet).toHaveBeenCalledWith(
+      '/api/v1/groupware/boards/archive/files?bookmarkedOnly=true',
+    );
+  });
+
+  it('sets a file bookmark through the common reaction API', async () => {
+    apiMocks.apiPut.mockResolvedValue({
+      item: { likeCount: 0, liked: false, bookmarked: true },
+    });
+    await expect(setArchiveFileBookmark(31, true)).resolves.toBe(true);
+    expect(apiMocks.apiPut).toHaveBeenCalledWith('/api/v1/common/reactions', {
+      targetType: 'ARCHIVE_FILE',
+      targetId: 31,
+      reactionType: 'BOOKMARK',
+      active: true,
+    });
   });
 
   it('omits empty optional list filters and normalizes missing ResultVO fields', async () => {

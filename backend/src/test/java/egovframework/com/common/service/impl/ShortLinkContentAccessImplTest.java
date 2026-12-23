@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 import egovframework.com.cmm.LoginVO;
 import egovframework.com.common.service.CommentOwnerAccessService;
 import egovframework.let.groupware.approval.write.service.DocumentApprovalWriteService;
+import egovframework.let.groupware.community.archive.service.ArchiveBoardService;
 import egovframework.let.groupware.community.notice.domain.model.NoticeBoardPostVO;
 import egovframework.let.groupware.community.notice.service.NoticeBoardService;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspacePostVO;
@@ -33,7 +34,7 @@ class ShortLinkContentAccessImplTest {
         user.setId("user");
         ShortLinkContentAccessImpl access = new ShortLinkContentAccessImpl(
                 mock(DocumentApprovalWriteService.class), notices, mock(CommentOwnerAccessService.class),
-                mock(WorkspacePostService.class));
+                mock(WorkspacePostService.class), mock(ArchiveBoardService.class));
 
         assertThat(access.noticePreview(user, 42L)).containsEntry("title", "공지");
         verify(notices, never()).getPost(11L, 42L, "user");
@@ -48,7 +49,8 @@ class ShortLinkContentAccessImplTest {
 
     private static ShortLinkContentAccessImpl accessWith(WorkspacePostService workspace) {
         return new ShortLinkContentAccessImpl(mock(DocumentApprovalWriteService.class),
-                mock(NoticeBoardService.class), mock(CommentOwnerAccessService.class), workspace);
+                mock(NoticeBoardService.class), mock(CommentOwnerAccessService.class), workspace,
+                mock(ArchiveBoardService.class));
     }
 
     @Test
@@ -87,5 +89,18 @@ class ShortLinkContentAccessImplTest {
                 .containsEntry("title", "계약서 검토").containsEntry("docNo", "WS-20261214-0001")
                 .containsEntry("writerName", "박지훈");
         assertThat((String) preview.get("bodyText")).contains("2차 초안입니다.").doesNotContain("<").doesNotContain("alert");
+    }
+
+    @Test
+    void archiveFileIsReadableOnlyThroughTheArchiveAccessCheck() throws Exception {
+        ArchiveBoardService archive = mock(ArchiveBoardService.class);
+        LoginVO user = workspaceUser();
+        ShortLinkContentAccessImpl access = new ShortLinkContentAccessImpl(mock(DocumentApprovalWriteService.class),
+                mock(NoticeBoardService.class), mock(CommentOwnerAccessService.class),
+                mock(WorkspacePostService.class), archive);
+
+        access.requireReadable(user, "ARCHIVE_FILE", 7L);
+
+        verify(archive).requireReadableFile(user, 7L);
     }
 }

@@ -90,6 +90,8 @@ class CommonReactionServiceImplTest {
         assertThatThrownBy(() -> service.setReaction(user, "NOTICE", 1L, "LOVE", true))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+        assertThatThrownBy(() -> service.setReaction(user, "UNKNOWN", 1L, "BOOKMARK", true))
+                .isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(() -> service.setReaction(user, "NOTICE", null, "LIKE", true))
                 .isInstanceOf(ResponseStatusException.class);
         verify(dao, never()).insertReaction(anyMap());

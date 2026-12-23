@@ -20,6 +20,10 @@ public class ArchiveBoardDAO extends EgovAbstractMapper {
         return selectOne("ArchiveBoardDAO.selectArchiveFileCount", params);
     }
 
+    public ArchiveBoardFileItemVO selectArchiveFileReadable(Map<String, Object> params) throws Exception {
+        return selectOne("ArchiveBoardDAO.selectArchiveFileReadable", params);
+    }
+
     public ArchiveBoardFileItemVO selectArchiveFileItemById(Map<String, Object> params) throws Exception {
         return selectOne("ArchiveBoardDAO.selectArchiveFileItemById", params);
     }

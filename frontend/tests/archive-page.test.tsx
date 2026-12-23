@@ -21,6 +21,7 @@ const archiveServices = vi.hoisted(() => ({
   updateArchiveFile: vi.fn(),
   deleteArchiveAttachment: vi.fn(),
   downloadArchiveAttachment: vi.fn(),
+  setArchiveFileBookmark: vi.fn(),
   fetchCommonCodeGroups: vi.fn(),
   fetchCommonCodeItems: vi.fn(),
   createCommonCodeItem: vi.fn(),
@@ -45,6 +46,7 @@ vi.mock(
     updateArchiveFile: archiveServices.updateArchiveFile,
     deleteArchiveAttachment: archiveServices.deleteArchiveAttachment,
     downloadArchiveAttachment: archiveServices.downloadArchiveAttachment,
+    setArchiveFileBookmark: archiveServices.setArchiveFileBookmark,
   }),
 );
 
@@ -325,6 +327,32 @@ describe('Archive dashboard page', () => {
           postId: 12,
           fileName: '업무 가이드.pdf',
         }),
+      ),
+    );
+  });
+
+  it('toggles a file bookmark with the star button', async () => {
+    archiveServices.setArchiveFileBookmark.mockResolvedValue(true);
+    renderArchive();
+    fireEvent.click(await screen.findByRole('button', { name: '즐겨찾기' }));
+
+    await waitFor(() =>
+      expect(archiveServices.setArchiveFileBookmark).toHaveBeenCalledWith(31, true),
+    );
+    expect(
+      await screen.findByRole('button', { name: '즐겨찾기 해제' }),
+    ).toBeTruthy();
+  });
+
+  it('loads only bookmarked files from the favorites view', async () => {
+    renderArchive();
+    await screen.findByRole('button', { name: '업무 가이드.pdf' });
+    fireEvent.click(screen.getByRole('button', { name: '즐겨찾기 보기' }));
+
+    await waitFor(() =>
+      expect(archiveServices.fetchArchiveFiles).toHaveBeenLastCalledWith(
+        expect.objectContaining({ bookmarkedOnly: true }),
+        expect.any(AbortSignal),
       ),
     );
   });

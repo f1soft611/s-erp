@@ -16,6 +16,8 @@ import egovframework.let.groupware.community.archive.domain.model.ArchiveBoardPo
 
 public interface ArchiveBoardService {
     ListResult<ArchiveBoardFileItemVO> listFiles(ArchiveBoardFileSearchVO search, LoginVO user) throws Exception;
+    /** 로그인 사용자가 읽을 수 있는 자료실 파일이 아니면 404. 즐겨찾기 등 공통 기능이 쓴다. */
+    void requireReadableFile(LoginVO user, Long boardFileId) throws Exception;
     ArchiveBoardFileItemVO uploadFile(MultipartFile file, String folderCode, LoginVO user) throws Exception;
     ArchiveBoardFileItemVO updateFile(Long boardFileId, ArchiveBoardFileUpdateRequestVO payload, LoginVO user) throws Exception;
     ListResult<ArchiveBoardPostVO> listPosts(ArchiveBoardPostSearchVO search, LoginVO user) throws Exception;

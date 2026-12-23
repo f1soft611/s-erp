@@ -25,7 +25,7 @@ import egovframework.com.common.service.ShortLinkContentAccess;
 public class CommonReactionServiceImpl implements CommonReactionService {
     static final int MAX_SUMMARY_IDS = 100;
     static final int MAX_BOOKMARK_LIMIT = 50;
-    private static final List<String> TARGET_TYPES = Arrays.asList("DOCUMENT", "NOTICE", "WORKSPACE_POST");
+    private static final List<String> TARGET_TYPES = Arrays.asList("DOCUMENT", "NOTICE", "WORKSPACE_POST", "ARCHIVE_FILE");
     private static final List<String> REACTION_TYPES = Arrays.asList("LIKE", "BOOKMARK");
 
     private final CommonReactionDAO reactionDAO;

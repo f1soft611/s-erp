@@ -19,6 +19,8 @@ export type ArchiveFileSearchFilters = {
   uploadedFrom: string;
   uploadedTo: string;
   fileType: ArchiveFileType;
+  /** true면 폴더와 무관하게 내가 즐겨찾기한 파일만 조회한다. */
+  bookmarkedOnly?: boolean;
 };
 
 export type ArchiveFileRow = {
@@ -33,6 +35,8 @@ export type ArchiveFileRow = {
   /** 현재 로그인 사용자가 올린 자료인지(서버 계산). 수정·삭제 버튼 표시에 쓴다. */
   owned?: boolean;
   categoryCode?: string | null;
+  /** 현재 로그인 사용자의 즐겨찾기 여부(서버 계산). */
+  bookmarked?: boolean;
 };
 
 export type ArchiveFileUpdatePayload = {

@@ -66,5 +66,5 @@ export function useArchiveList(enabled: boolean) {
     setRetryToken((current) => current + 1);
   }, []);
 
-  return { initialLoad, filters, setFilters, rows, isLoading, error, retry };
+  return { initialLoad, filters, setFilters, rows, setRows, isLoading, error, retry };
 }

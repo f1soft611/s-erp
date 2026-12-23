@@ -43,7 +43,10 @@ import { useArchiveFolderHistory } from './hooks/useArchiveFolderHistory';
 import { useArchiveCategories } from './hooks/useArchiveCategories';
 import { useArchiveList } from './hooks/useArchiveList';
 import { useArchiveMutations } from './hooks/useArchiveMutations';
-import { downloadArchiveAttachment } from './services/archiveBoardService';
+import {
+  downloadArchiveAttachment,
+  setArchiveFileBookmark,
+} from './services/archiveBoardService';
 import type {
   ArchiveBrowserRow,
   ArchiveFileRow,
@@ -159,6 +162,7 @@ function buildBrowserRows(
   files: ArchiveFileRow[],
   folderCode: string,
   keyword: string,
+  bookmarkedOnly = false,
 ): ArchiveBrowserRow[] {
   const fileRows: ArchiveBrowserRow[] = files.map((file) => {
     const category = categories.find((item) => item.code === file.categoryCode);
@@ -176,14 +180,15 @@ function buildBrowserRows(
     };
   });
 
-  if (folderCode) {
+  if (folderCode || bookmarkedOnly) {
+    const label = bookmarkedOnly ? '즐겨찾기 파일' : '파일';
     return [
       {
         rowKey: FILES_SECTION_ID,
         parentId: null,
         rowType: 'section',
-        name: '파일',
-        label: '파일',
+        name: label,
+        label,
       },
       ...fileRows,
     ];
@@ -342,8 +347,10 @@ export function ArchiveBoardPage({
         archiveList.rows,
         currentFolderCode,
         archiveList.filters.keyword,
+        Boolean(archiveList.filters.bookmarkedOnly),
       ),
     [
+      archiveList.filters.bookmarkedOnly,
       archiveList.filters.keyword,
       archiveList.rows,
       categories.categories,
@@ -363,6 +370,7 @@ export function ArchiveBoardPage({
       uploadedFrom: dateRange.from,
       uploadedTo: dateRange.to,
       fileType: getFileType(values.fileType),
+      bookmarkedOnly: archiveList.filters.bookmarkedOnly,
     });
     setSearchSession(session);
     setDetailValues(values);
@@ -382,6 +390,7 @@ export function ArchiveBoardPage({
       uploadedFrom: dateRange.from,
       uploadedTo: dateRange.to,
       fileType: getFileType(session.detailValues.fileType),
+      bookmarkedOnly: archiveList.filters.bookmarkedOnly,
     });
     setSearchSession(session);
     setDetailValues(session.detailValues);
@@ -402,6 +411,8 @@ export function ArchiveBoardPage({
 
   const handleFolderChange = (folderCode: string) => {
     setCurrentFolderCode(folderCode);
+    // 폴더를 고르면 즐겨찾기 보기에서 빠져나와 해당 폴더를 보여 준다.
+    const bookmarkedOnly = false;
     const session: ArchiveSearchSession = {
       keyword: archiveList.filters.keyword,
       folderCode,
@@ -411,7 +422,32 @@ export function ArchiveBoardPage({
     archiveList.setFilters({
       ...archiveList.filters,
       folderCode,
+      bookmarkedOnly,
     });
+  };
+
+  const handleToggleBookmarkView = () => {
+    archiveList.setFilters({
+      ...archiveList.filters,
+      bookmarkedOnly: !archiveList.filters.bookmarkedOnly,
+    });
+  };
+
+  const handleToggleBookmark = async (row: ArchiveFileRow) => {
+    const next = !row.bookmarked;
+    try {
+      const bookmarked = await setArchiveFileBookmark(row.boardFileId, next);
+      archiveList.setRows((current) =>
+        archiveList.filters.bookmarkedOnly && !bookmarked
+          ? current.filter((item) => item.boardFileId !== row.boardFileId)
+          : current.map((item) =>
+              item.boardFileId === row.boardFileId ? { ...item, bookmarked } : item,
+            ),
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      showError(`즐겨찾기 변경에 실패했습니다: ${message}`);
+    }
   };
 
   // 트리·그리드 폴더 행·주소 경로가 모두 이 함수를 거쳐 이동 기록에 쌓인다.
@@ -568,6 +604,7 @@ export function ArchiveBoardPage({
             uploadedFrom: range.from,
             uploadedTo: range.to,
             fileType: getFileType(values.fileType),
+            bookmarkedOnly: archiveList.filters.bookmarkedOnly,
           });
         }}
         detailLoading={
@@ -677,6 +714,8 @@ export function ArchiveBoardPage({
             onForward={handleForward}
             onUp={() => goToFolder('')}
             onRoot={() => goToFolder('')}
+            bookmarkedOnly={Boolean(archiveList.filters.bookmarkedOnly)}
+            onToggleBookmarkedOnly={handleToggleBookmarkView}
           />
           <Box
             sx={{
@@ -698,6 +737,7 @@ export function ArchiveBoardPage({
                   loading={isQueryLoading}
                   onFolderOpen={goToFolder}
                   onDownload={(row) => void handleDownload(row)}
+                  onToggleBookmark={(row) => void handleToggleBookmark(row)}
                   onEdit={setEditingFile}
                   onDelete={setDeletingFile}
                   canUpdate={canUpdate}
@@ -709,6 +749,7 @@ export function ArchiveBoardPage({
                   loading={isQueryLoading}
                   onFolderOpen={goToFolder}
                   onDownload={(row) => void handleDownload(row)}
+                  onToggleBookmark={(row) => void handleToggleBookmark(row)}
                   onEdit={setEditingFile}
                   onDelete={setDeletingFile}
                   canUpdate={canUpdate}

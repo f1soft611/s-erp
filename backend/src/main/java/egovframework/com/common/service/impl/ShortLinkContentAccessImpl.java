@@ -12,6 +12,7 @@ import egovframework.com.common.service.CommentOwner;
 import egovframework.com.common.service.CommentOwnerAccessService;
 import egovframework.com.common.service.ShortLinkContentAccess;
 import egovframework.let.groupware.approval.write.service.DocumentApprovalWriteService;
+import egovframework.let.groupware.community.archive.service.ArchiveBoardService;
 import egovframework.let.groupware.community.notice.domain.model.NoticeBoardPostVO;
 import egovframework.let.groupware.community.notice.service.NoticeBoardService;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspacePostVO;
@@ -23,9 +24,11 @@ public class ShortLinkContentAccessImpl implements ShortLinkContentAccess {
     private final NoticeBoardService notices;
     private final CommentOwnerAccessService sales;
     private final WorkspacePostService workspacePosts;
+    private final ArchiveBoardService archive;
 
     public ShortLinkContentAccessImpl(DocumentApprovalWriteService documents, NoticeBoardService notices,
-            CommentOwnerAccessService sales, WorkspacePostService workspacePosts) {
+            CommentOwnerAccessService sales, WorkspacePostService workspacePosts, ArchiveBoardService archive) {
+        this.archive = archive;
         this.workspacePosts = workspacePosts;
         this.documents = documents;
         this.notices = notices;
@@ -50,6 +53,8 @@ public class ShortLinkContentAccessImpl implements ShortLinkContentAccess {
             if (post == null || !contentId.equals(post.getPostId())) {
                 throw unavailable();
             }
+        } else if ("ARCHIVE_FILE".equals(contentType)) {
+            archive.requireReadableFile(user, contentId);
         } else if (CommentOwner.fromName(contentType) != null
                 && CommentOwner.fromName(contentType).name().equals(contentType)) {
             sales.requireAccess(user, contentType, contentId);

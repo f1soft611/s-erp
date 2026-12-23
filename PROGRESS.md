@@ -4,6 +4,11 @@
 
 ### 최근 작업내역
 
+- [완료·브라우저 확인 대기] 자료실 파일 즐겨찾기(이슈 #243).
+  - 작업 유형: 백엔드·프론트엔드 기능 개발. DB 스키마 변경 없음(`tb_common_reaction`의 대상 종류 `ARCHIVE_FILE` 추가).
+  - 주요 변경사항: 파일 행 별 버튼(자세히·아이콘 보기), 툴바 "즐겨찾기" 보기(폴더 무관, 내가 별표한 파일만). 공통 "내 북마크" 목록 응답은 기존 3종만 유지.
+  - 관련 파일: `backend/.../community/archive/`, `ArchiveBoard_SQL_postgresql.xml`, `CommonReaction*`, `ShortLinkContentAccessImpl`, `frontend/src/pages/groupware/community/archive/`; [설계](docs/superpowers/specs/2026-12-23-archive-file-favorite-design.md).
+  - 작업 결과: 백엔드 자료실·공통반응 테스트와 프론트 자료실·알림 테스트 133건 통과, `tsc -b` 통과. 실제 브라우저 확인은 미완료다.
 - [완료·브라우저 확인 대기] 자료실 상단 안내 메시지 여백·우선순위 통일(2026-12-23).
   - 작업 유형: 프론트엔드 오류 수정·UI 개선.
   - 주요 변경사항: 빈 목록·처리 중 안내를 공통 메시지 래퍼로 옮겨 여백 중복을 없애고, `PageMessageSlot`으로 상단 메시지를 우선순위에 따라 하나만 표시한다.

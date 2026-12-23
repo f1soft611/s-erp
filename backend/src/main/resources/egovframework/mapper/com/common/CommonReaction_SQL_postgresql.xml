@@ -59,6 +59,7 @@
         WHERE r.tenant_id = #{tenantId}
           AND r.user_id = #{userId}
           AND r.reaction_type = 'BOOKMARK'
+          AND r.target_type IN ('DOCUMENT', 'NOTICE', 'WORKSPACE_POST')
           <if test="beforeReactionId != null">
               AND r.reaction_id &lt; #{beforeReactionId}
           </if>

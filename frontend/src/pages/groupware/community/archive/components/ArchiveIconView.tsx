@@ -1,5 +1,7 @@
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
+import StarBorderOutlined from '@mui/icons-material/StarBorderOutlined';
+import StarOutlined from '@mui/icons-material/Star';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import FolderOutlined from '@mui/icons-material/FolderOutlined';
 import { Box, Button, Chip, IconButton, LinearProgress, Stack, Tooltip, Typography } from '@mui/material';
@@ -17,6 +19,8 @@ type ArchiveIconViewProps = {
   canDelete: boolean;
   onFolderOpen: (folderCode: string) => void;
   onDownload: (row: ArchiveFileRow) => void;
+  /** 없으면 즐겨찾기 별 버튼을 숨긴다. */
+  onToggleBookmark?: (row: ArchiveFileRow) => void;
   onEdit: (row: ArchiveFileRow) => void;
   onDelete: (row: ArchiveFileRow) => void;
 };
@@ -55,6 +59,7 @@ export function ArchiveIconView({
   canDelete,
   onFolderOpen,
   onDownload,
+  onToggleBookmark,
   onEdit,
   onDelete,
 }: ArchiveIconViewProps) {
@@ -142,6 +147,23 @@ export function ArchiveIconView({
                     {row.file.writerName ?? '—'} · {formatSize(row.file.fileSize, sizeRule)}
                   </Typography>
                   <Stack direction="row" spacing={0.25}>
+                    {onToggleBookmark && (
+                      <Tooltip title={row.file.bookmarked ? '즐겨찾기 해제' : '즐겨찾기'}>
+                        <IconButton
+                          type="button"
+                          size="small"
+                          aria-label={row.file.bookmarked ? '즐겨찾기 해제' : '즐겨찾기'}
+                          aria-pressed={Boolean(row.file.bookmarked)}
+                          onClick={() => onToggleBookmark(row.file)}
+                        >
+                          {row.file.bookmarked ? (
+                            <StarOutlined fontSize="small" color="warning" />
+                          ) : (
+                            <StarBorderOutlined fontSize="small" />
+                          )}
+                        </IconButton>
+                      </Tooltip>
+                    )}
                     <Tooltip title="다운로드">
                       <IconButton type="button" size="small" aria-label="다운로드" onClick={() => onDownload(row.file)}>
                         <DownloadOutlined fontSize="small" />

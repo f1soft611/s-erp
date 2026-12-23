@@ -1,6 +1,7 @@
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
 import ArrowForwardOutlined from '@mui/icons-material/ArrowForwardOutlined';
 import ArrowUpwardOutlined from '@mui/icons-material/ArrowUpwardOutlined';
+import StarBorderOutlined from '@mui/icons-material/StarBorderOutlined';
 import ViewListOutlined from '@mui/icons-material/ViewListOutlined';
 import ViewModuleOutlined from '@mui/icons-material/ViewModuleOutlined';
 import { Box, Button, Chip, IconButton, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
@@ -19,6 +20,8 @@ type ArchiveExplorerToolbarProps = {
   onForward: () => void;
   onUp: () => void;
   onRoot: () => void;
+  bookmarkedOnly?: boolean;
+  onToggleBookmarkedOnly?: () => void;
 };
 
 /** 탐색기 위쪽 툴바: 뒤로/앞으로/상위 폴더 버튼과 주소 경로. */
@@ -34,6 +37,8 @@ export function ArchiveExplorerToolbar({
   onForward,
   onUp,
   onRoot,
+  bookmarkedOnly = false,
+  onToggleBookmarkedOnly,
 }: ArchiveExplorerToolbarProps) {
   return (
     <Stack
@@ -108,6 +113,20 @@ export function ArchiveExplorerToolbar({
           </>
         )}
       </Box>
+      {onToggleBookmarkedOnly && (
+        <ToggleButton
+          value="bookmarked"
+          size="small"
+          selected={bookmarkedOnly}
+          aria-label="즐겨찾기 보기"
+          aria-pressed={bookmarkedOnly}
+          onChange={onToggleBookmarkedOnly}
+          sx={{ gap: 0.5, px: 1, textTransform: 'none' }}
+        >
+          <StarBorderOutlined fontSize="small" />
+          즐겨찾기
+        </ToggleButton>
+      )}
       <ToggleButtonGroup
         exclusive
         size="small"
