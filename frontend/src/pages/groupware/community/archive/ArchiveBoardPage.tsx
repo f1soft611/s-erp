@@ -341,22 +341,45 @@ export function ArchiveBoardPage({
           archiveList.filters.uploadedTo,
           defaultDateRange,
         );
+  // 별 클릭은 목록을 다시 불러오지 않고 화면 상태만 바꾼다. 목록이 새로 로드되면 서버 값으로 되돌린다.
+  const [favoriteOverrides, setFavoriteOverrides] = useState<
+    Record<string, boolean>
+  >({});
+  useEffect(() => {
+    setFavoriteOverrides({});
+  }, [archiveList.rows]);
+  const displayFiles = useMemo(() => {
+    const merged = archiveList.rows.map((file) => {
+      const override = favoriteOverrides[String(file.boardFileId)];
+      return override === undefined ? file : { ...file, favorite: override };
+    });
+    // 즐겨찾기 폴더에서 해제한 파일은 바로 목록에서 뺀다.
+    return isFavoritesFolder ? merged.filter((file) => file.favorite) : merged;
+  }, [archiveList.rows, favoriteOverrides, isFavoritesFolder]);
+  const handleToggleFavorite = async (row: ArchiveFileRow) => {
+    const next = await mutations.toggleFavorite(row);
+    if (next === null) return;
+    setFavoriteOverrides((current) => ({
+      ...current,
+      [String(row.boardFileId)]: next,
+    }));
+  };
   const rows = useMemo(
     () =>
       buildBrowserRows(
         categories.categories,
-        archiveList.rows,
+        displayFiles,
         currentFolderCode,
         archiveList.filters.keyword,
       ),
     [
       archiveList.filters.keyword,
-      archiveList.rows,
+      displayFiles,
       categories.categories,
       currentFolderCode,
     ],
   );
-  const fileCount = archiveList.rows.length;
+  const fileCount = displayFiles.length;
 
   const applySearch = (
     values: Record<string, PageSearchFieldValue>,
@@ -708,7 +731,7 @@ export function ArchiveBoardPage({
                   loading={isQueryLoading}
                   onFolderOpen={goToFolder}
                   onDownload={(row) => void handleDownload(row)}
-                  onToggleFavorite={(row) => void mutations.toggleFavorite(row)}
+                  onToggleFavorite={(row) => void handleToggleFavorite(row)}
                   onEdit={setEditingFile}
                   onDelete={setDeletingFile}
                   canUpdate={canUpdate}
@@ -720,7 +743,7 @@ export function ArchiveBoardPage({
                   loading={isQueryLoading}
                   onFolderOpen={goToFolder}
                   onDownload={(row) => void handleDownload(row)}
-                  onToggleFavorite={(row) => void mutations.toggleFavorite(row)}
+                  onToggleFavorite={(row) => void handleToggleFavorite(row)}
                   onEdit={setEditingFile}
                   onDelete={setDeletingFile}
                   canUpdate={canUpdate}

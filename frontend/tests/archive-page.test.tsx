@@ -900,7 +900,7 @@ describe('Archive dashboard page', () => {
     );
   });
 
-  it('toggles a file favorite from the star button and reloads the list', async () => {
+  it('toggles a file favorite from the star button without reloading the list', async () => {
     renderArchive();
     const star = (await screen.findAllByRole('button', { name: '즐겨찾기 추가' }))[0];
     const before = archiveServices.fetchArchiveFiles.mock.calls.length;
@@ -910,9 +910,8 @@ describe('Archive dashboard page', () => {
     await waitFor(() =>
       expect(archiveServices.setArchiveFileFavorite).toHaveBeenCalledWith(expect.anything(), true),
     );
-    await waitFor(() =>
-      expect(archiveServices.fetchArchiveFiles.mock.calls.length).toBeGreaterThan(before),
-    );
+    expect(await screen.findAllByRole('button', { name: '즐겨찾기 해제' })).toHaveLength(1);
+    expect(archiveServices.fetchArchiveFiles.mock.calls.length).toBe(before);
   });
 
   it('shows favorites from the tree and uploads to the root from there', async () => {

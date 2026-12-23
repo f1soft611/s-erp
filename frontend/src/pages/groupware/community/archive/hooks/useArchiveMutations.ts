@@ -88,12 +88,13 @@ export function useArchiveMutations({
     }
   };
 
-  const toggleFavorite = async (row: ArchiveFileRow) => {
+  /** 목록을 다시 불러오지 않는다. 성공하면 서버가 저장한 상태를, 실패하면 null 을 돌려준다. */
+  const toggleFavorite = async (row: ArchiveFileRow): Promise<boolean | null> => {
     try {
-      await setArchiveFileFavorite(row.boardFileId, !row.favorite);
-      await reloadList();
+      return await setArchiveFileFavorite(row.boardFileId, !row.favorite);
     } catch (error) {
       showError(`즐겨찾기 변경에 실패했습니다: ${messageOf(error)}`);
+      return null;
     }
   };
 
