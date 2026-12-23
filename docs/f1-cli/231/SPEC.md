@@ -12,12 +12,12 @@
 - 다른 화면의 메시지 여백, 폴더 트리·그리드 내부 레이아웃, 백엔드.
 
 ## 완료 기준
-- [ ] 상단 메시지가 표시될 때 메시지 아래 끝에서 탐색기(`archive-explorer`) 위 테두리까지 간격이 16px 한 번만 남는다(중복 여백 없음).
-- [ ] 메시지 영역의 위·좌·우 여백 16px 은 유지된다.
-- [ ] 오류·경고·처리 중·빈 목록 안내 등 모든 메시지 종류가 같은 여백을 쓴다.
-- [ ] 메시지가 없을 때의 검색 영역과 탐색기 사이 간격은 변경 전과 같다.
-- [ ] `data-testid` (`archive-message-area`, `archive-grid-container`, `archive-explorer`)와 `PageMessageSlot` 사용 방식이 유지된다.
-- [ ] `archive-page.test.tsx` 의 메시지 여백 테스트가 새 여백 구조에 맞게 갱신되고, 메시지 없음 상태의 여백도 검사한다.
+- [x] 상단 메시지가 표시될 때 메시지 아래 끝에서 탐색기(`archive-explorer`) 위 테두리까지 간격이 16px 한 번만 남는다(중복 여백 없음). (현재 코드 확인: 래퍼 `pb` 없음 + 컨테이너 `pt: 2` 뿐. 스크린샷의 약 33px 는 재현되지 않아 이미 정리된 상태로 판단)
+- [x] 메시지 영역의 위·좌·우 여백 16px 은 유지된다.
+- [x] 오류·경고·처리 중·빈 목록 안내 등 모든 메시지 종류가 같은 여백을 쓴다(단일 래퍼 + `PageMessageSlot`).
+- [x] 메시지가 없을 때의 검색 영역과 탐색기 사이 간격은 변경 전과 같다.
+- [x] `data-testid` (`archive-message-area`, `archive-grid-container`, `archive-explorer`)와 `PageMessageSlot` 사용 방식이 유지된다.
+- [x] `archive-page.test.tsx` 의 메시지 여백 테스트가 새 여백 구조에 맞게 갱신되고, 메시지 없음 상태의 여백도 검사한다.
 
 ## 제약/가정
 - 목표 간격 16px 은 `frontend/AGENTS.md`(메시지와 다음 영역 `gap: 2`, 본문 `px/pt/pb: 2`, 기준 화면 `SalesOrderCreatePage`)에서 가져온 값이다. 이슈에 별도 수치는 없다.

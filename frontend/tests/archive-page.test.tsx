@@ -354,6 +354,17 @@ describe('Archive dashboard page', () => {
     expect(getComputedStyle(screen.getByTestId('archive-grid-container')).paddingTop).toBe('16px');
   });
 
+  it('does not add message spacing between the search area and the explorer when there is no message', async () => {
+    renderArchive();
+    await screen.findByRole('grid', { name: '자료실' });
+
+    const messageArea = screen.getByTestId('archive-message-area');
+    expect(messageArea).toBeEmptyDOMElement();
+    expect(getComputedStyle(messageArea).paddingTop).toBe('0px');
+    expect(getComputedStyle(messageArea).paddingBottom).not.toBe('16px');
+    expect(getComputedStyle(screen.getByTestId('archive-grid-container')).paddingTop).toBe('16px');
+  });
+
   it('shows only the highest-priority page message at a time', async () => {
     archiveServices.fetchArchiveFiles.mockResolvedValue({ resultList: [], resultCnt: 0 });
     renderArchive({ ...adminPermissions, read: false });
