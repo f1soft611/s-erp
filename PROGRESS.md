@@ -117,7 +117,7 @@
 - 프론트 집중 테스트 7개 파일 113건, 자료실 테스트 37건, 프론트엔드 빌드 통과. `ci:rules`는 34개 규칙/2,146개 파일 통과(경고 225건).
 - 백엔드 집중 Mapper 테스트 44건 통과; `maven.compiler.release=8`로 운영·테스트 소스 1,038개 컴파일을 확인했다. 백엔드 패키징 결과는 아래 결과서와 함께 기록한다.
 - Windows checkout의 CRLF와 WSL의 `cygpath` 부재로 기본 스크립트 초기화가 실패했다. 추적 파일을 수정하지 않고 임시 LF 스크립트와 WSL의 설치된 JDK/Maven을 사용해 검증했으며, 환경 이슈는 결과서에 구분했다.
-- 최신 main 동기화와 제품 개발 내용은 별도 기록한다. 최종 push 여부와 원격 차이는 검증·커밋 후 확인한다.
+- `git push origin socra710` 완료(커밋 `6c7254d9` 포함). 최종 fetch에서 로컬·원격 `socra710` 차이 0/0이며 `origin/main`이 작업 브랜치의 조상임을 확인했다. `main` 직접 push와 강제 push는 하지 않았다.
 - 결과: [동기화 결과서](docs/result/20261223/development-progress-git-sync/20261223_001_개발진행현황_Git동기화_결과서.md).
 
 ### 미해결 이슈
