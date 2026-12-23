@@ -103,6 +103,21 @@ class ArchiveBoardApiControllerTest {
                         && property(search, "limit") == null), eq(user));
     }
 
+    @Test
+    void favoriteRouteTogglesAndFavoriteOnlyIsBound() throws Exception {
+        when(service.setFileFavorite(31L, true, user)).thenReturn(true);
+
+        mvc.perform(put(ROOT + "/files/31/favorite").contentType("application/json")
+                        .content("{\"favorite\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.item.favorite").value(true));
+        verify(service).setFileFavorite(31L, true, user);
+
+        when(service.listFiles(any(), eq(user))).thenReturn(new ListResult<>(Collections.emptyList(), 0L));
+        mvc.perform(get(ROOT + "/files").param("favoriteOnly", "true")).andExpect(status().isOk());
+        verify(service).listFiles(argThat(search -> search.isFavoriteOnly()), eq(user));
+    }
+
     private Object property(ArchiveBoardFileSearchVO search, String name) {
         BeanWrapper bean = new BeanWrapperImpl(search);
         return bean.isReadableProperty(name) ? bean.getPropertyValue(name) : null;

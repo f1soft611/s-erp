@@ -22,4 +22,6 @@ public class ArchiveBoardFileItemVO implements Serializable {
     /** 현재 로그인 사용자가 올린 자료인지(수정·삭제 가능 여부 표시용). */
     private boolean owned;
     private String categoryCode;
+    /** 현재 로그인 사용자의 즐겨찾기 여부. */
+    private boolean favorite;
 }

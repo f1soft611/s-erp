@@ -16,6 +16,7 @@ import egovframework.let.groupware.community.archive.domain.model.ArchiveBoardPo
 
 public interface ArchiveBoardService {
     ListResult<ArchiveBoardFileItemVO> listFiles(ArchiveBoardFileSearchVO search, LoginVO user) throws Exception;
+    boolean setFileFavorite(Long boardFileId, boolean favorite, LoginVO user) throws Exception;
     ArchiveBoardFileItemVO uploadFile(MultipartFile file, String folderCode, LoginVO user) throws Exception;
     ArchiveBoardFileItemVO updateFile(Long boardFileId, ArchiveBoardFileUpdateRequestVO payload, LoginVO user) throws Exception;
     ListResult<ArchiveBoardPostVO> listPosts(ArchiveBoardPostSearchVO search, LoginVO user) throws Exception;

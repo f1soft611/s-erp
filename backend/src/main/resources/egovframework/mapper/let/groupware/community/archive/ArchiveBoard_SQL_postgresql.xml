@@ -39,6 +39,7 @@
         <result property="writerId" column="writer_id"/>
         <result property="writerName" column="writer_name"/>
         <result property="categoryCode" column="category_code"/>
+        <result property="favorite" column="favorite"/>
     </resultMap>
 
     <sql id="archiveFileScope">
@@ -51,6 +52,10 @@
         AND f.deleted_yn = 'N'
     </sql>
     <sql id="archiveFileFilter">
+        <if test="favoriteOnly != null and favoriteOnly">
+            AND EXISTS (SELECT 1 FROM tb_archive_file_favorite v
+                        WHERE v.tenant_id = f.tenant_id AND v.user_id = #{userId} AND v.file_id = f.file_id)
+        </if>
         <if test="keyword != null and keyword != ''">
             AND (f.file_name ILIKE '%' || #{keyword} || '%'
                 OR p.writer_name ILIKE '%' || #{keyword} || '%')
@@ -209,7 +214,9 @@
     </sql>
     <select id="selectArchiveFileList" parameterType="map" resultMap="archiveFileItemMap">
         SELECT f.file_id AS board_file_id, p.post_id, f.file_name, f.file_size, f.mime_type,
-               f.created_at AS uploaded_at, p.writer_id, p.writer_name, p.category_code
+               f.created_at AS uploaded_at, p.writer_id, p.writer_name, p.category_code,
+               EXISTS (SELECT 1 FROM tb_archive_file_favorite v
+                       WHERE v.tenant_id = f.tenant_id AND v.user_id = #{userId} AND v.file_id = f.file_id) AS favorite
         FROM tb_common_file f
         JOIN tb_board_post p ON p.post_id = f.owner_id
         WHERE <include refid="archiveFileScope"/>
@@ -223,9 +230,27 @@
         WHERE <include refid="archiveFileScope"/>
         <include refid="archiveFileFilter"/>
     </select>
+    <select id="selectArchiveFileExists" parameterType="map" resultType="long">
+        SELECT COUNT(*)
+        FROM tb_common_file f
+        JOIN tb_board_post p ON p.post_id = f.owner_id
+        WHERE <include refid="archiveFileScope"/>
+          AND f.file_id = #{boardFileId}
+    </select>
+    <insert id="insertArchiveFileFavorite" parameterType="map">
+        INSERT INTO tb_archive_file_favorite (tenant_id, user_id, file_id)
+        VALUES (#{tenantId}, #{userId}, #{boardFileId})
+        ON CONFLICT (tenant_id, user_id, file_id) DO NOTHING
+    </insert>
+    <delete id="deleteArchiveFileFavorite" parameterType="map">
+        DELETE FROM tb_archive_file_favorite
+        WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND file_id = #{boardFileId}
+    </delete>
     <select id="selectArchiveFileItemById" parameterType="map" resultMap="archiveFileItemMap">
         SELECT f.file_id AS board_file_id, p.post_id, f.file_name, f.file_size, f.mime_type,
-               f.created_at AS uploaded_at, p.writer_id, p.writer_name, p.category_code
+               f.created_at AS uploaded_at, p.writer_id, p.writer_name, p.category_code,
+               EXISTS (SELECT 1 FROM tb_archive_file_favorite v
+                       WHERE v.tenant_id = f.tenant_id AND v.user_id = #{userId} AND v.file_id = f.file_id) AS favorite
         FROM tb_common_file f
         JOIN tb_board_post p ON p.post_id = f.owner_id
         WHERE <include refid="archiveFileScope"/>

@@ -84,6 +84,17 @@ public class ArchiveBoardApiController {
         return ResponseEntity.status(HttpStatus.CREATED).body(item(archiveBoardService.uploadFile(file, folderCode, user)));
     }
 
+    @PutMapping("/files/{boardFileId}/favorite")
+    public ResponseEntity<ResultVO> setFavorite(@PathVariable Long boardFileId,
+            @RequestBody Map<String, Object> payload, @AuthenticationPrincipal LoginVO user) throws Exception {
+        requireAuthenticated(user);
+        boolean favorite = payload != null && Boolean.TRUE.equals(payload.get("favorite"));
+        boolean result = archiveBoardService.setFileFavorite(boardFileId, favorite, user);
+        Map<String, Object> item = new HashMap<>();
+        item.put("favorite", result);
+        return ResponseEntity.ok(item(item));
+    }
+
     @PutMapping("/files/{boardFileId}")
     public ResponseEntity<ResultVO> updateFile(@PathVariable Long boardFileId,
             @RequestBody ArchiveBoardFileUpdateRequestVO payload,

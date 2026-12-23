@@ -24,6 +24,18 @@ public class ArchiveBoardDAO extends EgovAbstractMapper {
         return selectOne("ArchiveBoardDAO.selectArchiveFileItemById", params);
     }
 
+    public Long selectArchiveFileExists(Map<String, Object> params) throws Exception {
+        return selectOne("ArchiveBoardDAO.selectArchiveFileExists", params);
+    }
+
+    public int insertArchiveFileFavorite(Map<String, Object> params) throws Exception {
+        return insert("ArchiveBoardDAO.insertArchiveFileFavorite", params);
+    }
+
+    public int deleteArchiveFileFavorite(Map<String, Object> params) throws Exception {
+        return delete("ArchiveBoardDAO.deleteArchiveFileFavorite", params);
+    }
+
     public int updateArchiveFileNameAndCategory(Map<String, Object> params) throws Exception {
         return update("ArchiveBoardDAO.updateArchiveFileNameAndCategory", params);
     }

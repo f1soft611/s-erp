@@ -131,6 +131,54 @@ class ArchiveBoardServiceImplTest {
     }
 
     @Test
+    void listFilesFavoriteOnlyIgnoresRootOnlyAndBindsUser() throws Exception {
+        ArchiveBoardFileSearchVO search = new ArchiveBoardFileSearchVO();
+        search.setFavoriteOnly(true);
+        when(dao.selectArchiveFileList(anyMap())).thenReturn(Collections.emptyList());
+        when(dao.selectArchiveFileCount(anyMap())).thenReturn(0L);
+
+        service.listFiles(search, user);
+
+        verify(dao).selectArchiveFileList(argThat((Map<String, Object> params) ->
+                Boolean.TRUE.equals(params.get("favoriteOnly"))
+                        && Boolean.FALSE.equals(params.get("rootOnly"))
+                        && "test-admin".equals(params.get("userId"))
+                        && Long.valueOf(71L).equals(params.get("tenantId"))));
+    }
+
+    @Test
+    void setFileFavoriteInsertsAfterExistenceCheckAndIsIdempotent() throws Exception {
+        when(dao.selectArchiveFileExists(anyMap())).thenReturn(1L);
+
+        assertThat(service.setFileFavorite(31L, true, user)).isTrue();
+
+        verify(dao).insertArchiveFileFavorite(argThat((Map<String, Object> params) ->
+                Long.valueOf(71L).equals(params.get("tenantId"))
+                        && "test-admin".equals(params.get("userId"))
+                        && Long.valueOf(31L).equals(params.get("boardFileId"))));
+    }
+
+    @Test
+    void setFileFavoriteRejectsMissingFileWith404() throws Exception {
+        when(dao.selectArchiveFileExists(anyMap())).thenReturn(0L);
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.setFileFavorite(31L, true, user));
+
+        assertThat(error.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+        verify(dao, never()).insertArchiveFileFavorite(anyMap());
+    }
+
+    @Test
+    void setFileFavoriteFalseDeletesWithoutExistenceCheck() throws Exception {
+        assertThat(service.setFileFavorite(31L, false, user)).isFalse();
+
+        verify(dao).deleteArchiveFileFavorite(argThat((Map<String, Object> params) ->
+                "test-admin".equals(params.get("userId")) && Long.valueOf(31L).equals(params.get("boardFileId"))));
+        verify(dao, never()).selectArchiveFileExists(anyMap());
+    }
+
+    @Test
     void listFilesAllowsAnOpenDateBoundAndOmitsAllTypeFilter() throws Exception {
         ArchiveBoardFileSearchVO search = new ArchiveBoardFileSearchVO();
         search.setUploadedFrom("2026-01-01");

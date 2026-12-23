@@ -42,6 +42,27 @@ class ArchiveBoardTenantScopeMapperTest {
     }
 
     @Test
+    void fileListExposesFavoriteFlagAndFavoriteOnlyFilterByUser() throws Exception {
+        Configuration configuration = parse();
+        Map<String, Object> params = new HashMap<>();
+        params.put("tenantId", 71L);
+        params.put("userId", "u1");
+        params.put("favoriteOnly", true);
+        for (String id : new String[] {"selectArchiveFileList", "selectArchiveFileCount"}) {
+            BoundSql sql = configuration.getMappedStatement(id).getBoundSql(params);
+            assertThat(sql.getSql()).as(id).contains("tb_archive_file_favorite");
+            assertThat(sql.getParameterMappings().stream().map(m -> m.getProperty()).collect(Collectors.toList()))
+                    .contains("userId");
+        }
+        assertThat(configuration.getMappedStatement("selectArchiveFileList").getBoundSql(params).getSql())
+                .contains("AS favorite");
+        BoundSql insert = sql(configuration, "insertArchiveFileFavorite");
+        assertThat(insert.getSql()).contains("ON CONFLICT").contains("tb_archive_file_favorite");
+        assertThat(sql(configuration, "deleteArchiveFileFavorite").getSql()).contains("tenant_id = ?", "user_id = ?", "file_id = ?");
+        assertThat(sql(configuration, "selectArchiveFileExists").getSql()).contains("tenant_id = ?", "deleted_yn = 'N'");
+    }
+
+    @Test
     void uploadAndDeletePostLookupLocksOnlyAnActiveTenantArchivePost() throws Exception {
         BoundSql sql = sql(parse(), "selectArchivePostForUpdate");
 

@@ -93,7 +93,11 @@ public class ArchiveBoardServiceImpl extends EgovAbstractServiceImpl implements 
         params.put("tenantId", user.getTenantId());
         params.put("keyword", keyword);
         params.put("folderCode", folderCode);
-        params.put("rootOnly", folderCode == null);
+        boolean favoriteOnly = actual.isFavoriteOnly();
+        params.put("userId", user.getId());
+        params.put("favoriteOnly", favoriteOnly);
+        // 즐겨찾기 조회는 폴더와 무관하므로 "폴더 미지정 = 루트만" 조건을 끈다.
+        params.put("rootOnly", folderCode == null && !favoriteOnly);
         if (uploadedFrom != null) {
             params.put("uploadedFrom", uploadedFrom);
         }
@@ -108,6 +112,28 @@ public class ArchiveBoardServiceImpl extends EgovAbstractServiceImpl implements 
         markOwned(files, user);
         Long count = archiveBoardDAO.selectArchiveFileCount(params);
         return new ListResult<>(files == null ? new ArrayList<>() : files, count == null ? 0L : count);
+    }
+
+    @Override
+    @Transactional
+    public boolean setFileFavorite(Long boardFileId, boolean favorite, LoginVO user) throws Exception {
+        requireAuthenticated(user);
+        requireMenu(user, ArchiveMenuAccess.Action.READ);
+        requireBoard();
+        Map<String, Object> params = new HashMap<>();
+        params.put("tenantId", user.getTenantId());
+        params.put("userId", user.getId());
+        params.put("boardFileId", boardFileId);
+        if (favorite) {
+            Long exists = archiveBoardDAO.selectArchiveFileExists(params);
+            if (exists == null || exists < 1) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "자료실 파일을 찾을 수 없습니다.");
+            }
+            archiveBoardDAO.insertArchiveFileFavorite(params);
+        } else {
+            archiveBoardDAO.deleteArchiveFileFavorite(params);
+        }
+        return favorite;
     }
 
     private String normalizeDate(String value) {
