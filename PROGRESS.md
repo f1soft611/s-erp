@@ -4,6 +4,11 @@
 
 ### 최근 작업내역
 
+- [완료·DB 적용 및 브라우저 확인 대기] 자료실 파일 즐겨찾기(이슈 #241, 2026-12-23).
+  - 작업 유형: 기능 추가(DB 스크립트·백엔드·프론트엔드).
+  - 주요 변경사항: `tb_archive_file_favorite` 신설, 즐겨찾기 토글 API·`favoriteOnly` 조회, 트리 "즐겨찾기" 가상 폴더와 별 버튼.
+  - 관련 파일: `db/migrations/20261223_1000_create_archive_file_favorite.sql`, `backend/.../community/archive/`, `frontend/src/pages/groupware/community/archive/`; [결과서](docs/result/20261223/archive-file-favorite/20261223_003_자료실_파일즐겨찾기_결과서.md).
+  - 작업 결과: 백엔드 46건·프론트 58건 통과. 마이그레이션은 오너 확인 전이라 개발 DB에 미적용이며, 적용 전에는 자료실 파일 목록 조회가 실패한다.
 - [완료·브라우저 확인 대기] 자료실 상단 안내 메시지 여백·우선순위 통일(2026-12-23).
   - 작업 유형: 프론트엔드 오류 수정·UI 개선.
   - 주요 변경사항: 빈 목록·처리 중 안내를 공통 메시지 래퍼로 옮겨 여백 중복을 없애고, `PageMessageSlot`으로 상단 메시지를 우선순위에 따라 하나만 표시한다.
