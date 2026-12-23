@@ -55,7 +55,10 @@ describe('purchase request status', () => {
     vi.clearAllMocks();
     requestDefaultsControl.values = { requestDt: { from: '2026-11-01', to: '2026-11-30' } };
     window.sessionStorage.clear();
-    apiGetMock.mockResolvedValue({ resultList: [row()], resultCnt: 1 });
+    apiGetMock.mockImplementation(async (path: string) => {
+      if (path.startsWith('/api/v1/common/comments')) return { resultList: [] };
+      return { resultList: [row()], resultCnt: 1 };
+    });
   });
 
   it.each([false, true])('publishes request search defaults in the first eligible commit with passive storage and restored edits (initially ready: %s)', (initiallyReady) => {
@@ -269,6 +272,36 @@ describe('purchase request status', () => {
     fireEvent.click(screen.getByRole('button', { name: '구매요청 더보기' }));
     expect(screen.getByRole('menuitem', { name: '자세히보기' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: '수정' })).not.toBeInTheDocument();
+  });
+
+  it('작성자 메타데이터와 품목 건수 Chip, 행별 확정 진행상태를 보여준다', async () => {
+    getRequestMock.mockResolvedValue({
+      ...item('PARTIALLY_CONFIRMED'),
+      details: [
+        { ...item('PARTIALLY_CONFIRMED').details[0], purchaseRequestDetailId: 400, confirmQty: 10 }, // 요청수량과 같음 -> 확정
+        { ...item('PARTIALLY_CONFIRMED').details[0], purchaseRequestDetailId: 401, confirmQty: 4 }, // 요청수량 10보다 적음 -> 부분확정
+      ],
+    });
+    renderPage();
+    const grid = await screen.findByRole('grid', { name: '구매요청현황 목록' });
+    fireEvent.click(await within(grid).findByRole('button', { name: 'MR-20261112-0001 상세 보기' }));
+    await screen.findByText('구매요청번호: MR-20261112-0001');
+    expect(screen.getAllByText('홍길동').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('작성자 · 등록 2026-11-12 08:38')).toBeInTheDocument();
+    expect(screen.getByText('구매요청 품목')).toBeInTheDocument();
+    expect(screen.getAllByText('2건').length).toBeGreaterThan(0);
+    const table = await screen.findByRole('table', { name: '구매요청 품목 목록' });
+    expect(within(table).getByText('확정')).toBeInTheDocument();
+    expect(within(table).getByText('부분확정')).toBeInTheDocument();
+  });
+
+  it('댓글 섹션이 붙어 있다', async () => {
+    getRequestMock.mockResolvedValue(item('REQUESTED'));
+    renderPage();
+    const grid = await screen.findByRole('grid', { name: '구매요청현황 목록' });
+    fireEvent.click(await within(grid).findByRole('button', { name: 'MR-20261112-0001 상세 보기' }));
+    await screen.findByText('구매요청번호: MR-20261112-0001');
+    expect(await screen.findByRole('region', { name: '댓글' })).toBeInTheDocument();
   });
 });
 

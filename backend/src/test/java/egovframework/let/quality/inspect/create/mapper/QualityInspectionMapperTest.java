@@ -36,6 +36,20 @@ class QualityInspectionMapperTest {
     }
 
     @Test
+    void inspectionSelectExposesWriterMetadataViaLoginAccountJoin() throws Exception {
+        String select = sql(parse(RESOURCE), "QualityInspectionDAO.selectInspection", params());
+        assertThat(select).contains(
+                "ih.created_by AS createdBy",
+                "cu.user_nm AS createdByName",
+                "cla.profile_image AS createdByProfileImage",
+                "to_char(ih.created_at, 'YYYY-MM-DD HH24:MI') AS createdAt",
+                "LEFT JOIN tb_login_account cla",
+                "ON cla.login_code = ih.created_by",
+                "LEFT JOIN tb_user cu",
+                "ON cu.login_id = cla.login_id");
+    }
+
+    @Test
     void candidatesAreInspectionTargetsOfActiveArrivalsWithWaitingQuantityLeft() throws Exception {
         Configuration configuration = parse(RESOURCE);
         String candidates = sql(configuration, "QualityInspectionDAO.selectCandidates", params());

@@ -55,6 +55,11 @@
                 WHERE tenant_id = #{tenantId} AND purchase_outbound_request_id = #{ownerId}
                 LIMIT 1
             </when>
+            <when test="ownerType == 'PURCHASE_OUTBOUND'">
+                SELECT 1 FROM tb_purchase_outbound_hd
+                WHERE tenant_id = #{tenantId} AND purchase_outbound_id = #{ownerId}
+                LIMIT 1
+            </when>
             <when test="ownerType == 'QUALITY_INSPECTION'">
                 SELECT 1 FROM tb_quality_inspection_hd
                 WHERE tenant_id = #{tenantId} AND quality_inspection_id = #{ownerId}

@@ -254,7 +254,6 @@ export function QualityInspectionStatusPage({
           onView={() => detail.openEditor('view')}
           onEdit={() => detail.openEditor('edit')}
           onShare={() => { if (detail.item) void copyQualityLink(detail.item.qualityInspectionId); }}
-          onOpenArrival={handleOpenArrival}
         />
       ) : null}
       <QualityInspectionEditorDialog

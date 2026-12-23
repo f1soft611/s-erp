@@ -2,7 +2,7 @@ import ClearIcon from '@mui/icons-material/Clear';
 import SearchIcon from '@mui/icons-material/Search';
 import { Box, IconButton, TextField } from '@mui/material';
 import { useCallback, useEffect, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { F1Grid } from '@f1soft/f1-grid';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
@@ -25,8 +25,6 @@ import {
 import type { PurchaseArrivalStatusRow } from './types/purchaseArrivalStatus.types';
 
 const CREATE_PAGE_KEY = 'arrival-create';
-/** 자재수입검사현황 화면 경로. 쿼리 inspectionId로 해당 검사 상세를 바로 연다. */
-const INSPECTION_STATUS_PATH = '/quality/inspect/inspect-status';
 
 function findMenuPermissions(nodes: MenuTreeNode[], pageKey: string): MenuPermission | undefined {
   for (const node of nodes) {
@@ -52,7 +50,6 @@ export function PurchaseArrivalStatusPage({
   breadcrumbItems,
   selectedMenuPermissions,
 }: Props) {
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const search = usePurchaseArrivalStatusSearch();
   const list = usePurchaseArrivalStatusList(search.appliedFilters);
@@ -73,10 +70,6 @@ export function PurchaseArrivalStatusPage({
     openDetail(requestedArrivalId);
     setSearchParams({}, { replace: true });
   }, [openDetail, requestedArrivalId, setSearchParams]);
-  const handleOpenInspection = useCallback(
-    (inspectionId: number) => navigate(`${INSPECTION_STATUS_PATH}?inspectionId=${inspectionId}`),
-    [navigate],
-  );
   const copyPurchaseLink = useCopyPurchaseDocumentLink();
   useOpenDetailFromQuery('purchaseArrivalId', openDetail);
   const handleSaved = useCallback(() => {
@@ -241,7 +234,6 @@ export function PurchaseArrivalStatusPage({
       </PageLoadBoundary>
       {detail.selectedId !== null ? (
         <PurchaseArrivalStatusDetailPanel
-          onOpenInspection={handleOpenInspection}
           item={detail.item}
           loading={detail.loading}
           error={detail.error}

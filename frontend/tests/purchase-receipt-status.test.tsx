@@ -368,6 +368,28 @@ describe('PurchaseReceiptStatusPage', () => {
     expect(screen.getByRole('menuitem', { name: '수정' })).toBeInTheDocument();
   });
 
+  it('작성자 메타데이터와 품목 건수 Chip, 행별 마감 진행상태를 보여준다', async () => {
+    current = {
+      ...receiptItem('Y', [detail(71), detail(72, { closingMonth: '202611' })]),
+      createdByName: '김구매',
+      createdByProfileImage: null,
+      createdAt: '2026-11-17 09:10',
+    };
+    await openDetail();
+    expect(screen.getByText('김구매')).toBeInTheDocument();
+    expect(screen.getByText('작성자 · 등록 2026-11-17 09:10')).toBeInTheDocument();
+    expect(screen.getByText('입고 품목')).toBeInTheDocument();
+    expect(screen.getAllByText('2건').length).toBeGreaterThan(0);
+    const table = await screen.findByRole('table', { name: '입고 품목 목록' });
+    expect(within(table).getByText('미마감')).toBeInTheDocument();
+    expect(within(table).getByText('마감')).toBeInTheDocument();
+  });
+
+  it('댓글 섹션이 붙어 있다', async () => {
+    await openDetail();
+    expect(await screen.findByRole('region', { name: '댓글' })).toBeInTheDocument();
+  });
+
   it('does not offer edit while the receipt has a row closed for purchase closing', async () => {
     current = receiptItem('Y', [detail(71), detail(72, { closingMonth: '202611' })]);
     await openDetail();

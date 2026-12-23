@@ -435,13 +435,23 @@
                oh.total_amt AS totalAmt,
                oh.print_at AS printAt,
                oh.remark AS remark,
-               oh.use_at AS useAt
+               oh.use_at AS useAt,
+               oh.created_by AS createdBy,
+               u2.user_nm AS createdByName,
+               la.profile_image AS createdByProfileImage,
+               to_char(oh.created_at, 'YYYY-MM-DD HH24:MI') AS createdAt
         FROM tb_purchase_order_hd oh
         LEFT JOIN tb_customer_info c
           ON c.customer_id = oh.supplier_id
          AND c.tenant_id = oh.tenant_id
         LEFT JOIN tb_user u
           ON u.user_id = oh.orderer_id
+        LEFT JOIN tb_login_account la
+          ON la.login_code = oh.created_by
+         AND la.tenant_id = oh.tenant_id
+        LEFT JOIN tb_user u2
+          ON u2.login_id = la.login_id
+         AND u2.tenant_id = la.tenant_id
         WHERE oh.purchase_order_id = #{purchaseOrderId, jdbcType=BIGINT}
           AND oh.tenant_id = #{tenantId, jdbcType=BIGINT}
     </select>

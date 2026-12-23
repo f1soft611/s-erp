@@ -188,7 +188,7 @@ describe('purchase outbound status page', () => {
     vi.clearAllMocks();
     window.sessionStorage.clear();
     apiGetMock.mockImplementation(async (url: string) =>
-      (url.includes('/history') ? { resultList: [historyRow()] } : { resultList: [statusRow()], resultCnt: 1 }));
+      (url.startsWith('/api/v1/common/comments') ? { resultList: [] } : url.includes('/history') ? { resultList: [historyRow()] } : { resultList: [statusRow()], resultCnt: 1 }));
     getRequestMock.mockResolvedValue(requestItem());
   });
 
@@ -216,7 +216,7 @@ describe('purchase outbound status page', () => {
 
   it('opens a canceled linked outbound read-only and ignores an outboundId that is not in the history', async () => {
     apiGetMock.mockImplementation(async (url: string) =>
-      (url.includes('/history') ? { resultList: [historyRow({ status: 'CANCELED' })] } : { resultList: [statusRow()], resultCnt: 1 }));
+      (url.startsWith('/api/v1/common/comments') ? { resultList: [] } : url.includes('/history') ? { resultList: [historyRow({ status: 'CANCELED' })] } : { resultList: [statusRow()], resultCnt: 1 }));
     const first = renderPage({}, { requestId: 300, outboundId: 200 });
     expect(await screen.findByTestId('outbound-page')).toHaveTextContent('출고 200 view');
     first.unmount();
@@ -228,7 +228,7 @@ describe('purchase outbound status page', () => {
 
   it('shows LOT expiry and manufacture dates and totals only active rows per request item', async () => {
     apiGetMock.mockImplementation(async (url: string) =>
-      (url.includes('/history')
+      (url.startsWith('/api/v1/common/comments') ? { resultList: [] } : url.includes('/history')
         ? {
             resultList: [
               historyRow({ lotNo: 'L-1', expireDt: '2026-12-20', manufactureDt: '2026-10-01', outboundQty: 10 }),
@@ -256,9 +256,37 @@ describe('purchase outbound status page', () => {
     expect(screen.getByText('자재출고 수정')).toBeInTheDocument();
   });
 
+  it('작성자 메타데이터와 품목 건수 Chip, 행별 출고 진행상태를 보여준다', async () => {
+    getRequestMock.mockResolvedValue({
+      ...requestItem(),
+      createdByName: '김구매',
+      createdByProfileImage: null,
+      createdAt: '2026-11-24 09:00',
+      details: [
+        { ...requestItem().details[0], purchaseOutboundRequestDetailId: 400, outboundQty: 10 }, // 요청량과 같음 -> 출고완료
+        { ...requestItem().details[0], purchaseOutboundRequestDetailId: 401, outboundQty: 4 }, // 요청량 10보다 적음 -> 부분출고
+      ],
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'MQ-20261124-0001 상세 보기' }));
+    expect(await screen.findByText('김구매')).toBeInTheDocument();
+    expect(screen.getByText('작성자 · 등록 2026-11-24 09:00')).toBeInTheDocument();
+    expect(screen.getByText('출고의뢰 품목')).toBeInTheDocument();
+    expect(screen.getAllByText('2건').length).toBeGreaterThan(0);
+    const table = screen.getByRole('table', { name: '출고의뢰 품목 목록' });
+    expect(within(table).getByText('출고완료')).toBeInTheDocument();
+    expect(within(table).getByText('부분출고')).toBeInTheDocument();
+  });
+
+  it('댓글 섹션이 붙어 있다', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'MQ-20261124-0001 상세 보기' }));
+    expect(await screen.findByRole('region', { name: '댓글' })).toBeInTheDocument();
+  });
+
   it('opens a canceled outbound read-only and hides request edit without update permission', async () => {
     apiGetMock.mockImplementation(async (url: string) =>
-      (url.includes('/history')
+      (url.startsWith('/api/v1/common/comments') ? { resultList: [] } : url.includes('/history')
         ? { resultList: [historyRow({ status: 'CANCELED' })] }
         : { resultList: [statusRow()], resultCnt: 1 }));
     renderPage({ requestPermissions: { read: true } });

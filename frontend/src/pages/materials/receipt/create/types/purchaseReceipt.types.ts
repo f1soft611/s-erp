@@ -128,8 +128,11 @@ export type PurchaseReceiptItem = {
   remark?: string | null;
   useAt?: 'Y' | 'N';
   createdBy?: string | null;
+  createdByName?: string | null;
+  createdByProfileImage?: string | null;
   createdAt?: string | null;
   updatedBy?: string | null;
+  updatedByName?: string | null;
   updatedAt?: string | null;
   details?: PurchaseReceiptDetailItem[];
 };

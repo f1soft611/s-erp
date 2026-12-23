@@ -82,8 +82,11 @@ export type QualityInspectionItem = {
   useAt?: 'Y' | 'N';
   status?: 'ACTIVE' | 'CANCELED';
   createdBy?: string | null;
+  createdByName?: string | null;
+  createdByProfileImage?: string | null;
   createdAt?: string | null;
   updatedBy?: string | null;
+  updatedByName?: string | null;
   updatedAt?: string | null;
   details?: QualityInspectionDetailItem[];
 };

@@ -78,7 +78,7 @@ class PurchaseRequestMapperTest {
     void loadJoinsNamesForRequesterMaterialAndUseType() throws Exception {
         Configuration configuration = parse();
         String header = normalize(sql(configuration, "selectRequest").getSql());
-        assertThat(header).contains("requesterName", "requestDeptName", "createdByName", "updatedByName");
+        assertThat(header).contains("requesterName", "requestDeptName", "createdByName", "createdByProfileImage", "updatedByName");
         String details = normalize(sql(configuration, "selectRequestDetails").getSql());
         assertThat(details).contains("material_code", "material_name", "material_spec",
                 "useTypeName", "ORDER BY d.line_no");

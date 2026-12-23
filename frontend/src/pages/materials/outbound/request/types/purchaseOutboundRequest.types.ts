@@ -26,6 +26,7 @@ export type PurchaseOutboundRequestItem = {
   requestDeptName: string | null;
   remark: string | null;
   createdByName: string | null;
+  createdByProfileImage?: string | null;
   createdAt: string | null;
   updatedByName: string | null;
   updatedAt: string | null;

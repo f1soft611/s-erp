@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
+import RefreshIcon from '@mui/icons-material/Refresh';
 import { Box, IconButton, Menu, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
 import { ChangeHistoryPanel } from '../../../shared/components/change-history/ChangeHistoryPanel';
 import { CommonDialog } from '../../../shared/components/CommonDialog';
@@ -12,6 +13,7 @@ import { OwnerCommentsSection } from '../../../shared/components/feed/OwnerComme
 import { PostDetailPanel } from '../../../shared/components/feed/PostDetailPanel';
 import { PageAreaOverlay } from '../../../shared/components/view-mode/PageAreaOverlay';
 import type { PageSearchFieldValue } from '../../../shared/components/page-search/searchFields';
+import type { PermissionActionGroupDefinition } from '../../../shared/components/permissionGroupData';
 import { PurchaseCalendarCalendarView } from './components/PurchaseCalendarCalendarView';
 import { PurchaseCalendarItemTimelineView } from './components/PurchaseCalendarItemTimelineView';
 import { PurchaseCalendarSupplierTimelineView } from './components/PurchaseCalendarSupplierTimelineView';
@@ -47,6 +49,15 @@ export function PurchaseCalendarPage({ selectedModule, currentMenuName, content,
 
   const closeDetail = () => data.select(null);
 
+  // 헤더 "새로고침" 버튼: 현재 입력된 검색어·검색조건으로 다시 조회한다(Enter 검색과 동일, 영업 종합캘린더와 같은 패턴).
+  const actions: PermissionActionGroupDefinition[] = [{
+    key: 'read',
+    actions: [{
+      label: '새로고침', icon: RefreshIcon, disabled: data.loading,
+      onClick: () => void runSearch({ ...searchValuesToFilters(detailValues), keyword: keyword.trim() }),
+    }],
+  }];
+
   const body = <Box data-testid="purchase-calendar-body" data-view={data.view} sx={{ flex: '0 0 auto', minHeight: 320, minWidth: 0 }}>
     {data.view === 'calendar'
       ? <PurchaseCalendarCalendarView events={data.events} rangeStart={data.filters.startDate} rangeEnd={data.filters.endDate}
@@ -59,7 +70,7 @@ export function PurchaseCalendarPage({ selectedModule, currentMenuName, content,
   </Box>;
 
   return <Box sx={{ position: 'relative', display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
-    <PageHeader breadcrumbItems={breadcrumbItems.length ? breadcrumbItems : [currentMenuName]} description={content.description} />
+    <PageHeader breadcrumbItems={breadcrumbItems.length ? breadcrumbItems : [currentMenuName]} description={content.description} actionGroups={actions} />
     <PageLoadBoundary {...data.initialLoad} label="구매 종합캘린더" onRetry={() => void data.reload()}>
       <PageSearchArea detailFields={PURCHASE_CALENDAR_SEARCH_FIELDS} detailValues={detailValues} appliedDetailValues={appliedValues}
         onDetailValuesChange={setDetailValues} detailLoading={data.loading}

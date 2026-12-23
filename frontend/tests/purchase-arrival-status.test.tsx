@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiGet, apiPost, apiPut } from '../src/shared/services/apiClient';
 import { detailToRow } from '../src/pages/materials/arrival/create/services/purchaseArrival.service';
@@ -207,13 +207,30 @@ describe('PurchaseArrivalStatusPage', () => {
     await waitFor(() => expect(within(dialog).queryByText('저장 실패: 서버 오류')).not.toBeInTheDocument());
   });
 
-  it('shows the receipt number of each row in the detail panel', async () => {
+  it('작성자 메타데이터와 품목 건수 Chip, 행별 진행상태를 보여준다', async () => {
     current = {
       ...arrivalItem('Y'),
-      details: [{ ...detail(21), receiptId: 900, receiptNo: 'MI-20261117-0001' }, detail(22)],
+      createdByName: '김구매',
+      createdByProfileImage: null,
+      createdAt: '2026-11-16 09:10',
+      details: [
+        { ...detail(21), receiptId: 900, receiptNo: 'MI-20261117-0001' }, // 입고완료
+        { ...detail(22), inspectAt: 'Y' }, // 검사대상인데 검사 미등록 -> 검사대기
+      ],
     };
     await openDetail();
-    expect(within(screen.getByRole('table', { name: '가입고 품목 목록' })).getByText('MI-20261117-0001')).toBeInTheDocument();
+    expect(screen.getByText('김구매')).toBeInTheDocument();
+    expect(screen.getByText('작성자 · 등록 2026-11-16 09:10')).toBeInTheDocument();
+    expect(screen.getByText('가입고 품목')).toBeInTheDocument();
+    expect(screen.getAllByText('2건').length).toBeGreaterThan(0);
+    const table = await screen.findByRole('table', { name: '가입고 품목 목록' });
+    expect(within(table).getByText('입고완료')).toBeInTheDocument();
+    expect(within(table).getByText('검사대기')).toBeInTheDocument();
+  });
+
+  it('댓글 섹션이 붙어 있다', async () => {
+    await openDetail();
+    expect(await screen.findByRole('region', { name: '댓글' })).toBeInTheDocument();
   });
 
   it('opens the arrival detail directly when arriving with an arrivalId from the receipt status link', async () => {
@@ -241,18 +258,6 @@ describe('PurchaseArrivalStatusPage', () => {
     expect(screen.getByLabelText('arrival-21 행 선택')).toBeInTheDocument();
   });
 
-  it('links the inspection number of a row in the detail panel to the inspection status screen', async () => {
-    current = {
-      ...arrivalItem('Y'),
-      details: [{ ...detail(21), inspectionId: 950, inspectionNo: 'QI-20261117-0001' }, detail(22)],
-    };
-    await openDetail();
-    fireEvent.click(screen.getByRole('button', { name: 'QI-20261117-0001 수입검사 보기' }));
-    expect(await screen.findByTestId('inspection-status-location')).toHaveTextContent(
-      '/quality/inspect/inspect-status?inspectionId=950',
-    );
-  });
-
   it('cancels the whole arrival after confirmation', async () => {
     await openDetail();
     fireEvent.click(screen.getByRole('button', { name: '가입고 더보기' }));
@@ -267,11 +272,6 @@ describe('PurchaseArrivalStatusPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '가입고 수정' })).not.toBeInTheDocument());
   });
 });
-
-function InspectionStatusLocation() {
-  const location = useLocation();
-  return <div data-testid="inspection-status-location">{`${location.pathname}${location.search}`}</div>;
-}
 
 function renderPage(initialEntry = '/') {
   const router = createMemoryRouter(
@@ -301,7 +301,7 @@ function renderPage(initialEntry = '/') {
           selectedMenuPermissions={{ read: true, excel: true }}
         />
       ),
-    }, { path: '/quality/inspect/inspect-status', element: <InspectionStatusLocation /> }],
+    }],
     { initialEntries: [initialEntry] },
   );
   return render(<NotificationProvider><RouterProvider router={router} /></NotificationProvider>);
