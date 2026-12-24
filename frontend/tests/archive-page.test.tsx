@@ -339,6 +339,34 @@ describe('Archive dashboard page', () => {
     expect(getComputedStyle(gridContainer).flexDirection).toBe('column');
   });
 
+  it('gives the empty-list notice the same outer spacing as other page messages', async () => {
+    archiveServices.fetchArchiveFiles.mockResolvedValue({ resultList: [], resultCnt: 0 });
+    renderArchive();
+    const notice = await screen.findByText('조건에 맞는 파일이 없습니다.');
+
+    const messageArea = screen.getByTestId('archive-message-area');
+    expect(messageArea).toContainElement(notice);
+    expect(getComputedStyle(messageArea).paddingTop).toBe('16px');
+    expect(getComputedStyle(messageArea).paddingLeft).toBe('16px');
+    expect(getComputedStyle(messageArea).paddingRight).toBe('16px');
+    // 아래 간격은 탐색기의 pt 16px만 담당한다(겹치면 32px).
+    expect(getComputedStyle(messageArea).paddingBottom).not.toBe('16px');
+    expect(getComputedStyle(screen.getByTestId('archive-grid-container')).paddingTop).toBe('16px');
+  });
+
+  it('shows only the highest-priority page message at a time', async () => {
+    archiveServices.fetchArchiveFiles.mockResolvedValue({ resultList: [], resultCnt: 0 });
+    renderArchive({ ...adminPermissions, read: false });
+
+    const messageArea = await screen.findByTestId('archive-message-area');
+    await waitFor(() =>
+      expect(screen.queryByTestId('f1-grid-loading-overlay')).not.toBeInTheDocument(),
+    );
+    expect(messageArea).toHaveTextContent('조회 권한이 없어 자료실을 볼 수 없습니다.');
+    expect(screen.queryByText('조건에 맞는 파일이 없습니다.')).not.toBeInTheDocument();
+    expect(within(messageArea).getAllByRole('alert')).toHaveLength(1);
+  });
+
   it('shows Excel export without root-add in the archive tree context menu', async () => {
     renderArchive();
     await screen.findByText('업무 가이드.pdf');
