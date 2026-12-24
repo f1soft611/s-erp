@@ -55,6 +55,7 @@ import type {
 } from './richTextEditor.types';
 import { calculateImageResize, type ImageResizeDirection } from './imageResize';
 import { TEXT_COLOR_SWATCHES } from './textColorSwatches';
+import { fillColumnWidths, RichTextTableMenu } from './RichTextTableMenu';
 
 const RichTextImage = Image.extend({
   addAttributes() {
@@ -639,6 +640,7 @@ export function RichTextEditor({
       ]}
     >
       <EditorContent editor={editor} className="rich-text-editor-content" />
+      <RichTextTableMenu editor={editor} readOnly={readOnly} />
       {renderContentPreview?.(previewHtml)}
     </Box>
   );
@@ -1029,6 +1031,7 @@ export function RichTextEditorToolbar({
                   .chain()
                   .focus()
                   .insertTable({ rows: 3, cols: 3, withHeaderRow: false })
+                  .command(fillColumnWidths)
                   .run()
               }
               sx={toolbarIconButtonSx(false)}

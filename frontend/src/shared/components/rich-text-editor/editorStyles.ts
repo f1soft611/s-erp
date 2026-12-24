@@ -85,6 +85,14 @@ export const richTextEditorContentStyles: SystemStyleObject<Theme> = {
       whiteSpace: 'pre-wrap',
       wordBreak: 'break-word',
     },
+    // 드래그로 선택한 칸(병합 대상). 칸 배경색 위에 겹쳐 보이게 한다.
+    '& .selectedCell::after': {
+      content: '""',
+      position: 'absolute',
+      inset: 0,
+      backgroundColor: 'rgba(59,130,246,0.25)',
+      pointerEvents: 'none',
+    },
     '& th': {
       fontWeight: 700,
     },
