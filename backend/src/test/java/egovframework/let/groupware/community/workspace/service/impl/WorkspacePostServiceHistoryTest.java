@@ -1,5 +1,6 @@
 package egovframework.let.groupware.community.workspace.service.impl;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -58,6 +59,7 @@ class WorkspacePostServiceHistoryTest {
     private static WorkspaceColumnVO column(Long id) {
         WorkspaceColumnVO column = new WorkspaceColumnVO();
         column.setColumnId(id);
+        column.setName("상태" + id);
         return column;
     }
 
@@ -116,6 +118,9 @@ class WorkspacePostServiceHistoryTest {
         service.movePost(user, 5L, 101L);
 
         verify(history).recordUpdate(eq(ChangeDoc.WORKSPACE_POST), eq(1L), eq("login1"), eq(5L),
-                eq("WS-20261214-0001"), eq(before), any(WorkspacePostVO.class));
+                eq("WS-20261214-0001"), eq(before), eq(after));
+        // 컬럼 ID는 이력 화면에서 숨기므로 상태 이름이 스냅샷에 있어야 이동이 보인다.
+        assertEquals("상태100", before.getColumnName());
+        assertEquals("상태101", after.getColumnName());
     }
 }
