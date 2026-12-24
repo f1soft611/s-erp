@@ -16,6 +16,7 @@ import {
 import type { ChipProps } from '@mui/material';
 import { useTheme, type SxProps, type Theme } from '@mui/material/styles';
 import AttachFileOutlinedIcon from '@mui/icons-material/AttachFileOutlined';
+import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
@@ -362,7 +363,7 @@ function CommentEditor({
       </Popper>
       {files.length > 0 && (
         <Box sx={{ px: 1, pb: 0.75, display: 'grid', gap: 0.75 }}>
-          {files.map((file) => {
+          {files.map((file, fileIndex) => {
             const badge = getFileBadgeMeta(file.name);
             return (
               <Box
@@ -420,6 +421,18 @@ function CommentEditor({
                     {file.name}
                   </Typography>
                 </Box>
+                <IconButton
+                  size="small"
+                  aria-label={`${file.name} 첨부 삭제`}
+                  onClick={() =>
+                    setFiles((current) =>
+                      current.filter((_, index) => index !== fileIndex),
+                    )
+                  }
+                  sx={{ ml: 0.5, flexShrink: 0 }}
+                >
+                  <CloseOutlinedIcon fontSize="small" />
+                </IconButton>
               </Box>
             );
           })}
