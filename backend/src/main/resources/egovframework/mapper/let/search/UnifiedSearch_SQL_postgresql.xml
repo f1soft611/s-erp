@@ -10,6 +10,7 @@
         <result property="remark" column="remark"/>
         <!-- 정렬 기준 시각: GREATEST(created_at, updated_at) -->
         <result property="createdAt" column="sort_at"/>
+        <result property="commentVisible" column="comment_visible"/>
     </resultMap>
 
     <!--
@@ -22,6 +23,20 @@
       종류별 SELECT 를 UNION ALL 로 결합한다. 식별자(테이블/컬럼/조건)는 SearchDocType 상수의 ${} 이고
       tenantId, loginCode, keyword 는 모두 #{} 바인딩이다. keyword 는 호출 측에서 escapeLike 를 적용한다.
     -->
+    <!-- 협업방의 현재 구성원(사용자 또는 부서)인지. 댓글 일치·발췌는 협업 화면처럼 구성원에게만 허용한다. -->
+    <sql id="roomMember">
+        EXISTS (SELECT 1
+                  FROM tb_groupware_workspace_group g
+                  JOIN tb_groupware_workspace_member m
+                    ON m.tenant_id = g.tenant_id AND m.group_id = g.group_id
+                  JOIN tb_user u
+                    ON u.tenant_id = g.tenant_id AND u.user_id = CAST(#{userId} AS bigint)
+                 WHERE g.tenant_id = h.tenant_id
+                   AND g.room_id = h.room_id
+                   AND ((m.member_type = 'USER' AND m.user_id = CAST(#{userId} AS bigint))
+                     OR (m.member_type = 'DEPARTMENT' AND m.department_id = u.department_id)))
+    </sql>
+
     <sql id="unionBody">
         <foreach collection="types" item="t" separator=" UNION ALL ">
             SELECT '${t.name()}'::varchar AS doc_type,
@@ -30,22 +45,42 @@
                    h.${t.numberColumn}::varchar AS doc_no,
                    <if test="t.partnerNameSql != null">(${t.partnerNameSql})::varchar</if><if test="t.partnerNameSql == null">NULL::varchar</if> AS partner_name,
                    <if test="t.hasRemark()">h.remark::varchar</if><if test="!t.hasRemark()">NULL::varchar</if> AS remark,
-                   GREATEST(h.created_at, h.updated_at) AS sort_at
+                   GREATEST(h.created_at, h.updated_at) AS sort_at,
+                   <choose>
+                       <when test="t.name() == 'WORKSPACE_POST'"><include refid="roomMember"/></when>
+                       <otherwise>TRUE</otherwise>
+                   </choose> AS comment_visible
               FROM ${t.table} h
              WHERE h.tenant_id = #{tenantId}
-               AND h.${t.authorColumn} = <include refid="authorValue"><property name="type" value="t"/></include>
+               <!-- 내가 작성했거나 내가 댓글을 단 문서. 협업글의 댓글 참여는 현재도 방 구성원일 때만 인정한다. -->
+               AND (h.${t.authorColumn} = <include refid="authorValue"><property name="type" value="t"/></include>
+                    OR (EXISTS (SELECT 1 FROM tb_common_comment mc
+                                 WHERE mc.tenant_id = h.tenant_id
+                                   AND mc.owner_type = '${t.commentOwnerType}'
+                                   AND mc.owner_id = h.${t.idColumn}
+                                   AND mc.writer_id = #{loginCode}
+                                   AND mc.comment_type = 'USER'
+                                   AND mc.deleted_yn = 'N')
+                        <if test="t.name() == 'WORKSPACE_POST'">AND <include refid="roomMember"/></if>
+                    ))
                <if test="t.activeCondition != null">AND ${t.activeCondition}</if>
                <if test="keyword != null and keyword != ''">
                AND (h.${t.numberColumn} ILIKE ('%' || #{keyword} || '%') ESCAPE '\'
                    <if test="t.hasRemark()">OR h.remark ILIKE ('%' || #{keyword} || '%') ESCAPE '\'</if>
                    <if test="t.partnerNameSql != null">OR (${t.partnerNameSql}) ILIKE ('%' || #{keyword} || '%') ESCAPE '\'</if>
+                   <if test="commentIds != null and commentIds.get(t.name()) != null">
+                       <choose>
+                           <when test="t.name() == 'WORKSPACE_POST'">OR (h.${t.idColumn} = ANY(string_to_array(#{commentIds.${t.name()}}, ',')::bigint[]) AND <include refid="roomMember"/>)</when>
+                           <otherwise>OR h.${t.idColumn} = ANY(string_to_array(#{commentIds.${t.name()}}, ',')::bigint[])</otherwise>
+                       </choose>
+                   </if>
                    )
                </if>
         </foreach>
     </sql>
 
     <select id="selectBusinessDocuments" parameterType="map" resultMap="businessDocumentRowMap">
-        SELECT d.doc_type, d.doc_id, d.doc_no, d.partner_name, d.remark, d.sort_at
+        SELECT d.doc_type, d.doc_id, d.doc_no, d.partner_name, d.remark, d.sort_at, d.comment_visible
           FROM (<include refid="unionBody"/>) d
          ORDER BY sort_at DESC, type_order ASC, doc_id DESC
          LIMIT #{recordCountPerPage} OFFSET #{firstIndex}
@@ -54,6 +89,37 @@
     <select id="selectBusinessDocumentCount" parameterType="map" resultType="long">
         SELECT COUNT(*) FROM (<include refid="unionBody"/>) d
     </select>
+
+    <resultMap id="commentMatchMap" type="egovframework.let.search.domain.model.CommentMatchVO">
+        <result property="ownerType" column="owner_type"/>
+        <result property="ownerId" column="owner_id"/>
+        <result property="text" column="text"/>
+    </resultMap>
+
+    <!--
+      댓글 본문은 HTML 이다. 문단·줄바꿈 태그는 공백으로, 나머지(굵게 등)는 지워 단어가 갈라지지 않게 한 뒤
+      기본 엔티티를 되돌린 평문을 비교한다(&amp; 는 마지막). 부모 문서당 최신 1건만 반환한다.
+    -->
+    <select id="selectMatchedComments" parameterType="map" resultMap="commentMatchMap"><![CDATA[
+        SELECT DISTINCT ON (x.owner_type, x.owner_id) x.owner_type, x.owner_id, x.text
+          FROM (SELECT c.owner_type, c.owner_id, c.created_at, c.comment_id,
+                       btrim(regexp_replace(
+                           replace(replace(replace(replace(replace(replace(
+                               regexp_replace(
+                                   regexp_replace(c.content,
+                                       '</?(p|div|br|li|ul|ol|h[1-6]|tr|td|th|table|blockquote|pre)(\s[^>]*)?/?>', ' ', 'gi'),
+                                   '<[^>]*>', '', 'g'),
+                               '&nbsp;', ' '), '&lt;', '<'), '&gt;', '>'), '&quot;', '"'), '&#39;', ''''), '&amp;', '&'),
+                           '\s+', ' ', 'g')) AS text
+                  FROM tb_common_comment c
+                 WHERE c.tenant_id = #{tenantId}
+                   AND c.comment_type = 'USER'
+                   AND c.deleted_yn = 'N'
+                   AND c.owner_type IN
+                   ]]><foreach collection="ownerTypes" item="ownerType" open="(" separator="," close=")">#{ownerType}</foreach><![CDATA[) x
+         WHERE x.text ILIKE ('%' || #{keyword} || '%') ESCAPE '\'
+         ORDER BY x.owner_type, x.owner_id, x.created_at DESC, x.comment_id DESC
+    ]]></select>
 
     <resultMap id="fileRowMap" type="egovframework.let.search.domain.model.FileRowVO">
         <id property="fileId" column="file_id"/>

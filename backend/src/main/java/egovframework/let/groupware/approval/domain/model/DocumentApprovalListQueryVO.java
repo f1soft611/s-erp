@@ -3,6 +3,8 @@ package egovframework.let.groupware.approval.domain.model;
 public class DocumentApprovalListQueryVO {
 
     private String keyword;
+    /** 통합검색 전용: 댓글이 검색어와 일치한 문서 ID(쉼표 구분). keyword 조건에 OR 로 더한다. */
+    private String commentMatchedIds;
     private Long electronicApprovalId;
     private String documentNo;
     private String eabusNo;
@@ -24,6 +26,9 @@ public class DocumentApprovalListQueryVO {
     private String sortField;
     private String sortDirection;
 
+    public String getCommentMatchedIds() { return commentMatchedIds; }
+    /** 요청 파라미터로 채워지지 않도록 setter 이름을 쓰지 않는다(@ModelAttribute 바인딩 제외). */
+    public void applyCommentMatchedIds(String commentMatchedIds) { this.commentMatchedIds = commentMatchedIds; }
     public String getKeyword() { return keyword; }
     public void setKeyword(String keyword) { this.keyword = keyword; }
     public Long getElectronicApprovalId() { return electronicApprovalId; }

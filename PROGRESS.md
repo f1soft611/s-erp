@@ -1,9 +1,14 @@
 # PROGRESS — 재고·LOT·Location (stock_process_build2)
 
-## 최신 진행현황 (2026-12-23)
+## 최신 진행현황 (2026-12-24)
 
 ### 최근 작업내역
 
+- [완료·브라우저 확인 대기] 통합검색에 문서·공지 댓글 검색 추가(PR #236, 2026-12-23).
+  - 작업 유형: 백엔드 검색 기능 개선.
+  - 주요 변경사항: 문서·공지 탭에서 사용자 댓글(답글 포함)을 검색하고 댓글 발췌를 표시하며, 내가 댓글을 단 업무 문서도 검색한다. 협업방에서 제외된 사용자의 댓글 일치·발췌는 제외한다. DB 스키마와 프론트엔드는 변경하지 않았다.
+  - 관련 파일: `backend/src/main/java/egovframework/let/search/`, `backend/src/main/resources/egovframework/mapper/let/search/UnifiedSearch_SQL_postgresql.xml`, `backend/src/test/java/egovframework/let/search/`; [결과서](docs/result/20261223/unified-search-comments/20261223_003_통합검색_댓글검색_결과서.md).
+  - 작업 결과: 백엔드 전체 테스트·빌드 및 변경 운영 소스 Java 8 컴파일이 통과했다. 실제 브라우저 확인과 스크린샷은 미완료다.
 - [완료·브라우저 확인 대기] 자료실 상단 안내 메시지 여백·우선순위 통일(2026-12-23).
   - 작업 유형: 프론트엔드 오류 수정·UI 개선.
   - 주요 변경사항: 빈 목록·처리 중 안내를 공통 메시지 래퍼로 옮겨 여백 중복을 없애고, `PageMessageSlot`으로 상단 메시지를 우선순위에 따라 하나만 표시한다.

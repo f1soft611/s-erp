@@ -26,6 +26,7 @@ import egovframework.let.groupware.approval.domain.model.DocumentApprovalStatusL
 import egovframework.let.groupware.approval.status.service.DocumentApprovalStatusService;
 import egovframework.let.groupware.community.notice.domain.model.NoticeBoardPostVO;
 import egovframework.let.groupware.community.notice.domain.repository.NoticeBoardDAO;
+import egovframework.let.search.domain.model.CommentMatchVO;
 import egovframework.let.search.service.impl.UnifiedSearchServiceImpl;
 import egovframework.let.search.domain.model.BusinessDocumentRowVO;
 import egovframework.let.search.domain.model.FileRowVO;
@@ -293,7 +294,8 @@ class UnifiedSearchServiceTest {
         assertEquals("updatedAt", query.getValue().getSortField());
         assertEquals("DESC", query.getValue().getSortDirection());
         assertEquals("검색", query.getValue().getKeyword());
-        verifyNoInteractions(notices, searchDAO);
+        verifyNoInteractions(notices);
+        verify(searchDAO, never()).selectBusinessDocuments(anyMap());
     }
 
     @Test
@@ -394,7 +396,8 @@ class UnifiedSearchServiceTest {
 
         assertEquals(0L, group.getTotalCount());
         verify(documents).searchDocuments(eq(user), eq("ALL"), any());
-        verifyNoInteractions(searchDAO);
+        verify(searchDAO, never()).selectBusinessDocuments(anyMap());
+        verify(searchDAO, never()).selectBusinessDocumentCount(anyMap());
     }
 
     @Test
@@ -632,6 +635,7 @@ class UnifiedSearchServiceTest {
         row.setDocId(id);
         row.setDocNo(docNo);
         row.setCreatedAt(Timestamp.valueOf(sortAt));
+        row.setCommentVisible(true);
         return row;
     }
 
@@ -652,5 +656,203 @@ class UnifiedSearchServiceTest {
         permission.setRead(read);
         node.setPermissions(permission);
         return node;
+    }
+
+    @Test
+    void documentSearchPassesCommentMatchedIdsPerType() throws Exception {
+        tree(menu(2L, "문서", "/groupware/doc/write", true),
+                menu(3L, "수주현황", SearchDocType.SALES_ORDER.getReadMenuPath(), true));
+        when(searchDAO.selectMatchedComments(anyMap())).thenReturn(Arrays.asList(
+                comment("APPROVAL", 18L, "검색"), comment("SALES_ORDER", 7L, "검색"),
+                comment("SALES_ORDER", 8L, "검색"), comment("NOTICE", 20L, "검색")));
+        approvalPageReturns();
+
+        service.search(user, "검색", "DOCUMENT", 0, 5);
+
+        ArgumentCaptor<DocumentApprovalListQueryVO> query =
+                ArgumentCaptor.forClass(DocumentApprovalListQueryVO.class);
+        verify(documents).searchDocuments(eq(user), eq("ALL"), query.capture());
+        assertEquals("18", query.getValue().getCommentMatchedIds());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
+        verify(searchDAO).selectBusinessDocuments(params.capture());
+        assertEquals(Collections.singletonMap("SALES_ORDER", "7,8"), params.getValue().get("commentIds"));
+    }
+
+    @Test
+    void noticeSearchPassesCommentMatchedIds() throws Exception {
+        tree(menu(3L, "공지", "/groupware/community/notice", true));
+        when(searchDAO.selectMatchedComments(anyMap()))
+                .thenReturn(Collections.singletonList(comment("NOTICE", 20L, "회의 일정_변경")));
+        NoticeBoardPostVO post = new NoticeBoardPostVO();
+        post.setPostId(20L);
+        post.setTitle("안내");
+        post.setWriterName("작성자");
+        when(notices.selectNoticePostList(anyMap())).thenReturn(Collections.singletonList(post));
+        when(notices.selectNoticePostCount(anyMap())).thenReturn(1L);
+
+        SearchItemVO item = service.search(user, "일정_", "NOTICE", 0, 5).getGroups().get(0).getItems().get(0);
+
+        assertEquals("작성자 · 댓글: 회의 일정_변경", item.getDescription());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
+        verify(notices).selectNoticePostList(params.capture());
+        assertEquals("20", params.getValue().get("commentMatchedIds"));
+        verify(searchDAO).selectMatchedComments(params.capture());
+        assertEquals("일정\\_", params.getValue().get("keyword"));
+        assertEquals(4L, params.getValue().get("tenantId"));
+    }
+
+    @Test
+    void matchedCommentIsAppendedToApprovalAndBusinessDescription() throws Exception {
+        tree(menu(2L, "문서", "/groupware/doc/write", true),
+                menu(3L, "수주현황", SearchDocType.SALES_ORDER.getReadMenuPath(), true));
+        when(searchDAO.selectMatchedComments(anyMap())).thenReturn(Arrays.asList(
+                comment("APPROVAL", 18L, "결재 검색 의견"), comment("SALES_ORDER", 7L, "수주 검색 의견")));
+        approvalPageReturns(approval(18L, "제목", "2026-12-20 10:00:00"));
+        when(searchDAO.selectBusinessDocuments(anyMap())).thenReturn(Collections.singletonList(
+                row(SearchDocType.SALES_ORDER, 7L, "SO-7", "2026-12-10 10:00:00")));
+        when(searchDAO.selectBusinessDocumentCount(anyMap())).thenReturn(1L);
+
+        List<SearchItemVO> items = service.search(user, "검색", "DOCUMENT", 0, 5).getGroups().get(0).getItems();
+
+        assertEquals("댓글: 결재 검색 의견", items.get(0).getDescription());
+        assertTrue(items.get(1).getDescription().endsWith(" · 댓글: 수주 검색 의견"));
+    }
+
+    @Test
+    void invisibleCommentIsNotShownInSnippet() throws Exception {
+        tree(menu(3L, "협업공간", SearchDocType.WORKSPACE_POST.getReadMenuPath(), true));
+        when(searchDAO.selectMatchedComments(anyMap()))
+                .thenReturn(Collections.singletonList(comment("WORKSPACE", 5L, "검색 비밀")));
+        BusinessDocumentRowVO post = row(SearchDocType.WORKSPACE_POST, 5L, "WS-5", "2026-12-10 10:00:00");
+        post.setCommentVisible(false);
+        when(searchDAO.selectBusinessDocuments(anyMap())).thenReturn(Collections.singletonList(post));
+        when(searchDAO.selectBusinessDocumentCount(anyMap())).thenReturn(1L);
+
+        SearchItemVO item = service.search(user, "검색", "DOCUMENT", 0, 5).getGroups().get(0).getItems().get(0);
+
+        assertEquals("2026-12-10", item.getDescription());
+    }
+
+    @Test
+    void repeatedSpacesInKeywordStillMatchComments() throws Exception {
+        tree(menu(3L, "공지", "/groupware/community/notice", true));
+        noticeWithComment("회의 일정 변경");
+
+        String description = service.search(user, "회의   일정", "NOTICE", 0, 5)
+                .getGroups().get(0).getItems().get(0).getDescription();
+
+        assertEquals("댓글: 회의 일정 변경", description);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
+        verify(searchDAO).selectMatchedComments(params.capture());
+        assertEquals("회의 일정", params.getValue().get("keyword"));
+    }
+
+    @Test
+    void approvalAndNoticeKeywordsTreatWildcardsLiterally() throws Exception {
+        tree(menu(2L, "문서", "/groupware/doc/write", true),
+                menu(3L, "공지", "/groupware/community/notice", true));
+        approvalPageReturns();
+        when(notices.selectNoticePostList(anyMap())).thenReturn(Collections.emptyList());
+        when(notices.selectNoticePostCount(anyMap())).thenReturn(0L);
+
+        service.search(user, "10_%", "DOCUMENT", 0, 5);
+        service.search(user, "10_%", "NOTICE", 0, 5);
+
+        ArgumentCaptor<DocumentApprovalListQueryVO> query =
+                ArgumentCaptor.forClass(DocumentApprovalListQueryVO.class);
+        verify(documents).searchDocuments(eq(user), eq("ALL"), query.capture());
+        assertEquals("10\\_\\%", query.getValue().getKeyword());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
+        verify(notices).selectNoticePostList(params.capture());
+        assertEquals("10\\_\\%", params.getValue().get("keyword"));
+    }
+
+    @Test
+    void commentScanIsLimitedToReadableOwnerTypes() throws Exception {
+        tree(menu(2L, "문서", "/groupware/doc/write", true),
+                menu(3L, "수주현황", SearchDocType.SALES_ORDER.getReadMenuPath(), true),
+                menu(4L, "공지", "/groupware/community/notice", false));
+        approvalPageReturns();
+
+        service.search(user, "검색", "DOCUMENT", 0, 5);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
+        verify(searchDAO).selectMatchedComments(params.capture());
+        assertEquals(Arrays.asList("APPROVAL", "SALES_ORDER"), params.getValue().get("ownerTypes"));
+    }
+
+    @Test
+    void commentScanIsSkippedWithoutReadableDestination() throws Exception {
+        tree(menu(2L, "문서", "/groupware/doc/write", false),
+                menu(3L, "공지", "/groupware/community/notice", false));
+
+        service.search(user, "검색", "DOCUMENT", 0, 5);
+        service.search(user, "검색", "NOTICE", 0, 5);
+
+        verify(searchDAO, never()).selectMatchedComments(anyMap());
+    }
+
+    @Test
+    void commentSnippetKeepsKeywordWithin50Chars() throws Exception {
+        tree(menu(3L, "공지", "/groupware/community/notice", true));
+        String head = String.join("", Collections.nCopies(40, "가"));
+        String tail = String.join("", Collections.nCopies(60, "나"));
+        noticeWithComment(head + "ABC" + tail);
+
+        String description = service.search(user, "abc", "NOTICE", 0, 5)
+                .getGroups().get(0).getItems().get(0).getDescription();
+
+        assertEquals("댓글: …" + head.substring(0, 20) + "ABC" + tail.substring(0, 27) + "…", description);
+    }
+
+    @Test
+    void blankCommentTextAddsNothing() throws Exception {
+        tree(menu(3L, "공지", "/groupware/community/notice", true));
+        noticeWithComment(" ");
+
+        assertEquals("", service.search(user, "abc", "NOTICE", 0, 5)
+                .getGroups().get(0).getItems().get(0).getDescription());
+    }
+
+    @Test
+    void menuAndFileSearchDoNotQueryComments() throws Exception {
+        tree(menu(2L, "문서", "/docs", true));
+        when(searchDAO.selectFiles(anyMap())).thenReturn(Collections.emptyList());
+        when(searchDAO.selectFileCount(anyMap())).thenReturn(0L);
+
+        service.search(user, "문서", "MENU", 0, 5);
+        service.search(user, "문서", "FILE", 0, 5);
+
+        verify(searchDAO, never()).selectMatchedComments(anyMap());
+    }
+
+    private CommentMatchVO comment(String ownerType, Long ownerId, String text) {
+        CommentMatchVO match = new CommentMatchVO();
+        match.setOwnerType(ownerType);
+        match.setOwnerId(ownerId);
+        match.setText(text);
+        return match;
+    }
+
+    private void noticeWithComment(String text) throws Exception {
+        when(searchDAO.selectMatchedComments(anyMap()))
+                .thenReturn(Collections.singletonList(comment("NOTICE", 20L, text)));
+        NoticeBoardPostVO post = new NoticeBoardPostVO();
+        post.setPostId(20L);
+        post.setTitle("안내");
+        when(notices.selectNoticePostList(anyMap())).thenReturn(Collections.singletonList(post));
+        when(notices.selectNoticePostCount(anyMap())).thenReturn(1L);
+    }
+
+    private void approvalPageReturns(DocumentApprovalStatusListItemVO... items) throws Exception {
+        DocumentApprovalListPageVO page = new DocumentApprovalListPageVO();
+        page.setResultList(Arrays.asList(items));
+        page.setTotalRowCount(items.length);
+        when(documents.searchDocuments(any(), anyString(), any())).thenReturn(page);
     }
 }

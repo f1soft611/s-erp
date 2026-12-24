@@ -28,15 +28,7 @@ public final class SearchFileParent {
         list.add(new SearchFileParent("APPROVAL", KIND_APPROVAL, null, ChangeDoc.APPROVAL_DOCUMENT));
         list.add(new SearchFileParent("NOTICE", KIND_NOTICE, null, ChangeDoc.NOTICE));
         for (SearchDocType type : SearchDocType.businessTypes()) {
-            String ownerType;
-            if (type == SearchDocType.BOARD_ARCHIVE) {
-                ownerType = "ARCHIVE";
-            } else if (type == SearchDocType.WORKSPACE_POST) {
-                ownerType = "WORKSPACE";
-            } else {
-                ownerType = type.name();
-            }
-            list.add(new SearchFileParent(ownerType, KIND_BUSINESS, type, type.getChangeDoc()));
+            list.add(new SearchFileParent(type.getCommentOwnerType(), KIND_BUSINESS, type, type.getChangeDoc()));
         }
         ALL = Collections.unmodifiableList(list);
     }
