@@ -17,6 +17,8 @@ public class WorkspacePostVO {
     private String docNo;
     private String body;
     private Long columnId;
+    /** 변경 이력 표시용 컬럼(상태) 이름. 저장 서비스가 채우며 조회 응답에서는 null */
+    private String columnName;
     private String writerId;
     private String writerName;
     @HistoryIgnore

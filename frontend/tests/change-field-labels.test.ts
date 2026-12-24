@@ -117,5 +117,6 @@ describe('그룹웨어 문서 이력 항목명', () => {
     expect(describeChangePath('BOARD_ARCHIVE', 'categoryCode').label).toBe('분류');
     expect(describeChangePath('WORKSPACE_POST', 'body').label).toBe('내용');
     expect(describeChangePath('WORKSPACE_POST', 'roomId').hidden).toBe(true);
+    expect(describeChangePath('WORKSPACE_POST', 'columnName').label).toBe('상태');
   });
 });

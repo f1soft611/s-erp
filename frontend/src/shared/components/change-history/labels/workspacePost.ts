@@ -8,6 +8,7 @@ export const WORKSPACE_POST_LABELS: Record<string, FieldEntry> = {
   docNo: '문서번호',
   body: '내용',
   columnId: HIDDEN('칼럼 ID'),
+  columnName: '상태',
   writerId: HIDDEN('작성자 ID'),
   writerName: '작성자',
   writerProfileImage: HIDDEN('프로필 이미지'),

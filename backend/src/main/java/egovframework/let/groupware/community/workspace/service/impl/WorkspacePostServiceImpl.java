@@ -175,6 +175,7 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         params.put("docNo", documentNoGenerator.issue(DocType.WORKSPACE, user.getTenantId()));
         Long postId = workspaceDAO.insertPost(params);
         WorkspacePostVO created = loadPost(user, postId);
+        fillColumnName(columns, created);
         if (changeHistory != null) {
             changeHistory.recordCreate(ChangeDoc.WORKSPACE_POST, user.getTenantId(), user.getId(), postId,
                     created.getDocNo(), created);
@@ -203,6 +204,8 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         params.put("body", sanitizeBody(request.getBody()));
         workspaceDAO.updatePost(params);
         WorkspacePostVO updated = loadPost(user, postId);
+        fillColumnName(columns, post);
+        fillColumnName(columns, updated);
         recordUpdate(user, postId, post, updated);
         return updated;
     }
@@ -224,6 +227,8 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         params.put("columnId", columnId);
         workspaceDAO.updatePostColumn(params);
         WorkspacePostVO moved = loadPost(user, postId);
+        fillColumnName(columns, post);
+        fillColumnName(columns, moved);
         recordUpdate(user, postId, post, moved);
         return moved;
     }
@@ -472,6 +477,16 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         if (changeHistory != null) {
             changeHistory.recordUpdate(ChangeDoc.WORKSPACE_POST, user.getTenantId(), user.getId(), postId,
                     before.getDocNo(), before, after);
+        }
+    }
+
+    /** 이력에 컬럼 ID 대신 보일 상태 이름을 채운다. 저장 시점의 이름을 남긴다. */
+    private void fillColumnName(List<WorkspaceColumnVO> columns, WorkspacePostVO post) {
+        for (WorkspaceColumnVO column : columns) {
+            if (column.getColumnId().equals(post.getColumnId())) {
+                post.setColumnName(column.getName());
+                return;
+            }
         }
     }
 
