@@ -17,6 +17,8 @@ const allowedTags = new Set([
   'img',
   'p',
   'pre',
+  's',
+  'u',
   'strong',
   'table',
   'tbody',

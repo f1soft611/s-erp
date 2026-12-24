@@ -10,6 +10,11 @@
   background: transparent;
 }
 
+/* 한글 글꼴에는 기울임체가 없어 합성을 허용해야 기울임이 보인다. */
+em {
+  font-synthesis: style;
+}
+
 * {
   box-sizing: border-box;
 }
