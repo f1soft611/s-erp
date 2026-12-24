@@ -89,6 +89,33 @@ describe('shared feed components', () => {
     });
   });
 
+  it('removes only the chosen selected file before submitting', async () => {
+    const onSubmitComment = vi.fn();
+    // 같은 이름·수정시각의 파일을 골라도 누른 항목만 빠져야 한다.
+    const options = { type: 'text/plain', lastModified: 1 };
+    const first = new File(['first'], 'same.txt', options);
+    const second = new File(['second'], 'same.txt', options);
+    const wrong = new File(['wrong'], 'wrong.txt', options);
+    render(<CommentThread comments={[]} onSubmitComment={onSubmitComment} />);
+    fireEvent.change(screen.getByLabelText('댓글 첨부파일 선택'), {
+      target: { files: [first, wrong, second] },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'wrong.txt 선택 삭제' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'same.txt 선택 삭제' })[1]);
+
+    expect(screen.queryByText('wrong.txt')).not.toBeInTheDocument();
+    expect(screen.getAllByText('same.txt')).toHaveLength(1);
+    const editor = screen.getByRole('textbox', { name: '댓글 입력' });
+    fireEvent.input(editor, { target: { innerHTML: '<p>Removed</p>' } });
+    fireEvent.keyDown(editor, { key: 'Enter' });
+    await waitFor(() => {
+      expect(onSubmitComment).toHaveBeenCalledTimes(1);
+    });
+    expect(onSubmitComment.mock.calls[0][1]).toHaveLength(1);
+    expect(onSubmitComment.mock.calls[0][1][0]).toBe(first);
+  });
+
   it('shows comment actions only when ownership explicitly allows editing', () => {
     render(
       <CommentThread
