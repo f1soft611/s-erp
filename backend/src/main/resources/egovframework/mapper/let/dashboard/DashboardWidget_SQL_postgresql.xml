@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="DashboardWidgetDAO">
+
+    <select id="selectWidgets" resultType="egovframework.let.dashboard.domain.model.DashboardWidgetVO">
+        SELECT widget_key AS "key", pos_x AS "x", pos_y AS "y", (enabled_yn = 'Y') AS "enabled"
+        FROM public.tb_user_dashboard_widget
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+        ORDER BY pos_y, pos_x, widget_key
+    </select>
+
+    <delete id="deleteWidgets" parameterType="map">
+        DELETE FROM public.tb_user_dashboard_widget
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+    </delete>
+
+    <insert id="insertWidget" parameterType="map">
+        INSERT INTO public.tb_user_dashboard_widget (tenant_id, user_id, widget_key, pos_x, pos_y, enabled_yn)
+        VALUES (#{tenantId}, #{userId}, #{key}, #{x}, #{y}, #{enabledYn})
+        ON CONFLICT (tenant_id, user_id, widget_key)
+        DO UPDATE SET pos_x = EXCLUDED.pos_x, pos_y = EXCLUDED.pos_y,
+                      enabled_yn = EXCLUDED.enabled_yn, updated_at = CURRENT_TIMESTAMP
+    </insert>
+</mapper>

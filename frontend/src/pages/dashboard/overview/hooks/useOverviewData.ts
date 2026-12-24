@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { fetchDashboardOverview, fetchDashboardSales } from '../services/overview.service';
 import type { DashboardOverview, DashboardSales } from '../types/overview';
 
-export function useOverviewData() {
+export function useOverviewData(salesWanted: boolean) {
   const [overviewRequest, setOverviewRequest] = useState({ version: 0, quiet: false });
   const [overviewResult, setOverviewResult] = useState<{
     version: number; data: DashboardOverview | null; error: boolean;
@@ -18,7 +18,8 @@ export function useOverviewData() {
   const overview = overviewLoading ? null : overviewResult.data;
   const overviewError = !overviewLoading && overviewResult.error;
   const selectedMonth = month || overview?.asOfDate.slice(0, 7) || '';
-  const isCurrentSales = overview?.canReadSales === true
+  const canLoadSales = salesWanted && overview?.canReadSales === true;
+  const isCurrentSales = canLoadSales
     && salesResult.month === selectedMonth && salesResult.version === salesVersion;
   const sales = isCurrentSales ? salesResult.data : null;
   const salesError = isCurrentSales && salesResult.error;
@@ -41,7 +42,7 @@ export function useOverviewData() {
 
   useEffect(() => {
     const request = new AbortController();
-    if (!overview?.canReadSales || !selectedMonth) {
+    if (!canLoadSales || !selectedMonth) {
       return () => request.abort();
     }
     void fetchDashboardSales(selectedMonth, request.signal)
@@ -56,7 +57,7 @@ export function useOverviewData() {
         });
       });
     return () => request.abort();
-  }, [overview?.canReadSales, selectedMonth, salesVersion]);
+  }, [canLoadSales, selectedMonth, salesVersion]);
 
   const refresh = useCallback(() => setOverviewRequest((current) => ({
     version: current.version + 1,
@@ -70,7 +71,7 @@ export function useOverviewData() {
   return {
     overview, overviewLoading, overviewError, refresh, refreshQuietly,
     month: selectedMonth, setMonth, sales: sales?.month === selectedMonth ? sales : null,
-    salesLoading: Boolean(overview?.canReadSales && !isCurrentSales),
+    salesLoading: canLoadSales && !isCurrentSales,
     salesError, retrySales,
   };
 }

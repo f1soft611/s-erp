@@ -4,9 +4,9 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material';
 import { createAppTheme } from '../src/theme/theme';
 import { OverviewPage } from '../src/pages/groupware/OverviewPage';
-import { apiGet } from '../src/shared/services/apiClient';
+import { apiGet, apiPut } from '../src/shared/services/apiClient';
 
-vi.mock('../src/shared/services/apiClient', () => ({ apiGet: vi.fn() }));
+vi.mock('../src/shared/services/apiClient', () => ({ apiGet: vi.fn(), apiPut: vi.fn() }));
 vi.mock('../src/pages/groupware/documents/status/components/DocumentStatusDetail', () => ({
   DocumentStatusDetail: ({ selectedDocumentId, onActionComplete }: {
     selectedDocumentId: number;
@@ -38,7 +38,15 @@ const sales = {
     month: `2026-${month}`, orderCount: 0, supplyAmount: 0,
   })), upcoming: [],
 };
-const get = vi.mocked(apiGet);
+const get = vi.fn<(path: string, signal?: AbortSignal) => Promise<unknown>>();
+const put = vi.mocked(apiPut);
+type Saved = { key: string; x: number; y: number; enabled: boolean };
+let saved: Saved[] | Error = [];
+const off = (...keys: string[]) => keys.map((key) => ({ key, x: 0, y: 0, enabled: false }));
+vi.mocked(apiGet).mockImplementation(((path: string, signal?: AbortSignal) => {
+  if (!path.endsWith('/widgets')) return get(path, signal);
+  return saved instanceof Error ? Promise.reject(saved) : Promise.resolve({ item: { widgets: saved } });
+}) as typeof apiGet);
 
 function Location() {
   const location = useLocation();
@@ -62,6 +70,8 @@ function mount(mode: 'light' | 'dark' = 'light') {
 describe('real-data overview', () => {
   beforeEach(() => {
     get.mockReset();
+    put.mockReset();
+    saved = [];
     get.mockImplementation(async (path) => ({ item: path.includes('/sales') ? sales : overview }));
   });
 
@@ -190,7 +200,7 @@ describe('real-data overview', () => {
     } }));
     mount();
     const due = await screen.findByRole('region', { name: '다가오는 납기' });
-    expect(within(due).getByText('오늘 납기')).toBeInTheDocument();
+    expect(await within(due).findByText('오늘 납기')).toBeInTheDocument();
     expect(within(due).getByText('내일 · D-1')).toBeInTheDocument();
     expect(within(due).getByText('D-2')).toBeInTheDocument();
     fireEvent.click(within(due).getByRole('button', { name: 'SO-1 납기 예정 수주 보기' }));
@@ -218,20 +228,20 @@ describe('real-data overview', () => {
       ? Promise.resolve({ item: overview }) : new Promise(() => {}));
     mount();
     await screen.findByText('검증용 운영 공지');
-    const loading = screen.getByRole('status', { name: '수주 현황 불러오는 중' });
+    const loading = await screen.findByRole('status', { name: '수주 현황 불러오는 중' });
     expect(within(loading).getAllByTestId('metric-skeleton')).toHaveLength(3);
-    expect(within(loading).getByTestId('trend-skeleton')).toBeInTheDocument();
-    expect(within(loading).getByTestId('due-skeleton')).toBeInTheDocument();
+    expect(screen.getByTestId('trend-skeleton')).toBeInTheDocument();
+    expect(screen.getByTestId('due-skeleton')).toBeInTheDocument();
     expect(within(loading).queryByTestId('work-skeleton')).not.toBeInTheDocument();
     expect(within(loading).queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('수주 조회 월')).toBeEnabled();
+    expect(screen.getByLabelText('기준월')).toBeEnabled();
     expect(screen.getByRole('button', { name: '내가 처리할 결재 3건' })).toBeInTheDocument();
   });
 
   it.each(['light', 'dark'] as const)('renders actual widgets without samples in %s theme', async (mode) => {
     mount(mode);
     expect(await screen.findByText('검증용 운영 공지')).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /선택 월 수주.*4/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /기준월 수주.*4/ })).toBeInTheDocument();
     expect(screen.queryByText('999')).not.toBeInTheDocument();
     expect(screen.getByText('처리할 업무가 없습니다.')).toBeInTheDocument();
     expect(screen.getByText('예정된 납기가 없습니다.')).toBeInTheDocument();
@@ -270,7 +280,7 @@ describe('real-data overview', () => {
     mount();
     await screen.findByText('검증용 운영 공지');
     expect(get.mock.calls.some(([path]) => path.includes('/sales'))).toBe(false);
-    expect(screen.queryByRole('region', { name: '영업 현황' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '다가오는 납기' })).not.toBeInTheDocument();
   });
 
   it('keeps notices when approvals fail and allows retry', async () => {
@@ -294,12 +304,12 @@ describe('real-data overview', () => {
     await waitFor(() => expect(get).toHaveBeenCalledWith(
       '/api/v1/dashboard/sales?month=2026-10', expect.any(AbortSignal),
     ));
-    await screen.findByRole('button', { name: /선택 월 수주.*4/ });
-    fireEvent.change(screen.getByLabelText('수주 조회 월'), { target: { value: '2026-09' } });
+    await screen.findByRole('button', { name: /기준월 수주.*4/ });
+    fireEvent.change(screen.getByLabelText('기준월'), { target: { value: '2026-09' } });
     await waitFor(() => expect(get).toHaveBeenCalledWith(
       '/api/v1/dashboard/sales?month=2026-09', expect.any(AbortSignal),
     ));
-    fireEvent.click(await screen.findByRole('button', { name: /선택 월 수주.*4/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /기준월 수주.*4/ }));
     expect(screen.getByTestId('location')).toHaveTextContent('/sales/order/status?dashboardMonth=2026-09');
   });
 
@@ -311,10 +321,10 @@ describe('real-data overview', () => {
     });
     mount();
     await screen.findByText('수주 현황을 불러오지 못했습니다.');
-    expect(screen.queryByRole('button', { name: /선택 월 수주/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /기준월 수주/ })).not.toBeInTheDocument();
     failed = false;
     fireEvent.click(screen.getByRole('button', { name: '수주 현황 다시 조회' }));
-    expect(await screen.findByRole('button', { name: /선택 월 수주.*4/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /기준월 수주.*4/ })).toBeInTheDocument();
   });
 
   it('ignores a late response from the previously selected month', async () => {
@@ -325,13 +335,13 @@ describe('real-data overview', () => {
       return Promise.resolve({ item: { ...sales, month: '2026-09', orderCount: 6 } });
     });
     mount();
-    await screen.findByLabelText('수주 조회 월');
+    await screen.findByLabelText('기준월');
     await waitFor(() => expect(finishOctober).toBeDefined());
-    fireEvent.change(screen.getByLabelText('수주 조회 월'), { target: { value: '2026-09' } });
-    await screen.findByRole('button', { name: /선택 월 수주.*6/ });
+    fireEvent.change(screen.getByLabelText('기준월'), { target: { value: '2026-09' } });
+    await screen.findByRole('button', { name: /기준월 수주.*6/ });
     await act(async () => { finishOctober?.({ item: { ...sales, orderCount: 99 } }); });
-    expect(screen.getByRole('button', { name: /선택 월 수주.*6/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /선택 월 수주.*99/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /기준월 수주.*6/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /기준월 수주.*99/ })).not.toBeInTheDocument();
   });
 
   it('does not navigate to trend months outside the supported search range', async () => {
@@ -343,11 +353,84 @@ describe('real-data overview', () => {
       } : sales,
     }));
     mount();
-    await screen.findByRole('button', { name: /선택 월 수주.*4/ });
-    fireEvent.change(screen.getByLabelText('수주 조회 월'), { target: { value: '1900-01' } });
+    await screen.findByRole('button', { name: /기준월 수주.*4/ });
+    fireEvent.change(screen.getByLabelText('기준월'), { target: { value: '1900-01' } });
     const bar = await screen.findByRole('button', { name: /1899-08 수주 공급가액/ });
     expect(bar).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(bar);
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/);
+  });
+
+  const openSettings = async () => {
+    const button = await screen.findByRole('button', { name: '위젯 설정' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    return screen.findByRole('dialog', { name: '위젯 설정' });
+  };
+
+  it('offers only permitted widgets in the settings dialog', async () => {
+    get.mockImplementation(async () => ({ item: { ...overview, canReadSales: false } }));
+    mount();
+    const dialog = await openSettings();
+    expect(within(dialog).getByRole('switch', { name: '최근 공지' })).toBeChecked();
+    expect(within(dialog).queryByRole('switch', { name: '수주 흐름' })).not.toBeInTheDocument();
+  });
+
+  it('saves a switched-off widget and removes it from the screen', async () => {
+    put.mockImplementation((async (_path: string, body: { widgets: Saved[] }) => ({ item: body })) as typeof apiPut);
+    mount();
+    const dialog = await openSettings();
+    fireEvent.click(within(dialog).getByRole('switch', { name: '최근 공지' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: '최근 공지' })).not.toBeInTheDocument());
+    expect(put).toHaveBeenCalledWith('/api/v1/dashboard/widgets', {
+      widgets: expect.arrayContaining([{ key: 'gw.notice', x: 0, y: 0, enabled: false }]),
+    });
+  });
+
+  it('moves a preview widget with the arrow keys and saves its position', async () => {
+    put.mockImplementation((async (_path: string, body: { widgets: Saved[] }) => ({ item: body })) as typeof apiPut);
+    mount();
+    const dialog = await openSettings();
+    const pending = within(dialog).getByTestId('preview-gw.pending');
+    fireEvent.keyDown(pending, { key: 'ArrowRight' });
+    expect(pending).toHaveAttribute('data-position', '1,0');
+    fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/api/v1/dashboard/widgets', {
+      widgets: expect.arrayContaining([{ key: 'gw.pending', x: 1, y: 0, enabled: true }]),
+    }));
+  });
+
+  it('keeps the dialog and its input when saving fails', async () => {
+    put.mockRejectedValue(new Error('저장에 실패했습니다.'));
+    mount();
+    const dialog = await openSettings();
+    fireEvent.click(within(dialog).getByRole('switch', { name: '최근 공지' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
+    expect(await within(dialog).findByText('저장에 실패했습니다.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('switch', { name: '최근 공지' })).not.toBeChecked();
+  });
+
+  it('does not request sales when every sales widget is switched off', async () => {
+    saved = off('sales.summary', 'sales.trend', 'sales.due');
+    mount();
+    await screen.findByText('검증용 운영 공지');
+    expect(get.mock.calls.some(([path]) => path.includes('/sales'))).toBe(false);
+    expect(screen.getByLabelText('기준월')).toBeInTheDocument();
+  });
+
+  it('shows the default layout and blocks saving when settings cannot be loaded', async () => {
+    saved = new Error('unavailable');
+    mount();
+    expect(await screen.findByText('검증용 운영 공지')).toBeInTheDocument();
+    expect(screen.getByText(/위젯 설정을 불러오지 못해/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '위젯 설정' })).toBeDisabled();
+  });
+
+  it('explains an empty screen when every widget is switched off', async () => {
+    saved = off('gw.pending', 'gw.draft', 'gw.revision', 'gw.todo', 'gw.notice', 'gw.reference', 'gw.final',
+      'sales.summary', 'sales.trend', 'sales.due');
+    mount();
+    expect(await screen.findByText(/켜진 위젯이 없습니다/)).toBeInTheDocument();
   });
 });

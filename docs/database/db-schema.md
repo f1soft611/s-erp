@@ -335,6 +335,20 @@
 - 적용 스크립트는 [20261102_001_create_menu_favorites.sql](20261102/20261102_001_create_menu_favorites.sql), 롤백은 [20261102_001_rollback.sql](20261102/20261102_001_rollback.sql)에 기록한다. 실제 DB 반영 여부는 날짜별 변경 이력을 확인한다.
 - 표시명 추가는 [20261102_002_add_menu_favorite_name.sql](20261102/20261102_002_add_menu_favorite_name.sql), 롤백은 [20261102_002_rollback.sql](20261102/20261102_002_rollback.sql)에 기록한다. custom name이 남아 있으면 롤백이 중단된다.
 
+### 2-10-3. tb_user_dashboard_widget (20261224_001, 미적용)
+
+| 컬럼 | 타입 | 설명 |
+| --- | --- | --- |
+| tenant_id | bigint | PK, 소속 tenant |
+| user_id | bigint | PK, 소유 사용자 |
+| widget_key | varchar(60) | PK, 프론트 위젯 키 |
+| pos_x | smallint | 가로 위치 0~2 |
+| pos_y | smallint | 세로 위치 0~199 |
+| enabled_yn | char(1) | 활성 여부 Y/N |
+| updated_at | timestamp | 저장 일시 |
+
+역할: 사용자별 나의 담당업무 위젯의 활성 여부와 배치를 저장
+
 ### 2-11. tb_permission
 
 | 컬럼            | 타입      | 설명                       |
