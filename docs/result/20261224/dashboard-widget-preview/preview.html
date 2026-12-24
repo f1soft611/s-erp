@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나의 담당업무 위젯 시안</title>
+<style>
+  :root { --line:#e2e8f0; --muted:#64748b; --primary:#2563eb; --bg:#f6f8fb; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:#0f172a; font:14px/1.5 "Pretendard","Malgun Gothic",sans-serif; }
+  .note { background:#fef9c3; padding:6px 16px; font-size:12px; }
+  header { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:16px; }
+  header h1 { font-size:20px; margin:0; flex:1; }
+  button, input { font:inherit; }
+  button { border:1px solid var(--line); background:#fff; border-radius:6px; padding:6px 14px; cursor:pointer; }
+  button.primary { background:var(--primary); border-color:var(--primary); color:#fff; }
+  .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:130px; gap:12px; padding:0 16px 24px; }
+  .grid > [data-key] { grid-column:var(--x) / span var(--w); grid-row:var(--y) / span var(--h); }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px; overflow:hidden; min-width:0; }
+  .card h3 { margin:0 0 8px; font-size:13px; display:flex; justify-content:space-between; gap:8px; }
+  .tag { font-weight:400; color:var(--muted); font-size:11px; }
+  .num { font-size:30px; font-weight:800; }
+  .row { border:1px solid var(--line); border-radius:6px; padding:6px 10px; margin-bottom:6px; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bars { display:flex; gap:12px; align-items:flex-end; height:190px; }
+  .bars div { flex:1; background:#bfdbfe; border-radius:4px 4px 0 0; }
+  .bars div:last-child { background:var(--primary); }
+  .three { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .three b { display:block; font-size:22px; }
+  .empty { grid-column:1/-1; text-align:center; color:var(--muted); padding:40px; }
+
+  dialog { width:min(1000px,94vw); max-height:92vh; border:0; border-radius:10px; padding:0; }
+  dialog::backdrop { background:rgba(15,23,42,.45); }
+  .dlg-head, .dlg-foot { display:flex; gap:8px; align-items:center; padding:12px 16px; border-bottom:1px solid var(--line); }
+  .dlg-foot { border:0; border-top:1px solid var(--line); justify-content:flex-end; }
+  .dlg-foot .left { margin-right:auto; }
+  .dlg-body { display:grid; grid-template-columns:260px minmax(0,1fr); height:min(720px,72vh); }
+  .list, .preview { overflow:auto; padding:12px 16px; }
+  .list { border-right:1px solid var(--line); }
+  .list h4 { margin:12px 0 4px; color:var(--muted); font-size:12px; }
+  .list label { display:flex; gap:8px; align-items:center; padding:5px 0; cursor:pointer; }
+  .list label span:nth-child(2) { flex:1; }
+  .preview { background:var(--bg); }
+  .preview .grid { grid-auto-rows:72px; gap:8px; padding:8px 0 80px; }
+  .skel { background:#fff; border:1px solid #cbd5e1; border-radius:6px; padding:8px; cursor:grab; overflow:hidden; font-size:12px; user-select:none; display:flex; flex-direction:column; }
+  .sk { flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column; gap:6px; padding-top:6px; }
+  .sk b { display:block; flex-shrink:0; border-radius:3px; background:#e2e8f0; height:8px; }
+  .sk b.strong { background:#cbd5e1; }
+  .sk .line { display:flex; flex-shrink:0; align-items:center; gap:6px; border:1px solid var(--line); border-radius:4px; padding:5px; }
+  .sk .metrics { display:flex; gap:16px; }
+  .sk .metrics span { flex:1; display:flex; flex-direction:column; gap:6px; }
+  .sk .chart { flex:1; display:flex; align-items:flex-end; gap:8px; border-bottom:1px solid var(--line); }
+  .sk .chart b { flex:1; }
+  .skel:hover, .skel:focus-visible { border-color:var(--primary); box-shadow:0 2px 8px rgba(37,99,235,.18); }
+  .skel .grip { display:inline-block; padding-right:6px; color:var(--muted); font-size:15px; touch-action:none; }
+  .skel.placeholder { background:#dbeafe; border:2px dashed var(--primary); box-shadow:none; }
+  .skel.placeholder > * { visibility:hidden; }
+  .skel.ghost { position:fixed; z-index:10; margin:0; pointer-events:none; opacity:.95; transform:rotate(1.5deg); box-shadow:0 12px 28px rgba(15,23,42,.28); }
+  body.dragging, body.dragging * { cursor:grabbing !important; }
+
+  @media (max-width:767px) {
+    .grid { grid-template-columns:minmax(0,1fr); }
+    #board > [data-key] { grid-column:auto; grid-row:auto / span var(--h); }
+    #board > [data-key="sales.summary"] { grid-row:auto / span 2; }
+    .preview .grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .dlg-body { grid-template-columns:minmax(0,1fr); height:65vh; overflow:auto; }
+    .list, .preview { overflow:visible; }
+    .list { border-right:0; }
+  }
+</style>
+</head>
+<body>
+<div class="note">화면 시안입니다. 숫자와 목록은 가짜 값이며, 저장해도 새로고침하면 처음 상태로 돌아갑니다.</div>
+<header>
+  <h1>나의 담당업무</h1>
+  <label>기준월 <input type="month" value="2026-12"></label>
+  <button id="open">위젯 설정</button>
+  <button>새로고침</button>
+</header>
+<main class="grid" id="board"></main>
+
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <div class="dlg-head"><b id="dlg-title">위젯 설정</b><span class="tag">왼쪽에서 켜고 끄고, 오른쪽 위젯을 끌어서 원하는 칸에 놓습니다 (키보드: 선택 후 방향키)</span></div>
+  <div class="dlg-body">
+    <div class="list" id="list"></div>
+    <div class="preview"><span class="tag">배치 미리보기</span><div class="grid" id="skeleton"></div></div>
+  </div>
+  <div class="dlg-foot">
+    <button class="left" id="reset">기본값으로</button>
+    <button id="cancel">취소</button>
+    <button class="primary" id="save">저장</button>
+  </div>
+</dialog>
+
+<script>
+const SIZE = { s:'소', m:'중', w:'와이드', f:'전체' };
+const rows = (...t) => t.map(x => `<div class="row">${x}</div>`).join('');
+const num = (n, hint) => `<div class="num">${n}<small style="font-size:14px">건</small></div><div class="tag">${hint}</div>`;
+const W = [
+  ['gw.pending','그룹웨어','내가 처리할 결재','s', num(3,'내 결재 순서에 도착한 문서')],
+  ['gw.draft','그룹웨어','내 임시저장','s', num(1,'이어서 작성할 기안')],
+  ['gw.revision','그룹웨어','내 보완 필요','s', num(0,'보완요청 문서')],
+  ['gw.todo','그룹웨어','지금 결재할 업무','w', rows('[결재대기] 12월 구매 품의서','[결재대기] 연차 신청서','[보완요청] 설비 수리 기안','[결재대기] 출장 신청서')],
+  ['gw.notice','그룹웨어','최근 공지','m', rows('[고정] 연말 마감 일정 안내','시스템 점검 안내','1월 교육 일정','사내 규정 개정','주차 안내')],
+  ['gw.reference','그룹웨어','내가 확인할 문서','m', rows('주간 업무 보고','회의록 공유')],
+  ['gw.final','그룹웨어','최종 확인할 문서','m', rows('비품 구매 신청 (승인)')],
+  ['sales.summary','영업','기준월 수주 요약','f', '<div class="three"><div><b>24건</b><span class="tag">수주</span></div><div><b>3.2억</b><span class="tag">공급가액</span></div><div><b>3.5억</b><span class="tag">총액</span></div></div>'],
+  ['sales.trend','영업','수주 흐름 (6개월)','w', '<div class="bars">' + [45,60,52,75,66,90].map(h => `<div style="height:${h}%"></div>`).join('') + '</div>'],
+  ['sales.due','영업','다가오는 납기','m', rows('D-0 SO-20261201-003','D-2 SO-20261205-001','D-4 SO-20261210-007','D-6 SO-20261215-002')],
+].map(([key, group, title, size, body]) => ({ key, group, title, size, body }));
+
+const byKey = Object.fromEntries(W.map(w => [w.key, w]));
+const SPAN = { s:[1,1], m:[1,2], w:[2,2], f:[3,1] };
+const DEFAULT = ['gw.pending','gw.draft','gw.revision','gw.todo','gw.notice','sales.summary','sales.trend','sales.due'];
+const $ = id => document.getElementById(id);
+
+// 배치 항목: { key, x(0~2), y(0~) }
+const box = it => { const [w, h] = SPAN[byKey[it.key].size]; return { ...it, w, h }; };
+const hit = (a, b) => { const p = box(a), q = box(b); return p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h; };
+const free = (it, others) => it.x + box(it).w <= 3 && !others.some(o => hit(it, o));
+const byPosition = (a, b) => a.y - b.y || a.x - b.x;
+
+// 새로 켠 위젯은 처음 들어갈 수 있는 자리에 놓는다
+function add(layout, key) {
+  for (let y = 0; ; y++) for (let x = 0; x < 3; x++) {
+    const it = { key, x, y };
+    if (free(it, layout)) return [...layout, it];
+  }
+}
+// 아무 위젯도 없는 줄만 없앤다. 일부러 남긴 빈칸은 유지한다
+function trim(layout) {
+  const used = new Set(layout.flatMap(it => Array.from({ length:box(it).h }, (_, i) => it.y + i)));
+  return layout.map(it => ({ ...it, y:[...used].filter(r => r < it.y).length }));
+}
+// key 위젯을 (x, y)에 놓는다. 크기가 같은 위젯 하나와 겹치면 자리를 맞바꾸고,
+// 그 밖에는 겹치는 위젯을 같은 열에서 아래로 민다
+function place(layout, key, x, y) {
+  const origin = layout.find(it => it.key === key);
+  const moved = { key, x:Math.min(Math.max(x, 0), 3 - box(origin).w), y:Math.max(y, 0) };
+  const others = layout.filter(it => it.key !== key).sort(byPosition);
+  const hits = others.filter(it => hit(it, moved));
+  if (hits.length === 1 && byKey[hits[0].key].size === byKey[key].size) {
+    const swapped = { key:hits[0].key, x:origin.x, y:origin.y };
+    const rest = others.filter(it => it !== hits[0]);
+    if (free(swapped, [moved, ...rest])) return trim([moved, swapped, ...rest]);
+  }
+  const result = [moved];
+  for (const it of others) {
+    const next = { ...it };
+    while (!free(next, result)) next.y++;
+    result.push(next);
+  }
+  return trim(result);
+}
+const defaults = () => DEFAULT.reduce(add, []);
+let saved = defaults(), draft = [];
+
+const vars = it => { const b = box(it); return `--x:${b.x + 1};--y:${b.y + 1};--w:${b.w};--h:${b.h}`; };
+
+function renderBoard() {
+  // 모바일은 위에서 아래, 왼쪽에서 오른쪽 순서로 한 줄씩 보인다
+  $('board').innerHTML = [...saved].sort(byPosition).map(it => {
+    const w = byKey[it.key];
+    return `<section class="card" data-key="${it.key}" style="${vars(it)}"><h3>${w.title}<span class="tag">${w.group}</span></h3>${w.body}</section>`;
+  }).join('') || '<div class="empty">켜진 위젯이 없습니다. 위젯 설정에서 선택해 주세요.</div>';
+}
+
+// 미리보기 카드 안에 실제 위젯의 내용 모양을 흉내 낸다
+function skeleton(key) {
+  const metric = '<span><b class="strong" style="width:35%;height:16px"></b><b style="width:70%;height:6px"></b></span>';
+  let body;
+  if (['gw.pending','gw.draft','gw.revision'].includes(key)) body = `<div class="metrics">${metric}</div>`;
+  else if (key === 'sales.summary') body = `<div class="metrics">${metric.repeat(3)}</div>`;
+  else if (key === 'sales.trend') body = '<div class="chart">' + [45,60,52,75,66,90].map(h => `<b ${h === 90 ? 'class="strong"' : ''} style="height:${h}%"></b>`).join('') + '</div>';
+  else body = [75,60,85,50].map(w => `<div class="line">${key === 'sales.due' ? '<b class="strong" style="width:16px;height:16px"></b>' : ''}<b style="width:${w}%"></b></div>`).join('');
+  return `<div class="sk" aria-hidden="true">${body}</div>`;
+}
+
+function renderDialog() {
+  const on = new Set(draft.map(it => it.key));
+  $('list').innerHTML = ['그룹웨어','영업'].map(g => `<h4>${g}</h4>` + W.filter(w => w.group === g).map(w =>
+    `<label><input type="checkbox" data-key="${w.key}" ${on.has(w.key) ? 'checked' : ''}><span>${w.title}</span><span class="tag">${SIZE[w.size]}</span></label>`
+  ).join('')).join('');
+  $('skeleton').innerHTML = [...draft].sort(byPosition).map(it => {
+    const w = byKey[it.key];
+    return `<div class="skel" tabindex="0" data-key="${it.key}" style="${vars(it)}" aria-label="${w.title}, 방향키로 이동"><span class="grip" aria-hidden="true">⠿</span>${w.title}${skeleton(it.key)}</div>`;
+  }).join('') || '<div class="empty">켜진 위젯이 없습니다.</div>';
+}
+
+$('open').onclick = () => { draft = saved.map(it => ({ ...it })); renderDialog(); $('dlg').showModal(); };
+$('cancel').onclick = () => $('dlg').close();
+$('save').onclick = () => { saved = draft; renderBoard(); $('dlg').close(); };
+$('reset').onclick = () => { draft = defaults(); renderDialog(); };
+$('list').onchange = e => {
+  const k = e.target.dataset.key;
+  draft = e.target.checked ? add(draft, k) : trim(draft.filter(it => it.key !== k));
+  renderDialog();
+};
+
+const sk = $('skeleton');
+const scroller = sk.closest('.preview');
+const nodeOf = key => sk.querySelector(`[data-key="${key}"]`);
+
+// 배치를 화면에 반영한다. 밀려나는 위젯은 미끄러지듯 움직인다
+function apply(layout) {
+  for (const it of layout) {
+    const n = nodeOf(it.key);
+    const a = n.getBoundingClientRect();
+    n.style.cssText = vars(it);
+    const b = n.getBoundingClientRect();
+    const dx = a.left - b.left, dy = a.top - b.top;
+    if (dx || dy) n.animate([{ transform:`translate(${dx}px,${dy}px)` }, { transform:'none' }], { duration:140, easing:'ease-out' });
+  }
+  draft = layout;
+}
+
+sk.onpointerdown = e => {
+  const el = e.target.closest('.skel');
+  if (!el || e.button !== 0) return;
+  // 터치는 손잡이(⠿)로만 끈다. 나머지 영역은 스크롤에 남겨 둔다
+  if (e.pointerType === 'touch' && !e.target.closest('.grip')) return;
+  e.preventDefault();
+  const key = el.dataset.key;
+  const rect = el.getBoundingClientRect();
+  const offX = e.clientX - rect.left, offY = e.clientY - rect.top;
+  const start = draft.map(it => ({ ...it }));
+  let ghost = null, x = e.clientX, y = e.clientY, timer = null, last = '';
+
+  const update = () => {
+    ghost.style.left = `${x - offX}px`;
+    ghost.style.top = `${y - offY}px`;
+    // 끌고 있는 위젯의 왼쪽 위 모서리에 가장 가까운 칸
+    const g = sk.getBoundingClientRect();
+    const gap = 8, col = (g.width - gap * 2) / 3 + gap, row = 72 + gap;
+    const cx = Math.round((x - offX - g.left) / col);
+    const cy = Math.round((y - offY - g.top - gap) / row);
+    if (last === `${cx},${cy}`) return;
+    last = `${cx},${cy}`;
+    apply(place(start, key, cx, cy));
+  };
+  const onMove = ev => {
+    x = ev.clientX; y = ev.clientY;
+    if (!ghost) {
+      if (Math.hypot(x - e.clientX, y - e.clientY) < 4) return;
+      ghost = el.cloneNode(true);
+      ghost.removeAttribute('data-key');
+      ghost.classList.add('ghost');
+      ghost.style.width = `${rect.width}px`;
+      ghost.style.height = `${rect.height}px`;
+      $('dlg').append(ghost);
+      el.classList.add('placeholder');
+      document.body.classList.add('dragging');
+      // 미리보기 가장자리에 가까우면 자동 스크롤
+      timer = setInterval(() => {
+        const view = scroller.getBoundingClientRect();
+        const step = y < view.top + 40 ? -10 : y > view.bottom - 40 ? 10 : 0;
+        if (step) { scroller.scrollTop += step; update(); }
+      }, 16);
+    }
+    update();
+  };
+  const finish = cancelled => {
+    removeEventListener('pointermove', onMove);
+    removeEventListener('pointerup', onUp);
+    removeEventListener('pointercancel', onCancel);
+    removeEventListener('keydown', onKey, true);
+    clearInterval(timer);
+    ghost?.remove();
+    document.body.classList.remove('dragging');
+    if (cancelled) draft = start;
+    renderDialog();
+  };
+  const onUp = () => finish(false);
+  const onCancel = () => finish(true);
+  const onKey = ev => {
+    if (ev.key !== 'Escape') return;
+    ev.preventDefault(); ev.stopPropagation();
+    finish(true);
+  };
+  addEventListener('pointermove', onMove);
+  addEventListener('pointerup', onUp);
+  addEventListener('pointercancel', onCancel);
+  addEventListener('keydown', onKey, true);
+};
+
+sk.onkeydown = e => {
+  const step = { ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1] }[e.key];
+  const el = e.target.closest('.skel');
+  if (!step || !el) return;
+  e.preventDefault();
+  const key = el.dataset.key;
+  const it = draft.find(o => o.key === key);
+  draft = place(draft, key, it.x + step[0], it.y + step[1]);
+  renderDialog();
+  nodeOf(key).focus();
+};
+renderBoard();
+</script>
+</body>
+</html>

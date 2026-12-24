@@ -1,4 +1,4 @@
-import { Box, Button, ButtonBase, Chip, Stack, TextField, Tooltip, Typography, alpha } from '@mui/material';
+import { Box, Button, ButtonBase, Chip, Skeleton, Stack, Tooltip, Typography, alpha } from '@mui/material';
 import ShoppingBagOutlined from '@mui/icons-material/ShoppingBagOutlined';
 import AccountBalanceWalletOutlined from '@mui/icons-material/AccountBalanceWalletOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
@@ -8,7 +8,7 @@ import ArrowOutwardRounded from '@mui/icons-material/ArrowOutwardRounded';
 import { useNavigate } from 'react-router-dom';
 import type { DashboardSales } from '../types/overview';
 import { formatNumber, isDashboardMonth, salesDuePath, salesMonthPath } from '../services/overview.service';
-import { MetricCard, OverviewEmpty, OverviewError, OverviewListRow, OverviewPanel, SalesOverviewSkeleton } from './OverviewWidgets';
+import { MetricCard, OverviewEmpty, OverviewListRow, OverviewPanel } from './OverviewWidgets';
 
 function compactMoney(value: number) {
   if (value >= 100000000) return `${formatNumber(Math.round(value / 10000000) / 10)}억`;
@@ -65,52 +65,61 @@ function SalesTrend({ rows, selectedMonth }: { rows: DashboardSales['trend']; se
   );
 }
 
-export function SalesOverview({ month, onMonthChange, data, loading, error, onRetry }: {
-  month: string; onMonthChange: (month: string) => void; data: DashboardSales | null;
-  loading: boolean; error: boolean; onRetry: () => void;
-}) {
+/** data가 없을 때: 조회 중이면 뼈대, 실패하면 안내(다시 조회는 화면 상단에 한 번만 둔다). */
+type SalesWidgetProps = { data: DashboardSales | null; loading: boolean };
+const unavailable = <OverviewEmpty>수주 데이터를 표시할 수 없습니다.</OverviewEmpty>;
+
+export function SalesSummaryWidget({ data, loading }: SalesWidgetProps) {
+  const navigate = useNavigate();
+  const open = () => { if (data) navigate(salesMonthPath(data.month)); };
+  return (
+    <Box component="section" aria-label="기준월 수주 요약" sx={{ height: '100%', minWidth: 0 }}>
+      {!data && !loading ? (
+        <OverviewPanel title="기준월 수주 요약" icon={<ShoppingBagOutlined fontSize="small" />}>{unavailable}</OverviewPanel>
+      ) : (
+        <Box role={loading ? 'status' : undefined} aria-label={loading ? '수주 현황 불러오는 중' : undefined} sx={{ height: '100%' }}>
+        <Box aria-hidden={loading || undefined} sx={{ height: '100%', display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3,minmax(0,1fr))' }, gap: 2 }}>
+          <MetricCard loading={loading} label="기준월 수주" value={data?.orderCount ?? 0} unit="건"
+            hint={data ? `${data.from} ~ ${data.to}` : '0000-00-00 ~ 0000-00-00'}
+            icon={<ShoppingBagOutlined fontSize="small" />} onClick={open} />
+          <MetricCard loading={loading} label="수주 공급가액" value={data?.supplyAmount ?? 0} unit="원" tone="success"
+            hint="부가세 제외 · 상세 공급가액 합계" icon={<AccountBalanceWalletOutlined fontSize="small" />} onClick={open} />
+          <MetricCard loading={loading} label="수주 총액" value={data?.totalAmount ?? 0} unit="원"
+            hint="부가세 포함 · 매출액과 구분" icon={<ReceiptLongOutlined fontSize="small" />} onClick={open} />
+        </Box>
+        </Box>
+      )}
+    </Box>
+  );
+}
+
+export function SalesTrendWidget({ data, loading }: SalesWidgetProps) {
+  return (
+    <OverviewPanel title="수주 흐름" caption={data ? `${data.trend[0].month} — ${data.month} · 공급가액 기준` : '공급가액 기준'}
+      icon={<TrendingUpRounded fontSize="small" />}
+      action={<Chip size="small" variant="outlined" label="최근 6개월" sx={{ fontSize: '0.68rem' }} />}>
+      {data ? <>
+        <SalesTrend rows={data.trend} selectedMonth={data.month} />
+        <Typography sx={{ mt: 1, color: 'text.secondary', fontSize: '0.7rem' }}>
+          월별 막대를 선택하면 해당 기간의 수주현황으로 이동합니다.
+        </Typography>
+      </> : loading ? <Skeleton data-testid="trend-skeleton" variant="rounded" height={220} /> : unavailable}
+    </OverviewPanel>
+  );
+}
+
+export function SalesDueWidget({ data, loading }: SalesWidgetProps) {
   const navigate = useNavigate();
   return (
-    <Box component="section" aria-label="영업 현황" sx={{ minWidth: 0 }}>
-      <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ justifyContent: 'space-between', gap: 2, mb: 2, alignItems: { sm: 'center' } }}>
-        <Box>
-          <Typography component="h2" sx={{ fontSize: '1.05rem', fontWeight: 750 }}>영업 현황</Typography>
-          <Typography sx={{ mt: 0.5, fontSize: '0.78rem', color: 'text.secondary' }}>
-            수주일 기준 · 활성 수주 · 금액 단위 원
-          </Typography>
-        </Box>
-        <TextField type="month" label="수주 조회 월" size="small" margin="none" value={month}
-          onChange={(event) => { if (isDashboardMonth(event.target.value)) onMonthChange(event.target.value); }}
-          slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: '1900-01', max: '9998-12' } }}
-          sx={{ width: { xs: '100%', sm: 176 }, '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1 } }} />
-      </Stack>
-      {error ? <OverviewError label="수주 현황" onRetry={onRetry} /> : loading || !data ? <SalesOverviewSkeleton /> : (
-        <Stack spacing={2.5}>
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3,minmax(0,1fr))' }, gap: 2 }}>
-            <MetricCard label="선택 월 수주" value={data.orderCount} unit="건" hint={`${data.from} ~ ${data.to}`}
-              icon={<ShoppingBagOutlined fontSize="small" />} onClick={() => navigate(salesMonthPath(data.month))} />
-            <MetricCard label="수주 공급가액" value={data.supplyAmount} unit="원" hint="부가세 제외 · 상세 공급가액 합계"
-              icon={<AccountBalanceWalletOutlined fontSize="small" />} tone="success" onClick={() => navigate(salesMonthPath(data.month))} />
-            <MetricCard label="수주 총액" value={data.totalAmount} unit="원" hint="부가세 포함 · 매출액과 구분"
-              icon={<ReceiptLongOutlined fontSize="small" />} onClick={() => navigate(salesMonthPath(data.month))} />
-          </Box>
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1.15fr 1fr' }, gap: 2.5 }}>
-            <OverviewPanel title="수주 흐름" caption={`${data.trend[0].month} — ${data.month} · 공급가액 기준`}
-              icon={<TrendingUpRounded fontSize="small" />}
-              action={<Chip size="small" variant="outlined" label="최근 6개월" sx={{ fontSize: '0.68rem' }} />}>
-              <SalesTrend rows={data.trend} selectedMonth={data.month} />
-              <Typography sx={{ mt: 2, color: 'text.secondary', fontSize: '0.7rem' }}>
-                월별 막대를 선택하면 해당 기간의 수주현황으로 이동합니다.
-              </Typography>
-            </OverviewPanel>
-            <OverviewPanel focus title="다가오는 납기" caption="오늘부터 7일 · 등록 기준 / 출하 미반영"
-              icon={<EventAvailableOutlined fontSize="small" />}
-              action={<Typography sx={{ fontSize: '0.7rem', color: 'text.secondary', whiteSpace: 'nowrap' }}>전체 {formatNumber(data.upcomingCount)}건</Typography>}
-              footer={<><Typography>가까운 납기 {data.upcoming.length}건 표시</Typography>
-                <Button size="small" onClick={() => navigate(salesDuePath(data.asOfDate))} aria-label="납기 예정 수주 전체 보기">
-                {formatNumber(data.upcomingCount)}건 전체 보기 <ArrowOutwardRounded sx={{ ml: 0.5, fontSize: 14 }} />
-                </Button></>}>
-              {data.upcoming.length === 0 ? <OverviewEmpty>예정된 납기가 없습니다.</OverviewEmpty> : (
+    <OverviewPanel focus title="다가오는 납기" caption="오늘부터 7일 · 등록 기준 / 출하 미반영"
+      icon={<EventAvailableOutlined fontSize="small" />}
+      action={data && <Typography sx={{ fontSize: '0.7rem', color: 'text.secondary', whiteSpace: 'nowrap' }}>전체 {formatNumber(data.upcomingCount)}건</Typography>}
+      footer={data && <><Typography>가까운 납기 {data.upcoming.length}건 표시</Typography>
+        <Button size="small" onClick={() => navigate(salesDuePath(data.asOfDate))} aria-label="납기 예정 수주 전체 보기">
+        {formatNumber(data.upcomingCount)}건 전체 보기 <ArrowOutwardRounded sx={{ ml: 0.5, fontSize: 14 }} />
+        </Button></>}>
+      {!data ? (loading ? <Skeleton data-testid="due-skeleton" variant="rounded" height={180} /> : unavailable)
+        : data.upcoming.length === 0 ? <OverviewEmpty>예정된 납기가 없습니다.</OverviewEmpty> : (
                 <Stack spacing={1}>
                   {data.upcoming.map((item) => {
                     const days = Math.round((Date.parse(`${item.deliveryDt}T00:00:00Z`) - Date.parse(`${data.asOfDate}T00:00:00Z`)) / 86400000);
@@ -139,14 +148,7 @@ export function SalesOverview({ month, onMonthChange, data, loading, error, onRe
                     </OverviewListRow>
                   ); })}
                 </Stack>
-              )}
-            </OverviewPanel>
-          </Box>
-          <Typography sx={{ fontSize: '0.7rem', color: 'text.secondary', textAlign: 'right' }}>
-            수주 조회 {new Date(data.fetchedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
-          </Typography>
-        </Stack>
       )}
-    </Box>
+    </OverviewPanel>
   );
 }

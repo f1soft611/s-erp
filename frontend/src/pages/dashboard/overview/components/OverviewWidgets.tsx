@@ -36,7 +36,7 @@ export function OverviewPanel({ title, caption, icon, action, children, loading 
         </Box>
         {action}
       </Stack>
-      <Box sx={{ px: focus ? 1.75 : { xs: 2, sm: 2.5 }, pb: focus ? 1.75 : 2.5, flex: 1 }}>{children}</Box>
+      <Box sx={{ px: focus ? 1.75 : { xs: 2, sm: 2.5 }, pb: focus ? 1.75 : 2.5, flex: 1, minHeight: 0, overflowY: 'auto' }}>{children}</Box>
       {footer && <Stack direction="row" sx={{
         px: { xs: 2, sm: 2.5 }, py: 1.25, borderTop: '1px solid', borderColor: 'divider',
         justifyContent: 'space-between', alignItems: 'center', gap: 1, flexWrap: 'wrap',
@@ -75,7 +75,7 @@ export function MetricCard({ label, value, unit, hint, icon, tone = 'primary', o
     <ButtonBase onClick={onClick} disabled={loading} data-testid={loading ? 'metric-skeleton' : undefined}
       aria-label={loading ? undefined : `${label} ${formatNumber(value)}${unit}`} sx={(theme) => ({
       display: 'flex', flexDirection: 'column', alignItems: 'stretch', textAlign: 'left',
-      minWidth: 0, width: '100%', p: { xs: 2, sm: 2.5 }, borderRadius: 1,
+      minWidth: 0, width: '100%', height: '100%', p: { xs: 2, sm: 2.5 }, borderRadius: 1,
       border: '1px solid', borderColor: theme.palette.divider, bgcolor: 'background.paper',
       transition: 'border-color 160ms, box-shadow 160ms',
       '&:hover': { borderColor: theme.palette[tone].main, boxShadow: `0 8px 24px ${alpha(theme.palette[tone].main, 0.09)}` },
@@ -198,49 +198,3 @@ function SkeletonList({ kind }: { kind: 'work' | 'notice' | 'due' }) {
   );
 }
 
-export function SalesOverviewSkeleton() {
-  return (
-    <Box role="status" aria-label="수주 현황 불러오는 중">
-      <Stack aria-hidden="true" spacing={2.5}>
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3,minmax(0,1fr))' }, gap: 2 }}>
-          <MetricCard loading label="선택 월 수주" value={0} unit="건" hint="0000-00-00 ~ 0000-00-00" icon={null} onClick={() => {}} />
-          <MetricCard loading label="수주 공급가액" value={0} unit="원" hint="부가세 제외 · 상세 공급가액 합계" icon={null} tone="success" onClick={() => {}} />
-          <MetricCard loading label="수주 총액" value={0} unit="원" hint="부가세 포함 · 매출액과 구분" icon={null} onClick={() => {}} />
-        </Box>
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1.15fr 1fr' }, gap: 2.5 }}>
-          <Box data-testid="trend-skeleton">
-            <OverviewPanel loading title="수주 흐름" caption="0000-00 — 0000-00 · 공급가액 기준" icon={null}
-              action={<Skeleton width={64} height={24} />}>
-              <Box sx={{ pt: 1 }}>
-                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(6,minmax(0,1fr))', gap: { xs: 0.5, sm: 1.5 }, borderBottom: '1px solid', borderColor: 'divider' }}>
-                  {[48, 62, 54, 80, 72, 90].map((height, index) => (
-                    <Stack key={index} sx={{ height: 204, justifyContent: 'flex-end', alignItems: 'center', px: 0.4, pt: 1 }}>
-                      <Skeleton width="75%" height={14} sx={{ mb: 1 }} />
-                      <Skeleton variant="rounded" sx={{ height: `${height}%`, width: '66%', maxWidth: 54, borderRadius: '4px 4px 0 0' }} />
-                    </Stack>
-                  ))}
-                </Box>
-                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(6,minmax(0,1fr))', gap: { xs: 0.5, sm: 1.5 }, mt: 1.5 }}>
-                  {[0, 1, 2, 3, 4, 5].map((month) => (
-                    <Typography key={month} sx={{ fontSize: '0.7rem', display: 'flex', justifyContent: 'center' }}><SkeletonText width="65%">0월</SkeletonText></Typography>
-                  ))}
-                </Box>
-              </Box>
-              <Typography sx={{ mt: 2, fontSize: '0.7rem' }}>
-                <SkeletonText>월별 막대를 선택하면 해당 기간의 수주현황으로 이동합니다.</SkeletonText>
-              </Typography>
-            </OverviewPanel>
-          </Box>
-          <Box data-testid="due-skeleton">
-            <OverviewPanel loading focus title="다가오는 납기" caption="오늘부터 7일 · 등록 기준 / 출하 미반영" icon={null}
-              action={<Skeleton width={48} height={22} />}
-              footer={<><Skeleton width={110} height={18} /><Skeleton width={80} height={28} /></>}>
-              <SkeletonList kind="due" />
-            </OverviewPanel>
-          </Box>
-        </Box>
-        <Typography sx={{ fontSize: '0.7rem', textAlign: 'right' }}><Skeleton width={110} sx={{ ml: 'auto' }}><span>수주 조회 시각</span></Skeleton></Typography>
-      </Stack>
-    </Box>
-  );
-}

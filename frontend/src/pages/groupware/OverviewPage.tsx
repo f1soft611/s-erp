@@ -1,25 +1,23 @@
 import { useState } from 'react';
 import {
-  Box, Button, Chip, Container, Stack, Typography, alpha,
+  Alert, Box, Button, Container, Stack, TextField, Typography, alpha,
 } from '@mui/material';
 import RefreshRounded from '@mui/icons-material/RefreshRounded';
-import ArrowOutwardRounded from '@mui/icons-material/ArrowOutwardRounded';
-import TaskAltRounded from '@mui/icons-material/TaskAltRounded';
-import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
-import RateReviewOutlined from '@mui/icons-material/RateReviewOutlined';
-import NotificationsNoneRounded from '@mui/icons-material/NotificationsNoneRounded';
-import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
-import CalendarTodayOutlined from '@mui/icons-material/CalendarTodayOutlined';
-import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
-import { useNavigate } from 'react-router-dom';
+import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
 import { PageHeader } from '../../shared/components/PageHeader';
 import type { ModuleItem, PageContent } from '../dashboard/types/dashboard';
 import { useOverviewData } from '../dashboard/overview/hooks/useOverviewData';
-import { MetricCard, OverviewEmpty, OverviewError, OverviewListRow, OverviewPanel, OverviewSkeleton } from '../dashboard/overview/components/OverviewWidgets';
-import { SalesOverview } from '../dashboard/overview/components/SalesOverview';
+import { useWidgetLayout } from '../dashboard/overview/hooks/useWidgetLayout';
+import { OverviewEmpty, OverviewError, OverviewSkeleton } from '../dashboard/overview/components/OverviewWidgets';
+import { GroupwareWidget } from '../dashboard/overview/components/GroupwareWidgets';
+import { SalesDueWidget, SalesSummaryWidget, SalesTrendWidget } from '../dashboard/overview/components/SalesWidgets';
+import { WidgetBoard } from '../dashboard/overview/components/WidgetBoard';
+import { WidgetSettingsDialog } from '../dashboard/overview/components/WidgetSettingsDialog';
+import { SALES_WIDGET_KEYS, WIDGETS, type WidgetKey } from '../dashboard/overview/data/widgetCatalog';
+import { resolveLayout, toSaved } from '../dashboard/overview/data/widgetLayout';
+import { isDashboardMonth } from '../dashboard/overview/services/overview.service';
 import { DocumentStatusDetail } from './documents/status/components/DocumentStatusDetail';
 import type { DocumentApprovalDetail } from './documents/write/types/documentWrite.types';
-import { getApprovalStatusPresentation } from './documents/write/data/documentPresentation';
 
 type OverviewPageProps = {
   selectedModule: ModuleItem;
@@ -27,17 +25,32 @@ type OverviewPageProps = {
   content: PageContent;
 };
 
+const controlSx = {
+  bgcolor: 'background.paper', borderColor: 'divider', borderRadius: 1,
+  height: 34, px: 1.5, py: 0.75, '& .MuiButton-startIcon': { ml: 0 },
+};
+
 export function OverviewPage({ selectedModule, currentMenuName }: OverviewPageProps) {
-  const navigate = useNavigate();
-  const data = useOverviewData();
+  const widgets = useWidgetLayout();
+  // 영업 위젯을 모두 끈 사용자는 수주 집계를 조회하지 않는다.
+  const salesWanted = !widgets.loading && SALES_WIDGET_KEYS.some(
+    (key) => !widgets.saved.some((row) => row.key === key && !row.enabled));
+  const data = useOverviewData(salesWanted);
   const overview = data.overview;
+  const loading = data.overviewLoading || widgets.loading;
+  const available = overview
+    ? WIDGETS.filter((widget) => overview[widget.permission]).map((widget) => widget.key) : [];
+  const layout = resolveLayout(widgets.saved, available);
+  const salesVisible = layout.some((item) => SALES_WIDGET_KEYS.includes(item.key));
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [documentId, setDocumentId] = useState<number | null>(null);
   const [editingDocument, setEditingDocument] = useState<DocumentApprovalDetail | null>(null);
   const [detailVersion, setDetailVersion] = useState(0);
-  const approvalPath = overview?.approvalPath ?? '/groupware/doc/read';
-  const approval = overview?.approval;
-  const approvalPathForScope = (scope: 'MY_PENDING' | 'DRAFT' | 'REVISION_REQUESTED') =>
-    `${approvalPath}?${new URLSearchParams({ dashboardScope: scope })}`;
+
+  const refresh = () => {
+    if (widgets.error) widgets.reload();
+    data.refresh();
+  };
   const afterDocumentAction = (options?: { quiet?: boolean }) => {
     if (options?.quiet) {
       data.refreshQuietly();
@@ -46,6 +59,22 @@ export function OverviewPage({ selectedModule, currentMenuName }: OverviewPagePr
     setDetailVersion((v) => v + 1);
     data.refresh();
   };
+
+  const renderWidget = (key: WidgetKey) => {
+    const sales = { data: data.sales, loading: data.salesLoading };
+    if (key === 'sales.summary') return <SalesSummaryWidget {...sales} />;
+    if (key === 'sales.trend') return <SalesTrendWidget {...sales} />;
+    if (key === 'sales.due') return <SalesDueWidget {...sales} />;
+    return <GroupwareWidget widgetKey={key} overview={overview!} onOpenDocument={setDocumentId} onRetry={data.refresh} />;
+  };
+
+  // 상단 메시지는 한 번에 하나만 보인다.
+  const message = widgets.error
+    ? <Alert severity="warning">위젯 설정을 불러오지 못해 기본 배치로 표시합니다. 새로고침으로 다시 시도해 주세요.</Alert>
+    : overview?.canReadApprovals && overview.approvalStatus === 'error'
+      ? <OverviewError label="결재 업무" onRetry={data.refresh} />
+      : salesVisible && data.salesError ? <OverviewError label="수주 현황" onRetry={data.retrySales} /> : null;
+
   return (
     <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden', position: 'relative', display: 'flex', flexDirection: 'column' }}>
       <PageHeader breadcrumbItems={[selectedModule.name, currentMenuName]}
@@ -54,7 +83,7 @@ export function OverviewPage({ selectedModule, currentMenuName }: OverviewPagePr
         flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden',
         px: 2, py: 2,
       }}>
-        <Stack spacing={{ xs: 3, sm: 3.5 }}>
+        <Stack spacing={2}>
           <Box sx={(theme) => ({
             p: { xs: 2.5, sm: 3.5 }, borderRadius: 1, overflow: 'hidden',
             border: '1px solid', borderColor: alpha(theme.palette.primary.main, 0.17),
@@ -75,20 +104,16 @@ export function OverviewPage({ selectedModule, currentMenuName }: OverviewPagePr
               </Box>
               <Stack sx={{ alignItems: { xs: 'flex-start', md: 'flex-end' }, gap: 1.25, flexShrink: 0 }}>
                 <Stack direction="row" sx={{ gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-                  {overview && <Chip icon={<CalendarTodayOutlined />} variant="outlined" label={`기준일 ${overview.asOfDate}`}
-                    sx={{
-                      bgcolor: 'background.paper', borderColor: 'divider', borderRadius: 1,
-                      height: 34, px: 1.5, py: 0.75, fontSize: '0.8125rem', lineHeight: 1.4,
-                      '& .MuiChip-label': { p: 0 },
-                      '& .MuiChip-icon': { m: 0, mr: 1, fontSize: 20 },
-                    }} />}
-                  <Button variant="outlined" startIcon={<RefreshRounded />} onClick={data.refresh}
-                    disabled={data.overviewLoading} aria-label="종합현황 새로고침"
-                    sx={{
-                      bgcolor: 'background.paper', borderColor: 'divider', borderRadius: 1,
-                      height: 34, px: 1.5, py: 0.75,
-                      '& .MuiButton-startIcon': { ml: 0 },
-                    }}>
+                  {overview && <TextField type="month" label="기준월" size="small" margin="none" value={data.month}
+                    onChange={(event) => { if (isDashboardMonth(event.target.value)) data.setMonth(event.target.value); }}
+                    slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: '1900-01', max: '9998-12' } }}
+                    sx={{ width: 170, '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1, height: 34 } }} />}
+                  <Button variant="outlined" startIcon={<DashboardCustomizeOutlined />} sx={controlSx}
+                    disabled={loading || widgets.error || available.length === 0} onClick={() => setSettingsOpen(true)}>
+                    위젯 설정
+                  </Button>
+                  <Button variant="outlined" startIcon={<RefreshRounded />} onClick={refresh}
+                    disabled={data.overviewLoading} aria-label="종합현황 새로고침" sx={controlSx}>
                     새로고침
                   </Button>
                 </Stack>
@@ -101,142 +126,31 @@ export function OverviewPage({ selectedModule, currentMenuName }: OverviewPagePr
             </Stack>
           </Box>
 
-          {data.overviewLoading ? <OverviewSkeleton /> : data.overviewError ? (
+          {loading ? <OverviewSkeleton /> : data.overviewError ? (
             <OverviewError label="종합현황" onRetry={data.refresh} />
           ) : overview && (
             <>
-              {overview.canReadApprovals && (
-                <Box component="section" aria-label="내 업무">
-                  <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 2 }}>
-                    <Typography component="h2" sx={{ fontWeight: 750, fontSize: '1.05rem' }}>내 업무</Typography>
-                    <Typography sx={{ fontSize: '0.73rem', color: 'text.secondary' }}>현재 처리 상태 · 기간 제한 없음</Typography>
-                  </Stack>
-                  {overview.approvalStatus === 'error' ? <OverviewError label="결재 업무" onRetry={data.refresh} /> : approval && (
-                    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3,minmax(0,1fr))' }, gap: 2 }}>
-                      <MetricCard label="내가 처리할 결재" value={approval.actionRequiredCount} unit="건" hint="내 결재 순서에 도착한 문서"
-                        icon={<TaskAltRounded fontSize="small" />} onClick={() => navigate(approvalPathForScope('MY_PENDING'))} />
-                      <MetricCard label="내 임시저장" value={approval.draftCount} unit="건" hint="이어서 작성할 기안 문서"
-                        tone="success" icon={<EditNoteRounded fontSize="small" />} onClick={() => navigate(approvalPathForScope('DRAFT'))} />
-                      <MetricCard label="내 보완 필요" value={approval.revisionRequestedCount} unit="건" hint="내가 기안한 보완요청 문서"
-                        tone="warning" icon={<RateReviewOutlined fontSize="small" />} onClick={() => navigate(approvalPathForScope('REVISION_REQUESTED'))} />
-                    </Box>
-                  )}
-                </Box>
+              {message}
+              {available.length === 0
+                ? <OverviewEmpty>조회 가능한 업무가 없습니다. 메뉴 권한을 확인해 주세요.</OverviewEmpty>
+                : layout.length === 0
+                  ? <OverviewEmpty>켜진 위젯이 없습니다. 위젯 설정에서 선택해 주세요.</OverviewEmpty>
+                  : <WidgetBoard layout={layout} render={renderWidget} />}
+              {salesVisible && data.sales && (
+                <Typography sx={{ color: 'text.secondary', fontSize: '0.7rem', textAlign: 'right' }}>
+                  수주일 기준 · 활성 수주 · 금액 단위 원 · 수주 조회 {new Date(data.sales.fetchedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
+                </Typography>
               )}
-              <Box sx={{ display: 'grid', gridTemplateColumns: {
-                xs: '1fr', md: overview.canReadApprovals && overview.canReadNotices ? '1fr 1fr' : '1fr',
-              }, gap: 2.5 }}>
-                {overview.canReadApprovals && overview.approvalStatus === 'ready' && approval && (
-                  <OverviewPanel focus title="지금 결재할 업무" caption="결재 대기 및 보완요청 · 최근 변경 순"
-                    icon={<AssignmentOutlined fontSize="small" />}
-                    footer={<><Typography>내 처리·보완 업무</Typography><Button size="small" onClick={() => navigate(approvalPath)}>문서 업무 보기 <ArrowOutwardRounded sx={{ ml: 0.5, fontSize: 14 }} /></Button></>}>
-                    {approval.notices.length === 0 ? <OverviewEmpty>처리할 업무가 없습니다.</OverviewEmpty> : (
-                      <Stack spacing={1}>
-                        {approval.notices.map((item) => (
-                          <OverviewListRow key={item.electronicApprovalId} onClick={() => setDocumentId(item.electronicApprovalId)}>
-                            <Box sx={{ flex: 1, minWidth: 0 }}>
-                              <Chip size="small"
-                                label={item.noticeType === 'REVISION_REQUESTED' ? '보완요청' : '결재대기'}
-                                color={getApprovalStatusPresentation(item.noticeType === 'REVISION_REQUESTED' ? 'REVISION_REQUESTED' : 'PENDING').color}
-                                sx={{ mb: 0.9, fontSize: '0.65rem', height: 22, borderRadius: 1, fontWeight: 700 }} />
-                              <Typography sx={{ fontSize: '0.85rem', fontWeight: 650, overflowWrap: 'anywhere' }}>{item.title}</Typography>
-                            </Box>
-                          </OverviewListRow>
-                        ))}
-                      </Stack>
-                    )}
-                  </OverviewPanel>
-                )}
-                {overview.canReadNotices && (
-                  <OverviewPanel focus title="최근 공지" caption="상단 고정 공지 우선 · 최근 등록 순"
-                    icon={<NotificationsNoneRounded fontSize="small" />}
-                    footer={<><Typography>최근 공지 최대 5건</Typography><Button size="small" onClick={() => navigate('/groupware/community/notice')}>공지 전체 보기 <ArrowOutwardRounded sx={{ ml: 0.5, fontSize: 14 }} /></Button></>}>
-                    {overview.noticeStatus === 'error' ? <OverviewError label="최근 공지" onRetry={data.refresh} />
-                      : overview.notices.length === 0 ? <OverviewEmpty>등록된 공지가 없습니다.</OverviewEmpty> : (
-                        <Stack spacing={1}>
-                          {overview.notices.map((item) => (
-                            <OverviewListRow key={item.postId} notice pinned={item.isPinned === 'Y'}
-                              onClick={() => navigate('/groupware/community/notice', { state: { shortLinkDetail: { contentType: 'NOTICE', contentId: item.postId, paramName: 'dashboardPostId' } } })}>
-                              <Box sx={{ flex: 1, minWidth: 0 }}>
-                                {item.isPinned === 'Y' && <Chip size="small" icon={<PushPinOutlined />} label="고정 공지" sx={(theme) => ({
-                                  height: 22, mb: 0.9, borderRadius: 1, fontSize: '0.65rem', fontWeight: 700,
-                                  color: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.1),
-                                  '& .MuiChip-icon': { fontSize: 13, color: 'inherit' },
-                                })} />}
-                                <Typography sx={{ fontSize: '0.83rem', fontWeight: 650, overflowWrap: 'anywhere' }}>{item.title}</Typography>
-                                <Typography sx={{ fontSize: '0.7rem', color: 'text.secondary', mt: 0.65 }}>{item.createdAt.slice(0, 10)}</Typography>
-                              </Box>
-                            </OverviewListRow>
-                          ))}
-                        </Stack>
-                      )}
-                  </OverviewPanel>
-                )}
-              </Box>
-              {overview.canReadApprovals && overview.approvalStatus === 'ready' && approval && (
-                <Box sx={{ minWidth: 0 }}>
-                  <OverviewPanel focus title="내가 확인할 문서"
-                    caption="참조자로 지정된 문서 중 아직 확인하지 않은 문서"
-                    icon={<AssignmentOutlined fontSize="small" />}
-                    action={<Chip size="small" label={`${approval.referenceConfirmationRequiredCount.toLocaleString('ko-KR')}건`} />}>
-                    {approval.referenceConfirmationItems.length === 0
-                      ? <OverviewEmpty>확인할 문서가 없습니다.</OverviewEmpty>
-                      : (
-                        <Stack spacing={1}>
-                          {approval.referenceConfirmationItems.map((item) => (
-                            <OverviewListRow key={item.electronicApprovalId}
-                              label={`참조 확인 문서 ${item.title}`}
-                              onClick={() => setDocumentId(item.electronicApprovalId)}>
-                              <Box sx={{ flex: 1, minWidth: 0 }}>
-                                <Typography sx={{ fontSize: '0.85rem', fontWeight: 650, overflowWrap: 'anywhere' }}>
-                                  {item.title}
-                                </Typography>
-                              </Box>
-                            </OverviewListRow>
-                          ))}
-                        </Stack>
-                      )}
-                  </OverviewPanel>
-                </Box>
-              )}
-              {overview.canReadApprovals && overview.approvalStatus === 'ready' && approval && (
-                <Box sx={{ minWidth: 0 }}>
-                  <OverviewPanel focus title="내가 최종 확인할 문서"
-                    caption="최종 승인 또는 반려된 문서 중 아직 확인하지 않은 문서"
-                    icon={<TaskAltRounded fontSize="small" />}
-                    action={<Chip size="small" label={`${approval.finalConfirmationRequiredCount.toLocaleString('ko-KR')}건`} />}>
-                    {approval.finalConfirmationItems.length === 0
-                      ? <OverviewEmpty>최종 확인할 문서가 없습니다.</OverviewEmpty>
-                      : (
-                        <Stack spacing={1}>
-                          {approval.finalConfirmationItems.map((item) => (
-                            <OverviewListRow key={item.electronicApprovalId}
-                              label={`최종확인 문서 ${item.title}`}
-                              onClick={() => setDocumentId(item.electronicApprovalId)}>
-                              <Box sx={{ flex: 1, minWidth: 0 }}>
-                                <Typography sx={{ fontSize: '0.85rem', fontWeight: 650, overflowWrap: 'anywhere' }}>
-                                  {item.title}
-                                </Typography>
-                              </Box>
-                            </OverviewListRow>
-                          ))}
-                        </Stack>
-                      )}
-                  </OverviewPanel>
-                </Box>
-              )}
-              {!overview.canReadApprovals && !overview.canReadNotices && !overview.canReadSales && (
-                <OverviewEmpty>조회 가능한 업무가 없습니다. 메뉴 권한을 확인해 주세요.</OverviewEmpty>
-              )}
-              {overview.canReadSales && <SalesOverview month={data.month} onMonthChange={data.setMonth}
-                data={data.sales} loading={data.salesLoading} error={data.salesError} onRetry={data.retrySales} />}
               <Typography sx={{ color: 'text.secondary', fontSize: '0.7rem', textAlign: 'center' }}>
-                로그인한 사용자의 업무와 조회 권한이 있는 현황만 표시합니다.
+                기준월은 월 단위 집계에 적용하며, 결재·공지·납기는 현재 상태를 보여 줍니다. 조회 권한이 있는 현황만 표시합니다.
               </Typography>
             </>
           )}
         </Stack>
       </Container>
+      {settingsOpen && <WidgetSettingsDialog available={available} initial={layout}
+        onSave={(next) => widgets.save(toSaved(next, widgets.saved, available))}
+        onClose={() => setSettingsOpen(false)} />}
       {documentId !== null && <DocumentStatusDetail selectedDocumentId={documentId}
         editingDocument={editingDocument} isComposerOpen={editingDocument !== null} detailRefreshToken={detailVersion}
         onClose={() => { setDocumentId(null); setEditingDocument(null); }}
