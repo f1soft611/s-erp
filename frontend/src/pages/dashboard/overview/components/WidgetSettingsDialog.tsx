@@ -146,8 +146,8 @@ export function WidgetSettingsDialog({ available, initial, onSave, onClose }: Pr
       description="왼쪽에서 켜고 끄고, 오른쪽 위젯을 끌어 원하는 칸에 놓습니다. 선택한 뒤 방향키로도 옮길 수 있습니다."
       footerStart={<Button disabled={saving} onClick={() => setDraft(defaultLayout(available))}>기본값으로</Button>}
       actions={<>
-        <Button disabled={saving} onClick={onClose}>취소</Button>
         <Button variant="contained" disabled={saving} onClick={() => void save()}>{saving ? '저장 중' : '저장'}</Button>
+        <Button disabled={saving} onClick={onClose}>취소</Button>
       </>}>
       <Stack spacing={2}>
         {error && <Alert severity="error">{error}</Alert>}

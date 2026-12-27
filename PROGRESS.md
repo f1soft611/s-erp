@@ -1,9 +1,14 @@
 # PROGRESS — 재고·LOT·Location (stock_process_build2)
 
-## 최신 진행현황 (2026-12-25)
+## 최신 진행현황 (2026-12-28)
 
 ### 최근 작업내역
 
+- [완료·PR 검토 대기] 위젯 설정 창 수정
+  - 작업 유형: 프론트엔드 화면 수정.
+  - 주요 변경사항: 기준월 수주 요약 미리보기를 지표 카드 3개 모양으로 맞추고, 하단 버튼을 `저장 → 취소` 순서로 바꿨다.
+  - 관련 파일: `frontend/src/pages/dashboard/overview/components/`, `frontend/tests/widget-preview-skeleton.test.tsx`.
+  - 작업 결과: 관련 테스트·빌드·브라우저(기본 배치) 확인 완료. [결과](docs/result/20261228/widget-settings-preview/20261228_001_위젯설정_미리보기_버튼순서_결과.md)
 - [완료·실서버 저장 확인 대기] 나의 담당업무 위젯 설정(PR #250)
   - 작업 유형: 프론트·백엔드 기능 개발 및 DB 연동.
   - 주요 변경사항: 개인별 위젯 켜기/끄기·배치 저장과 기준월 통합. DB 적용 및 PR 병합을 확인했다.
