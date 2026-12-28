@@ -18,6 +18,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent,
   type SyntheticEvent,
 } from 'react';
 import {
@@ -44,6 +45,7 @@ type RoleManagementPanelProps = {
   roles: RoleManagementRow[];
   searchQuery?: string;
   canExportExcel?: boolean;
+  isPlatformAdmin?: boolean;
   onCreateRole?: (payload: RoleSavePayload) => Promise<void> | void;
   onUpdateRole?: (
     roleId: string,
@@ -83,6 +85,7 @@ export const RoleManagementPanel = forwardRef<
     roles,
     searchQuery = '',
     canExportExcel = false,
+    isPlatformAdmin = false,
     onCreateRole,
     onUpdateRole,
     onRolesSaved,
@@ -109,6 +112,7 @@ export const RoleManagementPanel = forwardRef<
   const [pendingRoleId, setPendingRoleId] = useState<string>();
   const [roleSwitchDialogOpen, setRoleSwitchDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [selectedGridIds, setSelectedGridIds] = useState<string[]>([]);
   const [pendingSync, setPendingSync] = useState(false);
   const [committedCreateRowIds, setCommittedCreateRowIds] = useState<
     ReadonlySet<string>
@@ -271,6 +275,7 @@ export const RoleManagementPanel = forwardRef<
   }, [loadUserRows, selectedRoleId]);
 
   const handleRoleSelection = useCallback((rowIds: Array<string | number>) => {
+    setSelectedGridIds(rowIds.map(String));
     if (saveInFlightRef.current) return;
     const nextRoleId = rowIds[0] == null ? '' : String(rowIds[0]);
     if (!nextRoleId || nextRoleId === selectedRoleIdRef.current) return;
@@ -313,6 +318,18 @@ export const RoleManagementPanel = forwardRef<
     [committedCreateRowIds],
   );
 
+  // 잠금·삭제 차단은 편집 중인 체크값이 아니라 저장된 값으로 판정한다.
+  const systemRoleIds = useMemo(
+    () => new Set(roles.filter((role) => role.systemRole).map((role) => role.id)),
+    [roles],
+  );
+  const isLockedRole = useCallback(
+    (row: RoleManagementRow) =>
+      Boolean(row.protectedRole) || (!isPlatformAdmin && systemRoleIds.has(row.id)),
+    [isPlatformAdmin, systemRoleIds],
+  );
+  const systemRoleSelected = selectedGridIds.some((id) => systemRoleIds.has(id));
+
   const roleEditorPlugin = {
     id: 'role-grid-editor',
     enabled: true,
@@ -325,8 +342,9 @@ export const RoleManagementPanel = forwardRef<
     }) =>
       !saving &&
       !saveInFlightRef.current &&
-      !row.protectedRole &&
+      !isLockedRole(row) &&
       (field === 'name' ||
+        (field === 'systemRole' && isPlatformAdmin) ||
         field === 'description' ||
         field === 'active' ||
         (field === 'group' && isUncommittedNewRole(row))),
@@ -357,7 +375,7 @@ export const RoleManagementPanel = forwardRef<
         headerName: '역할명',
         highlightSearch: true,
         flex: 1,
-        editable: (row) => !row.protectedRole,
+        editable: (row) => !isLockedRole(row),
         required: true,
         headerAlign: 'center',
       },
@@ -366,7 +384,7 @@ export const RoleManagementPanel = forwardRef<
         headerName: '설명',
         highlightSearch: true,
         flex: 2,
-        editable: (row) => !row.protectedRole,
+        editable: (row) => !isLockedRole(row),
         wrapText: true,
         headerAlign: 'center',
       },
@@ -380,17 +398,26 @@ export const RoleManagementPanel = forwardRef<
         headerAlign: 'center',
       },
       {
+        field: 'systemRole',
+        headerName: '시스템 권한',
+        flex: 1,
+        type: 'checkbox',
+        editable: (row) => isPlatformAdmin && !row.protectedRole,
+        align: 'center',
+        headerAlign: 'center',
+      },
+      {
         field: 'active',
         headerName: '사용 여부',
         flex: 1,
         type: 'checkbox',
-        editable: (row) => !row.protectedRole,
+        editable: (row) => !isLockedRole(row),
         headerCheckbox: true,
         align: 'center',
         headerAlign: 'center',
       },
     ],
-    [isUncommittedNewRole],
+    [isLockedRole, isPlatformAdmin, isUncommittedNewRole],
   );
 
   const userColumns: F1GridColumn<RoleUserRow>[] = [
@@ -453,6 +480,7 @@ export const RoleManagementPanel = forwardRef<
       group: '',
       menuCount: 0,
       active: true,
+      systemRole: false,
       permissions: { read: true, create: true, update: true, delete: true },
     }),
     [],
@@ -488,6 +516,12 @@ export const RoleManagementPanel = forwardRef<
     if (saveInFlightRef.current) return saveInFlightRef.current;
     // Grid rows are stale while an explicit reload is pending; never write from them.
     if (reloadInFlightRef.current) return Promise.resolve();
+
+    // 시스템 권한 지정은 플랫폼 관리자만 보낸다. 생략하면 서버가 기존값을 유지한다.
+    const systemRolePayload = (
+      row: RoleManagementRow,
+    ): Pick<RoleSavePayload, 'isSystemRole'> =>
+      isPlatformAdmin ? { isSystemRole: row.systemRole ? 'Y' : 'N' } : {};
 
     const savePromise = (async () => {
       const savingRows = roleGridRef.current?.getActiveRows() ?? displayedRoles;
@@ -552,6 +586,7 @@ export const RoleManagementPanel = forwardRef<
             roleNm: row.name.trim(),
             roleDc: row.description.trim(),
             useAt: row.active ? 'Y' : 'N',
+            ...systemRolePayload(row),
           };
           const payloadKey = JSON.stringify(payload);
           if (!created) {
@@ -581,6 +616,7 @@ export const RoleManagementPanel = forwardRef<
             roleNm: row.name.trim(),
             roleDc: row.description.trim(),
             useAt: row.active ? 'Y' : 'N',
+            ...systemRolePayload(row),
           };
           const payloadKey = JSON.stringify(payload);
           if (completedRoleUpdatesRef.current.get(row.id) === payloadKey) {
@@ -702,6 +738,7 @@ export const RoleManagementPanel = forwardRef<
     clearMappingMarkers,
     displayedRoles,
     hasPendingMarkers,
+    isPlatformAdmin,
     loadUserRows,
     onCreateRole,
     onRolesSaved,
@@ -791,18 +828,29 @@ export const RoleManagementPanel = forwardRef<
       saveCurrentChanges,
       discardPendingChanges,
       deleteSelectedRows: () => {
-        if (saving || saveInFlightRef.current) return;
+        if (saving || saveInFlightRef.current || systemRoleSelected) return;
         roleGridRef.current?.deleteSelectedRows();
       },
       exportCurrentRows,
     }),
-    [discardPendingChanges, exportCurrentRows, saveCurrentChanges, saving],
+    [discardPendingChanges, exportCurrentRows, saveCurrentChanges, saving, systemRoleSelected],
   );
 
   const blockGridInteractionWhileSaving = (event: SyntheticEvent) => {
     if (!saving && !saveInFlightRef.current) return;
     event.preventDefault();
     event.stopPropagation();
+  };
+
+  // 시스템 권한 행은 Delete 키로도 지울 수 없다(셀 입력창 안의 Delete는 그대로 둔다).
+  const blockSystemRoleDeleteKey = (event: KeyboardEvent<HTMLElement>) => {
+    const typing = (event.target as HTMLElement).closest(
+      'input:not([type="checkbox"]), textarea',
+    );
+    if (systemRoleSelected && event.key === 'Delete' && !typing) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
   };
 
   return (
@@ -873,7 +921,10 @@ export const RoleManagementPanel = forwardRef<
               sx={{ flex: 1, height: '100%', overflow: 'hidden' }}
               onClickCapture={blockGridInteractionWhileSaving}
               onDoubleClickCapture={blockGridInteractionWhileSaving}
-              onKeyDownCapture={blockGridInteractionWhileSaving}
+              onKeyDownCapture={(event) => {
+                blockGridInteractionWhileSaving(event);
+                blockSystemRoleDeleteKey(event);
+              }}
               onPasteCapture={blockGridInteractionWhileSaving}
             >
               <F1Grid
@@ -900,6 +951,7 @@ export const RoleManagementPanel = forwardRef<
                 allowAddRowInContextMenu={!saving}
                 allowDuplicateRowInContextMenu={!saving}
                 allowDeleteRowInContextMenu={!saving}
+                deleteMenuDisabled={systemRoleSelected}
                 disableContextMenu={saving}
                 onSelectionChange={handleRoleSelection}
                 onChangesChange={handleRoleGridChanges}

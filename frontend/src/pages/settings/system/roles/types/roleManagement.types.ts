@@ -13,5 +13,6 @@ export type RoleManagementRow = {
   menuCount: number;
   active: boolean;
   protectedRole?: boolean;
+  systemRole?: boolean;
   permissions: PermissionSet;
 };

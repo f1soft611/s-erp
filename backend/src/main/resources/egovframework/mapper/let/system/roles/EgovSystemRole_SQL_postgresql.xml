@@ -118,7 +118,7 @@
             #{roleCode},
             #{roleNm},
             #{roleDc},
-            'N',
+            #{isSystemRole},
             #{useAt}
         )
         RETURNING role_id
@@ -129,6 +129,7 @@
         SET role_nm = #{roleNm},
             role_dc = #{roleDc},
             use_at = #{useAt},
+            is_system_role = #{isSystemRole},
             updated_at = now()
         WHERE role_id = #{roleId}
           AND tenant_id = #{tenantId}
