@@ -572,8 +572,8 @@ export function MaterialSelectDialog(props: MaterialSelectDialogProps) {
       actions={multiple
         ? (
           <>
-            <Button onClick={onClose}>취소</Button>
             <Button variant="contained" onClick={apply}>적용({selected.length}건)</Button>
+            <Button onClick={onClose}>취소</Button>
           </>
         )
         : onClear ? <Button onClick={onClose}>취소</Button> : undefined}
