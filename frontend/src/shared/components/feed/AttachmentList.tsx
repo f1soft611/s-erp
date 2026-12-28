@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Box, IconButton, Typography } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import {
@@ -30,7 +31,7 @@ export type AttachmentListProps = {
 
 export function AttachmentList({
   files,
-  isDark = false,
+  isDark: isDarkProp,
   mode = 'view',
   showActions = true,
   showImagePreview = true,
@@ -39,6 +40,9 @@ export function AttachmentList({
   statusBadge,
   testId = 'notice-attachment-list',
 }: AttachmentListProps) {
+  const theme = useTheme();
+  const isDark = isDarkProp ?? theme.palette.mode === 'dark';
+
   if (files.length === 0) {
     return null;
   }

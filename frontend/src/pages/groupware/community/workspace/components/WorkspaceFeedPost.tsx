@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import MoreVert from '@mui/icons-material/MoreVert';
-import { Alert, Chip, Divider, IconButton, Menu, MenuItem, Stack } from '@mui/material';
+import { Alert, Box, Chip, Divider, IconButton, Menu, MenuItem, Stack } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { AttachmentList } from '../../../../../shared/components/feed/AttachmentList';
 import { ChangeHistoryDialog } from '../../../../../shared/components/change-history/ChangeHistoryDialog';
@@ -108,19 +108,59 @@ export function WorkspaceFeedPost({
       : allFeedComments.slice(-INITIAL_VISIBLE_COMMENTS);
   const remainingPreviousCount = countFeedComments(allFeedComments) - countFeedComments(feedComments);
 
+  const attachmentFiles = post.attachments.map((attachment, index) => ({
+    id: String(index),
+    name: attachment.name,
+    size: attachment.size,
+    mimeType: attachment.type,
+    previewUrl: getAttachmentUrl(attachment),
+  }));
+  // 이미지 첨부는 문서작성의 본문 이미지처럼 보인다: 접으면 미리보기 줄, 펼치면 본문 아래에 크게.
+  const imageFiles = attachmentFiles.filter((file) => file.mimeType.startsWith('image/'));
+  const hasImageFiles = imageFiles.length > 0;
+  const largeImages = hasImageFiles ? (
+    <Stack data-testid="workspace-attachment-images" spacing={1.5} useFlexGap sx={{ mb: 1.5, alignItems: 'flex-start' }}>
+      {imageFiles.map((file) =>
+        file.previewUrl ? (
+          <Box
+            key={file.id}
+            component="button"
+            type="button"
+            aria-label={`첨부 이미지 크게 보기: ${file.name}`}
+            onClick={() => setSelectedImage({ src: file.previewUrl ?? '', alt: file.name })}
+            sx={{
+              display: 'block',
+              maxWidth: '100%',
+              p: 0,
+              border: 0,
+              bgcolor: 'transparent',
+              cursor: 'zoom-in',
+            }}
+          >
+            <Box component="img" src={file.previewUrl} alt={file.name} sx={{ display: 'block', maxWidth: '100%', height: 'auto' }} />
+          </Box>
+        ) : null,
+      )}
+    </Stack>
+  ) : null;
+
   // spacing 대신 useFlexGap(gap)을 써야 아래 구분선에 준 음수 여백이 Stack의 margin 규칙에 덮어써지지 않는다.
   const content = (
     <Stack spacing={1.5} useFlexGap sx={{ minWidth: 0 }}>
-      {bodyView.expandedHtml ? (
+      {bodyView.expandedHtml || hasImageFiles ? (
         <FeedBodyContent
-          hasMore={bodyView.hasMore}
+          hasMore={bodyView.hasMore || hasImageFiles}
+          expandedExtra={largeImages}
           isExpanded={isBodyExpanded}
           onToggleExpand={() => setIsBodyExpanded((expanded) => !expanded)}
           contentTestId="workspace-post-body"
           richText={{
             collapsedHtml: bodyView.collapsedHtml,
             expandedHtml: bodyView.expandedHtml,
-            images: bodyView.images,
+            images: [
+              ...bodyView.images,
+              ...imageFiles.flatMap((file) => (file.previewUrl ? [{ src: file.previewUrl, alt: file.name }] : [])),
+            ],
             onOpenImage: setSelectedImage,
           }}
         />
@@ -128,14 +168,9 @@ export function WorkspaceFeedPost({
       <DocumentLinkPreviews html={post.body} testId="workspace-post-link-previews" />
       <AttachmentList
         testId="workspace-attachment-list"
-        files={post.attachments.map((attachment, index) => ({
-          id: String(index),
-          name: attachment.name,
-          size: attachment.size,
-          mimeType: attachment.type,
-          previewUrl: getAttachmentUrl(attachment),
-        }))}
+        files={attachmentFiles}
         showActions
+        showImagePreview={false}
         onDownload={(id) => {
           const attachment = post.attachments[Number(id)];
           if (attachment) onDownloadAttachment(attachment);

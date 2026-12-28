@@ -133,14 +133,33 @@ describe('WorkspaceFeedPost', () => {
     expect(screen.getByRole('dialog', { name: '이미지 보기' })).toBeTruthy();
   });
 
-  it('lists attachments with file icons, previews images and delegates downloads', async () => {
+  it('lists attachments with file icons only and delegates downloads', async () => {
     const { onDownloadAttachment } = renderPost(imagePost);
     const list = screen.getByTestId('workspace-attachment-list');
     expect(within(list).getByText('photo.png')).toBeTruthy();
     expect(within(list).getByText('spec.pdf')).toBeTruthy();
-    expect((await within(list).findByAltText('photo.png')).getAttribute('src')).toBe('blob:preview');
+    await screen.findByRole('button', { name: '본문 이미지 미리보기 2: photo.png' });
+    expect(within(list).queryByRole('img', { name: 'photo.png' })).toBeNull();
     fireEvent.click(within(list).getAllByRole('button', { name: '첨부 파일 다운로드' })[1]);
     expect(onDownloadAttachment).toHaveBeenCalledWith(imagePost.attachments[1]);
+  });
+
+  it('previews an image attachment in the strip under a collapsed body and enlarges it on click', async () => {
+    renderPost({ ...imagePost, body: '<p>짧은 본문</p>' });
+    fireEvent.click(await screen.findByRole('button', { name: '본문 이미지 미리보기 1: photo.png' }));
+    const dialog = screen.getByRole('dialog', { name: '이미지 보기' });
+    expect(within(dialog).getByRole('img').getAttribute('src')).toBe('blob:preview');
+  });
+
+  it('shows image attachments large under an expanded body instead of the strip', async () => {
+    renderPost({ ...imagePost, body: '<p>짧은 본문</p>' });
+    expect(screen.queryByTestId('workspace-attachment-images')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '더보기' }));
+    const large = await screen.findByTestId('workspace-attachment-images');
+    expect((await within(large).findByRole('img', { name: 'photo.png' })).getAttribute('src')).toBe('blob:preview');
+    expect(screen.queryByTestId('feed-body-image-previews')).toBeNull();
+    fireEvent.click(within(large).getByRole('button', { name: '첨부 이미지 크게 보기: photo.png' }));
+    expect(screen.getByRole('dialog', { name: '이미지 보기' })).toBeTruthy();
   });
 
   it('passes mapped comments to the shared thread and lets only the author edit', () => {
