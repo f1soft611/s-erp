@@ -44,6 +44,8 @@ type Saved = { key: string; x: number; y: number; enabled: boolean };
 let saved: Saved[] | Error = [];
 const off = (...keys: string[]) => keys.map((key) => ({ key, x: 0, y: 0, enabled: false }));
 vi.mocked(apiGet).mockImplementation(((path: string, signal?: AbortSignal) => {
+  // 일정 위젯의 조회는 schedule-widget.test.tsx에서 검증하고 여기서는 빈 달력만 돌려준다.
+  if (path.includes('/schedules')) return Promise.resolve({ item: { canManageCompany: false, schedules: [] } });
   if (!path.endsWith('/widgets')) return get(path, signal);
   return saved instanceof Error ? Promise.reject(saved) : Promise.resolve({ item: { widgets: saved } });
 }) as typeof apiGet);
@@ -407,10 +409,10 @@ describe('real-data overview', () => {
     const dialog = await openSettings();
     const pending = within(dialog).getByTestId('preview-gw.pending');
     fireEvent.keyDown(pending, { key: 'ArrowRight' });
-    expect(pending).toHaveAttribute('data-position', '1,0');
+    expect(pending).toHaveAttribute('data-position', '1,2');
     fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
     await waitFor(() => expect(put).toHaveBeenCalledWith('/api/v1/dashboard/widgets', {
-      widgets: expect.arrayContaining([{ key: 'gw.pending', x: 1, y: 0, enabled: true }]),
+      widgets: expect.arrayContaining([{ key: 'gw.pending', x: 1, y: 2, enabled: true }]),
     }));
   });
 
@@ -440,9 +442,26 @@ describe('real-data overview', () => {
     expect(screen.getByRole('button', { name: '위젯 설정' })).toBeDisabled();
   });
 
+  it('keeps the chosen schedule day across a refresh', async () => {
+    mount();
+    const widget = await screen.findByRole('region', { name: '내 일정' });
+    fireEvent.click(within(widget).getByRole('button', { name: '다음 달' }));
+    const title = within(widget).getByText(/^\d{4} - \d{1,2}월$/).textContent!;
+    fireEvent.click(screen.getByRole('button', { name: '종합현황 새로고침' }));
+    await screen.findByRole('region', { name: '최근 공지' });
+    expect(within(await screen.findByRole('region', { name: '내 일정' })).getByText(title)).toBeInTheDocument();
+  });
+
+  it('still shows the schedule when the overview cannot be loaded', async () => {
+    get.mockRejectedValue(new Error('fail'));
+    mount();
+    expect(await screen.findByText(/종합현황을 불러오지 못했습니다/)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '내 일정' })).toBeInTheDocument();
+  });
+
   it('explains an empty screen when every widget is switched off', async () => {
     saved = off('gw.pending', 'gw.draft', 'gw.revision', 'gw.todo', 'gw.notice', 'gw.reference', 'gw.final',
-      'sales.summary', 'sales.trend', 'sales.due');
+      'sales.summary', 'sales.trend', 'sales.due', 'gw.schedule');
     mount();
     expect(await screen.findByText(/켜진 위젯이 없습니다/)).toBeInTheDocument();
   });

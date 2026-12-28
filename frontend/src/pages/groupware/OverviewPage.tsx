@@ -13,6 +13,8 @@ import { GroupwareWidget } from '../dashboard/overview/components/GroupwareWidge
 import { SalesDueWidget, SalesSummaryWidget, SalesTrendWidget } from '../dashboard/overview/components/SalesWidgets';
 import { WidgetBoard } from '../dashboard/overview/components/WidgetBoard';
 import { WidgetSettingsDialog } from '../dashboard/overview/components/WidgetSettingsDialog';
+import { ScheduleWidget } from '../dashboard/overview/schedule/components/ScheduleWidget';
+import { useScheduleView } from '../dashboard/overview/schedule/hooks/useScheduleView';
 import { SALES_WIDGET_KEYS, WIDGETS, type WidgetKey } from '../dashboard/overview/data/widgetCatalog';
 import { resolveLayout, toSaved } from '../dashboard/overview/data/widgetLayout';
 import { isDashboardMonth } from '../dashboard/overview/services/overview.service';
@@ -39,7 +41,7 @@ export function OverviewPage({ selectedModule, currentMenuName }: OverviewPagePr
   const overview = data.overview;
   const loading = data.overviewLoading || widgets.loading;
   const available = overview
-    ? WIDGETS.filter((widget) => overview[widget.permission]).map((widget) => widget.key) : [];
+    ? WIDGETS.filter((widget) => widget.permission === null || overview[widget.permission]).map((widget) => widget.key) : [];
   const layout = resolveLayout(widgets.saved, available);
   const salesVisible = layout.some((item) => SALES_WIDGET_KEYS.includes(item.key));
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -47,7 +49,13 @@ export function OverviewPage({ selectedModule, currentMenuName }: OverviewPagePr
   const [editingDocument, setEditingDocument] = useState<DocumentApprovalDetail | null>(null);
   const [detailVersion, setDetailVersion] = useState(0);
 
+  const [scheduleVersion, setScheduleVersion] = useState(0);
+  const scheduleView = useScheduleView();
+  const scheduleEnabled = !widgets.saved.some((row) => row.key === 'gw.schedule' && !row.enabled);
+  const scheduleWidget = <ScheduleWidget refreshToken={scheduleVersion} view={scheduleView} />;
+
   const refresh = () => {
+    setScheduleVersion((v) => v + 1);
     if (widgets.error) widgets.reload();
     data.refresh();
   };
@@ -65,6 +73,7 @@ export function OverviewPage({ selectedModule, currentMenuName }: OverviewPagePr
     if (key === 'sales.summary') return <SalesSummaryWidget {...sales} />;
     if (key === 'sales.trend') return <SalesTrendWidget {...sales} />;
     if (key === 'sales.due') return <SalesDueWidget {...sales} />;
+    if (key === 'gw.schedule') return scheduleWidget;
     return <GroupwareWidget widgetKey={key} overview={overview!} onOpenDocument={setDocumentId} onRetry={data.refresh} />;
   };
 
@@ -127,7 +136,11 @@ export function OverviewPage({ selectedModule, currentMenuName }: OverviewPagePr
           </Box>
 
           {loading ? <OverviewSkeleton /> : data.overviewError ? (
-            <OverviewError label="종합현황" onRetry={data.refresh} />
+            <>
+              <OverviewError label="종합현황" onRetry={data.refresh} />
+              {/* 일정은 종합현황 권한·조회와 무관하다. */}
+              {scheduleEnabled ? <Box sx={{ minHeight: 352 }}>{scheduleWidget}</Box> : null}
+            </>
           ) : overview && (
             <>
               {message}

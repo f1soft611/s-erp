@@ -138,6 +138,26 @@ export const MenuManagementPanel = forwardRef<
     }),
   ) as F1GridColumn<MenuManagementRow>[];
 
+  // 기본기능 4종 밖의 부가기능. 전사일정은 '나의 담당업무' 메뉴에서만 부여한다.
+  permissionColumns.push({
+    field: 'companySchedulePermission' as keyof MenuManagementRow,
+    headerName: '전사일정 등록',
+    headerGroup: '부가기능',
+    width: 120,
+    type: 'checkbox',
+    // 메뉴명 옆 트리 체크박스(일괄 선택)로는 부여·회수하지 않는다.
+    syncWithTreeCheckbox: false,
+    editable: (row: MenuManagementRow) =>
+      !saving && (!readOnly || grantOnly) && row.code === 'GW_OVERVIEW',
+    getValue: (row: MenuManagementRow) => row.permissionCodes.includes('SCHEDULE_COMPANY'),
+    onValueChange: (row: MenuManagementRow, checked: unknown) =>
+      saving ? {} : {
+        permissionCodes: togglePermissionGroup(row.permissionCodes, ['SCHEDULE_COMPANY'], Boolean(checked)),
+      },
+    headerAlign: 'center',
+    align: 'center',
+  });
+
   const isNewMenuRow = (rowId: string | number) =>
     String(rowId).startsWith('new-menu-');
 

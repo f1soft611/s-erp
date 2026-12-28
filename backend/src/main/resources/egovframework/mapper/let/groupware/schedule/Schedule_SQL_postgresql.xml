@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="ScheduleDAO">
+
+    <sql id="scheduleSelect">
+        SELECT h.schedule_id AS "scheduleId", h.scope_code AS "scopeCode", h.title AS "title",
+               to_char(h.schedule_dt, 'YYYY-MM-DD') AS "scheduleDate",
+               to_char(h.start_time, 'HH24:MI') AS "startTime", to_char(h.end_time, 'HH24:MI') AS "endTime",
+               h.place AS "place", h.content AS "content", h.created_by AS "createdBy", u.user_nm AS "createdByName"
+        FROM public.tb_groupware_schedule_hd h
+        LEFT JOIN public.tb_user u ON u.user_id = h.created_by AND u.tenant_id = h.tenant_id
+    </sql>
+
+    <sql id="visible">
+        h.tenant_id = #{tenantId}
+        AND (h.scope_code = 'COMPANY'
+             OR h.created_by = #{userId}
+             OR (h.scope_code = 'SHARED' AND EXISTS (
+                    SELECT 1 FROM public.tb_groupware_schedule_share_dt s
+                    WHERE s.schedule_id = h.schedule_id AND s.tenant_id = h.tenant_id AND s.user_id = #{userId})))
+    </sql>
+
+    <select id="selectSchedules" resultType="egovframework.let.groupware.schedule.domain.model.ScheduleVO">
+        <include refid="scheduleSelect"/>
+        WHERE <include refid="visible"/>
+          AND h.schedule_dt BETWEEN CAST(#{startDate} AS date) AND CAST(#{endDate} AS date)
+        ORDER BY h.schedule_dt, h.start_time NULLS FIRST, h.schedule_id
+    </select>
+
+    <select id="selectSchedule" resultType="egovframework.let.groupware.schedule.domain.model.ScheduleVO">
+        <include refid="scheduleSelect"/>
+        WHERE <include refid="visible"/>
+          AND h.schedule_id = #{scheduleId}
+    </select>
+
+    <select id="selectShares" resultType="egovframework.let.groupware.schedule.domain.model.ScheduleShareVO">
+        SELECT s.schedule_id AS "scheduleId", s.user_id AS "userId", u.user_nm AS "userNm",
+               d.department_nm AS "departmentNm"
+        FROM public.tb_groupware_schedule_share_dt s
+        LEFT JOIN public.tb_user u ON u.user_id = s.user_id AND u.tenant_id = s.tenant_id
+        LEFT JOIN public.tb_department d ON d.department_id = u.department_id AND d.tenant_id = u.tenant_id
+        WHERE s.tenant_id = #{tenantId}
+          AND s.schedule_id IN
+          <foreach collection="scheduleIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY s.schedule_id, u.user_nm, s.user_id
+    </select>
+
+    <select id="insertSchedule" parameterType="map" resultType="long" flushCache="true" useCache="false">
+        INSERT INTO public.tb_groupware_schedule_hd
+            (tenant_id, scope_code, title, schedule_dt, start_time, end_time, place, content, created_by, updated_by)
+        VALUES (#{tenantId}, #{scopeCode}, #{title}, CAST(#{scheduleDate} AS date),
+                CAST(#{startTime,jdbcType=VARCHAR} AS time), CAST(#{endTime,jdbcType=VARCHAR} AS time),
+                #{place,jdbcType=VARCHAR}, #{content,jdbcType=VARCHAR}, #{userId}, #{userId})
+        RETURNING schedule_id
+    </select>
+
+    <update id="updateSchedule" parameterType="map">
+        UPDATE public.tb_groupware_schedule_hd
+        SET scope_code = #{scopeCode}, title = #{title}, schedule_dt = CAST(#{scheduleDate} AS date),
+            start_time = CAST(#{startTime,jdbcType=VARCHAR} AS time),
+            end_time = CAST(#{endTime,jdbcType=VARCHAR} AS time),
+            place = #{place,jdbcType=VARCHAR}, content = #{content,jdbcType=VARCHAR},
+            updated_by = #{userId}, updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId} AND schedule_id = #{scheduleId}
+    </update>
+
+    <delete id="deleteSchedule" parameterType="map">
+        DELETE FROM public.tb_groupware_schedule_hd
+        WHERE tenant_id = #{tenantId} AND schedule_id = #{scheduleId}
+    </delete>
+
+    <delete id="deleteShares" parameterType="map">
+        DELETE FROM public.tb_groupware_schedule_share_dt
+        WHERE tenant_id = #{tenantId} AND schedule_id = #{scheduleId}
+    </delete>
+
+    <insert id="insertShare" parameterType="map">
+        INSERT INTO public.tb_groupware_schedule_share_dt (schedule_id, user_id, tenant_id)
+        VALUES (#{scheduleId}, #{userId}, #{tenantId})
+    </insert>
+
+    <select id="countActiveUsers" parameterType="map" resultType="int">
+        SELECT COUNT(*)
+        FROM public.tb_user
+        WHERE tenant_id = #{tenantId}
+          AND use_at = 'Y'
+          AND NOT (retire_dt IS NOT NULL AND retire_dt &lt;= CURRENT_DATE)
+          AND user_id IN
+          <foreach collection="userIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <!-- 토큰의 역할은 회수 뒤에도 남으므로 DB의 현재 역할만 본다. 역할에 직접 부여한 권한만 인정한다. 메뉴에 연결된 권한 목록(tb_menu_permission)은 부여가 아니다. -->
+    <select id="countCompanyPermission" parameterType="map" resultType="int">
+        SELECT COUNT(*)
+        FROM public.tb_role_menu_permission rmp
+        JOIN public.tb_menu mn ON mn.menu_id = rmp.menu_id AND mn.menu_code = 'GW_OVERVIEW'
+        JOIN public.tb_permission p ON p.permission_id = rmp.permission_id
+         AND p.permission_code = 'SCHEDULE_COMPANY' AND p.use_at = 'Y'
+        JOIN public.tb_role r ON r.role_id = rmp.role_id AND COALESCE(r.use_at, 'Y') = 'Y'
+        WHERE mn.tenant_id = #{tenantId}
+          AND rmp.role_id IN (
+                    SELECT lar.role_id
+                    FROM public.tb_login_account_role lar
+                    JOIN public.tb_login_account la ON la.login_id = lar.login_id
+                    WHERE la.tenant_id = mn.tenant_id AND la.login_code = #{loginCode})
+    </select>
+</mapper>

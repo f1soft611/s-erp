@@ -349,6 +349,19 @@
 
 역할: 사용자별 나의 담당업무 위젯의 활성 여부와 배치를 저장
 
+### 2-10-4. tb_groupware_schedule_hd / tb_groupware_schedule_share_dt (20261228_001)
+
+| 테이블 | 컬럼 | 설명 |
+| --- | --- | --- |
+| hd | schedule_id bigint PK | identity |
+| hd | tenant_id, scope_code | PERSONAL·COMPANY·SHARED |
+| hd | title(200), schedule_dt, start_time, end_time | 시각 둘 다 NULL이면 종일 |
+| hd | place(200), content(2000) | |
+| hd | created_by, created_at, updated_by, updated_at | 사용자 PK |
+| share_dt | schedule_id, user_id PK, tenant_id | 공유 대상 |
+
+역할: 나의 담당업무 일정 위젯. 전사일정 등록 권한은 `tb_permission.SCHEDULE_COMPANY`(`GW_OVERVIEW` 메뉴)
+
 ### 2-11. tb_permission
 
 | 컬럼            | 타입      | 설명                       |
