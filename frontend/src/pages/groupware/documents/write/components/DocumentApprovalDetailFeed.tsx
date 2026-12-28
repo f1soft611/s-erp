@@ -29,6 +29,8 @@ import { ImageViewerDialog } from '../../../../../shared/components/ImageViewerD
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { useNotification } from '../../../../../shared/context/notification';
 import { DocumentActionsMenu } from './DocumentActionsMenu';
+import { DocumentPrintDialog } from '../../../../../shared/components/document-print/DocumentPrintDialog';
+import { buildDocumentApprovalPrint } from '../data/documentApprovalPrint';
 import { ChangeHistoryDialog } from '../../../../../shared/components/change-history/ChangeHistoryDialog';
 import { DocumentReferenceAddDialog } from './DocumentReferenceAddDialog';
 import { DocumentReferenceParticipants } from './DocumentReferenceParticipants';
@@ -63,6 +65,7 @@ import {
 import {
   formatApprovalSystemEventContent,
   getApprovalStatusPresentation,
+  getApprovalLineStatusLabel,
   getApprovalSystemEventPresentation,
   getDocumentKindPresentation,
 } from '../data/documentPresentation';
@@ -135,19 +138,8 @@ function getPlainText(html: string): string {
   );
 }
 
-function approvalLineStatusLabel(status: string): string {
-  const labels: Record<string, string> = {
-    WAITING: '대기',
-    PENDING: '처리 중',
-    APPROVED: '승인',
-    REJECTED: '반려',
-    RETURNED: '보완요청',
-  };
-  return labels[status] ?? status;
-}
-
 function approvalLineStatusDisplayLabel(status: string): string {
-  return status === 'PENDING' ? '진행' : approvalLineStatusLabel(status);
+  return status === 'PENDING' ? '진행' : getApprovalLineStatusLabel(status);
 }
 
 type ApprovalLineStatusTone =
@@ -417,6 +409,7 @@ export function DocumentApprovalDetailFeed(
   } | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isPrintOpen, setIsPrintOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [cancelDialogType, setCancelDialogType] = useState<
     'submission' | 'approval' | null
@@ -444,6 +437,7 @@ export function DocumentApprovalDetailFeed(
     bodyHtml,
     bodyImages,
     bodyImageError,
+    bodyImagesLoading,
     expandedBodyHtml,
     collapsedBodyHtml,
   } = useDocumentApprovalBody(electronicApprovalId, detail?.contentsHtml ?? '');
@@ -1232,6 +1226,7 @@ export function DocumentApprovalDetailFeed(
     <DocumentActionsMenu
       approvalActions={approvalActions}
       disabled={isActing}
+      onPrint={() => setIsPrintOpen(true)}
       onShare={() => {
         void (async () => {
           try {
@@ -1586,7 +1581,7 @@ export function DocumentApprovalDetailFeed(
                                       <Avatar
                                         data-testid={`approval-line-status-seal-${line.electronicApprovalLineId}`}
                                         data-status-tone={statusTone}
-                                        aria-label={`결재 상태 ${approvalLineStatusLabel(line.actionStatus)}`}
+                                        aria-label={`결재 상태 ${getApprovalLineStatusLabel(line.actionStatus)}`}
                                         src={
                                           line.participantType === 'APPROVAL' &&
                                           completedApprovalStatuses.has(
@@ -1596,7 +1591,7 @@ export function DocumentApprovalDetailFeed(
                                               undefined)
                                             : undefined
                                         }
-                                        alt={`결재 상태 ${approvalLineStatusLabel(line.actionStatus)}`}
+                                        alt={`결재 상태 ${getApprovalLineStatusLabel(line.actionStatus)}`}
                                         sx={{
                                           width: 48,
                                           height: 48,
@@ -1840,7 +1835,7 @@ export function DocumentApprovalDetailFeed(
                                                 whiteSpace: 'nowrap',
                                               }}
                                             >
-                                              {approvalLineStatusLabel(
+                                              {getApprovalLineStatusLabel(
                                                 line.actionStatus,
                                               )}
                                             </Box>
@@ -2282,6 +2277,14 @@ export function DocumentApprovalDetailFeed(
           </Alert>
         )}
       </CommonDialog>
+      {detail && isPrintOpen ? (
+        <DocumentPrintDialog
+          data={buildDocumentApprovalPrint(detail, expandedBodyHtml)}
+          onClose={() => setIsPrintOpen(false)}
+          pendingReason={bodyImagesLoading ? '본문 이미지를 불러오는 중입니다.' : undefined}
+          error={bodyImageError || undefined}
+        />
+      ) : null}
       {detail ? (
         <ChangeHistoryDialog
           open={isHistoryOpen}

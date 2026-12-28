@@ -141,6 +141,17 @@ export function getApprovalSystemEventPresentation(
   }
 }
 
+export function getApprovalLineStatusLabel(status: string): string {
+  const labels: Record<string, string> = {
+    WAITING: '대기',
+    PENDING: '처리 중',
+    APPROVED: '승인',
+    REJECTED: '반려',
+    RETURNED: '보완요청',
+  };
+  return labels[status] ?? status;
+}
+
 export function getDocumentKindFromType(
   documentType: DocumentApprovalRecord['documentType'],
 ): DocumentKind {

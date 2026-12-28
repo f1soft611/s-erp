@@ -33,6 +33,18 @@ describe('Document write page', () => {
       .toHaveTextContent('본문 내용');
   });
 
+  it('opens the print preview from the document 더보기 menu', async () => {
+    render(<DashboardContent {...pageProps} requestedApprovalId={29} />);
+    await screen.findByTestId('approval-document-body');
+
+    fireEvent.click(screen.getByRole('button', { name: '문서 더보기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '출력' }));
+
+    const dialog = await screen.findByRole('dialog', { name: '출력 미리보기' });
+    expect(dialog.textContent).toContain('본문 내용');
+    expect(within(dialog).getByRole('button', { name: '인쇄' })).toBeEnabled();
+  });
+
   it('business contact always confirms unchanged tab switches in both directions', async () => {
     render(<DocumentComposerDialog open onClose={vi.fn()} />);
     await waitForComposerReady();

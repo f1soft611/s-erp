@@ -692,6 +692,18 @@ describe('sales order status page', () => {
     expect(screen.queryByRole('menuitem', { name: '수정' })).not.toBeInTheDocument();
   });
 
+  it('opens the print preview from the 더보기 menu 출력 item', async () => {
+    renderStatusPage();
+    const panel = await openOrderDetailPanel();
+    await within(panel).findByText('홍길동');
+
+    fireEvent.click(within(panel).getByRole('button', { name: '수주 더보기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '출력' }));
+
+    const dialog = await screen.findByRole('dialog', { name: '출력 미리보기' });
+    expect(dialog.textContent).toContain('SO-20261027-0001');
+  });
+
   it('copies the order document link from the 더보기 menu 문서 공유하기 item', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.mocked(createShortLink).mockResolvedValue(`${window.location.origin}/s/${'A'.repeat(22)}`);

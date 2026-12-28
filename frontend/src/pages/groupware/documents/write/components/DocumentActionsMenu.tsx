@@ -15,6 +15,7 @@ type DocumentActionsMenuProps = {
   documentStatus?: ApprovalDocumentStatus;
   disabled?: boolean;
   onShare: () => void;
+  onPrint: () => void;
   onAddReferences?: () => void;
   onEdit: () => void;
   /** 변경 이력 보기. 없으면 메뉴에 나오지 않는다. */
@@ -28,6 +29,7 @@ export function DocumentActionsMenu({
   documentStatus,
   disabled = false,
   onShare,
+  onPrint,
   onAddReferences,
   onEdit,
   onHistory,
@@ -62,6 +64,12 @@ export function DocumentActionsMenu({
           </MenuItem>
         ))}
         {approvalActions.length > 0 && <Divider />}
+        <MenuItem onClick={() => {
+          setAnchor(null);
+          onPrint();
+        }}>
+          출력
+        </MenuItem>
         <MenuItem onClick={() => {
           setAnchor(null);
           onShare();
