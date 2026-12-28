@@ -34,6 +34,8 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
     private static final String PROTECTED_ACCOUNT_MESSAGE = "플랫폼 관리자 계정은 변경할 수 없습니다.";
     private static final String RESERVED_CODE_MESSAGE = "플랫폼 관리자 역할 코드는 사용할 수 없습니다.";
 
+    private static final String SYSTEM_ROLE_MESSAGE = "시스템 권한은 플랫폼 관리자만 편집할 수 있습니다.";
+
     private final SystemRoleDAO systemRoleDAO;
 
     public SystemRoleServiceImpl(SystemRoleDAO systemRoleDAO) {
@@ -72,6 +74,9 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
         }
 
         requireNotReservedCode(payload.getRoleCode());
+        if (isYes(payload.getIsSystemRole())) {
+            requirePlatformAdminForSystemRole(platformAdmin);
+        }
         validateRoleCodeDuplication(tenantId, payload.getRoleCode().trim(), null);
 
         Map<String, Object> params = new HashMap<>();
@@ -80,6 +85,7 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
         params.put("roleNm", payload.getRoleNm().trim());
         params.put("roleDc", payload.getRoleDc());
         params.put("useAt", "N".equalsIgnoreCase(payload.getUseAt()) ? "N" : "Y");
+        params.put("isSystemRole", isYes(payload.getIsSystemRole()) ? "Y" : "N");
 
         Long newId = systemRoleDAO.insertRole(params);
         return findByIdOrThrow(tenantId, newId, !platformAdmin);
@@ -102,6 +108,12 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
         SystemRoleVO existing = findByIdOrThrow(tenantId, roleId);
         requireNotProtected(existing);
         requireNotReservedCode(payload.getRoleCode());
+        if (isYes(existing.getIsSystemRole()) || isYes(payload.getIsSystemRole())) {
+            requirePlatformAdminForSystemRole(platformAdmin);
+        }
+        String nextSystemRole = payload.getIsSystemRole() == null
+                ? existing.getIsSystemRole()
+                : payload.getIsSystemRole();
         String nextUseAt = "N".equalsIgnoreCase(payload.getUseAt()) ? "N" : "Y";
 
         Map<String, Object> params = new HashMap<>();
@@ -110,6 +122,7 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
         params.put("roleNm", payload.getRoleNm().trim());
         params.put("roleDc", payload.getRoleDc());
         params.put("useAt", nextUseAt);
+        params.put("isSystemRole", isYes(nextSystemRole) ? "Y" : "N");
         systemRoleDAO.updateRole(params);
 
         return findByIdOrThrow(tenantId, roleId, !platformAdmin);
@@ -234,6 +247,17 @@ public class SystemRoleServiceImpl extends EgovAbstractServiceImpl implements Sy
     private void requireNotProtected(SystemRoleVO role) {
         if (PlatformAdminGuard.isPlatformAdminRole(role.getRoleCode())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, PROTECTED_ROLE_MESSAGE);
+        }
+    }
+
+    private static boolean isYes(String value) {
+        return "Y".equalsIgnoreCase(value);
+    }
+
+    /** 시스템 권한의 정의(지정·해제·수정)는 플랫폼 관리자만 바꾼다. */
+    private void requirePlatformAdminForSystemRole(boolean platformAdmin) {
+        if (!platformAdmin) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, SYSTEM_ROLE_MESSAGE);
         }
     }
 

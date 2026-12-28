@@ -562,6 +562,7 @@ function DashboardContentView({
     return (
       <RoleManagementPage
         selectedModule={selectedModule}
+        isPlatformAdmin={isPlatformAdmin}
         currentMenuName={currentMenuName}
         content={content}
         breadcrumbItems={breadcrumbItems}

@@ -41,6 +41,7 @@ export interface RoleSavePayload {
   roleNm: string;
   roleDc?: string;
   useAt?: string;
+  isSystemRole?: 'Y' | 'N';
 }
 
 const toRow = (role: SystemRoleVO): RoleManagementRow => ({
@@ -54,6 +55,7 @@ const toRow = (role: SystemRoleVO): RoleManagementRow => ({
       : Number(String(role.userCount ?? '0').replace(/[^0-9-]/g, '') || 0),
   active: role.useAt === 'Y',
   protectedRole: role.protectedRole === true,
+  systemRole: role.isSystemRole === 'Y',
   permissions: {
     read: true,
     create: role.useAt === 'Y',
