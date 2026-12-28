@@ -56,7 +56,7 @@ public class ScheduleServiceImpl implements ScheduleService {
         boolean canManageCompany = canManageCompany(user);
         List<ScheduleVO> schedules = dao.selectSchedules(user.getTenantId(), userId, startDate, endDate);
         complete(user.getTenantId(), userId, canManageCompany, schedules);
-        return new ScheduleListVO(canManageCompany, schedules);
+        return new ScheduleListVO(userId, canManageCompany, schedules);
     }
 
     @Override
@@ -92,7 +92,10 @@ public class ScheduleServiceImpl implements ScheduleService {
             existing.add(share.getUserId());
         }
         List<Long> shares = shareTargets(user.getTenantId(), userId, input, existing);
-        dao.updateSchedule(user.getTenantId(), userId, scheduleId, input);
+        // 확인한 뒤 다른 사람이 삭제했으면 공유 대상을 다시 넣지 않는다.
+        if (dao.updateSchedule(user.getTenantId(), userId, scheduleId, input) == 0) {
+            throw notFound();
+        }
         dao.deleteShares(user.getTenantId(), scheduleId);
         insertShares(user.getTenantId(), scheduleId, shares);
         return find(user, userId, scheduleId);
@@ -118,7 +121,7 @@ public class ScheduleServiceImpl implements ScheduleService {
     private ScheduleVO editable(LoginVO user, long userId, long scheduleId) {
         ScheduleVO schedule = dao.selectSchedule(user.getTenantId(), userId, scheduleId);
         if (schedule == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "일정을 찾을 수 없습니다.");
+            throw notFound();
         }
         if (COMPANY.equals(schedule.getScopeCode())) {
             requireCompanyPermission(user);
@@ -223,6 +226,10 @@ public class ScheduleServiceImpl implements ScheduleService {
         if (!canManageCompany(user)) {
             throw forbidden("전사일정 등록 권한이 없습니다.");
         }
+    }
+
+    private ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "일정을 찾을 수 없습니다.");
     }
 
     private ResponseStatusException invalid(String message) {

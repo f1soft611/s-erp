@@ -36,11 +36,28 @@ class ScheduleServiceTest {
         user.setUniqId("9");
         user.setId("tester");
         user.setRoleCode("TENANT_ADMIN");
+        when(dao.updateSchedule(anyLong(), anyLong(), anyLong(), any())).thenReturn(1);
     }
 
     @Test
     void requiresAuthenticatedUser() {
         assertThatThrownBy(() -> service.list(null, "2026-12-01", "2026-12-31")).hasMessageContaining("401");
+    }
+
+    @Test
+    void listTellsWhoIsAsking() throws Exception {
+        assertThat(service.list(user, "2026-12-01", "2026-12-31").getUserId()).isEqualTo(9L);
+    }
+
+    @Test
+    void scheduleDeletedWhileEditingIsNotFound() {
+        when(dao.selectSchedule(71L, 9L, 4L)).thenReturn(stored(4, "SHARED", 9));
+        when(dao.updateSchedule(anyLong(), anyLong(), anyLong(), any())).thenReturn(0);
+        when(dao.countActiveUsers(71L, Collections.singletonList(10L))).thenReturn(1);
+        ScheduleSaveVO shared = input("SHARED");
+        shared.setShareUserIds(Collections.singletonList(10L));
+        assertThatThrownBy(() -> service.update(user, 4L, shared)).hasMessageContaining("404");
+        verify(dao, never()).insertShare(anyLong(), anyLong(), anyLong());
     }
 
     @Test

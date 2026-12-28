@@ -37,10 +37,10 @@ public class ScheduleDAO extends EgovAbstractMapper {
         return selectOne("ScheduleDAO.insertSchedule", values(tenantId, userId, input));
     }
 
-    public void updateSchedule(Long tenantId, Long userId, Long scheduleId, ScheduleSaveVO input) {
+    public int updateSchedule(Long tenantId, Long userId, Long scheduleId, ScheduleSaveVO input) {
         Map<String, Object> params = values(tenantId, userId, input);
         params.put("scheduleId", scheduleId);
-        update("ScheduleDAO.updateSchedule", params);
+        return update("ScheduleDAO.updateSchedule", params);
     }
 
     public void deleteSchedule(Long tenantId, Long scheduleId) {

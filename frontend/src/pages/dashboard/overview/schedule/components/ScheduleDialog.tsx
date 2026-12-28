@@ -12,9 +12,10 @@ type Props = {
   schedule: Schedule | null;
   date: string;
   canManageCompany: boolean;
+  userId: number;
   onClose: () => void;
-  /** 저장·삭제에 성공한 뒤. 저장이면 그 일정의 날짜를 넘긴다. */
-  onDone: (message: string, date: string) => void;
+  /** 저장·삭제에 성공한 뒤. 저장이면 그 일정의 날짜와 구분을 넘긴다. */
+  onDone: (message: string, date: string, scope?: ScheduleScope) => void;
 };
 
 const toPicked = ({ userId, userNm, departmentNm }: Schedule['shares'][number]): EmployeePickerOption => (
@@ -22,7 +23,8 @@ const toPicked = ({ userId, userNm, departmentNm }: Schedule['shares'][number]):
 
 const messageOf = (cause: unknown, fallback: string) => (cause instanceof Error && cause.message ? cause.message : fallback);
 
-export function ScheduleDialog({ schedule, date, canManageCompany, onClose, onDone }: Props) {
+export function ScheduleDialog({ schedule, date, canManageCompany, userId, onClose, onDone }: Props) {
+  const isAuthor = schedule === null || schedule.createdBy === userId;
   const [editing, setEditing] = useState(schedule === null);
   const [form, setForm] = useState({
     scopeCode: (schedule?.scopeCode ?? 'PERSONAL') as ScheduleScope,
@@ -41,12 +43,12 @@ export function ScheduleDialog({ schedule, date, canManageCompany, onClose, onDo
   const { confirm, dialog } = useCommonConfirmDialog();
   const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
 
-  const run = async (action: () => Promise<void>, message: string, doneDate: string, fallback: string) => {
+  const run = async (action: () => Promise<void>, message: string, doneDate: string, fallback: string, scope?: ScheduleScope) => {
     setBusy(true);
     setError('');
     try {
       await action();
-      onDone(message, doneDate);
+      onDone(message, doneDate, scope);
     } catch (cause) {
       setError(messageOf(cause, fallback));
       setBusy(false);
@@ -57,7 +59,7 @@ export function ScheduleDialog({ schedule, date, canManageCompany, onClose, onDo
     const invalid = !form.title.trim() ? '제목을 입력하세요.'
       : !form.scheduleDate ? '날짜를 선택하세요.'
         : !form.allDay && !(form.startTime && form.endTime > form.startTime) ? '종료 시각은 시작 시각 이후여야 합니다.'
-          : form.scopeCode === 'SHARED' && shares.length === 0 ? '공유 대상을 선택하세요.' : '';
+          : form.scopeCode === 'SHARED' && shares.every((share) => share.userId === userId) ? '본인 외에 공유할 사용자를 선택하세요.' : '';
     if (invalid) {
       setError(invalid);
       return;
@@ -68,7 +70,7 @@ export function ScheduleDialog({ schedule, date, canManageCompany, onClose, onDo
       startTime: allDay ? null : values.startTime,
       endTime: allDay ? null : values.endTime,
       shareUserIds: form.scopeCode === 'SHARED' ? shares.map((share) => share.userId) : [],
-    }), schedule ? '일정이 수정되었습니다.' : '일정이 등록되었습니다.', form.scheduleDate, '일정을 저장하지 못했습니다.');
+    }), schedule ? '일정이 수정되었습니다.' : '일정이 등록되었습니다.', form.scheduleDate, '일정을 저장하지 못했습니다.', form.scopeCode);
   };
 
   const remove = async () => {
@@ -110,13 +112,15 @@ export function ScheduleDialog({ schedule, date, canManageCompany, onClose, onDo
                 <ToggleButtonGroup exclusive fullWidth size="small" aria-label="일정 구분" value={form.scopeCode}
                   onChange={(_, value: ScheduleScope | null) => { if (value) set({ scopeCode: value }); }}>
                   {SCOPES.map((scope) => (
-                    <ToggleButton key={scope.code} value={scope.code} disabled={busy || (scope.code === 'COMPANY' && !canManageCompany)}>
+                    <ToggleButton key={scope.code} value={scope.code} disabled={busy || (scope.code === 'COMPANY' && !canManageCompany)
+                      || (!isAuthor && scope.code !== schedule?.scopeCode)}>
                       {scope.label}일정
                     </ToggleButton>
                   ))}
                 </ToggleButtonGroup>
                 <Typography variant="caption" color="text.secondary">
-                  {scopeOf(form.scopeCode).guide}{canManageCompany ? '' : ' 전사일정은 등록 권한이 있어야 합니다.'}
+                  {scopeOf(form.scopeCode).guide}
+                  {isAuthor ? (canManageCompany ? '' : ' 전사일정은 등록 권한이 있어야 합니다.') : ' 일정 구분은 작성자만 바꿀 수 있습니다.'}
                 </Typography>
               </Box>
               {form.scopeCode === 'SHARED' ? (

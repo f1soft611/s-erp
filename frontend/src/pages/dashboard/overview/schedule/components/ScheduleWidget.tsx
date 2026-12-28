@@ -95,9 +95,16 @@ export function ScheduleWidget({ refreshToken, view }: { refreshToken: number; v
         </Box>
       </Box>
       {opened ? (
-        <ScheduleDialog schedule={opened.schedule} date={selected} canManageCompany={data?.canManageCompany === true}
+        <ScheduleDialog schedule={opened.schedule} date={selected} canManageCompany={data?.canManageCompany === true} userId={data?.userId ?? 0}
           onClose={() => setOpened(null)}
-          onDone={(message, date) => { setOpened(null); showSuccess(message); select(date); reload(); }} />
+          onDone={(message, date, scope) => {
+            setOpened(null);
+            showSuccess(message);
+            // 필터로 숨긴 구분에 저장해도 방금 저장한 일정은 보이게 한다.
+            if (scope) setHidden((current) => current.filter((code) => code !== scope));
+            select(date);
+            reload();
+          }} />
       ) : null}
     </Paper>
   );

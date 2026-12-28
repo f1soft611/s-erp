@@ -12,12 +12,13 @@ export type Schedule = {
   endTime: string | null;
   place: string | null;
   content: string | null;
+  createdBy: number;
   createdByName: string | null;
   editable: boolean;
   shares: ScheduleShare[];
 };
 
-export type ScheduleList = { canManageCompany: boolean; schedules: Schedule[] };
+export type ScheduleList = { userId: number; canManageCompany: boolean; schedules: Schedule[] };
 
 export type ScheduleInput = {
   scopeCode: ScheduleScope;

@@ -33,7 +33,7 @@ describe('schedule widget', () => {
     vi.setSystemTime(new Date(2026, 11, 28, 9, 0));
     canManageCompany = false;
     vi.clearAllMocks();
-    get.mockImplementation((async () => ({ item: { canManageCompany, schedules: rows } })) as typeof apiGet);
+    get.mockImplementation((async () => ({ item: { userId: 9, canManageCompany, schedules: rows } })) as typeof apiGet);
     vi.mocked(apiPost).mockResolvedValue({ item: {} });
     vi.mocked(apiPut).mockResolvedValue({ item: {} });
     vi.mocked(apiDelete).mockResolvedValue({ item: 1 });
@@ -110,6 +110,45 @@ describe('schedule widget', () => {
     fireEvent.click(screen.getByRole('button', { name: '삭제' }));
     fireEvent.click(within(screen.getByRole('dialog', { name: '일정 삭제' })).getByRole('button', { name: '삭제' }));
     await waitFor(() => expect(apiDelete).toHaveBeenCalledWith('/api/v1/groupware/schedules/1'));
+  });
+
+  it('lets only the author change the scope', async () => {
+    canManageCompany = true;
+    get.mockImplementation((async () => ({ item: { userId: 9, canManageCompany, schedules: [
+      schedule(2, 'COMPANY', '2026-12-28', '전사 회의', { createdBy: 8 }),
+    ] } })) as typeof apiGet);
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: /전사 회의/ }));
+    fireEvent.click(screen.getByRole('button', { name: '수정' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: '개인일정' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: '공유일정' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: '전사일정' })).toBeEnabled();
+    expect(dialog).toHaveTextContent('일정 구분은 작성자만 바꿀 수 있습니다.');
+  });
+
+  it('shows a saved schedule even when its scope was filtered out', async () => {
+    mount();
+    await screen.findByText('내 업무 정리');
+    fireEvent.click(screen.getByRole('button', { name: '개인' }));
+    fireEvent.click(screen.getByRole('button', { name: '일정 등록' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /제목/ }), { target: { value: '거래처 방문' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
+    expect(await screen.findByText('내 업무 정리')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '개인' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('asks for someone other than the author before saving a shared schedule', async () => {
+    get.mockImplementation((async () => ({ item: { userId: 9, canManageCompany, schedules: [
+      schedule(3, 'SHARED', '2026-12-28', '품질 리뷰', { shares: [{ userId: 9, userNm: '나', departmentNm: null }] }),
+    ] } })) as typeof apiGet);
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: /품질 리뷰/ }));
+    fireEvent.click(screen.getByRole('button', { name: '수정' }));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('본인 외에 공유할 사용자를 선택하세요.');
+    expect(apiPut).not.toHaveBeenCalled();
   });
 
   it('retries after a failed load', async () => {
