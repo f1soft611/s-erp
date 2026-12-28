@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="WorkdayDAO">
+
+    <resultMap id="workdayMap" type="egovframework.let.co.master.workday.domain.model.WorkdayVO">
+        <result property="workdayDate" column="work_date"/>
+        <result property="dayType" column="work_type"/>
+        <result property="dayName" column="work_name"/>
+        <result property="memo" column="work_memo"/>
+        <result property="source" column="work_source"/>
+    </resultMap>
+
+    <resultMap id="weekMap" type="egovframework.let.co.master.workday.domain.model.WeekVO">
+        <result property="year" column="year"/>
+        <result property="week" column="week"/>
+        <result property="fromDate" column="from_date"/>
+        <result property="toDate" column="to_date"/>
+    </resultMap>
+
+    <select id="WorkdayDAO.selectWorkdayList" parameterType="map" resultMap="workdayMap">
+        SELECT to_char(work_date, 'YYYY-MM-DD') AS work_date,
+               work_type,
+               COALESCE(work_name, '') AS work_name,
+               COALESCE(work_memo, '') AS work_memo,
+               COALESCE(work_source, 'PATTERN') AS work_source
+          FROM tb_workdate
+         WHERE tenant_id = #{tenantId}
+           AND work_date &gt;= make_date(#{year}, 1, 1)
+           AND work_date &lt; make_date(#{year} + 1, 1, 1)
+         ORDER BY work_date
+    </select>
+
+    <select id="WorkdayDAO.selectCalendarDayList" parameterType="map" resultMap="workdayMap">
+        SELECT to_char(work_date, 'YYYY-MM-DD') AS work_date,
+               work_type,
+               COALESCE(work_name, '') AS work_name,
+               COALESCE(work_source, 'PATTERN') AS work_source
+          FROM tb_workdate
+         WHERE tenant_id = #{tenantId}
+           AND work_date BETWEEN CAST(#{from} AS DATE) AND CAST(#{to} AS DATE)
+           AND work_type &lt;&gt; 'WORK'
+         ORDER BY work_date
+    </select>
+
+    <select id="WorkdayDAO.selectWorkdayCount" parameterType="map" resultType="int">
+        SELECT COUNT(*)
+          FROM tb_workdate
+         WHERE tenant_id = #{tenantId}
+           AND work_date &gt;= make_date(#{year}, 1, 1)
+           AND work_date &lt; make_date(#{year} + 1, 1, 1)
+    </select>
+
+    <select id="WorkdayDAO.selectWeekList" parameterType="map" resultMap="weekMap">
+        SELECT year,
+               week,
+               to_char(from_date, 'YYYY-MM-DD') AS from_date,
+               to_char(to_date, 'YYYY-MM-DD') AS to_date
+          FROM tb_week
+         WHERE tenant_id = #{tenantId}
+           AND from_date &lt;= CAST(#{to} AS DATE)
+           AND to_date &gt;= CAST(#{from} AS DATE)
+         ORDER BY from_date
+    </select>
+
+    <!-- 휴무 요일에 넣을 이름: 공통코드 WORKDAY_TYPE/COMPANY_HOLIDAY (없으면 비운다) -->
+    <select id="WorkdayDAO.selectCompanyHolidayName" parameterType="long" resultType="string">
+        SELECT i.item_nm
+          FROM tb_common_code_item i
+          JOIN tb_common_code_group g
+            ON g.common_code_group_id = i.group_id
+         WHERE g.tenant_id = #{tenantId}
+           AND g.group_code = 'WORKDAY_TYPE'
+           AND g.use_at = 'Y'
+           AND i.item_code = 'COMPANY_HOLIDAY'
+           AND i.use_at = 'Y'
+    </select>
+
+    <!-- 사용자가 저장한 날짜는 MANUAL 로 표시해 공휴일 다시 반영에서 제외한다(재생성은 초기화) -->
+    <update id="WorkdayDAO.updateWorkday" parameterType="map">
+        UPDATE tb_workdate
+           SET work_type = #{workType},
+               work_name = #{workName, jdbcType=VARCHAR},
+               work_memo = #{workMemo, jdbcType=VARCHAR},
+               work_source = 'MANUAL',
+               updated_by = #{userId, jdbcType=BIGINT},
+               updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = #{tenantId}
+           AND work_date = CAST(#{workDate} AS DATE)
+    </update>
+
+    <insert id="WorkdayDAO.upsertGeneratedWorkday" parameterType="map">
+        INSERT INTO tb_workdate (tenant_id, work_date, work_type, work_source, work_name, created_by)
+        VALUES (#{tenantId}, CAST(#{workDate} AS DATE), #{workType}, #{workSource},
+                #{workName, jdbcType=VARCHAR}, #{userId, jdbcType=BIGINT})
+        ON CONFLICT (tenant_id, work_date) DO UPDATE
+           SET work_type = EXCLUDED.work_type,
+               work_source = EXCLUDED.work_source,
+               work_name = EXCLUDED.work_name,
+               work_memo = NULL,
+               updated_by = EXCLUDED.created_by,
+               updated_at = CURRENT_TIMESTAMP
+    </insert>
+
+    <insert id="WorkdayDAO.upsertWeek" parameterType="map">
+        INSERT INTO tb_week (tenant_id, year, week, from_date, to_date, created_by)
+        VALUES (#{tenantId}, #{year}, #{week}, CAST(#{fromDate} AS DATE), CAST(#{toDate} AS DATE),
+                #{userId, jdbcType=BIGINT})
+        ON CONFLICT (tenant_id, year, week) DO UPDATE
+           SET from_date = EXCLUDED.from_date,
+               to_date = EXCLUDED.to_date,
+               updated_by = EXCLUDED.created_by,
+               updated_at = CURRENT_TIMESTAMP
+    </insert>
+
+    <!-- 공휴일 다시 반영: 직접 수정한 행과 값이 같은 행은 건드리지 않는다(갱신 건수 = 실제 변경) -->
+    <update id="WorkdayDAO.applyHoliday" parameterType="map">
+        UPDATE tb_workdate
+           SET work_type = #{workType},
+               work_name = #{workName, jdbcType=VARCHAR},
+               work_source = 'API',
+               updated_by = #{userId, jdbcType=BIGINT},
+               updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = #{tenantId}
+           AND work_date = CAST(#{workDate} AS DATE)
+           AND work_source IS DISTINCT FROM 'MANUAL'
+           AND (work_type IS DISTINCT FROM #{workType}
+                OR work_name IS DISTINCT FROM #{workName, jdbcType=VARCHAR})
+    </update>
+</mapper>
