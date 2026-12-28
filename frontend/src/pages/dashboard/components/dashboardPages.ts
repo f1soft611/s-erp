@@ -46,6 +46,7 @@ export const DocumentWritePage = lazyPage(() => import('../../groupware/document
 export const DocumentStatusPage = lazyPage(() => import('../../groupware/documents/status/DocumentStatusPage'), 'DocumentStatusPage');
 export const MenuManagementPage = lazyPage(() => import('../../settings/system/menus/MenuManagementPage'), 'MenuManagementPage');
 export const ModuleManagementPage = lazyPage(() => import('../../settings/system/modules/ModuleManagementPage'), 'ModuleManagementPage');
+export const TenantManagementPage = lazyPage(() => import('../../settings/platform/tenants/TenantManagementPage'), 'TenantManagementPage');
 export const AccountManagementPage = lazyPage(() => import('../../settings/system/accounts/AccountManagementPage'), 'AccountManagementPage');
 export const RoleManagementPage = lazyPage(() => import('../../settings/system/roles/RoleManagementPage'), 'RoleManagementPage');
 export const SystemPolicyPage = lazyPage(() => import('../../settings/system/policies/SystemPolicyPage'), 'SystemPolicyPage');

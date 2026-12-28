@@ -1,0 +1,85 @@
+import { Alert, Box, Button, Chip, Typography } from '@mui/material';
+import { CommonDialog } from '../../../../../shared/components/CommonDialog';
+import { DB_STATUS_LABELS } from '../data/tenantData';
+import type { TenantRow } from '../types/tenant.types';
+
+const CREATE_STEPS = ['데이터베이스 생성', '기준 구조 생성', '변경 SQL 적용', '기초 데이터 입력', '관리자 계정 생성', '접속 확인 후 사용 시작'];
+
+const rowSx = { display: 'flex', justifyContent: 'space-between', gap: 2, py: 1, borderBottom: 1, borderColor: 'divider' } as const;
+
+/** 상세: 정상 DB는 정보만, 생성에 실패한 DB는 단계별 결과를 보여 준다. */
+export function TenantDetailDialog({ tenant, onClose }: { tenant: TenantRow; onClose: () => void }) {
+  const failed = tenant.dbStatus === 'FAILED';
+  return (
+    <CommonDialog
+      open
+      onClose={onClose}
+      title={failed ? 'DB 생성 내역' : '테넌트 상세'}
+      description={`${tenant.tenantName} (${tenant.tenantCode})`}
+      size="xs"
+      fullScreenOnMobile
+      actions={(
+        <>
+          {failed ? <Button variant="contained" disabled>다시 시도</Button> : null}
+          <Button onClick={onClose}>닫기</Button>
+        </>
+      )}
+    >
+      {failed ? (
+        <Box>
+          {CREATE_STEPS.map((label, index) => (
+            <Box key={label} sx={rowSx}>
+              <Typography variant="body2">{`${index + 1}. ${label}`}</Typography>
+              <Chip size="small" variant="outlined" color={index < 3 ? 'success' : index === 3 ? 'error' : 'default'} label={index < 3 ? '완료' : index === 3 ? '실패' : '대기'} />
+            </Box>
+          ))}
+          <Alert severity="info" sx={{ mt: 2 }}>실패한 테넌트는 로그인할 수 없습니다. 원인을 확인한 뒤 실패한 단계부터 다시 실행합니다.</Alert>
+        </Box>
+      ) : (
+        <Box>
+          {[
+            ['DB명', tenant.dbName],
+            ['DB 서버', tenant.dbServer],
+            ['DB 상태', DB_STATUS_LABELS[tenant.dbStatus]],
+            ['적용 버전', tenant.appliedVersion],
+            ['구분', tenant.central ? '중앙 DB (플랫폼)' : '전용 DB'],
+          ].map(([label, value]) => (
+            <Box key={label} sx={rowSx}>
+              <Typography variant="body2" color="text.secondary">{label}</Typography>
+              <Typography variant="body2">{value}</Typography>
+            </Box>
+          ))}
+        </Box>
+      )}
+    </CommonDialog>
+  );
+}
+
+export function TenantMigrationDialog({ tenants, onClose }: { tenants: TenantRow[]; onClose: () => void }) {
+  return (
+    <CommonDialog
+      open
+      onClose={onClose}
+      title="마이그레이션"
+      size="xs"
+      fullScreenOnMobile
+      actions={(
+        <>
+          <Button variant="contained" disabled>적용</Button>
+          <Button onClick={onClose}>취소</Button>
+        </>
+      )}
+    >
+      <Box>
+        {tenants.length === 0 ? <Typography variant="body2" color="text.secondary">적용할 대상이 없습니다.</Typography> : null}
+        {tenants.map((tenant) => (
+          <Box key={tenant.id} sx={rowSx}>
+            <Typography variant="body2">{tenant.tenantName}</Typography>
+            <Typography variant="body2">{`${tenant.appliedVersion} · 대기 ${tenant.pendingCount}건`}</Typography>
+          </Box>
+        ))}
+        <Alert severity="info" sx={{ mt: 2 }}>순서대로 적용하고, 실패하면 해당 SQL은 되돌린 뒤 멈춥니다. 적용 전에 대상 DB를 백업해야 합니다.</Alert>
+      </Box>
+    </CommonDialog>
+  );
+}
