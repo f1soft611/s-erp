@@ -154,6 +154,7 @@ export function getApprovalLineStatusLabel(status: string): string {
 
 /** 결재선 원형 도장에 쓰는 문구. */
 export function getApprovalLineSealLabel(status: string): string {
+  if (status === 'RETURNED') return '보완\n요청';
   return status === 'PENDING' ? '진행' : getApprovalLineStatusLabel(status);
 }
 

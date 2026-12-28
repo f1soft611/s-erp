@@ -1604,11 +1604,7 @@ export function DocumentApprovalDetailFeed(
                                           boxShadow: isCurrent ? 1 : 0,
                                         }}
                                       >
-                                        {line.actionStatus === 'RETURNED'
-                                          ? '보완\n요청'
-                                          : getApprovalLineSealLabel(
-                                              line.actionStatus,
-                                            )}
+                                        {getApprovalLineSealLabel(line.actionStatus)}
                                       </Avatar>
                                       {actionReason && actionReason.trim() && (
                                         <IconButton

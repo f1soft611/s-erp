@@ -70,7 +70,7 @@ describe('buildDocumentApprovalPrint', () => {
       { head: '결재', name: '이부장', seal: { tone: 'success', label: '승인' }, date: '12-28' },
       { head: '결재', name: '대표', seal: { tone: 'neutral', label: '대기' }, date: '' },
       { head: '결재', name: '반려자', seal: { tone: 'error', label: '반려' }, date: '12-28' },
-      { head: '결재', name: '보완자', seal: { tone: 'warning', label: '보완요청' }, date: '12-28' },
+      { head: '결재', name: '보완자', seal: { tone: 'warning', label: '보완\n요청' }, date: '12-28' },
     ] });
     expect(doc.stampGroups[1]).toEqual({ label: '합의', cells: [{ head: '합의', name: '박재무', seal: { tone: 'success', label: '승인' }, date: '12-28' }] });
     expect(doc.stampGroups).toHaveLength(2);
