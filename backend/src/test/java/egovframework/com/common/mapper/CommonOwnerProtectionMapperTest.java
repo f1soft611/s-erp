@@ -26,7 +26,8 @@ class CommonOwnerProtectionMapperTest {
         Configuration c = parse("egovframework/mapper/com/common/CommonFile_SQL_postgresql.xml", "CommonFileDAO");
         for (String id : new String[] {"selectCommonFileByIdExcludingApproval", "softDeleteCommonFileExcludingApproval"}) {
             String sql = c.getMappedStatement("CommonFileDAO." + id).getBoundSql(new HashMap<String, Object>()).getSql();
-            assertThat(sql).as(id).contains("'WORKSPACE'", "'WORKSPACE_COMMENT'", "'APPROVAL_COMMENT'");
+            assertThat(sql).as(id).contains("'WORKSPACE'", "'WORKSPACE_COMMENT'", "'APPROVAL_COMMENT'",
+                    "'DIRECT_MESSAGE'");
         }
     }
 

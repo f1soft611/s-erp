@@ -594,8 +594,8 @@ class DocumentApprovalMapperTest {
         String deleteSql = configuration
                 .getMappedStatement("CommonFileDAO.softDeleteCommonFileExcludingApproval")
                 .getBoundSql(params).getSql();
-        assertThat(downloadSql).contains("NOT IN ('APPROVAL', 'APPROVAL_COMMENT', 'WORKSPACE', 'WORKSPACE_COMMENT')");
-        assertThat(deleteSql).contains("NOT IN ('APPROVAL', 'APPROVAL_COMMENT', 'WORKSPACE', 'WORKSPACE_COMMENT')");
+        assertThat(downloadSql).contains("NOT IN ('APPROVAL', 'APPROVAL_COMMENT', 'WORKSPACE', 'WORKSPACE_COMMENT', 'DIRECT_MESSAGE')");
+        assertThat(deleteSql).contains("NOT IN ('APPROVAL', 'APPROVAL_COMMENT', 'WORKSPACE', 'WORKSPACE_COMMENT', 'DIRECT_MESSAGE')");
     }
 
     @Test
@@ -1193,8 +1193,8 @@ class DocumentApprovalMapperTest {
 
         assertThat(updateCommentSql).contains("UPPER(owner_type)").contains("'APPROVAL'");
         assertThat(deleteCommentSql).contains("UPPER(owner_type)").contains("'APPROVAL'");
-        assertThat(downloadFileSql).contains("NOT IN ('APPROVAL', 'APPROVAL_COMMENT', 'WORKSPACE', 'WORKSPACE_COMMENT')");
-        assertThat(deleteFileSql).contains("NOT IN ('APPROVAL', 'APPROVAL_COMMENT', 'WORKSPACE', 'WORKSPACE_COMMENT')");
+        assertThat(downloadFileSql).contains("NOT IN ('APPROVAL', 'APPROVAL_COMMENT', 'WORKSPACE', 'WORKSPACE_COMMENT', 'DIRECT_MESSAGE')");
+        assertThat(deleteFileSql).contains("NOT IN ('APPROVAL', 'APPROVAL_COMMENT', 'WORKSPACE', 'WORKSPACE_COMMENT', 'DIRECT_MESSAGE')");
     }
 
     private void parseMapper(Configuration configuration, String resourcePath) throws Exception {

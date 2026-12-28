@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiDelete: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  apiGet: vi.fn(), apiPost: vi.fn(), apiDelete: vi.fn(), apiPostFormData: vi.fn(),
+}));
 vi.mock('../src/shared/services/apiClient', () => mocks);
 
 import {
@@ -10,12 +12,26 @@ import {
   getThreadMessages,
   listMessageThreads,
   resolveMessageThread,
+  sendAttachment,
 } from '../src/pages/groupware/messages/services/messageService';
 
 describe('message service', () => {
   beforeEach(() => {
     mocks.apiGet.mockReset();
     mocks.apiPost.mockReset();
+  });
+
+  it('uploads an attachment as multipart form data', async () => {
+    const item = {
+      threadId: 65, messageId: 9, senderUserId: 1, recipientUserId: 2, subject: null, content: 'a.pdf',
+    };
+    mocks.apiPostFormData.mockResolvedValue({ item });
+
+    await expect(sendAttachment(65, new File(['x'], 'a.pdf'))).resolves.toEqual(item);
+
+    const [path, form] = mocks.apiPostFormData.mock.calls[0];
+    expect(path).toBe('/api/v1/groupware/messages/threads/65/attachments');
+    expect((form.get('file') as File).name).toBe('a.pdf');
   });
 
   it('rejects invalid text before sending a request', async () => {

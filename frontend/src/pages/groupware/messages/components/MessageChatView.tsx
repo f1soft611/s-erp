@@ -1,7 +1,11 @@
 import { Box, CircularProgress, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { ProfileAvatar } from '../../../../shared/components/ProfileAvatar';
+import { useAttachmentImageUrls } from '../../../../shared/hooks/useAttachmentImageUrls';
+import { previewMimeType } from '../data/attachmentPolicy';
+import { getAttachmentBlob } from '../services/messageService';
+import { MessageAttachment } from './MessageAttachment';
 import { MessageLinkifiedText, MessageLinkPreviews } from './MessageContentLinks';
 import type { DirectMessage } from '../types/message.types';
 
@@ -91,6 +95,10 @@ export function MessageChatView({
   const snapshotRef = useRef<ScrollSnapshot | null>(null);
   const onLoadPreviousRef = useRef(onLoadPrevious);
   const rows = buildChatRows(messages, otherUserId);
+  const images = useMemo(() => messages.flatMap(({ attachment }) => (attachment
+    ? [{ id: String(attachment.fileId), mimeType: previewMimeType(attachment.fileName) }]
+    : [])), [messages]);
+  const previewUrl = useAttachmentImageUrls(images, (id) => getAttachmentBlob(Number(id)));
 
   useEffect(() => {
     onLoadPreviousRef.current = onLoadPrevious;
@@ -127,28 +135,35 @@ export function MessageChatView({
     }
   }, [messages, hasPrevious, loadingPrevious]);
 
+  // Content that grows after the initial scroll (link cards, images) must not hide the latest message.
+  const keepAtBottom = useCallback(() => {
+    const element = scrollRef.current;
+    const snapshot = snapshotRef.current;
+    if (!element || !snapshot || element.scrollHeight === snapshot.scrollHeight) return;
+    const wasAtBottom = snapshot.scrollHeight - snapshot.scrollTop - element.clientHeight
+      <= LOAD_PREVIOUS_THRESHOLD_PX;
+    if (wasAtBottom) element.scrollTop = element.scrollHeight;
+    snapshotRef.current = { ...snapshot, scrollHeight: element.scrollHeight, scrollTop: element.scrollTop };
+  }, []);
+
   useEffect(() => {
     const element = scrollRef.current;
     if (!element || typeof MutationObserver === 'undefined') return undefined;
-    // Link preview cards load after the initial scroll; keep the latest message visible.
-    const observer = new MutationObserver(() => {
-      const snapshot = snapshotRef.current;
-      if (!snapshot || element.scrollHeight === snapshot.scrollHeight) return;
-      const wasAtBottom = snapshot.scrollHeight - snapshot.scrollTop - element.clientHeight
-        <= LOAD_PREVIOUS_THRESHOLD_PX;
-      if (wasAtBottom) element.scrollTop = element.scrollHeight;
-      snapshotRef.current = { ...snapshot, scrollHeight: element.scrollHeight, scrollTop: element.scrollTop };
-    });
+    const observer = new MutationObserver(keepAtBottom);
     observer.observe(element, { childList: true, subtree: true, characterData: true });
     return () => observer.disconnect();
-  }, []);
+  }, [keepAtBottom]);
 
   const handleScroll = () => {
     const element = scrollRef.current;
     if (!element) return;
-    if (snapshotRef.current) {
+    const snapshot = snapshotRef.current;
+    if (snapshot && element.scrollHeight !== snapshot.scrollHeight && element.scrollTop === snapshot.scrollTop) {
+      // 위치는 그대로인데 높이만 바뀌었으면 사용자가 움직인 것이 아니라 내용이 늘어난 것이다.
+      keepAtBottom();
+    } else if (snapshot) {
       snapshotRef.current = {
-        ...snapshotRef.current,
+        ...snapshot,
         scrollHeight: element.scrollHeight,
         scrollTop: element.scrollTop,
       };
@@ -158,7 +173,7 @@ export function MessageChatView({
     }
   };
 
-  const sentBubble = primary.main;
+  const sentBubble = alpha(primary.main, isDark ? 0.32 : 0.14);
   const receivedBubble = theme.palette.background.paper;
   const receivedBorder = isDark ? alpha(theme.palette.common.white, 0.08) : alpha(primary.main, 0.12);
 
@@ -167,6 +182,7 @@ export function MessageChatView({
       ref={scrollRef}
       data-testid="message-chat-view"
       onScroll={handleScroll}
+      onLoadCapture={keepAtBottom}
       aria-busy={loadingPrevious || undefined}
       sx={{
         flex: 1,
@@ -300,31 +316,39 @@ export function MessageChatView({
                     maxWidth: '100%',
                   }}
                 >
-                  <Typography
-                    component="div"
-                    data-testid="chat-bubble"
-                    sx={{
-                      minWidth: 0,
-                      px: 1.25,
-                      py: 0.75,
-                      borderRadius: '4px',
-                      bgcolor: mine ? sentBubble : receivedBubble,
-                      color: mine ? primary.contrastText : 'text.primary',
-                      border: mine ? 'none' : `1px solid ${receivedBorder}`,
-                      fontSize: '0.875rem',
-                      lineHeight: 1.5,
-                      whiteSpace: 'pre-wrap',
-                      overflowWrap: 'anywhere',
-                      ...(startsGroup
-                        ? { [mine ? 'borderTopRightRadius' : 'borderTopLeftRadius']: '4px' }
-                        : {}),
-                    }}
-                  >
-                    <MessageLinkifiedText content={message.content} />
-                  </Typography>
+                  {message.attachment ? (
+                    <MessageAttachment
+                      attachment={message.attachment}
+                      previewUrl={previewUrl(String(message.attachment.fileId))}
+                      previewFailed={previewUrl.hasFailed(String(message.attachment.fileId))}
+                    />
+                  ) : (
+                    <Typography
+                      component="div"
+                      data-testid="chat-bubble"
+                      sx={{
+                        minWidth: 0,
+                        px: 1.25,
+                        py: 0.75,
+                        borderRadius: '4px',
+                        bgcolor: mine ? sentBubble : receivedBubble,
+                        color: 'text.primary',
+                        border: mine ? 'none' : `1px solid ${receivedBorder}`,
+                        fontSize: '0.875rem',
+                        lineHeight: 1.5,
+                        whiteSpace: 'pre-wrap',
+                        overflowWrap: 'anywhere',
+                        ...(startsGroup
+                          ? { [mine ? 'borderTopRightRadius' : 'borderTopLeftRadius']: '4px' }
+                          : {}),
+                      }}
+                    >
+                      <MessageLinkifiedText content={message.content} />
+                    </Typography>
+                  )}
                   {meta}
                 </Box>
-                <MessageLinkPreviews content={message.content} />
+                {!message.attachment && <MessageLinkPreviews content={message.content} />}
               </Box>
             </Box>
           </Box>
