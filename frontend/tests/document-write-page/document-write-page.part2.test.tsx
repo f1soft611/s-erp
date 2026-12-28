@@ -883,6 +883,7 @@ describe('Document write page', () => {
           participantUserId: 'reviewer-1',
           participantName: '결재자',
           actionStatus: 'REJECTED',
+          participantStampImage: 'data:image/png;base64,AA==',
           actionComment: '결재 내용을 확인해 주세요',
         },
         {
@@ -913,6 +914,7 @@ describe('Document write page', () => {
           participantUserId: 'reviewer-3',
           participantName: '보완 결재자',
           actionStatus: 'RETURNED',
+          participantStampImage: 'data:image/png;base64,AA==',
           actionComment: '보완 의견 첫 줄\n둘째 줄\n\n마지막 줄',
         },
         ...[null, '', '   '].map((actionComment, index) => ({
@@ -933,6 +935,7 @@ describe('Document write page', () => {
           participantUserId: 'approved-reviewer',
           participantName: '승인자',
           actionStatus: 'APPROVED',
+          participantStampImage: 'data:image/png;base64,AA==',
           actionComment: '승인 의견 유지',
         },
       ],
@@ -955,6 +958,11 @@ describe('Document write page', () => {
     expect(revisionSeal.textContent).toBe('보완\n요청');
     expect(revisionSeal).toHaveStyle({ whiteSpace: 'pre-line', textAlign: 'center' });
     expect(revisionSeal).toHaveAccessibleName('결재 상태 보완요청');
+    // 개인 도장·싸인 이미지는 승인에만 쓰고, 반려·보완요청은 글씨 도장이다.
+    expect(revisionSeal.querySelector('img')).toBeNull();
+    expect(screen.getByTestId('approval-line-status-seal-81').querySelector('img')).toBeNull();
+    expect(screen.getByTestId('approval-line-status-seal-81')).toHaveTextContent('반려');
+    expect(screen.getByTestId('approval-line-status-seal-90').querySelector('img')).toBeTruthy();
 
     fireEvent.click(message);
     let popover = await screen.findByRole('dialog', { name: '반려 사유' });

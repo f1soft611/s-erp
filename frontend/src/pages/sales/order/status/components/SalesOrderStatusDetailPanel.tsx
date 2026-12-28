@@ -28,6 +28,7 @@ import type { SalesOrderItem } from '../../create/types/salesOrder.types';
 import { SalesOrderAttachmentsReadOnly } from '../../create/components/SalesOrderAttachments';
 import { SalesStatusBadge } from '../../../shared/SalesStatusBadge';
 import { SalesOrderActionsMenu } from './SalesOrderActionsMenu';
+import { SalesOrderPrintDialog } from './SalesOrderPrintDialog';
 import {
   getSalesOrderCodeLabel,
   type SalesOrderCodeOption,
@@ -104,6 +105,7 @@ export function SalesOrderStatusDetailPanel({
   onEdit,
 }: SalesOrderStatusDetailPanelProps) {
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
   const copyLink = useCopySalesDocumentLink();
   // 본문+댓글을 단일 스피너로 표시하기 위해 댓글 조회 완료 owner를 추적한다.
   const [settledOwnerId, setSettledOwnerId] = useState<number | null>(null);
@@ -169,6 +171,7 @@ export function SalesOrderStatusDetailPanel({
                   onView={onView}
                   onEdit={onEdit}
                   onShare={() => { void copyLink('sales-order', order.salesOrderId); }}
+                  onPrint={() => setPrintOpen(true)}
                   onHistory={() => setHistoryOpen(true)}
                 />
               </Stack>
@@ -324,6 +327,17 @@ export function SalesOrderStatusDetailPanel({
           </Stack>
         ) : null}
       </PostDetailPanel>
+      {order && printOpen ? (
+        <SalesOrderPrintDialog
+          key={order.salesOrderId}
+          order={order}
+          onClose={() => setPrintOpen(false)}
+          orderStatusOptions={orderStatusOptions}
+          progressStatusOptions={progressStatusOptions}
+          deliveryMethodOptions={deliveryMethodOptions}
+          rules={{ quantity: quantityRule, price: priceRule, amount: amountRule, total: totalRule }}
+        />
+      ) : null}
       {order ? (
         <CommonDialog
           open={historyOpen}

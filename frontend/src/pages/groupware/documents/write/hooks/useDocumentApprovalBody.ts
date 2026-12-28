@@ -11,6 +11,7 @@ export function useDocumentApprovalBody(
   const [bodyHtml, setBodyHtml] = useState('');
   const [bodyImages, setBodyImages] = useState<ApprovalBodyImage[]>([]);
   const [bodyImageError, setBodyImageError] = useState('');
+  const [bodyImagesLoading, setBodyImagesLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -19,6 +20,7 @@ export function useDocumentApprovalBody(
       setBodyHtml('');
       setBodyImages([]);
       setBodyImageError('');
+      setBodyImagesLoading(false);
       return () => {
         active = false;
       };
@@ -48,6 +50,7 @@ export function useDocumentApprovalBody(
     setBodyImageError('');
     setBodyImages([]);
     setBodyHtml(parsed.body.innerHTML);
+    setBodyImagesLoading(imageRequests.length > 0);
     if (imageRequests.length === 0) {
       return () => {
         active = false;
@@ -78,6 +81,7 @@ export function useDocumentApprovalBody(
         });
       });
       setBodyImages(loadedImages);
+      setBodyImagesLoading(false);
       if (failed) setBodyImageError('일부 본문 이미지를 불러오지 못했습니다.');
     });
 
@@ -118,6 +122,7 @@ export function useDocumentApprovalBody(
     bodyHtml,
     bodyImages,
     bodyImageError,
+    bodyImagesLoading,
     expandedBodyHtml,
     collapsedBodyHtml,
   };
