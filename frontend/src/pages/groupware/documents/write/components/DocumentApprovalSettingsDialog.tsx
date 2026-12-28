@@ -2,6 +2,8 @@ import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import CloseIcon from '@mui/icons-material/Close';
+import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
+import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import {
   Alert,
   Box,
@@ -11,12 +13,17 @@ import {
   IconButton,
   MenuItem,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material';
+import { useVisibleReferenceChips } from '../hooks/useVisibleReferenceChips';
+import { DocumentReferenceListDialog } from './DocumentReferenceListDialog';
+import { DocumentReferencePickerButton } from './DocumentReferencePickerButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { AppSaveButton } from '../../../../../shared/components/AppSaveButton';
 import { UnsavedChangesConfirmDialog } from '../../../../../shared/components/UnsavedChangesConfirmDialog';
+import { useCommonConfirmDialog } from '../../../../../shared/hooks/useCommonConfirmDialog';
 import { useUnsavedChangesBeforeUnload } from '../../../../../shared/hooks/useUnsavedChangesBeforeUnload';
 import { F1Grid } from '@f1soft/f1-grid';
 import {
@@ -207,7 +214,11 @@ function toUserIds(value: F1GridUserValue): string[] {
 }
 
 function getStageName(stage: DocumentApprovalStage, index: number): string {
-  const kind = stage.kind === 'approval' ? '결재' : '합의';
+  const kind = stage.isFixed
+    ? '기안'
+    : stage.kind === 'approval'
+      ? '결재'
+      : '합의';
   return `${kind} ${index + 1}`;
 }
 
@@ -247,8 +258,11 @@ export function DocumentApprovalSettingsDialog({
   const [favoriteOperation, setFavoriteOperation] =
     useState<FavoriteOperation>(null);
   const [templateError, setTemplateError] = useState('');
+  const { confirm, dialog: confirmDialog } = useCommonConfirmDialog();
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [saveName, setSaveName] = useState('');
+  const [referenceListOpen, setReferenceListOpen] = useState(false);
+  const visibleChips = useVisibleReferenceChips();
   const [managerOpen, setManagerOpen] = useState(false);
   const [templates, setTemplates] = useState<ApprovalLineTemplateSummary[]>([]);
   const [favoriteTemplates, setFavoriteTemplates] = useState<
@@ -368,6 +382,10 @@ export function DocumentApprovalSettingsDialog({
       (!selectedApprovalIds.has(id) || referenceIds.has(id))
     );
   });
+  const referenceUsers = draftReferenceUserIds.flatMap((id) => {
+    const user = userOptions.find((option) => String(option.value) === id);
+    return user ? [user] : [];
+  });
   const selectedApprovalUsers = selectedApprovalUserIds.flatMap((id) => {
     const user = userOptions.find((option) => String(option.value) === id);
     return user ? [user] : [];
@@ -380,6 +398,7 @@ export function DocumentApprovalSettingsDialog({
   const closeSettings = () => {
     setSaveDialogOpen(false);
     setManagerOpen(false);
+    setReferenceListOpen(false);
     setPendingDeleteTemplateId(null);
     onClose();
   };
@@ -478,6 +497,21 @@ export function DocumentApprovalSettingsDialog({
   };
 
   const loadTemplate = async (templateId: number) => {
+    const hasDraft =
+      draftStages.some((stage) => !stage.isFixed) ||
+      draftReferenceUserIds.length > 0;
+    if (
+      hasDraft &&
+      !(await confirm({
+        title: '불러오기 확인',
+        description: isReferenceMode
+          ? '선택한 참조자가 불러온 참조자로 바뀝니다. 계속하시겠습니까?'
+          : '편집 중인 결재선과 참조자가 선택한 결재선으로 바뀝니다. 계속하시겠습니까?',
+        confirmLabel: '불러오기',
+      }))
+    ) {
+      return;
+    }
     setSelectedTemplateId(templateId);
     setFavoriteOperation('load');
     setTemplateError('');
@@ -497,6 +531,10 @@ export function DocumentApprovalSettingsDialog({
         template,
         userOptions,
         draftStages,
+      );
+      nextStageId.current = Math.max(
+        nextStageId.current,
+        ...draft.stages.map((stage) => stage.id + 1),
       );
       setDraftStages(draft.stages);
       setDraftReferenceUserIds(draft.referenceUserIds);
@@ -660,9 +698,13 @@ export function DocumentApprovalSettingsDialog({
     const action = pendingManagerAction;
     setDiscardTemplateChangesOpen(false);
     setPendingManagerAction(null);
-    setHasTemplateNameChanges(false);
-    failedTemplateNamesRef.current.clear();
-    setTemplateGridKey((key) => key + 1);
+    // 불러오기는 덮어쓰기 확인에서 취소할 수 있으므로 여기서 버리지 않는다.
+    // 불러오기에 성공해 관리 창이 닫히면 편집 내용은 함께 사라진다.
+    if (action?.type !== 'load') {
+      setHasTemplateNameChanges(false);
+      failedTemplateNamesRef.current.clear();
+      setTemplateGridKey((key) => key + 1);
+    }
     if (action) executeManagerAction(action);
   };
 
@@ -859,6 +901,10 @@ export function DocumentApprovalSettingsDialog({
     handleDragEnd();
   };
 
+  const movableStageCount = draftStages.filter(
+    (stage) => !stage.isFixed,
+  ).length;
+
   const handleApply = () => {
     onApply(
       isReferenceMode ? [] : cloneStages(draftStages),
@@ -890,7 +936,7 @@ export function DocumentApprovalSettingsDialog({
     {
       field: 'actions',
       headerName: '액션',
-      width: 110,
+      width: 90,
       pinned: 'right',
       editable: false,
       align: 'center',
@@ -903,37 +949,44 @@ export function DocumentApprovalSettingsDialog({
             gap: 0.5,
           }}
         >
-          <Button
-            size="small"
-            sx={{ minWidth: 0, px: 0.75 }}
-            aria-label={`${templateLabel} 적용 ${row.name}`}
-            disabled={favoriteOperation !== null}
-            onClick={(event) => {
-              event.stopPropagation();
-              requestManagerAction({
-                type: 'load',
-                templateId: row.templateId,
-              });
-            }}
-          >
-            적용
-          </Button>
-          <Button
-            size="small"
-            color="error"
-            sx={{ minWidth: 0, px: 0.75 }}
-            aria-label={`${templateLabel} 삭제 ${row.name}`}
-            disabled={favoriteOperation !== null}
-            onClick={(event) => {
-              event.stopPropagation();
-              requestManagerAction({
-                type: 'delete',
-                templateId: row.templateId,
-              });
-            }}
-          >
-            삭제
-          </Button>
+          <Tooltip title="불러오기">
+            <span>
+              <IconButton
+                size="small"
+                color="primary"
+                aria-label={`${templateLabel} 불러오기 ${row.name}`}
+                disabled={favoriteOperation !== null}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  requestManagerAction({
+                    type: 'load',
+                    templateId: row.templateId,
+                  });
+                }}
+              >
+                <FileDownloadOutlinedIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
+          <Tooltip title="삭제">
+            <span>
+              <IconButton
+                size="small"
+                color="error"
+                aria-label={`${templateLabel} 삭제 ${row.name}`}
+                disabled={favoriteOperation !== null}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  requestManagerAction({
+                    type: 'delete',
+                    templateId: row.templateId,
+                  });
+                }}
+              >
+                <DeleteOutlinedIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
         </Box>
       ),
     },
@@ -948,20 +1001,10 @@ export function DocumentApprovalSettingsDialog({
         description={
           isReferenceMode
             ? '업무연락의 참조자를 편집하고 자주 쓰는 참조자를 관리합니다.'
-            : '현재 작성 중인 결재선과 참조선을 편집합니다.'
+            : '현재 문서의 결재선과 참조자를 편집합니다.'
         }
         size="md"
         fullScreenOnMobile
-        footerStart={
-          <Button
-            variant="outlined"
-            disabled={favoritesDisabled}
-            aria-label={`${favoriteLabel} 저장`}
-            onClick={openSaveDialog}
-          >
-            {favoriteLabel} 저장
-          </Button>
-        }
         actions={
           <>
             <Button variant="contained" onClick={handleApply}>
@@ -980,15 +1023,141 @@ export function DocumentApprovalSettingsDialog({
             <Alert severity="error">{userOptionsError}</Alert>
           )}
 
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+              {favoriteLabel}
+            </Typography>
+            <Box
+              sx={{
+                alignItems: 'stretch',
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 1,
+                minWidth: 0,
+              }}
+            >
+              <TextField
+                select
+                fullWidth
+                size="small"
+                margin="none"
+                value={selectedTemplateId ?? ''}
+                disabled={favoritesDisabled || templateListLoading}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (value === '') {
+                    setSelectedTemplateId(null);
+                    return;
+                  }
+                  const templateId = Number(value);
+                  if (!Number.isSafeInteger(templateId) || templateId <= 0) {
+                    return;
+                  }
+                  setTemplateError('');
+                  void loadTemplate(templateId);
+                }}
+                slotProps={{
+                  select: {
+                    'aria-label': favoriteLabel,
+                    displayEmpty: true,
+                  },
+                }}
+                sx={{
+                  flex: '1 1 200px',
+                  minWidth: 0,
+                  '& .MuiOutlinedInput-root': {
+                    minHeight: 38,
+                    py: 0,
+                  },
+                  '& .MuiSelect-select': {
+                    display: 'flex',
+                    alignItems: 'center',
+                    minHeight: 'unset',
+                    py: 0,
+                  },
+                }}
+              >
+                <MenuItem value="">
+                  <Typography
+                    component="span"
+                    sx={{
+                      color: 'text.secondary',
+                      fontSize: '0.82rem',
+                      fontWeight: 600,
+                    }}
+                  >
+                    {favoriteLabel} 선택
+                  </Typography>
+                </MenuItem>
+                {favoriteTemplates.map((template) => (
+                  <MenuItem
+                    key={template.templateId}
+                    value={template.templateId}
+                  >
+                    {template.name}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <Button
+                variant="outlined"
+                disabled={favoritesDisabled}
+                onClick={openSaveDialog}
+              >
+                현재 {templateLabel} 저장
+              </Button>
+              <Button
+                variant="outlined"
+                disabled={favoritesDisabled}
+                onClick={() => void openTemplateManager()}
+              >
+                관리
+              </Button>
+            </Box>
+            {templateListLoading && (
+              <Typography role="status">
+                {favoriteLabel} 목록을 불러오는 중...
+              </Typography>
+            )}
+            {favoriteOperation === 'load' && (
+              <Typography role="status">
+                {templateLabel}을 불러오는 중...
+              </Typography>
+            )}
+            {templateListError && (
+              <Alert
+                severity="error"
+                action={
+                  <Button
+                    size="small"
+                    onClick={() => void refreshTemplateList()}
+                    disabled={templateListLoading}
+                    aria-label={`${templateLabel} 목록 다시 시도`}
+                  >
+                    다시 시도
+                  </Button>
+                }
+              >
+                {templateListError}
+              </Alert>
+            )}
+            {templateError && !managerOpen && !saveDialogOpen && (
+              <Alert severity="error">{templateError}</Alert>
+            )}
+          </Box>
+
+          <Divider />
+
           {!isReferenceMode && (
             <>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-              결재 단계
+              결재 순서
             </Typography>
-            <Typography variant="caption" color="text.secondary">
-              드래그하거나 이동 버튼으로 순서를 변경할 수 있습니다.
-            </Typography>
+            {movableStageCount > 1 && (
+              <Typography variant="caption" color="text.secondary">
+                드래그하거나 이동 버튼으로 순서를 변경할 수 있습니다.
+              </Typography>
+            )}
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
               {draftStages.map((stage, index) => {
                 const stageName = getStageName(stage, index);
@@ -1101,8 +1270,7 @@ export function DocumentApprovalSettingsDialog({
                     </IconButton>
                     <Box sx={{ flex: '1 1 auto', minWidth: 0 }}>
                       <Typography variant="caption" color="text.secondary">
-                        {stageName}
-                        {stage.isFixed ? ' · 변경 불가' : ''}
+                        {`${index + 1} · ${stageName.split(' ')[0]}`}
                       </Typography>
                       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                         {stage.users.map((user) => (
@@ -1150,14 +1318,11 @@ export function DocumentApprovalSettingsDialog({
                 );
               })}
             </Box>
-          </Box>
-
-          <Divider />
-
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-              결재자 및 합의자 변경
-            </Typography>
+            {movableStageCount === 0 && (
+              <Typography variant="body2" color="text.secondary">
+                추가한 결재·합의자가 없습니다.
+              </Typography>
+            )}
             <Box
               sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', minWidth: 0 }}
             >
@@ -1168,7 +1333,7 @@ export function DocumentApprovalSettingsDialog({
                   multiple
                   hideSelectedOptions
                   preserveSelectionOrder
-                  label="결재선 사용자 선택"
+                  label="추가할 사람 선택"
                   readOnly={userOptionsUnavailable}
                   onChange={updateApprovalSelection}
                 />
@@ -1180,7 +1345,7 @@ export function DocumentApprovalSettingsDialog({
                 }
                 onClick={() => addApproval('approval')}
               >
-                결재 추가
+                결재로 추가
               </Button>
               <Button
                 variant="outlined"
@@ -1189,7 +1354,7 @@ export function DocumentApprovalSettingsDialog({
                 }
                 onClick={() => addApproval('agreement')}
               >
-                합의 추가
+                합의로 추가
               </Button>
             </Box>
           </Box>
@@ -1200,137 +1365,48 @@ export function DocumentApprovalSettingsDialog({
 
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-              참조
+              참조 (결재 없이 열람)
             </Typography>
-            <UserSelectEditor
-              value={draftReferenceUserIds}
-              options={referenceOptions}
-              multiple
-              hideSelectedOptions
-              preserveSelectionOrder
-              label="참조자 선택"
-              readOnly={userOptionsUnavailable}
-              onChange={updateReferences}
-            />
-          </Box>
-
-          <Divider />
-
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-              {favoriteLabel}
-            </Typography>
-            <Box
-              sx={{
-                alignItems: 'stretch',
-                display: 'flex',
-                gap: 1,
-                minWidth: 0,
-              }}
-            >
-              <TextField
-                select
-                fullWidth
-                size="small"
-                margin="none"
-                value={selectedTemplateId ?? ''}
-                disabled={favoritesDisabled || templateListLoading}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  if (value === '') {
-                    setSelectedTemplateId(null);
-                    return;
-                  }
-                  const templateId = Number(value);
-                  if (!Number.isSafeInteger(templateId) || templateId <= 0) {
-                    return;
-                  }
-                  setSelectedTemplateId(templateId);
-                  setTemplateError('');
-                  void loadTemplate(templateId);
-                }}
-                slotProps={{
-                  select: {
-                    'aria-label': favoriteLabel,
-                    displayEmpty: true,
-                  },
-                }}
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 1, minWidth: 0 }}>
+              <Box
                 sx={{
-                  flex: '1 1 auto',
+                  flex: '1 1 240px',
                   minWidth: 0,
-                  '& .MuiOutlinedInput-root': {
-                    minHeight: 38,
-                    py: 0,
-                  },
-                  '& .MuiSelect-select': {
-                    display: 'flex',
-                    alignItems: 'center',
-                    minHeight: 'unset',
-                    py: 0,
-                  },
+                  '& .MuiInputBase-root': { height: 40, boxSizing: 'border-box' },
                 }}
               >
-                <MenuItem value="">
-                  <Typography
-                    component="span"
-                    sx={{
-                      color: 'text.secondary',
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
-                    }}
-                  >
-                    {favoriteLabel} 선택
-                  </Typography>
-                </MenuItem>
-                {favoriteTemplates.map((template) => (
-                  <MenuItem
-                    key={template.templateId}
-                    value={template.templateId}
-                  >
-                    {template.name}
-                  </MenuItem>
-                ))}
-              </TextField>
-              <Button
-                variant="outlined"
-                disabled={favoritesDisabled}
-                aria-label="설정"
-                onClick={() => void openTemplateManager()}
-              >
-                설정
-              </Button>
+                <UserSelectEditor
+                  value={draftReferenceUserIds}
+                  options={referenceOptions}
+                  multiple
+                  hideSelectedOptions
+                  preserveSelectionOrder
+                  label="참조자 선택"
+                  readOnly={userOptionsUnavailable}
+                  onChange={updateReferences}
+                  maxVisibleChips={visibleChips}
+                  onOverflowClick={() => setReferenceListOpen(true)}
+                />
+              </Box>
+              <DocumentReferencePickerButton
+                userOptions={referenceOptions}
+                referenceUserIds={draftReferenceUserIds}
+                onApply={updateReferences}
+                disabled={userOptionsUnavailable}
+              />
+              {referenceUsers.length > 0 && (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  onClick={() => setReferenceListOpen(true)}
+                  sx={{ flexShrink: 0, height: 40, minHeight: 40 }}
+                >
+                  참조 {referenceUsers.length}명 보기
+                </Button>
+              )}
             </Box>
-            {templateListLoading && (
-              <Typography role="status">
-                {favoriteLabel} 목록을 불러오는 중...
-              </Typography>
-            )}
-            {favoriteOperation === 'load' && (
-              <Typography role="status">
-                {templateLabel}을 불러오는 중...
-              </Typography>
-            )}
-            {templateListError && (
-              <Alert
-                severity="error"
-                action={
-                  <Button
-                    size="small"
-                    onClick={() => void refreshTemplateList()}
-                    disabled={templateListLoading}
-                    aria-label={`${templateLabel} 목록 다시 시도`}
-                  >
-                    다시 시도
-                  </Button>
-                }
-              >
-                {templateListError}
-              </Alert>
-            )}
-            {templateError && !managerOpen && !saveDialogOpen && (
-              <Alert severity="error">{templateError}</Alert>
-            )}
           </Box>
+
         </Box>
       </CommonDialog>
       <CommonDialog
@@ -1386,7 +1462,7 @@ export function DocumentApprovalSettingsDialog({
         open={managerOpen}
         size="xs"
         onClose={() => requestManagerAction({ type: 'close' })}
-        title={`${favoriteLabel} 불러오기`}
+        title={`${favoriteLabel} 관리`}
         description={`${templateLabel}을 불러오거나 ${templateLabel}명을 관리합니다.`}
         fullScreenOnMobile
         actions={
@@ -1499,6 +1575,16 @@ export function DocumentApprovalSettingsDialog({
           )}
         </Box>
       </CommonDialog>
+      <DocumentReferenceListDialog
+        open={referenceListOpen}
+        users={referenceUsers}
+        onRemove={(userId) =>
+          updateReferences(draftReferenceUserIds.filter((id) => id !== userId))
+        }
+        onClear={() => updateReferences([])}
+        onClose={() => setReferenceListOpen(false)}
+      />
+      {confirmDialog}
       <UnsavedChangesConfirmDialog
         open={discardTemplateChangesOpen}
         title="저장하지 않은 변경사항"
