@@ -36,6 +36,7 @@ import {
   CustomerManagementPage,
   CompanyInfoPage,
   WarehouseManagementPage,
+  WorkdayManagementPage,
   LocationManagementPage,
   MaterialManagementPage,
   ItemPartnerPriceManagementPage,
@@ -633,6 +634,18 @@ function DashboardContentView({
         breadcrumbItems={breadcrumbItems}
         selectedMenuPermissions={selectedMenuPermissions}
         isTenantAdmin={isTenantAdmin}
+      />
+    );
+  }
+
+  if (selectedModule.id === 'co' && currentPageKey === 'workday') {
+    return (
+      <WorkdayManagementPage
+        selectedModule={selectedModule}
+        currentMenuName={currentMenuName}
+        content={content}
+        breadcrumbItems={breadcrumbItems}
+        selectedMenuPermissions={selectedMenuPermissions}
       />
     );
   }

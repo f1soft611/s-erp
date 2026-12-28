@@ -2,6 +2,7 @@ import ChevronLeftRounded from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import { Box, ButtonBase, IconButton, Typography } from '@mui/material';
 import { monthGrid, SCOPES, WEEKDAYS } from '../data/scheduleDates';
+import type { WorkdayMark } from '../hooks/useWorkdayMarks';
 import type { Schedule } from '../types/schedule';
 
 type Props = {
@@ -9,11 +10,12 @@ type Props = {
   selected: string;
   today: string;
   schedules: Schedule[];
+  marks: Record<string, WorkdayMark>;
   onSelect: (date: string) => void;
   onMove: (offset: number) => void;
 };
 
-export function ScheduleCalendar({ month, selected, today, schedules, onSelect, onMove }: Props) {
+export function ScheduleCalendar({ month, selected, today, schedules, marks, onSelect, onMove }: Props) {
   return (
     <Box sx={{ minWidth: 0 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -25,13 +27,15 @@ export function ScheduleCalendar({ month, selected, today, schedules, onSelect, 
         {WEEKDAYS.map((weekday) => <Typography key={weekday} aria-hidden sx={{ fontSize: '0.7rem', color: 'text.secondary' }}>{weekday}</Typography>)}
         {monthGrid(month).map((date) => {
           const scopes = SCOPES.filter((scope) => schedules.some((row) => row.scheduleDate === date && row.scopeCode === scope.code));
+          const mark = marks[date];
           return (
             <ButtonBase key={date} onClick={() => onSelect(date)} aria-pressed={date === selected}
-              aria-label={[date, date === today ? '오늘' : '', ...scopes.map((scope) => `${scope.label}일정`)].filter(Boolean).join(' ')}
+              aria-label={[date, date === today ? '오늘' : '', mark?.label ?? '', ...scopes.map((scope) => `${scope.label}일정`)].filter(Boolean).join(' ')}
               sx={{ height: 36, flexDirection: 'column', borderRadius: 1, '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 } }}>
               <Box component="span" sx={{
                 width: 25, height: 25, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: '0.75rem', fontWeight: 600,
-                color: date.startsWith(month) ? 'text.primary' : 'text.disabled',
+                color: mark?.color ? (mark.color === 'red' ? 'error.main' : 'info.main') : date.startsWith(month) ? 'text.primary' : 'text.disabled',
+                opacity: mark?.color && !date.startsWith(month) ? 0.45 : 1,
                 ...(date === today && { border: '1.5px solid', borderColor: 'primary.main', color: 'primary.main' }),
                 ...(date === selected && { bgcolor: 'primary.main', color: 'primary.contrastText' }),
               }}>{Number(date.slice(8))}</Box>

@@ -1885,3 +1885,10 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 | created_at | timestamp NOT NULL | 기본 now |
 
 UNIQUE(tenant_id, target_type, target_id, reaction_type, user_id), 인덱스 idx_tb_common_reaction_user(tenant_id, user_id, reaction_type, created_at DESC).
+
+## 업무일관리: tb_workdate, tb_week (20261228_004, 중앙 DB 존재 확인)
+
+haccp-cloud와 같은 구조다(통합 목적, `tb_<모듈>_` 이름 규칙의 예외).
+
+- `tb_workdate`: workdate_id PK, tenant_id FK, work_date, work_type(WORKDAY_TYPE), work_source(API/PATTERN/MANUAL), work_name(100), work_memo(100), 감사 컬럼. UNIQUE(tenant_id, work_date).
+- `tb_week`: week_id PK, tenant_id FK, year, week(1~53), from_date, to_date, 감사 컬럼. UNIQUE(tenant_id, year, week), 인덱스 ix_week_tenant_date.
