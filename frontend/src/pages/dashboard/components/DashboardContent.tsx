@@ -27,6 +27,7 @@ import {
   DocumentStatusPage,
   MenuManagementPage,
   ModuleManagementPage,
+  TenantManagementPage,
   AccountManagementPage,
   RoleManagementPage,
   SystemPolicyPage,
@@ -552,6 +553,10 @@ function DashboardContentView({
 
   if (selectedModule.id === 'settings' && currentPageKey === 'policies') {
     return <SystemPolicyPage isPlatformAdmin={isPlatformAdmin} selectedMenuPermissions={selectedMenuPermissions} breadcrumbItems={breadcrumbItems} />;
+  }
+
+  if (selectedModule.id === 'settings' && currentPageKey === 'tenants') {
+    return <TenantManagementPage isPlatformAdmin={isPlatformAdmin} selectedMenuPermissions={selectedMenuPermissions} breadcrumbItems={breadcrumbItems} />;
   }
 
   if (selectedModule.id === 'settings' && currentPageKey === 'history') {
