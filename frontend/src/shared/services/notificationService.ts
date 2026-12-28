@@ -4,6 +4,7 @@ import type {
   NotificationPage,
   NotificationPageQuery,
   NotificationSummary,
+  NotificationTypeQuery,
 } from '../types/notification.types';
 
 const API_PATH = '/api/v1/groupware/notifications';
@@ -24,7 +25,9 @@ function isNotificationItem(value: unknown): value is NotificationItem {
     || (value.eventType === 'DIRECT_MESSAGE_RECEIVED'
       && value.sourceType === 'DIRECT_MESSAGE')
     || (value.eventType === 'APPROVAL_WORKFLOW'
-      && value.sourceType === 'APPROVAL_STATUS_EVENT');
+      && value.sourceType === 'APPROVAL_STATUS_EVENT')
+    || (value.eventType === 'SCHEDULE_SHARED'
+      && value.sourceType === 'SCHEDULE');
   return allowedPair
     && Number.isSafeInteger(value.notificationId) && Number(value.notificationId) > 0
     && Number.isSafeInteger(value.sourceId) && Number(value.sourceId) > 0
@@ -114,7 +117,7 @@ export async function archiveNotification(notificationId: number): Promise<void>
 }
 
 export async function archiveReadNotifications(
-  eventType?: NotificationItem['eventType'],
+  eventType?: NotificationTypeQuery,
 ): Promise<{ archivedCount: number }> {
   const params = new URLSearchParams();
   if (eventType !== undefined) params.set('eventType', eventType);

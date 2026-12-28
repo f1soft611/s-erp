@@ -1,5 +1,6 @@
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
+import EventOutlined from '@mui/icons-material/EventOutlined';
 import MailOutlineOutlined from '@mui/icons-material/MailOutlineOutlined';
 import {
   Alert,
@@ -28,6 +29,7 @@ import {
 import type {
   NotificationEventType,
   NotificationItem,
+  NotificationTypeQuery,
 } from '../../../shared/types/notification.types';
 import { resolveNotificationTarget } from '../../../shared/utils/notificationPath';
 import { NotificationBookmarksPanel } from './NotificationBookmarksPanel';
@@ -42,7 +44,7 @@ import {
 
 type InboxTab = 'alerts' | 'activity' | 'bookmarks';
 type NotificationFilter = 'ALL' | 'UNREAD';
-type NotificationTypeFilter = 'ALL' | NotificationEventType;
+type NotificationTypeFilter = 'ALL' | NotificationTypeQuery;
 
 const notificationTypeIndicators: Record<NotificationEventType, { label: string; icon: ReactNode }> = {
   APPROVAL_COMMENT_MENTION: {
@@ -60,6 +62,10 @@ const notificationTypeIndicators: Record<NotificationEventType, { label: string;
   APPROVAL_WORKFLOW: {
     label: '전자결재',
     icon: <DescriptionOutlined fontSize="small" />,
+  },
+  SCHEDULE_SHARED: {
+    label: '일정 공유',
+    icon: <EventOutlined fontSize="small" />,
   },
   DIRECT_MESSAGE_RECEIVED: {
     label: '새 쪽지',
@@ -269,7 +275,7 @@ export function NotificationInboxPage() {
   return (
     <InboxPageShell
       title="알림함"
-      description="      전자결재, 업무 멘션과 쪽지 알림을 확인하고 정리하며, 내 활동과 북마크한 문서를 모아 봅니다."
+      description="      전자결재, 업무 멘션, 일정 공유와 쪽지 알림을 확인하고 정리하며, 내 활동과 북마크한 문서를 모아 봅니다."
       toolbar={
         <>
         <Tabs
@@ -298,10 +304,9 @@ export function NotificationInboxPage() {
               ariaLabel="알림 구분"
               options={[
                 { value: 'ALL', label: '전체 유형' },
-                { value: 'APPROVAL_COMMENT_MENTION', label: '문서 멘션' },
-                { value: 'WORKSPACE_COMMENT_MENTION', label: '협업공간 멘션' },
-                { value: 'SALES_COMMENT_MENTION', label: '영업 멘션' },
+                { value: 'MENTION', label: '멘션' },
                 { value: 'APPROVAL_WORKFLOW', label: '전자결재' },
+                { value: 'SCHEDULE_SHARED', label: '일정 공유' },
                 { value: 'DIRECT_MESSAGE_RECEIVED', label: '새 쪽지' },
               ]}
               onChange={setTypeFilter}

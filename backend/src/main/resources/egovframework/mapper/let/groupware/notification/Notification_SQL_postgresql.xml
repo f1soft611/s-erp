@@ -17,7 +17,9 @@
                n.event_type AS eventType,
                n.source_type AS sourceType,
                n.source_id AS sourceId,
-               COALESCE(c.owner_id, wp.room_id, sc.owner_id) AS targetId,
+               CASE WHEN n.source_type = 'SCHEDULE' THEN n.source_id
+                    ELSE COALESCE(c.owner_id, wp.room_id, sc.owner_id) END AS targetId,
+               to_char(sh.schedule_dt, 'YYYY-MM-DD') AS targetDate,
                sc.owner_type AS targetType,
                n.title,
                n.summary,
@@ -42,6 +44,10 @@
          AND sc.tenant_id = n.tenant_id
          AND sc.comment_id = n.source_id
          AND sc.owner_type IN ('SALES_QUOTATION', 'SALES_ORDER', 'SALES_DELIVERY_PLAN', 'SALES_DELIVERY', 'SALES_STATEMENT')
+        LEFT JOIN public.tb_groupware_schedule_hd sh
+          ON n.source_type = 'SCHEDULE'
+         AND sh.tenant_id = n.tenant_id
+         AND sh.schedule_id = n.source_id
         WHERE n.tenant_id = #{tenantId}
           AND n.recipient_user_id = #{userId}
           AND n.archived_at IS NULL
@@ -49,7 +55,14 @@
               AND n.read_at IS NULL
           </if>
           <if test="eventType != null">
-              AND n.event_type = #{eventType}
+              <choose>
+                  <when test="eventType == 'MENTION'">
+                      AND n.event_type IN ('APPROVAL_COMMENT_MENTION', 'WORKSPACE_COMMENT_MENTION', 'SALES_COMMENT_MENTION')
+                  </when>
+                  <otherwise>
+                      AND n.event_type = #{eventType}
+                  </otherwise>
+              </choose>
           </if>
           <if test="beforeNotificationId != null">
               AND n.notification_id &lt; #{beforeNotificationId}
@@ -64,7 +77,9 @@
                n.event_type AS eventType,
                n.source_type AS sourceType,
                n.source_id AS sourceId,
-               COALESCE(c.owner_id, wp.room_id, sc.owner_id) AS targetId,
+               CASE WHEN n.source_type = 'SCHEDULE' THEN n.source_id
+                    ELSE COALESCE(c.owner_id, wp.room_id, sc.owner_id) END AS targetId,
+               to_char(sh.schedule_dt, 'YYYY-MM-DD') AS targetDate,
                sc.owner_type AS targetType,
                n.title,
                n.summary,
@@ -89,6 +104,10 @@
          AND sc.tenant_id = n.tenant_id
          AND sc.comment_id = n.source_id
          AND sc.owner_type IN ('SALES_QUOTATION', 'SALES_ORDER', 'SALES_DELIVERY_PLAN', 'SALES_DELIVERY', 'SALES_STATEMENT')
+        LEFT JOIN public.tb_groupware_schedule_hd sh
+          ON n.source_type = 'SCHEDULE'
+         AND sh.tenant_id = n.tenant_id
+         AND sh.schedule_id = n.source_id
         WHERE n.tenant_id = #{tenantId}
           AND n.recipient_user_id = #{userId}
           AND n.notification_id = #{notificationId}
@@ -121,7 +140,14 @@
           AND read_at IS NOT NULL
           AND archived_at IS NULL
           <if test="eventType != null">
-              AND event_type = #{eventType}
+              <choose>
+                  <when test="eventType == 'MENTION'">
+                      AND event_type IN ('APPROVAL_COMMENT_MENTION', 'WORKSPACE_COMMENT_MENTION', 'SALES_COMMENT_MENTION')
+                  </when>
+                  <otherwise>
+                      AND event_type = #{eventType}
+                  </otherwise>
+              </choose>
           </if>
     </update>
 

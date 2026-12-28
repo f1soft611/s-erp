@@ -1377,7 +1377,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 
 | 테이블 | 주요 컬럼 및 제약 |
 |---|---|
-| `tb_notification` | `notification_id` PK, `tenant_id`, `recipient_user_id`, `event_type`, polymorphic `source_type/source_id`, `title`, `summary`, nullable `read_at`, nullable `archived_at`, `created_at`; `(tenant_id, recipient_user_id, event_type, source_type, source_id)` unique; allowed pairs: `APPROVAL_COMMENT_MENTION`/`APPROVAL_COMMENT`, `DIRECT_MESSAGE_RECEIVED`/`DIRECT_MESSAGE`, `APPROVAL_WORKFLOW`/`APPROVAL_STATUS_EVENT`, `WORKSPACE_COMMENT_MENTION`/`WORKSPACE_COMMENT`, `SALES_COMMENT_MENTION`/`SALES_COMMENT`(20261202_003) |
+| `tb_notification` | `notification_id` PK, `tenant_id`, `recipient_user_id`, `event_type`, polymorphic `source_type/source_id`, `title`, `summary`, nullable `read_at`, nullable `archived_at`, `created_at`; `(tenant_id, recipient_user_id, event_type, source_type, source_id)` unique; allowed pairs: `APPROVAL_COMMENT_MENTION`/`APPROVAL_COMMENT`, `DIRECT_MESSAGE_RECEIVED`/`DIRECT_MESSAGE`, `APPROVAL_WORKFLOW`/`APPROVAL_STATUS_EVENT`, `WORKSPACE_COMMENT_MENTION`/`WORKSPACE_COMMENT`, `SALES_COMMENT_MENTION`/`SALES_COMMENT`(20261202_003), `SCHEDULE_SHARED`/`SCHEDULE`(20261228_003, 미적용) |
 | `tb_direct_message_thread` | `thread_id` PK, `tenant_id`, 참여자 2명, nullable `subject`, `created_at`, `updated_at`, nullable `participant_a_hidden_at`/`participant_b_hidden_at`(20261030_009); 두 사용자 ID 오름차순 CHECK 및 `(tenant_id, thread_id)` unique |
 | `tb_direct_message` | `message_id` PK, `tenant_id`, `thread_id`, 발신/수신 사용자, plain-text `content`, `created_at`, nullable 수신자 `read_at`; `(tenant_id, thread_id)` 복합 FK 및 발신/수신자 구분 CHECK |
 

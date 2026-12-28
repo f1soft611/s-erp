@@ -183,13 +183,13 @@ describe('NotificationInboxPage', () => {
     expect(screen.getByRole('img', { name: '영업 멘션' })).toBeVisible();
 
     const typeFilter = screen.getByRole('group', { name: '알림 구분' });
-    fireEvent.click(within(typeFilter).getByRole('button', { name: '영업 멘션' }));
+    fireEvent.click(within(typeFilter).getByRole('button', { name: '멘션' }));
     await waitFor(() => {
       expect(mocks.listNotifications).toHaveBeenLastCalledWith({
         limit: 20,
         beforeNotificationId: undefined,
         unreadOnly: false,
-        eventType: 'SALES_COMMENT_MENTION',
+        eventType: 'MENTION',
       });
     });
   });
@@ -202,14 +202,14 @@ describe('NotificationInboxPage', () => {
     );
 
     const typeFilter = await screen.findByRole('group', { name: '알림 구분' });
-    fireEvent.click(within(typeFilter).getByRole('button', { name: '문서 멘션' }));
+    fireEvent.click(within(typeFilter).getByRole('button', { name: '멘션' }));
 
     await waitFor(() => {
       expect(mocks.listNotifications).toHaveBeenLastCalledWith({
         limit: 20,
         beforeNotificationId: undefined,
         unreadOnly: false,
-        eventType: 'APPROVAL_COMMENT_MENTION',
+        eventType: 'MENTION',
       });
     });
   });
@@ -248,7 +248,7 @@ describe('NotificationInboxPage', () => {
       .mockResolvedValueOnce(page(81, 1));
     render(<MemoryRouter><NotificationInboxPage /></MemoryRouter>);
     await screen.findByText('알림 100');
-    fireEvent.click(screen.getByRole('button', { name: '문서 멘션', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: '멘션', exact: true }));
     await waitFor(() => expect(mocks.listNotifications).toHaveBeenCalledTimes(2));
     fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
     await screen.findByText('알림 80');
@@ -256,7 +256,7 @@ describe('NotificationInboxPage', () => {
     await screen.findByText('알림 101');
     expect(screen.getByText('알림 81')).toBeVisible();
     expect(mocks.listNotifications).toHaveBeenLastCalledWith({
-      limit: 20, beforeNotificationId: 82, unreadOnly: false, eventType: 'APPROVAL_COMMENT_MENTION',
+      limit: 20, beforeNotificationId: 82, unreadOnly: false, eventType: 'MENTION',
     });
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   }, 15000);
@@ -283,7 +283,7 @@ describe('NotificationInboxPage', () => {
       .mockImplementationOnce(() => latestResponse);
 
     const typeFilter = screen.getByRole('group', { name: '알림 구분' });
-    fireEvent.click(within(typeFilter).getByRole('button', { name: '문서 멘션' }));
+    fireEvent.click(within(typeFilter).getByRole('button', { name: '멘션' }));
     fireEvent.click(within(typeFilter).getByRole('button', { name: '새 쪽지' }));
 
     await act(async () => {
@@ -344,20 +344,20 @@ describe('NotificationInboxPage', () => {
     expect(screen.queryByText('문서 댓글 멘션')).not.toBeInTheDocument();
 
     fireEvent.click(within(screen.getByRole('group', { name: '알림 구분' }))
-      .getByRole('button', { name: '문서 멘션' }));
+      .getByRole('button', { name: '멘션' }));
     await waitFor(() => {
       expect(mocks.listNotifications).toHaveBeenLastCalledWith({
         limit: 20,
         beforeNotificationId: undefined,
         unreadOnly: false,
-        eventType: 'APPROVAL_COMMENT_MENTION',
+        eventType: 'MENTION',
       });
     });
     fireEvent.click(screen.getByRole('button', { name: '읽은 알림 정리' }));
     fireEvent.click(screen.getByRole('button', { name: '정리' }));
 
     await waitFor(() => {
-      expect(mocks.archiveReadNotifications).toHaveBeenCalledWith('APPROVAL_COMMENT_MENTION');
+      expect(mocks.archiveReadNotifications).toHaveBeenCalledWith('MENTION');
     });
   });
 

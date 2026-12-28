@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { configure, act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material';
@@ -54,10 +54,10 @@ function Location() {
   const location = useLocation();
   return <output data-testid="location">{location.pathname}{location.search}</output>;
 }
-function mount(mode: 'light' | 'dark' = 'light') {
+function mount(mode: 'light' | 'dark' = 'light', state?: unknown) {
   return render(
     <ThemeProvider theme={createAppTheme(mode)}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[{ pathname: '/', state }]}>
         <OverviewPage
           selectedModule={{ id: 'groupware', name: '그룹웨어', icon: null, tree: [], menus: [] }}
           currentMenuName="종합현황"
@@ -68,6 +68,9 @@ function mount(mode: 'light' | 'dark' = 'light') {
     </ThemeProvider>,
   );
 }
+
+// 이 화면은 jsdom에서 역할 조회 한 번이 0.3초 안팎이라, 기본 대기 1초로는 부하가 있을 때 실패한다.
+configure({ asyncUtilTimeout: 5000 });
 
 describe('real-data overview', () => {
   beforeEach(() => {
@@ -450,6 +453,12 @@ describe('real-data overview', () => {
     fireEvent.click(screen.getByRole('button', { name: '종합현황 새로고침' }));
     await screen.findByRole('region', { name: '최근 공지' });
     expect(within(await screen.findByRole('region', { name: '내 일정' })).getByText(title)).toBeInTheDocument();
+  });
+
+  it('selects the day of the shared schedule it was opened for', async () => {
+    mount('light', { scheduleTarget: { date: '2027-01-04' } });
+    const widget = await screen.findByRole('region', { name: '내 일정' });
+    expect(within(widget).getByText(/^2027-01-04 \(/)).toBeInTheDocument();
   });
 
   it('still shows the schedule when the overview cannot be loaded', async () => {

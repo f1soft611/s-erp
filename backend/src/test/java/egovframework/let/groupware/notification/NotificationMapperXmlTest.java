@@ -16,7 +16,7 @@ class NotificationMapperXmlTest {
         assertTrue(query.contains("n.tenant_id = #{tenantId}"));
         assertTrue(query.contains("n.recipient_user_id = #{userId}"));
         assertTrue(query.contains("n.archived_at IS NULL"));
-        assertTrue(query.contains("<if test=\"eventType != null\"> AND n.event_type = #{eventType}"));
+        assertTrue(query.contains("AND n.event_type = #{eventType}"));
         assertTrue(query.contains("n.notification_id &lt; #{beforeNotificationId}"));
         assertTrue(query.contains("LIMIT #{limit}"));
         assertTrue(query.contains("n.source_type IN ('APPROVAL_COMMENT', 'APPROVAL_STATUS_EVENT')"));
@@ -29,9 +29,9 @@ class NotificationMapperXmlTest {
         String query = selectBlock(readMapper(), "selectNotifications").replaceAll("\\s+", " ");
         assertTrue(query.contains("n.source_type = 'WORKSPACE_COMMENT'"));
         assertTrue(query.contains("wc.owner_type = 'WORKSPACE'"));
-        assertTrue(query.contains("COALESCE(c.owner_id, wp.room_id, sc.owner_id) AS targetId"));
+        assertTrue(query.contains("COALESCE(c.owner_id, wp.room_id, sc.owner_id) END AS targetId"));
         String owned = selectBlock(readMapper(), "selectOwnedNotification").replaceAll("\\s+", " ");
-        assertTrue(owned.contains("COALESCE(c.owner_id, wp.room_id, sc.owner_id) AS targetId"));
+        assertTrue(owned.contains("COALESCE(c.owner_id, wp.room_id, sc.owner_id) END AS targetId"));
     }
     @Test
     void ownedNotificationResolvesApprovalWorkflowSourceToItsDocument() throws Exception {
@@ -40,7 +40,26 @@ class NotificationMapperXmlTest {
         assertTrue(query.contains("n.source_type IN ('APPROVAL_COMMENT', 'APPROVAL_STATUS_EVENT')"));
         assertTrue(query.contains("c.comment_id = n.source_id"));
         assertTrue(query.contains("c.owner_type = 'APPROVAL'"));
-        assertTrue(query.contains("c.owner_id, wp.room_id, sc.owner_id) AS targetId"));
+        assertTrue(query.contains("c.owner_id, wp.room_id, sc.owner_id) END AS targetId"));
+    }
+
+    @Test
+    void mentionFilterCoversEveryMentionEvent() throws Exception {
+        String xml = readMapper();
+        for (String query : new String[] {selectBlock(xml, "selectNotifications"), updateBlock(xml, "archiveReadNotifications")}) {
+            assertTrue(query.contains("eventType == 'MENTION'"));
+            assertTrue(query.contains("IN ('APPROVAL_COMMENT_MENTION', 'WORKSPACE_COMMENT_MENTION', 'SALES_COMMENT_MENTION')"));
+        }
+    }
+
+    @Test
+    void sharedScheduleSourceCarriesItsIdAndDate() throws Exception {
+        for (String id : new String[] {"selectNotifications", "selectOwnedNotification"}) {
+            String query = selectBlock(readMapper(), id).replaceAll("\\s+", " ");
+            assertTrue(query.contains("sh.tenant_id = n.tenant_id"));
+            assertTrue(query.contains("WHEN n.source_type = 'SCHEDULE' THEN n.source_id"));
+            assertTrue(query.contains("AS targetDate"));
+        }
     }
 
     @Test
@@ -56,7 +75,7 @@ class NotificationMapperXmlTest {
         assertTrue(archiveRead.contains("recipient_user_id = #{userId}"));
         assertTrue(archiveRead.contains("read_at IS NOT NULL"));
         assertTrue(archiveRead.contains("archived_at IS NULL"));
-        assertTrue(archiveRead.contains("<if test=\"eventType != null\"> AND event_type = #{eventType}"));
+        assertTrue(archiveRead.contains("AND event_type = #{eventType}"));
         assertTrue(archiveOne.contains("COALESCE(archived_at, CURRENT_TIMESTAMP)"));
         assertTrue(archiveOne.contains("tenant_id = #{tenantId}"));
         assertTrue(archiveOne.contains("recipient_user_id = #{userId}"));
