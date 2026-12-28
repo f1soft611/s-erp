@@ -20,9 +20,9 @@ const PARTICIPANT_TYPE_LABELS: Record<DocumentApprovalLine['participantType'], s
 const byOrder = (a: DocumentApprovalLine, b: DocumentApprovalLine) =>
   a.stageOrder - b.stageOrder || a.participantOrder - b.participantOrder;
 
-/** 결재선 화면과 같은 도장을 만든다. 도장 이미지는 처리한 결재자만 보여 준다. */
+/** 결재선 화면과 같은 도장을 만든다. 개인 도장·싸인 이미지는 승인한 결재자만 쓴다. */
 function stampCell(line: DocumentApprovalLine, head: string): PrintStampCell {
-  const image = line.participantType === 'APPROVAL' && completedApprovalStatuses.has(line.actionStatus)
+  const image = line.participantType === 'APPROVAL' && line.actionStatus === 'APPROVED'
     ? line.participantStampImage : null;
   return {
     head,

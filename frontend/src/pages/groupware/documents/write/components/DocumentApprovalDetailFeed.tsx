@@ -1568,9 +1568,7 @@ export function DocumentApprovalDetailFeed(
                                         aria-label={`결재 상태 ${getApprovalLineStatusLabel(line.actionStatus)}`}
                                         src={
                                           line.participantType === 'APPROVAL' &&
-                                          completedApprovalStatuses.has(
-                                            line.actionStatus,
-                                          )
+                                          line.actionStatus === 'APPROVED'
                                             ? (line.participantStampImage ??
                                               undefined)
                                             : undefined

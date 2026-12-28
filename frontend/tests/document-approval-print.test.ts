@@ -60,8 +60,8 @@ describe('buildDocumentApprovalPrint', () => {
       line({ stageOrder: 3, participantName: '대표', actionStatus: 'WAITING', actionAt: null }),
       line({ stageOrder: 1, participantName: '김팀장', participantDepartmentName: '영업부', participantStampImage: 'stamp' }),
       line({ stageOrder: 2, participantName: '이부장' }),
-      line({ stageOrder: 4, participantName: '반려자', actionStatus: 'REJECTED' }),
-      line({ stageOrder: 5, participantName: '보완자', actionStatus: 'RETURNED' }),
+      line({ stageOrder: 4, participantName: '반려자', actionStatus: 'REJECTED', participantStampImage: 'data:image/png;base64,AA==' }),
+      line({ stageOrder: 5, participantName: '보완자', actionStatus: 'RETURNED', participantStampImage: 'data:image/png;base64,AA==' }),
       line({ participantType: 'AGREEMENT', participantName: '박재무', participantStampImage: 'stamp2' }),
       line({ participantType: 'FINAL_CONFIRMATION', participantName: '최종' }),
     ] }), '');

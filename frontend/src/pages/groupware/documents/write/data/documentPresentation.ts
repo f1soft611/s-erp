@@ -172,7 +172,7 @@ export const approvalLineStatusTones: Record<string, ApprovalLineStatusTone> = {
   RETURNED: 'warning',
 };
 
-/** 결재자의 도장 이미지를 보여 주는 상태. */
+/** 결재자가 처리를 마친 상태. */
 export const completedApprovalStatuses = new Set(['APPROVED', 'REJECTED', 'RETURNED']);
 
 export function getDocumentKindFromType(
