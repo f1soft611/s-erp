@@ -212,6 +212,12 @@ describe('사원 선택 도움창 다중 선택', () => {
     check('김철수');
     check('홍길동');
     expect(dialog().getByText('선택 2명')).toBeInTheDocument();
+    // 하단 버튼은 적용 → 취소 순서다.
+    expect(
+      dialog().getByRole('button', { name: '적용(2명)' }).compareDocumentPosition(
+        dialog().getByRole('button', { name: '취소' }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     fireEvent.click(dialog().getByRole('button', { name: '적용(2명)' }));
 
     expect(onApply).toHaveBeenCalledTimes(1);

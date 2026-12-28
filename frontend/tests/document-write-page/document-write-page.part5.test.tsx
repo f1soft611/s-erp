@@ -57,7 +57,7 @@ describe('Document write page', () => {
         expect(seal).toHaveStyle({
           color: muiTheme.palette.text.disabled,
         });
-        expect(within(slot).getByLabelText('직위/직함 자리')).toBeInTheDocument();
+        expect(within(slot).getByLabelText('부서 자리')).toBeInTheDocument();
         expect(within(slot).getByLabelText('결재자 이름 자리')).toBeInTheDocument();
         expect(slot.querySelector('[aria-label*="순번"]')).toBeNull();
         expect(slot.querySelector('button')).toBeNull();
@@ -242,10 +242,10 @@ describe('Document write page', () => {
     await waitForComposerReady();
 
     const participant = screen.getByTestId('document-approval-person');
-    expect(participant).toHaveTextContent('대리');
+    expect(participant).toHaveTextContent('기획팀');
     expect(participant).toHaveTextContent('1');
     expect(participant).toHaveTextContent('홍길동');
-    expect(participant).not.toHaveTextContent('기획팀');
+    expect(participant).not.toHaveTextContent('대리');
     expect(participant.querySelector('img')).toBeNull();
     expect(
       within(participant).getByLabelText('결재 도장 자리'),
@@ -307,14 +307,14 @@ describe('Document write page', () => {
 
     const participants = screen.getAllByTestId('document-approval-person');
     expect(participants).toHaveLength(2);
-    expect(participants[0]).toHaveTextContent('대리');
+    expect(participants[0]).toHaveTextContent('기획팀');
     expect(participants[0]).toHaveTextContent('1');
     expect(participants[0]).toHaveTextContent('홍길동');
-    expect(participants[1]).toHaveTextContent('과장');
+    expect(participants[1]).toHaveTextContent('개발팀');
     expect(participants[1]).toHaveTextContent('2');
     expect(participants[1]).toHaveTextContent('김민수');
-    expect(participants[0]).not.toHaveTextContent('기획팀');
-    expect(participants[1]).not.toHaveTextContent('개발팀');
+    expect(participants[0]).not.toHaveTextContent('대리');
+    expect(participants[1]).not.toHaveTextContent('과장');
     expect(
       screen.queryByRole('combobox', { name: '결재선 2' }),
     ).not.toBeInTheDocument();

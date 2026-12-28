@@ -158,3 +158,58 @@ describe('DocumentApprovalFields theme', () => {
     expect(getComputedStyle(screen.getByText('합의')).paddingTop).toBe('0');
   });
 });
+
+describe('DocumentApprovalFields seal slot header', () => {
+  it('shows the department, not the job level', () => {
+    render(
+      <DocumentApprovalFields
+        userOptions={[]}
+        selectedApprovalUserIds={[]}
+        referenceUserIds={[]}
+        approvalStages={[
+          {
+            id: 1,
+            kind: 'approval',
+            users: [
+              { value: 'u1', label: '홍길동', positionName: '일반직', departmentName: '개발팀' },
+            ],
+          },
+        ]}
+        onApprovalUserChange={vi.fn()}
+        onReferenceUserChange={vi.fn()}
+        onAddApproval={vi.fn()}
+        onAddAgreement={vi.fn()}
+        onOpenApprovalSettings={vi.fn()}
+        onRemoveApprovalUser={vi.fn()}
+      />,
+    );
+
+    const row = screen.getByTestId('document-approval-position-row');
+    expect(within(row).getByTitle('개발팀')).toHaveTextContent('개발팀');
+    expect(within(row).queryByText('일반직')).not.toBeInTheDocument();
+  });
+
+  it('keeps the remove button out of the flow so the department stays centered', () => {
+    renderAgreementChip('light');
+    render(
+      <DocumentApprovalFields
+        userOptions={[]}
+        selectedApprovalUserIds={[]}
+        referenceUserIds={[]}
+        approvalStages={[
+          { id: 2, kind: 'approval', users: [{ value: 'u2', label: '최에프', departmentName: '생산1팀' }] },
+        ]}
+        onApprovalUserChange={vi.fn()}
+        onReferenceUserChange={vi.fn()}
+        onAddApproval={vi.fn()}
+        onAddAgreement={vi.fn()}
+        onOpenApprovalSettings={vi.fn()}
+        onRemoveApprovalUser={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: '결재 참여자 1 최에프 삭제' }),
+    ).toHaveStyle({ position: 'absolute' });
+  });
+});

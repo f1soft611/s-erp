@@ -279,7 +279,7 @@ export function DocumentApprovalFields({
                   }}
                 >
                   <Typography
-                    aria-label="직위/직함 자리"
+                    aria-label="부서 자리"
                     variant="caption"
                     color="text.disabled"
                     sx={{ alignContent: 'center', textAlign: 'center' }}
@@ -324,21 +324,21 @@ export function DocumentApprovalFields({
                   data-testid="document-approval-position-row"
                   sx={{
                     display: 'grid',
-                    gridTemplateColumns: isFixed
-                      ? 'minmax(0, 1fr)'
-                      : 'minmax(0, 1fr) 24px',
+                    gridTemplateColumns: 'minmax(0, 1fr)',
                     alignItems: 'center',
                     minWidth: 0,
+                    position: 'relative',
                     px: 0.25,
                   }}
                 >
                   <Typography
                     variant="caption"
                     color="text.secondary"
+                    title={user.departmentName ?? ''}
                     noWrap
-                    sx={{ minWidth: 0, px: 0.25, textAlign: 'center' }}
+                    sx={{ minWidth: 0, px: isFixed ? 0.25 : 2, textAlign: 'center' }}
                   >
-                    {user.positionName ?? ''}
+                    {user.departmentName ?? ''}
                   </Typography>
                   {!isFixed && (
                     <IconButton
@@ -348,7 +348,12 @@ export function DocumentApprovalFields({
                       onClick={() =>
                         onRemoveApprovalUser(stageId, String(user.value))
                       }
-                      sx={{ ...participantRemoveActionSx, p: 0.25 }}
+                      sx={{
+                        ...participantRemoveActionSx,
+                        p: 0.25,
+                        position: 'absolute',
+                        right: 0,
+                      }}
                     >
                       <CloseIcon
                         data-testid="approval-remove-icon"

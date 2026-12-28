@@ -25,7 +25,7 @@ export function DocumentReferenceListDialog({
     const keyword = query.trim().toLocaleLowerCase();
     const filtered = keyword
       ? users.filter((user) =>
-          [user.label, user.departmentName, user.positionName]
+          [user.label, user.departmentName]
             .filter(Boolean)
             .some((text) => text!.toLocaleLowerCase().includes(keyword)),
         )
@@ -77,7 +77,6 @@ export function DocumentReferenceListDialog({
                 >
                   <Typography variant="body2" noWrap sx={{ flex: 1, minWidth: 0 }}>
                     {user.label}
-                    {user.positionName ? ` ${user.positionName}` : ''}
                   </Typography>
                   <IconButton
                     size="small"

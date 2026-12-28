@@ -429,7 +429,7 @@ describe('Document write page', () => {
     const firstApprover = await screen.findByRole('group', {
       name: '결재 1 기안자',
     });
-    expect(firstApprover).toHaveTextContent('팀장');
+    expect(firstApprover).toHaveTextContent('기획팀');
     expect(firstApprover).toHaveTextContent('기안자');
     expect(
       within(firstApprover).queryByRole('button', { name: /삭제/ }),
@@ -586,7 +586,7 @@ describe('Document write page', () => {
       await waitForComposerReady();
 
       const emptySlot = screen.getAllByTestId('document-empty-approval-slot')[0];
-      expect(within(emptySlot).getByLabelText('직위/직함 자리')).toBeInTheDocument();
+      expect(within(emptySlot).getByLabelText('부서 자리')).toBeInTheDocument();
       expect(within(emptySlot).queryByText('직위/직함')).not.toBeInTheDocument();
       expect(within(emptySlot).getByLabelText('결재 도장 자리')).toBeInTheDocument();
       expect(within(emptySlot).queryByText('도장')).not.toBeInTheDocument();
