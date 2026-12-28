@@ -65,7 +65,11 @@ import {
 import {
   formatApprovalSystemEventContent,
   getApprovalStatusPresentation,
+  approvalLineStatusTones,
+  completedApprovalStatuses,
+  getApprovalLineSealLabel,
   getApprovalLineStatusLabel,
+  type ApprovalLineStatusTone,
   getApprovalSystemEventPresentation,
   getDocumentKindPresentation,
 } from '../data/documentPresentation';
@@ -138,25 +142,6 @@ function getPlainText(html: string): string {
   );
 }
 
-function approvalLineStatusDisplayLabel(status: string): string {
-  return status === 'PENDING' ? '진행' : getApprovalLineStatusLabel(status);
-}
-
-type ApprovalLineStatusTone =
-  | 'neutral'
-  | 'primary'
-  | 'success'
-  | 'error'
-  | 'warning';
-
-const approvalLineStatusTones: Record<string, ApprovalLineStatusTone> = {
-  WAITING: 'neutral',
-  PENDING: 'primary',
-  APPROVED: 'success',
-  REJECTED: 'error',
-  RETURNED: 'warning',
-};
-
 const approvalLineStatusColors: Record<ApprovalLineStatusTone, string> = {
   neutral: 'text.disabled',
   primary: 'primary.main',
@@ -174,7 +159,6 @@ const approvalLineStatusBorderColors: Record<ApprovalLineStatusTone, string> = {
 };
 
 const approvalBadgeBorderRadius = '4px';
-const completedApprovalStatuses = new Set(['APPROVED', 'REJECTED', 'RETURNED']);
 type ReasonAction = Extract<
   DocumentApprovalActionRequest['action'],
   'REJECTED' | 'RETURNED'
@@ -1624,7 +1608,7 @@ export function DocumentApprovalDetailFeed(
                                       >
                                         {line.actionStatus === 'RETURNED'
                                           ? '보완\n요청'
-                                          : approvalLineStatusDisplayLabel(
+                                          : getApprovalLineSealLabel(
                                               line.actionStatus,
                                             )}
                                       </Avatar>

@@ -8,7 +8,10 @@ export type PrintTable = {
   footer?: { label: string; columnKey: string; value: string };
   emptyText?: string;
 };
-export type PrintStampCell = { head: string; name: string; stampImage?: string; date: string; statusText?: string };
+export type PrintSealTone = 'neutral' | 'primary' | 'success' | 'error' | 'warning';
+/** 원형 도장. image 가 없으면 label(상태 문구)을 도장 안에 쓴다. seal 이 없는 칸은 도장 자리가 빈다. */
+export type PrintSeal = { tone: PrintSealTone; label: string; image?: string };
+export type PrintStampCell = { head: string; name: string; seal?: PrintSeal; date: string };
 export type PrintStampGroup = { label: string; cells: PrintStampCell[] };
 
 /** 공통 출력 창이 그리는 문서. 업무별 `data/` 순수 함수가 상세 데이터를 이 모양으로 바꾼다. */

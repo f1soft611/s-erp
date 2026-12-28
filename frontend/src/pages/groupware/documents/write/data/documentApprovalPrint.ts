@@ -2,6 +2,9 @@ import { formatPrintDate, formatPrintDateTime } from '../../../../../shared/comp
 import type { PrintDocument, PrintStampCell, PrintStampGroup } from '../../../../../shared/components/document-print/types';
 import type { DocumentApprovalDetail, DocumentApprovalLine } from '../types/documentWrite.types';
 import {
+  approvalLineStatusTones,
+  completedApprovalStatuses,
+  getApprovalLineSealLabel,
   getApprovalLineStatusLabel,
   getApprovalStatusPresentation,
   getDocumentKindFromType,
@@ -17,17 +20,20 @@ const PARTICIPANT_TYPE_LABELS: Record<DocumentApprovalLine['participantType'], s
 const byOrder = (a: DocumentApprovalLine, b: DocumentApprovalLine) =>
   a.stageOrder - b.stageOrder || a.participantOrder - b.participantOrder;
 
+/** 결재선 화면과 같은 도장을 만든다. 도장 이미지는 처리한 결재자만 보여 준다. */
 function stampCell(line: DocumentApprovalLine, head: string): PrintStampCell {
-  const date = formatPrintDate(line.actionAt);
-  if (line.actionStatus === 'APPROVED') {
-    // 상세 화면과 같이 결재자만 도장을 보여 준다.
-    const stampImage = line.participantType === 'APPROVAL' ? line.participantStampImage : null;
-    return { head, name: line.participantName, ...(stampImage ? { stampImage } : {}), date };
-  }
-  if (line.actionStatus === 'REJECTED' || line.actionStatus === 'RETURNED') {
-    return { head, name: line.participantName, statusText: getApprovalLineStatusLabel(line.actionStatus), date };
-  }
-  return { head, name: '', date: '' };
+  const image = line.participantType === 'APPROVAL' && completedApprovalStatuses.has(line.actionStatus)
+    ? line.participantStampImage : null;
+  return {
+    head,
+    name: line.participantName,
+    seal: {
+      tone: approvalLineStatusTones[line.actionStatus] ?? 'neutral',
+      label: getApprovalLineSealLabel(line.actionStatus),
+      ...(image ? { image } : {}),
+    },
+    date: completedApprovalStatuses.has(line.actionStatus) ? formatPrintDate(line.actionAt) : '',
+  };
 }
 
 /** 문서 상세를 출력 문서로 바꾼다. bodyHtml 은 상세 화면이 표시하는 본문 그대로다. */
@@ -35,17 +41,11 @@ export function buildDocumentApprovalPrint(detail: DocumentApprovalDetail, bodyH
   const lines = [...detail.approvalLines].sort(byOrder);
   const of = (type: DocumentApprovalLine['participantType']) => lines.filter((line) => line.participantType === type);
 
-  const stampGroups: PrintStampGroup[] = [{
-    label: '결재',
-    cells: [
-      { head: '기안', name: detail.drafterName, date: formatPrintDate(detail.submittedAt) },
-      ...of('APPROVAL').map((line) => stampCell(line, line.participantDepartmentName || '결재')),
-    ],
-  }];
-  const agreements = of('AGREEMENT');
-  if (agreements.length) {
-    stampGroups.push({ label: '합의', cells: agreements.map((line) => stampCell(line, line.participantDepartmentName || '합의')) });
-  }
+  // 상세 화면처럼 결재선에 있는 사람만 그린다(기안자는 1단계 결재자로 들어 있다). 업무연락은 결재선이 없다.
+  const stampGroups: PrintStampGroup[] = detail.documentType === 'BUSINESS_CONTACT' ? []
+    : ([['APPROVAL', '결재'], ['AGREEMENT', '합의']] as const)
+      .map(([type, label]) => ({ label, cells: of(type).map((line) => stampCell(line, line.participantDepartmentName || label)) }))
+      .filter((group) => group.cells.length > 0);
 
   const opinions = lines.filter((line) => line.actionComment?.trim());
 

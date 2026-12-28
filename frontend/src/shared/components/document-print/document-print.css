@@ -13,11 +13,20 @@
 .doc-print-stamp-group { display: flex; flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; max-width: 100%; }
 .doc-print-stamp-label, .doc-print-stamp-cell { border: 1px solid #888; margin-left: -1px; text-align: center; break-inside: avoid; }
 .doc-print-stamp-label { display: flex; align-items: center; width: 24px; padding: 2px; font-weight: 700; background: #f0f2f5; }
-.doc-print-stamp-cell { width: 72px; }
-.doc-print-stamp-head { border-bottom: 1px solid #888; background: #f0f2f5; font-weight: 700; overflow-wrap: anywhere; }
-.doc-print-stamp-body { display: flex; align-items: center; justify-content: center; min-height: 48px; overflow-wrap: anywhere; }
-.doc-print-stamp-body img { max-width: 44px; max-height: 44px; }
-.doc-print-stamp-date { min-height: 18px; border-top: 1px solid #888; font-size: 10px; color: #555; }
+.doc-print-stamp-cell { display: flex; flex-direction: column; width: 72px; }
+/* 부서·이름이 한 줄이든 두 줄이든 모든 칸의 가로선이 같은 높이에 오도록 두 줄 높이를 잡아 둔다. */
+.doc-print-stamp-head { display: flex; align-items: center; justify-content: center; min-height: 3em; line-height: 1.4; border-bottom: 1px solid #888; background: #f0f2f5; font-weight: 700; overflow-wrap: anywhere; }
+.doc-print-stamp-body { display: flex; align-items: center; justify-content: center; min-height: 56px; }
+/* 결재선 화면의 원형 도장과 같은 모양·상태 색. */
+.doc-print-seal { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; overflow: hidden; border: 2px solid; border-radius: 50%; font-size: 13px; font-weight: 700; line-height: 1.1; word-break: keep-all; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.doc-print-seal img { width: 100%; height: 100%; object-fit: cover; }
+.doc-print-seal[data-tone="neutral"] { border-style: dashed; border-color: #bbb; color: #999; }
+.doc-print-seal[data-tone="primary"] { border-color: #0288d1; color: #0288d1; }
+.doc-print-seal[data-tone="success"] { border-color: #4caf50; color: #2e7d32; }
+.doc-print-seal[data-tone="error"] { border-color: #ef5350; color: #c62828; }
+.doc-print-seal[data-tone="warning"] { border-color: #ff9800; color: #e65100; }
+.doc-print-stamp-name { display: flex; flex: 1; align-items: center; justify-content: center; min-height: 3em; line-height: 1.4; border-top: 1px solid #888; overflow-wrap: anywhere; }
+.doc-print-stamp-date { height: 19px; line-height: 18px; border-top: 1px solid #888; font-size: 10px; color: #555; }
 .doc-print-fields { display: grid; grid-template-columns: 1fr 1fr; margin: 0; border-top: 1px solid #888; border-left: 1px solid #888; }
 .doc-print-fields > div { display: flex; min-width: 0; border-right: 1px solid #888; border-bottom: 1px solid #888; break-inside: avoid; }
 .doc-print-fields > div.wide { grid-column: 1 / -1; }

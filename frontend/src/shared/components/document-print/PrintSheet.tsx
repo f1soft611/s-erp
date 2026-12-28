@@ -11,10 +11,13 @@ function Stamps({ groups }: { groups: PrintStampGroup[] }) {
             <div className="doc-print-stamp-cell" key={index}>
               <div className="doc-print-stamp-head">{cell.head}</div>
               <div className="doc-print-stamp-body">
-                {cell.stampImage
-                  ? <img src={cell.stampImage} alt={`${cell.name} 도장`} />
-                  : <span>{cell.statusText ?? cell.name}</span>}
+                {cell.seal ? (
+                  <div className="doc-print-seal" data-tone={cell.seal.tone}>
+                    {cell.seal.image ? <img src={cell.seal.image} alt={`${cell.name} 도장`} /> : cell.seal.label}
+                  </div>
+                ) : null}
               </div>
+              <div className="doc-print-stamp-name">{cell.name}</div>
               <div className="doc-print-stamp-date">{cell.date}</div>
             </div>
           ))}

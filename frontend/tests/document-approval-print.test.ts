@@ -34,14 +34,25 @@ describe('buildDocumentApprovalPrint', () => {
     expect(doc.attachments).toEqual(['견적.pdf', '파일 2']);
   });
 
-  it('업무연락 완료는 발송완료, 임시저장은 상신일과 기안 날짜가 비어 있다', () => {
+  it('업무연락 완료는 발송완료, 업무연락은 결재선을 그리지 않는다', () => {
     const sent = buildDocumentApprovalPrint(detail({ documentType: 'BUSINESS_CONTACT', documentStatus: 'COMPLETED' }), '');
     expect(sent.title).toBe('업무연락');
     expect(sent.fields[3].value).toBe('발송완료');
+    const withLines = buildDocumentApprovalPrint(detail({ documentType: 'BUSINESS_CONTACT', approvalLines: [line({})] }), '');
+    expect(withLines.stampGroups).toEqual([]);
     const draft = buildDocumentApprovalPrint(detail({ documentStatus: 'DRAFT', submittedAt: null }), '');
     expect(draft.fields[2].value).toBe('-');
     expect(draft.fields[4].value).toBe('-');
-    expect(draft.stampGroups).toEqual([{ label: '결재', cells: [{ head: '기안', name: '홍길동', date: '' }] }]);
+    expect(draft.stampGroups).toEqual([]);
+  });
+
+  it('기안자는 결재선의 1단계이므로 칸을 따로 더하지 않는다', () => {
+    const doc = buildDocumentApprovalPrint(detail({ approvalLines: [
+      line({ stageOrder: 1, participantName: '홍길동' }),
+      line({ stageOrder: 2, participantName: '김팀장' }),
+      line({ stageOrder: 3, participantName: '대표' }),
+    ] }), '');
+    expect(doc.stampGroups[0].cells.map((cell) => cell.name)).toEqual(['홍길동', '김팀장', '대표']);
   });
 
   it('결재·합의 칸을 상태에 따라 만든다', () => {
@@ -55,14 +66,13 @@ describe('buildDocumentApprovalPrint', () => {
       line({ participantType: 'FINAL_CONFIRMATION', participantName: '최종' }),
     ] }), '');
     expect(doc.stampGroups[0]).toEqual({ label: '결재', cells: [
-      { head: '기안', name: '홍길동', date: '12-28' },
-      { head: '영업부', name: '김팀장', stampImage: 'stamp', date: '12-28' },
-      { head: '결재', name: '이부장', date: '12-28' },
-      { head: '결재', name: '', date: '' },
-      { head: '결재', name: '반려자', statusText: '반려', date: '12-28' },
-      { head: '결재', name: '보완자', statusText: '보완요청', date: '12-28' },
+      { head: '영업부', name: '김팀장', seal: { tone: 'success', label: '승인', image: 'stamp' }, date: '12-28' },
+      { head: '결재', name: '이부장', seal: { tone: 'success', label: '승인' }, date: '12-28' },
+      { head: '결재', name: '대표', seal: { tone: 'neutral', label: '대기' }, date: '' },
+      { head: '결재', name: '반려자', seal: { tone: 'error', label: '반려' }, date: '12-28' },
+      { head: '결재', name: '보완자', seal: { tone: 'warning', label: '보완요청' }, date: '12-28' },
     ] });
-    expect(doc.stampGroups[1]).toEqual({ label: '합의', cells: [{ head: '합의', name: '박재무', date: '12-28' }] });
+    expect(doc.stampGroups[1]).toEqual({ label: '합의', cells: [{ head: '합의', name: '박재무', seal: { tone: 'success', label: '승인' }, date: '12-28' }] });
     expect(doc.stampGroups).toHaveLength(2);
   });
 

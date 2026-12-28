@@ -152,6 +152,29 @@ export function getApprovalLineStatusLabel(status: string): string {
   return labels[status] ?? status;
 }
 
+/** 결재선 원형 도장에 쓰는 문구. */
+export function getApprovalLineSealLabel(status: string): string {
+  return status === 'PENDING' ? '진행' : getApprovalLineStatusLabel(status);
+}
+
+export type ApprovalLineStatusTone =
+  | 'neutral'
+  | 'primary'
+  | 'success'
+  | 'error'
+  | 'warning';
+
+export const approvalLineStatusTones: Record<string, ApprovalLineStatusTone> = {
+  WAITING: 'neutral',
+  PENDING: 'primary',
+  APPROVED: 'success',
+  REJECTED: 'error',
+  RETURNED: 'warning',
+};
+
+/** 결재자의 도장 이미지를 보여 주는 상태. */
+export const completedApprovalStatuses = new Set(['APPROVED', 'REJECTED', 'RETURNED']);
+
 export function getDocumentKindFromType(
   documentType: DocumentApprovalRecord['documentType'],
 ): DocumentKind {
