@@ -372,20 +372,33 @@ describe('real-data overview', () => {
     get.mockImplementation(async () => ({ item: { ...overview, canReadSales: false } }));
     mount();
     const dialog = await openSettings();
-    expect(within(dialog).getByRole('switch', { name: '최근 공지' })).toBeChecked();
-    expect(within(dialog).queryByRole('switch', { name: '수주 흐름' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: '최근 공지 빼기' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /수주 흐름/ })).not.toBeInTheDocument();
+    expect(within(dialog).getByText('모든 위젯을 사용 중입니다.')).toBeInTheDocument();
   });
 
   it('saves a switched-off widget and removes it from the screen', async () => {
     put.mockImplementation((async (_path: string, body: { widgets: Saved[] }) => ({ item: body })) as typeof apiPut);
     mount();
     const dialog = await openSettings();
-    fireEvent.click(within(dialog).getByRole('switch', { name: '최근 공지' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '최근 공지 빼기' }));
     fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: '최근 공지' })).not.toBeInTheDocument());
     expect(put).toHaveBeenCalledWith('/api/v1/dashboard/widgets', {
       widgets: expect.arrayContaining([{ key: 'gw.notice', x: 0, y: 0, enabled: false }]),
     });
+  });
+
+  it('adds a removed widget back and moves focus with it', async () => {
+    mount();
+    const dialog = await openSettings();
+    fireEvent.click(within(dialog).getByRole('button', { name: '최근 공지 빼기' }));
+    expect(within(dialog).queryByTestId('preview-gw.notice')).not.toBeInTheDocument();
+    const add = within(dialog).getByRole('button', { name: '최근 공지 추가' });
+    expect(add).toHaveFocus();
+    fireEvent.click(add);
+    expect(within(dialog).getByTestId('preview-gw.notice')).toHaveFocus();
+    expect(within(dialog).queryByRole('button', { name: '최근 공지 추가' })).not.toBeInTheDocument();
   });
 
   it('moves a preview widget with the arrow keys and saves its position', async () => {
@@ -405,10 +418,10 @@ describe('real-data overview', () => {
     put.mockRejectedValue(new Error('저장에 실패했습니다.'));
     mount();
     const dialog = await openSettings();
-    fireEvent.click(within(dialog).getByRole('switch', { name: '최근 공지' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '최근 공지 빼기' }));
     fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
     expect(await within(dialog).findByText('저장에 실패했습니다.')).toBeInTheDocument();
-    expect(within(dialog).getByRole('switch', { name: '최근 공지' })).not.toBeChecked();
+    expect(within(dialog).getByRole('button', { name: '최근 공지 추가' })).toBeInTheDocument();
   });
 
   it('does not request sales when every sales widget is switched off', async () => {

@@ -13,6 +13,20 @@ function Metric() {
   </Box>;
 }
 
+/** MetricCard 모양: 라벨·아이콘, 큰 숫자, 보조 문구. 한 칸 높이(72px)에 맞춰 줄인다. */
+function MetricCardShape() {
+  return (
+    <Box data-testid="preview-metric-card" sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minWidth: 0, px: 0.75, py: 0.25, border: '1px solid', borderColor: 'divider', borderRadius: 0.5 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5 }}>
+        <Bar width="35%" height={4} />
+        <Bar width={8} height={8} />
+      </Box>
+      <Bar width="65%" height={8} strong />
+      <Bar width="80%" height={3} />
+    </Box>
+  );
+}
+
 function ListRows({ withDate }: { withDate: boolean }) {
   return <>
     {['75%', '60%', '85%', '50%'].map((width) => (
@@ -29,7 +43,7 @@ export function WidgetPreviewSkeleton({ widgetKey }: { widgetKey: WidgetKey }) {
   return (
     <Box aria-hidden data-testid="preview-skeleton" sx={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', gap: 0.75, pt: 0.75 }}>
       {metric ? <Metric />
-        : widgetKey === 'sales.summary' ? <Box sx={{ display: 'flex', gap: 2 }}><Metric /><Metric /><Metric /></Box>
+        : widgetKey === 'sales.summary' ? <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 1 }}><MetricCardShape /><MetricCardShape /><MetricCardShape /></Box>
           : widgetKey === 'sales.trend' ? (
             <Box sx={{ flex: 1, display: 'flex', alignItems: 'flex-end', gap: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
               {[45, 60, 52, 75, 66, 90].map((height) => (
