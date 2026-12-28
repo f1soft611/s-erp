@@ -107,7 +107,7 @@ describe('Dashboard sidebar', () => {
     render(<App />);
     await loginAsAdmin();
 
-    expect(document.body).toHaveTextContent('iPlusMES');
+    expect(document.body).toHaveTextContent('F1-ERP');
     expect(await screen.findByText(/모듈 선택/i)).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: '그룹웨어' }),

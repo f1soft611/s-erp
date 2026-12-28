@@ -37,7 +37,7 @@ describe('Login page', () => {
   it('renders the enterprise login fields', async () => {
     render(<App />);
 
-    expect(await screen.findByText('iPlusMES')).toBeInTheDocument();
+    expect(await screen.findByText('F1-ERP')).toBeInTheDocument();
     expect(await screen.findByLabelText(/업체코드/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/사용자 ID/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/비밀번호/i)).toBeInTheDocument();
@@ -62,7 +62,7 @@ describe('Login page', () => {
 
     expect(document.documentElement.style.colorScheme).toBe('dark');
     expect(document.body.style.backgroundColor).toBe('rgb(15, 23, 42)');
-    expect(await screen.findByText(/통합 MES 시스템 로그인/i)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'F1-ERP' })).toBeInTheDocument();
   });
 
   it('redirects to login when the stored JWT is expired and no refresh token exists', async () => {

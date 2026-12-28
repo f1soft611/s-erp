@@ -158,22 +158,17 @@ describe('index.html boot splash contract', () => {
     expect(indexHtml).toContain('role="status"');
   });
 
-  it('scales the splash, reduces the logo, and centers the larger race car', () => {
+  it('draws the logo as a track with a lapping car and a filling bar', () => {
     const doc = new DOMParser().parseFromString(indexHtml, 'text/html');
-    const style = document.createElement('style');
-    style.textContent = doc.querySelector('style')?.textContent ?? '';
-    document.head.appendChild(style);
-    const splash = document.createElement('div');
-    splash.id = 'boot-splash';
-    splash.innerHTML = '<div class="bs-wrap"><div class="bs-logo"></div><div class="bs-car"></div></div>';
-    document.body.appendChild(splash);
+    const splash = doc.getElementById('boot-splash')!;
+    const track = splash.querySelector('.bs-mark')!;
 
-    const car = splash.querySelector('.bs-car')!;
-    expect(getComputedStyle(splash.querySelector('.bs-wrap')!).transform).toMatch(/^scale\(0?\.8\)$/);
-    expect(getComputedStyle(splash.querySelector('.bs-logo')!).transform).toMatch(/^scale\(0?\.85\)$/);
-    expect(getComputedStyle(car).width).toBe('220px');
-    expect(getComputedStyle(car).marginLeft).toBe('-110px');
-    style.remove();
+    expect(track.querySelector('clipPath#bs-track')).not.toBeNull();
+    expect(track.querySelector('g[clip-path="url(#bs-track)"] .bs-lap')).not.toBeNull();
+    expect(track.querySelector('.bs-fill')).not.toBeNull();
+    expect(splash.querySelector('.bs-word')).not.toBeNull();
+    expect(splash.textContent).not.toContain('F1SOFT');
+    expect(indexHtml).toMatch(/prefers-reduced-motion:reduce\)\{\s*#boot-splash \.bs-lap,#boot-splash \.bs-fill\{animation:none\}/);
   });
 
   it('starts with the engine-start message in static HTML', () => {

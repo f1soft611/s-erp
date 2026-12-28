@@ -63,7 +63,7 @@ export function DashboardModuleSection({
           lineHeight: 1.2,
         }}
       >
-        iPlusMES
+        F1-ERP
       </Typography>}
 
       <Stack direction={isMobile ? 'row' : 'column'} spacing={1}

@@ -106,7 +106,7 @@ export function PwaInstallPrompt({ enabled = true }: PwaInstallPromptProps) {
     ? '공유 메뉴에서 홈 화면에 추가를 선택해 설치할 수 있습니다.'
     : promptState === 'error'
       ? '설치 창을 열지 못했습니다. 브라우저 메뉴에서 설치해 주세요.'
-      : '홈 화면에 추가해 iPlusMES를 더 빠르게 실행하세요.';
+      : '홈 화면에 추가해 F1-ERP를 더 빠르게 실행하세요.';
 
   return (
     <Snackbar

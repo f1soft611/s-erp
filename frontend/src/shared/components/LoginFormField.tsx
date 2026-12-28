@@ -50,14 +50,14 @@ function LoginFormField({
               const isDark = theme.palette.mode === 'dark';
               return {
                 borderRadius: 1,
-                backgroundColor: isDark ? '#0f172a' : '#f8fafc',
+                backgroundColor: isDark ? '#0f172a' : '#ffffff',
                 color: isDark ? '#e2e8f0' : '#0f172a',
-                minHeight: 56,
+                minHeight: 48,
                 '& .MuiOutlinedInput-notchedOutline': {
-                  borderColor: isDark ? 'rgba(148,163,184,0.5)' : '#cbd5e1',
+                  borderColor: '#7b8aa3',
                 },
                 '&:hover .MuiOutlinedInput-notchedOutline': {
-                  borderColor: isDark ? '#60a5fa' : '#94a3b8',
+                  borderColor: isDark ? '#60a5fa' : '#475569',
                 },
                 '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
                   borderWidth: 1.5,
@@ -66,9 +66,9 @@ function LoginFormField({
                 '& input': {
                   color: isDark ? '#e2e8f0' : '#0f172a',
                   WebkitTextFillColor: isDark ? '#e2e8f0' : '#0f172a',
-                  fontSize: 18,
-                  paddingTop: '15px',
-                  paddingBottom: '15px',
+                  fontSize: 16,
+                  paddingTop: '12px',
+                  paddingBottom: '12px',
                 },
               };
             },
@@ -83,7 +83,7 @@ function LoginFormField({
         }}
         sx={{
           '& .MuiInputBase-root': {
-            minHeight: 56,
+            minHeight: 48,
           },
         }}
         aria-invalid={Boolean(error)}

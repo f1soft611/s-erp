@@ -4,8 +4,6 @@ import {
   Alert,
   Box,
   Button,
-  Card,
-  CardContent,
   Checkbox,
   FormControlLabel,
   IconButton,
@@ -16,10 +14,15 @@ import {
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import LoginFormField from '../../../shared/components/LoginFormField';
+import { ProductWordmark } from './ProductWordmark';
 import type {
   LoginFormField as LoginFieldType,
   LoginFormValues,
 } from '../types/auth';
+
+const BRAND_NAVY = '#0f172a';
+const BRAND_PINK = '#db0060';
+const BRAND_PINK_DARK = '#b0004d';
 
 type LoginFormProps = {
   values: LoginFormValues;
@@ -53,177 +56,168 @@ export function LoginForm({
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
+  // 로고처럼 세로·위 획이 F를 이루고, 로그인 버튼이 마지막 획이 되어 E가 된다.
+  const frameColor = isDark ? '#e2e8f0' : BRAND_NAVY;
+
   return (
-    <Card
-      sx={{
-        width: '100%',
-        maxWidth: 450,
-        borderRadius: 1,
-        border: `1px solid ${alpha(theme.palette.divider, isDark ? 0.8 : 0.7)}`,
-        boxShadow: isDark
-          ? '0 18px 48px rgba(2, 6, 23, 0.34)'
-          : '0 20px 52px rgba(15, 23, 42, 0.08)',
-        bgcolor: 'background.paper',
-      }}
-    >
-      <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
-        <Stack spacing={1.5} component="form" onSubmit={onSubmit} noValidate>
-          <Box sx={{ pb: 0.5 }}>
-            <Typography
-              variant="overline"
-              color="primary.main"
-              sx={{ letterSpacing: 1.8, fontWeight: 800, lineHeight: 1.5 }}
-            >
-              iPlusMES
-            </Typography>
-            <Typography
-              variant="h4"
+    <Stack spacing={2} sx={{ width: '100%', maxWidth: 600, alignItems: 'center' }}>
+      <Box
+        component="form"
+        onSubmit={onSubmit}
+        noValidate
+        sx={{
+          width: '100%',
+          display: 'grid',
+          gridTemplateColumns: 'clamp(32px, 10vw, 112px) minmax(0, 1fr)',
+          overflow: 'hidden',
+          borderTopLeftRadius: 64,
+          bgcolor: 'background.paper',
+          boxShadow: isDark
+            ? '0 18px 48px rgba(2, 6, 23, 0.34)'
+            : '0 20px 52px rgba(15, 23, 42, 0.1)',
+        }}
+      >
+        <Box
+          sx={{
+            gridColumn: '1 / 3',
+            height: { xs: 96, sm: 112 },
+            pl: 'clamp(52px, 16vw, 144px)',
+            display: 'flex',
+            alignItems: 'center',
+            bgcolor: frameColor,
+            color: isDark ? BRAND_NAVY : '#ffffff',
+          }}
+        >
+          <Typography component="h1" sx={{ lineHeight: 1 }}>
+            <ProductWordmark height={30} />
+          </Typography>
+        </Box>
+        <Box sx={{ bgcolor: frameColor }} />
+        <Box sx={{ minWidth: 0 }}>
+          <Stack spacing={1} sx={{ px: { xs: 2.5, sm: 4 }, pt: 3.5, pb: 2 }}>
+            <LoginFormField
+              label="업체코드"
+              value={values.tenantCode}
+              error={errors.tenantCode}
+              onChange={(value) => onChange('tenantCode', value)}
+              autoComplete="organization"
+              placeholder="예: A001"
+            />
+
+            <LoginFormField
+              label="사용자 ID"
+              value={values.userId}
+              error={errors.userId}
+              onChange={(value) => onChange('userId', value)}
+              autoComplete="username"
+              placeholder="사용자 ID를 입력하세요"
+            />
+
+            <LoginFormField
+              label="비밀번호"
+              type={showPassword ? 'text' : 'password'}
+              value={values.password}
+              error={errors.password}
+              onChange={(value) => onChange('password', value)}
+              autoComplete="current-password"
+              placeholder="비밀번호를 입력하세요"
+              endAdornment={
+                <InputAdornment position="end">
+                  <IconButton
+                    aria-label="toggle password visibility"
+                    onClick={onTogglePassword}
+                    edge="end"
+                    sx={{
+                      color: 'text.secondary',
+                    }}
+                  >
+                    {showPassword ? <VisibilityOff /> : <Visibility />}
+                  </IconButton>
+                </InputAdornment>
+              }
+            />
+
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={rememberLogin}
+                  onChange={(_, checked) => onRememberLoginChange(checked)}
+                  disabled={isSubmitting}
+                  sx={{ '&.Mui-checked': { color: BRAND_PINK } }}
+                />
+              }
+              label="로그인 저장"
+            />
+
+            {submitMessage ? (
+              <Alert severity={submitStatus === 'error' ? 'error' : 'success'}>
+                {submitMessage}
+              </Alert>
+            ) : null}
+          </Stack>
+          <Box sx={{ pl: 2.5 }}>
+            <Button
+              type="submit"
+              variant="contained"
+              fullWidth
+              disabled={submitDisabled}
               sx={{
-                mt: 0.5,
-                fontSize: { xs: '1.45rem', sm: '1.65rem' },
-                lineHeight: 1.35,
-                color: 'text.primary',
+                minHeight: { xs: 72, sm: 88 },
+                borderRadius: 0,
+                fontSize: 20,
+                fontWeight: 700,
+                color: '#ffffff',
+                bgcolor: BRAND_PINK,
+                '&:hover': { bgcolor: BRAND_PINK_DARK },
+                '&.Mui-focusVisible': { outline: '3px solid #ffffff', outlineOffset: '-7px' },
               }}
             >
-              통합 MES 시스템 로그인
-            </Typography>
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ mt: 1, lineHeight: 1.65 }}
-            >
-              기업 운영 정보를 안전하게 관리하기 위한 로그인 페이지입니다.
-            </Typography>
+              {isSubmitting ? '로그인 중...' : '로그인'}
+            </Button>
           </Box>
+        </Box>
+      </Box>
 
-          <LoginFormField
-            label="업체코드"
-            value={values.tenantCode}
-            error={errors.tenantCode}
-            onChange={(value) => onChange('tenantCode', value)}
-            autoComplete="organization"
-            placeholder="예: A001"
-          />
-
-          <LoginFormField
-            label="사용자 ID"
-            value={values.userId}
-            error={errors.userId}
-            onChange={(value) => onChange('userId', value)}
-            autoComplete="username"
-            placeholder="사용자 ID를 입력하세요"
-          />
-
-          <LoginFormField
-            label="비밀번호"
-            type={showPassword ? 'text' : 'password'}
-            value={values.password}
-            error={errors.password}
-            onChange={(value) => onChange('password', value)}
-            autoComplete="current-password"
-            placeholder="비밀번호를 입력하세요"
-            endAdornment={
-              <InputAdornment position="end">
-                <IconButton
-                  aria-label="toggle password visibility"
-                  onClick={onTogglePassword}
-                  edge="end"
-                  sx={{
-                    color: 'text.secondary',
-                  }}
-                >
-                  {showPassword ? <VisibilityOff /> : <Visibility />}
-                </IconButton>
-              </InputAdornment>
-            }
-          />
-
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={rememberLogin}
-                onChange={(_, checked) => onRememberLoginChange(checked)}
-                disabled={isSubmitting}
-              />
-            }
-            label="로그인 저장"
-          />
-
-          {submitMessage ? (
-            <Alert severity={submitStatus === 'error' ? 'error' : 'success'}>
-              {submitMessage}
-            </Alert>
-          ) : null}
-
-          <Button
-            type="submit"
-            variant="contained"
-            size="large"
-            disabled={submitDisabled}
-            sx={{
-              minHeight: 48,
-              borderRadius: 1,
-              fontWeight: 700,
-              bgcolor: 'primary.main',
-              boxShadow: `0 8px 18px ${alpha(theme.palette.primary.main, 0.2)}`,
-              '&:hover': {
-                bgcolor: 'primary.dark',
-              },
-            }}
-          >
-            {isSubmitting ? '로그인 중...' : '로그인'}
-          </Button>
-
-          {import.meta.env.DEV ? (
-            <Box
-              sx={{
-                p: 1.25,
-                borderRadius: 1,
-                border: `1px solid ${alpha(theme.palette.divider, 0.55)}`,
-                bgcolor: isDark
-                  ? alpha(theme.palette.background.default, 0.4)
-                  : alpha(theme.palette.background.default, 0.6),
-              }}
-            >
-              <Typography
-                variant="caption"
-                sx={{
-                  display: 'block',
-                  color: 'text.secondary',
-                  fontWeight: 600,
-                  lineHeight: 1.5,
-                }}
-              >
-                개발용 테스트 계정입니다.
-              </Typography>
-              <Typography
-                variant="caption"
-                sx={{
-                  display: 'block',
-                  color: 'text.secondary',
-                  lineHeight: 1.5,
-                  overflowWrap: 'anywhere',
-                }}
-              >
-                (업체코드: T1358606250 / 아이디: admin / 비밀번호: f1soft@611)
-              </Typography>
-            </Box>
-          ) : null}
-
+      {import.meta.env.DEV ? (
+        <Box
+          sx={{
+            width: '100%',
+            p: 1.25,
+            borderRadius: 1,
+            border: `1px solid ${alpha(theme.palette.divider, 0.55)}`,
+            bgcolor: isDark
+              ? alpha(theme.palette.background.default, 0.4)
+              : alpha(theme.palette.background.default, 0.6),
+          }}
+        >
           <Typography
             variant="caption"
             sx={{
-              textAlign: 'center',
+              display: 'block',
               color: 'text.secondary',
-              opacity: 0.75,
-              letterSpacing: '0.02em',
-              pt: 0.25,
+              fontWeight: 600,
+              lineHeight: 1.5,
             }}
           >
-            © F1soft Inc.
+            개발용 테스트 계정입니다.
           </Typography>
-        </Stack>
-      </CardContent>
-    </Card>
+          <Typography
+            variant="caption"
+            sx={{
+              display: 'block',
+              color: 'text.secondary',
+              lineHeight: 1.5,
+              overflowWrap: 'anywhere',
+            }}
+          >
+            (업체코드: T1358606250 / 아이디: admin / 비밀번호: f1soft@611)
+          </Typography>
+        </Box>
+      ) : null}
+
+      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+        © F1soft Inc.
+      </Typography>
+    </Stack>
   );
 }

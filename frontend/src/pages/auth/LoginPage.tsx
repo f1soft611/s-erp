@@ -42,9 +42,9 @@ function LoginPage() {
   };
 
   return (
-    <AuthLayout>
+    <AuthLayout brand>
       {sessionNotice ? (
-        <Alert severity={sessionNoticeSeverity} sx={{ width: '100%', maxWidth: 450, mb: 2 }}>
+        <Alert severity={sessionNoticeSeverity} sx={{ width: '100%', maxWidth: 600, mb: 2 }}>
           {sessionNotice}
         </Alert>
       ) : null}

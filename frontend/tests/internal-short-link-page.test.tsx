@@ -114,7 +114,7 @@ describe('internal short-link destination', () => {
     let reject!: (error: Error) => void;
     vi.mocked(apiGet).mockReturnValue(new Promise((_, fail) => { reject = fail; }));
     openPage();
-    expect(screen.getByTestId('share-link-loading').querySelector('.bs-car svg')).toBeInTheDocument();
+    expect(screen.getByTestId('share-link-loading').querySelector('.bs-mark .bs-lap')).toBeInTheDocument();
     reject(new Error('failed'));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.queryByTestId('share-link-loading')).not.toBeInTheDocument();
