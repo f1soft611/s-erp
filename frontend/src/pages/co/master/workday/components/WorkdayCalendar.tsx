@@ -5,7 +5,7 @@ import { Box, ButtonBase, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { memo, useEffect, useRef } from 'react';
 import type { WorkdayItem, WorkdayType, WorkdayWeek } from '../types/workday.types';
-import { dayColor, isOffType } from '../utils/workdayRules';
+import { dayColor, isDesignatedOff, isOffType } from '../utils/workdayRules';
 
 type Props = {
   month: string;
@@ -60,7 +60,9 @@ function WorkdayCalendarView({ month, items, weeks, typeNames, changedDates, onS
         dayCellContent={({ date, isOther }) => {
           const key = toDateKey(date);
           const item = isOther ? undefined : byDate.get(key);
-          const color = item ? dayColor(key, item.dayType) : null;
+          const color = item ? dayColor(key, item.dayType, item.source) : null;
+          // 요일 패턴으로 생긴 휴무일 이름만 눈에 덜 띄게 쓴다.
+          const muted = item?.dayType === 'COMPANY_HOLIDAY' && !isDesignatedOff(item.dayType, item.source);
           const textColor = color === 'red' ? 'error.main' : color === 'blue' ? 'primary.main' : 'text.primary';
           const week = date.getDay() === 1 ? weeks.find((row) => row.fromDate === key) : undefined;
           const label = item
@@ -76,7 +78,7 @@ function WorkdayCalendarView({ month, items, weeks, typeNames, changedDates, onS
                 position: 'absolute', inset: 0, display: 'block', width: '100%', overflow: 'hidden', p: { xs: 0.25, sm: 0.75 }, textAlign: 'left',
                 bgcolor: item && isOffType(item.dayType)
                   ? alpha(theme.palette[color === 'blue' ? 'primary' : 'error'].main, 0.07)
-                  : item?.dayType === 'SPECIAL_WORK' ? alpha(theme.palette.warning.main, 0.12) : 'transparent',
+                  : item?.dayType === 'SPECIAL_WORK' ? alpha(theme.palette.primary.main, 0.14) : 'transparent',
                 '&:hover': { bgcolor: theme.palette.action.hover },
                 '&.Mui-focusVisible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
               })}
@@ -90,8 +92,8 @@ function WorkdayCalendarView({ month, items, weeks, typeNames, changedDates, onS
                 </Typography>
               </Box>
               {label ? (
-                <Typography sx={{ mt: 0.25, fontSize: { xs: '0.68rem', sm: '0.875rem' }, lineHeight: 1.35, fontWeight: item?.dayType === 'COMPANY_HOLIDAY' ? 400 : 600,
-                  color: item?.dayType === 'COMPANY_HOLIDAY' ? 'text.secondary' : textColor, wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>
+                <Typography sx={{ mt: 0.25, fontSize: { xs: '0.68rem', sm: '0.875rem' }, lineHeight: 1.35, fontWeight: muted ? 400 : 600,
+                  color: muted ? 'text.secondary' : item?.dayType === 'SPECIAL_WORK' ? 'primary.main' : textColor, wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>
                   {label}
                 </Typography>
               ) : null}

@@ -15,6 +15,7 @@ const items = [];
 for (let date = new Date(2027, 0, 1); date.getFullYear() === 2027; date.setDate(date.getDate() + 1)) {
   const key = `2027-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   const off = date.getDay() === 0 || date.getDay() === 6;
+  if (key === '2027-01-09') holidays[key] = undefined;
   items.push({
     workdayDate: key, dayType: holidays[key] ? 'PUBLIC_HOLIDAY' : off ? 'COMPANY_HOLIDAY' : 'WORK',
     dayName: holidays[key] ?? (off ? '휴무일' : ''), memo: '', source: holidays[key] ? 'API' : 'PATTERN',
@@ -82,6 +83,13 @@ try {
     };
 
     await render('page');
+    await page.getByRole('button', { name: /^2027-01-01 / }).waitFor();
+    // 시안과 같은 2월 목록을 함께 남긴다.
+    await page.getByRole('button', { name: '다음 달' }).click();
+    await page.getByRole('button', { name: /^2027-02-06 / }).waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(directory, `03-february-${width}.png`), fullPage: true });
+    await page.getByRole('button', { name: '이전 달' }).click();
     await page.getByRole('button', { name: /^2027-01-01 / }).waitFor();
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(directory, `01-page-${width}.png`), fullPage: true });

@@ -13,9 +13,14 @@ export const WORKDAY_TYPES = Object.keys(DEFAULT_TYPE_NAMES) as WorkdayType[];
 
 export const isOffType = (type: WorkdayType) => type !== 'WORK' && type !== 'SPECIAL_WORK';
 
-/** 달력 글자색: 법정·대체공휴일과 일요일은 red, 토요일은 blue. */
-export function dayColor(date: string, type: WorkdayType): 'red' | 'blue' | null {
-  if (type === 'PUBLIC_HOLIDAY' || type === 'SUBSTITUTE_HOLIDAY') return 'red';
+/** 직접 지정한 휴무일. 요일 패턴으로 생긴 휴무일과 달리 눈에 띄게 표시한다. */
+export const isDesignatedOff = (type: WorkdayType, source?: WorkdayItem['source']) => (
+  type === 'COMPANY_HOLIDAY' && source === 'MANUAL'
+);
+
+/** 달력 글자색: 법정·대체공휴일, 직접 지정한 휴무일, 일요일은 red, 토요일은 blue. */
+export function dayColor(date: string, type: WorkdayType, source?: WorkdayItem['source']): 'red' | 'blue' | null {
+  if (type === 'PUBLIC_HOLIDAY' || type === 'SUBSTITUTE_HOLIDAY' || isDesignatedOff(type, source)) return 'red';
   const weekday = new Date(`${date}T00:00:00`).getDay();
   if (weekday === 0) return 'red';
   if (weekday === 6) return 'blue';

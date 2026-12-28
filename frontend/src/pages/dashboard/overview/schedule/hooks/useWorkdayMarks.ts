@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_TYPE_NAMES, dayColor, isOffType } from '../../../../co/master/workday/utils/workdayRules';
+import { DEFAULT_TYPE_NAMES, dayColor, isDesignatedOff, isOffType } from '../../../../co/master/workday/utils/workdayRules';
 import { monthGrid } from '../data/scheduleDates';
 import { fetchWorkdayMarks } from '../services/workdayMark.service';
 
@@ -22,8 +22,8 @@ export function useWorkdayMarks(month: string, refreshToken: number): Record<str
       .then((items) => {
         if (request.signal.aborted) return;
         setResult({ month, marks: Object.fromEntries(items.map((item) => [item.workdayDate, {
-          color: isOffType(item.dayType) ? dayColor(item.workdayDate, item.dayType) ?? 'red' : null,
-          muted: item.dayType === 'COMPANY_HOLIDAY',
+          color: isOffType(item.dayType) ? dayColor(item.workdayDate, item.dayType, item.source) ?? 'red' : null,
+          muted: item.dayType === 'COMPANY_HOLIDAY' && !isDesignatedOff(item.dayType, item.source),
           label: item.dayType === 'SPECIAL_WORK' || item.source !== 'PATTERN'
             ? item.dayName || DEFAULT_TYPE_NAMES[item.dayType] : '',
         }])) });

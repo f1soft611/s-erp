@@ -135,7 +135,7 @@ export function WorkdayManagementPage({
               ) : null}
             </Paper>
           ) : (
-            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 260px' }, alignItems: 'start' }}>
+            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 300px' }, alignItems: 'start' }}>
               <WorkdayCalendar
                 month={month}
                 items={management.items}
@@ -144,7 +144,7 @@ export function WorkdayManagementPage({
                 changedDates={management.changes}
                 onSelect={select}
               />
-              <WorkdaySidePanel month={month} items={management.items} typeNames={management.typeNames} />
+              <WorkdaySidePanel month={month} items={management.items} />
             </Box>
           )}
         </Box>

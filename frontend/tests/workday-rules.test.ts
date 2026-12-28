@@ -28,5 +28,8 @@ describe('workdayRules', () => {
     expect(dayColor('2027-01-02', 'COMPANY_HOLIDAY')).toBe('blue');
     expect(dayColor('2027-01-03', 'WORK')).toBe('red');
     expect(dayColor('2027-01-04', 'WORK')).toBeNull();
+    // 직접 지정한 휴무일은 평일·토요일이어도 빨강.
+    expect(dayColor('2027-01-05', 'COMPANY_HOLIDAY', 'MANUAL')).toBe('red');
+    expect(dayColor('2027-01-09', 'COMPANY_HOLIDAY', 'MANUAL')).toBe('red');
   });
 });

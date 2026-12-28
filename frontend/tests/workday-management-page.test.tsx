@@ -63,6 +63,17 @@ describe('WorkdayManagementPage', () => {
     expect(screen.getByText('영업일 2일 / 휴무일 2일')).toBeInTheDocument();
   });
 
+  it('lists holidays in the side panel with date, weekday, name, kind and a color legend', async () => {
+    setup();
+    await dayButton('2027-01-01');
+    const panel = screen.getByRole('complementary', { name: '2027년 1월 요약' });
+    expect(within(panel).getByText('1/1 (금) 1월1일')).toBeInTheDocument();
+    expect(within(panel).getByText('공휴일')).toBeInTheDocument();
+    for (const legend of ['공휴일/대체휴일/지정 휴무', '정기 휴무', '특근']) {
+      expect(within(within(panel).getByRole('list', { name: '범례' })).getByText(legend)).toBeInTheDocument();
+    }
+  });
+
   it('keeps edits local until saved and sends only changed dates, also after moving months', async () => {
     setup();
     await changeType('2027-01-05', '휴무일');
@@ -172,7 +183,7 @@ describe('WorkdayManagementPage', () => {
     let finish: (count: number) => void = () => {};
     mocks.refreshHolidays.mockReturnValue(new Promise<number>((resolve) => { finish = resolve; }));
     setup();
-    await screen.findByText('2026년 12월');
+    await screen.findByRole('heading', { name: '2026년 12월' });
     await waitFor(() => expect(button('공휴일 다시 반영')).toBeEnabled());
     fireEvent.click(button('공휴일 다시 반영'));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '반영' }));
