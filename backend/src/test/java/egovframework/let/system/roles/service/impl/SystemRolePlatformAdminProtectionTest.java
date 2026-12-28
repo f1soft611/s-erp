@@ -317,7 +317,68 @@ class SystemRolePlatformAdminProtectionTest {
         assertThat(assigned.getValue()).containsEntry("excludeProtectedAccounts", false);
     }
 
-    @SuppressWarnings("unchecked")
+    // ---- 시스템 권한(is_system_role) 보호 ----
+
+    private void stubSystemRole(String flag) throws Exception {
+        when(dao.selectRoleById(anyMap())).thenAnswer(inv -> {
+            SystemRoleVO vo = role(NORMAL_ROLE_ID, "SALES");
+            vo.setIsSystemRole(flag);
+            return vo;
+        });
+    }
+
+    private SystemRoleSaveRequestVO systemPayload(String flag) {
+        SystemRoleSaveRequestVO p = payload("SALES", "영업", "d", "Y");
+        p.setIsSystemRole(flag);
+        return p;
+    }
+
+    @Test
+    void nonPlatformCannotCreateSystemRole() throws Exception {
+        forbidden(() -> service.createRole(TENANT, systemPayload("Y"), false));
+        verify(dao, never()).insertRole(anyMap());
+    }
+
+    @Test
+    void nonPlatformCannotUpdateSystemRole() throws Exception {
+        stubSystemRole("Y");
+        forbidden(() -> service.updateRole(TENANT, NORMAL_ROLE_ID, systemPayload(null), false));
+        forbidden(() -> service.updateRole(TENANT, NORMAL_ROLE_ID, systemPayload("N"), false));
+        verify(dao, never()).updateRole(anyMap());
+    }
+
+    @Test
+    void nonPlatformCannotMarkRoleAsSystem() throws Exception {
+        stubSystemRole("N");
+        forbidden(() -> service.updateRole(TENANT, NORMAL_ROLE_ID, systemPayload("Y"), false));
+        verify(dao, never()).updateRole(anyMap());
+    }
+
+    @Test
+    void platformAdminSetsSystemFlagAndOmittedFlagKeepsStoredValue() throws Exception {
+        when(dao.selectRoleIdByCode(anyMap())).thenReturn(null);
+        when(dao.insertRole(anyMap())).thenReturn(NORMAL_ROLE_ID);
+        stubSystemRole("Y");
+        ArgumentCaptor<Map<String, Object>> created = mapCaptor();
+        service.createRole(TENANT, systemPayload("Y"), true);
+        verify(dao).insertRole(created.capture());
+        assertThat(created.getValue()).containsEntry("isSystemRole", "Y");
+
+        ArgumentCaptor<Map<String, Object>> updated = mapCaptor();
+        service.updateRole(TENANT, NORMAL_ROLE_ID, systemPayload(null), true);
+        verify(dao).updateRole(updated.capture());
+        assertThat(updated.getValue()).containsEntry("isSystemRole", "Y");
+    }
+
+    @Test
+    void systemRoleUserMappingStaysAllowedForNonPlatform() throws Exception {
+        stubSystemRole("Y");
+        when(dao.deleteRoleUserMapping(anyMap())).thenReturn(1);
+        assertThat(service.removeUserFromRole(TENANT, NORMAL_ROLE_ID, 5L, false)).isTrue();
+        service.requireMenuPermissionsEditable(TENANT, NORMAL_ROLE_ID, false);
+    }
+
+        @SuppressWarnings("unchecked")
     private static ArgumentCaptor<Map<String, Object>> mapCaptor() {
         return ArgumentCaptor.forClass((Class<Map<String, Object>>) (Class<?>) Map.class);
     }

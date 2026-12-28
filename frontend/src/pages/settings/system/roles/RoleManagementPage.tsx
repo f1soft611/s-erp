@@ -32,6 +32,7 @@ type RoleManagementPageProps = {
   currentMenuName: string;
   content: PageContent;
   breadcrumbItems?: string[];
+  isPlatformAdmin?: boolean;
   selectedMenuPermissions?: {
     read: boolean;
     create: boolean;
@@ -47,6 +48,7 @@ export function RoleManagementPage({
   content,
   breadcrumbItems,
   selectedMenuPermissions,
+  isPlatformAdmin = false,
 }: RoleManagementPageProps) {
   const { showSuccess } = useNotification();
   const rolePanelRef = useRef<RoleManagementPanelHandle>(null);
@@ -262,6 +264,7 @@ export function RoleManagementPage({
         ref={rolePanelRef}
         roles={roles}
         searchQuery={searchQuery}
+        isPlatformAdmin={isPlatformAdmin}
         canExportExcel={pageActionPermissions.excel}
         onCreateRole={handleCreateRole}
         onUpdateRole={handleUpdateRole}

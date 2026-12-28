@@ -117,3 +117,77 @@ describe('RoleManagementPage PLATFORM_ADMIN protection', () => {
     expect(await screen.findByDisplayValue('영업')).toBeVisible();
   });
 });
+
+describe('RoleManagementPage 시스템 권한', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+  });
+
+  const systemRole = { ...normalRole, roleId: 3, roleCode: 'SYS', roleNm: '시스템영업', isSystemRole: 'Y' };
+
+  function renderAs(isPlatformAdmin: boolean) {
+    return render(
+      <NotificationProvider>
+        <RoleManagementPage {...pageProps} isPlatformAdmin={isPlatformAdmin} />
+      </NotificationProvider>,
+    );
+  }
+
+  const deleteMenu = async (name: string) => {
+    fireEvent.click(await screen.findByRole('gridcell', { name }));
+    fireEvent.contextMenu(screen.getByRole('gridcell', { name }));
+    return screen.findByRole('menuitem', { name: '행 삭제' });
+  };
+
+  it('tenantAdminCannotEditSystemRoleButCanMapUsers', async () => {
+    mockGets([systemRole]);
+    renderAs(false);
+
+    fireEvent.doubleClick(await screen.findByRole('gridcell', { name: '시스템영업' }));
+    expect(screen.queryByDisplayValue('시스템영업')).toBeNull();
+    const flag = screen.getByRole('checkbox', { name: '시스템 권한 3' });
+    fireEvent.click(flag);
+    expect(flag).toBeChecked();
+    const mapping = await screen.findByRole('checkbox', { name: '매핑 여부 12' });
+    fireEvent.click(mapping);
+    expect(mapping).toBeChecked();
+  });
+
+  it.each([true, false])('systemRoleRowCannotBeDeleted (platformAdmin=%s)', async (isPlatformAdmin) => {
+    mockGets([systemRole]);
+    renderAs(isPlatformAdmin);
+
+    expect(await deleteMenu('시스템영업')).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    fireEvent.keyDown(screen.getByRole('gridcell', { name: '시스템영업' }), { key: 'Delete' });
+    expect(screen.getByRole('gridcell', { name: '시스템영업' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+  });
+
+  it('normalRoleDeleteMenuStaysEnabled', async () => {
+    mockGets([normalRole]);
+    renderAs(false);
+
+    expect(await deleteMenu('영업')).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('platformAdminSavesSystemFlag', async () => {
+    mockGets([normalRole]);
+    apiMocks.apiPut.mockResolvedValue({});
+    renderAs(true);
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: '시스템 권한 2' }));
+    const save = screen.getByRole('button', { name: '저장' });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+
+    await waitFor(() =>
+      expect(apiMocks.apiPut).toHaveBeenCalledWith(
+        '/api/v1/system/roles/2',
+        expect.objectContaining({ isSystemRole: 'Y' }),
+      ),
+    );
+  });
+});

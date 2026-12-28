@@ -30,4 +30,7 @@ public class SystemRoleSaveRequestVO implements Serializable {
 
     @Schema(description = "사용 여부")
     private String useAt;
+
+    @Schema(description = "시스템 권한 여부(Y/N). 생략하면 생성은 N, 수정은 기존값 유지")
+    private String isSystemRole;
 }
