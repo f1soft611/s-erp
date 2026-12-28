@@ -44,6 +44,40 @@ describe('DocumentReferenceField', () => {
     expect(onChange).toHaveBeenLastCalledWith([]);
   });
 
+  it('목록 다이얼로그는 이름 옆에 직급을 붙이지 않는다', () => {
+    render(
+      <DocumentReferenceField
+        userOptions={users.map((user) => ({ ...user, positionName: '일반직' }))}
+        referenceUserIds={['1', '2', '3', '4']}
+        onChange={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('document-reference-list-button'));
+    const dialog = screen.getByTestId('document-reference-list-dialog');
+    expect(within(dialog).getByText('사원1')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/일반직/)).not.toBeInTheDocument();
+  });
+
+  it('좁은 화면에서는 칩 1개와 +N명만 그린다', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }));
+    render(
+      <DocumentReferenceField
+        userOptions={users}
+        referenceUserIds={['1', '2', '3', '4', '5']}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('user-select-overflow-chip')).toHaveTextContent('+4명');
+    vi.unstubAllGlobals();
+  });
+
   it('3명 이하이면 +N명 칩이 없다', () => {
     render(
       <DocumentReferenceField

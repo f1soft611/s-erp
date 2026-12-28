@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { Box, Button, Typography } from '@mui/material';
 import { UserSelectEditor, type F1GridUserValue } from '@f1soft/f1-grid/editing/UserSelectEditor';
 import type { F1GridUserOption } from '@f1soft/f1-grid/types/grid.types';
+import { useVisibleReferenceChips } from '../hooks/useVisibleReferenceChips';
 import { DocumentReferenceListDialog } from './DocumentReferenceListDialog';
-
-const MAX_VISIBLE_CHIPS = 3;
+import { DocumentReferencePickerButton } from './DocumentReferencePickerButton';
 
 type DocumentReferenceFieldProps = {
   userOptions: F1GridUserOption[];
@@ -22,6 +22,7 @@ export function DocumentReferenceField({
   settingsDisabled = false,
 }: DocumentReferenceFieldProps) {
   const [isListOpen, setIsListOpen] = useState(false);
+  const visibleChips = useVisibleReferenceChips();
   const selectedUsers = useMemo(
     () =>
       referenceUserIds.flatMap((id) => {
@@ -72,10 +73,16 @@ export function DocumentReferenceField({
             onChange={onChange}
             hideSelectedOptions
             preserveSelectionOrder
-            maxVisibleChips={MAX_VISIBLE_CHIPS}
+            maxVisibleChips={visibleChips}
             onOverflowClick={() => setIsListOpen(true)}
           />
         </Box>
+        <DocumentReferencePickerButton
+          userOptions={userOptions}
+          referenceUserIds={referenceUserIds}
+          onApply={onChange}
+          disabled={userOptions.length === 0}
+        />
         {selectedUsers.length > 0 && (
           <Button
             size="small"

@@ -388,8 +388,8 @@ export function EmployeePickerDialog(props: EmployeePickerDialogProps) {
       actions={multiple
         ? (
           <>
-            <Button onClick={onClose}>취소</Button>
             <Button variant="contained" onClick={apply}>적용({selected.length}명)</Button>
+            <Button onClick={onClose}>취소</Button>
           </>
         )
         : onClear ? <Button onClick={onClose}>취소</Button> : undefined}

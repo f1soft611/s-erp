@@ -118,7 +118,7 @@ it.each([
   renderSettings({ mode });
   const label = keyMode === 'reference' ? '자주 쓰는 참조자' : '자주 쓰는 결재선';
   await waitFor(() => expect(screen.getByRole('combobox', { name: label })).toBeEnabled());
-  fireEvent.click(screen.getByRole('button', { name: '설정' }));
+  fireEvent.click(screen.getByRole('button', { name: '관리' }));
   await screen.findByRole('grid', { name: `${label} 목록` });
   await waitFor(() => expect(localStorage.getItem(key)).not.toBeNull());
   localStorage.removeItem(key);
@@ -160,7 +160,7 @@ async function openTemplateManagerGrid() {
       screen.getByRole('combobox', { name: '자주 쓰는 결재선' }),
     ).toBeEnabled(),
   );
-  fireEvent.click(screen.getByRole('button', { name: '설정' }));
+  fireEvent.click(screen.getByRole('button', { name: '관리' }));
   await screen.findByRole('grid', {
     name: '자주 쓰는 결재선 목록',
   });
@@ -172,8 +172,18 @@ async function openTemplateManagerGrid() {
 
 function getTemplateManager() {
   return screen.getByRole('dialog', {
-    name: '자주 쓰는 결재선 불러오기',
+    name: '자주 쓰는 결재선 관리',
   });
+}
+
+async function confirmOverwrite() {
+  const confirmDialog = await screen.findByRole('dialog', {
+    name: '불러오기 확인',
+  });
+  fireEvent.click(
+    within(confirmDialog).getByRole('button', { name: '불러오기' }),
+  );
+  await waitForElementToBeRemoved(confirmDialog);
 }
 
 async function selectFavorite(name: string) {
@@ -182,6 +192,7 @@ async function selectFavorite(name: string) {
   });
   fireEvent.mouseDown(select);
   fireEvent.click(await screen.findByRole('option', { name }));
+  await confirmOverwrite();
   await waitFor(() => expect(select).toBeEnabled());
   return select;
 }
@@ -204,18 +215,18 @@ describe('DocumentApprovalSettingsDialog', () => {
     expect(
       screen.getByRole('dialog', { name: '참조자 설정' }),
     ).toBeInTheDocument();
-    expect(screen.queryByText('결재 단계')).not.toBeInTheDocument();
+    expect(screen.queryByText('결재 순서')).not.toBeInTheDocument();
     expect(
       screen.queryByText('결재자 및 합의자 변경'),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: '결재 추가' }),
+      screen.queryByRole('button', { name: '결재로 추가' }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: '합의 추가' }),
+      screen.queryByRole('button', { name: '합의로 추가' }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: '자주 쓰는 참조자 저장' }),
+      screen.getByRole('button', { name: '현재 참조자 저장' }),
     ).toBeInTheDocument();
   });
 
@@ -233,7 +244,7 @@ describe('DocumentApprovalSettingsDialog', () => {
       referenceUserIds: ['reference-2', 'reference-1'],
     });
 
-    fireEvent.click(screen.getByRole('button', { name: '자주 쓰는 참조자 저장' }));
+    fireEvent.click(screen.getByRole('button', { name: '현재 참조자 저장' }));
     fireEvent.change(screen.getByRole('textbox', { name: '참조자 이름' }), {
       target: { value: '기본 참조자' },
     });
@@ -296,19 +307,20 @@ describe('DocumentApprovalSettingsDialog', () => {
         screen.getByRole('combobox', { name: '자주 쓰는 참조자' }),
       ).toBeEnabled(),
     );
-    fireEvent.click(screen.getByRole('button', { name: '설정' }));
+    fireEvent.click(screen.getByRole('button', { name: '관리' }));
     const manager = await screen.findByRole('dialog', {
-      name: '자주 쓰는 참조자 불러오기',
+      name: '자주 쓰는 참조자 관리',
     });
     const managerGrid = within(manager).getByRole('grid', {
       name: '자주 쓰는 참조자 목록',
     });
     fireEvent.click(
       within(managerGrid).getByRole('button', {
-        name: '참조자 적용 팀 참조',
+        name: '참조자 불러오기 팀 참조',
       }),
     );
-    await waitForElementToBeRemoved(manager);
+    await confirmOverwrite();
+    await waitFor(() => expect(manager).not.toBeInTheDocument());
     await waitFor(() => expect(templateApi.get).toHaveBeenCalledWith(9));
     expect(onApply).not.toHaveBeenCalled();
     fireEvent.click(
@@ -355,18 +367,19 @@ describe('DocumentApprovalSettingsDialog', () => {
         screen.getByRole('combobox', { name: '자주 쓰는 참조자' }),
       ).toBeEnabled(),
     );
-    fireEvent.click(screen.getByRole('button', { name: '설정' }));
+    fireEvent.click(screen.getByRole('button', { name: '관리' }));
     const manager = await screen.findByRole('dialog', {
-      name: '자주 쓰는 참조자 불러오기',
+      name: '자주 쓰는 참조자 관리',
     });
     const managerGrid = within(manager).getByRole('grid', {
       name: '자주 쓰는 참조자 목록',
     });
     fireEvent.click(
       within(managerGrid).getByRole('button', {
-        name: '참조자 적용 기존 결재선',
+        name: '참조자 불러오기 기존 결재선',
       }),
     );
+    await confirmOverwrite();
 
     expect(
       await within(manager).findByText(
@@ -381,7 +394,7 @@ describe('DocumentApprovalSettingsDialog', () => {
   it('stretches the favorite selector and settings button to the same row height', () => {
     renderSettings();
 
-    const settingsButton = screen.getByRole('button', { name: '설정' });
+    const settingsButton = screen.getByRole('button', { name: '관리' });
     const controlsRow = settingsButton.parentElement;
 
     expect(controlsRow).not.toBeNull();
@@ -395,7 +408,7 @@ describe('DocumentApprovalSettingsDialog', () => {
       screen.getByRole('dialog', { name: '결재선 설정' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('group', { name: '결재 1 기안자' }),
+      screen.getByRole('group', { name: '기안 1 기안자' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('group', { name: '결재 2 결재자' }),
@@ -407,9 +420,9 @@ describe('DocumentApprovalSettingsDialog', () => {
       screen.queryByRole('button', { name: '결재 1 아래로 이동' }),
     ).toBeNull();
     expect(
-      screen.getByRole('button', { name: '자주 쓰는 결재선 저장' }),
+      screen.getByRole('button', { name: '현재 결재선 저장' }),
     ).toBeEnabled();
-    expect(screen.getByRole('button', { name: '설정' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '관리' })).toBeEnabled();
   });
 
   it('saves the current draft stages and references under a required name', async () => {
@@ -421,7 +434,7 @@ describe('DocumentApprovalSettingsDialog', () => {
     });
     renderSettings();
 
-    fireEvent.click(screen.getByRole('button', { name: '자주 쓰는 결재선 저장' }));
+    fireEvent.click(screen.getByRole('button', { name: '현재 결재선 저장' }));
     fireEvent.change(screen.getByRole('textbox', { name: '결재선 이름' }), {
       target: { value: ' 기본 결재선 ' },
     });
@@ -523,12 +536,12 @@ describe('DocumentApprovalSettingsDialog', () => {
     await waitFor(() => expect(select).toBeEnabled());
     const selectInput = select.closest('.MuiOutlinedInput-root');
     const selectField = select.closest('.MuiFormControl-root');
-    const settingsButton = screen.getByRole('button', { name: '설정' });
-    const approvalButton = screen.getByRole('button', { name: '결재 추가' });
-    const agreementButton = screen.getByRole('button', { name: '합의 추가' });
+    const settingsButton = screen.getByRole('button', { name: '관리' });
+    const approvalButton = screen.getByRole('button', { name: '결재로 추가' });
+    const agreementButton = screen.getByRole('button', { name: '합의로 추가' });
     const prompt = screen.getByText('자주 쓰는 결재선 선택');
     const promptStyle = getComputedStyle(prompt);
-    const userPickerStyles = ['결재선 사용자 선택', '참조자 선택'].map(
+    const userPickerStyles = ['추가할 사람 선택', '참조자 선택'].map(
       (label) => {
         const picker = screen.getByRole('combobox', { name: label });
         const pickerLabel = picker
@@ -632,7 +645,7 @@ describe('DocumentApprovalSettingsDialog', () => {
     fireEvent.click(
       within(screen.getByRole('dialog', { name: '결재선 설정' })).getByRole(
         'button',
-        { name: '설정' },
+        { name: '관리' },
       ),
     );
     await screen.findByRole('grid', { name: '자주 쓰는 결재선 목록' });
@@ -732,7 +745,7 @@ describe('DocumentApprovalSettingsDialog', () => {
     );
   });
 
-  it('places favorite save in the footer and selects the created favorite', async () => {
+  it('places favorite save above the approval order and selects the created favorite', async () => {
     const created = {
       templateId: 12,
       name: '새 결재선',
@@ -748,17 +761,17 @@ describe('DocumentApprovalSettingsDialog', () => {
     const settingsDialog = screen.getByRole('dialog', {
       name: '결재선 설정',
     });
-    const footer = within(settingsDialog).getByTestId(
-      'common-dialog-footer-start',
-    );
-    const saveStart = within(footer).getByRole('button', {
-      name: '자주 쓰는 결재선 저장',
+    expect(
+      within(settingsDialog).queryByTestId('common-dialog-footer-start'),
+    ).toBeNull();
+    const saveStart = within(settingsDialog).getByRole('button', {
+      name: '현재 결재선 저장',
     });
     expect(
-      within(settingsDialog).getAllByRole('button', {
-        name: '자주 쓰는 결재선 저장',
-      }),
-    ).toHaveLength(1);
+      saveStart.compareDocumentPosition(
+        within(settingsDialog).getByText('결재 순서'),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     fireEvent.click(saveStart);
 
     const saveDialog = screen.getByRole('dialog', {
@@ -804,9 +817,7 @@ describe('DocumentApprovalSettingsDialog', () => {
       name: '결재선 설정',
     });
     fireEvent.click(
-      within(
-        within(settingsDialog).getByTestId('common-dialog-footer-start'),
-      ).getByRole('button', { name: '자주 쓰는 결재선 저장' }),
+      within(settingsDialog).getByRole('button', { name: '현재 결재선 저장' }),
     );
     const saveDialog = screen.getByRole('dialog', {
       name: '결재선 템플릿 저장',
@@ -869,7 +880,7 @@ describe('DocumentApprovalSettingsDialog', () => {
     });
     const { onApply } = renderSettings();
 
-    fireEvent.click(screen.getByRole('button', { name: '설정' }));
+    fireEvent.click(screen.getByRole('button', { name: '관리' }));
     await screen.findByRole('grid', {
       name: '자주 쓰는 결재선 목록',
     });
@@ -909,13 +920,14 @@ describe('DocumentApprovalSettingsDialog', () => {
 
     fireEvent.click(
       within(loadedGrid).getByRole('button', {
-        name: '결재선 적용 기본 결재선',
+        name: '결재선 불러오기 기본 결재선',
       }),
     );
+    await confirmOverwrite();
 
     await waitFor(() => expect(templateApi.get).toHaveBeenCalledWith(9));
     expect(
-      await screen.findByRole('group', { name: '결재 1 기안자' }),
+      await screen.findByRole('group', { name: '기안 1 기안자' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('group', { name: '결재 2 새 결재자' }),
@@ -944,12 +956,13 @@ describe('DocumentApprovalSettingsDialog', () => {
 
     const grid = getTemplateGrid();
     const applyButton = within(grid).getByRole('button', {
-      name: '결재선 적용 기본 결재선',
+      name: '결재선 불러오기 기본 결재선',
     });
     const deleteButton = within(grid).getByRole('button', {
       name: '결재선 삭제 기본 결재선',
     });
-    const actionGroup = applyButton.parentElement;
+    // 버튼은 툴팁용 span으로 감싸져 있다.
+    const actionGroup = applyButton.parentElement?.parentElement;
 
     expect(actionGroup).not.toBeNull();
     if (!actionGroup) {
@@ -962,16 +975,11 @@ describe('DocumentApprovalSettingsDialog', () => {
       justifyContent: 'center',
       gap: '4px',
     });
-    expect(applyButton).toHaveStyle({
-      minWidth: '0px',
-      paddingLeft: '6px',
-      paddingRight: '6px',
-    });
-    expect(deleteButton).toHaveStyle({
-      minWidth: '0px',
-      paddingLeft: '6px',
-      paddingRight: '6px',
-    });
+    // 행 액션은 글자 대신 아이콘이며, 이름은 접근성 이름과 툴팁으로 제공한다.
+    for (const button of [applyButton, deleteButton]) {
+      expect(button).toHaveTextContent('');
+      expect(button.querySelector('svg')).not.toBeNull();
+    }
   });
 
   it('saves inline template name changes and confirms deletion for that row', async () => {
@@ -1330,7 +1338,7 @@ describe('DocumentApprovalSettingsDialog', () => {
     editTemplateName('기본 결재선', '수정된 이름');
     fireEvent.click(
       within(getTemplateGrid()).getByRole('button', {
-        name: '결재선 적용 수정된 이름',
+        name: '결재선 불러오기 수정된 이름',
       }),
     );
 
@@ -1348,15 +1356,54 @@ describe('DocumentApprovalSettingsDialog', () => {
 
     fireEvent.click(
       within(getTemplateGrid()).getByRole('button', {
-        name: '결재선 적용 수정된 이름',
+        name: '결재선 불러오기 수정된 이름',
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: '계속' }));
+    await confirmOverwrite();
     await waitFor(() => expect(templateApi.get).toHaveBeenCalledWith(9));
-    expect(
-      screen.queryByRole('dialog', { name: '자주 쓰는 결재선 불러오기' }),
-    ).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: '자주 쓰는 결재선 관리' }),
+      ).not.toBeInTheDocument(),
+    );
   });
+
+  it('keeps unsaved names when the overwrite is cancelled after discarding', async () => {
+    templateApi.list.mockResolvedValue([
+      { templateId: 9, name: '기본 결재선', eabusNo: '001' },
+    ]);
+    renderSettings();
+
+    await openTemplateManagerGrid();
+    editTemplateName('기본 결재선', '수정된 이름');
+    fireEvent.click(
+      within(getTemplateGrid()).getByRole('button', {
+        name: '결재선 불러오기 수정된 이름',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '계속' }));
+    const confirmDialog = await screen.findByRole('dialog', {
+      name: '불러오기 확인',
+    });
+    fireEvent.click(
+      within(confirmDialog).getByRole('button', { name: '취소' }),
+    );
+    await waitForElementToBeRemoved(confirmDialog);
+
+    expect(templateApi.get).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(
+        within(getTemplateGrid()).getByRole('gridcell', { name: '수정된 이름' }),
+      ).toBeInTheDocument(),
+    );
+    expect(
+      within(getTemplateManager()).getByRole('button', {
+        name: '저장',
+        exact: true,
+      }),
+    ).toBeEnabled();
+  }, 10_000);
 
   it('confirms before deleting with unsaved names and preserves changes when cancelled', async () => {
     templateApi.list.mockResolvedValue([
@@ -1435,7 +1482,7 @@ describe('DocumentApprovalSettingsDialog', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: '계속' }));
     expect(
-      screen.queryByRole('dialog', { name: '자주 쓰는 결재선 불러오기' }),
+      screen.queryByRole('dialog', { name: '자주 쓰는 결재선 관리' }),
     ).not.toBeInTheDocument();
   }, 10_000);
 
@@ -1449,9 +1496,10 @@ describe('DocumentApprovalSettingsDialog', () => {
     await openTemplateManagerGrid();
     fireEvent.click(
       within(getTemplateGrid()).getByRole('button', {
-        name: '결재선 적용 기본 결재선',
+        name: '결재선 불러오기 기본 결재선',
       }),
     );
+    await confirmOverwrite();
     expect((await screen.findAllByText('상세 조회 실패')).length).toBeGreaterThan(0);
     fireEvent.click(
       getTemplateManagerCloseButton(),
@@ -1616,13 +1664,13 @@ describe('DocumentApprovalSettingsDialog', () => {
   it('adds individual approval stages and updates references before applying', async () => {
     const { onApply } = renderSettings();
     const approvalPicker = screen.getByRole('combobox', {
-      name: '결재선 사용자 선택',
+      name: '추가할 사람 선택',
     });
 
     fireEvent.change(approvalPicker, { target: { value: '새 결재자' } });
     fireEvent.click(await screen.findByRole('option', { name: /새 결재자/ }));
     fireEvent.keyDown(approvalPicker, { key: 'Escape' });
-    fireEvent.click(screen.getByRole('button', { name: '결재 추가' }));
+    fireEvent.click(screen.getByRole('button', { name: '결재로 추가' }));
 
     const referencePicker = screen.getByRole('combobox', {
       name: '참조자 선택',
@@ -1641,6 +1689,138 @@ describe('DocumentApprovalSettingsDialog', () => {
         },
       ],
       ['reference-1', 'reference-2'],
+    );
+  });
+
+  async function chooseFavorite(label: string, name: string) {
+    const select = await screen.findByRole('combobox', { name: label });
+    await waitFor(() => expect(select).toBeEnabled());
+    fireEvent.mouseDown(select);
+    fireEvent.click(await screen.findByRole('option', { name }));
+    return select;
+  }
+
+  it('gives a stage added after loading a favorite its own id', async () => {
+    templateApi.list.mockResolvedValue([
+      { templateId: 9, name: '기본 결재선', eabusNo: '001' },
+    ]);
+    templateApi.get.mockResolvedValue({
+      templateId: 9,
+      name: '기본 결재선',
+      eabusNo: '001',
+      approvalLines: [
+        { stageOrder: 2, participantOrder: 1, participantType: 'APPROVAL', participantUserId: 'approver' },
+        { stageOrder: 3, participantOrder: 1, participantType: 'APPROVAL', participantUserId: 'approver-2' },
+      ],
+    });
+    const { onApply } = renderSettings();
+    await selectFavorite('기본 결재선');
+    await screen.findByRole('group', { name: '결재 3 새 결재자' });
+
+    const picker = screen.getByRole('combobox', { name: '추가할 사람 선택' });
+    fireEvent.change(picker, { target: { value: '합의자 1' } });
+    fireEvent.click(await screen.findByRole('option', { name: /합의자 1/ }));
+    fireEvent.keyDown(picker, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: '결재로 추가' }));
+    fireEvent.click(screen.getByRole('button', { name: '적용' }));
+
+    const ids = vi.mocked(onApply).mock.calls[0][0].map((stage) => stage.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('keeps the draft when overwrite is cancelled', async () => {
+    templateApi.list.mockResolvedValue([
+      { templateId: 9, name: '기본 결재선', eabusNo: '001' },
+    ]);
+    const { onApply } = renderSettings();
+    const select = await chooseFavorite('자주 쓰는 결재선', '기본 결재선');
+    const confirmDialog = await screen.findByRole('dialog', {
+      name: '불러오기 확인',
+    });
+    fireEvent.click(
+      within(confirmDialog).getByRole('button', { name: '취소' }),
+    );
+    await waitForElementToBeRemoved(confirmDialog);
+
+    expect(templateApi.get).not.toHaveBeenCalled();
+    expect(select).toHaveTextContent('자주 쓰는 결재선 선택');
+    fireEvent.click(screen.getByRole('button', { name: '적용' }));
+    expect(onApply).toHaveBeenCalledWith(approvalStages, ['reference-1']);
+  });
+
+  it('confirms overwrite when only references exist', async () => {
+    templateApi.list.mockResolvedValue([
+      { templateId: 9, name: '팀 참조', eabusNo: '008' },
+    ]);
+    renderSettings({
+      mode: 'reference',
+      documentCode: '008',
+      approvalStages: [],
+    });
+    await chooseFavorite('자주 쓰는 참조자', '팀 참조');
+
+    expect(
+      await screen.findByText(
+        '선택한 참조자가 불러온 참조자로 바뀝니다. 계속하시겠습니까?',
+      ),
+    ).toBeInTheDocument();
+    expect(templateApi.get).not.toHaveBeenCalled();
+  });
+
+  it('loads without confirmation when only the drafter is present', async () => {
+    templateApi.list.mockResolvedValue([
+      { templateId: 9, name: '기본 결재선', eabusNo: '001' },
+    ]);
+    renderSettings({
+      approvalStages: [approvalStages[0]],
+      referenceUserIds: [],
+    });
+    await chooseFavorite('자주 쓰는 결재선', '기본 결재선');
+
+    await waitFor(() => expect(templateApi.get).toHaveBeenCalledWith(9));
+    expect(
+      screen.queryByRole('dialog', { name: '불러오기 확인' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows an empty state when only the drafter is present', () => {
+    renderSettings({ approvalStages: [approvalStages[0]] });
+
+    expect(
+      screen.getByText('추가한 결재·합의자가 없습니다.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('1 · 기안')).toBeInTheDocument();
+  });
+
+  it.each([
+    [1, 0],
+    [2, 1],
+  ])('shows the drag hint only when stages can move (%i)', (movable, count) => {
+    renderSettings({ approvalStages: approvalStages.slice(0, movable + 1) });
+
+    expect(
+      screen.queryAllByText(
+        '드래그하거나 이동 버튼으로 순서를 변경할 수 있습니다.',
+      ),
+    ).toHaveLength(count);
+  });
+
+  it('collapses many references into +N and a list dialog', () => {
+    const { onApply } = renderSettings({
+      approvalStages: [approvalStages[0]],
+      referenceUserIds: ['approver', 'agreement-1', 'agreement-2', 'reference-1', 'approver-2'],
+    });
+
+    expect(screen.getByTestId('user-select-overflow-chip')).toHaveTextContent('+2명');
+    fireEvent.click(screen.getByRole('button', { name: '참조 5명 보기' }));
+    const list = screen.getByTestId('document-reference-list-dialog');
+    fireEvent.click(within(list).getByLabelText('새 결재자 삭제'));
+    fireEvent.click(within(list).getByText('닫기'));
+    fireEvent.click(screen.getByRole('button', { name: '적용', hidden: true }));
+
+    expect(onApply).toHaveBeenCalledWith(
+      [approvalStages[0]],
+      ['approver', 'agreement-1', 'agreement-2', 'reference-1'],
     );
   });
 

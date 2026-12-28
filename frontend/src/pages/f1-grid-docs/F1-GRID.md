@@ -642,6 +642,7 @@ const changedNames = gridRef.current?.getChanges().updatedRows ?? [];
 
 - `onChangesChange`로 저장 버튼의 활성 상태를 유지하고, `getChanges().updatedRows`에서 수정된 행만 저장한다.
 - 불러오기/삭제/닫기는 행 ID를 전달하며, 미저장 변경 폐기 확인은 Grid를 사용하는 페이지가 처리한다.
+- 불러오기가 편집 중인 결재선·참조자를 바꾸는 경우의 덮어쓰기 확인도 페이지가 처리한다. 실제 화면의 액션 컬럼(폭 90)은 `불러오기`·`삭제` 아이콘 버튼을 두며, 이름은 `aria-label`과 툴팁으로 제공한다.
 - 이름 저장의 부분 실패에서는 페이지가 성공 응답으로 Grid 기준 목록을 갱신하고, 실패한 입력만 `setCellValue`로 다시 적용해 재시도 가능 상태를 만든다.
 - 이 화면은 기존 `F1Grid`, `F1GridColumn`, `F1GridRef` 공개 API를 사용한다. 같은 Grid 내부 포커스 이동 시 blur commit을 보장하는 공통 Grid 동작을 적용한다.
 
