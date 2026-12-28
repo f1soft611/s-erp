@@ -45,6 +45,26 @@ class NotificationServiceImplTest {
 
 
     @Test
+    void acceptsMentionAsOneFilterForAllMentionEvents() throws Exception {
+        LoginVO user = new LoginVO();
+        user.setTenantId(4L);
+        user.setUniqId("19");
+        when(notificationDAO.archiveReadNotifications(anyMap())).thenReturn(2);
+
+        org.junit.jupiter.api.Assertions.assertEquals(2, service.archiveReadNotifications(user, "MENTION"));
+    }
+
+    @Test
+    void acceptsSharedScheduleEvent() throws Exception {
+        when(notificationDAO.insertNotification(anyMap())).thenReturn(1);
+        when(notificationDAO.selectNotificationId(anyMap())).thenReturn(81L);
+
+        service.createEvent(4L, 19L, "SCHEDULE_SHARED", "SCHEDULE", 5L, "Title", "Summary");
+
+        verify(pushDeliveryService).enqueue(81L);
+    }
+
+    @Test
     void acceptsWorkspaceCommentMentionEvent() throws Exception {
         when(notificationDAO.insertNotification(anyMap())).thenReturn(1);
         when(notificationDAO.selectNotificationId(anyMap())).thenReturn(80L);

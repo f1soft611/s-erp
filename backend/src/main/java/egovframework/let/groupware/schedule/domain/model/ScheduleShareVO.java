@@ -11,4 +11,6 @@ public class ScheduleShareVO {
     private Long userId;
     private String userNm;
     private String departmentNm;
+    /** 프로필 사진, 없으면 사원 사진(데이터 URL). */
+    private String photoImage;
 }

@@ -6,6 +6,9 @@ import { ScheduleWidget } from '../src/pages/dashboard/overview/schedule/compone
 import { monthGrid } from '../src/pages/dashboard/overview/schedule/data/scheduleDates';
 import { apiDelete, apiGet, apiPost, apiPut } from '../src/shared/services/apiClient';
 
+vi.mock('../src/shared/services/postcode', () => ({
+  openPostcodeSearch: vi.fn(async (onSelect: (value: unknown) => void) => onSelect({ postalCode: '04524', address: '서울 중구 세종대로 110' })),
+}));
 vi.mock('../src/shared/services/apiClient', () => ({
   apiGet: vi.fn(), apiPost: vi.fn(), apiPut: vi.fn(), apiDelete: vi.fn(),
 }));
@@ -141,7 +144,7 @@ describe('schedule widget', () => {
 
   it('asks for someone other than the author before saving a shared schedule', async () => {
     get.mockImplementation((async () => ({ item: { userId: 9, canManageCompany, schedules: [
-      schedule(3, 'SHARED', '2026-12-28', '품질 리뷰', { shares: [{ userId: 9, userNm: '나', departmentNm: null }] }),
+      schedule(3, 'SHARED', '2026-12-28', '품질 리뷰', { shares: [{ userId: 9, userNm: '나영', departmentNm: null }] }),
     ] } })) as typeof apiGet);
     mount();
     fireEvent.click(await screen.findByRole('button', { name: /품질 리뷰/ }));
@@ -149,6 +152,82 @@ describe('schedule widget', () => {
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('본인 외에 공유할 사용자를 선택하세요.');
     expect(apiPut).not.toHaveBeenCalled();
+  });
+
+  const shared = (shares: unknown[]) => get.mockImplementation((async (path: string) => (path.includes('employee-picker')
+    ? { resultList: [
+      { userId: 9, userNm: '나', departmentNm: '영업팀' },
+      { userId: 30, userNm: '한서진', departmentNm: '품질팀', photoImage: 'data:image/png;base64,BBBB' },
+    ] }
+    : { item: { userId: 9, canManageCompany, schedules: [schedule(3, 'SHARED', '2026-12-28', '품질 리뷰', { shares })] } })) as typeof apiGet);
+  const openSchedule = async () => {
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: /품질 리뷰/ }));
+  };
+
+  it('lists every share target open and folds them from the count', async () => {
+    shared(['가영', '나', '다영', '라영', '마영'].map((userNm, index) => ({ userId: 20 + index, userNm, departmentNm: '영업팀' })));
+    await openSchedule();
+    const toggle = screen.getByRole('button', { name: '공유 5명' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('라영')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '라영 삭제' })).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(screen.queryByText('라영')).not.toBeInTheDocument();
+  });
+
+  it('shows share targets with their profile image and removes them while editing', async () => {
+    shared([
+      { userId: 20, userNm: '가', departmentNm: '영업팀', photoImage: 'data:image/png;base64,AAAA' },
+      { userId: 21, userNm: '라', departmentNm: '영업팀', photoImage: null },
+    ]);
+    await openSchedule();
+    expect(document.querySelectorAll('img[src="data:image/png;base64,AAAA"]')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: '수정' }));
+    fireEvent.click(screen.getByRole('button', { name: '라 삭제' }));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/api/v1/groupware/schedules/3',
+      expect.objectContaining({ shareUserIds: [20] })));
+  });
+
+  it('adds a share target by searching a name, without offering the author', async () => {
+    shared([{ userId: 20, userNm: '가', departmentNm: '영업팀' }]);
+    await openSchedule();
+    fireEvent.click(screen.getByRole('button', { name: '수정' }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/api/v1/hr/employee-picker', expect.anything()));
+    const search = screen.getByRole('combobox', { name: '공유 대상 검색' });
+    fireEvent.mouseDown(search);
+    fireEvent.change(search, { target: { value: '품질' } });
+    fireEvent.click(await screen.findByRole('option', { name: /한서진/ }));
+    expect(screen.getByRole('button', { name: '공유 2명' })).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: '나' } });
+    expect(screen.queryByRole('option', { name: /^나/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/api/v1/groupware/schedules/3',
+      expect.objectContaining({ shareUserIds: [20, 30] })));
+  });
+
+  it('fills the place from the address search', async () => {
+    mount();
+    await screen.findByText('내 업무 정리');
+    fireEvent.click(screen.getByRole('button', { name: '일정 등록' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: '주소 검색' }));
+    expect(within(dialog).getByRole('textbox', { name: '장소' })).toHaveValue('서울 중구 세종대로 110');
+  });
+
+  it('enters the date with the shared date field and normalizes a short input', async () => {
+    mount();
+    await screen.findByText('내 업무 정리');
+    fireEvent.click(screen.getByRole('button', { name: '일정 등록' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: '날짜 달력 열기' })).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '제목' }), { target: { value: '점검' } });
+    const date = within(dialog).getByRole('textbox', { name: '날짜' });
+    fireEvent.change(date, { target: { value: '20261230' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/api/v1/groupware/schedules',
+      expect.objectContaining({ scheduleDate: '2026-12-30' })));
   });
 
   it('retries after a failed load', async () => {

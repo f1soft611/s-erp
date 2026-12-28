@@ -35,10 +35,12 @@
 
     <select id="selectShares" resultType="egovframework.let.groupware.schedule.domain.model.ScheduleShareVO">
         SELECT s.schedule_id AS "scheduleId", s.user_id AS "userId", u.user_nm AS "userNm",
-               d.department_nm AS "departmentNm"
+               d.department_nm AS "departmentNm",
+               COALESCE(NULLIF(la.profile_image, ''), NULLIF(u.photo_image, '')) AS "photoImage"
         FROM public.tb_groupware_schedule_share_dt s
         LEFT JOIN public.tb_user u ON u.user_id = s.user_id AND u.tenant_id = s.tenant_id
         LEFT JOIN public.tb_department d ON d.department_id = u.department_id AND d.tenant_id = u.tenant_id
+        LEFT JOIN public.tb_login_account la ON la.login_id = u.login_id AND la.tenant_id = u.tenant_id
         WHERE s.tenant_id = #{tenantId}
           AND s.schedule_id IN
           <foreach collection="scheduleIds" item="id" open="(" separator="," close=")">#{id}</foreach>

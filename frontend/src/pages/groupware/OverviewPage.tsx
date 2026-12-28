@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   Alert, Box, Button, Container, Stack, TextField, Typography, alpha,
 } from '@mui/material';
@@ -51,6 +52,15 @@ export function OverviewPage({ selectedModule, currentMenuName }: OverviewPagePr
 
   const [scheduleVersion, setScheduleVersion] = useState(0);
   const scheduleView = useScheduleView();
+  const location = useLocation();
+  // 공유 일정 알림에서 들어오면 그 일정의 날짜를 보여 준다.
+  useEffect(() => {
+    const date: unknown = location.state?.scheduleTarget?.date;
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    scheduleView.setSelected(date);
+    scheduleView.setMonth(date.slice(0, 7));
+    scheduleView.setHidden((current) => current.filter((code) => code !== 'SHARED'));
+  }, [location.key]);
   const scheduleEnabled = !widgets.saved.some((row) => row.key === 'gw.schedule' && !row.enabled);
   const scheduleWidget = <ScheduleWidget refreshToken={scheduleVersion} view={scheduleView} />;
 

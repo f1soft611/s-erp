@@ -49,6 +49,7 @@ function toOption(row: EmployeePickerRow): EmployeePickerOption {
     positionNm: row.positionNm,
     employeeNo: row.employeeNo,
     userNm: row.userNm,
+    ...(row.photoImage ? { photoImage: row.photoImage } : {}),
   };
 }
 

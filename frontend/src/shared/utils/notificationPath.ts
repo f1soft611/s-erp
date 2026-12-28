@@ -3,6 +3,7 @@ import type { NotificationItem } from '../types/notification.types';
 const DOCUMENT_WRITE_PATH = '/groupware/doc/write';
 const MESSAGE_INBOX_PATH = '/groupware/messages';
 const WORKSPACE_PATH = '/groupware/community/workspace';
+const OVERVIEW_PATH = '/groupware/overview';
 
 // 영업 문서 종류별 현황 화면 경로와 딥링크 파라미터(사양서 5.5)
 const SALES_COMMENT_TARGETS: Record<string, { path: string; param: string }> = {
@@ -39,6 +40,7 @@ export function resolveNotificationPath(item: NotificationItem): string | null {
       || !Number.isSafeInteger(item.targetId) || item.targetId <= 0) return null;
     return `${target.path}?${target.param}=${item.targetId}`;
   }
+  if (item.sourceType === 'SCHEDULE') return OVERVIEW_PATH;
   return `${MESSAGE_INBOX_PATH}?messageId=${item.sourceId}`;
 }
 
@@ -69,6 +71,9 @@ export function resolveNotificationTarget(item: NotificationItem): NotificationT
       ? SALES_COMMENT_TARGETS[item.targetType] : null;
     if (!target || !isPositiveId(item.targetId)) return null;
     return { pathname: target.path, state: { shortLinkDetail: { paramName: target.param, contentId: item.targetId } } };
+  }
+  if (item.sourceType === 'SCHEDULE') {
+    return { pathname: OVERVIEW_PATH, state: item.targetDate ? { scheduleTarget: { date: item.targetDate } } : {} };
   }
   return { pathname: MESSAGE_INBOX_PATH, state: { messageTarget: { messageId: item.sourceId } } };
 }

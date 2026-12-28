@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import egovframework.com.cmm.LoginVO;
+import egovframework.let.groupware.notification.service.NotificationService;
 import egovframework.let.groupware.schedule.domain.model.ScheduleSaveVO;
 import egovframework.let.groupware.schedule.domain.model.ScheduleShareVO;
 import egovframework.let.groupware.schedule.domain.model.ScheduleVO;
@@ -26,7 +27,8 @@ import egovframework.let.groupware.schedule.service.impl.ScheduleServiceImpl;
 
 class ScheduleServiceTest {
     private final ScheduleDAO dao = mock(ScheduleDAO.class);
-    private final ScheduleServiceImpl service = new ScheduleServiceImpl(dao);
+    private final NotificationService notifications = mock(NotificationService.class);
+    private final ScheduleServiceImpl service = new ScheduleServiceImpl(dao, notifications);
     private LoginVO user;
 
     @BeforeEach
@@ -35,6 +37,7 @@ class ScheduleServiceTest {
         user.setTenantId(71L);
         user.setUniqId("9");
         user.setId("tester");
+        user.setName("홍길동");
         user.setRoleCode("TENANT_ADMIN");
         when(dao.updateSchedule(anyLong(), anyLong(), anyLong(), any())).thenReturn(1);
     }
@@ -122,6 +125,45 @@ class ScheduleServiceTest {
         service.create(user, shared);
         verify(dao).insertShare(71L, 5L, 10L);
         verify(dao, never()).insertShare(71L, 5L, 9L);
+    }
+
+    @Test
+    void notifiesEveryShareTargetWhenShared() throws Exception {
+        ScheduleSaveVO shared = input("SHARED");
+        shared.setShareUserIds(Arrays.asList(10L, 9L, 11L));
+        when(dao.countActiveUsers(71L, Arrays.asList(10L, 11L))).thenReturn(2);
+        when(dao.insertSchedule(anyLong(), anyLong(), any())).thenReturn(5L);
+        service.create(user, shared);
+        for (long target : new long[] {10L, 11L}) {
+            verify(notifications).createEvent(71L, target, "SCHEDULE_SHARED", "SCHEDULE", 5L,
+                    "일정이 공유되었습니다.", "홍길동님 · 2026-12-28 09:00 · 회의");
+        }
+        org.mockito.Mockito.verifyNoMoreInteractions(notifications);
+    }
+
+    @Test
+    void notifiesOnlyNewlyAddedTargetsOnUpdate() throws Exception {
+        when(dao.selectSchedule(71L, 9L, 4L)).thenReturn(stored(4, "SHARED", 9));
+        ScheduleShareVO before = new ScheduleShareVO();
+        before.setScheduleId(4L);
+        before.setUserId(10L);
+        when(dao.selectShares(anyLong(), anyList())).thenReturn(new ArrayList<>(Collections.singletonList(before)));
+        when(dao.countActiveUsers(71L, Collections.singletonList(11L))).thenReturn(1);
+        ScheduleSaveVO shared = input("SHARED");
+        shared.setShareUserIds(Arrays.asList(10L, 11L));
+        shared.setStartTime(null);
+        shared.setEndTime(null);
+        service.update(user, 4L, shared);
+        verify(notifications).createEvent(71L, 11L, "SCHEDULE_SHARED", "SCHEDULE", 4L,
+                "일정이 공유되었습니다.", "홍길동님 · 2026-12-28 종일 · 회의");
+        org.mockito.Mockito.verifyNoMoreInteractions(notifications);
+    }
+
+    @Test
+    void sendsNothingForPersonalSchedules() throws Exception {
+        when(dao.insertSchedule(anyLong(), anyLong(), any())).thenReturn(5L);
+        service.create(user, input("PERSONAL"));
+        org.mockito.Mockito.verifyNoInteractions(notifications);
     }
 
     @Test

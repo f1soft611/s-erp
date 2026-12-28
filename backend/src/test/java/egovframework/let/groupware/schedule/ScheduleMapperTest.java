@@ -37,6 +37,12 @@ class ScheduleMapperTest {
                 "'SCHEDULE_COMPANY'", "mn.tenant_id = ?").doesNotContain("tb_menu_permission ", "rmp.role_id = ?");
     }
 
+    @Test
+    void shareTargetsCarryProfileImageWithEmployeePhotoAsFallback() throws Exception {
+        assertThat(sql("selectShares")).contains("la.profile_image", "u.photo_image", "la.tenant_id = u.tenant_id")
+                .contains("photoImage");
+    }
+
     private String sql(String id) throws Exception {
         Configuration configuration = new Configuration();
         try (InputStream input = getClass().getClassLoader().getResourceAsStream(RESOURCE)) {

@@ -3,6 +3,7 @@ export type NotificationEventType =
   | 'WORKSPACE_COMMENT_MENTION'
   | 'SALES_COMMENT_MENTION'
   | 'APPROVAL_WORKFLOW'
+  | 'SCHEDULE_SHARED'
   | 'DIRECT_MESSAGE_RECEIVED';
 
 export type NotificationSourceType =
@@ -10,7 +11,11 @@ export type NotificationSourceType =
   | 'WORKSPACE_COMMENT'
   | 'SALES_COMMENT'
   | 'APPROVAL_STATUS_EVENT'
+  | 'SCHEDULE'
   | 'DIRECT_MESSAGE';
+
+/** 알림함 유형 필터. 'MENTION'은 멘션 알림 3종을 함께 본다. */
+export type NotificationTypeQuery = NotificationEventType | 'MENTION';
 
 export interface NotificationItem {
   notificationId: number;
@@ -20,6 +25,8 @@ export interface NotificationItem {
   targetId: number | null;
   /** 영업 댓글 알림의 대상 문서 종류(SALES_ORDER 등). 다른 알림은 null 또는 없음. */
   targetType?: string | null;
+  /** 공유 일정 알림의 일정 날짜(yyyy-MM-dd). 삭제된 일정은 null. */
+  targetDate?: string | null;
   title: string;
   summary: string;
   createdAt: string;
@@ -36,7 +43,7 @@ export interface NotificationPageQuery {
   limit?: number;
   beforeNotificationId?: number;
   unreadOnly?: boolean;
-  eventType?: NotificationEventType;
+  eventType?: NotificationTypeQuery;
 }
 
 export interface NotificationSummary {

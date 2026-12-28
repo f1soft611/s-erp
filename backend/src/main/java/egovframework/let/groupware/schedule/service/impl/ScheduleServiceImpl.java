@@ -20,6 +20,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import egovframework.com.cmm.LoginVO;
+import egovframework.let.groupware.notification.service.NotificationService;
 import egovframework.let.groupware.schedule.domain.model.ScheduleListVO;
 import egovframework.let.groupware.schedule.domain.model.ScheduleSaveVO;
 import egovframework.let.groupware.schedule.domain.model.ScheduleShareVO;
@@ -39,9 +40,11 @@ public class ScheduleServiceImpl implements ScheduleService {
     private static final int MAX_SHARES = 100;
 
     private final ScheduleDAO dao;
+    private final NotificationService notificationService;
 
-    public ScheduleServiceImpl(ScheduleDAO dao) {
+    public ScheduleServiceImpl(ScheduleDAO dao, NotificationService notificationService) {
         this.dao = dao;
+        this.notificationService = notificationService;
     }
 
     @Override
@@ -70,6 +73,7 @@ public class ScheduleServiceImpl implements ScheduleService {
         List<Long> shares = shareTargets(user.getTenantId(), userId, input, Collections.<Long>emptySet());
         Long scheduleId = dao.insertSchedule(user.getTenantId(), userId, input);
         insertShares(user.getTenantId(), scheduleId, shares);
+        notifyShared(user, scheduleId, input, shares);
         return find(user, userId, scheduleId);
     }
 
@@ -98,6 +102,9 @@ public class ScheduleServiceImpl implements ScheduleService {
         }
         dao.deleteShares(user.getTenantId(), scheduleId);
         insertShares(user.getTenantId(), scheduleId, shares);
+        List<Long> added = new ArrayList<>(shares);
+        added.removeAll(existing);
+        notifyShared(user, scheduleId, input, added);
         return find(user, userId, scheduleId);
     }
 
@@ -176,6 +183,21 @@ public class ScheduleServiceImpl implements ScheduleService {
     private void insertShares(Long tenantId, Long scheduleId, List<Long> userIds) {
         for (Long target : userIds) {
             dao.insertShare(tenantId, scheduleId, target);
+        }
+    }
+
+    /** 공유 대상에게 알린다. 일정 저장과 같은 트랜잭션이다. */
+    private void notifyShared(LoginVO user, Long scheduleId, ScheduleSaveVO input, List<Long> recipients)
+            throws Exception {
+        if (recipients.isEmpty()) {
+            return;
+        }
+        String when = input.getScheduleDate() + " " + (input.getStartTime() == null ? "종일" : input.getStartTime());
+        String author = StringUtils.hasText(user.getName()) ? user.getName() + "님 · " : "";
+        String summary = author + when + " · " + input.getTitle();
+        for (Long recipient : recipients) {
+            notificationService.createEvent(user.getTenantId(), recipient, "SCHEDULE_SHARED", "SCHEDULE",
+                    scheduleId, "일정이 공유되었습니다.", summary);
         }
     }
 

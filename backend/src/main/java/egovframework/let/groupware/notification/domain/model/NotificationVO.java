@@ -14,6 +14,8 @@ public class NotificationVO {
     private Long targetId;
     @Schema(description = "이동 대상 유형(영업 문서 댓글 알림의 ownerType, 그 외 null)", nullable = true)
     private String targetType;
+    @Schema(description = "공유 일정 알림의 일정 날짜(yyyy-MM-dd). 삭제된 일정과 다른 알림은 null", nullable = true)
+    private String targetDate;
     private String title;
     private String summary;
     private LocalDateTime createdAt;
@@ -31,6 +33,8 @@ public class NotificationVO {
     public void setTargetId(Long targetId) { this.targetId = targetId; }
     public String getTargetType() { return targetType; }
     public void setTargetType(String targetType) { this.targetType = targetType; }
+    public String getTargetDate() { return targetDate; }
+    public void setTargetDate(String targetDate) { this.targetDate = targetDate; }
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
     public String getSummary() { return summary; }
