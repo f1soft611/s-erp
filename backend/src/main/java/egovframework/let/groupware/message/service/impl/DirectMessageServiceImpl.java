@@ -3,15 +3,24 @@ package egovframework.let.groupware.message.service.impl;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import javax.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import egovframework.com.cmm.LoginVO;
+import egovframework.com.common.domain.model.CommonFileVO;
+import egovframework.com.common.service.CommonFileService;
+import egovframework.let.groupware.message.domain.model.DirectMessageAttachmentVO;
 import egovframework.let.groupware.message.domain.model.DirectMessageCreateRequestVO;
 import egovframework.let.groupware.message.domain.model.DirectMessageDayPageVO;
 import egovframework.let.groupware.message.domain.model.DirectMessagePageVO;
@@ -25,12 +34,21 @@ import egovframework.let.groupware.realtime.RealtimePublisher;
 @Service("directMessageService")
 public class DirectMessageServiceImpl implements DirectMessageService {
 
+    private static final String FILE_OWNER = "DIRECT_MESSAGE";
+    private static final long MAX_FILE_SIZE = 10L * 1024 * 1024;
+    private static final int MAX_FILE_NAME_LENGTH = 200;
+    private static final Set<String> BLOCKED_EXTENSIONS = new HashSet<>(Arrays.asList(
+            "exe", "bat", "cmd", "com", "scr", "msi", "msp", "ps1", "vbs", "vbe", "js", "jse", "jar", "sh",
+            "reg", "lnk", "hta", "wsf", "dll"));
+
     private final DirectMessageDAO messageDAO;
     private final NotificationService notificationService;
     private final RealtimePublisher realtime;
+    private final CommonFileService fileService;
 
     public DirectMessageServiceImpl(DirectMessageDAO messageDAO, NotificationService notificationService,
-            RealtimePublisher realtime) {
+            RealtimePublisher realtime, CommonFileService fileService) {
+        this.fileService = fileService;
         this.messageDAO = messageDAO;
         this.notificationService = notificationService;
         this.realtime = realtime;
@@ -138,6 +156,7 @@ public class DirectMessageServiceImpl implements DirectMessageService {
             throw new IllegalStateException("쪽지 대화 메시지 조회 결과가 없습니다.");
         }
         boolean hasPrevious = Boolean.TRUE.equals(messageDAO.selectHasMessagesBefore(params));
+        applyAttachments(user.getTenantId(), messages);
         return new DirectMessageDayPageVO(messages, messageDate, hasPrevious);
     }
 
@@ -181,6 +200,81 @@ public class DirectMessageServiceImpl implements DirectMessageService {
         }
         long recipientId = thread.getOtherUserId();
         return saveMessage(params, threadId, senderId, recipientId, validateContent(rawContent), thread.getSubject());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public DirectMessageVO replyWithAttachment(LoginVO user, Long threadId, MultipartFile file) throws Exception {
+        Map<String, Object> params = ownerParams(user);
+        long senderId = (Long) params.get("userId");
+        params.put("threadId", requireThreadId(threadId));
+        DirectMessageVO thread = messageDAO.selectThreadForParticipant(params);
+        if (thread == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "쪽지 대화를 찾을 수 없습니다.");
+        }
+        String fileName = validateFile(file);
+        DirectMessageVO message = saveMessage(params, threadId, senderId, thread.getOtherUserId(), fileName,
+                thread.getSubject());
+        // 업로드가 실패하면 예외가 전파되어 위의 쪽지·알림도 함께 롤백된다.
+        message.setAttachment(toAttachment(fileService.uploadFile(user.getTenantId(), FILE_OWNER,
+                message.getMessageId(), file, user.getId())));
+        return message;
+    }
+
+    @Override
+    public void downloadAttachment(LoginVO user, Long fileId, HttpServletResponse response) throws Exception {
+        Map<String, Object> params = ownerParams(user);
+        CommonFileVO file = fileId == null || fileId <= 0 ? null : fileService.findFile(user.getTenantId(), fileId);
+        if (file == null || !FILE_OWNER.equals(file.getOwnerType())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "첨부파일을 찾을 수 없습니다.");
+        }
+        params.put("messageId", file.getOwnerId());
+        if (messageDAO.selectThreadIdForMessage(params) == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "첨부파일을 찾을 수 없습니다.");
+        }
+        fileService.downloadFile(user.getTenantId(), FILE_OWNER, file.getOwnerId(), fileId, response);
+    }
+
+    private void applyAttachments(Long tenantId, List<DirectMessageVO> messages) throws Exception {
+        if (messages.isEmpty()) {
+            return;
+        }
+        List<Long> messageIds = new ArrayList<>();
+        for (DirectMessageVO message : messages) {
+            messageIds.add(message.getMessageId());
+        }
+        Map<Long, List<CommonFileVO>> files = fileService.listFilesByOwnerIds(tenantId, FILE_OWNER, messageIds);
+        for (DirectMessageVO message : messages) {
+            List<CommonFileVO> owned = files.get(message.getMessageId());
+            if (owned != null && !owned.isEmpty()) {
+                message.setAttachment(toAttachment(owned.get(0)));
+            }
+        }
+    }
+
+    private static DirectMessageAttachmentVO toAttachment(CommonFileVO file) {
+        return new DirectMessageAttachmentVO(file.getFileId(), file.getFileName(), file.getFileSize(),
+                file.getMimeType());
+    }
+
+    /** 검증을 통과한 파일의 경로를 뺀 이름을 돌려준다. */
+    private static String validateFile(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "업로드할 파일이 없습니다.");
+        }
+        if (file.getSize() > MAX_FILE_SIZE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "첨부 파일은 10MB 이하만 보낼 수 있습니다.");
+        }
+        String original = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().replace('\\', '/');
+        String name = original.substring(original.lastIndexOf('/') + 1).trim();
+        if (name.isEmpty() || name.length() > MAX_FILE_NAME_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "파일명은 1자 이상 200자 이하여야 합니다.");
+        }
+        int dot = name.lastIndexOf('.');
+        if (dot >= 0 && BLOCKED_EXTENSIONS.contains(name.substring(dot + 1).toLowerCase(Locale.ROOT))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "실행 파일은 보낼 수 없습니다.");
+        }
+        return name;
     }
 
     private DirectMessageVO saveMessage(Map<String, Object> params, Long threadId, long senderId,

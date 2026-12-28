@@ -39,7 +39,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class CommonFileApiController {
 
     private static final java.util.Set<String> PROTECTED_OWNER_TYPES = new java.util.HashSet<>(
-            java.util.Arrays.asList("APPROVAL", "APPROVAL_COMMENT", "WORKSPACE", "WORKSPACE_COMMENT"));
+            java.util.Arrays.asList("APPROVAL", "APPROVAL_COMMENT", "WORKSPACE", "WORKSPACE_COMMENT",
+                    "DIRECT_MESSAGE"));
 
     private final ResultVoHelper resultVoHelper;
     private final CommonFileService commonFileService;

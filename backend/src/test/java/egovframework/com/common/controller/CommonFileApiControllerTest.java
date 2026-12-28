@@ -62,7 +62,7 @@ class CommonFileApiControllerTest {
         LoginVO user = new LoginVO();
         user.setTenantId(1L);
 
-        for (String ownerType : new String[] {"WORKSPACE", "WORKSPACE_COMMENT", "workspace"}) {
+        for (String ownerType : new String[] {"WORKSPACE", "WORKSPACE_COMMENT", "workspace", "DIRECT_MESSAGE"}) {
             assertForbidden(() -> controller.listFiles(ownerType, 10L, user));
             assertForbidden(() -> controller.uploadFile(ownerType, 10L, null,
                 new MockMultipartFile("file", "a.txt", "text/plain", "body".getBytes()), user));

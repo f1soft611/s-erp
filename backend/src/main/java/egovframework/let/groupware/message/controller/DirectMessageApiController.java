@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
+import javax.servlet.http.HttpServletResponse;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import egovframework.com.cmm.LoginVO;
 import egovframework.com.cmm.ResponseCode;
 import egovframework.com.cmm.service.ResultVO;
@@ -101,6 +103,21 @@ public class DirectMessageApiController {
             throws Exception {
         messageService.markThreadRead(user, threadId);
         return resultVoHelper.buildFromMap(new HashMap<>(), ResponseCode.SUCCESS);
+    }
+
+    @PostMapping("/threads/{threadId}/attachments")
+    public ResponseEntity<ResultVO> replyWithAttachment(@PathVariable Long threadId,
+            @RequestParam("file") MultipartFile file, @AuthenticationPrincipal LoginVO user) throws Exception {
+        Map<String, Object> result = new HashMap<>();
+        result.put("item", messageService.replyWithAttachment(user, threadId, file));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(resultVoHelper.buildFromMap(result, ResponseCode.SUCCESS));
+    }
+
+    @GetMapping("/attachments/{fileId}/download")
+    public void downloadAttachment(@PathVariable Long fileId, @AuthenticationPrincipal LoginVO user,
+            HttpServletResponse response) throws Exception {
+        messageService.downloadAttachment(user, fileId, response);
     }
 
     @PostMapping("/threads/{threadId}/messages")

@@ -13,7 +13,7 @@ import {
   Typography,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { CommonDialog } from '../../../shared/components/CommonDialog';
 import { fetchDraftFormUsers } from '../../co/workflow/form/services/draftFormManagement.service';
@@ -28,6 +28,9 @@ import {
 } from '../shared/components/InboxPageLayout';
 import { ProfileAvatar } from '../../../shared/components/ProfileAvatar';
 import { MessageChatView } from './components/MessageChatView';
+import { MessageFileDropZone } from './components/MessageFileDropZone';
+import { MessageReplyComposer } from './components/MessageReplyComposer';
+import { useMessageAttachmentSender } from './hooks/useMessageAttachmentSender';
 import { MessageRecipientSelect } from './components/MessageRecipientSelect';
 import { MessageThreadListItem } from './components/MessageThreadListItem';
 import {
@@ -368,6 +371,16 @@ export function MessageInboxPage() {
     }
   };
 
+  const attachments = useMessageAttachmentSender({
+    onError: (threadId, message) => {
+      if (selectedThreadIdRef.current === threadId) setMessageError(message);
+    },
+    onSent: async (threadId) => {
+      await mergeLatestThreadDay(threadId);
+      await loadThreads({ silent: true });
+    },
+  });
+
   const confirmDeleteThread = async () => {
     if (selectedThreadId === null) return;
     const threadId = selectedThreadId;
@@ -464,7 +477,7 @@ export function MessageInboxPage() {
           testId="message-detail-panel"
         >
           {selectedThread ? (
-            <>
+            <MessageFileDropZone onFiles={(files) => void attachments.sendFiles(selectedThread.threadId, files)}>
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center', p: 1.5, borderBottom: 1, borderColor: 'divider' }}>
                 <IconButton
                   aria-label="쪽지 목록으로"
@@ -522,62 +535,15 @@ export function MessageInboxPage() {
                 sx={{ p: 1.25, borderTop: 1, borderColor: 'divider', flexShrink: 0 }}
               >
                 {messageError && <Alert severity="error" sx={{ mb: 1 }}>{messageError}</Alert>}
-                <Box
-                  data-testid="message-reply-composer"
-                  sx={{
-                    border: 1,
-                    borderColor: 'divider',
-                    borderRadius: 1,
-                    bgcolor: 'background.paper',
-                    overflow: 'hidden',
-                    '&:focus-within': { borderColor: 'primary.main' },
-                  }}
-                >
-                  <Box
-                    component="textarea"
-                    rows={3}
-                    maxLength={5000}
-                    aria-label="답장"
-                    placeholder="메시지 입력"
-                    value={replyText}
-                    onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setReplyText(event.target.value)}
-                    onKeyDown={(event: KeyboardEvent<HTMLTextAreaElement>) => {
-                      if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
-                      event.preventDefault();
-                      if (!replying && replyText.trim()) event.currentTarget.form?.requestSubmit();
-                    }}
-                    sx={{
-                      display: 'block',
-                      width: '100%',
-                      boxSizing: 'border-box',
-                      border: 0,
-                      outline: 'none',
-                      resize: 'none',
-                      px: 1.5,
-                      pt: 1.25,
-                      pb: 0.5,
-                      bgcolor: 'transparent',
-                      color: 'text.primary',
-                      font: 'inherit',
-                      fontSize: '0.875rem',
-                      lineHeight: 1.5,
-                      '&::placeholder': { color: 'text.disabled', opacity: 1 },
-                    }}
-                  />
-                  <Stack direction="row" sx={{ justifyContent: 'flex-end', px: 1, pb: 1 }}>
-                    <Button
-                      type="submit"
-                      size="small"
-                      variant="contained"
-                      disabled={replying || !replyText.trim()}
-                      sx={{ minWidth: 64 }}
-                    >
-                      {replying ? '전송 중' : '전송'}
-                    </Button>
-                  </Stack>
-                </Box>
+                <MessageReplyComposer
+                  value={replyText}
+                  onChange={setReplyText}
+                  onFiles={(files) => void attachments.sendFiles(selectedThread.threadId, files)}
+                  replying={replying}
+                  uploading={attachments.uploading}
+                />
               </Box>
-            </>
+            </MessageFileDropZone>
           ) : (
             <Typography color="text.secondary" sx={{ m: 'auto', p: 3, textAlign: 'center' }}>
               쪽지를 선택해 주세요.
@@ -586,6 +552,8 @@ export function MessageInboxPage() {
         </InboxPanel>
       </Box>
       </PageLoadBoundary>
+
+      {attachments.dialog}
 
       <CommonDialog
         open={deleteOpen}

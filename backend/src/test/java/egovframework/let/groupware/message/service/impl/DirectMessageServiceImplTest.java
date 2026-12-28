@@ -27,7 +27,8 @@ class DirectMessageServiceImplTest {
     private final NotificationService notificationService = mock(NotificationService.class);
     private final RealtimePublisher realtime = mock(RealtimePublisher.class);
     private final DirectMessageServiceImpl service =
-            new DirectMessageServiceImpl(messageDAO, notificationService, realtime);
+            new DirectMessageServiceImpl(messageDAO, notificationService, realtime,
+                    mock(egovframework.com.common.service.CommonFileService.class));
 
     @Test
     void changedReadSignalsOwnNotificationAndBothMessageOwnersOnlyOnce() throws Exception {
