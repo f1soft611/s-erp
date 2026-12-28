@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 
 const origin = 'http://127.0.0.1:4173';
 const screenshotDirectory = new URL(
-  '../../docs/result/20261030/document-reference-addition/screenshots/',
+  '../../docs/result/20261228/reference-add-dialog/screenshots/',
   import.meta.url,
 );
 await mkdir(screenshotDirectory, { recursive: true });
@@ -200,7 +200,7 @@ try {
     await page.getByRole('button', { name: '문서 더보기' }).click();
     await page.getByRole('menuitem', { name: '참조자 추가하기' }).click();
     const dialog = page.getByRole('dialog', { name: '참조자 추가' });
-    const picker = dialog.getByRole('combobox', { name: '참조자 선택' });
+    const picker = dialog.getByRole('combobox', { name: '참조 대상 검색' });
     await picker.click();
     const listbox = page.getByRole('listbox');
     assert.equal(
@@ -211,6 +211,8 @@ try {
     await picker.click();
     const reopenedListbox = page.getByRole('listbox');
     await reopenedListbox.getByRole('option', { name: /새 참조자 B/ }).click();
+    await picker.press('Tab');
+    await page.getByRole('listbox').waitFor({ state: 'hidden' });
     const dialogBounds = await dialog.boundingBox();
     assert.ok(dialogBounds && dialogBounds.x >= 0);
     assert.ok(dialogBounds.x + dialogBounds.width <= width + 1);

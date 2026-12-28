@@ -921,7 +921,7 @@ describe('Document write page', () => {
     await screen.findByRole('heading', { name: '문서 상세' });
     fireEvent.click(await screen.findByRole('button', { name: '문서 더보기' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: '참조자 추가하기' }));
-    const picker = screen.getByRole('combobox', { name: '참조자 선택' });
+    const picker = screen.getByRole('combobox', { name: '참조 대상 검색' });
     fireEvent.mouseDown(picker);
     expect(screen.queryByRole('option', { name: /기존 참조자/ })).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole('option', { name: /새 참조자 A/ }));
@@ -980,7 +980,7 @@ describe('Document write page', () => {
     await screen.findByRole('heading', { name: '문서 상세' });
     fireEvent.click(await screen.findByRole('button', { name: '문서 더보기' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: '참조자 추가하기' }));
-    const picker = screen.getByRole('combobox', { name: '참조자 선택' });
+    const picker = screen.getByRole('combobox', { name: '참조 대상 검색' });
     fireEvent.mouseDown(picker);
     fireEvent.click(await screen.findByRole('option', { name: /새 참조자 A/ }));
     await waitFor(() =>
@@ -1035,7 +1035,7 @@ describe('Document write page', () => {
     await screen.findByRole('heading', { name: '문서 상세' });
     fireEvent.click(await screen.findByRole('button', { name: '문서 더보기' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: '참조자 추가하기' }));
-    const picker = screen.getByRole('combobox', { name: '참조자 선택' });
+    const picker = screen.getByRole('combobox', { name: '참조 대상 검색' });
     fireEvent.mouseDown(picker);
     fireEvent.click(await screen.findByRole('option', { name: /새 참조자 A/ }));
     fireEvent.click(screen.getByRole('button', { name: '참조자 추가', exact: true }));

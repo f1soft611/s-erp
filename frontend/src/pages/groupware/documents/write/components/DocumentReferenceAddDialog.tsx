@@ -1,7 +1,8 @@
 import { Alert, Box, Button } from '@mui/material';
-import { UserSelectEditor, type F1GridUserValue } from '@f1soft/f1-grid/editing/UserSelectEditor';
 import type { F1GridUserOption } from '@f1soft/f1-grid/types/grid.types';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
+import { PersonTargetList } from '../../../../../shared/components/person-target-list/PersonTargetList';
+import { DocumentReferencePickerButton } from './DocumentReferencePickerButton';
 
 type DocumentReferenceAddDialogProps = {
   open: boolean;
@@ -15,6 +16,13 @@ type DocumentReferenceAddDialogProps = {
   onSubmit: () => void;
 };
 
+const toPerson = (user: F1GridUserOption) => ({
+  id: String(user.value),
+  name: user.label,
+  departmentName: user.departmentName,
+  photo: user.avatarUrl,
+});
+
 export function DocumentReferenceAddDialog({
   open,
   options,
@@ -26,9 +34,8 @@ export function DocumentReferenceAddDialog({
   onClose,
   onSubmit,
 }: DocumentReferenceAddDialogProps) {
-  const handleSelectionChange = (value: F1GridUserValue) => {
-    onSelectionChange(Array.isArray(value) ? value.map(String) : []);
-  };
+  const people = options.map(toPerson);
+  const targets = selectedUserIds.flatMap((id) => people.find((person) => person.id === id) ?? []);
 
   return (
     <CommonDialog
@@ -53,17 +60,22 @@ export function DocumentReferenceAddDialog({
       }
     >
         <Box sx={{ pt: 1 }}>
-          <UserSelectEditor
-            value={selectedUserIds}
-            options={options}
-            multiple
-            disableCloseOnSelect={false}
-            hideSelectedOptions
-            preserveSelectionOrder
-            label="참조자 선택"
-            readOnly={options.length === 0}
-            disabled={isSubmitting}
-            onChange={handleSelectionChange}
+          <PersonTargetList
+            label="참조"
+            targets={targets}
+            options={people}
+            disabled={isSubmitting || options.length === 0}
+            onAdd={(id) => onSelectionChange([...selectedUserIds, id])}
+            onRemove={(id) => onSelectionChange(selectedUserIds.filter((userId) => userId !== id))}
+            picker={
+              <DocumentReferencePickerButton
+                borderless
+                userOptions={options}
+                referenceUserIds={selectedUserIds}
+                onApply={onSelectionChange}
+                disabled={isSubmitting || options.length === 0}
+              />
+            }
           />
         </Box>
         {options.length === 0 && (
