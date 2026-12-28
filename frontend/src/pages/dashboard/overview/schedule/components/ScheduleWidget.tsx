@@ -5,6 +5,7 @@ import { useNotification } from '../../../../../shared/context/notification';
 import { scopeOf, SCOPES, shiftMonth, timeText, weekdayOf } from '../data/scheduleDates';
 import { useSchedules } from '../hooks/useSchedules';
 import { useScheduleView, type ScheduleView } from '../hooks/useScheduleView';
+import { useWorkdayMarks } from '../hooks/useWorkdayMarks';
 import type { Schedule } from '../types/schedule';
 import { ScheduleCalendar } from './ScheduleCalendar';
 import { ScheduleDialog } from './ScheduleDialog';
@@ -16,6 +17,7 @@ export function ScheduleWidget({ refreshToken, view }: { refreshToken: number; v
   const { today, selected, setSelected, month, setMonth, hidden, setHidden } = view ?? own;
   const [opened, setOpened] = useState<{ schedule: Schedule | null } | null>(null);
   const { data, loading, error, reload } = useSchedules(month, refreshToken);
+  const marks = useWorkdayMarks(month, refreshToken);
   const { showSuccess } = useNotification();
   const visible = (data?.schedules ?? []).filter((row) => !hidden.includes(row.scopeCode));
   const daily = visible.filter((row) => row.scheduleDate === selected);
@@ -62,12 +64,18 @@ export function ScheduleWidget({ refreshToken, view }: { refreshToken: number; v
         ) : null}
         <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'minmax(0,1fr)', [SPLIT]: { gridTemplateColumns: 'minmax(250px,1fr) minmax(0,1.1fr)', height: error ? 'auto' : '100%' } }}>
           <Box sx={{ minWidth: 0, [SPLIT]: { borderRight: '1px solid', borderColor: 'divider', pr: 1.5 } }}>
-            <ScheduleCalendar month={month} selected={selected} today={today} schedules={visible} onSelect={select} onMove={move} />
+            <ScheduleCalendar month={month} selected={selected} today={today} schedules={visible} marks={marks} onSelect={select} onMove={move} />
           </Box>
           <Box sx={{ minWidth: 0, minHeight: 0, overflowY: 'auto' }} aria-live="polite">
             <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', fontWeight: 700, mb: 1 }}>
               {`${selected} (${weekdayOf(selected)}) · ${daily.length}건`}
             </Typography>
+            {marks[selected]?.label ? (
+              <Typography sx={{ fontSize: '0.83rem', fontWeight: 650, mb: 1,
+                color: marks[selected].muted ? 'text.secondary' : marks[selected].color ? 'error.main' : 'warning.main' }}>
+                {marks[selected].label}
+              </Typography>
+            ) : null}
             {loading && !data ? <CircularProgress size={20} aria-label="일정 불러오는 중" />
               : daily.length === 0 ? (data ? (
                 <Stack sx={{ alignItems: 'center', py: 3, gap: 1 }}>

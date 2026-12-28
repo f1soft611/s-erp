@@ -28,9 +28,31 @@ const get = vi.mocked(apiGet);
 function mount(refreshToken = 0) {
   return render(<ThemeProvider theme={createAppTheme('light')}><ScheduleWidget refreshToken={refreshToken} /></ThemeProvider>);
 }
+const scheduleCalls = () => get.mock.calls.filter(([path]) => String(path).includes('/schedules'));
 const day = (date: string) => screen.getByRole('button', { name: new RegExp(`^${date}`) });
 
 describe('schedule widget', () => {
+  it('marks registered holidays and special work days from the workday calendar', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 28, 9, 0));
+    get.mockImplementation((async (path: string) => (path.includes('/workday/calendar')
+      ? { items: [
+        { workdayDate: '2026-12-25', dayType: 'PUBLIC_HOLIDAY', dayName: '성탄절', source: 'API' },
+        { workdayDate: '2026-12-26', dayType: 'COMPANY_HOLIDAY', dayName: '', source: 'PATTERN' },
+        { workdayDate: '2026-12-28', dayType: 'SPECIAL_WORK', dayName: '', source: 'MANUAL' },
+      ] }
+      : { item: { userId: 9, canManageCompany: false, schedules: [] } })) as typeof apiGet);
+    mount();
+    expect(await screen.findByText('특근')).toBeInTheDocument();
+    expect(get.mock.calls.map((call) => call[0])).toContain(
+      '/api/v1/co/master/workday/calendar?from=2026-11-29&to=2027-01-02');
+    expect(day('2026-12-26')).not.toHaveAccessibleName(/휴일/);
+    fireEvent.click(screen.getByRole('button', { name: '2026-12-25 성탄절' }));
+    expect(screen.getByText('성탄절')).toBeInTheDocument();
+    expect(screen.queryByText('특근')).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 28, 9, 0));
@@ -81,7 +103,7 @@ describe('schedule widget', () => {
       scopeCode: 'PERSONAL', title: '거래처 방문', scheduleDate: '2026-12-28',
       startTime: '09:00', endTime: '10:00', place: '', content: '', shareUserIds: [],
     }));
-    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(scheduleCalls()).toHaveLength(2));
   });
 
   it('allows the company scope only with permission', async () => {
@@ -242,7 +264,7 @@ describe('schedule widget', () => {
     get.mockImplementationOnce((() => new Promise((resolve) => { resolveFirst = resolve; })) as typeof apiGet);
     mount();
     fireEvent.click(screen.getByRole('button', { name: '다음 달' }));
-    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(scheduleCalls()).toHaveLength(2));
     await act(async () => resolveFirst({ item: { canManageCompany: false, schedules: [schedule(9, 'PERSONAL', '2027-01-28', '늦은 응답')] } }));
     expect(screen.queryByText('늦은 응답')).not.toBeInTheDocument();
   });

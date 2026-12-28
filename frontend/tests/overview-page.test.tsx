@@ -162,6 +162,7 @@ describe('real-data overview', () => {
         salesRequests += 1;
         return Promise.resolve({ item: sales });
       }
+      if (path.includes('/workday/calendar')) return Promise.resolve({ items: [] });
       overviewRequests += 1;
       if (overviewRequests === 1) return Promise.resolve({ item: pendingOverview });
       return new Promise((resolve) => {
