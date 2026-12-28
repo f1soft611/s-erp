@@ -141,6 +141,41 @@ export function getApprovalSystemEventPresentation(
   }
 }
 
+export function getApprovalLineStatusLabel(status: string): string {
+  const labels: Record<string, string> = {
+    WAITING: '대기',
+    PENDING: '처리 중',
+    APPROVED: '승인',
+    REJECTED: '반려',
+    RETURNED: '보완요청',
+  };
+  return labels[status] ?? status;
+}
+
+/** 결재선 원형 도장에 쓰는 문구. */
+export function getApprovalLineSealLabel(status: string): string {
+  if (status === 'RETURNED') return '보완\n요청';
+  return status === 'PENDING' ? '진행' : getApprovalLineStatusLabel(status);
+}
+
+export type ApprovalLineStatusTone =
+  | 'neutral'
+  | 'primary'
+  | 'success'
+  | 'error'
+  | 'warning';
+
+export const approvalLineStatusTones: Record<string, ApprovalLineStatusTone> = {
+  WAITING: 'neutral',
+  PENDING: 'primary',
+  APPROVED: 'success',
+  REJECTED: 'error',
+  RETURNED: 'warning',
+};
+
+/** 결재자가 처리를 마친 상태. */
+export const completedApprovalStatuses = new Set(['APPROVED', 'REJECTED', 'RETURNED']);
+
 export function getDocumentKindFromType(
   documentType: DocumentApprovalRecord['documentType'],
 ): DocumentKind {

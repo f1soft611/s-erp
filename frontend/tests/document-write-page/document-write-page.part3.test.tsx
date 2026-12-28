@@ -990,6 +990,7 @@ describe('Document write page', () => {
       '승인',
       '반려',
       '보완요청',
+      '출력',
       '문서 공유하기',
       '참조자 추가하기',
       '이력보기',
@@ -1076,7 +1077,7 @@ describe('Document write page', () => {
       '반려',
       '보완요청',
     ]);
-    expect(menuItems[3]).toHaveTextContent('문서 공유하기');
+    expect(menuItems[3]).toHaveTextContent('출력');
   });
 
   it.each([
