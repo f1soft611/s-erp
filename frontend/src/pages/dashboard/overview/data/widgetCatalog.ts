@@ -11,18 +11,20 @@ export const WIDGET_SIZE_LABEL: Record<WidgetSize, string> = {
 
 /** 키는 저장 데이터의 식별자라 바꾸지 않는다. 배열 순서가 기본 배치 순서다. */
 export const WIDGETS = [
+  // 메뉴 권한 없이 로그인 사용자 모두에게 제공한다.
+  { key: 'gw.schedule', group: '그룹웨어', title: '내 일정', size: 'wide', permission: null },
+  { key: 'gw.notice', group: '그룹웨어', title: '최근 공지', size: 'medium', permission: 'canReadNotices' },
   { key: 'gw.pending', group: '그룹웨어', title: '내가 처리할 결재', size: 'small', permission: 'canReadApprovals' },
   { key: 'gw.draft', group: '그룹웨어', title: '내 임시저장', size: 'small', permission: 'canReadApprovals' },
   { key: 'gw.revision', group: '그룹웨어', title: '내 보완 필요', size: 'small', permission: 'canReadApprovals' },
-  { key: 'gw.todo', group: '그룹웨어', title: '지금 결재할 업무', size: 'wide', permission: 'canReadApprovals' },
-  { key: 'gw.notice', group: '그룹웨어', title: '최근 공지', size: 'medium', permission: 'canReadNotices' },
+  { key: 'gw.todo', group: '그룹웨어', title: '지금 결재할 업무', size: 'medium', permission: 'canReadApprovals' },
   { key: 'gw.reference', group: '그룹웨어', title: '내가 확인할 문서', size: 'medium', permission: 'canReadApprovals' },
   { key: 'gw.final', group: '그룹웨어', title: '내가 최종 확인할 문서', size: 'medium', permission: 'canReadApprovals' },
-  { key: 'sales.due', group: '영업', title: '다가오는 납기', size: 'medium', permission: 'canReadSales' },
   { key: 'sales.summary', group: '영업', title: '기준월 수주 요약', size: 'full', permission: 'canReadSales' },
+  { key: 'sales.due', group: '영업', title: '다가오는 납기', size: 'medium', permission: 'canReadSales' },
   { key: 'sales.trend', group: '영업', title: '수주 흐름', size: 'wide', permission: 'canReadSales' },
 ] as const satisfies readonly {
-  key: string; group: string; title: string; size: WidgetSize; permission: WidgetPermission;
+  key: string; group: string; title: string; size: WidgetSize; permission: WidgetPermission | null;
 }[];
 
 export type WidgetKey = (typeof WIDGETS)[number]['key'];

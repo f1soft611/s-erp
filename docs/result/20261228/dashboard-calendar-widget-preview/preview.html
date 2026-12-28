@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 일정 위젯 미리보기</title>
+<style>
+  :root{--p:#1d4ed8;--bg:#f4f7fb;--paper:#fff;--t:#0f172a;--t2:#475569;--dim:#94a3b8;--line:#e2e8f0;
+        --personal:#1d4ed8;--company:#c2410c;--shared:#7c3aed}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Pretendard,"Segoe UI",sans-serif;background:var(--bg);color:var(--t);font-size:14px;padding:20px}
+  main{max-width:1180px;margin:0 auto}
+  h1{font-size:18px}
+  .note{color:var(--t2);font-size:12.5px;margin:4px 0 16px;line-height:1.6}
+  button{font:inherit;cursor:pointer;background:none;border:0;color:inherit}
+  button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--p);outline-offset:1px}
+  .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:168px;gap:16px}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:4px;overflow:hidden;min-width:0}
+  .ghost{padding:16px;color:var(--dim);font-size:13px;border-style:dashed}
+  .cal{grid-column:span 2;grid-row:span 2;display:flex;flex-direction:column}
+  .head{display:flex;align-items:center;gap:8px;padding:12px 16px 6px;flex-wrap:wrap}
+  .head h2{font-size:15px}
+  .pill{border:1px solid var(--line);border-radius:20px;padding:2px 10px;font-size:12px}
+  .pill::before{content:"●";color:var(--p);font-size:8px;margin-right:5px;vertical-align:middle}
+  .chips{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+  .chip{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:2px 9px;display:flex;align-items:center;gap:5px;color:var(--dim)}
+  .chip[aria-pressed=true]{color:var(--t);background:#f8fafc}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--c);display:inline-block;flex:none}
+  .chip:not([aria-pressed=true]) .dot{opacity:.25}
+  .add{background:var(--p);color:#fff;border-radius:4px;padding:4px 11px;font-size:12.5px;font-weight:600}
+  .body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(250px,1fr) minmax(0,1.1fr);padding:0 16px 12px}
+  .month{border-right:1px solid var(--line);padding-right:14px}
+  .nav{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-bottom:2px}
+  .nav button{border:1px solid var(--line);border-radius:4px;width:24px;height:24px;color:var(--t2)}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+  .grid span{font-size:11.5px;color:var(--t2);padding:2px 0}
+  .day{height:39px;font-size:13px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .day b{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:600}
+  .day.other{color:#cbd5e1}
+  .day.today b{border:1.5px solid var(--p);color:var(--p)}
+  .day.sel b{background:var(--p);color:#fff}
+  .day i{display:flex;gap:2px;height:5px}
+  .day i em{width:5px;height:5px;border-radius:50%;background:var(--c)}
+  .list{padding-left:14px;overflow:auto;min-width:0}
+  .list h3{font-size:12.5px;color:var(--t2);margin:3px 0 8px}
+  .ev{display:block;width:100%;text-align:left;border-left:3px solid var(--c);padding:3px 8px;margin-bottom:8px}
+  .ev:hover{background:#f8fafc}
+  .ev p{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ev small{color:var(--t2);font-size:12px}
+  .empty{color:var(--dim);text-align:center;padding:36px 0;font-size:13px}
+  dialog{border:0;border-radius:6px;width:min(460px,calc(100vw - 24px));margin:auto;box-shadow:0 20px 60px #0f172a40;color:var(--t)}
+  dialog::backdrop{background:#0f172a66}
+  .dh{padding:16px 20px 8px;font-weight:700;font-size:16px}
+  .db{padding:8px 20px;display:flex;flex-direction:column;gap:12px;max-height:65vh;overflow:auto}
+  .df{padding:12px 20px 16px;display:flex;justify-content:flex-end;gap:8px}
+  .df .left{margin-right:auto;color:#e64f4f}
+  .btn{border:1px solid var(--line);border-radius:4px;padding:6px 16px}
+  .btn.main{background:var(--p);color:#fff;border-color:var(--p)}
+  label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--t2)}
+  input[type=text],input[type=date],input[type=time],textarea{font:inherit;border:1px solid var(--line);border-radius:4px;padding:7px 10px;width:100%;color:var(--t)}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .seg button{border:1px solid var(--line);border-radius:4px;padding:8px 4px}
+  .seg button[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c);color:var(--c);font-weight:700}
+  .seg button:disabled{opacity:.4;cursor:not-allowed}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .row>input[type=time]{flex:1;min-width:100px}
+  .who{background:#f5f3ff;border:1px solid #ddd6fe;border-radius:20px;padding:3px 10px;font-size:12.5px}
+  .hint{font-size:12px;color:var(--t2)}
+  .err{color:#b91c1c;font-size:12.5px}
+  .toast{position:fixed;right:20px;bottom:20px;background:#166534;color:#fff;padding:10px 18px;border-radius:4px;display:none}
+  .pop{border:1px solid var(--line);border-radius:4px;padding:6px 10px}
+  .legend{margin-top:16px;padding:14px 16px;line-height:1.9;font-size:13px}
+  .demo{display:flex;gap:6px;align-items:center;margin-bottom:10px;font-size:12px;color:var(--t2)}
+  @media (max-width:760px){
+    body{padding:12px}
+    .board{display:flex;flex-direction:column}
+    .ghost{display:none}
+    .body{grid-template-columns:1fr}
+    .month{border-right:0;padding-right:0;border-bottom:1px solid var(--line)}
+    .list{padding:10px 0 0}
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>나의 담당업무 — 내 일정 위젯 (시안)</h1>
+  <p class="note">눌러 보는 시안입니다. 데이터는 예시이고 저장되지 않습니다. 위젯 크기는 3칸 격자의 <b>와이드(2×2)</b>입니다.</p>
+  <label class="demo"><input type="checkbox" id="admin" checked> 전사일정 등록 권한이 있는 사용자로 보기</label>
+
+  <div class="board">
+    <section class="card cal" aria-label="내 일정">
+      <div class="head">
+        <h2>내 일정</h2>
+        <button class="pill" id="todayBtn">오늘</button>
+        <div class="chips" id="chips"></div>
+        <button class="add" id="addBtn">+ 일정</button>
+      </div>
+      <div class="body">
+        <div class="month">
+          <div class="nav"><button id="prev" aria-label="이전 달">‹</button><span id="title"></span><button id="next" aria-label="다음 달">›</button></div>
+          <div class="grid" id="grid"></div>
+        </div>
+        <div class="list" id="list" aria-live="polite"></div>
+      </div>
+    </section>
+    <div class="card ghost">다른 위젯 (내가 처리할 결재)</div>
+    <div class="card ghost">다른 위젯 (내 임시저장)</div>
+  </div>
+
+  <div class="card legend">
+    <div><span class="dot" style="--c:var(--personal)"></span> <b>개인</b> — 나만 봅니다. 등록·수정·삭제는 나.</div>
+    <div><span class="dot" style="--c:var(--company)"></span> <b>전사</b> — 같은 테넌트의 모든 사용자에게 보입니다. 등록·수정·삭제는 '전사일정 등록' 권한이 부여된 역할의 사용자.</div>
+    <div><span class="dot" style="--c:var(--shared)"></span> <b>공유</b> — 작성자와 선택한 사용자에게만 보입니다. 수정·삭제는 작성자, 받은 사람은 조회만(제안).</div>
+  </div>
+</main>
+
+<dialog id="dlg" aria-labelledby="dt">
+  <div class="dh" id="dt"></div>
+  <div class="db" id="db"></div>
+  <div class="df" id="df"></div>
+</dialog>
+<dialog id="pick" aria-labelledby="pt">
+  <div class="dh" id="pt">사원 선택</div>
+  <div class="db">
+    <div class="hint">실제 화면은 기존 공통 '사원 선택' 도움창(부서 트리 + 검색 + 다중 선택)을 그대로 씁니다.</div>
+    <div id="people"></div>
+  </div>
+  <div class="df"><button class="btn main" id="pickOk">적용</button><button class="btn" id="pickNo">취소</button></div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const TYPES={PERSONAL:['개인','personal'],COMPANY:['전사','company'],SHARED:['공유','shared']};
+const PEOPLE=['이서연 · 영업팀','박준호 · 생산팀','최민지 · 구매팀','정우진 · 품질팀'];
+const color=t=>`var(--${TYPES[t][1]})`;
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const TODAY='2026-12-28';
+let month=new Date(2026,11,1), selected=TODAY, seq=100;
+const on={PERSONAL:true,COMPANY:true,SHARED:true};
+const E=(id,type,date,start,end,title,extra={})=>({id,type,date,start,end,title,place:'',memo:'',share:[],mine:true,...extra});
+let events=[
+  E(1,'PERSONAL','2026-12-28','09:00','10:00','주간 업무 정리'),
+  E(2,'COMPANY','2026-12-28','13:10','14:10','[6층 회의실] 스마트공장 구축 화상회의',{place:'6층 회의실',mine:false,author:'관리자'}),
+  E(3,'SHARED','2026-12-28','16:00','17:00','납품 일정 협의',{share:[PEOPLE[0]]}),
+  E(4,'COMPANY','2026-12-31','','','종무식',{mine:false,author:'관리자'}),
+  E(5,'SHARED','2026-12-23','14:00','15:00','품질 이슈 리뷰',{mine:false,author:'정우진',share:['나']}),
+  E(6,'PERSONAL','2026-12-11','11:00','12:00','거래처 방문'),
+];
+const admin=()=>$('admin').checked;
+const editable=e=>e.type==='COMPANY'?admin():e.mine;
+const timeText=e=>e.start?`${e.start} ~ ${e.end}`:'종일';
+const dayName=s=>'일월화수목금토'[new Date(s+'T00:00:00').getDay()];
+
+function render(){
+  $('chips').innerHTML=Object.keys(TYPES).map(t=>`<button class="chip" aria-pressed="${on[t]}" data-t="${t}"><span class="dot" style="--c:${color(t)}"></span>${TYPES[t][0]}</button>`).join('');
+  $('title').textContent=`${month.getFullYear()} - ${month.getMonth()+1}월`;
+  const first=new Date(month);first.setDate(1-first.getDay());
+  const weeks=Math.ceil((month.getDay()+new Date(month.getFullYear(),month.getMonth()+1,0).getDate())/7);
+  let h=[...'일월화수목금토'].map(d=>`<span>${d}</span>`).join('');
+  for(let i=0;i<weeks*7;i++){
+    const d=new Date(first);d.setDate(first.getDate()+i);const k=ymd(d);
+    const kinds=[...new Set(events.filter(e=>e.date===k&&on[e.type]).map(e=>e.type))];
+    h+=`<button class="day ${d.getMonth()!==month.getMonth()?'other':''} ${k===TODAY?'today':''} ${k===selected?'sel':''}" data-d="${k}" aria-label="${k}, 일정 종류 ${kinds.length}개"><b>${d.getDate()}</b><i>${kinds.map(t=>`<em style="--c:${color(t)}"></em>`).join('')}</i></button>`;
+  }
+  $('grid').innerHTML=h;
+  const list=events.filter(e=>e.date===selected&&on[e.type]).sort((a,b)=>a.start.localeCompare(b.start));
+  $('list').innerHTML=`<h3>${selected} (${dayName(selected)}) · ${list.length}건</h3>`+(list.length?list.map(e=>`<button class="ev" style="--c:${color(e.type)}" data-e="${e.id}"><p>${esc(e.title)}</p><small>${TYPES[e.type][0]} · ${timeText(e)}${e.type==='SHARED'?(e.mine?` · ${e.share.length}명에게 공유`:` · ${esc(e.author)}님이 공유`):''}</small></button>`).join(''):`<div class="empty">일정이 없습니다.<br><button class="btn" data-new style="margin-top:10px">이 날짜에 등록</button></div>`);
+}
+
+function openDetail(e){
+  $('dt').textContent=e.title;
+  $('db').innerHTML=`<div class="row"><span class="dot" style="--c:${color(e.type)}"></span><b>${TYPES[e.type][0]}일정</b></div>
+    <div>${e.date} (${dayName(e.date)}) ${timeText(e)}</div>
+    ${e.place?`<div class="hint">장소</div><div class="pop">${esc(e.place)}</div>`:''}
+    ${e.memo?`<div class="hint">내용</div><div class="pop">${esc(e.memo)}</div>`:''}
+    ${e.share.length?`<div class="hint">공유 대상</div><div class="row">${e.share.map(n=>`<span class="who">${esc(n)}</span>`).join('')}</div>`:''}
+    <div class="hint">작성자: ${esc(e.author||'나')}</div>`;
+  $('df').innerHTML=(editable(e)?'<button class="btn left" id="del">삭제</button><button class="btn main" id="edit">수정</button>':'')+'<button class="btn" id="close">닫기</button>';
+  $('close').onclick=()=>$('dlg').close();
+  if(editable(e)){
+    $('edit').onclick=()=>openForm(e);
+    $('del').onclick=()=>{
+      $('db').innerHTML=`<div>'${esc(e.title)}' 일정을 삭제할까요?</div>${e.type!=='PERSONAL'?'<div class="hint">다른 사용자의 화면에서도 사라집니다.</div>':''}`;
+      $('df').innerHTML='<button class="btn main" id="yes">삭제</button><button class="btn" id="no">취소</button>';
+      $('yes').onclick=()=>{events=events.filter(x=>x!==e);$('dlg').close();render();toast('일정이 삭제되었습니다.')};
+      $('no').onclick=()=>openDetail(e);
+    };
+  }
+  if(!$('dlg').open)$('dlg').showModal();
+}
+
+let draft;
+function openForm(e){
+  draft=e?{...e,share:[...e.share]}:{id:0,type:'PERSONAL',date:selected,start:'09:00',end:'10:00',title:'',place:'',memo:'',share:[],mine:true};
+  drawForm();
+  if(!$('dlg').open)$('dlg').showModal();
+}
+function keep(){
+  ['title','date','start','end','place','memo'].forEach(k=>{if($('f_'+k))draft[k]=$('f_'+k).value});
+  if($('f_all')&&$('f_all').checked){draft.start='';draft.end=''}
+}
+function drawForm(){
+  const all=!draft.start;
+  $('dt').textContent=draft.id?'일정 수정':'일정 등록';
+  $('db').innerHTML=`
+    <div class="seg" role="group" aria-label="일정 구분">${['PERSONAL','COMPANY','SHARED'].map(t=>`<button type="button" style="--c:${color(t)}" data-type="${t}" aria-pressed="${draft.type===t}" ${t==='COMPANY'&&!admin()?'disabled':''}>${TYPES[t][0]}일정</button>`).join('')}</div>
+    <div class="hint">${{PERSONAL:'나만 볼 수 있습니다.',COMPANY:'회사의 모든 사용자에게 보입니다.',SHARED:'나와 선택한 사용자만 볼 수 있습니다.'}[draft.type]}${admin()?'':' 전사일정은 권한이 있어야 등록할 수 있습니다.'}</div>
+    ${draft.type==='SHARED'?`<div class="f"><div class="hint">공유 대상 *</div><div class="row">${draft.share.map((n,i)=>`<span class="who">${esc(n)} <button type="button" data-rm="${i}" aria-label="${esc(n)} 제외">×</button></span>`).join('')}<button type="button" class="btn" id="openPick">+ 사원 선택</button></div></div>`:''}
+    <label class="f">제목 *<input type="text" id="f_title" maxlength="200" value="${esc(draft.title)}"></label>
+    <label class="f">날짜 *<input type="date" id="f_date" value="${draft.date}"></label>
+    <label class="row"><input type="checkbox" id="f_all" ${all?'checked':''}> 종일</label>
+    ${all?'':`<div class="row"><input type="time" id="f_start" aria-label="시작 시각" value="${draft.start}">~<input type="time" id="f_end" aria-label="종료 시각" value="${draft.end}"></div>`}
+    <label class="f">장소<input type="text" id="f_place" value="${esc(draft.place)}"></label>
+    <label class="f">내용<textarea id="f_memo" rows="3">${esc(draft.memo)}</textarea></label>
+    <div class="err" id="err" role="alert"></div>`;
+  $('df').innerHTML='<button class="btn main" id="save">저장</button><button class="btn" id="cancel">취소</button>';
+  $('f_all').onchange=ev=>{keep();if(!ev.target.checked){draft.start='09:00';draft.end='10:00'}drawForm()};
+  if($('openPick'))$('openPick').onclick=()=>{
+    keep();
+    $('people').innerHTML=PEOPLE.map(n=>`<label class="row" style="padding:5px 0"><input type="checkbox" value="${n}" ${draft.share.includes(n)?'checked':''}> ${n}</label>`).join('');
+    $('pick').showModal();
+  };
+  $('cancel').onclick=()=>$('dlg').close();
+  $('save').onclick=save;
+}
+function save(){
+  keep();
+  const msg=[];
+  if(!draft.title.trim())msg.push('제목을 입력하세요.');
+  if(!draft.date)msg.push('날짜를 선택하세요.');
+  if(draft.start&&draft.end<=draft.start)msg.push('종료 시각은 시작 시각 이후여야 합니다.');
+  if(draft.type==='SHARED'&&!draft.share.length)msg.push('공유 대상을 선택하세요.');
+  if(msg.length){$('err').textContent=msg.join(' ');return}
+  if(draft.type!=='SHARED')draft.share=[];
+  const isNew=!draft.id;
+  if(isNew){draft.id=++seq;events.push(draft)}else events[events.findIndex(x=>x.id===draft.id)]=draft;
+  selected=draft.date;month=new Date(+selected.slice(0,4),+selected.slice(5,7)-1,1);on[draft.type]=true;
+  $('dlg').close();render();toast(isNew?'일정이 등록되었습니다.':'일정이 수정되었습니다.');
+}
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',4000)}
+
+$('pickOk').onclick=()=>{draft.share=[...$('people').querySelectorAll('input:checked')].map(i=>i.value);$('pick').close();drawForm()};
+$('pickNo').onclick=()=>$('pick').close();
+$('db').addEventListener('click',ev=>{
+  const t=ev.target.closest('[data-type]'),rm=ev.target.closest('[data-rm]');
+  if(t){keep();draft.type=t.dataset.type;drawForm()}
+  if(rm){keep();draft.share.splice(+rm.dataset.rm,1);drawForm()}
+});
+$('chips').onclick=ev=>{const c=ev.target.closest('[data-t]');if(c){on[c.dataset.t]=!on[c.dataset.t];render()}};
+$('grid').onclick=ev=>{const d=ev.target.closest('[data-d]');if(!d)return;selected=d.dataset.d;month=new Date(+selected.slice(0,4),+selected.slice(5,7)-1,1);render()};
+$('list').onclick=ev=>{const e=ev.target.closest('[data-e]');if(e)openDetail(events.find(x=>x.id===+e.dataset.e));else if(ev.target.closest('[data-new]'))openForm()};
+const move=n=>{month=new Date(month.getFullYear(),month.getMonth()+n,1);render()};
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
+$('todayBtn').onclick=()=>{selected=TODAY;month=new Date(2026,11,1);render()};
+$('addBtn').onclick=()=>openForm();
+$('admin').onchange=render;
+render();
+</script>
+</body>
+</html>

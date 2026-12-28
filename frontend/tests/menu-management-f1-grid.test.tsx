@@ -283,6 +283,62 @@ const moduleTwoRows: MenuManagementRow[] = [
 ];
 
 describe('MenuManagementPanel F1Tree integration', () => {
+  it('shows the platform-only column even when an older layout stored it as hidden', () => {
+    window.localStorage.setItem(
+      'menu-management-tree',
+      JSON.stringify({ hidden: ['platformOnly'] }),
+    );
+    render(
+      <MenuManagementPanel
+        menus={moduleOneRows}
+        selectedModule={modules[0]}
+        permissions={permissions}
+      />,
+    );
+
+    expect(
+      screen.getByRole('columnheader', { name: /플랫폼 전용/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('saves the platform-only flag toggled directly in the grid', async () => {
+    apiMocks.apiPut.mockResolvedValue({});
+    render(
+      <MenuManagementPanel
+        menus={moduleOneRows}
+        selectedModule={modules[0]}
+        permissions={permissions}
+        onRefresh={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const rowCheckboxes = within(getTreeGridBody()).getAllByRole('checkbox');
+    fireEvent.click(rowCheckboxes[rowCheckboxes.length - 1]);
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() =>
+      expect(apiMocks.apiPut).toHaveBeenCalledWith(
+        '/api/v1/system/menus/1',
+        expect.objectContaining({ platformOnlyAt: 'Y' }),
+      ),
+    );
+  });
+
+  it('hides the platform-only column from non-platform users', () => {
+    render(
+      <MenuManagementPanel
+        menus={moduleOneRows}
+        selectedModule={modules[0]}
+        permissions={permissions}
+        readOnly
+      />,
+    );
+
+    expect(
+      screen.queryByRole('columnheader', { name: /플랫폼 전용/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it('blocks editing of persisted menu codes through the beforeEdit hook', () => {
     render(
       <MenuManagementPanel

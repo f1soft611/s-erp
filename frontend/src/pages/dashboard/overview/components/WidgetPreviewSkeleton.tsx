@@ -38,11 +38,24 @@ function ListRows({ withDate }: { withDate: boolean }) {
   </>;
 }
 
+/** 왼쪽 월 달력, 오른쪽 일정 목록. */
+function CalendarShape() {
+  return (
+    <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 0.5, alignContent: 'start', justifyItems: 'center' }}>
+        {Array.from({ length: 35 }, (_, index) => <Bar key={index} width={8} height={8} strong={index === 29} />)}
+      </Box>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, minWidth: 0 }}><ListRows withDate={false} /></Box>
+    </Box>
+  );
+}
+
 export function WidgetPreviewSkeleton({ widgetKey }: { widgetKey: WidgetKey }) {
   const metric = widgetKey === 'gw.pending' || widgetKey === 'gw.draft' || widgetKey === 'gw.revision';
   return (
     <Box aria-hidden data-testid="preview-skeleton" sx={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', gap: 0.75, pt: 0.75 }}>
-      {metric ? <Metric />
+      {widgetKey === 'gw.schedule' ? <CalendarShape />
+        : metric ? <Metric />
         : widgetKey === 'sales.summary' ? <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 1 }}><MetricCardShape /><MetricCardShape /><MetricCardShape /></Box>
           : widgetKey === 'sales.trend' ? (
             <Box sx={{ flex: 1, display: 'flex', alignItems: 'flex-end', gap: 1, borderBottom: '1px solid', borderColor: 'divider' }}>

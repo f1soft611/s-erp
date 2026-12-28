@@ -138,6 +138,26 @@ export const MenuManagementPanel = forwardRef<
     }),
   ) as F1GridColumn<MenuManagementRow>[];
 
+  // 기본기능 4종 밖의 부가기능. 전사일정은 '나의 담당업무' 메뉴에서만 부여한다.
+  permissionColumns.push({
+    field: 'companySchedulePermission' as keyof MenuManagementRow,
+    headerName: '전사일정 등록',
+    headerGroup: '부가기능',
+    width: 120,
+    type: 'checkbox',
+    // 메뉴명 옆 트리 체크박스(일괄 선택)로는 부여·회수하지 않는다.
+    syncWithTreeCheckbox: false,
+    editable: (row: MenuManagementRow) =>
+      !saving && (!readOnly || grantOnly) && row.code === 'GW_OVERVIEW',
+    getValue: (row: MenuManagementRow) => row.permissionCodes.includes('SCHEDULE_COMPANY'),
+    onValueChange: (row: MenuManagementRow, checked: unknown) =>
+      saving ? {} : {
+        permissionCodes: togglePermissionGroup(row.permissionCodes, ['SCHEDULE_COMPANY'], Boolean(checked)),
+      },
+    headerAlign: 'center',
+    align: 'center',
+  });
+
   const isNewMenuRow = (rowId: string | number) =>
     String(rowId).startsWith('new-menu-');
 
@@ -231,17 +251,21 @@ export const MenuManagementPanel = forwardRef<
       align: 'center',
     },
     ...permissionColumns,
-    {
-      // 그리드 열 수를 늘리지 않고 행 편집 폼(등록·수정)에서만 노출한다. 플랫폼 관리자만 행 폼을 쓴다.
+  ];
+
+  // 플랫폼 전용 여부는 플랫폼 관리자만 보고 바꾼다(비플랫폼 사용자는 readOnly).
+  if (!readOnly) {
+    columns.push({
       field: 'platformOnly',
       headerName: '플랫폼 전용',
       width: 120,
-      hidden: true,
       editable: true,
       type: 'checkbox',
-      form: { hidden: false, label: '플랫폼 전용 화면' },
-    },
-  ];
+      headerAlign: 'center',
+      align: 'center',
+      form: { label: '플랫폼 전용 화면' },
+    });
+  }
 
   const permissionFields = new Set<string>(
     permissionColumns.map((column) => String(column.field)),
@@ -511,7 +535,8 @@ export const MenuManagementPanel = forwardRef<
               rowKey="id"
               parentKey="parentMenuId"
               treeColumn="name"
-              storageKey="menu-management-tree"
+              // 저장된 컬럼 숨김 상태가 코드의 기본값보다 우선하므로, 기본 표시 컬럼을 바꾸면 버전을 올린다.
+              storageKey="menu-management-tree-v2"
               defaultExpandAll
               showCheckbox={false}
               treeCheckbox
@@ -519,6 +544,8 @@ export const MenuManagementPanel = forwardRef<
               getRowOrder={(row) => row.order}
               rowFormPlugin={structureLocked ? undefined : {}}
               columnLine={true}
+              // 컬럼 12개부터 자동으로 켜지는 가상화를 끈다. 컬럼이 적어 화면 밖 컬럼도 그대로 렌더링한다.
+              virtualizeColumns={false}
               ariaLabel="F1-TREE 메뉴 관리"
               canExportExcel={canExportExcel}
               excelFileName={`${selectedModule?.moduleName ?? 'menu'}-export`}
