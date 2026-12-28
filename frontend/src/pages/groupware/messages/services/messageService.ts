@@ -1,4 +1,6 @@
-import { apiDelete, apiGet, apiPost } from '../../../../shared/services/apiClient';
+import {
+  apiDelete, apiDownload, apiGet, apiGetBlob, apiPost, apiPostFormData,
+} from '../../../../shared/services/apiClient';
 import type {
   DirectMessage,
   MessageDayPage,
@@ -26,7 +28,15 @@ function isMessage(value: unknown): value is DirectMessage {
     && typeof value.content === 'string'
     && typeof value.createdAt === 'string' && Number.isFinite(Date.parse(value.createdAt))
     && (value.readAt === null
-      || (typeof value.readAt === 'string' && Number.isFinite(Date.parse(value.readAt))));
+      || (typeof value.readAt === 'string' && Number.isFinite(Date.parse(value.readAt))))
+    && (value.attachment === undefined || value.attachment === null || isAttachment(value.attachment));
+}
+
+function isAttachment(value: unknown): boolean {
+  return isObject(value)
+    && Number.isSafeInteger(value.fileId) && Number(value.fileId) > 0
+    && typeof value.fileName === 'string'
+    && typeof value.fileSize === 'number';
 }
 
 function isMessageReceipt(value: unknown): value is MessageReceipt {
@@ -130,6 +140,24 @@ export async function replyToThread(threadId: number, content: string): Promise<
   }
   return response.item;
 }
+
+export async function sendAttachment(threadId: number, file: File): Promise<MessageReceipt> {
+  if (!Number.isSafeInteger(threadId) || threadId <= 0) throw new Error('대화 ID가 올바르지 않습니다.');
+  const form = new FormData();
+  form.append('file', file);
+  const response = await apiPostFormData<unknown>(`${API_PATH}/threads/${threadId}/attachments`, form);
+  if (!isObject(response) || !isMessageReceipt(response.item)) {
+    throw new Error('파일 전송 응답을 확인할 수 없습니다.');
+  }
+  return response.item;
+}
+
+const attachmentPath = (fileId: number) => `${API_PATH}/attachments/${fileId}/download`;
+
+export const getAttachmentBlob = (fileId: number): Promise<Blob> => apiGetBlob(attachmentPath(fileId));
+
+export const downloadAttachment = (fileId: number, fileName: string): Promise<void> =>
+  apiDownload(attachmentPath(fileId), fileName);
 
 export async function markThreadRead(threadId: number): Promise<void> {
   if (!Number.isSafeInteger(threadId) || threadId <= 0) throw new Error('대화 ID가 올바르지 않습니다.');

@@ -1,5 +1,12 @@
 export type MessageFolder = 'ALL' | 'INBOX' | 'SENT';
 
+export interface MessageAttachmentInfo {
+  fileId: number;
+  fileName: string;
+  fileSize: number;
+  mimeType: string | null;
+}
+
 export interface DirectMessage {
   threadId: number;
   messageId: number;
@@ -11,6 +18,7 @@ export interface DirectMessage {
   content: string;
   createdAt: string;
   readAt: string | null;
+  attachment?: MessageAttachmentInfo | null;
 }
 
 export interface MessageReceipt {

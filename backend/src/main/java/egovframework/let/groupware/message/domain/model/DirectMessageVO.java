@@ -25,4 +25,5 @@ public class DirectMessageVO {
     private Long unreadCount;
     private String latestContent;
     private LocalDateTime latestMessageAt;
+    private DirectMessageAttachmentVO attachment;
 }

@@ -105,6 +105,9 @@ const messageService = `
   export const createThread = async () => ({ ...message, threadId: 32 });
   export const resolveMessageThread = async () => 31;
   export const replyToThread = async () => message;
+  export const sendAttachment = async () => message;
+  export const getAttachmentBlob = async () => new Blob();
+  export const downloadAttachment = async () => {};
 `;
 
 for (const width of [375, 768, 1280]) {
