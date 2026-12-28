@@ -48,7 +48,7 @@ describe('SharedDocumentPage', () => {
     let resolve!: (value: { available: false }) => void;
     getSharedMeta.mockReturnValue(new Promise((done) => { resolve = done; }));
     renderPage();
-    expect(screen.getByTestId('share-link-loading').querySelector('.bs-car svg')).toBeInTheDocument();
+    expect(screen.getByTestId('share-link-loading').querySelector('.bs-mark .bs-lap')).toBeInTheDocument();
     resolve({ available: false });
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.queryByTestId('share-link-loading')).not.toBeInTheDocument();

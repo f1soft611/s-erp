@@ -42,7 +42,7 @@ describe('Dashboard brand navigation', () => {
     const bar = screen.getByRole('navigation', { name: '모듈 선택' });
     expect(getComputedStyle(bar).width).not.toBe('92px');
     expect(getComputedStyle(screen.getByRole('button', { name: '영업관리' }).parentElement!).overflowX).toBe('auto');
-    expect(screen.queryByRole('link', { name: 'iPlusMES' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'F1-ERP' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '영업관리' }));
     expect(onModuleChange).toHaveBeenCalledWith('sales');
   });
@@ -63,7 +63,7 @@ describe('Dashboard brand navigation', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole('link', { name: 'iPlusMES' }));
+    fireEvent.click(screen.getByRole('link', { name: 'F1-ERP' }));
 
     expect(screen.getByLabelText('Current path')).toHaveTextContent(
       '/groupware/overview',

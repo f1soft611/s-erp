@@ -90,10 +90,10 @@ try {
     assert.equal(mainEventPrevented, true);
     await installButton.waitFor({ state: 'visible' });
     const reminder = page.getByRole('alert')
-      .filter({ hasText: '홈 화면에 추가해 iPlusMES를 더 빠르게 실행하세요.' });
+      .filter({ hasText: '홈 화면에 추가해 F1-ERP를 더 빠르게 실행하세요.' });
     await page.waitForFunction(() => {
       const alert = Array.from(document.querySelectorAll('[role="alert"]'))
-        .find((element) => element.textContent?.includes('홈 화면에 추가해 iPlusMES를 더 빠르게 실행하세요.'));
+        .find((element) => element.textContent?.includes('홈 화면에 추가해 F1-ERP를 더 빠르게 실행하세요.'));
       return alert && Number.parseFloat(getComputedStyle(alert).opacity) >= 0.99;
     });
     const bounds = await reminder.boundingBox();

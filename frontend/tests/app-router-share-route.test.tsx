@@ -42,7 +42,7 @@ describe('shared document route', () => {
     let resolve!: (value: Response) => void;
     vi.mocked(fetch).mockReturnValue(new Promise((done) => { resolve = done; }));
     render(<AppSettingsProvider><MemoryRouter initialEntries={[`/s/${'A'.repeat(22)}`]}><AppRouter /></MemoryRouter></AppSettingsProvider>);
-    expect(screen.getByTestId('share-link-loading').querySelector('.bs-car svg')).toBeInTheDocument();
+    expect(screen.getByTestId('share-link-loading').querySelector('.bs-mark .bs-lap')).toBeInTheDocument();
     resolve(new Response(JSON.stringify({ resultCode: 200, result: { scope: null } }), { status: 200 }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.queryByTestId('share-link-loading')).not.toBeInTheDocument();
@@ -80,7 +80,7 @@ describe('shared document route', () => {
         </MemoryRouter>
       </AppSettingsProvider>,
     );
-    expect(await screen.findByText('통합 MES 시스템 로그인')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'F1-ERP' })).toBeInTheDocument();
   });
 
   it('returns to the short link after a forced password-change logout and new login', async () => {

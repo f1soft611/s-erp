@@ -2,14 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/logo.ico" />
+    <link rel="icon" href="/logo.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#1d4ed8" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <title>iPlusMES</title>
+    <title>F1-ERP</title>
     <script>
       try {
         if (window.localStorage.getItem('erp-theme') === 'dark') {
@@ -18,93 +19,47 @@
       } catch (e) {}
     </script>
     <style>
-      #boot-splash{--bs-bg:#f4f7fb;--bs-pink:#ee1c6e;--bs-navy:#1f2a44;--bs-blue:#2a6df4;--bs-soft:#c9d8f6;--bs-muted:#6b7a99;--bs-track:#dde4f2;--bs-body:#1d3fa8;--bs-body2:#f2f5fb;--bs-tire:#20242f;--bs-rim:#aab4c8;
-        position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:hidden;background:var(--bs-bg);color:var(--bs-navy);
-        font-family:'Exo 2','Segoe UI','Noto Sans KR','Malgun Gothic',sans-serif;opacity:0;animation:boot-in .2s ease .3s both}
-      html[data-boot-theme="dark"] #boot-splash{--bs-bg:#0f172a;--bs-navy:#eef2fb;--bs-soft:#2b3a63;--bs-muted:#8c9bbd;--bs-track:#243052;--bs-body2:#e8edf8;--bs-rim:#8794b0}
+      #boot-splash{--bs-bg:#e6ebf4;--bs-ink:#0f172a;--bs-muted:#475569;--bs-tint:#f0bcd1;--bs-dash:#ffffff;--bs-pink:#db0060;
+        position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:hidden;background:var(--bs-bg);color:var(--bs-ink);
+        font-family:Pretendard,'Segoe UI','Noto Sans KR','Malgun Gothic',sans-serif;opacity:0;animation:boot-in .2s ease .3s both}
+      html[data-boot-theme="dark"] #boot-splash{--bs-bg:#0f172a;--bs-ink:#e2e8f0;--bs-muted:#a9b6cc;--bs-tint:#5a1338;--bs-dash:#0f172a}
       #boot-splash.is-leaving{animation:boot-out .25s ease forwards}
-      #boot-splash .bs-wrap{width:min(480px,100%);padding:0 16px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:12px;transform:scale(.8)}
-      #boot-splash .bs-logo{display:flex;align-items:baseline;font-style:italic;font-weight:900;line-height:1;font-size:clamp(44px,10vw,64px);letter-spacing:-.02em;font-family:'Exo 2','Arial Black','Segoe UI',sans-serif;transform:scale(.85)}
-      #boot-splash .bs-f1{color:var(--bs-pink);margin-right:.06em}
-      #boot-splash .bs-sub{font-size:clamp(9px,2.2vw,11px);letter-spacing:.38em;padding-left:.38em;color:var(--bs-muted);text-align:center}
-      #boot-splash .bs-track{position:relative;width:100%;height:116px;margin-top:8px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
-      #boot-splash .bs-road{position:absolute;left:0;right:0;bottom:22px;height:3px;background:var(--bs-soft)}
-      #boot-splash .bs-dash{position:absolute;left:0;bottom:8px;height:3px;width:200%;background:repeating-linear-gradient(90deg,var(--bs-soft) 0 38px,transparent 38px 90px);animation:bs-scroll .45s linear infinite}
-      #boot-splash .bs-sl{position:absolute;height:3px;border-radius:2px;right:-30%;width:34%;opacity:.85;animation:bs-streak linear infinite}
-      #boot-splash .bs-sl.a{top:46px;background:var(--bs-blue);animation-duration:.55s}
-      #boot-splash .bs-sl.b{top:60px;background:var(--bs-pink);width:22%;animation-duration:.42s;animation-delay:-.2s}
-      #boot-splash .bs-sl.c{top:74px;background:var(--bs-blue);width:40%;animation-duration:.7s;animation-delay:-.35s;opacity:.5}
-      #boot-splash .bs-sl.d{top:88px;background:var(--bs-soft);width:30%;animation-duration:.6s;animation-delay:-.1s}
-      #boot-splash .bs-sl.e{top:32px;background:var(--bs-soft);width:26%;animation-duration:.8s;animation-delay:-.5s}
-      #boot-splash .bs-car{position:absolute;left:50%;bottom:20px;width:220px;margin-left:-110px;animation:bs-bob .32s ease-in-out infinite}
-      #boot-splash .bs-car svg{display:block;width:100%;height:auto;overflow:visible}
-      #boot-splash .bs-wheel{transform-box:fill-box;transform-origin:center;animation:bs-spin .28s linear infinite}
-      #boot-splash .bs-puff{position:absolute;bottom:20px;left:calc(50% - 127px);width:20px;height:20px;border-radius:50%;background:var(--bs-bg);border:2px solid var(--bs-soft);opacity:0;animation:bs-puff .7s ease-out infinite}
-      #boot-splash .bs-puff:nth-of-type(2){animation-delay:-.23s;width:16px;height:16px}
-      #boot-splash .bs-puff:nth-of-type(3){animation-delay:-.46s;width:12px;height:12px}
-      #boot-splash .bs-bar{width:min(320px,80%);height:8px;border-radius:99px;background:var(--bs-track);overflow:hidden;margin-top:6px}
-      #boot-splash .bs-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#2a6df4,#5b9bff);animation:bs-fill 3.2s cubic-bezier(.5,0,.3,1) infinite}
-      #boot-splash .bs-msg{font-size:clamp(13px,3.4vw,15px);opacity:.82}
-      #boot-splash .bs-powered{display:flex;align-items:center;gap:14px;margin-top:20px;font-size:11px;letter-spacing:.32em;color:var(--bs-muted)}
-      #boot-splash .bs-powered:before,#boot-splash .bs-powered:after{content:"";width:clamp(28px,10vw,90px);height:1px;background:var(--bs-soft)}
+      #boot-splash .bs-wrap{padding:32px 16px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:28px}
+      #boot-splash .bs-mark{display:block;width:min(240px,60vw,40vh);height:auto}
+      #boot-splash .bs-word{display:block;width:auto;height:32px}
+      #boot-splash .bs-lap{offset-path:path('M181 440V184Q181 154 211 154H420');offset-rotate:auto;offset-distance:44%;animation:bs-lap 1.6s cubic-bezier(.45,.05,.6,.95) infinite}
+      #boot-splash .bs-fill{transform:scaleX(.7);transform-box:fill-box;transform-origin:left;animation:bs-fill 3.2s cubic-bezier(.5,0,.3,1) infinite}
+      #boot-splash .bs-msg{font-size:16px;line-height:24px;color:var(--bs-muted);text-align:center}
       @keyframes boot-in{from{opacity:0}to{opacity:1}}
       @keyframes boot-out{from{opacity:1}to{opacity:0}}
-      @keyframes bs-scroll{to{transform:translateX(-90px)}}
-      @keyframes bs-streak{from{transform:translateX(0)}to{transform:translateX(-340%)}}
-      @keyframes bs-spin{to{transform:rotate(360deg)}}
-      @keyframes bs-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
-      @keyframes bs-puff{0%{opacity:.9;transform:translateX(0) scale(.5)}100%{opacity:0;transform:translateX(-90px) scale(1.6)}}
-      @keyframes bs-fill{0%{width:4%}70%{width:92%}100%{width:100%}}
+      @keyframes bs-lap{from{offset-distance:0%}to{offset-distance:100%}}
+      @keyframes bs-fill{from{transform:scaleX(.04)}80%,to{transform:scaleX(1)}}
       @media (prefers-reduced-motion:reduce){
-        #boot-splash .bs-dash,#boot-splash .bs-sl,#boot-splash .bs-car,#boot-splash .bs-wheel,#boot-splash .bs-puff{animation:none}
-        #boot-splash .bs-puff{display:none}
-        #boot-splash .bs-bar i{animation:none;width:60%}
+        #boot-splash .bs-lap,#boot-splash .bs-fill{animation:none}
       }
     </style>
   </head>
   <body>
     <div id="boot-splash" role="status" aria-label="시스템 시동을 걸고 있습니다...">
       <div class="bs-wrap">
-        <div class="bs-logo" aria-hidden="true"><span class="bs-f1">F1</span><span>SOFT</span></div>
-        <div class="bs-sub" aria-hidden="true">ENTERPRISE RESOURCE PLANNING</div>
-        <div class="bs-track" aria-hidden="true">
-          <span class="bs-sl a"></span><span class="bs-sl b"></span><span class="bs-sl c"></span><span class="bs-sl d"></span><span class="bs-sl e"></span>
-          <div class="bs-road"></div><div class="bs-dash"></div>
-          <span class="bs-puff"></span><span class="bs-puff"></span><span class="bs-puff"></span>
-          <div class="bs-car">
-            <svg viewBox="0 0 260 80">
-              <ellipse cx="130" cy="75" rx="108" ry="3.5" fill="#000" opacity=".12"/>
-              <path d="M20 14h26l-3 24H24z" fill="var(--bs-body)"/>
-              <path d="M16 12h34v5H16z" fill="var(--bs-navy)"/>
-              <text x="28" y="31" font-style="italic" font-weight="900" font-size="11" fill="#fff">F1</text>
-              <path d="M44 40 L96 30 L132 26 L158 32 L196 46 L246 60 L252 64 L252 66 L44 66 Z" fill="var(--bs-body2)"/>
-              <path d="M44 40 L96 30 L132 26 L148 30 L120 40 L70 48 L44 50Z" fill="var(--bs-body)"/>
-              <path d="M158 32 L196 46 L246 60 L252 64 L200 62 L150 46Z" fill="var(--bs-body)"/>
-              <path d="M70 52 L170 56 L240 64 L240 66 L70 66Z" fill="var(--bs-pink)" opacity=".9"/>
-              <path d="M52 66 L246 66 L246 69 L52 69Z" fill="var(--bs-navy)"/>
-              <path d="M112 26 L124 16 L134 16 L136 28Z" fill="var(--bs-body)"/>
-              <circle cx="146" cy="25" r="9" fill="#fff" stroke="var(--bs-navy)" stroke-width="1.5"/>
-              <path d="M142 23h12v6h-12z" fill="var(--bs-navy)" opacity=".85"/>
-              <path d="M141 21c3-5 11-5 14 0z" fill="var(--bs-blue)"/>
-              <text x="106" y="58" font-style="italic" font-weight="900" font-size="12" fill="var(--bs-pink)">F1<tspan fill="var(--bs-navy)">SOFT</tspan></text>
-              <path d="M226 64h30v4h-30z" fill="var(--bs-navy)"/>
-              <path d="M240 58h16l-2 6h-16z" fill="var(--bs-body)"/>
-              <g transform="translate(70 56)">
-                <circle r="19" fill="var(--bs-tire)"/>
-                <g class="bs-wheel"><circle r="10" fill="var(--bs-rim)"/><path d="M-10 0h20M0 -10v20M-7 -7l14 14M-7 7l14 -14" stroke="var(--bs-tire)" stroke-width="2.2"/></g>
-                <circle r="3" fill="var(--bs-navy)"/>
-              </g>
-              <g transform="translate(206 58)">
-                <circle r="16" fill="var(--bs-tire)"/>
-                <g class="bs-wheel"><circle r="8.5" fill="var(--bs-rim)"/><path d="M-8.5 0h17M0 -8.5v17M-6 -6l12 12M-6 6l12 -12" stroke="var(--bs-tire)" stroke-width="2"/></g>
-                <circle r="2.6" fill="var(--bs-navy)"/>
-              </g>
-            </svg>
-          </div>
-        </div>
-        <div class="bs-bar" aria-hidden="true"><i></i></div>
+        <!-- 로고의 F가 트랙이 되고, 막대가 차면서 E가 완성된다. -->
+        <svg class="bs-mark" viewBox="145 118 222 276" aria-hidden="true">
+          <defs><clipPath id="bs-track"><path d="M145 394V158C145 133 160 118 185 118H367V190H217V220H327V292H217V394Z"/></clipPath></defs>
+          <path d="M145 394V158C145 133 160 118 185 118H367V190H217V220H327V292H217V394Z" fill="var(--bs-ink)"/>
+          <path d="M181 394V184Q181 154 211 154H367" fill="none" stroke="var(--bs-dash)" stroke-width="3" stroke-dasharray="14 12" opacity=".55"/>
+          <g clip-path="url(#bs-track)">
+            <g class="bs-lap">
+              <path d="M-34 -15H-28V15H-34Z M28 -16H34V16H28Z" fill="var(--bs-pink)"/>
+              <path d="M-26 -17H-10V-9H-26Z M-26 9H-10V17H-26Z M10 -16H22V-9H10Z M10 9H22V16H10Z" fill="#7c8aa3"/>
+              <path d="M-30 -5L-14 -9H4L12 -4L34 -3V3L12 4L4 9H-14L-30 5Z" fill="var(--bs-pink)"/>
+              <circle cx="-2" cy="0" r="4.5" fill="#fff"/>
+            </g>
+          </g>
+          <path d="M239 322H367V394H239Z" fill="var(--bs-tint)"/>
+          <path class="bs-fill" d="M239 322H367V394H239Z" fill="var(--bs-pink)"/>
+        </svg>
+        <svg class="bs-word" viewBox="58 -700 3216 703" aria-hidden="true"><path fill="currentColor" d="M215 -693Q271 -693 330 -692Q389 -692 446 -690Q502 -687 548 -681L539 -548H294Q271 -548 258 -536Q246 -525 246 -505V0H58V-544Q58 -611 102 -652Q145 -693 215 -693ZM76 -406H502V-279H76ZM936 -690V0H749V-458Q749 -479 750 -500Q751 -520 756 -540L595 -505L573 -622L749 -690ZM1362 -311V-201H1067V-311ZM1622 -693Q1680 -693 1740 -693Q1801 -693 1860 -690Q1918 -688 1967 -682L1958 -548H1700Q1678 -548 1666 -536Q1654 -525 1654 -505V-185Q1654 -165 1666 -154Q1678 -142 1700 -142H1958L1967 -8Q1918 -3 1860 0Q1801 2 1740 2Q1680 3 1622 3Q1553 3 1510 -38Q1467 -79 1467 -145V-545Q1467 -612 1510 -652Q1553 -693 1622 -693ZM1485 -419H1922V-292H1485ZM2340 -700Q2437 -700 2498 -681Q2559 -662 2588 -618Q2616 -573 2616 -492Q2616 -448 2604 -412Q2591 -376 2561 -354Q2531 -331 2479 -325V-319Q2498 -317 2520 -307Q2541 -297 2560 -274Q2578 -252 2586 -213L2643 0H2446L2397 -207Q2390 -239 2375 -250Q2360 -260 2331 -260Q2259 -261 2212 -261Q2165 -261 2132 -262Q2100 -263 2071 -265L2074 -396H2336Q2372 -396 2392 -403Q2411 -410 2419 -428Q2427 -447 2427 -480Q2427 -514 2419 -532Q2411 -550 2392 -557Q2372 -564 2336 -564Q2237 -564 2168 -563Q2100 -562 2075 -560L2060 -690Q2104 -695 2143 -697Q2182 -699 2228 -700Q2275 -700 2340 -700ZM2244 -690V0H2060V-690ZM3002 -700Q3106 -700 3165 -680Q3224 -659 3249 -609Q3274 -559 3274 -469Q3274 -379 3250 -330Q3227 -280 3173 -260Q3119 -240 3028 -240Q2980 -240 2932 -244Q2885 -249 2844 -256Q2803 -264 2774 -272Q2745 -281 2734 -287L2737 -375Q2799 -375 2866 -375Q2933 -375 2998 -375Q3033 -376 3052 -384Q3071 -391 3078 -412Q3086 -432 3086 -469Q3086 -507 3078 -528Q3071 -549 3052 -556Q3033 -564 2998 -564Q2901 -564 2832 -563Q2763 -562 2738 -559L2723 -690Q2767 -695 2806 -697Q2845 -699 2891 -700Q2937 -700 3002 -700ZM2911 -690V0H2723V-690Z"/></svg>
         <div class="bs-msg">시스템 시동을 걸고 있습니다...</div>
-        <div class="bs-powered" aria-hidden="true">POWERED BY F1SOFT</div>
       </div>
     </div>
     <div id="root"></div>

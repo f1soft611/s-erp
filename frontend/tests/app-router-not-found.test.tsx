@@ -172,7 +172,7 @@ describe('AppRouter not found fallback', () => {
         </MemoryRouter>
       </AppSettingsProvider>,
     );
-    expect(await screen.findByRole('heading', { name: '통합 MES 시스템 로그인' }, { timeout: 10000 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'F1-ERP' }, { timeout: 10000 })).toBeVisible();
   }, 15000);
 
   it.each(['/search', '/search/'])('allows the authenticated common search page without a registered database menu: %s', async (path) => {
@@ -209,7 +209,7 @@ describe('AppRouter not found fallback', () => {
       ),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: '돌아가기' })).toBeVisible();
-    expect(screen.getByText('© 2026 iPlusMES · F1soft')).toBeVisible();
+    expect(screen.getByText('© 2026 F1-ERP · F1soft')).toBeVisible();
   });
 
   it(
