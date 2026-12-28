@@ -15,6 +15,8 @@ type FeedBodyContentProps = {
   contentTestId?: string;
   imagePreviewTestId?: string;
   contentSx?: SxProps<Theme>;
+  /** 펼친 상태에서만 본문 아래(접기 버튼 위)에 보여줄 내용. */
+  expandedExtra?: ReactNode;
   onContentClick?: (event: MouseEvent<HTMLElement>) => void;
   richText?: {
     collapsedHtml: string;
@@ -44,6 +46,7 @@ export function FeedBodyContent({
   contentTestId = 'feed-body-rich-content',
   imagePreviewTestId = 'feed-body-image-previews',
   contentSx,
+  expandedExtra,
   onContentClick,
   richText,
   text,
@@ -110,6 +113,8 @@ export function FeedBodyContent({
           {richText.imageError}
         </Typography>
       )}
+
+      {isExpanded && expandedExtra}
 
       {hasMore && (
         <Button

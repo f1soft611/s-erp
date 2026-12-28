@@ -177,6 +177,15 @@ describe('shared feed components', () => {
     expect(screen.getByText('approve.png')).toBeInTheDocument();
   });
 
+  it('draws attachment rows with the dark surface in the dark theme without an isDark prop', () => {
+    render(
+      <ThemeProvider theme={createAppTheme('dark')}>
+        <AttachmentList files={[{ id: '1', name: 'a.pdf' }]} />
+      </ThemeProvider>,
+    );
+    expect(screen.getByTestId('notice-attachment-list').firstElementChild).not.toHaveStyle({ backgroundColor: 'rgb(255, 255, 255)' });
+  });
+
   it.each([
     { mode: 'dark', isDark: undefined, dark: true },
     { mode: 'light', isDark: undefined, dark: false },
