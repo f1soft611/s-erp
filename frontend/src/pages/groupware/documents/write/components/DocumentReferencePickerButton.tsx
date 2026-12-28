@@ -9,6 +9,8 @@ type DocumentReferencePickerButtonProps = {
   referenceUserIds: string[];
   onApply: (referenceUserIds: string[]) => void;
   disabled?: boolean;
+  /** 일정 공유처럼 테두리 없는 작은 아이콘 */
+  borderless?: boolean;
 };
 
 export function DocumentReferencePickerButton({
@@ -16,6 +18,7 @@ export function DocumentReferencePickerButton({
   referenceUserIds,
   onApply,
   disabled = false,
+  borderless = false,
 }: DocumentReferencePickerButtonProps) {
   const [open, setOpen] = useState(false);
   const [excludedCount, setExcludedCount] = useState(0);
@@ -52,12 +55,13 @@ export function DocumentReferencePickerButton({
           <IconButton
             aria-label="사용자 도움창"
             color="primary"
+            size={borderless ? 'small' : 'medium'}
             disabled={disabled}
             onClick={() => {
               setExcludedCount(0);
               setOpen(true);
             }}
-            sx={{ border: 1, borderColor: 'divider', borderRadius: 1, width: 40, height: 40, flexShrink: 0 }}
+            sx={borderless ? undefined : { border: 1, borderColor: 'divider', borderRadius: 1, width: 40, height: 40, flexShrink: 0 }}
           >
             <PersonSearchOutlinedIcon fontSize="small" />
           </IconButton>
