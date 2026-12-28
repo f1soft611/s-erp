@@ -60,7 +60,9 @@ try {
       const React = (await import('/node_modules/.vite/deps/react.js')).default;
       const ReactDOM = (await import('/node_modules/.vite/deps/react-dom_client.js')).default;
       const { ThemeProvider } = await import('/node_modules/.vite/deps/@mui_material_styles.js');
-      const { MemoryRouter } = await import('/node_modules/.vite/deps/react-router-dom.js');
+      // 화면이 불러오는 것과 같은 주소(?v=)를 써야 라우터 컨텍스트가 하나가 된다.
+      const source = await (await fetch('/src/pages/groupware/OverviewPage.tsx')).text();
+      const { MemoryRouter } = await import(source.match(/"(\/node_modules\/\.vite\/deps\/react-router-dom\.js[^"]*)"/)[1]);
       const { createAppTheme } = await import('/src/theme/theme.ts');
       const { OverviewPage } = await import('/src/pages/groupware/OverviewPage.tsx');
       ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(ThemeProvider, { theme: createAppTheme() },

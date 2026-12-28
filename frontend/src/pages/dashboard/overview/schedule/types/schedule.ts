@@ -1,6 +1,6 @@
 export type ScheduleScope = 'PERSONAL' | 'COMPANY' | 'SHARED';
 
-export type ScheduleShare = { userId: number; userNm: string; departmentNm: string | null };
+export type ScheduleShare = { userId: number; userNm: string; departmentNm: string | null; photoImage?: string | null };
 
 export type Schedule = {
   scheduleId: number;

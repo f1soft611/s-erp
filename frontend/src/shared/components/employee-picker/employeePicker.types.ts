@@ -11,6 +11,7 @@ export type EmployeePickerOption = {
   positionNm: string;
   employeeNo: string;
   userNm: string;
+  photoImage?: string;
 };
 
 type EmployeePickerDialogBaseProps = {
