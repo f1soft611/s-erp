@@ -90,10 +90,11 @@ function DataTable({ table }: { table: PrintTable }) {
 }
 
 /** 출력 용지. 바깥 표의 thead 는 인쇄할 때 모든 페이지에 머리줄을 반복하기 위한 것이다. */
-export function PrintSheet({ data, printedBy, printedAt }: {
+export function PrintSheet({ data, printedBy, printedAt, logoImage = '' }: {
   data: PrintDocument;
   printedBy: string;
   printedAt: string;
+  logoImage?: string;
 }) {
   return (
     <div className="doc-print-sheet">
@@ -101,7 +102,10 @@ export function PrintSheet({ data, printedBy, printedAt }: {
         <thead>
           <tr><td>
             <div className="doc-print-running">
-              <span>{[data.title, data.subtitle].filter(Boolean).join(' · ')}</span>
+              <span>
+                {logoImage ? <img className="doc-print-logo" src={logoImage} alt="회사 로고" /> : null}
+                {[data.title, data.subtitle].filter(Boolean).join(' · ')}
+              </span>
               <span>{data.documentNo}</span>
             </div>
           </td></tr>

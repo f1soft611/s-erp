@@ -1199,6 +1199,8 @@ describe('Document write page', () => {
     expect(screen.getByTestId('system-event-badge')).toHaveTextContent('결재신청');
     expect(screen.getByTestId('system-event-badge')).toHaveClass('MuiChip-colorInfo');
     expect(screen.queryByRole('img', { name: '시스템 메시지' })).not.toBeInTheDocument();
+    // 사용자 댓글과 결재 시스템 댓글 모두 원본 작성일시로 상대 시간을 표시한다.
+    expect(screen.getByTestId('post-detail-panel').querySelectorAll('time[datetime^="2026-10-12T"]')).toHaveLength(2);
     const approvalLine = screen.getByTestId('approval-line-readonly');
     const authorRow = screen.getByTestId('approval-author-row');
     expect(authorRow).toBeInTheDocument();

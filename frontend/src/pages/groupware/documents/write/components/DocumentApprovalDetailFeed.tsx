@@ -184,6 +184,7 @@ function toApprovalCommentTree(
       authorProfileImageUrl:
         record.deletedYn === 'Y' ? null : record.writerProfileImage,
       time: formatCommentTime(record.createdAt),
+      createdAt: record.createdAt ?? undefined,
       content:
         record.deletedYn === 'Y' ? '[삭제된 댓글입니다.]' : record.content,
       isDeleted: record.deletedYn === 'Y',
@@ -227,6 +228,7 @@ function toApprovalCommentTree(
       author: event.writerName || '시스템',
       authorProfileImageUrl: event.writerProfileImage,
       time: formatCommentTime(event.createdAt),
+      createdAt: event.createdAt ?? undefined,
       content: formatApprovalSystemEventContent(event.eventType, event.content),
       isSystemEvent: true,
       systemEventBadge: getApprovalSystemEventPresentation(event.eventType),

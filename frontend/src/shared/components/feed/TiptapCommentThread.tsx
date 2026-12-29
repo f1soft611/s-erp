@@ -26,6 +26,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import Placeholder from '@tiptap/extension-placeholder';
 import StarterKit from '@tiptap/starter-kit';
 import { AttachmentList } from './AttachmentList';
+import { CommentTime } from './CommentTime';
 import { ProfileAvatar } from '../ProfileAvatar';
 import {
   commentMentionSx,
@@ -70,6 +71,8 @@ export type FeedCommentItem = {
   author: string;
   authorProfileImageUrl?: string | null;
   time: string;
+  /** 원본 작성일시. 있으면 `time` 대신 상대 시간을 표시한다. */
+  createdAt?: string;
   content: string;
   isDeleted?: boolean;
   isSystemEvent?: boolean;
@@ -570,7 +573,7 @@ function CommentItem({
               {comment.author}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              {comment.time}
+              <CommentTime createdAt={comment.createdAt} fallback={comment.time} />
             </Typography>
             {isSystemEvent && (
               comment.systemEventBadge ? (

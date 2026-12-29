@@ -1185,6 +1185,20 @@ describe('CommunityNoticePage local updates', () => {
     expect(onLoadPreviousComments).toHaveBeenLastCalledWith(1, 20);
   });
 
+  it('passes the comment creation time through to the relative time label', async () => {
+    render(
+      <ThemeProvider theme={createTheme()}>
+        <NoticeFeedList
+          items={[{ ...noticeFeed[0], comments: [{ id: 10, author: '작성자', time: '원래 문자열', createdAt: '2026-10-12T09:00:00', content: '댓글' }] }]}
+          isDark={false}
+        />
+      </ThemeProvider>,
+    );
+
+    await screen.findByText('댓글');
+    expect(document.querySelector('time[datetime="2026-10-12T09:00:00"]')).toBeInTheDocument();
+  });
+
   it('renders a reply immediately when its parent was loaded from previous comments', async () => {
     const onLoadPreviousComments = vi.fn().mockResolvedValueOnce({
       comments: [

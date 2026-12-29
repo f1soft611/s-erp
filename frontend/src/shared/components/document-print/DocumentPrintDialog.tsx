@@ -4,6 +4,7 @@ import PrintIcon from '@mui/icons-material/Print';
 import { Alert, Box, Button } from '@mui/material';
 import { apiGet } from '../../services/apiClient';
 import { getStoredAuth } from '../../services/authService';
+import { useCompanyLogo } from '../../hooks/useCompanyLogo';
 import { CommonDialog } from '../CommonDialog';
 import { formatPrintDateTime } from './formatPrintDate';
 import { PrintSheet } from './PrintSheet';
@@ -41,14 +42,17 @@ export function DocumentPrintDialog({ data, onClose, pendingReason, error }: {
 }) {
   const [printedAt] = useState(() => formatPrintDateTime(new Date()));
   const printedBy = usePrinterName();
-  const waiting = pendingReason ?? (printedBy === null ? '출력자 정보를 불러오는 중입니다.' : undefined);
+  const logoImage = useCompanyLogo();
+  const waiting = pendingReason
+    ?? (printedBy === null ? '출력자 정보를 불러오는 중입니다.' : undefined)
+    ?? (logoImage === null ? '회사 로고를 불러오는 중입니다.' : undefined);
 
   useEffect(() => {
     document.body.classList.add('doc-printing');
     return () => document.body.classList.remove('doc-printing');
   }, []);
 
-  const sheet = <PrintSheet data={data} printedBy={printedBy ?? ''} printedAt={printedAt} />;
+  const sheet = <PrintSheet data={data} printedBy={printedBy ?? ''} printedAt={printedAt} logoImage={logoImage ?? ''} />;
   return (
     <>
       <CommonDialog

@@ -11,6 +11,7 @@ export type OwnerCommentItem = {
   author: string;
   authorProfileImageUrl?: string | null;
   time: string;
+  createdAt?: string;
   content: string;
   isDeleted?: boolean;
   isEditable?: boolean;
@@ -103,6 +104,10 @@ export const toOwnerCommentTree = (
       authorProfileImageUrl:
         record.deletedYn === 'Y' ? null : record.writerProfileImage,
       time: formatCommentTime(record.createdAt),
+      createdAt:
+        typeof record.createdAt === 'string'
+          ? record.createdAt
+          : record.createdAt?.toJSON() ?? undefined,
       content:
         record.deletedYn === 'Y'
           ? '[작성자에 의해 삭제 되었습니다.]'
