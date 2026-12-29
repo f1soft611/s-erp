@@ -239,7 +239,7 @@ function DashboardPage() {
   const [deliveryPlanMode, setDeliveryPlanMode] = useState<UserMenuResponse['deliveryPlanMode']>(
     emptyUserMenuResponse.deliveryPlanMode,
   );
-  const companyLogo = useCompanyLogo();
+  const companyLogo = useCompanyLogo() ?? '';
   const [menusLoading, setMenusLoading] = useState(true);
   const [favorites, setFavorites] = useState<MenuFavoritesResponse>({
     folders: [],

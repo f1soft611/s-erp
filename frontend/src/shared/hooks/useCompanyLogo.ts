@@ -8,9 +8,9 @@ export function notifyCompanyLogoChanged(logoImage: string) {
   window.dispatchEvent(new CustomEvent<string>(COMPANY_LOGO_CHANGED, { detail: logoImage }));
 }
 
-/** 로그인한 회사의 로고. 없거나 읽지 못하면 빈 문자열이라 화면은 제품명을 보여 준다. */
-export function useCompanyLogo(): string {
-  const [logoImage, setLogoImage] = useState('');
+/** 로그인한 회사의 로고. 불러오는 중이면 null, 없거나 읽지 못하면 빈 문자열이다. */
+export function useCompanyLogo(): string | null {
+  const [logoImage, setLogoImage] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -25,6 +25,7 @@ export function useCompanyLogo(): string {
         if (active) setLogoImage(result.item?.logoImage ?? '');
       } catch {
         // 로고는 장식이라 실패해도 안내하지 않는다.
+        if (active) setLogoImage('');
       }
     })();
     return () => {

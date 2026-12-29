@@ -137,6 +137,38 @@ describe('DocumentPrintDialog', () => {
     expect(print).toHaveBeenCalledTimes(1);
   });
 
+  const respond = (logo: () => Promise<unknown>) => vi.mocked(apiGet).mockImplementation(
+    (url: string) => (url === '/api/v1/co/master/company/logo' ? logo() : Promise.resolve({ name: '홍출력' })),
+  );
+
+  it('회사 로고가 있으면 좌측 상단 머리줄 제목 앞에 넣는다', async () => {
+    respond(() => Promise.resolve({ item: { logoImage: 'data:image/png;base64,AA==' } }));
+    render(<DocumentPrintDialog data={data} onClose={() => undefined} />);
+    await ready();
+    const title = host().querySelector('.doc-print-running span') as HTMLElement;
+    expect(title.firstElementChild?.getAttribute('alt')).toBe('회사 로고');
+    expect(title.firstElementChild?.getAttribute('src')).toBe('data:image/png;base64,AA==');
+    expect(title.textContent).toBe('수주서 · 예시상사');
+    expect(host().querySelector('.doc-print-title img')).toBeNull();
+  });
+
+  it('회사 로고가 없으면 로고 자리를 만들지 않는다', async () => {
+    respond(() => Promise.resolve({ item: { logoImage: null } }));
+    render(<DocumentPrintDialog data={data} onClose={() => undefined} />);
+    await ready();
+    expect(host().querySelector('img[alt="회사 로고"]')).toBeNull();
+  });
+
+  it('회사 로고를 불러오는 동안에는 인쇄를 막는다', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    respond(() => new Promise((resolve) => { finish = resolve; }));
+    render(<DocumentPrintDialog data={data} onClose={() => undefined} />);
+    await waitFor(() => expect(screen.getByRole('dialog').textContent).toContain('회사 로고를 불러오는 중입니다.'));
+    expect(printButton().disabled).toBe(true);
+    finish({ item: { logoImage: null } });
+    await ready();
+  });
+
   it('열린 동안에만 body 클래스와 @page 스타일이 있다', () => {
     const view = render(<DocumentPrintDialog data={data} onClose={() => undefined} />);
     expect(document.body.classList.contains('doc-printing')).toBe(true);

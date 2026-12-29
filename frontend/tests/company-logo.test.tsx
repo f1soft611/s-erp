@@ -20,7 +20,7 @@ describe('useCompanyLogo', () => {
   it('stays empty so the product name shows when loading fails', async () => {
     apiMocks.apiGet.mockRejectedValue(new Error('offline'));
     const { result } = renderHook(() => useCompanyLogo());
-    await waitFor(() => expect(apiMocks.apiGet).toHaveBeenCalled());
-    expect(result.current).toBe('');
+    expect(result.current).toBeNull();
+    await waitFor(() => expect(result.current).toBe(''));
   });
 });
