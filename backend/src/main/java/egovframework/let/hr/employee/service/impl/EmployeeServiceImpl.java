@@ -12,6 +12,10 @@ import java.util.regex.Pattern;
 
 import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
 import org.postgresql.util.PSQLException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import egovframework.com.cmm.LoginVO;
+import egovframework.let.system.protection.PlatformAdminGuard;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -63,6 +67,23 @@ public class EmployeeServiceImpl extends EgovAbstractServiceImpl implements Empl
         this.residentNumberCipher = residentNumberCipher;
         this.historyRecorder = historyRecorder;
         this.changeHistory = changeHistory;
+    }
+
+    /** 플랫폼 관리자 계정의 사원 정보는 플랫폼 관리자만 바꾼다(직접 수정·일괄저장·인사발령 공통). */
+    private void requireEditable(EmployeeVO target) throws Exception {
+        if (target.getLoginId() == null) {
+            return;
+        }
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getPrincipal() instanceof LoginVO
+                && PlatformAdminGuard.isPlatformAdmin((LoginVO) authentication.getPrincipal())) {
+            return;
+        }
+        Map<String, Object> params = new HashMap<>();
+        params.put("loginId", target.getLoginId());
+        if (employeeDAO.isPlatformAdminAccount(params)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "플랫폼 관리자 계정의 사원 정보는 변경할 수 없습니다.");
+        }
     }
 
     // ---- 조회 ----
@@ -203,6 +224,7 @@ public class EmployeeServiceImpl extends EgovAbstractServiceImpl implements Empl
             throw new IllegalArgumentException("저장 요청이 비어 있습니다.");
         }
         EmployeeVO existing = findOrThrow(tenantId, userId);
+        requireEditable(existing);
         Map<String, Object> params = buildCommonParams(tenantId, userId, payload);
         LocalDate joinDt = ((Date) params.get("joinDt")).toLocalDate();
 

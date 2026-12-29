@@ -1,39 +1,47 @@
-import { Alert, Box, Button, Chip, Typography } from '@mui/material';
+import { Alert, Box, Button, Typography } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
-import { DB_STATUS_LABELS } from '../data/tenantData';
+import { CREATE_STEPS, DB_STATUS_LABELS } from '../data/tenantData';
 import type { TenantRow } from '../types/tenant.types';
-
-const CREATE_STEPS = ['데이터베이스 생성', '기준 구조 생성', '변경 SQL 적용', '기초 데이터 입력', '관리자 계정 생성', '접속 확인 후 사용 시작'];
 
 const rowSx = { display: 'flex', justifyContent: 'space-between', gap: 2, py: 1, borderBottom: 1, borderColor: 'divider' } as const;
 
-/** 상세: 정상 DB는 정보만, 생성에 실패한 DB는 단계별 결과를 보여 준다. */
-export function TenantDetailDialog({ tenant, onClose }: { tenant: TenantRow; onClose: () => void }) {
-  const failed = tenant.dbStatus === 'FAILED';
+type DetailProps = { tenant: TenantRow; canRetry: boolean; onRetry: () => void; onClose: () => void };
+
+/** 상세: 정상 DB는 정보, 끝나지 않은 DB는 단계별 결과와 다시 시도를 보여 준다. */
+export function TenantDetailDialog({ tenant, canRetry, onRetry, onClose }: DetailProps) {
+  const unfinished = tenant.dbStatus === 'FAILED' || tenant.dbStatus === 'CREATING';
+  const failedAt = CREATE_STEPS.findIndex((step) => step.code === tenant.failedStep);
+  const stepState = (index: number) => {
+    if (failedAt < 0) return '-';
+    if (index === failedAt) return '실패';
+    return index < failedAt ? '완료' : '대기';
+  };
   return (
     <CommonDialog
       open
       onClose={onClose}
-      title={failed ? 'DB 생성 내역' : '테넌트 상세'}
+      title={unfinished ? 'DB 생성 내역' : '테넌트 상세'}
       description={`${tenant.tenantName} (${tenant.tenantCode})`}
       size="xs"
       fullScreenOnMobile
       actions={(
         <>
-          {failed ? <Button variant="contained" disabled>다시 시도</Button> : null}
+          {unfinished ? <Button variant="contained" disabled={!canRetry} onClick={onRetry}>다시 시도</Button> : null}
           <Button onClick={onClose}>닫기</Button>
         </>
       )}
     >
-      {failed ? (
+      {unfinished ? (
         <Box>
-          {CREATE_STEPS.map((label, index) => (
-            <Box key={label} sx={rowSx}>
-              <Typography variant="body2">{`${index + 1}. ${label}`}</Typography>
-              <Chip size="small" variant="outlined" color={index < 3 ? 'success' : index === 3 ? 'error' : 'default'} label={index < 3 ? '완료' : index === 3 ? '실패' : '대기'} />
+          {CREATE_STEPS.map((step, index) => (
+            <Box key={step.code} sx={rowSx}>
+              <Typography variant="body2" color="text.secondary">{step.label}</Typography>
+              <Typography variant="body2" color={index === failedAt ? 'error' : 'text.primary'}>{stepState(index)}</Typography>
             </Box>
           ))}
-          <Alert severity="info" sx={{ mt: 2 }}>실패한 테넌트는 로그인할 수 없습니다. 원인을 확인한 뒤 실패한 단계부터 다시 실행합니다.</Alert>
+          <Alert severity="info" sx={{ mt: 2 }}>
+            {tenant.dbStatus === 'CREATING' ? '생성 중입니다. 10분 넘게 끝나지 않으면 다시 시도할 수 있습니다.' : '생성이 끝나지 않은 테넌트는 로그인할 수 없습니다.'}
+          </Alert>
         </Box>
       ) : (
         <Box>

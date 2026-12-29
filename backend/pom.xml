@@ -335,6 +335,13 @@
 			<version>42.7.14</version>
 		</dependency>
 
+		<!-- 테넌트 DB 생성·마이그레이션 실행기. Java 8 때문에 9.x 고정. 자동 실행은 application.properties 에서 끈다 -->
+		<dependency>
+			<groupId>org.flywaydb</groupId>
+			<artifactId>flyway-core</artifactId>
+			<version>9.22.3</version>
+		</dependency>
+
 		<!-- validator -->
 		<dependency>
 			<groupId>org.hibernate.validator</groupId>
@@ -499,6 +506,17 @@
 			<resource>
 				<directory>src/main/resources</directory>
 				<filtering>true</filtering>
+				<excludes>
+					<exclude>db/tenant/**</exclude>
+				</excludes>
+			</resource>
+			<!-- 테넌트 DB SQL은 값 치환 없이 그대로 담는다 -->
+			<resource>
+				<directory>src/main/resources</directory>
+				<filtering>false</filtering>
+				<includes>
+					<include>db/tenant/**</include>
+				</includes>
 			</resource>
 			<resource>
 				<directory>../frontend/src/shared/config</directory>

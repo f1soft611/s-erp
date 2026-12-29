@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="SystemTenantDbDAO">
+
+    <select id="selectTenantDbList" resultType="egovframework.let.system.tenants.domain.model.SystemTenantDbVO">
+        SELECT tenant_id AS tenantId,
+               tenant_code AS tenantCode,
+               tenant_nm AS tenantName,
+               db_name AS dbName,
+               db_status AS dbStatus,
+               applied_version AS appliedVersion,
+               use_at AS useAt,
+               (db_name = current_database()) AS central,
+               failed_step AS failedStep
+          FROM tb_system_tenant_db
+         ORDER BY central DESC, tenant_code
+    </select>
+
+    <select id="selectTenantDb" parameterType="long" resultType="egovframework.let.system.tenants.domain.model.SystemTenantDbVO">
+        SELECT tenant_id AS tenantId,
+               tenant_code AS tenantCode,
+               tenant_nm AS tenantName,
+               db_name AS dbName,
+               db_status AS dbStatus,
+               applied_version AS appliedVersion,
+               use_at AS useAt,
+               (db_name = current_database()) AS central,
+               failed_step AS failedStep,
+               db_created_at AS dbCreatedAt,
+               CAST(register_payload AS text) AS registerPayload
+          FROM tb_system_tenant_db
+         WHERE tenant_id = #{tenantId}
+    </select>
+
+    <select id="nextTenantId" resultType="long">
+        SELECT nextval(pg_get_serial_sequence('tb_tenant', 'tenant_id'))
+    </select>
+
+    <insert id="insertTenantDb" parameterType="map">
+        INSERT INTO tb_system_tenant_db (tenant_id, tenant_code, tenant_nm, db_name, db_status, use_at,
+                                         register_payload, created_by, updated_at)
+        VALUES (#{tenantId}, #{tenantCode}, #{tenantName}, #{dbName}, 'CREATING', 'Y',
+                CAST(#{payload} AS jsonb) || jsonb_build_object('runId', CAST(#{runId} AS text)), #{actorId,jdbcType=BIGINT}, CURRENT_TIMESTAMP)
+    </insert>
+
+    <!-- 실행마다 runId 를 register_payload 에 남긴다. 이어받힌 이전 실행은 아래 갱신이 0건이 되어 기록을 못 바꾼다. -->
+    <update id="claimForRun" parameterType="map">
+        UPDATE tb_system_tenant_db
+           SET db_status = 'CREATING', failed_step = NULL,
+               register_payload = COALESCE(register_payload, CAST('{}' AS jsonb)) || jsonb_build_object('runId', CAST(#{runId} AS text)),
+               updated_at = CURRENT_TIMESTAMP, updated_by = #{actorId,jdbcType=BIGINT}
+         WHERE tenant_id = #{tenantId}
+           AND (db_status = 'FAILED'
+                OR (db_status = 'CREATING'
+                    AND COALESCE(updated_at, created_at) &lt; CURRENT_TIMESTAMP - INTERVAL '10 minutes'))
+    </update>
+
+    <update id="updateInput" parameterType="map">
+        UPDATE tb_system_tenant_db
+           SET tenant_nm = #{tenantName}, register_payload = CAST(#{payload} AS jsonb) || jsonb_build_object('runId', CAST(#{runId} AS text)),
+               updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = #{tenantId}
+           AND register_payload ->> 'runId' = #{runId}
+    </update>
+
+    <update id="touch" parameterType="map">
+        UPDATE tb_system_tenant_db SET updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = #{tenantId}
+           AND register_payload ->> 'runId' = #{runId}
+    </update>
+
+    <update id="markDbCreated" parameterType="long">
+        UPDATE tb_system_tenant_db
+           SET db_created_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = #{tenantId}
+    </update>
+
+    <update id="markFailed" parameterType="map">
+        UPDATE tb_system_tenant_db
+           SET db_status = 'FAILED', failed_step = #{step}, updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = #{tenantId}
+           AND register_payload ->> 'runId' = #{runId}
+    </update>
+
+    <update id="markNormal" parameterType="map">
+        UPDATE tb_system_tenant_db
+           SET db_status = 'NORMAL', failed_step = NULL, register_payload = NULL,
+               applied_version = #{appliedVersion}, updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = #{tenantId}
+           AND register_payload ->> 'runId' = #{runId}
+    </update>
+
+</mapper>

@@ -79,6 +79,11 @@ public class EmployeeDAO extends EgovAbstractMapper {
         return update("EmployeeDAO.insertDefaultRole", params);
     }
 
+    /** 로그인 계정이 PLATFORM_ADMIN 역할을 가졌는지. */
+    public boolean isPlatformAdminAccount(Map<String, Object> params) throws Exception {
+        return exists("EmployeeDAO.isPlatformAdminAccount", params);
+    }
+
     public int updateLoginProfileImage(Map<String, Object> params) throws Exception {
         return update("EmployeeDAO.updateLoginProfileImage", params);
     }

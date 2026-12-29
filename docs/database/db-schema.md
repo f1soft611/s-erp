@@ -1892,3 +1892,21 @@ haccp-cloud와 같은 구조다(통합 목적, `tb_<모듈>_` 이름 규칙의 �
 
 - `tb_workdate`: workdate_id PK, tenant_id FK, work_date, work_type(WORKDAY_TYPE), work_source(API/PATTERN/MANUAL), work_name(100), work_memo(100), 감사 컬럼. UNIQUE(tenant_id, work_date).
 - `tb_week`: week_id PK, tenant_id FK, year, week(1~53), from_date, to_date, 감사 컬럼. UNIQUE(tenant_id, year, week), 인덱스 ix_week_tenant_date.
+
+## 테넌트 DB 정보: tb_system_tenant_db (20261229_001, 중앙 DB, 적용 확인)
+
+중앙 DB 전용. 서버와 접속 계정은 앱 설정을 공용으로 쓴다(비밀번호 저장 없음).
+
+| 컬럼 | 타입 | 제약/설명 |
+|---|---|---|
+| tenant_id | BIGINT | PK. `tb_tenant` FK 없음(새 테넌트의 회사 행은 각자의 DB) |
+| tenant_code | VARCHAR(50) | NOT NULL, UNIQUE |
+| tenant_nm | VARCHAR(200) | NOT NULL, 목록 표시용 사본 |
+| db_name | VARCHAR(63) | NOT NULL, UNIQUE |
+| db_status | VARCHAR(20) | NOT NULL, `CREATING`/`NORMAL`/`FAILED` |
+| applied_version | VARCHAR(50) | NULL 가능 |
+| use_at | CHAR(1) | NOT NULL DEFAULT `Y` |
+| created_at/by, updated_at/by | TIMESTAMP/BIGINT | 감사 컬럼 |
+| failed_step | VARCHAR(20) | NULL, 생성이 멈춘 단계 (20261229_002, **미적용**) |
+| db_created_at | TIMESTAMP | NULL, 이 등록이 DB를 만든 시각 (20261229_002) |
+| register_payload | JSONB | NULL, 재시도용 입력값(비밀번호 제외). 성공하면 NULL (20261229_002) |
