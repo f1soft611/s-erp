@@ -9,6 +9,13 @@ import { NotificationContext } from './notification';
 
 type Toast = { key: number; severity: AlertColor; message: string };
 
+const LIGHT_TOAST_COLORS: Record<AlertColor, { bgcolor: string; color: string }> = {
+  success: { bgcolor: '#e8f5e9', color: '#1b5e20' },
+  info: { bgcolor: '#e3f2fd', color: '#0d47a1' },
+  warning: { bgcolor: '#fff3e0', color: '#8a3b00' },
+  error: { bgcolor: '#fdecea', color: '#b71c1c' },
+};
+
 const AUTO_HIDE_MS: Record<'success' | 'warning' | 'error', number> = {
   success: 4000,
   warning: 6000,
@@ -45,7 +52,18 @@ export function NotificationProvider({ children }: PropsWithChildren) {
         // 바깥 클릭(clickaway)으로는 닫지 않는다. 새 토스트를 띄운 그 클릭이 바로 닫아 버리기 때문이다.
         onClose={(_event, reason) => { if (reason !== 'clickaway') close(); }}
       >
-        <Alert severity={toast?.severity ?? 'success'} variant="filled" onClose={close}>
+        <Alert
+          severity={toast?.severity ?? 'success'}
+          variant="filled"
+          onClose={close}
+          // 밝은 테마는 연한 배경 + 같은 계열의 진한 글자를 쓴다(아이콘·닫기 버튼 포함).
+          // 어두운 테마의 성공 토스트는 MUI가 어두운 글자를 골라 잘 안 보이므로 흰색으로 지정한다.
+          sx={(theme) => {
+            const severity = toast?.severity ?? 'success';
+            if (theme.palette.mode === 'light') return LIGHT_TOAST_COLORS[severity];
+            return severity === 'success' ? { color: '#ffffff' } : {};
+          }}
+        >
           {toast?.message}
         </Alert>
       </Snackbar>
