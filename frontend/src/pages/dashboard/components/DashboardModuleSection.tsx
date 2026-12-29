@@ -47,7 +47,8 @@ export function DashboardModuleSection({
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        py: isMobile ? 0.5 : 2,
+        pt: isMobile ? 0.5 : 0,
+        pb: isMobile ? 0.5 : 2,
         px: 1,
       }}
     >
@@ -56,10 +57,19 @@ export function DashboardModuleSection({
         to="/groupware/overview"
         variant="caption"
         sx={{
+          // 옆의 '모듈 선택' 머리글·페이지 머리글과 높이를 맞춘다.
+          height: 'var(--dashboard-header-height, 58px)',
+          boxSizing: 'border-box',
+          alignSelf: 'stretch',
+          flexShrink: 0,
+          mx: -1,
+          mb: 1,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
           fontWeight: 800,
           letterSpacing: '0.12em',
           color: isDark ? '#cbd5e1' : '#475569',
-          mb: 2,
           textAlign: 'center',
           textDecoration: 'none',
           lineHeight: 1.2,
@@ -67,7 +77,7 @@ export function DashboardModuleSection({
       >
         {logoImage ? (
           <Box component="img" src={logoImage} alt="회사 로고"
-            sx={{ display: 'block', width: 76, height: 40, objectFit: 'contain',
+            sx={{ display: 'block', width: 76, height: 'auto', maxHeight: 40, objectFit: 'contain',
               ...(isDark ? { bgcolor: '#ffffff', borderRadius: 1, p: 0.5 } : {}) }} />
         ) : 'F1-ERP'}
       </Typography>}
