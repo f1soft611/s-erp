@@ -142,6 +142,23 @@ describe('push subscription service', () => {
     expect(apiPost).toHaveBeenCalledTimes(1);
   });
 
+  it('replaces the browser subscription made for another tenant', async () => {
+    const browser = installBrowser({ existingSubscription: subscription });
+    window.localStorage.setItem('s-erp:push-tenant', 'T1111111111');
+    window.localStorage.setItem('s-erp-auth', JSON.stringify({ tenantCode: 'T2222222222' }));
+    apiGet.mockResolvedValue({
+      enabled: true,
+      activeDeviceCount: 0,
+      currentDevice: { subscribed: false, subscriptionId: null },
+      vapidPublicKey: 'B'.repeat(87),
+    });
+    await enablePushOnCurrentDevice();
+    expect(subscription.unsubscribe).toHaveBeenCalledTimes(1);
+    expect(browser.subscribe).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem('s-erp:push-tenant')).toBe('T2222222222');
+    window.localStorage.clear();
+  });
+
   it('keeps an existing browser subscription when server registration fails', async () => {
     installBrowser({ existingSubscription: subscription });
     apiPost.mockRejectedValue(new Error('registration failed'));

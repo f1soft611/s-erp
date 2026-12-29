@@ -443,4 +443,17 @@ class CommonShareServiceImplTest {
         assertThatThrownBy(() -> service.requireOwnedShareWithCode(1L, "user1", created.getShareId(), created.getCode()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void aShareMadeInATenantDatabaseCanBeOpenedByItsMarkedToken() throws Exception {
+        try (egovframework.let.system.tenants.routing.TenantDbContext.Scope scope =
+                egovframework.let.system.tenants.routing.TenantDbContext.use("serp_t1111111111")) {
+            CreatedShare created = create();
+            String token = dao.rows.get(created.getShareId()).getShareToken();
+
+            assertThat(token).startsWith("1~");
+            assertThat(service.findMeta(token, "ip", "ua").isAvailable()).isTrue();
+            assertThat(service.verify(token, created.getCode(), "ip", "ua")).isEqualTo("{\"a\":1}");
+        }
+    }
 }

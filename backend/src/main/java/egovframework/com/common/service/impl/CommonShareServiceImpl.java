@@ -1,6 +1,6 @@
 package egovframework.com.common.service.impl;
 
-import egovframework.let.system.tenants.routing.TenantFeatureGuard;
+import egovframework.let.system.tenants.routing.TenantLinkToken;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Arrays;
@@ -68,7 +68,6 @@ public class CommonShareServiceImpl implements CommonShareService {
     @Override
     public CreatedShare create(Long tenantId, String userId, String docType, Long docRefId, String docTitle,
             String payloadJson) throws Exception {
-        TenantFeatureGuard.requireCentralDb();
         if (tenantId == null || userId == null || userId.trim().isEmpty()) {
             throw new IllegalArgumentException("공유 요청 정보가 올바르지 않습니다.");
         }
@@ -105,7 +104,7 @@ public class CommonShareServiceImpl implements CommonShareService {
         vo.setExpiresAt(new Date(clock.millis() + expireDays * DAY_MS));
         vo.setCreatedBy(userId);
         for (int attempt = 0; attempt < 5; attempt++) {
-            vo.setShareToken(generator.newShortToken());
+            vo.setShareToken(TenantLinkToken.mark(tenantId, generator.newShortToken()));
             try {
                 Long shareId = dao.insertShare(vo);
                 if (shareId != null) {
@@ -212,7 +211,7 @@ public class CommonShareServiceImpl implements CommonShareService {
     }
 
     private boolean isShortToken(String token) {
-        return token != null && token.matches("[A-Za-z0-9_-]{21}[AQgw]");
+        return TenantLinkToken.isShortCode(token);
     }
 
     private String statusOf(CommonShareLinkVO share) {

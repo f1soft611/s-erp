@@ -1,3 +1,4 @@
+import { getStoredAuth } from '../../../../../shared/services/authService';
 import {
   apiDelete,
   apiDownload,
@@ -354,7 +355,12 @@ export function fetchAttachmentBlob(attachment: WorkspaceAttachment): Promise<Bl
   return apiGetBlob(attachment.downloadUrl);
 }
 
-const prefsKey = (userId: string, roomId: string) => `s-erp:workspace:${userId}:prefs:${roomId}`;
+// 사용자 번호는 테넌트 DB마다 따로 매겨져 테넌트코드로 구분한다. 예전 저장값은 없을 때만 이어받는다.
+const legacyPrefsKey = (userId: string, roomId: string) => `s-erp:workspace:${userId}:prefs:${roomId}`;
+const prefsKey = (userId: string, roomId: string) => {
+  const tenantCode = getStoredAuth()?.tenantCode;
+  return tenantCode ? `s-erp:workspace:${tenantCode}:${userId}:prefs:${roomId}` : legacyPrefsKey(userId, roomId);
+};
 
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
@@ -362,7 +368,8 @@ const isStringArray = (value: unknown): value is string[] =>
 export function loadPrefs(userId: string, room: WorkspaceRoom): WorkspaceViewPrefs {
   const base = defaultPrefs(room.columns);
   try {
-    const raw = localStorage.getItem(prefsKey(userId, room.id));
+    const raw = localStorage.getItem(prefsKey(userId, room.id))
+      ?? localStorage.getItem(legacyPrefsKey(userId, room.id));
     if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<WorkspaceViewPrefs>;
     const prefs: WorkspaceViewPrefs = {

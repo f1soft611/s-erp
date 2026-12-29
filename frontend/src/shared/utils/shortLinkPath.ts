@@ -1,5 +1,5 @@
 export function resolveShortLinkReturnPath(value: unknown): string | null {
-  return typeof value === 'string' && /^\/s\/[A-Za-z0-9_-]{21}[AQgw]$/.test(value) ? value : null;
+  return typeof value === 'string' && /^\/s\/(?:[1-9]\d{0,9}~)?[A-Za-z0-9_-]{21}[AQgw]$/.test(value) ? value : null;
 }
 
 const PASSWORD_CHANGE_RETURN_KEY = 's-erp-short-link-return';

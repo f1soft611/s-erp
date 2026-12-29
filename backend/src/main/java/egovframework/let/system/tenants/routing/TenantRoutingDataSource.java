@@ -15,30 +15,44 @@ public class TenantRoutingDataSource extends AbstractDataSource implements AutoC
 
     private final DataSource central;
     private final Function<String, DataSource> poolFactory;
+    private final Function<String, DataSource> backgroundFactory;
     private final Map<String, DataSource> tenantPools = new ConcurrentHashMap<>();
+    private final Map<String, DataSource> backgroundPools = new ConcurrentHashMap<>();
 
     public TenantRoutingDataSource(DataSource central, Function<String, DataSource> poolFactory) {
+        this(central, poolFactory, poolFactory);
+    }
+
+    public TenantRoutingDataSource(DataSource central, Function<String, DataSource> poolFactory,
+            Function<String, DataSource> backgroundFactory) {
         this.central = central;
         this.poolFactory = poolFactory;
+        this.backgroundFactory = backgroundFactory;
     }
 
     public DataSource getCentral() {
         return central;
     }
 
-    private DataSource target() {
+    /** 지금 선택에 해당하는 풀. */
+    public DataSource currentPool() {
         String dbName = TenantDbContext.current();
-        return dbName == null ? central : tenantPools.computeIfAbsent(dbName, poolFactory);
+        if (dbName == null) {
+            return central;
+        }
+        return TenantDbContext.isBackground()
+                ? backgroundPools.computeIfAbsent(dbName, backgroundFactory)
+                : tenantPools.computeIfAbsent(dbName, poolFactory);
     }
 
     @Override
     public Connection getConnection() throws SQLException {
-        return target().getConnection();
+        return currentPool().getConnection();
     }
 
     @Override
     public Connection getConnection(String username, String password) throws SQLException {
-        return target().getConnection(username, password);
+        return currentPool().getConnection(username, password);
     }
 
     @Override
@@ -47,6 +61,10 @@ public class TenantRoutingDataSource extends AbstractDataSource implements AutoC
             closeQuietly(pool);
         }
         tenantPools.clear();
+        for (DataSource pool : backgroundPools.values()) {
+            closeQuietly(pool);
+        }
+        backgroundPools.clear();
         closeQuietly(central);
     }
 

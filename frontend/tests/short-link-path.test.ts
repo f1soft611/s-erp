@@ -15,6 +15,13 @@ describe('short link login return', () => {
     ]) expect(resolveShortLinkReturnPath(value)).toBeNull();
   });
 
+  it('accepts a short link made in a tenant database', () => {
+    expect(resolveShortLinkReturnPath(`/s/7~${'A'.repeat(22)}`)).toBe(`/s/7~${'A'.repeat(22)}`);
+    for (const value of [`/s/0~${'A'.repeat(22)}`, `/s/x~${'A'.repeat(22)}`, `/s/7~7~${'A'.repeat(22)}`]) {
+      expect(resolveShortLinkReturnPath(value)).toBeNull();
+    }
+  });
+
   it('only persists canonical short paths and clears them after return', () => {
     const path = `/s/${'A'.repeat(22)}`;
     saveShortLinkReturnAfterPasswordChange(path);

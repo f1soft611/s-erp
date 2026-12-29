@@ -120,7 +120,7 @@ export function parseContentShareLink(value: string): ContentShareLink | null {
   try {
     const url = new URL(value, window.location.origin);
     if (!isTrustedShareOrigin(url) || url.username || url.password) return null;
-    const short = /^\/s\/([A-Za-z0-9_-]{21}[AQgw])$/.exec(url.pathname);
+    const short = /^\/s\/((?:[1-9]\d{0,9}~)?[A-Za-z0-9_-]{21}[AQgw])$/.exec(url.pathname);
     if (short && !url.search && !url.hash) return { kind: 'short', code: short[1], href: url.href };
     if (url.origin !== window.location.origin) return null;
     for (const registration of contentLinkKinds.values()) {

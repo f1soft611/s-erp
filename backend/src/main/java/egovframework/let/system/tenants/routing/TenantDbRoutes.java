@@ -1,5 +1,7 @@
 package egovframework.let.system.tenants.routing;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
@@ -55,6 +57,38 @@ public class TenantDbRoutes {
     public Route byTenantCode(String tenantCode) {
         SystemTenantDbVO row = dao.selectTenantDbByCode(tenantCode);
         return row == null ? null : remember(row.getTenantId(), row);
+    }
+
+    /**
+     * 로그인 없이 여는 링크의 표시를 보고 테넌트 DB를 고른다. 표시가 없거나, 모르는·막힌 테넌트면 null 이며
+     * 중앙 DB에서 찾게 되어 "없는 링크"가 된다. 아무 번호나 넣을 수 있어 모르는 번호는 담아 두지 않는다.
+     */
+    public TenantDbContext.Scope openForToken(String token) {
+        Long tenantId = TenantLinkToken.tenantIdOf(token);
+        if (tenantId == null) {
+            return null;
+        }
+        Remembered known = remembered.get(tenantId);
+        Route route;
+        if (known != null && clock.getAsLong() - known.readAt < REMEMBER_MILLIS) {
+            route = known.route;
+        } else {
+            SystemTenantDbVO row = dao.selectTenantDb(tenantId);
+            route = row == null ? null : remember(tenantId, row);
+        }
+        return route == null || route.getDbName() == null ? null : TenantDbContext.use(route.getDbName());
+    }
+
+    /** 예약 작업이 돌 테넌트 DB 목록(중앙 DB 제외, 사용 중이고 정상인 것). */
+    public List<String> tenantDatabases() {
+        List<String> names = new ArrayList<>();
+        for (SystemTenantDbVO row : dao.selectTenantDbList()) {
+            String dbName = decide(row.getTenantId(), row).getDbName();
+            if (dbName != null) {
+                names.add(dbName);
+            }
+        }
+        return names;
     }
 
     private Route remember(Long tenantId, SystemTenantDbVO row) {

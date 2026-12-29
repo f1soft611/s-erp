@@ -1,6 +1,7 @@
 // smoke-tenant-routing.sh 가 띄운 일회용 앱에 HTTP 로 확인한다.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 const [base, dbPort] = process.argv.slice(2);
 const sql = (db, query) => execFileSync(process.env.PSQL,
@@ -63,6 +64,28 @@ assert.equal(sql('s-erp_central', `SELECT count(*) FROM tb_system_access_log WHE
 assert.equal(sql(db, "SELECT count(*) FROM tb_system_access_log WHERE event_cd='LOGIN_OK'"), '3');
 ok('중앙 DB에는 새 테넌트의 계정·이력이 없음');
 
+// 로그인 없이 여는 링크: 표시된 테넌트 DB에서 찾는다.
+const shareToken = `${item.tenantId}~${'A'.repeat(22)}`;
+const codeHash = createHash('sha256').update('saltABCD2345').digest('hex');
+sql(db, `INSERT INTO tb_common_share_link (share_token, link_scope, tenant_id, doc_type, doc_ref_id, doc_title,
+  payload, code_salt, code_hash, expires_at, created_by) VALUES ('${shareToken}', 'EXTERNAL', ${item.tenantId},
+  'SALES_STATEMENT', 1, 'doc', '{"a":1}', 'salt', '${codeHash}', now() + interval '1 day', 'admin.kim')`);
+assert.equal((await call('GET', `/api/public/short-links/${shareToken}`)).result.scope, 'EXTERNAL');
+assert.equal((await call('GET', `/api/public/shares/${shareToken}`)).result.available, true);
+const opened = await call('POST', `/api/public/shares/${shareToken}/verify`, { body: { code: 'ABCD2345' } });
+assert.deepEqual(opened.result.payload, { a: 1 });
+assert.equal((await call('GET', `/api/public/shares/${'A'.repeat(22)}`)).result.available, false);
+ok('테넌트 DB의 공유 링크를 로그인 없이 열람');
+
+// 테넌트 DB의 알림 대기 목록도 예약 작업이 처리한다(푸시는 꺼져 있어 받는 사람 없음으로 끝난다).
+sql(db, `WITH n AS (INSERT INTO tb_notification (tenant_id, recipient_user_id, event_type, source_type, source_id,
+  title, summary) SELECT tenant_id, user_id, 'SCHEDULE_SHARED', 'SCHEDULE', 1, 't', 's' FROM tb_user LIMIT 1
+  RETURNING notification_id) INSERT INTO tb_push_outbox (notification_id) SELECT notification_id FROM n`);
+const outbox = () => sql(db, 'SELECT status FROM tb_push_outbox');
+for (let i = 0; i < 20 && outbox() === 'PENDING'; i += 1) await new Promise((done) => setTimeout(done, 1000));
+assert.equal(outbox(), 'NO_RECIPIENT');
+ok('테넌트 DB의 알림 대기 목록 처리');
+
 const refresh = () => call('POST', '/auth/refresh', { body: { refreshToken: tenantPlatform.refreshToken } });
 assert.equal((await refresh()).resultCode, '200');
 assert.equal((await login('admin.kim', 'x', 'T0000000000')).resultCode, '300');
@@ -70,4 +93,5 @@ sql('s-erp_central', `UPDATE tb_system_tenant_db SET use_at='N' WHERE tenant_id 
 assert.equal((await refresh()).resultCode, '401');
 assert.equal((await login('f1soft', 'platform-test-only', code)).resultCode, '300');
 await call('GET', '/api/v1/hr/employees', { token: tenantPlatform.jToken, status: 401 });
+assert.equal((await call('GET', `/api/public/shares/${shareToken}`)).result.available, false);
 ok('미사용 테넌트는 갱신·로그인·요청 거부');

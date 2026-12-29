@@ -117,25 +117,34 @@ public class EgovConfigAppDatasource {
 		return basicDataSource();
 	}
 
-	static final int TENANT_POOL_MAX_TOTAL = 3;
+	static final int DEFAULT_TENANT_POOL_MAX_TOTAL = 10;
 
 	static final int TENANT_SEQUENCE_POOL_MAX_TOTAL = 1;
 
 	@Bean(name = {"dataSource", "egov.dataSource", "egovDataSource"})
 	@Primary
 	public DataSource dataSource() {
-		return new TenantRoutingDataSource(basicDataSource(), dbName -> tenantPool(dbName, TENANT_POOL_MAX_TOTAL));
+		int maxTotal = env.getProperty("Globals.TenantPool.MaxTotal", Integer.class, DEFAULT_TENANT_POOL_MAX_TOTAL);
+		return new TenantRoutingDataSource(basicDataSource(), dbName -> tenantPool(dbName, maxTotal),
+				dbName -> backgroundPool(dbName, maxTotal));
 	}
 
-	/** 테넌트 DB 풀. 연결 한도 때문에 작게 두고, 쓰지 않으면 비운다. */
+	/** 모든 테넌트를 도는 예약 작업용 풀. 연결을 남기지 않아 테넌트 수만큼 연결이 쌓이지 않는다. */
+	private DataSource backgroundPool(String dbName, int maxTotal) {
+		BasicDataSource pool = (BasicDataSource) tenantPool(dbName, maxTotal);
+		pool.setMaxIdle(0);
+		return pool;
+	}
+
+	/** 테넌트 DB 풀. 연결 한도 때문에 작게 두고, 30초 동안 쓰지 않은 연결은 닫는다. */
 	private DataSource tenantPool(String dbName, int maxTotal) {
 		BasicDataSource pool = (BasicDataSource) basicDataSource();
 		pool.setUrl(TenantRoutingDataSource.withDatabase(url, dbName));
 		pool.setMaxTotal(maxTotal);
 		pool.setMaxIdle(maxTotal);
 		pool.setMinIdle(0);
-		pool.setTimeBetweenEvictionRunsMillis(60_000L);
-		pool.setMinEvictableIdleTimeMillis(300_000L);
+		pool.setTimeBetweenEvictionRunsMillis(10_000L);
+		pool.setMinEvictableIdleTimeMillis(30_000L);
 		return pool;
 	}
 
@@ -151,7 +160,8 @@ public class EgovConfigAppDatasource {
 		sequenceSource.setMaxTotal(env.getProperty("Globals.SequencePool.MaxTotal", Integer.class,
 				DEFAULT_SEQUENCE_POOL_MAX_TOTAL));
 		return new TenantRoutingDataSource(sequenceSource,
-				dbName -> tenantPool(dbName, TENANT_SEQUENCE_POOL_MAX_TOTAL));
+				dbName -> tenantPool(dbName, TENANT_SEQUENCE_POOL_MAX_TOTAL),
+				dbName -> backgroundPool(dbName, TENANT_SEQUENCE_POOL_MAX_TOTAL));
 	}
 
 	@Bean

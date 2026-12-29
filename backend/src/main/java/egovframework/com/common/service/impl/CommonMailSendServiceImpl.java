@@ -1,5 +1,6 @@
 package egovframework.com.common.service.impl;
 
+import egovframework.let.system.tenants.routing.TenantLinkToken;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.regex.Pattern;
@@ -76,7 +77,7 @@ public class CommonMailSendServiceImpl implements CommonMailSendService {
         log.setRecipientName(name.isEmpty() ? null : name);
         log.setRecipientEmail(email);
         log.setSubject(subject);
-        log.setTrackToken(generator.newToken());
+        log.setTrackToken(TenantLinkToken.mark(tenantId, generator.newToken()));
         log.setCreatedBy(userId);
         Long mailId = mailLogDAO.insertMailLog(log);
 

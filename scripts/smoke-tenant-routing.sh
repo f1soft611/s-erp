@@ -32,7 +32,8 @@ printf -- '-cp "%s;%s"\n' "$(cygpath -m "$ROOT/backend/target/classes")" "$(sed 
   --Globals.postgresql.DriverClassName=org.postgresql.Driver --Globals.postgresql.Url="$URL/s-erp_central" \
   --Globals.postgresql.UserName=spike --Globals.postgresql.Password= \
   --spring.mail.host=127.0.0.1 --spring.mail.port=2525 \
-  --Globals.Tenant.PlatformAdminPassword=platform-test-only --logging.level.root=WARN > "$PGWORK/app.log" 2>&1 &
+  --Globals.Tenant.PlatformAdminPassword=platform-test-only --logging.level.root=WARN \
+  --WEB_PUSH_TENANT_POLL_INTERVAL_MS=2000 > "$PGWORK/app.log" 2>&1 &
 APP=$!
 trap 'kill $APP 2>/dev/null || true; stop_throwaway_pg' EXIT
 for _ in $(seq 90); do

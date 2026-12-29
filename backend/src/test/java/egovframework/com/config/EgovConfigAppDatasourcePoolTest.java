@@ -38,6 +38,32 @@ class EgovConfigAppDatasourcePoolTest {
         assertThat(overridden.getMaxWaitDuration().toMillis()).isEqualTo(5000L);
     }
 
+    private static BasicDataSource tenantPool(javax.sql.DataSource routing, boolean background) {
+        try (egovframework.let.system.tenants.routing.TenantDbContext.Scope scope = background
+                ? egovframework.let.system.tenants.routing.TenantDbContext.useInBackground("serp_t1111111111")
+                : egovframework.let.system.tenants.routing.TenantDbContext.use("serp_t1111111111")) {
+            return (BasicDataSource) ((egovframework.let.system.tenants.routing.TenantRoutingDataSource) routing)
+                    .currentPool();
+        }
+    }
+
+    @Test
+    void tenantPoolsDefaultToTenAndCanBeOverridden() {
+        assertThat(tenantPool(configWith(new MockEnvironment()).dataSource(), false).getMaxTotal()).isEqualTo(10);
+        assertThat(tenantPool(configWith(new MockEnvironment().withProperty("Globals.TenantPool.MaxTotal", "25"))
+                .dataSource(), false).getMaxTotal()).isEqualTo(25);
+    }
+
+    @Test
+    void backgroundWorkKeepsNoIdleTenantConnection() {
+        EgovConfigAppDatasource config = configWith(new MockEnvironment());
+        javax.sql.DataSource routing = config.dataSource();
+
+        assertThat(tenantPool(routing, true).getMaxIdle()).isZero();
+        assertThat(tenantPool(routing, false).getMaxIdle()).isEqualTo(10);
+        assertThat(tenantPool(config.sequenceDataSource(), true).getMaxIdle()).isZero();
+    }
+
     private static EgovConfigAppDatasource configWith(MockEnvironment env) {
         env.setProperty("Globals.DbType", "postgres");
         env.setProperty("Globals.postgres.DriverClassName", "org.postgresql.Driver");

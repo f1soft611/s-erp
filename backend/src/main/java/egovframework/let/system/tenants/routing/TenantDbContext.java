@@ -7,6 +7,7 @@ package egovframework.let.system.tenants.routing;
 public final class TenantDbContext {
 
     private static final ThreadLocal<String> CURRENT = new ThreadLocal<>();
+    private static final ThreadLocal<Boolean> BACKGROUND = new ThreadLocal<>();
 
     private TenantDbContext() {
     }
@@ -15,17 +16,37 @@ public final class TenantDbContext {
         return CURRENT.get();
     }
 
-    public static Scope use(String dbName) {
-        String previous = CURRENT.get();
-        set(dbName);
-        return () -> set(previous);
+    /** 예약 작업처럼 연결을 남기지 않아야 하는 처리인지. */
+    public static boolean isBackground() {
+        return Boolean.TRUE.equals(BACKGROUND.get());
     }
 
-    private static void set(String dbName) {
+    public static Scope use(String dbName) {
+        return select(dbName, false);
+    }
+
+    /** 모든 테넌트를 도는 예약 작업용. 쓰고 난 연결을 바로 닫는 풀을 쓴다. */
+    public static Scope useInBackground(String dbName) {
+        return select(dbName, true);
+    }
+
+    private static Scope select(String dbName, boolean background) {
+        String previous = CURRENT.get();
+        boolean previousBackground = isBackground();
+        set(dbName, background);
+        return () -> set(previous, previousBackground);
+    }
+
+    private static void set(String dbName, boolean background) {
         if (dbName == null) {
             CURRENT.remove();
         } else {
             CURRENT.set(dbName);
+        }
+        if (background) {
+            BACKGROUND.set(Boolean.TRUE);
+        } else {
+            BACKGROUND.remove();
         }
     }
 

@@ -29,7 +29,7 @@ export type ShortLinkDetails = {
 export async function createShortLink(contentType: ShortLinkContentType, contentId: number): Promise<string> {
   if (!Number.isSafeInteger(contentId) || contentId <= 0) throw new Error('문서 번호가 올바르지 않습니다.');
   const response = await apiPost<{ item: { code: string } }>('/api/v1/common/short-links', { contentType, contentId });
-  if (!/^[A-Za-z0-9_-]{21}[AQgw]$/.test(response.item?.code ?? '')) {
+  if (!/^(?:[1-9]\d{0,9}~)?[A-Za-z0-9_-]{21}[AQgw]$/.test(response.item?.code ?? '')) {
     throw new Error('공유 링크를 확인할 수 없습니다.');
   }
   return `${window.location.origin}/s/${response.item.code}`;

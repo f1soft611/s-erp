@@ -33,6 +33,8 @@ class CommonSharePublicApiControllerTest {
     private ShareRateLimiter limiter;
     private CommonSharePublicApiController controller;
     private MockHttpServletRequest request;
+    private final egovframework.let.system.tenants.routing.TenantDbRoutes routes =
+            mock(egovframework.let.system.tenants.routing.TenantDbRoutes.class);
 
     @BeforeEach
     void setUp() {
@@ -40,7 +42,7 @@ class CommonSharePublicApiControllerTest {
         mailService = mock(CommonMailSendService.class);
         limiter = new ShareRateLimiter(30, java.time.Clock.systemDefaultZone());
         controller = new CommonSharePublicApiController(new ResultVoHelper(), shareService, mailService, limiter,
-                new ObjectMapper());
+                new ObjectMapper(), routes);
         request = new MockHttpServletRequest();
         request.setRemoteAddr("10.0.0.1");
         request.addHeader("User-Agent", "ua");
@@ -113,8 +115,8 @@ class CommonSharePublicApiControllerTest {
         when(mailService.recordPixelOpen("known")).thenReturn(true);
         when(mailService.recordPixelOpen("unknown")).thenReturn(false);
 
-        ResponseEntity<byte[]> known = controller.track("known");
-        ResponseEntity<byte[]> unknown = controller.track("unknown");
+        ResponseEntity<byte[]> known = controller.track("known", request);
+        ResponseEntity<byte[]> unknown = controller.track("unknown", request);
 
         assertThat(known.getBody()).isEqualTo(unknown.getBody());
         assertThat(known.getHeaders().getContentType().toString()).isEqualTo("image/gif");
@@ -137,5 +139,28 @@ class CommonSharePublicApiControllerTest {
         controller.printLog("tok", request);
         org.mockito.Mockito.verify(shareService).logPrint(eq("tok"), any(), any());
         verifyNoInteractions(mailService);
+    }
+
+    @Test
+    void trackingPixelStopsRecordingWhenOneAddressFloodsIt() throws Exception {
+        for (int i = 0; i < 400; i++) {
+            assertThat(controller.track("t", request).getStatusCode()).isEqualTo(HttpStatus.OK);
+        }
+
+        org.mockito.Mockito.verify(mailService, org.mockito.Mockito.times(300)).recordPixelOpen("t");
+    }
+
+    @Test
+    void publicRequestsOpenTheDatabaseNamedByTheToken() throws Exception {
+        when(shareService.findMeta(eq("7~tok"), any(), any())).thenReturn(new ShareMeta(null, null, false));
+        when(shareService.verify(eq("7~tok"), any(), any(), any())).thenReturn("{}");
+
+        controller.meta("7~tok", request);
+        controller.verify("7~tok", verifyRequest("X"), request);
+        controller.printLog("7~tok", request);
+        controller.track("7~track", request);
+
+        org.mockito.Mockito.verify(routes, org.mockito.Mockito.times(3)).openForToken("7~tok");
+        org.mockito.Mockito.verify(routes).openForToken("7~track");
     }
 }

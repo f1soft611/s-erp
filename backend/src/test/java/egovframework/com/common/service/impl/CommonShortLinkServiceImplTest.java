@@ -170,4 +170,16 @@ class CommonShortLinkServiceImplTest {
         user.setTenantId(tenantId);
         return user;
     }
+
+    @Test
+    void marksTheCodeWithTheTenantWhenIssuedInATenantDatabase() throws Exception {
+        String random = "AAAAAAAAAAAAAAAAAAAAAA";
+        when(generator.newShortToken()).thenReturn(random);
+        when(dao.insertInternal("11~" + random, 11L, "SALES_ORDER", 42L, "user")).thenReturn(1);
+
+        try (egovframework.let.system.tenants.routing.TenantDbContext.Scope scope =
+                egovframework.let.system.tenants.routing.TenantDbContext.use("serp_t1111111111")) {
+            assertThat(service.issueInternal(user(11L), "SALES_ORDER", 42L)).isEqualTo("11~" + random);
+        }
+    }
 }
