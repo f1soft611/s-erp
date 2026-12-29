@@ -116,9 +116,10 @@ public class TenantDbProvisioner {
             connection.setAutoCommit(false);
             try {
                 String platformId = TenantCreateRequestValidator.PLATFORM_LOGIN_ID;
-                upsertAccount(connection, tenantId, "PLATFORM_ADMIN", platformId, "플랫폼 관리자", null,
+                // 두 기본 계정의 사번은 고정값이다(오너 결정). 이후 사원은 사원 화면에서 자동 채번한다.
+                upsertAccount(connection, tenantId, "PLATFORM_ADMIN", platformId, platformId, "플랫폼 관리자", null,
                         EgovFileScrty.encryptPassword(platformPassword, platformId), false);
-                upsertAccount(connection, tenantId, "ADMIN", admin.getLoginId(), admin.getAdminName(),
+                upsertAccount(connection, tenantId, "ADMIN", admin.getLoginId(), "admin", admin.getAdminName(),
                         admin.getAdminEmail(),
                         EgovFileScrty.encryptPassword(temporaryPassword, admin.getLoginId()), true);
                 connection.commit();
@@ -150,7 +151,8 @@ public class TenantDbProvisioner {
     }
 
     /** 역할로 계정을 찾는다. 재시도에서 로그인 ID를 고쳐도 계정이 늘지 않는다. */
-    private void upsertAccount(Connection connection, long tenantId, String roleCode, String loginCode, String userName,
+    private void upsertAccount(Connection connection, long tenantId, String roleCode, String loginCode, String employeeNo,
+            String userName,
             String email, String passwordHash, boolean changeRequired) throws SQLException {
         Long loginId = queryLong(connection, "SELECT a.login_id FROM tb_login_account a"
                 + " JOIN tb_login_account_role lr ON lr.login_id = a.login_id"
@@ -162,8 +164,8 @@ public class TenantDbProvisioner {
                     + " password_changed_at, use_at, password_change_required)"
                     + " VALUES (?, ?, ?, CASE WHEN ? = 'N' THEN CURRENT_TIMESTAMP END, 'Y', ?) RETURNING login_id",
                     tenantId, loginCode, passwordHash, required, required);
-            update(connection, "INSERT INTO tb_user (tenant_id, login_id, user_nm, email_addr, use_at, real_user_at)"
-                    + " VALUES (?, ?, ?, ?, 'Y', 'Y')", tenantId, loginId, userName, email);
+            update(connection, "INSERT INTO tb_user (tenant_id, login_id, employee_no, user_nm, email_addr, use_at,"
+                    + " real_user_at) VALUES (?, ?, ?, ?, ?, 'Y', 'Y')", tenantId, loginId, employeeNo, userName, email);
             int granted = update(connection, "INSERT INTO tb_login_account_role (login_id, role_id)"
                     + " SELECT ?, role_id FROM tb_role WHERE tenant_id = ? AND role_code = ?",
                     loginId, tenantId, roleCode);

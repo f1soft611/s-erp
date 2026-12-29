@@ -1,5 +1,6 @@
 package egovframework.com.common.service.impl;
 
+import egovframework.let.system.tenants.routing.TenantFeatureGuard;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -30,6 +31,7 @@ public class CommonShortLinkServiceImpl implements CommonShortLinkService {
     }
 
     public String issueInternal(LoginVO user, String contentType, Long contentId) throws Exception {
+        TenantFeatureGuard.requireCentralDb();
         requireUser(user);
         if (contentId == null || contentId <= 0 || contentId > MAX_SAFE_ID) {
             throw unavailable();

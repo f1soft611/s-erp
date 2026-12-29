@@ -31,6 +31,10 @@ public class SystemTenantDbDAO {
         return centralSql.selectOne("SystemTenantDbDAO.selectTenantDb", tenantId);
     }
 
+    public SystemTenantDbVO selectTenantDbByCode(String tenantCode) {
+        return centralSql.selectOne("SystemTenantDbDAO.selectTenantDbByCode", tenantCode);
+    }
+
     /** 중앙 tb_tenant 시퀀스에서 발급한다. 테넌트 DB마다 tenant_id 가 겹치지 않게 한다. */
     public Long nextTenantId() {
         return centralSql.selectOne("SystemTenantDbDAO.nextTenantId");

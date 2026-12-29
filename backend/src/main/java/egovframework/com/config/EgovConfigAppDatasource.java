@@ -1,5 +1,6 @@
 package egovframework.com.config;
 
+import egovframework.let.system.tenants.routing.TenantRoutingDataSource;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -116,10 +117,26 @@ public class EgovConfigAppDatasource {
 		return basicDataSource();
 	}
 
+	static final int TENANT_POOL_MAX_TOTAL = 3;
+
+	static final int TENANT_SEQUENCE_POOL_MAX_TOTAL = 1;
+
 	@Bean(name = {"dataSource", "egov.dataSource", "egovDataSource"})
 	@Primary
 	public DataSource dataSource() {
-		return basicDataSource();
+		return new TenantRoutingDataSource(basicDataSource(), dbName -> tenantPool(dbName, TENANT_POOL_MAX_TOTAL));
+	}
+
+	/** 테넌트 DB 풀. 연결 한도 때문에 작게 두고, 쓰지 않으면 비운다. */
+	private DataSource tenantPool(String dbName, int maxTotal) {
+		BasicDataSource pool = (BasicDataSource) basicDataSource();
+		pool.setUrl(TenantRoutingDataSource.withDatabase(url, dbName));
+		pool.setMaxTotal(maxTotal);
+		pool.setMaxIdle(maxTotal);
+		pool.setMinIdle(0);
+		pool.setTimeBetweenEvictionRunsMillis(60_000L);
+		pool.setMinEvictableIdleTimeMillis(300_000L);
+		return pool;
 	}
 
 
@@ -133,7 +150,8 @@ public class EgovConfigAppDatasource {
 		BasicDataSource sequenceSource = (BasicDataSource) basicDataSource();
 		sequenceSource.setMaxTotal(env.getProperty("Globals.SequencePool.MaxTotal", Integer.class,
 				DEFAULT_SEQUENCE_POOL_MAX_TOTAL));
-		return sequenceSource;
+		return new TenantRoutingDataSource(sequenceSource,
+				dbName -> tenantPool(dbName, TENANT_SEQUENCE_POOL_MAX_TOTAL));
 	}
 
 	@Bean

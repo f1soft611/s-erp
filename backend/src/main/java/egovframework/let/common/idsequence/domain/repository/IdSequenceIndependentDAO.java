@@ -1,9 +1,14 @@
 package egovframework.let.common.idsequence.domain.repository;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+
 import javax.sql.DataSource;
 
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.SQLStateSQLExceptionTranslator;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -20,14 +25,27 @@ public class IdSequenceIndependentDAO {
             + "SET last_issued_value = tb_id_sequence.last_issued_value + 1, updated_at = CURRENT_TIMESTAMP "
             + "RETURNING last_issued_value";
 
-    private final JdbcTemplate jdbcTemplate;
+    private final DataSource sequenceDataSource;
 
     public IdSequenceIndependentDAO(@Qualifier("sequenceDataSource") DataSource sequenceDataSource) {
-        this.jdbcTemplate = new JdbcTemplate(sequenceDataSource);
+        this.sequenceDataSource = sequenceDataSource;
     }
 
-    /** 호출한 업무 트랜잭션과 무관하게 즉시 커밋되는 채번. */
+    /**
+     * 호출한 업무 트랜잭션과 무관하게 즉시 커밋되는 채번.
+     * JdbcTemplate 은 트랜잭션이 끝날 때까지 연결을 쥐고 있어, 풀에서 직접 받고 바로 돌려준다.
+     */
     public Long nextValue(String generatorKey, String scopeKey1, String scopeKey2) {
-        return jdbcTemplate.queryForObject(NEXT_VALUE_SQL, Long.class, generatorKey, scopeKey1, scopeKey2);
+        try (Connection connection = sequenceDataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(NEXT_VALUE_SQL)) {
+            statement.setString(1, generatorKey);
+            statement.setString(2, scopeKey1);
+            statement.setString(3, scopeKey2);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? result.getLong(1) : null;
+            }
+        } catch (SQLException ex) {
+            throw new SQLStateSQLExceptionTranslator().translate("nextValue", NEXT_VALUE_SQL, ex);
+        }
     }
 }

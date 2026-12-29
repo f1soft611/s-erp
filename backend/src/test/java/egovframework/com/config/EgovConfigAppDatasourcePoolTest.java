@@ -9,27 +9,30 @@ import org.springframework.mock.env.MockEnvironment;
 /** 커넥션 풀 크기: 기본 20, Globals.Pool.MaxTotal 로 변경 가능. 세 풀 모두 같은 값. */
 class EgovConfigAppDatasourcePoolTest {
 
+    private static BasicDataSource central(javax.sql.DataSource routing) {
+        return (BasicDataSource) ((egovframework.let.system.tenants.routing.TenantRoutingDataSource) routing).getCentral();
+    }
+
     @Test
     void poolDefaultsToTwenty() {
         EgovConfigAppDatasource config = configWith(new MockEnvironment());
 
         assertThat(((BasicDataSource) config.platformDataSource()).getMaxTotal()).isEqualTo(20);
         assertThat(((BasicDataSource) config.centralDataSource()).getMaxTotal()).isEqualTo(20);
-        assertThat(((BasicDataSource) config.dataSource()).getMaxTotal()).isEqualTo(20);
+        assertThat(central(config.dataSource()).getMaxTotal()).isEqualTo(20);
     }
 
     @Test
     void poolSizeCanBeOverriddenByProperty() {
         EgovConfigAppDatasource config = configWith(new MockEnvironment().withProperty("Globals.Pool.MaxTotal", "30"));
 
-        assertThat(((BasicDataSource) config.dataSource()).getMaxTotal()).isEqualTo(30);
+        assertThat(central(config.dataSource()).getMaxTotal()).isEqualTo(30);
     }
 
     @Test
     void waitForConnectionIsBoundedAndOverridable() {
-        BasicDataSource byDefault = (BasicDataSource) configWith(new MockEnvironment()).dataSource();
-        BasicDataSource overridden = (BasicDataSource) configWith(
-                new MockEnvironment().withProperty("Globals.Pool.MaxWaitMillis", "5000")).dataSource();
+        BasicDataSource byDefault = central(configWith(new MockEnvironment()).dataSource());
+        BasicDataSource overridden = central(configWith(new MockEnvironment().withProperty("Globals.Pool.MaxWaitMillis", "5000")).dataSource());
 
         assertThat(byDefault.getMaxWaitDuration().toMillis()).isEqualTo(20000L);
         assertThat(overridden.getMaxWaitDuration().toMillis()).isEqualTo(5000L);

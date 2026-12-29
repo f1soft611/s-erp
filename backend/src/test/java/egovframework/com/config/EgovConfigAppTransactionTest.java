@@ -53,4 +53,17 @@ class EgovConfigAppTransactionTest {
 		assertFalse(advisor.getPointcut().getMethodMatcher().matches(send,
 				egovframework.com.common.service.impl.CommonMailSendServiceImpl.class));
 	}
+
+	@DisplayName("파일을 내려보내는 동안 DB 연결을 잡지 않도록 응답에 쓰는 메서드는 트랜잭션에서 제외된다")
+	@Test
+	void txAdvisor_doesNotWrapStreamingToTheResponse() throws Exception {
+		PointcutAdvisor advisor = (PointcutAdvisor) new EgovConfigAppTransaction()
+				.txAdvisor(new DataSourceTransactionManager());
+		Class<?> files = egovframework.com.common.service.impl.CommonFileServiceImpl.class;
+
+		Method download = files.getMethod("downloadFile", Long.class, Long.class,
+				javax.servlet.http.HttpServletResponse.class);
+
+		assertFalse(advisor.getPointcut().getMethodMatcher().matches(download, files));
+	}
 }

@@ -58,6 +58,10 @@ class TenantDbProvisionerDbTest {
         provisioner.upsertAccounts(db, tenantId, PLATFORM_PASSWORD, request.getAdmin(), temporary);
     }
 
+    private static java.util.List<String> employeeNumbers(String db) {
+        return jdbc(db).queryForList("SELECT employee_no FROM tb_user ORDER BY user_id", String.class);
+    }
+
     private static LoginVO login(String dbName, String loginId, String password) throws Exception {
         DriverManagerDataSource dataSource = new DriverManagerDataSource(
                 baseUrl.replace("s-erp_central", dbName), "spike", "");
@@ -92,6 +96,8 @@ class TenantDbProvisionerDbTest {
         assertThat(jdbc(db).queryForObject("SELECT pg_encoding_to_char(encoding) FROM pg_database WHERE datname = current_database()",
                 String.class)).isEqualTo("UTF8");
 
+        assertThat(employeeNumbers(db)).containsExactly("f1soft", "admin");
+
         LoginVO platform = login(db, "f1soft", PLATFORM_PASSWORD);
         assertThat(platform.getRoleCode()).isEqualTo("PLATFORM_ADMIN");
         assertThat(platform.isPasswordChangeRequired()).isFalse();
@@ -117,6 +123,7 @@ class TenantDbProvisionerDbTest {
         assertThat(jdbc(db).queryForObject("SELECT count(*) FROM tb_login_account", Integer.class)).isEqualTo(2);
         assertThat(jdbc(db).queryForObject("SELECT count(*) FROM tb_user", Integer.class)).isEqualTo(2);
         assertThat(jdbc(db).queryForObject("SELECT count(*) FROM tb_login_account_role", Integer.class)).isEqualTo(2);
+        assertThat(employeeNumbers(db)).containsExactly("f1soft", "admin");
         assertThat(login(db, "new.admin", "Other-Passw0rd").getName()).isEqualTo("새 관리자");
         login(db, "f1soft", PLATFORM_PASSWORD);
     }

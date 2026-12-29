@@ -1,5 +1,6 @@
 package egovframework.com.common.service.impl;
 
+import egovframework.let.system.tenants.routing.TenantFeatureGuard;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Arrays;
@@ -67,6 +68,7 @@ public class CommonShareServiceImpl implements CommonShareService {
     @Override
     public CreatedShare create(Long tenantId, String userId, String docType, Long docRefId, String docTitle,
             String payloadJson) throws Exception {
+        TenantFeatureGuard.requireCentralDb();
         if (tenantId == null || userId == null || userId.trim().isEmpty()) {
             throw new IllegalArgumentException("공유 요청 정보가 올바르지 않습니다.");
         }

@@ -1,5 +1,6 @@
 package egovframework.let.groupware.notification.service.impl;
 
+import egovframework.let.system.tenants.routing.TenantFeatureGuard;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -87,6 +88,7 @@ public class PushSubscriptionServiceImpl implements PushSubscriptionService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long register(LoginVO user, PushSubscriptionRequestVO request) throws Exception {
+        TenantFeatureGuard.requireCentralDb();
         Owner owner = owner(user);
         rateLimiter.check(owner.tenantId, owner.userId);
         ensureEnabled();

@@ -57,7 +57,6 @@ public class EgovJwtTokenUtil implements Serializable{
 
 	//for retrieveing any information from token we will need the secret key
 	public Claims getAllClaimsFromToken(String token) {
-		log.debug("===>>> secret = "+SECRET_KEY);
 		return Jwts.parser().setSigningKey(SECRET_KEY).parseClaimsJws(token).getBody();
 	}
 
@@ -99,7 +98,6 @@ public class EgovJwtTokenUtil implements Serializable{
 			claims.put("pcr", Boolean.TRUE);//비밀번호 변경 필요
 		}
 
-    	log.debug("===>>> secret = "+SECRET_KEY);
         return Jwts.builder().setClaims(claims).setSubject(subject).setIssuedAt(new Date(System.currentTimeMillis()))
             .setExpiration(new Date(System.currentTimeMillis() + JWT_TOKEN_VALIDITY * 1000))
             .signWith(SignatureAlgorithm.HS512, SECRET_KEY).compact();
@@ -129,7 +127,6 @@ public class EgovJwtTokenUtil implements Serializable{
 			claims.put("pcr", Boolean.TRUE);//비밀번호 변경 필요
 		}
 
-    	log.debug("===>>> refresh token secret = "+SECRET_KEY);
         return Jwts.builder().setClaims(claims).setSubject(subject).setIssuedAt(new Date(System.currentTimeMillis()))
             .setExpiration(new Date(System.currentTimeMillis() + JWT_REFRESH_TOKEN_VALIDITY * 1000))
             .signWith(SignatureAlgorithm.HS512, SECRET_KEY).compact();

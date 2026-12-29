@@ -16,6 +16,16 @@
          ORDER BY central DESC, tenant_code
     </select>
 
+    <!-- 로그인의 테넌트코드로 어느 DB인지 찾는다. -->
+    <select id="selectTenantDbByCode" parameterType="string" resultType="egovframework.let.system.tenants.domain.model.SystemTenantDbVO">
+        SELECT tenant_id AS tenantId,
+               db_name AS dbName,
+               db_status AS dbStatus,
+               use_at AS useAt
+          FROM tb_system_tenant_db
+         WHERE tenant_code = #{tenantCode}
+    </select>
+
     <select id="selectTenantDb" parameterType="long" resultType="egovframework.let.system.tenants.domain.model.SystemTenantDbVO">
         SELECT tenant_id AS tenantId,
                tenant_code AS tenantCode,
