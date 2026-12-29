@@ -24,6 +24,7 @@ import egovframework.let.system.protection.PlatformAdminGuard;
 import egovframework.let.system.tenants.domain.model.TenantCreateRequestVO;
 import egovframework.let.system.tenants.service.SystemTenantDbService;
 import egovframework.let.system.tenants.service.TenantDbCreationService;
+import egovframework.let.system.tenants.service.TenantMigrationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -43,6 +44,7 @@ public class SystemTenantDbApiController {
     private final MenuPermissionGuard menus;
     private final SystemTenantDbService systemTenantDbService;
     private final TenantDbCreationService tenantDbCreationService;
+    private final TenantMigrationService tenantMigrationService;
 
     @Operation(summary = "테넌트 DB 목록 조회", security = { @SecurityRequirement(name = "Authorization") },
             tags = { "SystemTenantDbApiController" })
@@ -80,6 +82,15 @@ public class SystemTenantDbApiController {
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         require(user, MenuPermissionGuard.Action.CREATE);
         return item(tenantDbCreationService.retry(tenantId, request, actorId(user)));
+    }
+
+    @Operation(summary = "테넌트 DB 마이그레이션", security = { @SecurityRequirement(name = "Authorization") },
+            tags = { "SystemTenantDbApiController" })
+    @PostMapping("/{tenantId}/migrate")
+    public ResultVO migrate(@PathVariable Long tenantId, @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user)
+            throws Exception {
+        require(user, MenuPermissionGuard.Action.UPDATE);
+        return item(tenantMigrationService.migrate(tenantId));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

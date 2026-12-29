@@ -23,6 +23,7 @@ const company: CompanyInfo = {
   telephoneNo: '02-1234-5678',
   facsimileNo: '02-1234-5679',
   stampImage: '',
+  logoImage: '',
 };
 
 beforeEach(() => {

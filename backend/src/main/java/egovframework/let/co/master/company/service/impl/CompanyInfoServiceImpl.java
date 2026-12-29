@@ -53,6 +53,12 @@ public class CompanyInfoServiceImpl extends EgovAbstractServiceImpl implements C
     }
 
     @Override
+    public String getCompanyLogo(Long tenantId) throws Exception {
+        validateTenantId(tenantId);
+        return companyInfoDAO.selectCompanyLogo(tenantId);
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public CompanyInfoVO updateCompanyInfo(Long tenantId, Long currentUserId, CompanyInfoVO payload) throws Exception {
         validateTenantId(tenantId);
@@ -73,6 +79,7 @@ public class CompanyInfoServiceImpl extends EgovAbstractServiceImpl implements C
         params.put("telephoneNo", normalizedValue(payload.getTelephoneNo()));
         params.put("facsimileNo", normalizedValue(payload.getFacsimileNo()));
         params.put("stampImage", payload.getStampImage());
+        params.put("logoImage", payload.getLogoImage());
 
         if (companyInfoDAO.updateCompanyInfo(params) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "회사정보를 찾을 수 없습니다.");
@@ -114,40 +121,41 @@ public class CompanyInfoServiceImpl extends EgovAbstractServiceImpl implements C
         requireMaxLength("주소", normalizedValue(payload.getAddress()), 500);
         requireMaxLength("전화번호", normalizedValue(payload.getTelephoneNo()), 50);
         requireMaxLength("팩스번호", normalizedValue(payload.getFacsimileNo()), 50);
-        validateStampImage(payload.getStampImage());
+        validateImage(payload.getStampImage(), "직인은", "직인");
+        validateImage(payload.getLogoImage(), "로고는", "로고");
     }
 
-    private void validateStampImage(String image) {
+    private void validateImage(String image, String topic, String name) {
         if (image == null || image.isEmpty()) return;
         String png = "data:image/png;base64,";
         String jpeg = "data:image/jpeg;base64,";
         boolean isPng = image.startsWith(png);
         if (!isPng && !image.startsWith(jpeg)) {
-            throw new IllegalArgumentException("직인은 PNG 또는 JPEG 이미지여야 합니다.");
+            throw new IllegalArgumentException(topic + " PNG 또는 JPEG 이미지여야 합니다.");
         }
         String encoded = image.substring(isPng ? png.length() : jpeg.length());
-        if (encoded.length() > 699052) throw new IllegalArgumentException("직인은 512KB 이하여야 합니다.");
+        if (encoded.length() > 699052) throw new IllegalArgumentException(topic + " 512KB 이하여야 합니다.");
         try {
             byte[] bytes = Base64.getDecoder().decode(encoded);
-            if (bytes.length == 0 || bytes.length > 512 * 1024) throw new IllegalArgumentException("직인은 512KB 이하여야 합니다.");
+            if (bytes.length == 0 || bytes.length > 512 * 1024) throw new IllegalArgumentException(topic + " 512KB 이하여야 합니다.");
             try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
-                if (input == null) throw new IllegalArgumentException("직인 이미지를 읽을 수 없습니다.");
+                if (input == null) throw new IllegalArgumentException(name + " 이미지를 읽을 수 없습니다.");
                 Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
-                if (!readers.hasNext()) throw new IllegalArgumentException("직인 이미지가 올바르지 않습니다.");
+                if (!readers.hasNext()) throw new IllegalArgumentException(name + " 이미지가 올바르지 않습니다.");
                 ImageReader reader = readers.next();
                 try {
                     reader.setInput(input, true, true);
                     String format = reader.getFormatName();
                     if (!(isPng ? "png".equalsIgnoreCase(format) : "JPEG".equalsIgnoreCase(format))
                             || (long) reader.getWidth(0) * reader.getHeight(0) > 16777216L || reader.read(0) == null) {
-                        throw new IllegalArgumentException("직인 이미지가 올바르지 않습니다.");
+                        throw new IllegalArgumentException(name + " 이미지가 올바르지 않습니다.");
                     }
                 } finally {
                     reader.dispose();
                 }
             }
         } catch (IOException | IndexOutOfBoundsException ex) {
-            throw new IllegalArgumentException("직인 이미지가 올바르지 않습니다.", ex);
+            throw new IllegalArgumentException(name + " 이미지가 올바르지 않습니다.", ex);
         }
     }
 

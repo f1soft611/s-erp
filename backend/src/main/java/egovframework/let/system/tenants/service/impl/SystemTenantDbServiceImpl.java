@@ -1,5 +1,6 @@
 package egovframework.let.system.tenants.service.impl;
 
+import egovframework.let.system.tenants.service.TenantMigrationFiles;
 import java.util.List;
 
 import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
@@ -15,9 +16,16 @@ import lombok.RequiredArgsConstructor;
 public class SystemTenantDbServiceImpl extends EgovAbstractServiceImpl implements SystemTenantDbService {
 
     private final SystemTenantDbDAO systemTenantDbDAO;
+    private final TenantMigrationFiles tenantMigrationFiles;
 
     @Override
     public List<SystemTenantDbVO> listTenantDbs() throws Exception {
-        return systemTenantDbDAO.selectTenantDbList();
+        List<SystemTenantDbVO> rows = systemTenantDbDAO.selectTenantDbList();
+        for (SystemTenantDbVO row : rows) {
+            if (!row.isCentral() && "NORMAL".equals(row.getDbStatus())) {
+                row.setPendingCount(tenantMigrationFiles.pendingCount(row.getAppliedVersion()));
+            }
+        }
+        return rows;
     }
 }

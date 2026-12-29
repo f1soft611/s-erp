@@ -100,4 +100,10 @@
            AND register_payload ->> 'runId' = #{runId}
     </update>
 
+    <update id="updateAppliedVersion" parameterType="map">
+        UPDATE tb_system_tenant_db
+           SET applied_version = #{appliedVersion}, updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = #{tenantId}
+    </update>
+
 </mapper>

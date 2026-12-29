@@ -56,3 +56,19 @@
 - 스크립트 **한 건마다** 보여 주고(SHOW) 오너의 개별 승인을 받은 뒤에만 `--confirmed`로 적용한다. 앞 승인이 다음 파일로 이어지지 않는다.
 - 적용 전 읽기 전용 MCP(`s-erp-postgresql-readonly-central`)로 선행 개체를 확인하고, 적용 후 결과를 확인한다.
 - 개발 DB용 §3 금지 중 "다른 DB 적용"은 이 절의 실행기에 한해 예외다. 실행기 우회는 여전히 금지한다.
+
+## 6. 테넌트 DB 적용 (전용 DB를 쓰는 테넌트)
+
+테넌트는 DB가 따로라서 중앙 DB에 적용한 변경은 반영되지 않는다. 새 SQL을 만들 때마다 머리 주석에 다음 중 하나를 적는다. 없으면 `TenantMigrationCoverageTest` 가 실패한다.
+
+```
+-- tenant: V3__add_something.sql
+-- tenant: 불필요 — 이유
+```
+
+- 테넌트용 파일: `backend/src/main/resources/db/tenant/V{번호}__{설명}.sql`. 번호는 이어서 붙인다.
+- `current_database()` 확인, psql 명령, 고정 `tenant_id` 를 쓰지 않는다. 적용한 파일은 고치지 않는다.
+- 파일 하나가 한 트랜잭션이다. `BEGIN`/`COMMIT`/`ROLLBACK`, `CONCURRENTLY`, `VACUUM` 을 넣지 않는다(테스트가 막는다). 중앙용 SQL을 복사할 때 `BEGIN;`·`COMMIT;` 을 지운다.
+- 번호는 **배포된 가장 큰 번호보다 크게** 붙인다. 여러 브랜치에서 만들면 병합할 때 번호를 다시 확인한다.
+- DB를 백업에서 복원했다면 `tb_system_tenant_db.applied_version` 도 그 DB의 값으로 맞춘다.
+- 적용은 배포 후 테넌트관리 화면의 `일괄 마이그레이션` 으로 한다. 적용 전에 대상 DB를 백업한다.

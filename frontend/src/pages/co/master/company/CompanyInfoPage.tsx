@@ -3,13 +3,16 @@ import SaveIcon from '@mui/icons-material/Save';
 import BusinessRoundedIcon from '@mui/icons-material/BusinessRounded';
 import ContactPhoneRoundedIcon from '@mui/icons-material/ContactPhoneRounded';
 import VerifiedRoundedIcon from '@mui/icons-material/VerifiedRounded';
-import { Box, Button, Paper, TextField, Typography } from '@mui/material';
+import ImageRoundedIcon from '@mui/icons-material/ImageRounded';
+import { Box, Paper, TextField, Typography } from '@mui/material';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
 import { PageMessageArea } from '../../../../shared/components/PageMessageArea';
 import { useNotification } from '../../../../shared/context/notification';
 import type { PermissionActionGroupDefinition } from '../../../../shared/components/PermissionGroup';
 import { useInitialLoadState } from '../../../../shared/hooks/useInitialLoadState';
+import { notifyCompanyLogoChanged } from '../../../../shared/hooks/useCompanyLogo';
+import { CompanyImageField } from './components/CompanyImageField';
 import type {
   MenuPermission,
   ModuleItem,
@@ -40,6 +43,7 @@ const EMPTY_COMPANY_INFO: CompanyInfo = {
   telephoneNo: '',
   facsimileNo: '',
   stampImage: '',
+  logoImage: '',
 };
 
 /** 본사 거래처와 연동 중일 때의 입력 길이. 거래처 쪽 컬럼이 더 짧아 그 길이를 따른다. */
@@ -50,7 +54,7 @@ const LINKED_MAX_LENGTH: Partial<Record<keyof CompanyInfo, number>> = {
   address: 200,
 };
 
-type CompanyFieldKey = Exclude<keyof CompanyInfo, 'stampImage' | 'headquartersCustomerName'>;
+type CompanyFieldKey = Exclude<keyof CompanyInfo, 'stampImage' | 'logoImage' | 'headquartersCustomerName'>;
 
 const COMPANY_FIELDS: Array<{
   key: CompanyFieldKey;
@@ -82,8 +86,8 @@ export function CompanyInfoPage({
   const [company, setCompany] = useState<CompanyInfo>(EMPTY_COMPANY_INFO);
   const [savedCompany, setSavedCompany] = useState<CompanyInfo>(EMPTY_COMPANY_INFO);
   const [saving, setSaving] = useState(false);
-  const [readingStamp, setReadingStamp] = useState(false);
-  const stampReader = useRef<FileReader | null>(null);
+  const [readingImage, setReadingImage] = useState(false);
+  const imageReader = useRef<FileReader | null>(null);
   const [error, setError] = useState('');
   const [nameError, setNameError] = useState(false);
   const visibleError = canRead ? error : '회사정보 조회 권한이 없습니다.';
@@ -113,12 +117,12 @@ export function CompanyInfoPage({
   }, [canRead, loadCompanyInfo]);
 
   useEffect(() => () => {
-    const reader = stampReader.current;
+    const reader = imageReader.current;
     if (reader?.readyState === FileReader.LOADING) reader.abort();
   }, []);
 
   const saveCompanyInfo = async () => {
-    if (!canRead || !canUpdate || saving || loading || readingStamp) return;
+    if (!canRead || !canUpdate || saving || loading || readingImage) return;
     const companyName = company.companyName.trim();
     if (!companyName) {
       setNameError(true);
@@ -129,14 +133,16 @@ export function CompanyInfoPage({
     setError('');
     setSaving(true);
     try {
-      const { stampImage, headquartersCustomerName: _linked, ...fields } = company;
+      const { stampImage, logoImage, headquartersCustomerName: _linked, ...fields } = company;
       const saved = await updateCompanyInfo({
         ...fields,
         companyName,
         ...(stampImage !== savedCompany.stampImage ? { stampImage } : {}),
+        ...(logoImage !== savedCompany.logoImage ? { logoImage } : {}),
       });
       setCompany(saved);
       setSavedCompany(saved);
+      notifyCompanyLogoChanged(saved.logoImage);
       showSuccess('회사정보를 저장했습니다.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '회사정보를 저장하지 못했습니다.');
@@ -155,7 +161,7 @@ export function CompanyInfoPage({
           saving,
           savingAriaLabel: '회사정보 저장 중',
           visible: canRead && canUpdate,
-          disabled: !hasChanges || saving || loading || readingStamp,
+          disabled: !hasChanges || saving || loading || readingImage,
           onClick: () => void saveCompanyInfo(),
         },
       ],
@@ -167,30 +173,31 @@ export function CompanyInfoPage({
     void saveCompanyInfo();
   };
 
-  const selectStamp = (file?: File) => {
-    if (!file || !canRead || !canUpdate || loading || saving || readingStamp) return;
+  const selectImage = (key: 'stampImage' | 'logoImage', label: string, file?: File) => {
+    if (!file || !canRead || !canUpdate || loading || saving || readingImage) return;
     if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 512 * 1024 || file.size === 0) {
-      setError('직인은 512KB 이하의 PNG 또는 JPEG 파일을 선택해 주세요.');
+      setError(`${label === '직인' ? '직인은' : '로고는'} 512KB 이하의 PNG 또는 JPEG 파일을 선택해 주세요.`);
       return;
     }
     const reader = new FileReader();
-    stampReader.current = reader;
-    setReadingStamp(true);
+    imageReader.current = reader;
+    setReadingImage(true);
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setCompany((current) => ({ ...current, stampImage: reader.result as string }));
+        setCompany((current) => ({ ...current, [key]: reader.result as string }));
         setError('');
       }
-      stampReader.current = null;
-      setReadingStamp(false);
+      imageReader.current = null;
+      setReadingImage(false);
     };
     reader.onerror = () => {
-      stampReader.current = null;
-      setReadingStamp(false);
-      setError('직인 파일을 읽지 못했습니다.');
+      imageReader.current = null;
+      setReadingImage(false);
+      setError(`${label} 파일을 읽지 못했습니다.`);
     };
     reader.readAsDataURL(file);
   };
+  const imageDisabled = !canRead || !canUpdate || loading || saving || readingImage;
 
   const linkedCustomer = company.headquartersCustomerName;
   const renderFields = (keys: CompanyFieldKey[]) =>
@@ -278,25 +285,16 @@ export function CompanyInfoPage({
             <Box sx={fieldGrid}>{renderFields(['postCode', 'telephoneNo', 'facsimileNo', 'address'])}</Box>
           </Paper>
           <Paper elevation={0} sx={sectionStyle}>
+            {sectionTitle(<ImageRoundedIcon />, '회사 로고', '화면 왼쪽 위와 발주서 출력에 표시됩니다. 등록하지 않으면 F1-ERP가 표시됩니다.')}
+            <CompanyImageField label="로고" image={company.logoImage} disabled={imageDisabled}
+              onSelect={(file) => selectImage('logoImage', '로고', file)}
+              onRemove={() => setCompany((current) => ({ ...current, logoImage: '' }))} />
+          </Paper>
+          <Paper elevation={0} sx={sectionStyle}>
             {sectionTitle(<VerifiedRoundedIcon />, '회사 직인', '저장 후 새로 발행하는 거래명세서에 표시됩니다.')}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mt: 2.5, flexWrap: 'wrap' }}>
-              <Box sx={{ width: 100, height: 100, border: '1px dashed', borderColor: 'divider', borderRadius: 1,
-                display: 'grid', placeItems: 'center', overflow: 'hidden', bgcolor: 'background.default' }}>
-                {company.stampImage ? <Box component="img" src={company.stampImage} alt="회사 직인 미리보기"
-                  sx={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} /> :
-                  <Typography variant="caption" color="text.secondary">직인 없음</Typography>}
-              </Box>
-              <Box>
-                <Button component="label" variant="outlined" disabled={!canRead || !canUpdate || loading || saving || readingStamp}>
-                  직인 선택<input aria-label="회사 직인 파일" type="file" accept="image/png,image/jpeg" hidden
-                    disabled={!canRead || !canUpdate || loading || saving || readingStamp}
-                    onChange={(event) => { selectStamp(event.target.files?.[0]); event.target.value = ''; }} />
-                </Button>
-                {company.stampImage && <Button color="error" disabled={!canUpdate || saving || readingStamp}
-                  onClick={() => setCompany((current) => ({ ...current, stampImage: '' }))}>삭제</Button>}
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>PNG, JPEG · 최대 512KB</Typography>
-              </Box>
-            </Box>
+            <CompanyImageField label="직인" image={company.stampImage} disabled={imageDisabled}
+              onSelect={(file) => selectImage('stampImage', '직인', file)}
+              onRemove={() => setCompany((current) => ({ ...current, stampImage: '' }))} />
           </Paper>
         </Box>
         </Box>

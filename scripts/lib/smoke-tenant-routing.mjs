@@ -37,6 +37,15 @@ const item = created.result.item;
 assert.equal(item.dbStatus, 'NORMAL', JSON.stringify(item));
 ok('API로 테넌트 DB 생성');
 
+const listed = (await call('GET', '/api/v1/system/tenant-databases', { token: platform.jToken })).result.resultList
+  .find((row) => row.tenantId === item.tenantId);
+assert.equal(listed.pendingCount, 0, JSON.stringify(listed));
+const migrated = (await call('POST', `/api/v1/system/tenant-databases/${item.tenantId}/migrate`,
+  { token: platform.jToken, body: {} })).result.item;
+assert.equal(migrated.success, true, JSON.stringify(migrated));
+assert.equal(migrated.appliedVersion, listed.appliedVersion);
+ok('마이그레이션 API: 대기 없음, 다시 적용해도 버전 유지');
+
 const code = 'T5555555555';
 const db = 'serp_t5555555555';
 const tenantPlatform = await login('f1soft', 'platform-test-only', code);

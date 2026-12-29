@@ -13,6 +13,7 @@
         <result property="telephoneNo" column="telephone_no"/>
         <result property="facsimileNo" column="facsimile_no"/>
         <result property="stampImage" column="stamp_image"/>
+        <result property="logoImage" column="logo_image"/>
     </resultMap>
 
     <select id="selectCompanyInfo" parameterType="long" resultMap="companyInfoMap">
@@ -25,7 +26,15 @@
                address,
                telephone_no,
                facsimile_no,
-               stamp_image
+               stamp_image,
+               logo_image
+        FROM tb_tenant
+        WHERE tenant_id = #{tenantId}
+          AND use_at = 'Y'
+    </select>
+
+    <select id="selectCompanyLogo" parameterType="long" resultType="string">
+        SELECT logo_image
         FROM tb_tenant
         WHERE tenant_id = #{tenantId}
           AND use_at = 'Y'
@@ -43,6 +52,7 @@
             telephone_no = NULLIF(#{telephoneNo}, ''),
             facsimile_no = NULLIF(#{facsimileNo}, ''),
             <if test="stampImage != null">stamp_image = NULLIF(#{stampImage, jdbcType=VARCHAR}, ''),</if>
+            <if test="logoImage != null">logo_image = NULLIF(#{logoImage, jdbcType=VARCHAR}, ''),</if>
             updated_at = CURRENT_TIMESTAMP
         WHERE tenant_id = #{tenantId}
           AND use_at = 'Y'

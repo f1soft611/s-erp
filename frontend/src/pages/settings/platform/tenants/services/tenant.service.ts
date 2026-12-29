@@ -1,6 +1,6 @@
 import { apiGet, apiPost } from '../../../../../shared/services/apiClient';
 import { EMPTY_ADMIN, EMPTY_COMPANY } from '../data/tenantData';
-import type { TenantCreateRequest, TenantDbStatus, TenantRetryTarget, TenantRow, TenantRunResult } from '../types/tenant.types';
+import type { TenantCreateRequest, TenantDbStatus, TenantMigrationResult, TenantRetryTarget, TenantRow, TenantRunResult } from '../types/tenant.types';
 
 const BASE_URL = '/api/v1/system/tenant-databases';
 const STATUSES: readonly TenantDbStatus[] = ['CREATING', 'NORMAL', 'FAILED'];
@@ -21,7 +21,7 @@ function toTenantRow(source: unknown): TenantRow {
     dbServer: '기본 서버',
     dbStatus,
     appliedVersion: String(row.appliedVersion || '-'),
-    pendingCount: 0,
+    pendingCount: Number(row.pendingCount) || 0,
     use: row.useAt === 'Y',
     central: row.central === true,
     failedStep: typeof row.failedStep === 'string' ? row.failedStep : undefined,
@@ -54,6 +54,12 @@ export async function fetchRetryTarget(tenantId: string): Promise<TenantRetryTar
     tenantId,
     request: { company: filled(EMPTY_COMPANY, request.company), admin: filled(EMPTY_ADMIN, request.admin) },
   };
+}
+
+export async function migrateTenant(tenantId: string): Promise<TenantMigrationResult> {
+  const result = await apiPost<{ item?: TenantMigrationResult }>(`${BASE_URL}/${tenantId}/migrate`, {});
+  if (!result.item || typeof result.item.success !== 'boolean') throw new Error('마이그레이션 결과를 확인할 수 없습니다.');
+  return result.item;
 }
 
 export async function fetchTenantRows(): Promise<TenantRow[]> {

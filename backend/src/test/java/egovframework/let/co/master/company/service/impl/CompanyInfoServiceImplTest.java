@@ -200,4 +200,38 @@ class CompanyInfoServiceImplTest {
         assertThrows(IllegalArgumentException.class, () -> service.updateCompanyInfo(9L, 101L, request));
         verifyNoInteractions(companyInfoDAO);
     }
+
+    @Test
+    void passesAValidLogoToTheAuthenticatedTenantUpdate() throws Exception {
+        CompanyInfoVO request = new CompanyInfoVO();
+        request.setCompanyName("Example Co.");
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(4, 2, BufferedImage.TYPE_INT_ARGB), "png", buffer);
+        String logo = "data:image/png;base64," + Base64.getEncoder().encodeToString(buffer.toByteArray());
+        request.setLogoImage(logo);
+        when(companyInfoDAO.updateCompanyInfo(any(Map.class))).thenReturn(1);
+        when(companyInfoDAO.selectCompanyInfo(9L)).thenReturn(request);
+        service.updateCompanyInfo(9L, 101L, request);
+        ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
+        verify(companyInfoDAO).updateCompanyInfo(params.capture());
+        assertEquals(logo, params.getValue().get("logoImage"));
+    }
+
+    @Test
+    void rejectsInvalidLogoDataBeforeWriting() throws Exception {
+        CompanyInfoVO request = new CompanyInfoVO();
+        request.setCompanyName("Example Co.");
+        request.setLogoImage("data:image/png;base64,ZmFrZQ==");
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.updateCompanyInfo(9L, 101L, request));
+        assertEquals("로고 이미지가 올바르지 않습니다.", ex.getMessage());
+        verifyNoInteractions(companyInfoDAO);
+    }
+
+    @Test
+    void returnsOnlyTheLogoOfTheRequestedTenant() throws Exception {
+        when(companyInfoDAO.selectCompanyLogo(9L)).thenReturn("data:image/png;base64,AAAA");
+        assertEquals("data:image/png;base64,AAAA", service.getCompanyLogo(9L));
+        verifyNoInteractions(headquarters);
+    }
 }

@@ -69,4 +69,12 @@ describe('Dashboard brand navigation', () => {
       '/groupware/overview',
     );
   });
+
+  it('shows the registered company logo instead of the product name', () => {
+    render(<MemoryRouter><DashboardModuleSection moduleItems={[]} selectedModuleId=""
+      logoImage="data:image/png;base64,AAAA" onModuleChange={() => undefined} /></MemoryRouter>);
+    expect(screen.getByRole('img', { name: '회사 로고' })).toHaveAttribute('src', 'data:image/png;base64,AAAA');
+    expect(screen.getByRole('link', { name: '회사 로고' })).toHaveAttribute('href', '/groupware/overview');
+    expect(screen.queryByText('F1-ERP')).not.toBeInTheDocument();
+  });
 });

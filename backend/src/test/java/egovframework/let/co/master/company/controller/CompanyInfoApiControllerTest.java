@@ -109,6 +109,27 @@ class CompanyInfoApiControllerTest {
         verifyNoInteractions(companyInfoService);
     }
 
+    @Test
+    void getCompanyLogoNeedsOnlyAnAuthenticatedTenant() throws Exception {
+        when(companyInfoService.getCompanyLogo(9L)).thenReturn("data:image/png;base64,AAAA");
+
+        mockMvc.perform(get("/api/v1/co/master/company/logo")
+                        .principal(authenticationForTenant(9L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.item.logoImage").value("data:image/png;base64,AAAA"));
+
+        verifyNoInteractions(systemMenuService);
+    }
+
+    @Test
+    void rejectsCompanyLogoWithoutATenant() throws Exception {
+        mockMvc.perform(get("/api/v1/co/master/company/logo")
+                        .principal(authenticationForTenant(null)))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(companyInfoService);
+    }
+
     private MyMenuResponseVO menuTree(boolean read, boolean update) {
         MenuTreeNodeVO module = new MenuTreeNodeVO();
         module.setPath("/co");

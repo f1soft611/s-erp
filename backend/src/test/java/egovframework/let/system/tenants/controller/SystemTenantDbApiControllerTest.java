@@ -30,8 +30,10 @@ class SystemTenantDbApiControllerTest {
     private final MenuPermissionGuard menus = mock(MenuPermissionGuard.class);
     private final SystemTenantDbService service = mock(SystemTenantDbService.class);
     private final TenantDbCreationService creation = mock(TenantDbCreationService.class);
+    private final egovframework.let.system.tenants.service.TenantMigrationService migration =
+            mock(egovframework.let.system.tenants.service.TenantMigrationService.class);
     private final SystemTenantDbApiController controller =
-            new SystemTenantDbApiController(new ResultVoHelper(), menus, service, creation);
+            new SystemTenantDbApiController(new ResultVoHelper(), menus, service, creation, migration);
 
     private LoginVO user(String roleCode) {
         LoginVO user = new LoginVO();
@@ -55,6 +57,16 @@ class SystemTenantDbApiControllerTest {
 
         verify(menus).require(user, MENU, MenuPermissionGuard.Action.READ);
         assertThat(result.getResult()).containsKey("resultList");
+    }
+
+    @Test
+    void migrationNeedsThePlatformRoleAndTheUpdatePermission() throws Exception {
+        assertStatus(() -> controller.migrate(7L, user("ADMIN")), HttpStatus.FORBIDDEN);
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN)).when(menus)
+                .require(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(MENU),
+                        org.mockito.ArgumentMatchers.eq(MenuPermissionGuard.Action.UPDATE));
+        assertStatus(() -> controller.migrate(7L, user("PLATFORM_ADMIN")), HttpStatus.FORBIDDEN);
+        org.mockito.Mockito.verifyNoInteractions(migration);
     }
 
     @Test

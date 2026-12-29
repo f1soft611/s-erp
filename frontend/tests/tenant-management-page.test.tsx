@@ -100,6 +100,58 @@ describe('TenantManagementPage', () => {
     expect(screen.queryByText('최신')).toBeNull();
   });
 
+  it('대기 건수가 있는 테넌트를 차례로 적용하고 실패 사유를 보여 준 뒤 다시 읽는다', async () => {
+    apiGet.mockResolvedValue({ resultList: [
+      row({ appliedVersion: '2', pendingCount: 2 }),
+      row({ tenantId: 3, tenantCode: 'T3000000001', tenantName: '둘째상사', appliedVersion: '2', pendingCount: 2 }),
+    ] });
+    apiPost
+      .mockResolvedValueOnce({ item: { tenantId: 2, success: false, appliedVersion: '3', pendingCount: 1, message: 'V4 적용에 실패했습니다.' } })
+      .mockResolvedValueOnce({ item: { tenantId: 3, success: true, appliedVersion: '4', pendingCount: 0 } });
+    renderPage();
+    await screen.findByText('둘째상사');
+    fireEvent.click(button('일괄 마이그레이션'));
+    const dialog = within(screen.getByRole('dialog'));
+    click(dialog, '적용');
+
+    expect(await dialog.findByText('실패: V4 적용에 실패했습니다.')).toBeTruthy();
+    expect(await dialog.findByText('완료 · 버전 4')).toBeTruthy();
+    expect(apiPost.mock.calls.map((call) => call[0])).toEqual([
+      '/api/v1/system/tenant-databases/2/migrate', '/api/v1/system/tenant-databases/3/migrate',
+    ]);
+    const readsBefore = apiGet.mock.calls.length;
+    fireEvent.click(dialog.getByText('닫기'));
+    await waitFor(() => expect(apiGet.mock.calls.length).toBeGreaterThan(readsBefore));
+  });
+
+  it('응답을 받지 못한 테넌트는 실패로 표시하고 다음으로 넘어간다', async () => {
+    apiGet.mockResolvedValue({ resultList: [row({ appliedVersion: '2', pendingCount: 1 })] });
+    apiPost.mockRejectedValueOnce(new ApiNetworkError('network'));
+    renderPage();
+    await screen.findByText('예시상사');
+    fireEvent.click(button('일괄 마이그레이션'));
+    const dialog = within(screen.getByRole('dialog'));
+    click(dialog, '적용');
+
+    expect(await dialog.findByText(/^실패: 결과를 확인하지 못했습니다/)).toBeTruthy();
+  });
+
+  it('서버가 거절하면 그 사유를 보여 주고, 로그인이 끊기면 다음 테넌트를 시도하지 않는다', async () => {
+    apiGet.mockResolvedValue({ resultList: [
+      row({ appliedVersion: '2', pendingCount: 1 }),
+      row({ tenantId: 3, tenantCode: 'T3000000001', tenantName: '둘째상사', appliedVersion: '2', pendingCount: 1 }),
+    ] });
+    apiPost.mockRejectedValueOnce(new ApiResponseError('로그인이 필요합니다.', 401));
+    renderPage();
+    await screen.findByText('둘째상사');
+    fireEvent.click(button('일괄 마이그레이션'));
+    const dialog = within(screen.getByRole('dialog'));
+    click(dialog, '적용');
+
+    expect(await dialog.findByText('실패: 로그인이 필요합니다.')).toBeTruthy();
+    expect(apiPost).toHaveBeenCalledTimes(1);
+  });
+
   it('계산하기 전인 업데이트 필요는 DB 상태 검색에 두지 않는다', async () => {
     renderPage();
     await screen.findByText('예시상사');

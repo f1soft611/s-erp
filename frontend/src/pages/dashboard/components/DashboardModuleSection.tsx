@@ -15,6 +15,7 @@ type DashboardModuleSectionProps = {
   isMobile?: boolean;
   hasFavorites?: boolean;
   favoritesSelected?: boolean;
+  logoImage?: string;
   onModuleChange: (moduleId: string) => void;
   onFavoritesSelect?: () => void;
 };
@@ -25,6 +26,7 @@ export function DashboardModuleSection({
   isMobile = false,
   hasFavorites = false,
   favoritesSelected = false,
+  logoImage = '',
   onModuleChange,
   onFavoritesSelect,
 }: DashboardModuleSectionProps) {
@@ -63,7 +65,11 @@ export function DashboardModuleSection({
           lineHeight: 1.2,
         }}
       >
-        F1-ERP
+        {logoImage ? (
+          <Box component="img" src={logoImage} alt="회사 로고"
+            sx={{ display: 'block', width: 76, height: 40, objectFit: 'contain',
+              ...(isDark ? { bgcolor: '#ffffff', borderRadius: 1, p: 0.5 } : {}) }} />
+        ) : 'F1-ERP'}
       </Typography>}
 
       <Stack direction={isMobile ? 'row' : 'column'} spacing={1}

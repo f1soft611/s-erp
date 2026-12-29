@@ -13,6 +13,8 @@ public class SystemTenantDbVO {
     private String dbName;
     private String dbStatus;
     private String appliedVersion;
+    /** 아직 적용하지 않은 테넌트 SQL 수. 조회 뒤 계산한다. */
+    private int pendingCount;
     private String useAt;
     private boolean central;
     /** 아래는 단건 조회에서만 채운다. */

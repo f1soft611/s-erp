@@ -52,6 +52,7 @@ import type { MenuFavoritesResponse } from './types/menuFavorite.types';
 import { recordMenuOpen } from '../settings/system/history/services/accessHistory.service';
 import { fetchModuleRows } from '../settings/system/modules/services/moduleManagement.service';
 import { DashboardSidebar } from './components/DashboardSidebar';
+import { useCompanyLogo } from '../../shared/hooks/useCompanyLogo';
 import { DashboardContent } from './components/DashboardContent';
 import { GridDecimalModuleProvider } from '../../shared/grid-decimal-policy/GridDecimalPolicy';
 import { useDashboardResponsive } from './hooks/useDashboardResponsive';
@@ -238,6 +239,7 @@ function DashboardPage() {
   const [deliveryPlanMode, setDeliveryPlanMode] = useState<UserMenuResponse['deliveryPlanMode']>(
     emptyUserMenuResponse.deliveryPlanMode,
   );
+  const companyLogo = useCompanyLogo();
   const [menusLoading, setMenusLoading] = useState(true);
   const [favorites, setFavorites] = useState<MenuFavoritesResponse>({
     folders: [],
@@ -775,6 +777,7 @@ function DashboardPage() {
       {!menusLoading && (
         <>
           <DashboardSidebar
+            logoImage={companyLogo}
             moduleItems={moduleItems}
             selectedModuleId={selectedModuleId}
             selectedModule={selectedModule}

@@ -28,6 +28,14 @@ export type TenantRunResult = {
   temporaryPassword?: string | null;
 };
 
+export type TenantMigrationResult = {
+  tenantId: number;
+  success: boolean;
+  appliedVersion: string;
+  pendingCount: number;
+  message?: string | null;
+};
+
 /** 다시 시도할 때 쓰는 저장된 입력값. */
 export type TenantRetryTarget = {
   tenantId: string;

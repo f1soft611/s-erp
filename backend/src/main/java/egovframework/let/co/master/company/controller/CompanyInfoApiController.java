@@ -53,6 +53,18 @@ public class CompanyInfoApiController {
         return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
     }
 
+    /** 모든 화면의 상단에 쓰므로 메뉴 권한 없이 로그인한 테넌트의 로고만 돌려준다. */
+    @GetMapping("/logo")
+    public ResultVO getCompanyLogo(
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        requireTenant(user);
+        Map<String, Object> item = new HashMap<String, Object>();
+        item.put("logoImage", companyInfoService.getCompanyLogo(user.getTenantId()));
+        Map<String, Object> resultMap = new HashMap<String, Object>();
+        resultMap.put("item", item);
+        return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
+    }
+
     @PutMapping
     public ResponseEntity<ResultVO> updateCompanyInfo(
             @RequestBody CompanyInfoVO payload,
@@ -79,10 +91,14 @@ public class CompanyInfoApiController {
         }
     }
 
-    private MenuPermissionVO requirePermission(LoginVO user, PermissionAction action) throws Exception {
+    private void requireTenant(LoginVO user) {
         if (user == null || user.getTenantId() == null || user.getTenantId().longValue() <= 0) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "인증 테넌트 정보를 확인할 수 없습니다.");
         }
+    }
+
+    private MenuPermissionVO requirePermission(LoginVO user, PermissionAction action) throws Exception {
+        requireTenant(user);
         MyMenuResponseVO tree = systemMenuService.getMyMenuTree(
                 user.getTenantId(), user.getId(), user.getRoleId(), user.getRoleCode());
         if (tree != null && tree.getMenus() != null) {

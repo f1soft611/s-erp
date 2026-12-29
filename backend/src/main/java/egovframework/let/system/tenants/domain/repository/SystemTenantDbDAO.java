@@ -86,6 +86,13 @@ public class SystemTenantDbDAO {
         return centralSql.update("SystemTenantDbDAO.markNormal", params);
     }
 
+    public void updateAppliedVersion(Long tenantId, String appliedVersion) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("tenantId", tenantId);
+        params.put("appliedVersion", appliedVersion);
+        centralSql.update("SystemTenantDbDAO.updateAppliedVersion", params);
+    }
+
     private static Map<String, Object> params(Long tenantId, String runId) {
         Map<String, Object> params = new HashMap<>();
         params.put("tenantId", tenantId);

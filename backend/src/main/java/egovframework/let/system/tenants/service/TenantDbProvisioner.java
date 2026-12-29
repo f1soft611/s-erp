@@ -33,6 +33,7 @@ public class TenantDbProvisioner {
     private final String url;
     private final String userName;
     private final String password;
+    private String[] locations = {"classpath:db/tenant"};
 
     @Autowired
     public TenantDbProvisioner(Environment env) {
@@ -182,10 +183,34 @@ public class TenantDbProvisioner {
         }
     }
 
+    /** 아직 적용하지 않은 SQL을 번호순으로 적용한다. 파일 하나가 한 트랜잭션이며 실패하면 거기서 멈춘다. */
+    public void migrate(String dbName) {
+        // 업무가 테이블을 잡고 있으면 ALTER 가 끝없이 기다리며 그 테이블의 새 조회까지 막는다.
+        flyway(dbName).initSql("SET lock_timeout = '10s'").load().migrate();
+    }
+
+    /** 마지막으로 성공한 SQL의 번호. */
+    public String currentVersion(String dbName) throws SQLException {
+        try (Connection connection = open(dbUrl(dbName));
+                Statement statement = connection.createStatement();
+                ResultSet result = statement.executeQuery("SELECT version FROM flyway_schema_history"
+                        + " WHERE success ORDER BY installed_rank DESC LIMIT 1")) {
+            if (!result.next()) {
+                throw new SQLException("no applied migration");
+            }
+            return result.getString(1);
+        }
+    }
+
+    /** 시험에서 다음 버전 파일을 더할 때 쓴다. */
+    void setLocations(String... locations) {
+        this.locations = locations;
+    }
+
     private FluentConfiguration flyway(String dbName) {
         return Flyway.configure()
                 .dataSource(dbUrl(dbName), userName, password)
-                .locations("classpath:db/tenant")
+                .locations(locations)
                 .placeholderReplacement(false);
     }
 

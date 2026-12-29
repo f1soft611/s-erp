@@ -17,7 +17,7 @@ import { DB_STATUS_LABELS } from './data/tenantData';
 import { fetchRetryTarget, fetchTenantRows } from './services/tenant.service';
 import type { TenantRetryTarget, TenantRow } from './types/tenant.types';
 
-// '업데이트 필요'는 적용 버전을 계산하기 전(④)에는 결과가 없어 검색 조건에서 뺀다.
+// '업데이트 필요'는 DB 상태 값이 아니라 대기 건수로 보여 주므로 검색 조건에서 뺀다.
 const DETAIL_FIELDS: PageSearchField[] = [
   { field: 'dbStatus', label: 'DB 상태', type: 'select', searchSpan: 1, options: Object.entries(DB_STATUS_LABELS).filter(([value]) => value !== 'UPDATE_REQUIRED').map(([value, label]) => ({ value, label })) },
   { field: 'use', label: '사용 여부', type: 'select', searchSpan: 1, options: [{ value: 'Y', label: '사용' }, { value: 'N', label: '미사용' }] },
@@ -133,19 +133,24 @@ export function TenantManagementPage({ isPlatformAdmin, selectedMenuPermissions,
           onDetailValuesChange={setDetailValues}
           onDetailSearch={setApplied}
         />
-        <Box sx={{ px: 2, pt: 2 }}>
+        <Box sx={{ flex: 1, minHeight: 0, p: 2, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           <PageMessageSlot>
-            {loadError ? <Alert severity="error">{loadError}</Alert> : null}
-            <Alert severity="warning">마이그레이션은 아직 동작하지 않습니다.</Alert>
+            {loadError ? <Alert severity="error" sx={{ mb: 2 }}>{loadError}</Alert> : null}
           </PageMessageSlot>
-        </Box>
-        <Box sx={{ flex: 1, minHeight: 0, p: 2, overflow: 'hidden' }}>
-          <TenantGrid rows={filtered} loading={loading} highlightKeyword={keyword.trim()} onDetail={setDetail} onMigrate={openMigration} />
+          <Box sx={{ flex: 1, minHeight: 0 }}>
+            <TenantGrid rows={filtered} loading={loading} highlightKeyword={keyword.trim()} onDetail={setDetail} onMigrate={openMigration} />
+          </Box>
         </Box>
       </PageLoadBoundary>
       {registerOpen || retryTarget ? <TenantRegisterDialog existingCodes={rows.map((row) => row.tenantCode)} retry={retryTarget} onClose={closeForm} /> : null}
       {detail ? <TenantDetailDialog tenant={detail} canRetry={Boolean(selectedMenuPermissions?.create)} onRetry={() => void openRetry(detail)} onClose={() => setDetail(undefined)} /> : null}
-      {migration ? <TenantMigrationDialog tenants={migration} onClose={() => setMigration(undefined)} /> : null}
+      {migration ? (
+        <TenantMigrationDialog
+          tenants={migration}
+          canApply={Boolean(selectedMenuPermissions?.update)}
+          onClose={(applied) => { setMigration(undefined); if (applied) void load(); }}
+        />
+      ) : null}
     </Box>
   );
 }

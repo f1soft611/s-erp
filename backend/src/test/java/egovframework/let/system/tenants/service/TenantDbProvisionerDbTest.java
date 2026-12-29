@@ -84,6 +84,22 @@ class TenantDbProvisionerDbTest {
     }
 
     @Test
+    void appliesNewScriptsOneTransactionEachAndStopsAtTheFailingOne() throws Exception {
+        TenantCreateRequestVO request = request("888-88-88888");
+        runAll(request, 108L, "Temp-Passw0rd", false);
+        String db = request.dbName();
+        TenantDbProvisioner next = new TenantDbProvisioner(baseUrl, "spike", "");
+        next.setLocations("classpath:db/tenant", "classpath:db/tenant-test-next");
+
+        assertThatThrownBy(() -> next.migrate(db)).isInstanceOf(RuntimeException.class);
+
+        assertThat(next.currentVersion(db)).isEqualTo("3");
+        // 업무가 테이블을 잡고 있으면 끝없이 기다리지 않는다.
+        assertThat(jdbc(db).queryForObject("SELECT lock_timeout FROM tb_migration_probe", String.class)).isEqualTo("10s");
+        assertThat(jdbc(db).queryForObject("SELECT to_regclass('tb_migration_probe_two') IS NULL", Boolean.class)).isTrue();
+    }
+
+    @Test
     void buildsATenantDatabaseWhoseTwoAdminsCanLogIn() throws Exception {
         TenantCreateRequestVO request = request("111-11-11111");
         runAll(request, 101L, "Temp-Passw0rd", false);
