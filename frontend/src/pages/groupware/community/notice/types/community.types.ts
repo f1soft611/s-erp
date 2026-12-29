@@ -144,6 +144,7 @@ export type NoticeCommentItem = {
   author: string;
   authorProfileImageUrl?: string | null;
   time: string;
+  createdAt?: string;
   content: string;
   isDeleted?: boolean;
   isEditable?: boolean;

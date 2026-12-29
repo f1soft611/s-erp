@@ -161,6 +161,7 @@ function normalizeCommentTree(
       author: comment.author,
       authorProfileImageUrl: comment.authorProfileImageUrl,
       time: comment.time,
+      createdAt: comment.createdAt,
       content: comment.content,
       isEditable: comment.isEditable,
       isDeleted: comment.isDeleted,

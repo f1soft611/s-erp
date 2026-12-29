@@ -87,6 +87,7 @@ describe('system comments', () => {
     const [item] = toFeedComments([system], options);
     expect(item).toMatchObject({ isSystemEvent: true, isEditable: false, content: system.body });
     expect(item.systemEventBadge?.label).toBe('변경');
+    expect(item.createdAt).toBe(system.createdAt);
   });
 });
 
@@ -97,6 +98,7 @@ describe('toFeedComments', () => {
     const [item] = toFeedComments([comment({ replies: [comment({ id: 'c2', authorId: 'u2', authorName: '이서연' })] })], options);
     expect(item).toMatchObject({ id: 'c1', author: '김민수', content: '<p>안녕하세요</p>' });
     expect(item.time).not.toBe('');
+    expect(item.createdAt).toBe('2026-11-26T09:00:00');
     expect(toFeedComments([comment({ authorProfileImage: '/img/a.png' })], options)[0].authorProfileImageUrl).toBe('/img/a.png');
     expect(item.replies?.[0]).toMatchObject({ id: 'c2', author: '이서연' });
   });
