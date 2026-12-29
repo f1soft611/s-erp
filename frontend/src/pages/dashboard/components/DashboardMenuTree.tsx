@@ -486,7 +486,12 @@ export function DashboardMenuTree({
             {recentMenuItems.length}
           </Typography>
         </Box>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+        <Box
+          role="list"
+          aria-label="최근 사용 목록"
+          // 5건 높이(46px × 5 + 간격 4px × 4)를 유지하고 나머지는 스크롤
+          sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, maxHeight: 246, overflowY: 'auto' }}
+        >
           {recentMenuItems.length === 0 ? (
             <Typography
               variant="caption"
@@ -509,6 +514,7 @@ export function DashboardMenuTree({
                   px: 1,
                   py: 0.7,
                   minHeight: 46,
+                  flexShrink: 0,
                   borderRadius: 1,
                   color: isDark ? '#dbeafe' : '#1e293b',
                   bgcolor: isDark

@@ -197,6 +197,7 @@ describe('Dashboard sidebar', () => {
     const recentRoleButton = screen.getByRole('button', { name: /권한관리/i });
     expect(recentRoleButton).toBeInTheDocument();
     expect(within(recentRoleButton).getByText(/환경설정/i)).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: '최근 사용 목록' })).toHaveStyle({ maxHeight: '246px', overflowY: 'auto' });
   });
 
   it('shows a compact profile action menu from the top app bar avatar control', async () => {
@@ -304,7 +305,7 @@ describe('Dashboard sidebar', () => {
       expect(window.sessionStorage.getItem(historyKey)).toBeNull();
     });
 
-    it('prefers persistent history and keeps only the latest five distinct menus', async () => {
+    it('prefers persistent history and keeps only the latest ten distinct menus', async () => {
       const historyKey = 's-erp:recent-menu-history';
       window.sessionStorage.clear();
       window.sessionStorage.setItem(historyKey, JSON.stringify([{
@@ -312,7 +313,7 @@ describe('Dashboard sidebar', () => {
         path: '/', visitedAt: Date.now() - 60_000,
       }]));
       window.localStorage.setItem(historyKey, JSON.stringify(
-        Array.from({ length: 8 }, (_, index) => ({
+        Array.from({ length: 12 }, (_, index) => ({
           menuId: `previous-${index}`, moduleId: 'dashboard', label: `저장 메뉴 ${index}`,
           path: '/', visitedAt: Date.now() - (index + 1) * 60_000,
         })),
@@ -323,8 +324,8 @@ describe('Dashboard sidebar', () => {
       expect(screen.queryByRole('button', { name: /과거 세션 메뉴/i })).not.toBeInTheDocument();
       await waitFor(() => {
         const entries = JSON.parse(window.localStorage.getItem(historyKey) ?? '[]');
-        expect(entries).toHaveLength(5);
-        expect(new Set(entries.map((entry: { menuId: string }) => entry.menuId)).size).toBe(5);
+        expect(entries).toHaveLength(10);
+        expect(new Set(entries.map((entry: { menuId: string }) => entry.menuId)).size).toBe(10);
         expect(entries[0].label).toBe('종합현황');
       });
     });
