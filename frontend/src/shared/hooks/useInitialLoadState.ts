@@ -34,8 +34,8 @@ export function useInitialLoadState({ networkOnly = false }: { networkOnly?: boo
     if (hasSucceeded.current) return;
     if (isRequestAborted(cause)) return;
     const kind = toPageLoadError(cause);
-    if (networkOnly && kind !== 'network') return;
-    setError(kind);
+    // 다시 시도가 서버에 닿아 다른 오류로 끝나면 이전 연결 실패 화면을 내려 화면 내 메시지를 보이게 한다.
+    setError(networkOnly && kind !== 'network' ? null : kind);
   }, [networkOnly]);
 
   return useMemo(

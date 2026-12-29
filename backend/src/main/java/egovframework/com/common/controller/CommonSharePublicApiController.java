@@ -1,5 +1,8 @@
 package egovframework.com.common.controller;
 
+import java.time.Clock;
+import egovframework.let.system.tenants.routing.TenantDbContext;
+import egovframework.let.system.tenants.routing.TenantDbRoutes;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -52,21 +55,29 @@ public class CommonSharePublicApiController {
     private final CommonMailSendService mailSendService;
     private final ShareRateLimiter rateLimiter;
     private final ObjectMapper objectMapper;
+    private final TenantDbRoutes routes;
+    // 메일 프록시는 여러 수신자가 같은 IP를 쓰므로 공유 링크보다 넉넉한 별도 한도를 둔다.
+    private final ShareRateLimiter pixelLimiter = new ShareRateLimiter(300, Clock.systemDefaultZone());
 
     public CommonSharePublicApiController(ResultVoHelper resultVoHelper, CommonShareService shareService,
-            CommonMailSendService mailSendService, ShareRateLimiter rateLimiter, ObjectMapper objectMapper) {
+            CommonMailSendService mailSendService, ShareRateLimiter rateLimiter, ObjectMapper objectMapper,
+            TenantDbRoutes routes) {
         this.resultVoHelper = resultVoHelper;
         this.shareService = shareService;
         this.mailSendService = mailSendService;
         this.rateLimiter = rateLimiter;
         this.objectMapper = objectMapper;
+        this.routes = routes;
     }
 
     @Operation(summary = "공유 링크 상태(내용 없음)")
     @GetMapping("/shares/{token}")
     public ResponseEntity<ResultVO> meta(@PathVariable String token, HttpServletRequest request) throws Exception {
         throttle(request);
-        ShareMeta meta = shareService.findMeta(token, clientIp(request), userAgent(request));
+        ShareMeta meta;
+        try (TenantDbContext.Scope scope = routes.openForToken(token)) {
+            meta = shareService.findMeta(token, clientIp(request), userAgent(request));
+        }
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("available", meta.isAvailable());
         result.put("docType", meta.getDocType());
@@ -80,7 +91,7 @@ public class CommonSharePublicApiController {
     public ResponseEntity<ResultVO> verify(@PathVariable String token, @RequestBody(required = false) VerifyRequest body,
             HttpServletRequest request) throws Exception {
         throttle(request);
-        try {
+        try (TenantDbContext.Scope scope = routes.openForToken(token)) {
             String payload = shareService.verify(token, body == null ? null : body.getCode(), clientIp(request),
                     userAgent(request));
             Map<String, Object> result = new HashMap<String, Object>();
@@ -98,17 +109,22 @@ public class CommonSharePublicApiController {
     @PostMapping("/shares/{token}/print-log")
     public ResponseEntity<Void> printLog(@PathVariable String token, HttpServletRequest request) throws Exception {
         throttle(request);
-        shareService.logPrint(token, clientIp(request), userAgent(request));
+        try (TenantDbContext.Scope scope = routes.openForToken(token)) {
+            shareService.logPrint(token, clientIp(request), userAgent(request));
+        }
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
     @Operation(summary = "메일 열람 트래킹 픽셀")
     @GetMapping("/mail-track/{trackToken}.gif")
-    public ResponseEntity<byte[]> track(@PathVariable String trackToken) throws Exception {
-        try {
-            mailSendService.recordPixelOpen(trackToken);
-        } catch (RuntimeException e) {
-            // 기록 실패가 메일 화면에 영향을 주지 않도록 같은 이미지를 돌려준다.
+    public ResponseEntity<byte[]> track(@PathVariable String trackToken, HttpServletRequest request) throws Exception {
+        // 한도를 넘으면 기록만 하지 않는다. 로그인 없이 부를 수 있어 테넌트 DB의 작은 연결 풀을 지켜야 한다.
+        if (pixelLimiter.tryAcquire(clientIp(request))) {
+            try (TenantDbContext.Scope scope = routes.openForToken(trackToken)) {
+                mailSendService.recordPixelOpen(trackToken);
+            } catch (RuntimeException e) {
+                // 기록 실패가 메일 화면에 영향을 주지 않도록 같은 이미지를 돌려준다.
+            }
         }
         return ResponseEntity.ok().contentType(MediaType.IMAGE_GIF).cacheControl(CacheControl.noStore())
                 .body(TRANSPARENT_GIF);

@@ -66,6 +66,15 @@ class SystemPolicySecurityApiPostgresIntegrationTest {
             egovframework.let.system.protection.MenuPermissionGuard.class })
     static class Config {
         @Bean
+        egovframework.let.system.tenants.routing.TenantDbRoutes tenantDbRoutes() {
+            egovframework.let.system.tenants.routing.TenantDbRoutes routes =
+                    org.mockito.Mockito.mock(egovframework.let.system.tenants.routing.TenantDbRoutes.class);
+            org.mockito.Mockito.when(routes.byTenantId(org.mockito.ArgumentMatchers.any())).thenAnswer(
+                    call -> egovframework.let.system.tenants.routing.TenantDbRoutes.Route.central(call.getArgument(0)));
+            return routes;
+        }
+
+        @Bean
         DataSource dataSource() throws Exception {
             DriverManagerDataSource source = new DriverManagerDataSource(System.getenv("SALES_DECIMAL_TEST_URL"),
                     "postgres", System.getenv().getOrDefault("SALES_DECIMAL_TEST_PASSWORD", ""));

@@ -14,6 +14,10 @@ public class CompanyInfoDAO extends EgovAbstractMapper {
         return selectOne("CompanyInfoDAO.selectCompanyInfo", tenantId);
     }
 
+    public String selectCompanyLogo(Long tenantId) throws Exception {
+        return selectOne("CompanyInfoDAO.selectCompanyLogo", tenantId);
+    }
+
     public int updateCompanyInfo(Map<String, Object> params) throws Exception {
         return update("CompanyInfoDAO.updateCompanyInfo", params);
     }

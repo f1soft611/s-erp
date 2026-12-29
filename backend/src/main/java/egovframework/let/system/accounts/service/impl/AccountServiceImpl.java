@@ -221,14 +221,17 @@ public class AccountServiceImpl extends EgovAbstractServiceImpl implements Accou
         params.put("tenantId", tenantId);
         params.put("loginId", loginId);
         List<AccountRoleVO> roles = accountDAO.selectAccountRoles(params);
+        boolean admin = false;
         if (roles != null) {
             for (AccountRoleVO role : roles) {
-                if (ADMIN_ROLE_CODES.contains(role.getRoleCode())) {
-                    return true;
+                // 플랫폼 관리자는 회사의 관리자로 세지 않으므로 마지막 관리자 검사 대상도 아니다.
+                if (PlatformAdminGuard.isPlatformAdminRole(role.getRoleCode())) {
+                    return false;
                 }
+                admin = admin || ADMIN_ROLE_CODES.contains(role.getRoleCode());
             }
         }
-        return false;
+        return admin;
     }
 
     private boolean containsAdminCode(List<String> codes) {
@@ -283,7 +286,7 @@ public class AccountServiceImpl extends EgovAbstractServiceImpl implements Accou
     }
 
     /** 대문자·소문자·숫자를 각 1자 이상 포함하고 혼동하기 쉬운 문자(0 O o 1 l I)를 뺀 12자. */
-    static String generateTemporaryPassword() {
+    public static String generateTemporaryPassword() {
         char[] chars = new char[TEMP_PASSWORD_LENGTH];
         chars[0] = UPPER.charAt(RANDOM.nextInt(UPPER.length()));
         chars[1] = LOWER.charAt(RANDOM.nextInt(LOWER.length()));

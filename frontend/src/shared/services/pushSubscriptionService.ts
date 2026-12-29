@@ -4,6 +4,8 @@ import {
   unregisterPushSubscription,
   type PushSubscriptionStatus,
 } from './pushSubscriptionApi';
+import { getStoredAuth } from './authService';
+import { isOtherTenantSubscription, rememberPushTenant } from './pushTenant';
 
 export type PushDeviceState = 'loading' | 'enabled' | 'disabled' | 'denied' | 'unsupported' | 'error';
 
@@ -127,7 +129,15 @@ export async function enablePushOnCurrentDevice(): Promise<PushDeviceStatus> {
   );
   if (!status.enabled) throw new Error('웹 푸시 기능을 사용할 수 없습니다.');
   if (subscription && status.currentDevice.subscribed) {
+    rememberPushTenant(getStoredAuth()?.tenantCode);
     return statusFromApi(status, true);
+  }
+
+  // 테넌트마다 DB가 달라, 다른 테넌트에서 만든 구독을 그대로 쓰면 그쪽 알림이 계속 온다.
+  // 새 주소를 만들면 이전 주소는 만료 응답을 받아 꺼진다.
+  if (subscription && isOtherTenantSubscription(getStoredAuth()?.tenantCode)) {
+    await subscription.unsubscribe();
+    subscription = null;
   }
 
   if (!subscription) {
@@ -142,6 +152,7 @@ export async function enablePushOnCurrentDevice(): Promise<PushDeviceStatus> {
 
   try {
     const registrationResult = await registerPushSubscription(readSubscription(subscription));
+    rememberPushTenant(getStoredAuth()?.tenantCode);
     return {
       state: 'enabled',
       enabled: true,

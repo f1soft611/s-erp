@@ -24,5 +24,11 @@ class CompanyStampMapperTest {
         params.put("stampImage", "");
         String deletion = config.getMappedStatement("CompanyInfoDAO.updateCompanyInfo").getBoundSql(params).getSql();
         assertThat(deletion).contains("stamp_image = NULLIF(");
+        assertThat(deletion).doesNotContain("logo_image");
+        params.put("logoImage", "");
+        String logoDeletion = config.getMappedStatement("CompanyInfoDAO.updateCompanyInfo").getBoundSql(params).getSql();
+        assertThat(logoDeletion).contains("logo_image = NULLIF(");
+        assertThat(config.getMappedStatement("CompanyInfoDAO.selectCompanyLogo").getBoundSql(9L).getSql())
+                .contains("logo_image", "tenant_id", "use_at = 'Y'");
     }
 }

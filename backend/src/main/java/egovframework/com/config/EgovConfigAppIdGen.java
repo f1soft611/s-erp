@@ -45,6 +45,11 @@ public class EgovConfigAppIdGen {
 	@Qualifier("egovDataSource")
 	DataSource egovDataSource;
 
+	/** 업무 연결을 쥔 채 채번하는 코드 생성기용. 업무 풀이 비어 있어도 번호를 받는다. */
+	@Autowired
+	@Qualifier("sequenceDataSource")
+	DataSource sequenceDataSource;
+
 	// 구현 방법 1:
 
 	/**
@@ -1826,7 +1831,7 @@ public class EgovConfigAppIdGen {
 	}
 	@Bean(destroyMethod = "destroy")
 	public EgovTableIdGnrServiceImpl codeIdGnrService() {
-		return new EgovIdGnrBuilder().setDataSource(egovDataSource)
+		return new EgovIdGnrBuilder().setDataSource(sequenceDataSource)
 				.setEgovIdGnrStrategyImpl(new EgovIdGnrStrategyImpl())
 				.setBlockSize(1)
 				.setTable("IDS")
@@ -1838,7 +1843,7 @@ public class EgovConfigAppIdGen {
 	}
 	@Bean(destroyMethod = "destroy")
 	public EgovTableIdGnrServiceImpl customerCodeIdGnrService() {
-		return new EgovIdGnrBuilder().setDataSource(egovDataSource)
+		return new EgovIdGnrBuilder().setDataSource(sequenceDataSource)
 				.setEgovIdGnrStrategyImpl(new EgovIdGnrStrategyImpl())
 				.setBlockSize(1)
 				.setTable("IDS")
@@ -1850,7 +1855,7 @@ public class EgovConfigAppIdGen {
 	}
 	@Bean(destroyMethod = "destroy")
 	public EgovTableIdGnrServiceImpl materialCodeIdGnrService() {
-		return new EgovIdGnrBuilder().setDataSource(egovDataSource)
+		return new EgovIdGnrBuilder().setDataSource(sequenceDataSource)
 				.setEgovIdGnrStrategyImpl(new EgovIdGnrStrategyImpl())
 				.setBlockSize(1)
 				.setTable("IDS")
@@ -1862,7 +1867,7 @@ public class EgovConfigAppIdGen {
 	}
 	@Bean(destroyMethod = "destroy")
 	public EgovTableIdGnrServiceImpl warehouseCodeIdGnrService() {
-		return new EgovIdGnrBuilder().setDataSource(egovDataSource)
+		return new EgovIdGnrBuilder().setDataSource(sequenceDataSource)
 				.setEgovIdGnrStrategyImpl(new EgovIdGnrStrategyImpl())
 				.setBlockSize(1)
 				.setTable("IDS")

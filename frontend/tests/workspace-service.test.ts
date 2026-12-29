@@ -415,3 +415,21 @@ describe('workspace service mentions', () => {
     });
   });
 });
+
+describe('워크스페이스 화면 설정의 테넌트 구분', () => {
+  it('테넌트마다 따로 저장하고, 기존 설정은 이어받는다', async () => {
+    const { loadPrefs, savePrefs } = await import('../src/pages/groupware/community/workspace/services/workspace.service');
+    const room = { id: '1', columns: [] } as never;
+    window.localStorage.clear();
+    window.localStorage.setItem('s-erp:workspace:5:prefs:1', JSON.stringify({ keyword: '기존' }));
+    window.localStorage.setItem('s-erp-auth', JSON.stringify({ tenantCode: 'T1111111111' }));
+    expect(loadPrefs('5', room).keyword).toBe('기존');
+
+    savePrefs('5', '1', { ...loadPrefs('5', room), keyword: '첫째' });
+    window.localStorage.setItem('s-erp-auth', JSON.stringify({ tenantCode: 'T2222222222' }));
+    savePrefs('5', '1', { ...loadPrefs('5', room), keyword: '둘째' });
+    window.localStorage.setItem('s-erp-auth', JSON.stringify({ tenantCode: 'T1111111111' }));
+    expect(loadPrefs('5', room).keyword).toBe('첫째');
+    window.localStorage.clear();
+  });
+});

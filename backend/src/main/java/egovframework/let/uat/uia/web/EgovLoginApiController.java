@@ -1,5 +1,8 @@
 package egovframework.let.uat.uia.web;
 
+import java.util.concurrent.Callable;
+import egovframework.let.system.tenants.routing.TenantDbContext;
+import egovframework.let.system.tenants.routing.TenantDbRoutes;
 import java.util.HashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -52,6 +55,9 @@ public class EgovLoginApiController {
 
     @Autowired
     private EgovJwtTokenUtil jwtTokenUtil;
+
+    @Autowired
+    private TenantDbRoutes tenantDbRoutes;
 
     /** 접속 이력 기록. 설정되지 않은 환경(단위 테스트 등)에서는 기록을 건너뛴다. */
     @Autowired(required = false)
@@ -162,9 +168,14 @@ public class EgovLoginApiController {
     })
     @PostMapping(value = "/auth/login", consumes = {MediaType.APPLICATION_JSON_VALUE, MediaType.TEXT_HTML_VALUE})
     public HashMap<String, Object> actionLogin(@RequestBody LoginVO loginVO, HttpServletRequest request) throws Exception {
+        // 본문에서 보낸 tenantId 는 비우기 전에 담아 둔다(위조 가능한 값의 실패는 이력에 남기지 않는다).
+        Long clientTenantId = loginVO.getTenantId();
+        return inTenantDb(loginVO, () -> sessionLogin(loginVO, clientTenantId, request));
+    }
+
+    private HashMap<String, Object> sessionLogin(LoginVO loginVO, Long clientTenantId, HttpServletRequest request) throws Exception {
         HashMap<String, Object> resultMap = new HashMap<>();
 
-        Long clientTenantId = loginVO.getTenantId();
         LoginVO loginResultVO = loginService.actionLogin(loginVO);
         if (loginResultVO != null && loginResultVO.getId() != null && !"".equals(loginResultVO.getId())) {
             request.getSession().setAttribute("LoginVO", loginResultVO);
@@ -188,9 +199,13 @@ public class EgovLoginApiController {
     })
     @PostMapping(value = "/auth/login-jwt")
     public HashMap<String, Object> actionLoginJWT(@RequestBody LoginVO loginVO, HttpServletRequest request, ModelMap model) throws Exception {
+        Long clientTenantId = loginVO.getTenantId();
+        return inTenantDb(loginVO, () -> jwtLogin(loginVO, clientTenantId, request));
+    }
+
+    private HashMap<String, Object> jwtLogin(LoginVO loginVO, Long clientTenantId, HttpServletRequest request) throws Exception {
         HashMap<String, Object> resultMap = new HashMap<>();
 
-        Long clientTenantId = loginVO.getTenantId();
         LoginVO loginResultVO = loginService.actionLogin(loginVO);
         if (loginResultVO != null && loginResultVO.getId() != null && !loginResultVO.getId().equals("")) {
             String jwtToken = jwtTokenUtil.generateToken(loginResultVO);
@@ -218,27 +233,33 @@ public class EgovLoginApiController {
     })
     @PostMapping(value = "/auth/login-jwt/admin")
     public HashMap<String, Object> actionLoginAdminJWT(@RequestBody LoginVO loginVO, HttpServletRequest request) throws Exception {
-        HashMap<String, Object> resultMap = new HashMap<>();
-
         Long clientTenantId = loginVO.getTenantId();
-        LoginVO loginResultVO = loginService.actionLogin(loginVO);
-        if (loginResultVO != null && loginResultVO.getId() != null && !"".equals(loginResultVO.getId())) {
-            String jwtToken = jwtTokenUtil.generateToken(loginResultVO);
-            String refreshToken = jwtTokenUtil.generateRefreshToken(loginResultVO);
-            request.getSession().setAttribute("LoginVO", loginResultVO);
-            resultMap.put("resultVO", loginResultVO);
-            resultMap.put("jToken", jwtToken);
-            resultMap.put("refreshToken", refreshToken);
-            resultMap.put("resultCode", "200");
-            resultMap.put("resultMessage", "성공 !!!");
-            recordLoginSuccess(loginResultVO, request);
-        } else {
-            resultMap.put("resultVO", loginResultVO);
-            resultMap.put("resultCode", "300");
-            resultMap.put("resultMessage", loginFailureMessage(loginResultVO));
-            recordLoginFailure(clientTenantId, loginVO, loginResultVO, request);
+        return inTenantDb(loginVO, () -> jwtLogin(loginVO, clientTenantId, request));
+    }
+
+
+    /**
+     * 테넌트코드가 가리키는 DB에서 로그인한다. 코드가 있으면 본문의 tenantId 는 믿지 않는다
+     * (서비스는 tenantId 가 있으면 코드보다 먼저 쓴다).
+     */
+    private HashMap<String, Object> inTenantDb(LoginVO loginVO, Callable<HashMap<String, Object>> login)
+            throws Exception {
+        String tenantCode = loginVO.getTenantCode() == null ? "" : loginVO.getTenantCode().trim();
+        TenantDbRoutes.Route route = null;
+        if (!tenantCode.isEmpty()) {
+            loginVO.setTenantId(null);
+            route = tenantDbRoutes == null ? null : tenantDbRoutes.byTenantCode(tenantCode);
         }
-        return resultMap;
+        if (route != null && route.isBlocked()) {
+            HashMap<String, Object> resultMap = new HashMap<>();
+            resultMap.put("resultVO", new LoginVO());
+            resultMap.put("resultCode", "300");
+            resultMap.put("resultMessage", loginFailureMessage(new LoginVO()));
+            return resultMap;
+        }
+        try (TenantDbContext.Scope scope = TenantDbContext.use(route == null ? null : route.getDbName())) {
+            return login.call();
+        }
     }
 
     @Operation(summary = "JWT 토큰 리프레쉬", description = "리프레쉬 토큰을 사용하여 새로운 액세스 토큰을 발급받습니다", tags = {"EgovLoginApiController"})
@@ -263,12 +284,24 @@ public class EgovLoginApiController {
             return resultMap;
         }
 
+        TenantDbContext.Scope scope = null;
         try {
             LoginVO loginVO = jwtTokenUtil.getLoginVOFromToken(refreshToken);
             if (loginVO == null) {
                 resultMap.put("resultCode", "401");
                 resultMap.put("resultMessage", "토큰에서 사용자 정보를 추출할 수 없습니다");
                 return resultMap;
+            }
+
+            if (tenantDbRoutes != null) {
+                TenantDbRoutes.Route route = loginVO.getTenantId() == null
+                        ? null : tenantDbRoutes.refresh(loginVO.getTenantId());
+                if (route == null || route.isBlocked()) {
+                    resultMap.put("resultCode", "401");
+                    resultMap.put("resultMessage", "사용할 수 없는 계정입니다");
+                    return resultMap;
+                }
+                scope = TenantDbContext.use(route.getDbName());
             }
 
             // 미허용·퇴직 처리된 계정은 갱신 토큰이 남아 있어도 더 이상 이어서 쓰지 못하게 한다.
@@ -288,6 +321,10 @@ public class EgovLoginApiController {
             log.error("토큰 리프레쉬 실패: " + e.getMessage(), e);
             resultMap.put("resultCode", "500");
             resultMap.put("resultMessage", "토큰 리프레쉬 실패");
+        } finally {
+            if (scope != null) {
+                scope.close();
+            }
         }
         return resultMap;
     }

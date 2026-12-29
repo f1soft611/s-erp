@@ -142,6 +142,18 @@ class AccountServiceImplTest {
         verify(accountDAO, never()).updateUseAt(anyMap());
     }
 
+    /** 플랫폼 관리자는 회사 관리자 수와 무관하다. 그 계정을 바꿔도 회사 관리자는 줄지 않는다. */
+    @Test
+    void aPlatformAdminIsNotTreatedAsACompanyAdministrator() throws Exception {
+        when(accountDAO.selectAccountRoles(anyMap())).thenReturn(Arrays.asList(
+                role(TARGET, 2L, "ADMIN"), role(TARGET, 1L, "PLATFORM_ADMIN")));
+        when(accountDAO.selectOtherAdminCount(anyMap())).thenReturn(0);
+
+        service.updateStatus(TENANT, ACTOR_USER, ACTOR_LOGIN, TARGET, "N", true);
+
+        verify(accountDAO).updateUseAt(anyMap());
+    }
+
     @Test
     void enablingNeverNeedsTheAdministratorCheck() throws Exception {
         when(accountDAO.selectAccountRoles(anyMap())).thenReturn(Collections.singletonList(role(TARGET, 2L, "ADMIN")));

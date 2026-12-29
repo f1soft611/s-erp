@@ -41,6 +41,15 @@ describe('server connection failure classification', () => {
     expect(result.current.error).toBe('network');
   });
 
+  it('drops the connection failure when a networkOnly retry reaches the server and fails there', () => {
+    const { result } = renderHook(() => useInitialLoadState({ networkOnly: true }));
+    act(() => result.current.fail(new ApiNetworkError()));
+    act(() => result.current.start());
+    act(() => result.current.fail(new ApiResponseError('server', 500)));
+    expect(result.current.error).toBeNull();
+    expect(result.current.loading).toBe(false);
+  });
+
   it('hides the decimal policy notice when the page failure already covers a connection failure', () => {
     const view = render(<SalesDecimalPolicyError status="error" network />);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

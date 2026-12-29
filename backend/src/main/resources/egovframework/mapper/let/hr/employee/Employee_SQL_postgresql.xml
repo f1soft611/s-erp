@@ -413,6 +413,15 @@
         ON CONFLICT (login_id, role_id) DO NOTHING
     </insert>
 
+    <select id="isPlatformAdminAccount" parameterType="map" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+              FROM tb_login_account_role lr
+              JOIN tb_role r ON r.role_id = lr.role_id
+             WHERE lr.login_id = #{loginId}
+               AND TRIM(r.role_code) = 'PLATFORM_ADMIN')
+    </select>
+
     <update id="updateLoginProfileImage" parameterType="map">
         UPDATE tb_login_account
         SET profile_image = #{profileImage,jdbcType=VARCHAR},

@@ -168,6 +168,33 @@ describe('company info page', () => {
     expect(screen.queryByAltText('회사 직인 미리보기')).not.toBeInTheDocument();
   });
 
+  it('previews a selected logo, saves it and announces it for the sidebar', async () => {
+    const announced = vi.fn();
+    window.addEventListener('s-erp:company-logo-changed', announced);
+    apiMocks.apiPut.mockResolvedValue({ item: { ...company, logoImage: 'data:image/png;base64,bG9nbw==' } });
+    renderPage();
+    await screen.findByRole('textbox', { name: '회사명' });
+    fireEvent.change(screen.getByLabelText('회사 로고 파일'), {
+      target: { files: [new File(['logo'], 'logo.png', { type: 'image/png' })] },
+    });
+    expect(await screen.findByAltText('회사 로고 미리보기')).toHaveAttribute('src', 'data:image/png;base64,bG9nbw==');
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(announced).toHaveBeenCalled());
+    expect(apiMocks.apiPut.mock.calls[0][1]).toHaveProperty('logoImage', 'data:image/png;base64,bG9nbw==');
+    expect(apiMocks.apiPut.mock.calls[0][1]).not.toHaveProperty('stampImage');
+    expect((announced.mock.calls[0][0] as CustomEvent).detail).toBe('data:image/png;base64,bG9nbw==');
+    window.removeEventListener('s-erp:company-logo-changed', announced);
+  });
+
+  it('deletes a saved logo with an empty value', async () => {
+    apiMocks.apiGet.mockResolvedValue({ item: { ...company, logoImage: 'data:image/png;base64,bG9nbw==' } });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: '로고 삭제' }));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(apiMocks.apiPut).toHaveBeenCalled());
+    expect(apiMocks.apiPut.mock.calls[0][1]).toHaveProperty('logoImage', '');
+  });
+
   it('does not save while a selected seal file is still being read', async () => {
     let finishRead: (() => void) | undefined;
     const reader = {

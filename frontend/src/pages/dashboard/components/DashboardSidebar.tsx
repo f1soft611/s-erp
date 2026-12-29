@@ -20,6 +20,7 @@ type DashboardSidebarProps = {
   selectedModule: ModuleItem;
   favorites?: MenuFavoritesResponse;
   favoritesSelected?: boolean;
+  logoImage?: string;
   onFavoritesSelect?: () => void;
   onFavoritesMore?: () => void;
   onFavoriteMenuSelect?: (moduleId: string, menuId: string) => void;
@@ -44,6 +45,7 @@ export function DashboardSidebar({
   selectedModule,
   favorites,
   favoritesSelected = false,
+  logoImage,
   onFavoritesSelect,
   onFavoritesMore,
   onFavoriteMenuSelect,
@@ -72,6 +74,7 @@ export function DashboardSidebar({
         selectedModuleId={selectedModuleId}
         hasFavorites={Boolean(favorites?.favorites.length)}
         favoritesSelected={favoritesSelected}
+        logoImage={logoImage}
         onModuleChange={onModuleChange}
         onFavoritesSelect={onFavoritesSelect}
       />

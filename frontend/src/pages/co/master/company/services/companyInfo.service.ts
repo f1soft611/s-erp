@@ -23,6 +23,7 @@ function normalizeCompanyInfo(source: ApiRow): CompanyInfo {
     telephoneNo: toText(source.telephoneNo),
     facsimileNo: toText(source.facsimileNo),
     stampImage: toText(source.stampImage),
+    logoImage: toText(source.logoImage),
     ...(toText(source.headquartersCustomerName) ? { headquartersCustomerName: toText(source.headquartersCustomerName) } : {}),
   };
 }
@@ -35,7 +36,7 @@ export async function fetchCompanyInfo(): Promise<CompanyInfo> {
   return normalizeCompanyInfo(result.item);
 }
 
-export async function updateCompanyInfo(payload: Omit<CompanyInfo, 'stampImage'> & { stampImage?: string }): Promise<CompanyInfo> {
+export async function updateCompanyInfo(payload: Omit<CompanyInfo, 'stampImage' | 'logoImage'> & { stampImage?: string; logoImage?: string }): Promise<CompanyInfo> {
   const result = await apiPut<{ item?: unknown }>(
     '/api/v1/co/master/company',
     payload,

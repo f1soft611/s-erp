@@ -1,5 +1,6 @@
 package egovframework.com.common.service.impl;
 
+import egovframework.let.system.tenants.routing.TenantLinkToken;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Arrays;
@@ -103,7 +104,7 @@ public class CommonShareServiceImpl implements CommonShareService {
         vo.setExpiresAt(new Date(clock.millis() + expireDays * DAY_MS));
         vo.setCreatedBy(userId);
         for (int attempt = 0; attempt < 5; attempt++) {
-            vo.setShareToken(generator.newShortToken());
+            vo.setShareToken(TenantLinkToken.mark(tenantId, generator.newShortToken()));
             try {
                 Long shareId = dao.insertShare(vo);
                 if (shareId != null) {
@@ -210,7 +211,7 @@ public class CommonShareServiceImpl implements CommonShareService {
     }
 
     private boolean isShortToken(String token) {
-        return token != null && token.matches("[A-Za-z0-9_-]{21}[AQgw]");
+        return TenantLinkToken.isShortCode(token);
     }
 
     private String statusOf(CommonShareLinkVO share) {

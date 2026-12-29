@@ -128,6 +128,13 @@
         <foreach collection="adminRoleCodes" item="code" open="(" separator="," close=")">
             #{code}
         </foreach>
+          <!-- 플랫폼 관리자는 회사의 관리자로 세지 않는다. -->
+          AND NOT EXISTS (
+              SELECT 1
+                FROM tb_login_account_role plr
+                JOIN tb_role pr ON pr.role_id = plr.role_id
+               WHERE plr.login_id = la.login_id
+                 AND TRIM(pr.role_code) = 'PLATFORM_ADMIN')
     </select>
 
     <select id="selectUsableRoleCodes" parameterType="map" resultType="string">

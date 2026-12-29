@@ -1,5 +1,6 @@
 package egovframework.com.common.service.impl;
 
+import egovframework.let.system.tenants.routing.TenantLinkToken;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -36,7 +37,7 @@ public class CommonShortLinkServiceImpl implements CommonShortLinkService {
         }
         requireReadable(user, contentType, contentId);
         for (int attempt = 0; attempt < 5; attempt++) {
-            String code = generator.newShortToken();
+            String code = TenantLinkToken.mark(user.getTenantId(), generator.newShortToken());
             if (dao.insertInternal(code, user.getTenantId(), contentType, contentId, user.getId()) == 1) {
                 return code;
             }
@@ -46,7 +47,7 @@ public class CommonShortLinkServiceImpl implements CommonShortLinkService {
 
     public CommonShortLinkVO resolveInternal(LoginVO user, String code) throws Exception {
         requireUser(user);
-        if (code == null || !code.matches("[A-Za-z0-9_-]{21}[AQgw]")) {
+        if (!TenantLinkToken.isShortCode(code)) {
             throw unavailable();
         }
         CommonShortLinkVO row = dao.findByCode(code);
@@ -58,7 +59,7 @@ public class CommonShortLinkServiceImpl implements CommonShortLinkService {
     }
 
     public String scopeOf(String code) {
-        if (code == null || !code.matches("[A-Za-z0-9_-]{21}[AQgw]")) {
+        if (!TenantLinkToken.isShortCode(code)) {
             return null;
         }
         CommonShortLinkVO row = dao.findByCode(code);

@@ -1,5 +1,7 @@
 package egovframework.com.jwt;
 
+import egovframework.let.system.tenants.routing.TenantDbContext;
+import egovframework.let.system.tenants.routing.TenantDbRoutes;
 import egovframework.com.cmm.LoginVO;
 import egovframework.let.utl.fcc.service.EgovStringUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +32,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     @Autowired
     private EgovJwtTokenUtil jwtTokenUtil;
+    @Autowired
+    private TenantDbRoutes tenantDbRoutes;
     public static final String HEADER_STRING = "Authorization";
     public static final String PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
     private static final String PASSWORD_CHANGE_PATH = "/api/v1/users/me/password";
@@ -56,6 +60,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
 
+        String dbName = null;
+
         // step 2. 토큰에 내용이 있는지 확인해서 id값을 가져옴
         // Exception 핸들링 추가처리 (토큰 유효성, 토큰 변조 여부, 토큰 만료여부)
         // 내부적으로 parse하는 과정에서 해당 여부들이 검증됨
@@ -75,6 +81,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
+            if (tenantDbRoutes != null && usesTokenTenant(req)) {
+                TenantDbRoutes.Route route;
+                try {
+                    route = loginVO.getTenantId() == null ? null : tenantDbRoutes.byTenantId(loginVO.getTenantId());
+                } catch (RuntimeException e) {
+                    // 어느 DB인지 모른 채 진행하면 중앙 DB를 쓰게 되므로 멈춘다.
+                    logger.error("tenant database lookup failed: " + e.getClass().getName());
+                    SecurityContextHolder.clearContext();
+                    res.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+                    return;
+                }
+                if (route == null || route.isBlocked()) {
+                    SecurityContextHolder.clearContext();
+                    chain.doFilter(req, res);
+                    return;
+                }
+                dbName = route.getDbName();
+            }
+
             String role = mapRoleCode(loginVO);
 
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
@@ -90,7 +115,24 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             logger.warn("Invalid JWT token: " + e.getMessage());
         }
 
-        chain.doFilter(req, res);
+        try (TenantDbContext.Scope scope = TenantDbContext.use(dbName)) {
+            chain.doFilter(req, res);
+        }
+    }
+
+    /** 공개 링크와 로그인·갱신은 붙어 온 토큰의 테넌트를 따르지 않는다. 로그아웃만 접속 이력 때문에 따른다. */
+    private boolean usesTokenTenant(HttpServletRequest req) {
+        String path = pathOf(req);
+        if (path.startsWith("/api/public/")) {
+            return false;
+        }
+        return !path.startsWith("/auth/") || "/auth/logout".equals(path);
+    }
+
+    private String pathOf(HttpServletRequest req) {
+        String uri = req.getRequestURI() == null ? "" : req.getRequestURI();
+        String contextPath = req.getContextPath() == null ? "" : req.getContextPath();
+        return uri.startsWith(contextPath) ? uri.substring(contextPath.length()) : uri;
     }
 
     private boolean isAllowedWhilePasswordChangeRequired(HttpServletRequest req) {

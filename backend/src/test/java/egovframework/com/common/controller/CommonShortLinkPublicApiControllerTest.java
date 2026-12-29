@@ -21,16 +21,19 @@ class CommonShortLinkPublicApiControllerTest {
     void classificationReturnsOnlyScopeAndDisablesCaching() throws Exception {
         CommonShortLinkServiceImpl service = mock(CommonShortLinkServiceImpl.class);
         ShareRateLimiter limiter = mock(ShareRateLimiter.class);
-        String code = "AAAAAAAAAAAAAAAAAAAAAA";
+        String code = "7~AAAAAAAAAAAAAAAAAAAAAA";
+        egovframework.let.system.tenants.routing.TenantDbRoutes routes =
+                mock(egovframework.let.system.tenants.routing.TenantDbRoutes.class);
         when(limiter.tryAcquire(anyString())).thenReturn(true);
         when(service.scopeOf(code)).thenReturn("INTERNAL");
         MockMvc mvc = MockMvcBuilders.standaloneSetup(
-                new CommonShortLinkPublicApiController(service, limiter, new ResultVoHelper())).build();
+                new CommonShortLinkPublicApiController(service, limiter, new ResultVoHelper(), routes)).build();
 
         mvc.perform(get("/api/public/short-links/" + code))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.result.scope").value("INTERNAL"))
                 .andExpect(jsonPath("$.result.contentId").doesNotExist());
+        org.mockito.Mockito.verify(routes).openForToken(code);
     }
 }
