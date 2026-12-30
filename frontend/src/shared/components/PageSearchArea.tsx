@@ -52,6 +52,8 @@ type SearchRenderBlock =
 
 const EMPTY_SEARCH_FIELDS: PageSearchField[] = [];
 const EMPTY_SEARCH_VALUES: Record<string, PageSearchFieldValue> = {};
+// 가로 모드처럼 남은 높이가 아주 작아도 조건을 조작할 수 있는 최소 패널 높이
+const MIN_DETAIL_PANEL_HEIGHT = 240;
 
 type PageSearchTextFieldProps = {
   field: PageSearchField;
@@ -243,6 +245,7 @@ export function PageSearchArea({
   });
   const draftValuesRef = useRef(draftValues);
   const quickDateRequestsRef = useRef(new Map<string, symbol>());
+  const detailPanelRef = useRef<HTMLDivElement>(null);
 
   if (
     previousDraftInputs.defaultValues !== defaultValues ||
@@ -281,6 +284,25 @@ export function PageSearchArea({
     }
     draftValuesRef.current = resolvedValues;
   }, [defaultValues, detailValues]);
+
+  // 패널은 절대 위치라 화면 아래로 넘치면 스크롤할 수 없으므로 남은 화면 높이로 제한한다.
+  useLayoutEffect(() => {
+    if (!detailOpen || mode === 'dialog') return undefined;
+    const updateMaxHeight = () => {
+      const panel = detailPanelRef.current;
+      if (!panel) return;
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      const available = viewportHeight - panel.getBoundingClientRect().top;
+      panel.style.maxHeight = `${Math.max(available, MIN_DETAIL_PANEL_HEIGHT)}px`;
+    };
+    updateMaxHeight();
+    window.addEventListener('resize', updateMaxHeight);
+    window.visualViewport?.addEventListener('resize', updateMaxHeight);
+    return () => {
+      window.removeEventListener('resize', updateMaxHeight);
+      window.visualViewport?.removeEventListener('resize', updateMaxHeight);
+    };
+  }, [detailOpen, mode]);
 
   useEffect(() => {
     const requests = quickDateRequestsRef.current;
@@ -1012,6 +1034,7 @@ export function PageSearchArea({
 
       {detailOpen && detailFields.length > 0 && (
         <Paper
+          ref={detailPanelRef}
           role="dialog"
           aria-label="상세 검색"
           elevation={8}
@@ -1025,10 +1048,21 @@ export function PageSearchArea({
             border: '1px solid',
             borderColor: 'divider',
             borderRadius: 0,
+            display: 'flex',
+            flexDirection: 'column',
           }}
         >
           <Box
+            data-testid="detail-search-fields"
             sx={{
+              flex: '0 1 auto',
+              minHeight: 0,
+              overflowY: 'auto',
+              overscrollBehavior: 'contain',
+              // 스크롤 영역에서 첫 줄의 떠 있는 라벨이 잘리지 않게 위 여백을 확보한다.
+              pt: 1,
+              mt: -1,
+              alignContent: 'start',
               display: 'grid',
               gridTemplateColumns: {
                 xs: 'minmax(0, 1fr)',
@@ -1068,10 +1102,11 @@ export function PageSearchArea({
           <Divider
             role="separator"
             aria-orientation="horizontal"
-            sx={{ my: 2 }}
+            sx={{ my: 2, flexShrink: 0 }}
           />
           <Box
             sx={{
+              flexShrink: 0,
               display: 'grid',
               gridTemplateColumns: {
                 xs: 'minmax(0, 1fr)',
@@ -1095,6 +1130,8 @@ export function PageSearchArea({
                   flexWrap: 'wrap',
                   gap: 0.5,
                   minWidth: 0,
+                  maxHeight: { xs: 72, sm: 'none' },
+                  overflowY: 'auto',
                 }}
               >
                 {visibleDetailFilters.map(({ field, displayValue }) => (
