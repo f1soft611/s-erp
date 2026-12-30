@@ -285,7 +285,6 @@ describe('schedule widget with todos', () => {
       if (path.includes('/workday/calendar')) return { items: [] };
       return { item: { userId: 9, canManageCompany: false, schedules: rows } };
     }) as typeof apiGet);
-    vi.mocked(apiPut).mockResolvedValue({} as never);
   });
   afterEach(() => { vi.useRealTimers(); });
 
@@ -293,31 +292,15 @@ describe('schedule widget with todos', () => {
     mount();
     expect(await screen.findByText('견적서 회신')).toBeInTheDocument();
     expect(screen.getByText('2026-12-28 (월) · 4건')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: '끝낸 보고 완료' })).toBeChecked();
+    // 일정에서는 보기만 하고 완료 체크는 할 일 창에서 한다.
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByText('끝낸 보고')).toBeInTheDocument();
     expect(day('2026-12-29')).toHaveAccessibleName(/할 일/);
-    // 제목이 일정과 같은 줄에서 시작하도록 체크는 오른쪽에 둔다.
-    const row = screen.getByRole('button', { name: /^견적서 회신/ });
-    const box = screen.getByRole('checkbox', { name: '견적서 회신 완료' });
-    expect(row.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(get.mock.calls.map((call) => call[0])).toContain('/api/v1/groupware/todos/calendar?from=2026-11-29&to=2027-01-02');
     fireEvent.click(screen.getByRole('button', { name: '할 일' }));
     expect(screen.queryByText('견적서 회신')).not.toBeInTheDocument();
     expect(day('2026-12-29')).not.toHaveAccessibleName(/할 일/);
     expect(screen.getByText('내 업무 정리')).toBeInTheDocument();
-  });
-
-  it('completes a todo from the calendar, tells other widgets and rolls back on failure', async () => {
-    const changed = vi.fn();
-    window.addEventListener('s-erp:todos-changed', changed);
-    mount();
-    fireEvent.click(await screen.findByRole('checkbox', { name: '견적서 회신 완료' }));
-    expect(screen.getByRole('checkbox', { name: '견적서 회신 완료' })).toBeChecked();
-    await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/api/v1/groupware/todos/1/done', { done: true }));
-    await waitFor(() => expect(changed).toHaveBeenCalled());
-    window.removeEventListener('s-erp:todos-changed', changed);
-    vi.mocked(apiPut).mockRejectedValue(new Error('저장 실패'));
-    fireEvent.click(await screen.findByRole('checkbox', { name: '재고 확인 완료' }).catch(() => screen.getByRole('checkbox', { name: '견적서 회신 완료' })));
-    expect(await screen.findByText('저장 실패')).toBeInTheDocument();
   });
 
   it('reads todos again when they change elsewhere', async () => {

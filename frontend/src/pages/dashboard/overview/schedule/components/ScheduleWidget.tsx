@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import AddRounded from '@mui/icons-material/AddRounded';
-import { Alert, Box, Button, ButtonBase, Checkbox, CircularProgress, Paper, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, ButtonBase, CircularProgress, Paper, Stack, Typography } from '@mui/material';
 import { useNotification } from '../../../../../shared/context/notification';
 import { CalendarTodoDialog } from '../../todo/components/CalendarTodoDialog';
 import { useCalendarTodos } from '../../todo/hooks/useCalendarTodos';
@@ -113,8 +113,6 @@ export function ScheduleWidget({ refreshToken, view }: { refreshToken: number; v
                           textDecoration: todo.doneAt ? 'line-through' : 'none', color: todo.doneAt ? 'text.secondary' : 'text.primary' }}>{todo.title}</Typography>
                         <Typography noWrap sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{TODO_SCOPE.label}</Typography>
                       </ButtonBase>
-                      <Checkbox size="small" checked={Boolean(todo.doneAt)} onChange={() => todos.toggle(todo)}
-                        slotProps={{ input: { 'aria-label': `${todo.title} 완료` } }} sx={{ p: 0.5, color: TODO_SCOPE.color, '&.Mui-checked': { color: TODO_SCOPE.color } }} />
                     </Box>
                   ))}
                 </Stack>
