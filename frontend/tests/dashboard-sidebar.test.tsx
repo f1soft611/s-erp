@@ -108,7 +108,8 @@ describe('Dashboard sidebar', () => {
     await loginAsAdmin();
 
     expect(document.body).toHaveTextContent('F1-ERP');
-    expect(await screen.findByText(/모듈 선택/i)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: '그룹웨어' })).toBeInTheDocument();
+    expect(screen.queryByText('모듈 선택')).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: '그룹웨어' }),
     ).toBeInTheDocument();
@@ -419,10 +420,10 @@ describe('Dashboard sidebar', () => {
     expect(
       screen.getByRole('button', { name: /그룹웨어/i }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/모듈 선택/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '메뉴 닫기' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /메뉴 패널 펼치기/i }));
-    expect(screen.getByText(/모듈 선택/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '메뉴 닫기' })).toBeInTheDocument();
   });
 
   it('opens and closes only the menu panel on mobile', async () => {

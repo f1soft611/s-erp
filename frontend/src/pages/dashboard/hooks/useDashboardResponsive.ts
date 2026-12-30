@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 
 const MOBILE_QUERY = '(max-width: 767px)';
 const MIN_CONTENT_WIDTH = 640;
+/** 데스크톱 메뉴 패널 폭. 사이드바와 본문 폭 판단이 함께 쓴다. */
+export const MENU_PANEL_WIDTH = 240;
 
 export type DashboardResponsiveState = {
   isMobile: boolean;
@@ -45,7 +47,7 @@ export function useDashboardResponsive(): DashboardResponsiveState {
     const updateConstraint = () => {
       if (element.clientWidth === 0) return;
       const expandedContentWidth =
-        element.clientWidth - (isMenuPanelCollapsed ? 288 : 0);
+        element.clientWidth - (isMenuPanelCollapsed ? MENU_PANEL_WIDTH : 0);
       setIsContentConstrained(expandedContentWidth < MIN_CONTENT_WIDTH);
     };
 

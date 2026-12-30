@@ -4,6 +4,7 @@ import type { ModuleItem } from '../types/dashboard';
 import { DashboardMenuTree } from './DashboardMenuTree';
 import { DashboardModuleSection } from './DashboardModuleSection';
 import { MenuFavoritesTree } from './MenuFavoritesTree';
+import { MENU_PANEL_WIDTH } from '../hooks/useDashboardResponsive';
 import type { MenuFavoritesResponse } from '../types/menuFavorite.types';
 
 type RecentMenuEntry = {
@@ -111,12 +112,12 @@ export function DashboardSidebar({
           open={isMobile ? isMobileMenuOpen : true}
           onClose={onCloseMobileMenu}
           sx={{
-            width: isMobile ? 0 : 288,
+            width: isMobile ? 0 : MENU_PANEL_WIDTH,
             flexShrink: 0,
             '& .MuiDrawer-paper': {
               position: isMobile ? 'fixed' : 'relative',
-              width: isMobile ? 'min(380px, calc(100vw - 32px))' : 288,
-              bgcolor: isDark ? '#0f172a' : '#f8fafc',
+              width: isMobile ? 'min(380px, calc(100vw - 32px))' : MENU_PANEL_WIDTH,
+              bgcolor: isDark ? '#0f172a' : '#ffffff',
               color: isDark ? '#e2e8f0' : '#0f172a',
               borderRight: `1px solid ${theme.palette.divider}`,
               boxSizing: 'border-box',
@@ -142,6 +143,11 @@ export function DashboardSidebar({
                 }}
                 onRefresh={onFavoritesRefresh}
                 onError={onFavoritesError}
+                recentMenuItems={recentMenuItems}
+                onRecentMenuSelect={(path) => {
+                  onRecentMenuSelect?.(path);
+                  closeAfterSelect();
+                }}
               />
             ) : (
               <DashboardMenuTree

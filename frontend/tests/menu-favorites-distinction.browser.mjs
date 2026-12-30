@@ -121,16 +121,14 @@ try {
       const rootMenu = page.getByRole('treeitem', { name: '메뉴: 공지사항', exact: true });
       const folder = page.getByRole('treeitem', { name: '폴더: 공지사항', exact: true });
       await rootMenu.waitFor();
-      await folder.getByTestId('FolderOutlinedIcon').waitFor();
       await folder.getByText('폴더', { exact: true }).waitFor();
-      await rootMenu.getByTestId('ArticleOutlinedIcon').click();
+      await rootMenu.getByText('공지사항', { exact: true }).click();
       assert.deepEqual(await page.evaluate(() => window.__selectedMenus), [
         { moduleId: 'groupware', menuId: 'notice' },
       ]);
       await folder.getByText('공지사항', { exact: true }).click();
       assert.equal(await folder.getAttribute('aria-expanded'), 'true');
       const childMenu = page.getByRole('treeitem', { name: '메뉴: 결재 바로가기', exact: true });
-      await childMenu.getByTestId('ArticleOutlinedIcon').waitFor();
       await childMenu.getByText('결재 바로가기', { exact: true }).click();
       assert.deepEqual(await page.evaluate(() => window.__selectedMenus), [
         { moduleId: 'groupware', menuId: 'notice' },
@@ -220,7 +218,6 @@ try {
           folderBackground: getComputedStyle(folderRow).backgroundColor,
           childBackground: getComputedStyle(childRow).backgroundColor,
           folderBorder: getComputedStyle(folderRow).borderTopWidth,
-          folderIconColor: getComputedStyle(folderRow.querySelector('[data-testid="FolderOutlinedIcon"]')).color,
           folderRowColor: getComputedStyle(folderRow).color,
           folderNameColor: getComputedStyle(folderRow.querySelector('[title]')).color,
           menuNameColor: getComputedStyle(childRow.querySelector('[title]')).color,
@@ -241,15 +238,15 @@ try {
       assert.equal(layout.treeOverflow, false, `Tree overflow at ${width}px/${mode}`);
       assert.equal(layout.folderBackground, 'rgba(0, 0, 0, 0)');
       assert.equal(layout.folderBorder, '0px');
-      assert.equal(layout.folderIconColor, layout.folderRowColor);
-      const menuColor = mode === 'dark' ? 'rgb(219, 234, 254)' : 'rgb(71, 85, 105)';
-      assert.equal(layout.folderNameColor, menuColor);
+      const menuColor = mode === 'dark' ? 'rgb(203, 213, 225)' : 'rgb(51, 65, 85)';
+      const folderColor = mode === 'dark' ? 'rgb(226, 232, 240)' : 'rgb(30, 41, 59)';
+      assert.equal(layout.folderNameColor, folderColor);
       assert.equal(layout.menuNameColor, menuColor);
       assert.deepEqual(layout.headerMetrics, layout.referenceHeaderMetrics);
       assert.equal(layout.treeTopInset, layout.referenceTreeTopInset);
       assert.equal(layout.rowMinHeight, layout.referenceRowMinHeight);
       assert.equal(layout.rowFontSize, layout.referenceRowFontSize);
-      assert.equal(layout.folderNameWeight, '400');
+      assert.equal(layout.folderNameWeight, '700');
       assert.equal(layout.longFolderClipped, true);
       assert.equal(layout.longMenuClipped, true);
       assert.equal(layout.actionOverlap, false);

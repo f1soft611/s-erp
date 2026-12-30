@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { DashboardModuleSection } from '../src/pages/dashboard/components/DashboardModuleSection';
@@ -81,5 +81,22 @@ describe('Dashboard brand navigation', () => {
     expect(screen.getByRole('img', { name: '회사 로고' })).toHaveAttribute('src', 'data:image/png;base64,AAAA');
     expect(screen.getByRole('link', { name: '회사 로고' })).toHaveAttribute('href', '/groupware/overview');
     expect(screen.queryByText('F1-ERP')).not.toBeInTheDocument();
+  });
+});
+
+describe('Dashboard favorites panel', () => {
+  it('keeps the recent menu list under the favorites', () => {
+    const onRecentMenuSelect = vi.fn();
+    render(<MemoryRouter><DashboardSidebar
+      moduleItems={[]} selectedModuleId="" selectedModule={{ id: 'sales', name: '영업관리', icon: null, tree: [], menus: [] }}
+      favorites={{ folders: [], favorites: [] }} favoritesSelected onFavoritesRefresh={async () => {}} onFavoritesError={vi.fn()}
+      expandedItemIds={[]} selectedMenuId="" onModuleChange={vi.fn()} onMenuSelect={vi.fn()} onRecentMenuSelect={onRecentMenuSelect}
+      recentMenuItems={[{ menuId: 'a', moduleId: 'sales', label: '수주등록', path: '/sales/orders', visitedAt: Date.now() }]}
+      isMenuPanelCollapsed={false} isMobile={false} isMobileMenuOpen={false} onToggleMenu={vi.fn()} onCloseMobileMenu={vi.fn()}
+    /></MemoryRouter>);
+
+    expect(screen.getByRole('heading', { name: '즐겨찾기' })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('list', { name: '최근 사용 목록' })).getByRole('button', { name: /수주등록/ }));
+    expect(onRecentMenuSelect).toHaveBeenCalledWith('/sales/orders');
   });
 });
