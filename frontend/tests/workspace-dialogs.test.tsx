@@ -152,20 +152,11 @@ describe('PostComposerDialog', () => {
 });
 
 describe('RoomList', () => {
-  it('selects a room and offers creation only when allowed', () => {
+  it('selects a room', () => {
     const onSelect = vi.fn();
-    const onCreate = vi.fn();
-    const { rerender } = render(
-      <RoomList rooms={store.rooms} selectedRoomId="1" onSelect={onSelect} onCreate={onCreate} canCreate />,
-    );
+    render(<RoomList rooms={store.rooms} selectedRoomId="1" onSelect={onSelect} />);
     fireEvent.click(screen.getByRole('button', { name: '설계도면 공유' }));
     expect(onSelect).toHaveBeenCalledWith('2');
-    fireEvent.click(screen.getByRole('button', { name: '방 만들기' }));
-    expect(onCreate).toHaveBeenCalled();
-    rerender(
-      <RoomList rooms={store.rooms} selectedRoomId="1" onSelect={onSelect} onCreate={onCreate} canCreate={false} />,
-    );
-    expect(screen.queryByRole('button', { name: '방 만들기' })).toBeNull();
   });
 });
 

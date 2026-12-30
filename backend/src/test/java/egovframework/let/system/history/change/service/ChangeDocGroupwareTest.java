@@ -18,7 +18,7 @@ class ChangeDocGroupwareTest {
         assertThat(ChangeDoc.BOARD_ARCHIVE.getLabel()).isEqualTo("자료실");
         assertThat(ChangeDoc.BOARD_ARCHIVE.getReadMenuPath()).isEqualTo("/groupware/community/archive");
         assertThat(ChangeDoc.WORKSPACE_POST.getModuleCd()).isEqualTo("GROUPWARE");
-        assertThat(ChangeDoc.WORKSPACE_POST.getLabel()).isEqualTo("협업공간 글");
+        assertThat(ChangeDoc.WORKSPACE_POST.getLabel()).isEqualTo("Works 글");
         assertThat(ChangeDoc.WORKSPACE_POST.getReadMenuPath()).isEqualTo("/groupware/community/workspace");
     }
 

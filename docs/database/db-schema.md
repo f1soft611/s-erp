@@ -1910,3 +1910,17 @@ haccp-cloud와 같은 구조다(통합 목적, `tb_<모듈>_` 이름 규칙의 �
 | failed_step | VARCHAR(20) | NULL, 생성이 멈춘 단계 (20261229_002, **미적용**) |
 | db_created_at | TIMESTAMP | NULL, 이 등록이 DB를 만든 시각 (20261229_002) |
 | register_payload | JSONB | NULL, 재시도용 입력값(비밀번호 제외). 성공하면 NULL (20261229_002) |
+
+## Works 업무 표: tb_groupware_works_* (20261230_002, 중앙 적용 확인)
+
+- 2026-12-30: 중앙 DB에 5개 테이블이 있음을 읽기 전용 조회로 확인했다. 적용 주체는 확인하지 못했다.
+- 20261230_004(미적용): `row_dt (tenant_id, app_id, created_at)` 부분 인덱스 — 작성일 기간 조회용.
+- 20261230_003(중앙 적용 확인): `column_dt.bulk_edit_yn CHAR(1) NOT NULL DEFAULT 'N'` — 컬럼의 일괄 입력 사용 여부.
+
+| 테이블 | 주요 컬럼 | 설명 |
+|---|---|---|
+| tb_groupware_works_app_hd | app_id PK, tenant_id, app_nm, deleted_yn, updated_at | 업무 표. `updated_at`은 설정 동시 저장 검사(409) |
+| tb_groupware_works_column_dt | column_id PK, app_id, column_nm, column_type(TEXT/NUMBER/DATE/SELECT/USER/DEPARTMENT), required_yn, options_json, auto_from_column_id, sort_order, deleted_yn | 컬럼(소프트 삭제) |
+| tb_groupware_works_group_dt | group_id PK, app_id, group_nm, access_level(read/write/admin), sort_order | 권한 그룹 |
+| tb_groupware_works_member_dt | member_id PK, group_id, member_type(USER/DEPARTMENT), user_id, department_id | 그룹 구성원 |
+| tb_groupware_works_row_dt | row_id PK, app_id, values_json JSONB, deleted_yn, updated_at | 행. 값 키는 `c<column_id>` |

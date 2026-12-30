@@ -86,7 +86,7 @@ describe('short-link preview data', () => {
       preview: { postId: 9, roomId: 3, title: '계약서 검토', docNo, writerName: '박지훈', bodyText: '2차 초안입니다.' },
     });
     expect(await loadShortLinkPreview('code')).toEqual({
-      label: '협업공간 글', title: '계약서 검토', subtitle, description: '2차 초안입니다.',
+      label: 'Works 글', title: '계약서 검토', subtitle, description: '2차 초안입니다.',
     });
   });
 

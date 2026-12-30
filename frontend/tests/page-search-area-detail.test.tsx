@@ -121,6 +121,13 @@ describe('PageSearchArea 상세 검색', () => {
     expect(screen.getByLabelText('기간 시작일')).toHaveValue('2026-11-18');
   });
 
+  it('keeps the label of an empty multiple select above the box so it does not cover 전체', () => {
+    const field: PageSearchField = { field: 'state', label: '상태', type: 'select', searchSpan: 1, multiple: true, options: [{ value: 'a', label: '대기' }] };
+    render(<PageSearchArea detailFields={[field]} detailValues={{}} onDetailValuesChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: '상세 검색 열기' }));
+    expect(document.querySelector('label[id="state-search-label"]')?.getAttribute('data-shrink')).toBe('true');
+  });
+
   it('lets a multiple select pick several values stored as a comma separated string', () => {
     const options = [{ value: 'RAW', label: '원재료' }, { value: 'SUB', label: '부재료' }, { value: 'SUPPLY', label: '소모품' }];
     const onDetailSearch = vi.fn();

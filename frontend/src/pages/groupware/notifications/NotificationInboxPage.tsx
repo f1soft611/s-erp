@@ -52,7 +52,7 @@ const notificationTypeIndicators: Record<NotificationEventType, { label: string;
     icon: <DescriptionOutlined fontSize="small" />,
   },
   WORKSPACE_COMMENT_MENTION: {
-    label: '협업공간 멘션',
+    label: 'Works 멘션',
     icon: <DescriptionOutlined fontSize="small" />,
   },
   SALES_COMMENT_MENTION: {

@@ -40,7 +40,7 @@ public enum ChangeDoc {
     APPROVAL_DOCUMENT("GROUPWARE", "전자결재 문서", "/groupware/doc/write"),
     NOTICE("GROUPWARE", "공지사항", "/groupware/community/notice"),
     BOARD_ARCHIVE("GROUPWARE", "자료실", "/groupware/community/archive"),
-    WORKSPACE_POST("GROUPWARE", "협업공간 글", "/groupware/community/workspace");
+    WORKSPACE_POST("GROUPWARE", "Works 글", "/groupware/community/workspace");
 
     private final String moduleCd;
     private final String label;

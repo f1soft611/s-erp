@@ -11,6 +11,8 @@ export type DepartmentPickerDialogProps = {
   onClose: () => void;
   /** 부서를 고르면 호출되고 도움창은 닫힌다. */
   onChange: (value: DepartmentPickerOption) => void;
+  /** 주면 아래에 "선택 해제" 버튼이 나타난다. 누르면 호출되고 도움창은 닫힌다. */
+  onClear?: () => void;
   /** 현재 선택된 부서 ID. 안내 문구에 경로를 보여 주는 데만 쓴다. */
   selectedId?: number | null;
   title?: string;

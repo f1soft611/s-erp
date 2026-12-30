@@ -4,7 +4,7 @@ import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
 import FolderOpenOutlined from '@mui/icons-material/FolderOpenOutlined';
 import FolderOutlined from '@mui/icons-material/FolderOutlined';
 import SearchIcon from '@mui/icons-material/Search';
-import { Alert, Box, CircularProgress, InputAdornment, TextField, Typography } from '@mui/material';
+import { Alert, Box, CircularProgress, InputAdornment, TextField, Typography, Button } from '@mui/material';
 import { CommonDialog } from '../CommonDialog';
 import { F1Tree, type F1GridColumn } from '@f1soft/f1-grid';
 import { fetchPickerDepartments } from './departmentPicker.service';
@@ -153,7 +153,7 @@ function DepartmentPickerBody({ selectedId, onChange, onPicked }: BodyProps) {
  * 부서 선택 도움창. 폴더형 부서 트리에서 부서를 클릭하면 `{ departmentId, departmentNm, departmentPath }`를 돌려주고 닫힌다.
  * 회사(최상단)는 선택할 수 없고 사용안함 부서는 보이지 않는다. 여는 즉시 `GET /api/v1/hr/departments`를 호출한다.
  */
-export function DepartmentPickerDialog({ open, onClose, onChange, selectedId, title = '부서 선택' }: DepartmentPickerDialogProps) {
+export function DepartmentPickerDialog({ open, onClose, onChange, onClear, selectedId, title = '부서 선택' }: DepartmentPickerDialogProps) {
   return (
     <CommonDialog
       open={open}
@@ -162,6 +162,7 @@ export function DepartmentPickerDialog({ open, onClose, onChange, selectedId, ti
       description="부서를 클릭해 선택하세요. 회사는 선택할 수 없습니다."
       size="xs"
       fullScreenOnMobile
+      footerStart={onClear ? <Button color="inherit" onClick={() => { onClear(); onClose(); }}>선택 해제</Button> : undefined}
     >
       <DepartmentPickerBody selectedId={selectedId} onChange={onChange} onPicked={onClose} />
     </CommonDialog>

@@ -198,6 +198,10 @@ export type F1GridColumn<T extends object> = {
   highlightSearch?: boolean;
   getValue?: (row: T) => unknown;
   onValueChange?: (row: T, value: unknown) => Partial<T>;
+  /** `false`면 붙여넣기에서 이 칸을 건너뛴다. 값과 표시 글자가 따로인 선택창 칸처럼 글자를 그대로 넣으면 안 되는 칸에 쓴다. 기본값 `true`. */
+  pasteable?: boolean;
+  /** Delete 키로 이 칸을 비울 때 대신 적용할 변경분. 표시 글자나 연동 칸까지 함께 비울 때 쓴다. 없으면 이 칸만 빈 값이 된다. */
+  onClear?: (row: T) => Partial<T>;
   width?: number;
   flex?: number;
   maxWidth?: number;

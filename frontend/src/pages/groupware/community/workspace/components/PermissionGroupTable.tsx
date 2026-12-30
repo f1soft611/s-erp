@@ -22,6 +22,8 @@ import type { WorkspaceGroup, WorkspaceLevel, WorkspaceMember } from '../types/w
 type PermissionGroupTableProps = {
   groups: WorkspaceGroup[];
   onChange: (groups: WorkspaceGroup[]) => void;
+  /** 권한 수준 문구. 없으면 협업방 문구. */
+  levelOptions?: { value: WorkspaceLevel; label: string }[];
 };
 
 const LEVEL_OPTIONS: { value: WorkspaceLevel; label: string }[] = [
@@ -44,7 +46,7 @@ const memberLabel = (member: WorkspaceMember) =>
 
 type PickerTarget = { groupId: string; kind: 'user' | 'department' };
 
-export function PermissionGroupTable({ groups, onChange }: PermissionGroupTableProps) {
+export function PermissionGroupTable({ groups, onChange, levelOptions = LEVEL_OPTIONS }: PermissionGroupTableProps) {
   const [picker, setPicker] = useState<PickerTarget | null>(null);
   const patch = (id: string, partial: Partial<WorkspaceGroup>) =>
     onChange(groups.map((group) => (group.id === id ? { ...group, ...partial } : group)));
@@ -129,7 +131,7 @@ export function PermissionGroupTable({ groups, onChange }: PermissionGroupTableP
                     onChange={(event) => patch(group.id, { level: event.target.value as WorkspaceLevel })}
                     slotProps={{ select: { native: true }, htmlInput: { 'aria-label': '권한 수준' } }}
                   >
-                    {LEVEL_OPTIONS.map((option) => (
+                    {levelOptions.map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
                       </option>

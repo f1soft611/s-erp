@@ -582,14 +582,17 @@ export function PageSearchArea({
             required={field.required}
             error={requiredErrors[field.field]}
           >
+            {/* 값이 없어도 "전체"를 보여 주므로 라벨은 항상 위로 올린다(겹침 방지). */}
             <InputLabel
               id={`${field.field}-search-label`}
               required={field.required}
+              shrink
             >
               {field.label}
             </InputLabel>
             <Select
               multiple
+              notched
               labelId={`${field.field}-search-label`}
               label={field.label}
               value={splitMultiValue(value)}
