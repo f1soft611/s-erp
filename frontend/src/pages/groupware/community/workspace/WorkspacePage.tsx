@@ -56,6 +56,8 @@ type WorkspacePageProps = {
     /** 업무 표를 닫고 방으로 가도 되는지. 저장하지 않은 변경을 버리지 않으면 false. */
     onLeave: () => Promise<boolean>;
     onCreate: () => void;
+    /** 첫 조회 실패 화면에서 다시 시도할 때 업무 표 목록도 다시 읽는다. */
+    onRetry: () => void;
   };
 };
 
@@ -549,15 +551,22 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
       <PageHeader
         breadcrumbItems={[selectedModule.name, '커뮤니티', currentMenuName]}
         description={content.description}
-        actionGroups={sheetContent === null ? pageActionGroups : sheets!.actions}
+        actionGroups={!readDenied && roomsState.pageError ? [] : sheetContent === null ? pageActionGroups : sheets!.actions}
       />
 
+      <PageLoadBoundary
+        error={readDenied ? null : roomsState.pageError}
+        loading={roomsState.pageLoading}
+        label="Works"
+        onRetry={() => {
+          void roomsState.reload();
+          sheets?.onRetry();
+        }}
+      >
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: { xs: 'column', md: 'row' } }}>
       {readDenied ? null : renderMenu()}
       <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       {sheetContent ?? (
-
-      <PageLoadBoundary error={readDenied ? null : roomsState.pageError} loading={roomsState.pageLoading} label="Works" onRetry={() => void roomsState.reload()}>
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
         <Container maxWidth="xl" sx={{ p: 2, boxSizing: 'border-box', ...(fillKanban ? { height: '100%' } : { minHeight: '100%' }) }}>
           <Box sx={fillKanban ? { height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 } : {}}>
@@ -565,10 +574,10 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
           </Box>
         </Container>
       </Box>
-      </PageLoadBoundary>
       )}
       </Box>
       </Box>
+      </PageLoadBoundary>
 
       {room ? (
         <PostComposerDialog open={composerOpen} room={room} onClose={() => setComposerOpen(false)} onSubmit={handleCreatePost} />

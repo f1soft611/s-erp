@@ -40,7 +40,9 @@ public enum ChangeDoc {
     APPROVAL_DOCUMENT("GROUPWARE", "전자결재 문서", "/groupware/doc/write"),
     NOTICE("GROUPWARE", "공지사항", "/groupware/community/notice"),
     BOARD_ARCHIVE("GROUPWARE", "자료실", "/groupware/community/archive"),
-    WORKSPACE_POST("GROUPWARE", "Works 글", "/groupware/community/workspace");
+    WORKSPACE_POST("GROUPWARE", "Works 글", "/groupware/community/workspace"),
+    /** 업무 표 행. 표 권한을 확인하는 Works API 로만 조회하고 공통 이력 화면·API 에는 내보내지 않는다. */
+    WORKS_ROW("GROUPWARE", "Works 업무 행", "/groupware/community/workspace");
 
     private final String moduleCd;
     private final String label;

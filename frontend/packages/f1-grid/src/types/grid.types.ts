@@ -410,8 +410,12 @@ export type F1GridProps<T extends object> = {
   selectRowOnContextMenu?: boolean;
   canExportExcel?: boolean;
   excelFileName?: string;
+  /** 지정하면 `엑셀 내보내기`가 화면의 행 대신 이 함수를 부른다(서버 전체 결과 내보내기). 화면에 보이는 컬럼(소수점 정책 반영)을 받는다. */
+  onExportExcel?: (columns: F1GridColumn<T>[]) => void;
   allowAddRootInContextMenu?: boolean;
   allowAddRowInContextMenu?: boolean;
+  /** `위에/아래에 행 삽입` 메뉴. 저장 순서가 따로 정해지는 화면은 끈다. 기본값 `true`. */
+  allowInsertRowInContextMenu?: boolean;
   allowDuplicateRowInContextMenu?: boolean;
   allowDeleteRowInContextMenu?: boolean;
   deleteMenuDisabled?: boolean;

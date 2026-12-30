@@ -18,6 +18,7 @@ import {
   CHANGE_ACTION_LABELS,
   CHANGE_HISTORY_PAGE_SIZE,
   type ChangeActionCd,
+  type ChangeHistoryResult,
   type ChangeHistoryRow,
 } from '../../types/changeHistory';
 import { ChangeDiffView } from './ChangeDiffView';
@@ -26,6 +27,8 @@ type Props = {
   /** 서버 `ChangeDoc` 이름(예: SALES_ORDER) */
   docType: string;
   docId: number;
+  /** 자체 권한을 확인하는 API 로 읽어야 하는 문서(Works 업무 행)만 지정한다. */
+  fetchPage?: (page: number, size: number) => Promise<ChangeHistoryResult>;
 };
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -56,7 +59,10 @@ const errorMessage = (cause: unknown) => (cause instanceof Error && cause.messag
  * 문서 하나의 업무 변경 이력 목록. 각 이력을 펼치면 변경 전/후를 비교해 보여 준다.
  * 로딩·오류·빈 목록은 이 패널 안에서만 표시한다(대화상자 안 사용 기준).
  */
-export function ChangeHistoryPanel({ docType, docId }: Props) {
+export function ChangeHistoryPanel({ docType, docId, fetchPage }: Props) {
+  // 화면이 다시 그려질 때마다 새 함수가 와도 다시 조회하지 않는다.
+  const fetcher = useRef(fetchPage);
+  fetcher.current = fetchPage;
   const [rows, setRows] = useState<ChangeHistoryRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -69,7 +75,9 @@ export function ChangeHistoryPanel({ docType, docId }: Props) {
     setLoading(true);
     setError('');
     try {
-      const result = await getDocumentChangeHistory(docType, docId, nextPage, CHANGE_HISTORY_PAGE_SIZE);
+      const result = fetcher.current
+        ? await fetcher.current(nextPage, CHANGE_HISTORY_PAGE_SIZE)
+        : await getDocumentChangeHistory(docType, docId, nextPage, CHANGE_HISTORY_PAGE_SIZE);
       if (id !== loadId.current) return;
       setRows(result.items);
       setTotal(result.total);

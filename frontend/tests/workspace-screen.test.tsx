@@ -591,6 +591,9 @@ describe('Workspace page', () => {
     renderWorkspace();
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('서버에 연결하지 못했습니다.');
+    // 다른 페이지처럼 본문 전체를 덮고, 보던 업무 표와 좌측 목록도 남기지 않는다.
+    expect(screen.queryByRole('complementary', { name: 'Works 메뉴' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '새 글' })).toBeNull();
     fake.listError = null;
     notify.showSuccess.mockClear();
     notify.showError.mockClear();

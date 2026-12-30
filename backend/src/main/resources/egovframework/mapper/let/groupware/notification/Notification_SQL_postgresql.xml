@@ -18,7 +18,7 @@
                n.source_type AS sourceType,
                n.source_id AS sourceId,
                CASE WHEN n.source_type = 'SCHEDULE' THEN n.source_id
-                    ELSE COALESCE(c.owner_id, wp.room_id, sc.owner_id) END AS targetId,
+                    ELSE COALESCE(c.owner_id, wp.room_id, sc.owner_id, wn.app_id) END AS targetId,
                to_char(sh.schedule_dt, 'YYYY-MM-DD') AS targetDate,
                sc.owner_type AS targetType,
                n.title,
@@ -48,6 +48,10 @@
           ON n.source_type = 'SCHEDULE'
          AND sh.tenant_id = n.tenant_id
          AND sh.schedule_id = n.source_id
+        LEFT JOIN public.tb_groupware_works_notify_dt wn
+          ON n.source_type = 'WORKS_EVENT'
+         AND wn.tenant_id = n.tenant_id
+         AND wn.notify_id = n.source_id
         WHERE n.tenant_id = #{tenantId}
           AND n.recipient_user_id = #{userId}
           AND n.archived_at IS NULL
@@ -78,7 +82,7 @@
                n.source_type AS sourceType,
                n.source_id AS sourceId,
                CASE WHEN n.source_type = 'SCHEDULE' THEN n.source_id
-                    ELSE COALESCE(c.owner_id, wp.room_id, sc.owner_id) END AS targetId,
+                    ELSE COALESCE(c.owner_id, wp.room_id, sc.owner_id, wn.app_id) END AS targetId,
                to_char(sh.schedule_dt, 'YYYY-MM-DD') AS targetDate,
                sc.owner_type AS targetType,
                n.title,
@@ -108,6 +112,10 @@
           ON n.source_type = 'SCHEDULE'
          AND sh.tenant_id = n.tenant_id
          AND sh.schedule_id = n.source_id
+        LEFT JOIN public.tb_groupware_works_notify_dt wn
+          ON n.source_type = 'WORKS_EVENT'
+         AND wn.tenant_id = n.tenant_id
+         AND wn.notify_id = n.source_id
         WHERE n.tenant_id = #{tenantId}
           AND n.recipient_user_id = #{userId}
           AND n.notification_id = #{notificationId}

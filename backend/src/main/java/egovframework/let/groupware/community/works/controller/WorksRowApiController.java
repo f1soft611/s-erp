@@ -15,9 +15,11 @@ import egovframework.com.cmm.LoginVO;
 import egovframework.com.cmm.ResponseCode;
 import egovframework.com.cmm.service.ResultVO;
 import egovframework.com.cmm.util.ResultVoHelper;
+import egovframework.let.groupware.community.works.domain.model.WorksImportRequestVO;
 import egovframework.let.groupware.community.works.domain.model.WorksRowBatchRequestVO;
 import egovframework.let.groupware.community.works.domain.model.WorksRowPageVO;
 import egovframework.let.groupware.community.works.service.WorksRowService;
+import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -53,6 +55,28 @@ public class WorksRowApiController {
         result.put("total", rows.getTotal());
         result.put("page", rows.getPage());
         result.put("size", rows.getSize());
+        return resultVoHelper.buildFromMap(result, ResponseCode.SUCCESS);
+    }
+
+    @Operation(summary = "업무 표 엑셀 행 등록", security = @SecurityRequirement(name = "Authorization"))
+    @PostMapping("/import")
+    public ResultVO importRows(@PathVariable Long appId, @RequestBody WorksImportRequestVO request,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        HashMap<String, Object> result = new HashMap<>();
+        result.put("count", rowService.importRows(user, appId, request.getRows()));
+        return resultVoHelper.buildFromMap(result, ResponseCode.SUCCESS);
+    }
+
+    @Operation(summary = "업무 표 행 변경 이력", security = @SecurityRequirement(name = "Authorization"))
+    @GetMapping("/{rowId}/history")
+    public ResultVO rowHistory(@PathVariable Long appId, @PathVariable Long rowId,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        SystemChangeHistoryService.ChangeHistoryPage history = rowService.rowHistory(user, appId, rowId, page, size);
+        HashMap<String, Object> result = new HashMap<>();
+        result.put("resultList", history.getItems());
+        result.put("resultCnt", history.getTotal());
         return resultVoHelper.buildFromMap(result, ResponseCode.SUCCESS);
     }
 

@@ -19,6 +19,9 @@ public class WorksAppVO {
     private String updatedAt;
     @JsonIgnore
     private Integer levelRank;
+    /** 알림 사용. 담당자 컬럼이 있어야 켜진다. */
+    private boolean notify;
+    private Long assigneeColumnId;
     private List<WorksColumnVO> columns = new ArrayList<>();
     private List<WorkspaceGroupVO> groups = new ArrayList<>();
 }

@@ -208,8 +208,10 @@ function F1GridInner<T extends object>(
     selectRowOnContextMenu = true,
     canExportExcel = false,
     excelFileName,
+    onExportExcel,
     allowAddRootInContextMenu = true,
     allowAddRowInContextMenu = true,
+    allowInsertRowInContextMenu = true,
     allowDuplicateRowInContextMenu = true,
     allowDeleteRowInContextMenu = true,
     deleteMenuDisabled = false,
@@ -2856,6 +2858,10 @@ function F1GridInner<T extends object>(
 
   async function handleExportExcelClick() {
     closeContextMenu();
+    if (onExportExcel) {
+      onExportExcel(visibleColumns);
+      return;
+    }
     const fileName = excelFileName ?? `${ariaLabel}-export`;
     await exportGridRowsToExcel(
       visibleColumns,
@@ -3613,6 +3619,7 @@ function F1GridInner<T extends object>(
         ))}
         {!treeContextMenu &&
         showAddRowInContextMenu &&
+        allowInsertRowInContextMenu &&
         contextMenu?.rowId !== undefined ? (
           <>
             <MenuItem

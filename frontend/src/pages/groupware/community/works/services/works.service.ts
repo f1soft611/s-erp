@@ -1,3 +1,4 @@
+import { toChangeHistoryResult } from '../../../../../shared/services/changeHistory.service';
 import { apiDelete, apiGet, apiPost, apiPut } from '../../../../../shared/services/apiClient';
 import type { WorkspaceGroup } from '../../workspace/types/workspace.types';
 import type {
@@ -10,6 +11,7 @@ import type {
   WorksRowPage,
   WorksRowQuery,
 } from '../types/works.types';
+import type { WorksImportRow } from '../types/works.types';
 
 const API = '/api/v1/groupware/works/apps';
 export const WORKS_PAGE_SIZE = 100;
@@ -42,6 +44,14 @@ const toApp = (item: Omit<WorksApp, 'groups'> & { groups: GroupApi[] }): WorksAp
   groups: item.groups.map(toGroup),
 });
 
+export async function getWorksRowHistory(appId: number, rowId: number, page: number, size: number) {
+  return toChangeHistoryResult(await apiGet(`${API}/${appId}/rows/${rowId}/history?page=${page}&size=${size}`));
+}
+
+export async function importRows(appId: number, rows: WorksImportRow[]): Promise<number> {
+  return (await apiPost<{ count: number }>(`${API}/${appId}/rows/import`, { rows })).count;
+}
+
 export async function fetchApps(): Promise<WorksAppSummary[]> {
   return (await apiGet<{ items?: WorksAppSummary[] }>(API)).items ?? [];
 }
@@ -72,8 +82,8 @@ function addConditions(params: URLSearchParams, query: WorksRowQuery) {
   return params;
 }
 
-export async function fetchRows(appId: number, query: WorksRowQuery): Promise<WorksRowPage> {
-  const params = addConditions(new URLSearchParams({ page: String(query.page), size: String(WORKS_PAGE_SIZE) }), query);
+export async function fetchRows(appId: number, query: WorksRowQuery, size = WORKS_PAGE_SIZE): Promise<WorksRowPage> {
+  const params = addConditions(new URLSearchParams({ page: String(query.page), size: String(size) }), query);
   return apiGet<WorksRowPage>(`${API}/${appId}/rows?${params.toString()}`);
 }
 

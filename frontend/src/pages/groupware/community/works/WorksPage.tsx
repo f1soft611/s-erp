@@ -17,6 +17,12 @@ import type { WorksAppSummary } from './types/works.types';
 
 type Props = Omit<ComponentProps<typeof WorkspacePage>, 'sheets'>;
 
+/** 업무 알림이 가리키는 표. 알림 클릭은 state, 주소 링크는 appId 를 쓴다. */
+const targetApp = (search: string, state: unknown) => {
+  const target = state as { worksTarget?: { appId?: unknown } } | null;
+  return Number(target?.worksTarget?.appId ?? new URLSearchParams(search).get('appId')) || null;
+};
+
 /** 알림·공유 링크처럼 협업방의 글을 가리키는 이동인지. */
 const pointsToRoom = (search: string, state: unknown) => {
   const target = state as { workspaceTarget?: unknown; shortLinkDetail?: unknown } | null;
@@ -52,6 +58,8 @@ export function WorksPage(props: Props) {
   const lastAppKey = useMemo(() => `works-last-app:${getWorkspaceUserId()}`, []);
   const location = useLocation();
   const [selectedAppId, setSelectedAppId] = useState<number | null>(() => {
+    const target = targetApp(location.search, location.state);
+    if (target) return target;
     // 알림·공유 링크로 들어오면 협업방이 먼저다.
     if (pointsToRoom(location.search, location.state)) return null;
     try {
@@ -124,8 +132,13 @@ export function WorksPage(props: Props) {
   useEffect(() => {
     if (lastKey.current === location.key) return;
     lastKey.current = location.key;
-    if (pointsToRoom(location.search, location.state)) open(null);
-  }, [location, open]);
+    const target = targetApp(location.search, location.state);
+    if (target) {
+      // 저장하지 않은 변경이 있으면 화면 이동 확인(LeaveGuard)을 거친 뒤에 여기로 온다.
+      open(target);
+      void loadApps();
+    } else if (pointsToRoom(location.search, location.state)) open(null);
+  }, [location, open, loadApps]);
 
   return (
     <>
@@ -150,6 +163,7 @@ export function WorksPage(props: Props) {
             return true;
           },
           actions: sheetActions,
+          onRetry: () => void loadApps(),
           content: selectedAppId === null ? null : (
             <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, overflow: 'auto' }}>
               <SheetView

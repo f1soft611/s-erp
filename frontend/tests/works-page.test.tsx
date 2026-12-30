@@ -138,4 +138,11 @@ describe('WorksPage', () => {
     expect(await screen.findByRole('button', { name: '변경사항 버리고 이동' })).toBeTruthy();
     expect(router.state.location.pathname).toBe('/');
   });
+
+  it('opens the table a notification points to', async () => {
+    const router = show();
+    await screen.findByRole('button', { name: '정비대장' });
+    await router.navigate('/groupware/community/workspace', { state: { worksTarget: { appId: 2 } } });
+    expect(await screen.findByRole('button', { name: '표 2 수정하기' })).toBeTruthy();
+  });
 });

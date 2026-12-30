@@ -7,6 +7,8 @@
         <result property="name" column="app_nm"/>
         <result property="updatedAt" column="updated_at_text"/>
         <result property="levelRank" column="level_rank"/>
+        <result property="notify" column="notify"/>
+        <result property="assigneeColumnId" column="notify_user_column_id"/>
     </resultMap>
 
     <resultMap id="worksColumnMap" type="egovframework.let.groupware.community.works.domain.model.WorksColumnVO">
@@ -49,7 +51,8 @@
     </select>
 
     <select id="selectAppById" parameterType="map" resultMap="worksAppMap">
-        SELECT a.app_id, a.app_nm, to_char(a.updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') AS updated_at_text
+        SELECT a.app_id, a.app_nm, to_char(a.updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') AS updated_at_text,
+               (a.notify_yn = 'Y') AS notify, a.notify_user_column_id
         FROM tb_groupware_works_app_hd a
         WHERE a.tenant_id = #{tenantId}
           AND a.app_id = #{appId}
@@ -206,6 +209,7 @@
 
     <resultMap id="worksRowMap" type="egovframework.let.groupware.community.works.domain.model.WorksRowVO">
         <id property="rowId" column="row_id"/>
+        <result property="creatorUserId" column="creator_user_id"/>
         <result property="updatedAt" column="updated_at_text"/>
         <result property="createdByName" column="created_by_name"/>
         <result property="createdAt" column="created_at_text"/>
@@ -246,7 +250,7 @@
           </choose>
         </foreach></if>
         <if test="keyword != null">
-          AND (r.created_by_name ILIKE '%' || #{keyword} || '%' OR EXISTS (SELECT 1 FROM tb_groupware_works_column_dt c
+          AND (COALESCE(r.last_modified_by_name, r.created_by_name) ILIKE '%' || #{keyword} || '%' OR EXISTS (SELECT 1 FROM tb_groupware_works_column_dt c
                         LEFT JOIN tb_user u ON c.column_type = 'USER' AND u.tenant_id = r.tenant_id
                              AND u.user_id::text = r.values_json ->> ('c' || c.column_id)
                         LEFT JOIN tb_department d ON c.column_type = 'DEPARTMENT' AND d.tenant_id = r.tenant_id
@@ -265,10 +269,11 @@
     <select id="selectRows" parameterType="map" resultMap="worksRowMap">
         SELECT r.row_id, to_char(r.updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') AS updated_at_text,
                r.values_json::text AS values_text,
-               r.created_by_name, to_char(r.created_at, 'YYYY-MM-DD HH24:MI') AS created_at_text
+               COALESCE(r.last_modified_by_name, r.created_by_name) AS created_by_name,
+               to_char(r.updated_at, 'YYYY-MM-DD HH24:MI') AS created_at_text
         FROM tb_groupware_works_row_dt r
         <include refid="rowFilterSql"/>
-        ORDER BY r.row_id DESC
+        ORDER BY r.created_at DESC, r.row_id
         LIMIT #{size} OFFSET #{offset}
     </select>
 
@@ -325,13 +330,62 @@
            AND user_id = #{userId}
     </delete>
 
-    <insert id="insertRow" parameterType="map">
+    <update id="updateAppNotify" parameterType="map">
+        UPDATE tb_groupware_works_app_hd
+           SET notify_yn = #{notifyYn},
+               notify_user_column_id = #{assigneeColumnId, jdbcType=BIGINT}
+         WHERE tenant_id = #{tenantId}
+           AND app_id = #{appId}
+    </update>
+
+    <!-- 알림 대상 판정용 저장 전 값. -->
+    <select id="selectRowValues" parameterType="map" resultMap="worksRowMap">
+        SELECT r.row_id, r.values_json::text AS values_text,
+               (SELECT u.user_id
+                  FROM tb_login_account la
+                  JOIN tb_user u ON u.login_id = la.login_id AND u.tenant_id = la.tenant_id
+                 WHERE la.tenant_id = r.tenant_id AND la.login_code = r.created_by
+                 LIMIT 1) AS creator_user_id
+        FROM tb_groupware_works_row_dt r
+        WHERE r.tenant_id = #{tenantId}
+          AND r.app_id = #{appId}
+          AND r.deleted_yn = 'N'
+          AND r.row_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="selectReaderUserIds" parameterType="map" resultType="java.lang.Long">
+        SELECT u.user_id
+        FROM tb_user u
+        WHERE u.tenant_id = #{tenantId}
+          AND u.user_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+          AND EXISTS (SELECT 1 FROM tb_groupware_works_group_dt g
+                        JOIN tb_groupware_works_member_dt m ON m.tenant_id = g.tenant_id AND m.group_id = g.group_id
+                       WHERE g.tenant_id = u.tenant_id AND g.app_id = #{appId}
+                         AND ((m.member_type = 'USER' AND m.user_id = u.user_id)
+                              OR (m.member_type = 'DEPARTMENT' AND m.department_id = u.department_id)))
+    </select>
+
+    <select id="insertNotify" parameterType="map" resultType="long" flushCache="true">
+        INSERT INTO tb_groupware_works_notify_dt (tenant_id, app_id)
+        VALUES (#{tenantId}, #{appId})
+        RETURNING notify_id
+    </select>
+
+    <select id="countRowInApp" parameterType="map" resultType="int">
+        SELECT COUNT(*) FROM tb_groupware_works_row_dt
+        WHERE tenant_id = #{tenantId} AND app_id = #{appId} AND row_id = #{rowId}
+    </select>
+
+    <select id="insertRow" parameterType="map" resultType="long" flushCache="true">
         INSERT INTO tb_groupware_works_row_dt (
             tenant_id, app_id, values_json, created_by, created_by_name, last_modified_by, last_modified_by_name
         ) VALUES (
             #{tenantId}, #{appId}, CAST(#{valuesJson} AS jsonb), #{actorId}, #{actorName}, #{actorId}, #{actorName}
         )
-    </insert>
+        RETURNING row_id
+    </select>
 
     <!-- 숨긴 컬럼의 값이 남도록 덮어쓰지 않고 합친다. -->
     <update id="updateRow" parameterType="map">
@@ -370,6 +424,21 @@
         WHERE tenant_id = #{tenantId}
           AND department_id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <!-- 엑셀 올리기: 사번·이름, 부서명을 ID로 바꾸기 위한 사용 중 목록. -->
+    <select id="selectImportUsers" parameterType="map" resultType="map">
+        SELECT user_id AS "id", user_nm AS "name", employee_no AS "employeeNo", department_id AS "departmentId"
+        FROM tb_user
+        WHERE tenant_id = #{tenantId}
+          AND use_at = 'Y'
+    </select>
+
+    <select id="selectImportDepartments" parameterType="map" resultType="map">
+        SELECT department_id AS "id", department_nm AS "name"
+        FROM tb_department
+        WHERE tenant_id = #{tenantId}
+          AND use_at = 'Y'
     </select>
 
 </mapper>

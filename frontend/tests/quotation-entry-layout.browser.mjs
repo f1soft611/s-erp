@@ -117,7 +117,7 @@ try {
       const detailGrid = page.getByRole('grid', { name: '견적 상세 목록' });
       await detailGrid.waitFor();
       await detailGrid.getByRole('gridcell').nth(1).dblclick();
-      await detailGrid.getByRole('button', { name: '코드 선택' }).click();
+      await detailGrid.getByRole('button', { name: '품목코드 선택' }).click();
       await page.getByRole('dialog', { name: '품목 선택' }).waitFor();
       await page.getByRole('dialog', { name: '품목 선택' }).getByRole('button', { name: /닫기/ }).click();
 

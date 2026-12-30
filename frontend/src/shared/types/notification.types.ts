@@ -4,6 +4,7 @@ export type NotificationEventType =
   | 'SALES_COMMENT_MENTION'
   | 'APPROVAL_WORKFLOW'
   | 'SCHEDULE_SHARED'
+  | 'WORKS_ROW_CHANGED'
   | 'DIRECT_MESSAGE_RECEIVED';
 
 export type NotificationSourceType =
@@ -12,6 +13,7 @@ export type NotificationSourceType =
   | 'SALES_COMMENT'
   | 'APPROVAL_STATUS_EVENT'
   | 'SCHEDULE'
+  | 'WORKS_EVENT'
   | 'DIRECT_MESSAGE';
 
 /** 알림함 유형 필터. 'MENTION'은 멘션 알림 3종을 함께 본다. */

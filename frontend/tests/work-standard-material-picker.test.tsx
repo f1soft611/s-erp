@@ -61,7 +61,7 @@ beforeEach(() => {
 async function openPickerForCode(code: string) {
   const row = screen.getByRole('gridcell', { name: code }).closest('[role="row"]')!;
   fireEvent.doubleClick(within(row).getByRole('gridcell', { name: code }));
-  fireEvent.click(await within(row).findByRole('button', { name: '코드 선택' }));
+  fireEvent.click(await within(row).findByRole('button', { name: '품목코드 선택' }));
   expect(materialPicker.props).not.toBeNull();
   await screen.findByRole('dialog', { name: '품목 선택' });
   return row;

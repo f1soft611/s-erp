@@ -90,7 +90,7 @@ class WorksMapperXmlTest {
         Configuration configuration = parse();
         assertThat(sql(configuration, "selectRows")).contains("r.created_at >= CAST(? AS date)",
                 "r.created_at < CAST(? AS date) + 1", "r.created_by_name", "created_at_text");
-        assertThat(sql(configuration, "countRows")).contains("r.created_by_name ILIKE");
+        assertThat(sql(configuration, "countRows")).contains("COALESCE(r.last_modified_by_name, r.created_by_name) ILIKE");
     }
 
     @Test
@@ -119,5 +119,34 @@ class WorksMapperXmlTest {
     @Test
     void updateMergesValuesSoHiddenColumnsSurvive() throws Exception {
         assertThat(sql(parse(), "updateRow")).contains("values_json = values_json ||");
+    }
+
+    @Test
+    void worksRowHistoryStaysOutOfTheSharedScreens() throws Exception {
+        for (String file : new String[] { "system/history/change/EgovSystemChangeHistory_SQL_postgresql.xml",
+                "groupware/activity/MyActivity_SQL_postgresql.xml" }) {
+            String xml = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(
+                    "src/main/resources/egovframework/mapper/let/" + file)), java.nio.charset.StandardCharsets.UTF_8);
+            org.assertj.core.api.Assertions.assertThat(xml).contains("h.doc_type &lt;&gt; 'WORKS_ROW'");
+        }
+    }
+
+
+    @Test
+    void rowsShowNewestSaveFirstAndKeepTheEnteredOrderWithinOneSave() throws Exception {
+        String xml = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(
+                "src/main/resources/egovframework/mapper/let/groupware/community/works/Works_SQL_postgresql.xml")),
+                java.nio.charset.StandardCharsets.UTF_8);
+        org.assertj.core.api.Assertions.assertThat(xml).contains("ORDER BY r.created_at DESC, r.row_id\n");
+    }
+
+    @Test
+    void writerColumnsShowWhoSavedTheRowLast() throws Exception {
+        String xml = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(
+                "src/main/resources/egovframework/mapper/let/groupware/community/works/Works_SQL_postgresql.xml")),
+                java.nio.charset.StandardCharsets.UTF_8);
+        org.assertj.core.api.Assertions.assertThat(xml)
+                .contains("COALESCE(r.last_modified_by_name, r.created_by_name) AS created_by_name")
+                .contains("to_char(r.updated_at, 'YYYY-MM-DD HH24:MI') AS created_at_text");
     }
 }

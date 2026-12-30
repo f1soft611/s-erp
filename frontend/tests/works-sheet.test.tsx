@@ -6,13 +6,17 @@ import { toSheetColumns } from '../src/pages/groupware/community/works/data/shee
 import { SheetView } from '../src/pages/groupware/community/works/components/SheetView';
 
 const notify = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn() }));
-const api = vi.hoisted(() => ({ fetchApp: vi.fn(), fetchRows: vi.fn(), saveRows: vi.fn(), saveApp: vi.fn(), deleteApp: vi.fn(), fetchCharts: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchApp: vi.fn(), fetchRows: vi.fn(), saveRows: vi.fn(), importRows: vi.fn(), saveApp: vi.fn(), deleteApp: vi.fn(), fetchCharts: vi.fn() }));
 
 vi.mock('../src/shared/context/notification', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/shared/context/notification')>()),
   useNotification: () => notify,
 }));
 vi.mock('../src/pages/groupware/community/works/services/works.service', () => ({ ...api, WORKS_PAGE_SIZE: 100 }));
+const excel = vi.hoisted(() => ({ readWorksWorkbook: vi.fn(), downloadWorksTemplate: vi.fn() }));
+const gridExport = vi.hoisted(() => ({ exportGridRowsToExcel: vi.fn() }));
+vi.mock('@f1soft/f1-grid/export/GridExcelExport', () => gridExport);
+vi.mock('../src/pages/groupware/community/works/data/worksExcel', () => excel);
 vi.mock('../src/shared/components/employee-picker', () => ({
   EmployeePickerDialog: ({ open, onChange }: any) =>
     open ? (
@@ -59,7 +63,7 @@ const show = () => render(<Harness />);
 
 async function pickOtherUser() {
   fireEvent.doubleClick(await screen.findByRole('gridcell', { name: '김담당' }));
-  fireEvent.click(await screen.findByRole('button', { name: '코드 선택' }));
+  fireEvent.click(await screen.findByRole('button', { name: '담당자 선택' }));
   fireEvent.click(await screen.findByRole('button', { name: '이담당 고르기' }));
   await screen.findByRole('gridcell', { name: '이담당' });
 }
@@ -123,7 +127,7 @@ describe('SheetView buttons', () => {
     const header = within(screen.getByTestId('header-actions'));
     await header.findByRole('button', { name: '저장' });
     const names = header.getAllByRole('button').map((button) => button.textContent);
-    expect(names).toEqual(['신규', '조회', '저장']);
+    expect(names).toEqual(['신규', '조회', '저장', '엑셀 올리기']);
     expect(screen.queryByRole('button', { name: '행 추가' })).toBeNull();
     expect(screen.queryByRole('button', { name: '선택 삭제' })).toBeNull();
     // 표 이름은 그리드 위(차트 줄 왼쪽)에 보인다.
@@ -250,5 +254,108 @@ describe('업무 표 작성자·작성일시', () => {
     expect(api.fetchRows.mock.calls[0][1]).toMatchObject({ createdFrom: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), createdTo: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
     fireEvent.click(screen.getByRole('button', { name: '상세 검색 열기' }));
     expect(screen.getByRole('group', { name: '작성일 빠른 날짜 세팅' })).toBeTruthy();
+  });
+
+  it('reads the rows again each time the header search button is pressed', async () => {
+    show();
+    await screen.findByRole('gridcell', { name: '오일 교환' });
+    fireEvent.click(screen.getByRole('button', { name: '조회' }));
+    await waitFor(() => expect(api.fetchRows).toHaveBeenCalledTimes(2));
+    await screen.findByRole('gridcell', { name: '오일 교환' });
+    fireEvent.click(screen.getByRole('button', { name: '조회' }));
+    await waitFor(() => expect(api.fetchRows).toHaveBeenCalledTimes(3));
+  });
+
+  it('shows the grid spinner while the rows are being read', async () => {
+    show();
+    await screen.findByRole('gridcell', { name: '오일 교환' });
+    let finish: (value: typeof page) => void = () => undefined;
+    api.fetchRows.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    fireEvent.click(screen.getByRole('button', { name: '조회' }));
+    await waitFor(() => expect(screen.getByRole('grid', { name: '업무 표' }).getAttribute('aria-busy')).toBe('true'));
+    finish(page);
+    await waitFor(() => expect(screen.getByRole('grid', { name: '업무 표' }).getAttribute('aria-busy')).toBeNull());
+    expect(await screen.findByRole('gridcell', { name: '오일 교환' })).toBeTruthy();
+  });
+
+
+  it('offers the change history of each saved row, also to readers', async () => {
+    api.fetchApp.mockResolvedValue(app('read'));
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: '변경 이력 보기' }));
+    expect(await screen.findByRole('dialog', { name: '변경 이력' })).toBeTruthy();
+  });
+
+  it('exports every row of the current search from the grid right click menu', async () => {
+    api.fetchRows.mockResolvedValue({ ...page, total: 2 });
+    gridExport.exportGridRowsToExcel.mockResolvedValue(undefined);
+    show();
+    await screen.findByRole('gridcell', { name: '오일 교환' });
+    api.fetchRows
+      .mockResolvedValueOnce({ items: page.items, total: 2, page: 1, size: 500 })
+      .mockResolvedValueOnce({ items: [{ ...page.items[0], rowId: 6 }], total: 2, page: 2, size: 500 });
+    expect(screen.queryByRole('button', { name: '내려받기' })).toBeNull();
+    fireEvent.contextMenu(screen.getByRole('gridcell', { name: '오일 교환' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '엑셀 내보내기' }));
+    await waitFor(() => expect(gridExport.exportGridRowsToExcel).toHaveBeenCalled());
+    const [exported, rows] = gridExport.exportGridRowsToExcel.mock.calls[0];
+    expect(rows).toHaveLength(2);
+    expect(exported.map((column: { field: string }) => column.field)).not.toContain('history');
+    expect(api.fetchRows).toHaveBeenLastCalledWith(1, expect.objectContaining({ page: 2 }), 500);
+  });
+
+  it('registers the rows of an uploaded file and keeps the window open on errors', async () => {
+    excel.readWorksWorkbook.mockResolvedValue([{ rowNumber: 2, values: { 내용: '가' } }]);
+    api.importRows.mockRejectedValueOnce(new Error('2행 담당자: 사용자를 찾을 수 없습니다.')).mockResolvedValue(1);
+    show();
+    await screen.findByRole('gridcell', { name: '오일 교환' });
+    fireEvent.click(await screen.findByRole('button', { name: '엑셀 올리기' }));
+    fireEvent.change(await screen.findByLabelText('엑셀 파일 선택'), { target: { files: [new File(['x'], 'a.xlsx')] } });
+    fireEvent.click(await screen.findByRole('button', { name: '1행 등록' }));
+    expect(await screen.findByText('2행 담당자: 사용자를 찾을 수 없습니다.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '1행 등록' }));
+    await waitFor(() => expect(notify.showSuccess).toHaveBeenCalled());
+    expect(api.importRows).toHaveBeenLastCalledWith(1, [{ rowNumber: 2, values: { 내용: '가' } }]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('offers adding a row but not inserting one at a position', async () => {
+    show();
+    fireEvent.contextMenu(await screen.findByRole('gridcell', { name: '오일 교환' }));
+    expect(await screen.findByRole('menuitem', { name: '행 추가' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: /행 삽입/ })).toBeNull();
+  });
+
+  it('copies the selected row as a new row without its writer or history', async () => {
+    show();
+    fireEvent.contextMenu(await screen.findByRole('gridcell', { name: '오일 교환' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '행 복사' }));
+    await waitFor(() => expect(screen.getAllByRole('gridcell', { name: '오일 교환' })).toHaveLength(2));
+    expect(screen.getAllByRole('button', { name: '변경 이력 보기' })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(api.saveRows).toHaveBeenCalledWith(1, {
+      created: [{ values: { c1: '오일 교환', c2: 7, c3: 3 } }], updated: [], deleted: [],
+    }));
+  });
+
+  it('enables save only while there is something to save', async () => {
+    show();
+    await screen.findByRole('gridcell', { name: '오일 교환' });
+    const save = await screen.findByRole<HTMLButtonElement>('button', { name: '저장' });
+    expect(save.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '신규' }));
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: '저장' }).disabled).toBe(false));
+  });
+
+  it('shows a small spinner in the save button while saving', async () => {
+    let finish: () => void = () => undefined;
+    api.saveRows.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+    show();
+    await pickOtherUser();
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByRole('progressbar', { name: '저장 중' })).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: '저장' }).disabled).toBe(true);
+    finish();
+    await waitFor(() => expect(screen.queryByRole('progressbar', { name: '저장 중' })).toBeNull());
   });
 });

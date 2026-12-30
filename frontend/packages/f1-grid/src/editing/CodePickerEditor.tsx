@@ -1,10 +1,12 @@
 import { Button } from '@mui/material';
 
 type CodePickerEditorProps = {
+  /** 컬럼 헤더명. 버튼 문구를 `{헤더명} 선택`으로 만든다. */
+  headerName?: string;
   onPick: () => void;
 };
 
-export function CodePickerEditor({ onPick }: CodePickerEditorProps) {
+export function CodePickerEditor({ headerName, onPick }: CodePickerEditorProps) {
   return (
     <Button
       size="small"
@@ -21,7 +23,7 @@ export function CodePickerEditor({ onPick }: CodePickerEditorProps) {
         justifyContent: 'flex-start',
       }}
     >
-      코드 선택
+      {`${headerName?.trim() || '코드'} 선택`}
     </Button>
   );
 }

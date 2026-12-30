@@ -102,7 +102,7 @@ export function StockLedgerPanel({ row, view, asOf, result, loading, error, onCl
         flex: 0.9,
         align: 'right',
         headerAlign: 'center',
-        getValue: (ledger) => formatNumber(ledger.runningQty),
+        renderCell: ({ row: ledger }) => formatNumber(ledger.runningQty),
       },
       {
         field: 'sourceNo',

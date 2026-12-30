@@ -549,7 +549,7 @@ describe('sales order entry page', () => {
     fireEvent.click(screen.getByRole('button', { name: '상세 행 추가' }));
     const row = screen.getByRole('row', { name: /order-line-.*행 선택/ });
     fireEvent.doubleClick(within(row).getAllByRole('gridcell')[1]);
-    fireEvent.click(within(row).getByRole('button', { name: '코드 선택' }));
+    fireEvent.click(within(row).getByRole('button', { name: '품목코드 선택' }));
     fireEvent.click(screen.getByRole('button', { name: '검색' }));
     fireEvent.click(await screen.findByRole('button', { name: 'M-20 품목 20 선택' }));
 
@@ -1402,7 +1402,7 @@ async function addAndCompleteDetail(selectRequired = true) {
   fireEvent.click(screen.getByRole('button', { name: '상세 행 추가' }));
   const row = screen.getByRole('row', { name: /order-line-.*행 선택/ });
   fireEvent.doubleClick(within(row).getAllByRole('gridcell')[1]);
-  fireEvent.click(within(row).getByRole('button', { name: '코드 선택' }));
+  fireEvent.click(within(row).getByRole('button', { name: '품목코드 선택' }));
   fireEvent.click(screen.getByRole('button', { name: '검색' }));
   fireEvent.click(
     await screen.findByRole('button', { name: 'M-20 품목 20 선택' }),

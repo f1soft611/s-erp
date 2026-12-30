@@ -16,7 +16,8 @@ export type WorksColumn = {
 
 export type WorksAppSummary = { appId: number; name: string; myLevel: WorkspaceLevel };
 
-export type WorksApp = WorksAppSummary & { updatedAt: string; columns: WorksColumn[]; groups: WorkspaceGroup[] };
+export type WorksApp = WorksAppSummary & { updatedAt: string; columns: WorksColumn[]; groups: WorkspaceGroup[];
+  notify?: boolean; assigneeColumnId?: number | null };
 
 export type WorksColumnDraft = {
   columnId?: number;
@@ -29,7 +30,15 @@ export type WorksColumnDraft = {
   autoFromIndex?: number | null;
 };
 
-export type WorksAppSave = { name: string; updatedAt?: string; columns: WorksColumnDraft[]; groups: WorkspaceGroup[] };
+export type WorksAppSave = {
+  name: string;
+  updatedAt?: string;
+  columns: WorksColumnDraft[];
+  groups: WorkspaceGroup[];
+  notify?: boolean;
+  /** 알림 담당자 컬럼의 columns 배열 위치. */
+  assigneeColumnIndex?: number | null;
+};
 
 export type WorksRow = {
   rowId: number;
@@ -59,6 +68,8 @@ export type WorksChartSpec = {
 export type WorksChartPoint = { key: string | null; label: string; value: number };
 
 export type WorksChart = WorksChartSpec & { data?: WorksChartPoint[] };
+
+export type WorksImportRow = { rowNumber: number; values: Record<string, string> };
 
 export type WorksGridRow = { id: string; rowId?: number; updatedAt?: string; [key: string]: unknown };
 

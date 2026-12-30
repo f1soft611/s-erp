@@ -92,4 +92,42 @@ describe('AppSettingsDialog', () => {
     fireEvent.click(await screen.findByRole('button', { name: '삭제' }));
     await waitFor(() => expect(onDelete).toHaveBeenCalled());
   });
+
+  it('turns notifications on with an assignee column', async () => {
+    const props = open();
+    type('표 이름', '대장');
+    type('컬럼 1 이름', '내용');
+    fireEvent.click(screen.getByRole('switch', { name: '알림 사용' }));
+    click('저장');
+    expect(await screen.findByText('알림을 받을 담당자 컬럼(사용자)을 지정하세요.')).toBeTruthy();
+    expect(props.onSave).not.toHaveBeenCalled();
+
+    click('컬럼 추가');
+    type('컬럼 2 이름', '담당');
+    type('컬럼 2 종류', 'USER');
+    type('담당자 컬럼', screen.getByRole<HTMLOptionElement>('option', { name: '담당' }).value);
+    click('저장');
+    await waitFor(() => expect(props.onSave).toHaveBeenCalled());
+    expect(vi.mocked(props.onSave).mock.calls[0][0]).toMatchObject({
+      notify: true, assigneeColumnIndex: 1,
+    });
+  });
+
+  it('shows the saved assignee column again', async () => {
+    const column = (columnId: number, name: string, type: 'USER' | 'TEXT') =>
+      ({ columnId, name, type, required: false, bulkEdit: false, options: [], autoFromColumnId: null });
+    const props = open({
+      app: {
+        appId: 1, name: '대장', myLevel: 'admin', updatedAt: 't',
+        groups: [{ id: 'g', name: '표 관리자', level: 'admin', members: [me] }],
+        notify: true, assigneeColumnId: 4,
+        columns: [column(3, '내용', 'TEXT'), column(4, '담당', 'USER')],
+      },
+    });
+    click('저장');
+    await waitFor(() => expect(props.onSave).toHaveBeenCalled());
+    expect(vi.mocked(props.onSave).mock.calls[0][0]).toMatchObject({
+      notify: true, assigneeColumnIndex: 1,
+    });
+  });
 });

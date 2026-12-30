@@ -1914,6 +1914,7 @@ haccp-cloud와 같은 구조다(통합 목적, `tb_<모듈>_` 이름 규칙의 �
 ## Works 업무 표: tb_groupware_works_* (20261230_002, 중앙 적용 확인)
 
 - 2026-12-30: 중앙 DB에 5개 테이블이 있음을 읽기 전용 조회로 확인했다. 적용 주체는 확인하지 못했다.
+- 20261230_006(미적용): `app_hd.notify_yn/notify_user_column_id/notify_status_column_id`, `tb_groupware_works_notify_dt`, `tb_notification` 조합 (WORKS_ROW_CHANGED, WORKS_EVENT).
 - 20261230_005(중앙 적용 확인): `tb_groupware_works_chart_dt(tenant_id, app_id, user_id, charts_json, updated_at)` — 사용자별 차트 설정, 행이 없으면 기본 차트.
 - 20261230_004(중앙 적용 확인): `row_dt (tenant_id, app_id, created_at)` 부분 인덱스 — 작성일 기간 조회용.
 - 20261230_003(중앙 적용 확인): `column_dt.bulk_edit_yn CHAR(1) NOT NULL DEFAULT 'N'` — 컬럼의 일괄 입력 사용 여부.

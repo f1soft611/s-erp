@@ -9,12 +9,14 @@ export function useSheetRows(appId: number, initialQuery: WorksRowQuery) {
   const [query, setQuery] = useState<WorksRowQuery>(initialQuery);
   const [data, setData] = useState<{ rows: WorksGridRow[]; total: number; version: number }>({ rows: [], total: 0, version: 0 });
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const latest = useRef(0);
 
   const load = useCallback(
     async (next: WorksRowQuery) => {
       const call = (latest.current += 1);
       setQuery(next);
+      setLoading(true);
       try {
         const page = await fetchRows(appId, next);
         if (call !== latest.current) return true;
@@ -24,6 +26,9 @@ export function useSheetRows(appId: number, initialQuery: WorksRowQuery) {
       } catch (reason) {
         if (call === latest.current) setError(reason instanceof Error ? reason.message : '행을 조회하지 못했습니다.');
         return false;
+      } finally {
+        // 늦게 끝난 이전 조회가 표시를 끄지 않게 한다.
+        if (call === latest.current) setLoading(false);
       }
     },
     [appId],
@@ -36,5 +41,5 @@ export function useSheetRows(appId: number, initialQuery: WorksRowQuery) {
   /** 그리드의 행과 편집 상태를 비운다. */
   const clear = useCallback(() => setData((current) => ({ rows: [], total: 0, version: current.version + 1 })), []);
 
-  return { ...data, query, error, load, clear };
+  return { ...data, query, loading, error, load, clear };
 }

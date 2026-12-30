@@ -23,6 +23,8 @@ final class WorksRowSearch {
         Map<String, Object> params = new HashMap<>();
         params.put("tenantId", tenantId);
         params.put("appId", appId);
+        keyword = unescape(keyword);
+        filters = unescape(filters);
         params.put("keyword", StringUtils.hasText(keyword) ? WorksRowFilters.likeEscape(keyword.trim()) : null);
         // 행이 많아져도 전체를 훑지 않도록 작성일 범위를 항상 건다. 비어 있으면 최근 한 달.
         LocalDate to = date(createdTo, LocalDate.now());
@@ -30,6 +32,16 @@ final class WorksRowSearch {
         params.put("createdFrom", date(createdFrom, to.minusMonths(1)).toString());
         params.put("filters", WorksRowFilters.parse(columns, filters));
         return params;
+    }
+
+    /**
+     * 공통 XSS 필터(HTMLTagFilter)가 요청 파라미터에 넣은 문자 참조를 되돌린다. 검색 값은 바인드 변수로만 쓰고
+     * 응답에 다시 내보내지 않는다. &amp; 는 마지막에 풀어야 두 번 풀리지 않는다.
+     */
+    private static String unescape(String value) {
+        return value == null ? null
+                : value.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'")
+                        .replace("&amp;", "&");
     }
 
     private static LocalDate date(String value, LocalDate fallback) {

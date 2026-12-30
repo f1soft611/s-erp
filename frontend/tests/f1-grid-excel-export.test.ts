@@ -165,6 +165,33 @@ describe('F1-Grid Excel export cell types', () => {
     expect(sheet.getCell('A4').numFmt).toBe('@');
   });
 
+  it('exports exact decimals that fit Excel precision as formatted numbers', async () => {
+    const exactColumns: F1GridColumn<ExportRow>[] = [{
+      field: 'amount', headerName: 'Amount', type: 'decimal', exactDecimal: true,
+      decimalPlaces: 2, summaryType: 'sum',
+    }];
+    const rows = [{ amount: '1234567.500000' }, { amount: '-1000' }] as ExportRow[];
+    const sheet = (await readExportedWorkbook(rows, exactColumns, 'bottom')).getWorksheet('Sheet1')!;
+    expect(sheet.getCell('A2').value).toBe(1234567.5);
+    expect(sheet.getCell('A2').numFmt).toBe('#,##0.00');
+    expect(sheet.getCell('A3').value).toBe(-1000);
+    expect(sheet.getCell('A4').value).toBe(1233567.5);
+    expect(sheet.getCell('A4').numFmt).toBe('#,##0.00');
+  });
+
+  it('does not leave a trailing decimal point on integers when trailing zeros are optional', async () => {
+    const autoColumns: F1GridColumn<ExportRow>[] = [{
+      field: 'amount', headerName: 'Amount', type: 'number', decimalPlaces: 3,
+      trailingZeros: 'AUTO', summaryType: 'sum',
+    }];
+    const rows = [{ amount: 4 }, { amount: 1.5 }, { amount: 2.0001 }, { amount: 0.5 }] as ExportRow[];
+    const sheet = (await readExportedWorkbook(rows, autoColumns, 'bottom')).getWorksheet('Sheet1')!;
+    expect(sheet.getCell('A2').numFmt).toBe('#,##0');
+    expect(sheet.getCell('A3').numFmt).toBe('#,##0.###');
+    expect(sheet.getCell('A4').numFmt).toBe('#,##0');
+    expect(sheet.getCell('A6').numFmt).toBe('#,##0');
+  });
+
   it.each([undefined, 'top', 'bottom'] as const)('exports displayed row numbers with summary dock %s', async (dock) => {
     const rowNumberColumns: F1GridColumn<ExportRow>[] = [
       { field: 'rowNumber', headerName: 'No', type: 'rownumber', getValue: () => 999 },

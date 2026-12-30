@@ -41,6 +41,9 @@ export function resolveNotificationPath(item: NotificationItem): string | null {
     return `${target.path}?${target.param}=${item.targetId}`;
   }
   if (item.sourceType === 'SCHEDULE') return OVERVIEW_PATH;
+  if (item.sourceType === 'WORKS_EVENT') {
+    return item.targetId === null ? null : `${WORKSPACE_PATH}?appId=${item.targetId}`;
+  }
   return `${MESSAGE_INBOX_PATH}?messageId=${item.sourceId}`;
 }
 
@@ -74,6 +77,9 @@ export function resolveNotificationTarget(item: NotificationItem): NotificationT
   }
   if (item.sourceType === 'SCHEDULE') {
     return { pathname: OVERVIEW_PATH, state: item.targetDate ? { scheduleTarget: { date: item.targetDate } } : {} };
+  }
+  if (item.sourceType === 'WORKS_EVENT') {
+    return isPositiveId(item.targetId) ? { pathname: WORKSPACE_PATH, state: { worksTarget: { appId: item.targetId } } } : null;
   }
   return { pathname: MESSAGE_INBOX_PATH, state: { messageTarget: { messageId: item.sourceId } } };
 }

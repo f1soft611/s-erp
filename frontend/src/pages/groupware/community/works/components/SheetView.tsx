@@ -1,11 +1,15 @@
+import type { F1GridColumn } from '@f1soft/f1-grid';
+import { exportGridRowsToExcel } from '@f1soft/f1-grid/export/GridExcelExport';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ClearIcon from '@mui/icons-material/Clear';
 import { Alert, Box, IconButton, Pagination, TextField } from '@mui/material';
 import type { F1GridChanges, F1GridRef } from '@f1soft/f1-grid';
 import AddOutlined from '@mui/icons-material/AddOutlined';
+import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import SaveOutlined from '@mui/icons-material/SaveOutlined';
 import SearchOutlined from '@mui/icons-material/SearchOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
+import { ChangeHistoryDialog } from '../../../../../shared/components/change-history/ChangeHistoryDialog';
 import { PageSearchArea } from '../../../../../shared/components/PageSearchArea';
 import type { PageSearchFieldValue } from '../../../../../shared/components/page-search/searchFields';
 import { PageMessageSlot } from '../../../../../shared/components/PageMessageSlot';
@@ -14,12 +18,13 @@ import type { PermissionActionGroupDefinition } from '../../../../../shared/comp
 import { useCommonConfirmDialog } from '../../../../../shared/hooks/useCommonConfirmDialog';
 import { useNotification } from '../../../../../shared/context/notification';
 import type { WorkspaceMember } from '../../workspace/types/workspace.types';
-import { toBatch } from '../data/worksRows';
+import { toBatch, toGridRows } from '../data/worksRows';
 import { createdDefaults, toFilters, toSearchFields } from '../data/worksSearch';
 import { useSheetRows } from '../hooks/useSheetRows';
-import { deleteApp, fetchApp, saveApp, saveRows, WORKS_PAGE_SIZE } from '../services/works.service';
-import type { WorksApp, WorksGridRow } from '../types/works.types';
+import { deleteApp, fetchApp, fetchRows, getWorksRowHistory, importRows, saveApp, saveRows, WORKS_PAGE_SIZE } from '../services/works.service';
+import type { WorksApp, WorksGridRow, WorksRow } from '../types/works.types';
 import { AppSettingsDialog } from './AppSettingsDialog';
+import { ExcelImportDialog } from './ExcelImportDialog';
 import { SheetCharts } from './SheetCharts';
 import { SheetGrid } from './SheetGrid';
 
@@ -33,6 +38,8 @@ type Props = {
   onActionsChange: (actions: PermissionActionGroupDefinition[]) => void;
 };
 
+const DOWNLOAD_PAGE_SIZE = 500;
+const MAX_DOWNLOAD_ROWS = 10_000;
 const NO_CHANGES: F1GridChanges<WorksGridRow> = { insertedRows: [], updatedRows: [], deletedRows: [] };
 const count = (changes: F1GridChanges<WorksGridRow>) =>
   changes.insertedRows.length + changes.updatedRows.length + changes.deletedRows.length;
@@ -49,6 +56,9 @@ export function SheetView({ appId, defaultMember, onDirtyChange, onAppsChanged, 
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const downloading = useRef(false);
+  const [historyRowId, setHistoryRowId] = useState<number | null>(null);
   const [keyword, setKeyword] = useState('');
   const [defaults] = useState<Record<string, PageSearchFieldValue>>(() => createdDefaults());
   const [detail, setDetail] = useState(defaults);
@@ -57,7 +67,7 @@ export function SheetView({ appId, defaultMember, onDirtyChange, onAppsChanged, 
   const changes = useRef(NO_CHANGES);
   const { showSuccess } = useNotification();
   const { confirm, dialog } = useCommonConfirmDialog();
-  const { rows, total, version, query, error, load, clear } = useSheetRows(appId, { page: 1, ...createdRange(defaults) });
+  const { rows, total, version, query, loading, error, load, clear } = useSheetRows(appId, { page: 1, ...createdRange(defaults) });
 
   const loadApp = useCallback(async () => {
     try {
@@ -75,13 +85,13 @@ export function SheetView({ appId, defaultMember, onDirtyChange, onAppsChanged, 
     void loadApp();
   }, [loadApp]);
 
-  const markDirty = useCallback(
-    (next: boolean) => {
-      setDirty(next);
-      onDirtyChange(next);
-    },
-    [onDirtyChange],
-  );
+  // 부모가 콜백을 새로 만들어도 편집 상태를 다시 비우지 않게 참조로 둔다.
+  const dirtyListener = useRef(onDirtyChange);
+  dirtyListener.current = onDirtyChange;
+  const markDirty = useCallback((next: boolean) => {
+    setDirty(next);
+    dirtyListener.current(next);
+  }, []);
 
   useEffect(() => {
     changes.current = NO_CHANGES;
@@ -141,6 +151,33 @@ export function SheetView({ appId, defaultMember, onDirtyChange, onAppsChanged, 
     }
   };
 
+  /** 현재 검색 조건의 전체 행을 내려받는다. */
+  const download = async (columns: F1GridColumn<WorksGridRow>[]) => {
+    if (!app || downloading.current) return;
+    downloading.current = true;
+    setSaveError(null);
+    try {
+      const all: WorksRow[] = [];
+      for (let page = 1; ; page += 1) {
+        const next = await fetchRows(appId, { ...query, page }, DOWNLOAD_PAGE_SIZE);
+        if (next.total > MAX_DOWNLOAD_ROWS) throw new Error('10,000행까지 내려받을 수 있습니다. 조건을 좁혀 주세요.');
+        all.push(...next.items);
+        if (all.length >= next.total || next.items.length === 0) break;
+      }
+      await exportGridRowsToExcel(columns, toGridRows(all), app.name.replace(/[\\/:*?"<>|]/g, '_'));
+    } catch (reason) {
+      setSaveError(messageOf(reason, '내려받지 못했습니다.'));
+    } finally {
+      downloading.current = false;
+    }
+  };
+
+  const openImport = async () => {
+    if (!(await discardOk())) return;
+    if (dirty) await load(query);
+    setImportOpen(true);
+  };
+
   const openSettings = async () => {
     if (!(await discardOk())) return;
     if (dirty) await load(query);
@@ -153,8 +190,8 @@ export function SheetView({ appId, defaultMember, onDirtyChange, onAppsChanged, 
   const isAdmin = app?.myLevel === 'admin';
 
   // 버튼은 페이지가 그리므로, 누를 때는 최신 상태를 보는 함수를 부른다.
-  const handlers = useRef({ search, save, openSettings });
-  handlers.current = { search, save, openSettings };
+  const handlers = useRef({ search, save, openSettings, openImport });
+  handlers.current = { search, save, openSettings, openImport };
 
   useEffect(() => {
     onActionsChange([
@@ -166,7 +203,10 @@ export function SheetView({ appId, defaultMember, onDirtyChange, onAppsChanged, 
             : []),
           { key: 'search', label: '조회', icon: SearchOutlined, onClick: () => void handlers.current.search() },
           ...(editable
-            ? [{ key: 'save', label: '저장', icon: SaveOutlined, saving, onClick: () => void handlers.current.save() }]
+            ? [{ key: 'save', label: '저장', icon: SaveOutlined, saving, disabled: !dirty, onClick: () => void handlers.current.save() }]
+            : []),
+          ...(editable
+            ? [{ key: 'upload', label: '엑셀 올리기', icon: UploadFileOutlined, onClick: () => void handlers.current.openImport() }]
             : []),
           ...(isAdmin
             ? [{ key: 'columns', label: '컬럼 설정', icon: SettingsOutlined, onClick: () => void handlers.current.openSettings() }]
@@ -174,7 +214,7 @@ export function SheetView({ appId, defaultMember, onDirtyChange, onAppsChanged, 
         ],
       },
     ]);
-  }, [editable, isAdmin, saving, onActionsChange]);
+  }, [editable, isAdmin, saving, dirty, onActionsChange]);
 
   useEffect(() => () => onActionsChange([]), [onActionsChange]);
   const message = appError ?? saveError ?? error;
@@ -230,6 +270,9 @@ export function SheetView({ appId, defaultMember, onDirtyChange, onAppsChanged, 
             rows={rows}
             gridRef={gridRef}
             editable={editable}
+            loading={loading}
+            onHistory={setHistoryRowId}
+            onExport={(columns) => void download(columns)}
             onChanges={(next) => {
               changes.current = next;
               markDirty(count(next) > 0);
@@ -240,6 +283,23 @@ export function SheetView({ appId, defaultMember, onDirtyChange, onAppsChanged, 
       {pages > 1 ? (
         <Pagination count={pages} page={query.page} onChange={(_, page) => void reload({ ...query, page })} />
       ) : null}
+      <ChangeHistoryDialog
+        open={historyRowId !== null}
+        onClose={() => setHistoryRowId(null)}
+        docType="WORKS_ROW"
+        docId={historyRowId}
+        fetchPage={(page, size) => getWorksRowHistory(appId, historyRowId as number, page, size)}
+      />
+      <ExcelImportDialog
+        open={importOpen}
+        app={app}
+        onClose={() => setImportOpen(false)}
+        onImport={async (items) => {
+          const count = await importRows(appId, items);
+          showSuccess(`${count}행을 등록했습니다.`);
+          await load({ ...query, page: 1 });
+        }}
+      />
       <AppSettingsDialog
         open={settingsOpen}
         app={app}

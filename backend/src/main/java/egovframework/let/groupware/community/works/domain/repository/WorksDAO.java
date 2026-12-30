@@ -98,8 +98,12 @@ public class WorksDAO extends EgovAbstractMapper {
         return count == null ? 0 : count;
     }
 
-    public int insertRow(Map<String, Object> params) throws Exception {
-        return insert("WorksDAO.insertRow", params);
+    public Long insertRow(Map<String, Object> params) throws Exception {
+        return selectOne("WorksDAO.insertRow", params);
+    }
+
+    public int countRowInApp(Map<String, Object> params) throws Exception {
+        return selectOne("WorksDAO.countRowInApp", params);
     }
 
     public int updateRow(Map<String, Object> params) throws Exception {
@@ -133,5 +137,30 @@ public class WorksDAO extends EgovAbstractMapper {
 
     public int deleteChartSettings(Map<String, Object> params) throws Exception {
         return delete("WorksDAO.deleteChartSettings", params);
+    }
+
+    public int updateAppNotify(Map<String, Object> params) throws Exception {
+        return update("WorksDAO.updateAppNotify", params);
+    }
+
+    public List<WorksRowVO> selectRowValues(Map<String, Object> params) throws Exception {
+        return selectList("WorksDAO.selectRowValues", params);
+    }
+
+    /** ids 중 표를 조회할 수 있는 사용자. */
+    public List<Long> selectReaderUserIds(Map<String, Object> params) throws Exception {
+        return selectList("WorksDAO.selectReaderUserIds", params);
+    }
+
+    public Long insertNotify(Map<String, Object> params) throws Exception {
+        return selectOne("WorksDAO.insertNotify", params);
+    }
+
+    public List<Map<String, Object>> selectImportUsers(Map<String, Object> params) throws Exception {
+        return selectList("WorksDAO.selectImportUsers", params);
+    }
+
+    public List<Map<String, Object>> selectImportDepartments(Map<String, Object> params) throws Exception {
+        return selectList("WorksDAO.selectImportDepartments", params);
     }
 }

@@ -84,7 +84,8 @@ public class WorksAppServiceImpl implements WorksAppService {
         Map<String, Object> params = actor(user, me);
         params.put("name", request.getName().trim());
         Long appId = worksDAO.insertApp(params);
-        saveColumns(user, me, appId, request.getColumns(), new LinkedHashMap<Long, WorksColumnVO>());
+        saveNotify(user, appId, request,
+                saveColumns(user, me, appId, request.getColumns(), new LinkedHashMap<Long, WorksColumnVO>()));
         saveGroups(user, me, appId, request.getGroups());
         return load(user, me, appId);
     }
@@ -109,7 +110,7 @@ public class WorksAppServiceImpl implements WorksAppService {
         for (WorksColumnVO column : columns(lookup)) {
             existing.put(column.getColumnId(), column);
         }
-        saveColumns(user, me, appId, request.getColumns(), existing);
+        saveNotify(user, appId, request, saveColumns(user, me, appId, request.getColumns(), existing));
         saveGroups(user, me, appId, request.getGroups());
         return load(user, me, appId);
     }
@@ -135,6 +136,11 @@ public class WorksAppServiceImpl implements WorksAppService {
         }
         app.setMyLevel(menuAccess.levelName(rank));
         app.setColumns(columns(params));
+        // 담당자 컬럼이 지워졌으면 알림을 끈다.
+        if (!hasColumn(app, app.getAssigneeColumnId())) {
+            app.setNotify(false);
+            app.setAssigneeColumnId(null);
+        }
         List<WorkspaceGroupVO> groups = worksDAO.selectGroups(params);
         app.setGroups(groups == null ? new ArrayList<WorkspaceGroupVO>() : groups);
         List<Map<String, Object>> members = worksDAO.selectMembers(params);
@@ -154,6 +160,15 @@ public class WorksAppServiceImpl implements WorksAppService {
             }
         }
         return app;
+    }
+
+    private boolean hasColumn(WorksAppVO app, Long columnId) {
+        for (WorksColumnVO column : app.getColumns()) {
+            if (column.getColumnId().equals(columnId)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private List<WorksColumnVO> columns(Map<String, Object> params) throws Exception {
@@ -199,7 +214,31 @@ public class WorksAppServiceImpl implements WorksAppService {
                 throw badRequest("자동 입력 기준은 사용자 컬럼만 지정할 수 있습니다.");
             }
         }
+        validateNotify(request);
         validateGroups(user, me, request.getGroups());
+    }
+
+    private void validateNotify(WorksAppSaveRequestVO request) {
+        if (!request.isNotify()) {
+            return;
+        }
+        if (!isType(request, request.getAssigneeColumnIndex(), "USER")) {
+            throw badRequest("알림을 받을 담당자 컬럼(사용자)을 지정하세요.");
+        }
+    }
+
+    private boolean isType(WorksAppSaveRequestVO request, Integer index, String type) {
+        return index != null && index >= 0 && index < request.getColumns().size()
+                && type.equals(request.getColumns().get(index).getType());
+    }
+
+    private void saveNotify(LoginVO user, Long appId, WorksAppSaveRequestVO request, List<Long> columnIds)
+            throws Exception {
+        Map<String, Object> params = tenant(user);
+        params.put("appId", appId);
+        params.put("notifyYn", request.isNotify() ? "Y" : "N");
+        params.put("assigneeColumnId", request.isNotify() ? columnIds.get(request.getAssigneeColumnIndex()) : null);
+        worksDAO.updateAppNotify(params);
     }
 
     private void validateOptions(WorksColumnVO column) {
@@ -266,7 +305,7 @@ public class WorksAppServiceImpl implements WorksAppService {
         }
     }
 
-    private void saveColumns(LoginVO user, WorkspaceUserVO me, Long appId, List<WorksColumnVO> requested,
+    private List<Long> saveColumns(LoginVO user, WorkspaceUserVO me, Long appId, List<WorksColumnVO> requested,
             Map<Long, WorksColumnVO> existing) throws Exception {
         List<Long> ids = new ArrayList<>();
         for (int i = 0; i < requested.size(); i++) {
@@ -309,6 +348,7 @@ public class WorksAppServiceImpl implements WorksAppService {
                 worksDAO.softDeleteColumn(params);
             }
         }
+        return ids;
     }
 
     /** 값이 있는 컬럼의 종류 변경과, 사용 중인 선택 항목 삭제를 막는다. */

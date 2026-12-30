@@ -467,7 +467,7 @@ describe('가입고 Location(보관위치)', () => {
 
     async function openLocationPicker(cellName: string) {
       fireEvent.doubleClick(await detailCell(cellName));
-      fireEvent.click(await screen.findByRole('button', { name: '코드 선택' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Location 선택' }));
       const dialog = await screen.findByRole('dialog', { name: '위치 선택' });
       await within(dialog).findByRole('gridcell', { name: 'B구역 2열' }, { timeout: 4000 });
       return dialog;
@@ -527,7 +527,7 @@ describe('가입고 Location(보관위치)', () => {
       // 입고가 생긴 행은 이름만 보이고 도움창이 열리지 않는다.
       fireEvent.doubleClick(await detailCell('B구역 2열'));
       await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(screen.queryByRole('button', { name: '코드 선택' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Location 선택' })).not.toBeInTheDocument();
       // 잠기지 않은 행은 도움창으로 바꿀 수 있다.
       const dialog = await openLocationPicker('A-01 A구역 1열');
       fireEvent.doubleClick(within(dialog).getByRole('gridcell', { name: 'B구역 2열' }));
@@ -544,7 +544,7 @@ describe('가입고 Location(보관위치)', () => {
       renderSaved('view');
       fireEvent.doubleClick(await detailCell('A구역 1열'));
       await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(screen.queryByRole('button', { name: '코드 선택' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Location 선택' })).not.toBeInTheDocument();
       expect(screen.queryByRole('dialog', { name: '위치 선택' })).not.toBeInTheDocument();
     });
   });

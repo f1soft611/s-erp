@@ -139,6 +139,23 @@ class WorksAppServiceImplTest {
     }
 
     @Test
+    void notifySettingNeedsAUserColumn() throws Exception {
+        WorksColumnVO status = column(null, "상태", "SELECT", "a");
+        WorksAppSaveRequestVO ok = request(7L, column(null, "담당자", "USER"), status);
+        ok.setNotify(true);
+        ok.setAssigneeColumnIndex(0);
+        service.createApp(user, ok);
+        verify(dao).updateAppNotify(argThat(p -> "Y".equals(p.get("notifyYn"))
+                && Long.valueOf(31L).equals(p.get("assigneeColumnId"))));
+        for (Integer assignee : new Integer[] { null, 1, 5 }) {
+            WorksAppSaveRequestVO bad = request(7L, column(null, "담당자", "USER"), column(null, "내용", "TEXT"));
+            bad.setNotify(true);
+            bad.setAssigneeColumnIndex(assignee);
+            assertThat(fails(() -> service.createApp(user, bad)).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    @Test
     void autoFromMustPointToUserColumn() {
         WorksColumnVO department = column(null, "부서", "DEPARTMENT");
         department.setAutoFromIndex(0);

@@ -55,6 +55,7 @@
         WHERE h.changed_at &gt;= #{fromAt}
           AND h.changed_at &lt; #{toBeforeAt}
           AND h.tenant_id = #{tenantId}
+          AND h.doc_type &lt;&gt; 'WORKS_ROW'
         <if test="moduleCd != null and moduleCd != ''">
           AND h.module_cd = #{moduleCd}
         </if>

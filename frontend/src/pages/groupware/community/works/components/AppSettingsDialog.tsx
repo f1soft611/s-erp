@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Chip, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Button, Chip, FormControlLabel, Stack, Switch, TextField, Typography } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { useCommonConfirmDialog } from '../../../../../shared/hooks/useCommonConfirmDialog';
 import { PermissionGroupTable } from '../../workspace/components/PermissionGroupTable';
@@ -23,7 +23,17 @@ type Props = {
   onDelete?: () => Promise<unknown>;
 };
 
-type Draft = { name: string; columns: ColumnDraft[]; groups: WorkspaceGroup[] };
+type Draft = {
+  name: string;
+  columns: ColumnDraft[];
+  groups: WorkspaceGroup[];
+  notify: boolean;
+  assigneeKey: string;
+};
+
+/** 지정한 컬럼이 남아 있고 종류가 맞을 때만 그 위치를 준다. */
+const indexOf = (columns: ColumnDraft[], key: string, type: string) =>
+  columns.findIndex((column) => column.key === key && column.type === type);
 
 function createDraft(app: WorksApp | null, defaultMember: WorkspaceMember | null): Draft {
   if (!app) {
@@ -31,6 +41,8 @@ function createDraft(app: WorksApp | null, defaultMember: WorkspaceMember | null
       name: '',
       columns: [newColumn()],
       groups: [{ id: newKey(), name: '표 관리자', level: 'admin', members: defaultMember ? [defaultMember] : [] }],
+      notify: false,
+      assigneeKey: '',
     };
   }
   return {
@@ -46,6 +58,8 @@ function createDraft(app: WorksApp | null, defaultMember: WorkspaceMember | null
       autoFromKey: column.autoFromColumnId ? `c${column.autoFromColumnId}` : '',
     })),
     groups: app.groups,
+    notify: app.notify ?? false,
+    assigneeKey: app.assigneeColumnId ? `c${app.assigneeColumnId}` : '',
   };
 }
 
@@ -62,11 +76,17 @@ function problemOf(draft: Draft): string | null {
       return `${name}: 선택 항목을 1개 이상 입력하세요.`;
     }
   }
+  if (draft.notify && indexOf(draft.columns, draft.assigneeKey, 'USER') < 0) {
+    return '알림을 받을 담당자 컬럼(사용자)을 지정하세요.';
+  }
   return null;
 }
 
 function toRequest(draft: Draft, app: WorksApp | null): WorksAppSave {
+  const assignee = indexOf(draft.columns, draft.assigneeKey, 'USER');
   return {
+    notify: draft.notify,
+    assigneeColumnIndex: draft.notify && assignee >= 0 ? assignee : null,
     name: draft.name.trim(),
     ...(app ? { updatedAt: app.updatedAt } : {}),
     columns: draft.columns.map((column) => {
@@ -180,6 +200,40 @@ export function AppSettingsDialog({ open, app, defaultMember, onClose, onSave, o
               <Typography variant="caption" color="text.secondary">모든 표에 있는 기본 컬럼이며 저장할 때 자동으로 채워집니다.</Typography>
             </Stack>
             <ColumnDefinitionList columns={draft.columns} onChange={(columns) => setDraft((current) => ({ ...current, columns }))} />
+          </Stack>
+          <Stack spacing={1}>
+            <Typography variant="subtitle2">알림</Typography>
+            <FormControlLabel
+              label="알림 사용"
+              control={
+                <Switch
+                  checked={draft.notify}
+                  onChange={(event) => setDraft({ ...draft, notify: event.target.checked })}
+                  slotProps={{ input: { role: 'switch' } }}
+                />
+              }
+            />
+            {draft.notify ? (
+              <>
+                <TextField
+                  select
+                  fullWidth
+                  size="small"
+                  label="담당자 컬럼"
+                  value={indexOf(draft.columns, draft.assigneeKey, 'USER') < 0 ? '' : draft.assigneeKey}
+                  onChange={(event) => setDraft({ ...draft, assigneeKey: event.target.value })}
+                  slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
+                >
+                  <option value="">선택하세요</option>
+                  {draft.columns.filter((column) => column.type === 'USER').map((column) => (
+                    <option key={column.key} value={column.key}>{column.name || '(이름 없음)'}</option>
+                  ))}
+                </TextField>
+                <Typography variant="caption" color="text.secondary">
+                  다른 사람이 나를 담당자로 등록하거나, 내가 등록했거나 담당인 행을 바꾸면 알립니다. 본인이 한 저장과 표를 볼 수 없는 사람은 제외합니다.
+                </Typography>
+              </>
+            ) : null}
           </Stack>
           <Stack spacing={1}>
             <Typography variant="subtitle2">권한 그룹</Typography>
