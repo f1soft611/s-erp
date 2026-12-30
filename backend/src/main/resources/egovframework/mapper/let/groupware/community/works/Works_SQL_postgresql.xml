@@ -6,8 +6,6 @@
         <id property="appId" column="app_id"/>
         <result property="name" column="app_nm"/>
         <result property="updatedAt" column="updated_at_text"/>
-        <result property="createdByName" column="created_by_name"/>
-        <result property="createdAt" column="created_at_text"/>
         <result property="levelRank" column="level_rank"/>
     </resultMap>
 
@@ -209,6 +207,8 @@
     <resultMap id="worksRowMap" type="egovframework.let.groupware.community.works.domain.model.WorksRowVO">
         <id property="rowId" column="row_id"/>
         <result property="updatedAt" column="updated_at_text"/>
+        <result property="createdByName" column="created_by_name"/>
+        <result property="createdAt" column="created_at_text"/>
         <result property="valuesJson" column="values_text"/>
     </resultMap>
 
@@ -277,6 +277,53 @@
         FROM tb_groupware_works_row_dt r
         <include refid="rowFilterSql"/>
     </select>
+
+    <!-- 차트 집계: 조회 조건은 행 목록과 같고, 페이지가 아니라 전체 행을 센다. 날짜는 월별. -->
+    <select id="selectChartData" parameterType="map" resultType="map">
+        SELECT t.group_key,
+        <choose>
+          <when test="sumKey != null">COALESCE(SUM(t.sum_value), 0) AS amount</when>
+          <otherwise>COUNT(*) AS amount</otherwise>
+        </choose>
+        FROM (
+            SELECT
+            <choose>
+              <when test="monthly">substring(r.values_json ->> #{groupKey} from 1 for 7)</when>
+              <otherwise>r.values_json ->> #{groupKey}</otherwise>
+            </choose> AS group_key
+            <if test="sumKey != null">, (r.values_json ->> #{sumKey})::numeric AS sum_value</if>
+            FROM tb_groupware_works_row_dt r
+            <include refid="rowFilterSql"/>
+        ) t
+        GROUP BY t.group_key
+        <choose>
+          <when test="monthly">ORDER BY t.group_key DESC</when>
+          <otherwise>ORDER BY amount DESC</otherwise>
+        </choose>
+        LIMIT 500
+    </select>
+
+    <select id="selectChartSettings" parameterType="map" resultType="java.lang.String">
+        SELECT charts_json::text
+        FROM tb_groupware_works_chart_dt
+        WHERE tenant_id = #{tenantId}
+          AND app_id = #{appId}
+          AND user_id = #{userId}
+    </select>
+
+    <insert id="upsertChartSettings" parameterType="map">
+        INSERT INTO tb_groupware_works_chart_dt (tenant_id, app_id, user_id, charts_json)
+        VALUES (#{tenantId}, #{appId}, #{userId}, CAST(#{chartsJson} AS jsonb))
+        ON CONFLICT (tenant_id, app_id, user_id)
+        DO UPDATE SET charts_json = EXCLUDED.charts_json, updated_at = CURRENT_TIMESTAMP
+    </insert>
+
+    <delete id="deleteChartSettings" parameterType="map">
+        DELETE FROM tb_groupware_works_chart_dt
+         WHERE tenant_id = #{tenantId}
+           AND app_id = #{appId}
+           AND user_id = #{userId}
+    </delete>
 
     <insert id="insertRow" parameterType="map">
         INSERT INTO tb_groupware_works_row_dt (

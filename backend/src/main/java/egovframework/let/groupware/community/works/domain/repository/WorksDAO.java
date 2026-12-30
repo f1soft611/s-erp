@@ -117,4 +117,21 @@ public class WorksDAO extends EgovAbstractMapper {
     public List<Map<String, Object>> selectDepartmentNames(Map<String, Object> params) throws Exception {
         return selectList("WorksDAO.selectDepartmentNames", params);
     }
+
+    public List<Map<String, Object>> selectChartData(Map<String, Object> params) throws Exception {
+        return selectList("WorksDAO.selectChartData", params);
+    }
+
+    /** 내가 저장한 차트 설정(JSON). 저장한 적이 없으면 null. */
+    public String selectChartSettings(Map<String, Object> params) throws Exception {
+        return selectOne("WorksDAO.selectChartSettings", params);
+    }
+
+    public int upsertChartSettings(Map<String, Object> params) throws Exception {
+        return insert("WorksDAO.upsertChartSettings", params);
+    }
+
+    public int deleteChartSettings(Map<String, Object> params) throws Exception {
+        return delete("WorksDAO.deleteChartSettings", params);
+    }
 }

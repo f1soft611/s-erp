@@ -4,6 +4,8 @@ import type {
   WorksApp,
   WorksAppSave,
   WorksAppSummary,
+  WorksChart,
+  WorksChartSpec,
   WorksRowBatch,
   WorksRowPage,
   WorksRowQuery,
@@ -61,13 +63,31 @@ export async function deleteApp(appId: number): Promise<void> {
   await apiDelete(`${API}/${appId}`);
 }
 
-export async function fetchRows(appId: number, query: WorksRowQuery): Promise<WorksRowPage> {
-  const params = new URLSearchParams({ page: String(query.page), size: String(WORKS_PAGE_SIZE) });
+/** 행 조회와 차트가 같은 조건을 보낸다. */
+function addConditions(params: URLSearchParams, query: WorksRowQuery) {
   if (query.keyword) params.set('keyword', query.keyword);
   if (query.createdFrom) params.set('createdFrom', query.createdFrom);
   if (query.createdTo) params.set('createdTo', query.createdTo);
   if (query.filters?.length) params.set('filters', JSON.stringify(query.filters));
+  return params;
+}
+
+export async function fetchRows(appId: number, query: WorksRowQuery): Promise<WorksRowPage> {
+  const params = addConditions(new URLSearchParams({ page: String(query.page), size: String(WORKS_PAGE_SIZE) }), query);
   return apiGet<WorksRowPage>(`${API}/${appId}/rows?${params.toString()}`);
+}
+
+export async function fetchCharts(appId: number, query: WorksRowQuery): Promise<{ saved: boolean; items: WorksChart[] }> {
+  const params = addConditions(new URLSearchParams(), query);
+  return apiGet(`${API}/${appId}/charts?${params.toString()}`);
+}
+
+export async function saveCharts(appId: number, items: WorksChartSpec[]): Promise<void> {
+  await apiPut(`${API}/${appId}/charts`, { items });
+}
+
+export async function resetCharts(appId: number): Promise<void> {
+  await apiDelete(`${API}/${appId}/charts`);
 }
 
 export async function saveRows(appId: number, batch: WorksRowBatch): Promise<void> {

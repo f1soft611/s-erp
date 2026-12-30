@@ -1,7 +1,5 @@
 package egovframework.let.groupware.community.works.service.impl;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -54,17 +52,11 @@ public class WorksRowServiceImpl implements WorksRowService {
         require(user, appId, WorkspaceAccessService.LEVEL_READ, "");
         int pageNo = Math.max(page, 1);
         int pageSize = size <= 0 ? 100 : Math.min(size, MAX_SIZE);
-        Map<String, Object> params = tenant(user);
-        params.put("appId", appId);
+        List<WorksColumnVO> columns = columns(user, appId);
+        Map<String, Object> params = WorksRowSearch.params(user.getTenantId(), appId, columns, keyword, filters,
+                createdFrom, createdTo);
         params.put("size", pageSize);
         params.put("offset", (pageNo - 1) * pageSize);
-        params.put("keyword", StringUtils.hasText(keyword) ? WorksRowFilters.likeEscape(keyword.trim()) : null);
-        // 행이 많아져도 전체를 훑지 않도록 작성일 범위를 항상 건다. 비어 있으면 최근 한 달.
-        LocalDate to = date(createdTo, LocalDate.now());
-        params.put("createdTo", to.toString());
-        params.put("createdFrom", date(createdFrom, to.minusMonths(1)).toString());
-        List<WorksColumnVO> columns = columns(user, appId);
-        params.put("filters", WorksRowFilters.parse(columns, filters));
         List<WorksRowVO> rows = worksDAO.selectRows(params);
         if (rows == null) {
             rows = new ArrayList<>();
@@ -74,17 +66,6 @@ public class WorksRowServiceImpl implements WorksRowService {
         }
         fillLabels(user, columns, rows);
         return new WorksRowPageVO(rows, worksDAO.countRows(params), pageNo, pageSize);
-    }
-
-    private LocalDate date(String value, LocalDate fallback) {
-        if (!StringUtils.hasText(value)) {
-            return fallback;
-        }
-        try {
-            return LocalDate.parse(value.trim());
-        } catch (DateTimeParseException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "작성일을 확인해 주세요.");
-        }
     }
 
     @Override

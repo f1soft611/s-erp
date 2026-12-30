@@ -13,6 +13,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import egovframework.let.groupware.community.works.domain.model.WorksChartVO;
 import egovframework.let.groupware.community.works.domain.model.WorksOptionVO;
 
 /** options_json·values_json 직렬화. 숫자는 BigDecimal 로 읽어 자릿수를 잃지 않는다. */
@@ -38,6 +39,14 @@ final class WorksJson {
         }
         try {
             return MAPPER.readValue(json, new TypeReference<List<WorksOptionVO>>() { });
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static List<WorksChartVO> readCharts(String json) {
+        try {
+            return MAPPER.readValue(json, new TypeReference<List<WorksChartVO>>() { });
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }

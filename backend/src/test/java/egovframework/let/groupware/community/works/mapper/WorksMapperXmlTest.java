@@ -94,6 +94,21 @@ class WorksMapperXmlTest {
     }
 
     @Test
+    void chartsAggregateTheFilteredRowsAndKeepSettingsPerUser() throws Exception {
+        Configuration configuration = parse();
+        assertThat(sql(configuration, "selectChartData")).contains("r.created_at >= CAST(? AS date)", "GROUP BY");
+        for (String id : new String[] { "selectChartSettings", "upsertChartSettings", "deleteChartSettings" }) {
+            assertThat(sql(configuration, id)).as(id).contains("user_id");
+        }
+    }
+
+    @Test
+    void rowResultMapCarriesTheWriterAndCreatedTime() throws Exception {
+        assertThat(parse().getResultMap("WorksDAO.worksRowMap").getMappedProperties())
+                .contains("createdByName", "createdAt");
+    }
+
+    @Test
     void columnStatementsCarryTheBulkEditSetting() throws Exception {
         Configuration configuration = parse();
         for (String id : new String[] { "selectColumns", "insertColumn", "updateColumn" }) {

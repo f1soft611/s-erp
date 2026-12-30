@@ -6,7 +6,7 @@ import { toSheetColumns } from '../src/pages/groupware/community/works/data/shee
 import { SheetView } from '../src/pages/groupware/community/works/components/SheetView';
 
 const notify = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn() }));
-const api = vi.hoisted(() => ({ fetchApp: vi.fn(), fetchRows: vi.fn(), saveRows: vi.fn(), saveApp: vi.fn(), deleteApp: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchApp: vi.fn(), fetchRows: vi.fn(), saveRows: vi.fn(), saveApp: vi.fn(), deleteApp: vi.fn(), fetchCharts: vi.fn() }));
 
 vi.mock('../src/shared/context/notification', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/shared/context/notification')>()),
@@ -38,6 +38,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   api.fetchApp.mockResolvedValue(app());
   api.fetchRows.mockResolvedValue(page);
+  api.fetchCharts.mockResolvedValue({ saved: false, items: [] });
   api.saveRows.mockResolvedValue(undefined);
 });
 afterEach(cleanup);
@@ -125,8 +126,8 @@ describe('SheetView buttons', () => {
     expect(names).toEqual(['신규', '조회', '저장']);
     expect(screen.queryByRole('button', { name: '행 추가' })).toBeNull();
     expect(screen.queryByRole('button', { name: '선택 삭제' })).toBeNull();
-    // 표 이름은 왼쪽 목록에 있어 화면 안에는 제목을 두지 않는다.
-    expect(screen.queryByText('정비대장')).toBeNull();
+    // 표 이름은 그리드 위(차트 줄 왼쪽)에 보인다.
+    expect(screen.getByRole('heading', { name: '정비대장' })).toBeTruthy();
   });
 });
 

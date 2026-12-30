@@ -20,6 +20,7 @@ import { useSheetRows } from '../hooks/useSheetRows';
 import { deleteApp, fetchApp, saveApp, saveRows, WORKS_PAGE_SIZE } from '../services/works.service';
 import type { WorksApp, WorksGridRow } from '../types/works.types';
 import { AppSettingsDialog } from './AppSettingsDialog';
+import { SheetCharts } from './SheetCharts';
 import { SheetGrid } from './SheetGrid';
 
 type Props = {
@@ -180,7 +181,7 @@ export function SheetView({ appId, defaultMember, onDirtyChange, onAppsChanged, 
   const pages = Math.max(1, Math.ceil(total / WORKS_PAGE_SIZE));
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0, boxSizing: 'border-box', pb: 2 }}>
       <PageSearchArea
         searchField={
           <TextField
@@ -219,7 +220,8 @@ export function SheetView({ appId, defaultMember, onDirtyChange, onAppsChanged, 
         {message ? <Alert severity="error" sx={{ mx: 2, mt: 1 }}>{message}</Alert> : null}
         {version > 0 ? <SearchResultMessage key={version} resultCount={total} pageSpacing="outer" /> : null}
       </PageMessageSlot>
-      <Box sx={{ flex: 1, minHeight: 320, minWidth: 0, px: 2, py: 1 }}>
+      {app && version > 0 ? <SheetCharts appId={appId} title={app.name} columns={app.columns} query={query} version={version} /> : null}
+      <Box sx={{ flex: 1, minHeight: 320, minWidth: 0, px: 2, pt: 1 }}>
         {app ? (
           <SheetGrid
             key={`${appId}-${version}-${app.updatedAt}`}

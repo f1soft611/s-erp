@@ -47,6 +47,19 @@ export type WorksFilter = { columnId: number; value?: string; values?: string[];
 
 export type WorksRowQuery = { page: number; keyword?: string; createdFrom?: string; createdTo?: string; filters?: WorksFilter[] };
 
+export type WorksChartType = 'BAR' | 'DONUT' | 'COLUMN';
+
+export type WorksChartSpec = {
+  groupColumnId: number;
+  measure: 'COUNT' | 'SUM';
+  sumColumnId: number | null;
+  type: WorksChartType;
+};
+
+export type WorksChartPoint = { key: string | null; label: string; value: number };
+
+export type WorksChart = WorksChartSpec & { data?: WorksChartPoint[] };
+
 export type WorksGridRow = { id: string; rowId?: number; updatedAt?: string; [key: string]: unknown };
 
 export type WorksRowBatch = {
