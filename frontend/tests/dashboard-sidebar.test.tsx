@@ -446,13 +446,12 @@ describe('Dashboard sidebar', () => {
       await loginAsAdmin();
 
       expect(
-        screen.queryByRole('button', { name: /그룹웨어/i }),
-      ).not.toBeInTheDocument();
+        screen.getByRole('button', { name: /그룹웨어/i }),
+      ).toBeInTheDocument();
       expect(screen.queryByRole('tree')).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: '메뉴 열기' }));
       expect(screen.getByRole('tree')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /그룹웨어/i })).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: '메뉴 닫기' }));
       expect(screen.queryByRole('tree')).not.toBeInTheDocument();

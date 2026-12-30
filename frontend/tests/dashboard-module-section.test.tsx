@@ -9,47 +9,42 @@ function CurrentPath() {
 }
 
 describe('Dashboard brand navigation', () => {
-  const sales = {
-    id: 'sales', name: '영업관리', icon: null,
-    tree: [{ id: 'create', name: '수주등록' }],
-    menus: [{ id: 'create', name: '수주등록', pageKey: 'create' }],
-  };
-  const stock = {
-    id: 'stock', name: '재고관리', icon: null,
-    tree: [{ id: 'status', name: '재고현황' }],
-    menus: [{ id: 'status', name: '재고현황', pageKey: 'status' }],
-  };
-  const mobileProps = () => ({
-    moduleItems: [sales, stock], selectedModuleId: 'sales', selectedModule: sales,
-    expandedItemIds: [], selectedMenuId: 'create', onModuleChange: vi.fn(),
-    onMenuSelect: vi.fn(), isMenuPanelCollapsed: true, isMobile: true,
-    onToggleMenu: vi.fn(), onCloseMobileMenu: vi.fn(),
-  });
-
-  it('shows the modules only inside the mobile menu', () => {
-    const props = mobileProps();
+  it('keeps the mobile module bar accessible while the temporary menu opens and closes', () => {
+    const module = {
+      id: 'sales', name: '영업관리', icon: null,
+      tree: [{ id: 'create', name: '수주등록' }],
+      menus: [{ id: 'create', name: '수주등록', pageKey: 'create' }],
+    };
+    const onModuleChange = vi.fn();
+    const props = {
+      moduleItems: [module], selectedModuleId: 'sales', selectedModule: module,
+      expandedItemIds: [], selectedMenuId: 'create', onModuleChange,
+      onMenuSelect: vi.fn(), isMenuPanelCollapsed: true, isMobile: true,
+      onToggleMenu: vi.fn(), onCloseMobileMenu: vi.fn(),
+    };
     const { rerender } = render(<MemoryRouter><DashboardSidebar {...props} isMobileMenuOpen={false} /></MemoryRouter>);
-    expect(screen.queryByRole('navigation', { name: '모듈 선택' })).not.toBeInTheDocument();
-    rerender(<MemoryRouter><DashboardSidebar {...props} isMobileMenuOpen /></MemoryRouter>);
     expect(screen.getByRole('navigation', { name: '모듈 선택' })).toBeVisible();
-    expect(screen.getByRole('tree')).toBeVisible();
+    expect(screen.queryByRole('tree')).not.toBeInTheDocument();
+    rerender(<MemoryRouter><DashboardSidebar {...props} isMobileMenuOpen /></MemoryRouter>);
+    const tree = screen.getByRole('tree');
+    expect(tree).toBeVisible();
+    rerender(<MemoryRouter><DashboardSidebar {...props} isMobileMenuOpen={false} /></MemoryRouter>);
+    expect(screen.queryByRole('tree')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '영업관리' }));
+    expect(onModuleChange).toHaveBeenCalledWith('sales');
   });
 
-  it('switches only the menu list on mobile and navigates when a menu is chosen', () => {
-    const props = mobileProps();
-    const { rerender } = render(<MemoryRouter><DashboardSidebar {...props} isMobileMenuOpen /></MemoryRouter>);
-
-    fireEvent.click(screen.getByRole('button', { name: '재고관리' }));
-    expect(props.onModuleChange).not.toHaveBeenCalled();
-    expect(screen.queryByRole('treeitem', { name: '수주등록' })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByText('재고현황'));
-    expect(props.onMenuSelect).toHaveBeenCalledWith('status', 'stock');
-    expect(props.onCloseMobileMenu).toHaveBeenCalled();
-
-    rerender(<MemoryRouter><DashboardSidebar {...props} isMobileMenuOpen={false} /></MemoryRouter>);
-    rerender(<MemoryRouter><DashboardSidebar {...props} isMobileMenuOpen /></MemoryRouter>);
-    expect(screen.getByRole('treeitem', { name: '수주등록' })).toBeVisible();
+  it('uses a horizontally scrollable compact module bar on mobile', () => {
+    const onModuleChange = vi.fn();
+    render(<MemoryRouter><DashboardModuleSection isMobile
+      moduleItems={[{ id: 'sales', name: '영업관리', icon: null, tree: [], menus: [] }]}
+      selectedModuleId="sales" onModuleChange={onModuleChange} /></MemoryRouter>);
+    const bar = screen.getByRole('navigation', { name: '모듈 선택' });
+    expect(getComputedStyle(bar).width).not.toBe('92px');
+    expect(getComputedStyle(screen.getByRole('button', { name: '영업관리' }).parentElement!).overflowX).toBe('auto');
+    expect(screen.queryByRole('link', { name: 'F1-ERP' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '영업관리' }));
+    expect(onModuleChange).toHaveBeenCalledWith('sales');
   });
 
   it.each([
