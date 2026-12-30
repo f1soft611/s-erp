@@ -7,7 +7,7 @@ export function useScheduleView() {
   const today = dateKey(new Date());
   const [selected, setSelected] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
-  const [hidden, setHidden] = useState<ScheduleScope[]>([]);
+  const [hidden, setHidden] = useState<(ScheduleScope | 'TODO')[]>([]);
   return { today, selected, setSelected, month, setMonth, hidden, setHidden };
 }
 

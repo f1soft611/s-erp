@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dayjs from 'dayjs';
+import { notifyTodosChanged, onTodosChanged } from '../data/todoSync';
 import { createTodo, deleteTodo, fetchTodoBoard, orderTodos, setTodoDone } from '../services/todo.service';
 import type { Todo, TodoBoard, TodoInput, TodoOrder } from '../types/todo';
 
@@ -39,6 +40,7 @@ export function useTodos(refreshToken: number) {
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const pending = useRef(0);
   const changes = useRef(0);
+  const self = useRef({});
 
   useEffect(() => {
     const request = new AbortController();
@@ -65,6 +67,8 @@ export function useTodos(refreshToken: number) {
 
   const reload = useCallback(() => setVersion((value) => value + 1), []);
 
+  useEffect(() => onTodosChanged(self.current, reload), [reload]);
+
   // 화면을 켜 둔 채 날짜가 바뀌면 다시 읽는다.
   useEffect(() => {
     const check = () => { if (currentDay() !== today) reload(); };
@@ -84,7 +88,10 @@ export function useTodos(refreshToken: number) {
     changes.current += 1;
     const run = queue.current.then(action).finally(() => {
       pending.current -= 1;
-      if (pending.current === 0) reload();
+      if (pending.current === 0) {
+        reload();
+        notifyTodosChanged(self.current);
+      }
     });
     queue.current = run.catch(() => undefined);
     return run;

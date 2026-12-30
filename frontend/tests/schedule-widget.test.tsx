@@ -269,3 +269,62 @@ describe('schedule widget', () => {
     expect(screen.queryByText('늦은 응답')).not.toBeInTheDocument();
   });
 });
+
+describe('schedule widget with todos', () => {
+  const todo = (todoId: number, title: string, dueDate: string, extra = {}) => ({
+    todoId, parentTodoId: null, listId: null, title, description: null, dueDate, priority: 4, sortNo: todoId, doneAt: null, labelIds: [], ...extra,
+  });
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 28, 9, 0));
+    vi.clearAllMocks();
+    get.mockImplementation((async (path: string) => {
+      if (path.includes('/todos/calendar')) {
+        return { item: [todo(1, '견적서 회신', '2026-12-28'), todo(2, '끝낸 보고', '2026-12-28', { doneAt: '2026-12-27T10:00:00' }), todo(3, '재고 확인', '2026-12-29')] };
+      }
+      if (path.includes('/workday/calendar')) return { items: [] };
+      return { item: { userId: 9, canManageCompany: false, schedules: rows } };
+    }) as typeof apiGet);
+    vi.mocked(apiPut).mockResolvedValue({} as never);
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('shows todos with a due date as their own category', async () => {
+    mount();
+    expect(await screen.findByText('견적서 회신')).toBeInTheDocument();
+    expect(screen.getByText('2026-12-28 (월) · 4건')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: '끝낸 보고 완료' })).toBeChecked();
+    expect(day('2026-12-29')).toHaveAccessibleName(/할 일/);
+    // 제목이 일정과 같은 줄에서 시작하도록 체크는 오른쪽에 둔다.
+    const row = screen.getByRole('button', { name: /^견적서 회신/ });
+    const box = screen.getByRole('checkbox', { name: '견적서 회신 완료' });
+    expect(row.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(get.mock.calls.map((call) => call[0])).toContain('/api/v1/groupware/todos/calendar?from=2026-11-29&to=2027-01-02');
+    fireEvent.click(screen.getByRole('button', { name: '할 일' }));
+    expect(screen.queryByText('견적서 회신')).not.toBeInTheDocument();
+    expect(day('2026-12-29')).not.toHaveAccessibleName(/할 일/);
+    expect(screen.getByText('내 업무 정리')).toBeInTheDocument();
+  });
+
+  it('completes a todo from the calendar, tells other widgets and rolls back on failure', async () => {
+    const changed = vi.fn();
+    window.addEventListener('s-erp:todos-changed', changed);
+    mount();
+    fireEvent.click(await screen.findByRole('checkbox', { name: '견적서 회신 완료' }));
+    expect(screen.getByRole('checkbox', { name: '견적서 회신 완료' })).toBeChecked();
+    await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/api/v1/groupware/todos/1/done', { done: true }));
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+    window.removeEventListener('s-erp:todos-changed', changed);
+    vi.mocked(apiPut).mockRejectedValue(new Error('저장 실패'));
+    fireEvent.click(await screen.findByRole('checkbox', { name: '재고 확인 완료' }).catch(() => screen.getByRole('checkbox', { name: '견적서 회신 완료' })));
+    expect(await screen.findByText('저장 실패')).toBeInTheDocument();
+  });
+
+  it('reads todos again when they change elsewhere', async () => {
+    mount();
+    await screen.findByText('견적서 회신');
+    const before = get.mock.calls.filter(([path]) => String(path).includes('/todos/calendar')).length;
+    act(() => { window.dispatchEvent(new CustomEvent('s-erp:todos-changed', { detail: {} })); });
+    await waitFor(() => expect(get.mock.calls.filter(([path]) => String(path).includes('/todos/calendar')).length).toBe(before + 1));
+  });
+});

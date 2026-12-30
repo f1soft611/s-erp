@@ -47,6 +47,8 @@ const off = (...keys: string[]) => keys.map((key) => ({ key, x: 0, y: 0, enabled
 vi.mocked(apiGet).mockImplementation(((path: string, signal?: AbortSignal) => {
   // 일정 위젯의 조회는 schedule-widget.test.tsx에서 검증하고 여기서는 빈 달력만 돌려준다.
   if (path.includes('/schedules')) return Promise.resolve({ item: { canManageCompany: false, schedules: [] } });
+  // 일정 위젯이 읽는 할 일 기한은 schedule-widget.test.tsx에서 검증한다.
+  if (path.includes('/todos/calendar')) return Promise.resolve({ item: [] });
   // 할 일 위젯의 동작은 todo-widget.test.tsx에서 검증한다.
   if (path.includes('/todos')) { todoCalls.push(path); return Promise.resolve({ item: { todos: [], lists: [], labels: [] } }); }
   if (!path.endsWith('/widgets')) return get(path, signal);

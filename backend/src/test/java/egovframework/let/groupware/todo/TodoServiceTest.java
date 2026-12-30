@@ -296,4 +296,32 @@ class TodoServiceTest {
         label.setNewLabelNames(Collections.singletonList("긴급"));
         assertThatThrownBy(() -> service.create(user, label)).hasMessageContaining("다시 시도");
     }
+
+    @Test
+    void calendarChecksTheRange() throws Exception {
+        service.calendar(user, "2026-11-29", "2027-01-02");
+        verify(dao).selectByDueRange(71L, 9L, "2026-11-29", "2027-01-02");
+        assertThatThrownBy(() -> service.calendar(user, "2026-12-30", "2026-12-01")).hasMessageContaining("400");
+        assertThatThrownBy(() -> service.calendar(user, "2026-01-01", "2026-12-31")).hasMessageContaining("400");
+        assertThatThrownBy(() -> service.calendar(user, "x", "2026-12-31")).hasMessageContaining("400");
+    }
+
+    @Test
+    void showScheduleNeedsDueDateAndSurvivesPartialUpdate() throws Exception {
+        TodoSaveVO noDate = input("a");
+        noDate.setShowSchedule(true);
+        service.create(user, noDate);
+        assertThat(noDate.getShowSchedule()).isFalse();
+
+        TodoVO current = todo(5L, null, null);
+        current.setShowSchedule(true);
+        when(dao.selectTodo(71L, 9L, 5L)).thenReturn(current);
+        TodoSaveVO rename = input("b");
+        rename.setDueDate("2026-12-31");
+        service.update(user, 5L, rename);
+        assertThat(rename.getShowSchedule()).isTrue();
+        TodoSaveVO cleared = input("b");
+        service.update(user, 5L, cleared);
+        assertThat(cleared.getShowSchedule()).isFalse();
+    }
 }

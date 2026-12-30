@@ -57,4 +57,9 @@ class TodoMapperTest {
         params.put("todoIds", Arrays.asList(1L));
         return configuration.getMappedStatement(id).getBoundSql(params).getSql();
     }
+
+    @Test
+    void calendarReadsOnlyTodosMarkedForSchedule() throws Exception {
+        assertThat(sql(configuration(), "TodoDAO.selectByDueRange")).contains("schedule_yn = 'Y'");
+    }
 }

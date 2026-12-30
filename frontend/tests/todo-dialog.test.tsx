@@ -109,7 +109,7 @@ describe('todo dialog', () => {
     expect(titleField(detail)).toHaveValue('견적 다시 회신');
     fireEvent.click(within(detail).getByRole('button', { name: '저장' }));
     await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/api/v1/groupware/todos/1', {
-      title: '견적 다시 회신', description: '참고 https://example.com/a', dueDate: '2026-12-30', priority: 4, listId: 4, labelIds: [],
+      title: '견적 다시 회신', description: '참고 https://example.com/a', dueDate: '2026-12-30', priority: 4, listId: 4, labelIds: [], showSchedule: false,
     }));
   });
 
@@ -252,11 +252,11 @@ describe('todo dialog', () => {
     const dialog = await open();
     view(dialog, /^전체/);
     const detail = await openTodo(dialog, '교육자료 정리');
-    fireEvent.click(within(detail).getByRole('button', { name: '@전화' }));
+    fireEvent.click(within(detail).getByRole('button', { name: '전화' }));
     labels = [];
     fireEvent.click(within(dialog).getByRole('button', { name: '전화 삭제' }));
     fireEvent.click(within(await screen.findByRole('dialog', { name: '라벨 삭제' })).getByRole('button', { name: '삭제' }));
-    await waitFor(() => expect(within(detail).queryByRole('button', { name: '@전화' })).not.toBeInTheDocument());
+    await waitFor(() => expect(within(detail).queryByRole('button', { name: '전화' })).not.toBeInTheDocument());
     fireEvent.change(await within(detail).findByRole('textbox', { name: /^제목/ }), { target: { value: '교육자료 다시' } });
     fireEvent.click(within(detail).getByRole('button', { name: '저장' }));
     await waitFor(() => expect(apiPut).toHaveBeenCalled());
@@ -270,5 +270,16 @@ describe('todo dialog', () => {
     fireEvent.click(within(within(dialog).getByTestId('todo-list')).getByRole('checkbox', { name: '교육자료 정리 완료' }));
     expect(await within(dialog).findByText('할 일을 새로 불러오지 못했습니다.')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: '다시 조회' })).toBeInTheDocument();
+  });
+
+  it('turns the schedule display on in the detail, only with a due date', async () => {
+    const dialog = await open();
+    view(dialog, /^전체/);
+    let detail = await openTodo(dialog, '교육자료 정리');
+    expect(within(detail).getByRole('switch', { name: '일정에 표시' })).toBeDisabled();
+    detail = await openTodo(dialog, '견적서 회신');
+    fireEvent.click(within(detail).getByRole('switch', { name: '일정에 표시' }));
+    fireEvent.click(within(detail).getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/api/v1/groupware/todos/1', expect.objectContaining({ showSchedule: true })));
   });
 });

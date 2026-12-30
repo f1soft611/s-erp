@@ -6,7 +6,8 @@
         t.todo_id AS "todoId", t.parent_todo_id AS "parentTodoId", t.list_id AS "listId", t.title AS "title",
         t.description AS "description", to_char(t.due_dt, 'YYYY-MM-DD') AS "dueDate",
         t.priority AS "priority", t.sort_no AS "sortNo",
-        to_char(t.done_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS "doneAt"
+        to_char(t.done_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS "doneAt",
+        (t.schedule_yn = 'Y') AS "showSchedule"
     </sql>
 
     <sql id="owned">t.tenant_id = #{tenantId} AND t.user_id = #{userId}</sql>
@@ -56,6 +57,16 @@
         WHERE <include refid="owned"/> AND t.done_at IS NOT NULL
     </select>
 
+    <select id="selectByDueRange" resultType="egovframework.let.groupware.todo.domain.model.TodoVO">
+        SELECT <include refid="columns"/>
+        FROM public.tb_groupware_todo_hd t
+        WHERE <include refid="owned"/>
+          AND t.schedule_yn = 'Y'
+          AND t.due_dt BETWEEN CAST(#{from} AS DATE) AND CAST(#{to} AS DATE)
+        ORDER BY t.due_dt, (t.done_at IS NOT NULL), t.priority, t.sort_no, t.todo_id
+        LIMIT 500
+    </select>
+
     <select id="searchTodos" resultType="egovframework.let.groupware.todo.domain.model.TodoVO">
         SELECT <include refid="columns"/>
         FROM public.tb_groupware_todo_hd t
@@ -72,10 +83,10 @@
 
     <select id="insertTodo" parameterType="map" resultType="long" flushCache="true" useCache="false">
         INSERT INTO public.tb_groupware_todo_hd
-            (tenant_id, user_id, parent_todo_id, list_id, title, description, due_dt, priority, sort_no)
+            (tenant_id, user_id, parent_todo_id, list_id, title, description, due_dt, priority, schedule_yn, sort_no)
         SELECT #{tenantId}, #{userId}, CAST(#{parentTodoId,jdbcType=BIGINT} AS bigint),
                CAST(#{listId,jdbcType=BIGINT} AS bigint), #{title}, #{description,jdbcType=VARCHAR},
-               CAST(#{dueDate,jdbcType=VARCHAR} AS date), #{priority},
+               CAST(#{dueDate,jdbcType=VARCHAR} AS date), #{priority}, #{scheduleYn},
                COALESCE(MAX(t.sort_no), 0) + 1
         FROM public.tb_groupware_todo_hd t
         WHERE <include refid="owned"/>
@@ -85,7 +96,8 @@
     <update id="updateTodo">
         UPDATE public.tb_groupware_todo_hd t
         SET list_id = #{listId,jdbcType=BIGINT}, title = #{title}, description = #{description,jdbcType=VARCHAR},
-            due_dt = CAST(#{dueDate,jdbcType=VARCHAR} AS date), priority = #{priority}, updated_at = CURRENT_TIMESTAMP
+            due_dt = CAST(#{dueDate,jdbcType=VARCHAR} AS date), priority = #{priority},
+            schedule_yn = #{scheduleYn}, updated_at = CURRENT_TIMESTAMP
         WHERE <include refid="owned"/> AND t.todo_id = #{todoId}
     </update>
 

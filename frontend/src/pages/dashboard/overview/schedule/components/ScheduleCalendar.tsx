@@ -1,7 +1,7 @@
 import ChevronLeftRounded from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import { Box, ButtonBase, IconButton, Typography } from '@mui/material';
-import { monthGrid, SCOPES, WEEKDAYS } from '../data/scheduleDates';
+import { monthGrid, SCOPES, TODO_SCOPE, WEEKDAYS } from '../data/scheduleDates';
 import type { WorkdayMark } from '../hooks/useWorkdayMarks';
 import type { Schedule } from '../types/schedule';
 
@@ -10,12 +10,13 @@ type Props = {
   selected: string;
   today: string;
   schedules: Schedule[];
+  todoDates: Set<string>;
   marks: Record<string, WorkdayMark>;
   onSelect: (date: string) => void;
   onMove: (offset: number) => void;
 };
 
-export function ScheduleCalendar({ month, selected, today, schedules, marks, onSelect, onMove }: Props) {
+export function ScheduleCalendar({ month, selected, today, schedules, todoDates, marks, onSelect, onMove }: Props) {
   return (
     <Box sx={{ minWidth: 0 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -30,7 +31,7 @@ export function ScheduleCalendar({ month, selected, today, schedules, marks, onS
           const mark = marks[date];
           return (
             <ButtonBase key={date} onClick={() => onSelect(date)} aria-pressed={date === selected}
-              aria-label={[date, date === today ? '오늘' : '', mark?.label ?? '', ...scopes.map((scope) => `${scope.label}일정`)].filter(Boolean).join(' ')}
+              aria-label={[date, date === today ? '오늘' : '', mark?.label ?? '', ...scopes.map((scope) => `${scope.label}일정`), todoDates.has(date) ? TODO_SCOPE.label : ''].filter(Boolean).join(' ')}
               sx={{ height: 36, flexDirection: 'column', borderRadius: 1, '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 } }}>
               <Box component="span" sx={{
                 width: 25, height: 25, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: '0.75rem', fontWeight: 600,
@@ -41,6 +42,7 @@ export function ScheduleCalendar({ month, selected, today, schedules, marks, onS
               }}>{Number(date.slice(8))}</Box>
               <Box component="span" sx={{ display: 'flex', gap: '2px', height: 5 }}>
                 {scopes.map((scope) => <Box key={scope.code} component="span" sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: scope.color }} />)}
+                {todoDates.has(date) ? <Box component="span" sx={{ width: 5, height: 5, borderRadius: '50%', border: '1.5px solid', borderColor: TODO_SCOPE.color }} /> : null}
               </Box>
             </ButtonBase>
           );

@@ -1,6 +1,10 @@
 import { useState } from 'react';
-import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from '@mui/material';
-import { doneOn, groupTodos, subProgress, todayProgress } from '../data/todoViews';
+import { Alert, Box, Button, ButtonBase, CircularProgress, LinearProgress, Paper, Stack, Typography } from '@mui/material';
+import CheckCircleOutlineRounded from '@mui/icons-material/CheckCircleOutlineRounded';
+import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
+import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
+import TaskAltRounded from '@mui/icons-material/TaskAltRounded';
+import { dateTitle, doneOn, groupTodos, subProgress, todayProgress } from '../data/todoViews';
 import { useTodos } from '../hooks/useTodos';
 import type { Todo } from '../types/todo';
 import { QuickAddInput } from './QuickAddInput';
@@ -20,29 +24,52 @@ export function TodoWidget({ refreshToken }: { refreshToken: number }) {
   const groups = board ? groupTodos(board, tab, today).filter((group) => group.todos.length > 0) : [];
   const done = board ? board.todos.filter((todo) => doneOn(todo, today)) : [];
   const row = (todo: Todo, indent = false) => (
-    <TodoRow key={todo.todoId} todo={todo} today={today} indent={indent} onToggle={todos.toggle}
+    <TodoRow key={todo.todoId} compact todo={todo} today={today} indent={indent} onToggle={todos.toggle}
       onOpen={(item) => setOpened({ todoId: item.todoId })}
       parentTitle={tab !== 'all' && !todo.doneAt ? board?.todos.find((item) => item.todoId === todo.parentTodoId)?.title : undefined}
+      labels={board?.labels.filter((label) => todo.labelIds.includes(label.labelId)).map((label) => label.name)}
       progress={board ? subProgress(todo, board.todos) : null} />
   );
+
+  const count = (view: (typeof TABS)[number]['view']) => (board ? groupTodos(board, view, today).reduce((sum, group) => sum + group.todos.length, 0) : 0);
+  const percent = progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
+  const cleared = tab === 'today' && progress !== null && progress.done > 0;
 
   return (
     <Paper component="section" aria-label="내 할 일" elevation={0} sx={{ height: '100%', minWidth: 0, border: '1px solid',
       borderColor: 'divider', borderRadius: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <Stack direction="row" sx={{ px: 2, pt: 1.25, pb: 0.75, gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-        <Typography component="h2" sx={{ fontWeight: 750, fontSize: '0.95rem' }}>내 할 일</Typography>
-        {progress ? <Typography sx={{ fontSize: '0.73rem', color: 'text.secondary' }}>{`완료 ${progress.done} / 전체 ${progress.total}`}</Typography> : null}
-        <Button size="small" sx={{ ml: 'auto' }} onClick={() => setOpened({})}>전체 보기</Button>
+      <Stack direction="row" sx={{ px: 2, pt: 1, pb: 0.75, gap: 1, alignItems: 'center' }}>
+        <Box aria-hidden sx={{ width: 30, height: 30, borderRadius: 1.5, display: 'grid', placeItems: 'center', flexShrink: 0,
+          color: 'primary.main', bgcolor: 'color-mix(in srgb, currentColor 12%, transparent)' }}>
+          <TaskAltRounded sx={{ fontSize: 18 }} />
+        </Box>
+        <Box sx={{ minWidth: 0, flex: 1 }}>
+          <Stack direction="row" sx={{ alignItems: 'baseline', gap: 0.75, minWidth: 0 }}>
+            <Typography component="h2" sx={{ fontWeight: 800, fontSize: '0.95rem', lineHeight: 1.3, flexShrink: 0 }}>내 할 일</Typography>
+            <Typography noWrap sx={{ fontSize: '0.71rem', color: 'text.secondary' }}>{dateTitle(today)}</Typography>
+          </Stack>
+          {progress ? (
+            <Stack direction="row" sx={{ gap: 0.75, alignItems: 'center', mt: 0.25 }}>
+              <LinearProgress variant="determinate" value={percent} aria-label="오늘 진행" color={percent === 100 ? 'success' : 'primary'}
+                sx={{ flex: 1, height: 4, borderRadius: 2, bgcolor: 'action.hover', '& .MuiLinearProgress-bar': { borderRadius: 2 } }} />
+              <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary', flexShrink: 0 }}>{`완료 ${progress.done} / 전체 ${progress.total}`}</Typography>
+            </Stack>
+          ) : null}
+        </Box>
+        <Button size="small" sx={{ flexShrink: 0, minWidth: 0 }} onClick={() => setOpened({})}>전체 보기</Button>
       </Stack>
       <Box sx={{ px: 2 }}>
         <QuickAddInput today={today} defaults={tab === 'today' ? { dueDate: today } : undefined}
           lists={board?.lists ?? []} labels={board?.labels ?? []} onAdd={todos.add} />
-        <Box sx={{ display: 'flex', gap: 0.5, mt: 0.75 }}>
+        <Box sx={{ display: 'flex', gap: 0.5, mt: 0.75, p: 0.3, borderRadius: 2, bgcolor: 'action.hover' }}>
           {TABS.map((item) => (
-            <Button key={item.view} size="small" color={tab === item.view ? 'primary' : 'inherit'} aria-pressed={tab === item.view}
-              variant={tab === item.view ? 'outlined' : 'text'} onClick={() => setTab(item.view)} sx={{ minWidth: 0 }}>
+            <ButtonBase key={item.view} aria-pressed={tab === item.view} onClick={() => setTab(item.view)}
+              sx={{ flex: 1, gap: 0.5, py: 0.3, borderRadius: 1.5, fontSize: '0.78rem', fontWeight: tab === item.view ? 800 : 500,
+                color: tab === item.view ? 'primary.main' : 'text.secondary', bgcolor: tab === item.view ? 'background.paper' : 'transparent',
+                boxShadow: tab === item.view ? 1 : 0, '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main' } }}>
               {item.label}
-            </Button>
+              {count(item.view) > 0 ? <Box component="span" aria-hidden sx={{ fontSize: '0.68rem', opacity: 0.75 }}>{count(item.view)}</Box> : null}
+            </ButtonBase>
           ))}
         </Box>
       </Box>
@@ -57,16 +84,22 @@ export function TodoWidget({ refreshToken }: { refreshToken: number }) {
         {groups.map((group) => (
           <Box key={group.key}>
             {tab === 'all' && group.key === 'inbox' && groups.length === 1 ? null : (
-              <Typography sx={{ mt: 0.75, fontSize: '0.72rem', fontWeight: 700,
-                color: group.key === 'overdue' ? 'error.main' : 'text.secondary' }}>{group.title}</Typography>
+              <Typography sx={{ mt: 0.75, pb: 0.25, fontSize: '0.74rem', fontWeight: 800, borderBottom: '1px solid', borderColor: 'divider',
+                color: group.key === 'overdue' ? 'error.main' : 'text.primary' }}>{group.title}</Typography>
             )}
             {group.todos.map((todo) => row(todo, tab === 'all' && group.todos.some((other) => other.todoId === todo.parentTodoId)))}
           </Box>
         ))}
-        {board && groups.length === 0 ? <Typography sx={{ py: 2, textAlign: 'center', fontSize: '0.8rem', color: 'text.secondary' }}>할 일이 없습니다.</Typography> : null}
+        {board && groups.length === 0 ? (
+          <Stack sx={{ py: 3, gap: 0.75, alignItems: 'center', color: cleared ? 'success.main' : 'text.disabled' }}>
+            <CheckCircleOutlineRounded sx={{ fontSize: 40 }} />
+            <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>{cleared ? '오늘 할 일을 모두 끝냈어요' : '할 일이 없습니다.'}</Typography>
+          </Stack>
+        ) : null}
         {done.length > 0 ? (
           <Box sx={{ mt: 0.5 }}>
-            <Button size="small" color="inherit" aria-expanded={showDone} onClick={() => setShowDone((value) => !value)}>{`완료 ${done.length}`}</Button>
+            <Button size="small" color="inherit" aria-expanded={showDone} sx={{ color: 'text.secondary' }}
+              startIcon={showDone ? <ExpandMoreRounded /> : <ChevronRightRounded />} onClick={() => setShowDone((value) => !value)}>{`완료 ${done.length}`}</Button>
             {showDone ? done.map((todo) => row(todo)) : null}
           </Box>
         ) : null}

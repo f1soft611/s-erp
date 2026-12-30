@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import AddRounded from '@mui/icons-material/AddRounded';
-import { Alert, Box, Button, ButtonBase, CircularProgress, Paper, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, ButtonBase, Checkbox, CircularProgress, Paper, Stack, Typography } from '@mui/material';
 import { useNotification } from '../../../../../shared/context/notification';
-import { scopeOf, SCOPES, shiftMonth, timeText, weekdayOf } from '../data/scheduleDates';
+import { CalendarTodoDialog } from '../../todo/components/CalendarTodoDialog';
+import { useCalendarTodos } from '../../todo/hooks/useCalendarTodos';
+import { monthGrid, scopeOf, SCOPES, TODO_SCOPE, shiftMonth, timeText, weekdayOf } from '../data/scheduleDates';
 import { useSchedules } from '../hooks/useSchedules';
 import { useScheduleView, type ScheduleView } from '../hooks/useScheduleView';
 import { useWorkdayMarks } from '../hooks/useWorkdayMarks';
@@ -21,6 +23,12 @@ export function ScheduleWidget({ refreshToken, view }: { refreshToken: number; v
   const { showSuccess } = useNotification();
   const visible = (data?.schedules ?? []).filter((row) => !hidden.includes(row.scopeCode));
   const daily = visible.filter((row) => row.scheduleDate === selected);
+  const grid = monthGrid(month);
+  const todos = useCalendarTodos(grid[0], grid[grid.length - 1], refreshToken);
+  const shownTodos = hidden.includes('TODO') ? [] : todos.items;
+  const dailyTodos = shownTodos.filter((todo) => todo.dueDate === selected);
+  const total = daily.length + dailyTodos.length;
+  const [openedTodo, setOpenedTodo] = useState<number | null>(null);
 
   const select = (date: string) => {
     setSelected(date);
@@ -41,7 +49,7 @@ export function ScheduleWidget({ refreshToken, view }: { refreshToken: number; v
         <Typography component="h2" sx={{ fontWeight: 750, fontSize: '0.95rem' }}>내 일정</Typography>
         <Button size="small" variant="outlined" color="inherit" onClick={() => select(today)}>오늘</Button>
         <Box sx={{ display: 'flex', gap: 0.5, ml: 'auto' }}>
-          {SCOPES.map((scope) => {
+          {[...SCOPES, TODO_SCOPE].map((scope) => {
             const on = !hidden.includes(scope.code);
             return (
               <Button key={scope.code} size="small" color="inherit" aria-pressed={on}
@@ -64,11 +72,11 @@ export function ScheduleWidget({ refreshToken, view }: { refreshToken: number; v
         ) : null}
         <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'minmax(0,1fr)', [SPLIT]: { gridTemplateColumns: 'minmax(250px,1fr) minmax(0,1.1fr)', height: error ? 'auto' : '100%' } }}>
           <Box sx={{ minWidth: 0, [SPLIT]: { borderRight: '1px solid', borderColor: 'divider', pr: 1.5 } }}>
-            <ScheduleCalendar month={month} selected={selected} today={today} schedules={visible} marks={marks} onSelect={select} onMove={move} />
+            <ScheduleCalendar month={month} selected={selected} today={today} schedules={visible} todoDates={new Set(shownTodos.flatMap((todo) => (todo.dueDate ? [todo.dueDate] : [])))} marks={marks} onSelect={select} onMove={move} />
           </Box>
           <Box sx={{ minWidth: 0, minHeight: 0, overflowY: 'auto' }} aria-live="polite">
             <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', fontWeight: 700, mb: 1 }}>
-              {`${selected} (${weekdayOf(selected)}) · ${daily.length}건`}
+              {`${selected} (${weekdayOf(selected)}) · ${total}건`}
             </Typography>
             {marks[selected]?.label ? (
               <Typography sx={{ fontSize: '0.83rem', fontWeight: 650, mb: 1,
@@ -77,7 +85,7 @@ export function ScheduleWidget({ refreshToken, view }: { refreshToken: number; v
               </Typography>
             ) : null}
             {loading && !data ? <CircularProgress size={20} aria-label="일정 불러오는 중" />
-              : daily.length === 0 ? (data ? (
+              : total === 0 ? (data ? (
                 <Stack sx={{ alignItems: 'center', py: 3, gap: 1 }}>
                   <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>일정이 없습니다.</Typography>
                   <Button size="small" variant="outlined" onClick={() => setOpened({ schedule: null })}>이 날짜에 등록</Button>
@@ -97,11 +105,25 @@ export function ScheduleWidget({ refreshToken, view }: { refreshToken: number; v
                       </Typography>
                     </ButtonBase>
                   ))}
+                  {dailyTodos.map((todo) => (
+                    <Box key={`todo-${todo.todoId}`} sx={{ display: 'flex', alignItems: 'center', minWidth: 0, borderLeft: '3px solid', borderColor: TODO_SCOPE.color }}>
+                      <ButtonBase onClick={() => setOpenedTodo(todo.todoId)} sx={{ flex: 1, minWidth: 0, display: 'block', textAlign: 'left', px: 1, py: 0.25,
+                        '&:hover': { bgcolor: 'action.hover' }, '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main' } }}>
+                        <Typography noWrap sx={{ fontSize: '0.83rem', fontWeight: 650,
+                          textDecoration: todo.doneAt ? 'line-through' : 'none', color: todo.doneAt ? 'text.secondary' : 'text.primary' }}>{todo.title}</Typography>
+                        <Typography noWrap sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{TODO_SCOPE.label}</Typography>
+                      </ButtonBase>
+                      <Checkbox size="small" checked={Boolean(todo.doneAt)} onChange={() => todos.toggle(todo)}
+                        slotProps={{ input: { 'aria-label': `${todo.title} 완료` } }} sx={{ p: 0.5, color: TODO_SCOPE.color, '&.Mui-checked': { color: TODO_SCOPE.color } }} />
+                    </Box>
+                  ))}
                 </Stack>
               )}
+            {todos.error ? <Alert severity="warning" sx={{ mt: 1 }}>{todos.error}</Alert> : null}
           </Box>
         </Box>
       </Box>
+      {openedTodo !== null ? <CalendarTodoDialog todoId={openedTodo} onClose={() => setOpenedTodo(null)} /> : null}
       {opened ? (
         <ScheduleDialog schedule={opened.schedule} date={selected} canManageCompany={data?.canManageCompany === true} userId={data?.userId ?? 0}
           onClose={() => setOpened(null)}
