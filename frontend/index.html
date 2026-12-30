@@ -19,47 +19,53 @@
       } catch (e) {}
     </script>
     <style>
-      #boot-splash{--bs-bg:#e6ebf4;--bs-ink:#0f172a;--bs-muted:#475569;--bs-tint:#f0bcd1;--bs-dash:#ffffff;--bs-pink:#db0060;
+      #boot-splash{--bs-bg:#f4f7fb;--bs-ink:#0f172a;--bs-lip:#0f172a;
         position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:hidden;background:var(--bs-bg);color:var(--bs-ink);
         font-family:Pretendard,'Segoe UI','Noto Sans KR','Malgun Gothic',sans-serif;opacity:0;animation:boot-in .2s ease .3s both}
-      html[data-boot-theme="dark"] #boot-splash{--bs-bg:#0f172a;--bs-ink:#e2e8f0;--bs-muted:#a9b6cc;--bs-tint:#5a1338;--bs-dash:#0f172a}
+      html[data-boot-theme="dark"] #boot-splash{--bs-bg:#0f172a;--bs-ink:#ffffff;--bs-lip:#5b6f9a}
       #boot-splash.is-leaving{animation:boot-out .25s ease forwards}
-      #boot-splash .bs-wrap{padding:32px 16px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:28px}
-      #boot-splash .bs-mark{display:block;width:min(240px,60vw,40vh);height:auto}
-      #boot-splash .bs-word{display:block;width:auto;height:32px}
-      #boot-splash .bs-lap{offset-path:path('M181 440V184Q181 154 211 154H420');offset-rotate:auto;offset-distance:44%;animation:bs-lap 1.6s cubic-bezier(.45,.05,.6,.95) infinite}
-      #boot-splash .bs-fill{transform:scaleX(.7);transform-box:fill-box;transform-origin:left;animation:bs-fill 3.2s cubic-bezier(.5,0,.3,1) infinite}
-      #boot-splash .bs-msg{font-size:16px;line-height:24px;color:var(--bs-muted);text-align:center}
+      #boot-splash .bs-wrap{padding:16px;display:flex;flex-direction:column;align-items:center;gap:30px}
+      #boot-splash .bs-key{display:block;width:min(220px,56vw,44vh);height:auto}
+      #boot-splash .bs-word{display:block;width:auto;height:30px}
+      #boot-splash .bs-msg{margin-top:-12px;font-size:17px;line-height:26px;font-weight:700;text-align:center}
+      #boot-splash .bs-cap{animation:bs-cap 3.2s ease-in-out infinite}
+      #boot-splash .bs-bar{transform-box:fill-box;transform-origin:left;animation:bs-bar1 3.2s ease-in-out infinite}
+      #boot-splash .bs-stem{transform-origin:bottom;animation-name:bs-stem}
+      #boot-splash .bs-bar2{animation-name:bs-bar2}
+      #boot-splash .bs-now{animation:bs-now 3.2s ease-in-out infinite}
+      #boot-splash.is-ready .bs-cap,#boot-splash.is-ready .bs-bar,#boot-splash.is-ready .bs-now{animation:none}
       @keyframes boot-in{from{opacity:0}to{opacity:1}}
       @keyframes boot-out{from{opacity:1}to{opacity:0}}
-      @keyframes bs-lap{from{offset-distance:0%}to{offset-distance:100%}}
-      @keyframes bs-fill{from{transform:scaleX(.04)}80%,to{transform:scaleX(1)}}
+      @keyframes bs-cap{0%,10%,100%{transform:translateY(0)}4%{transform:translateY(28px)}}
+      @keyframes bs-stem{0%,4%{transform:scaleY(0)}18%,94%{transform:scaleY(1);opacity:1}100%{transform:scaleY(1);opacity:0}}
+      @keyframes bs-bar1{0%,14%{transform:scaleX(0)}42%,94%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+      @keyframes bs-bar2{0%,36%{transform:scaleX(0)}64%,94%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+      @keyframes bs-now{0%,8%{transform:translateX(-130px);opacity:0}16%{opacity:1}70%,94%{transform:translateX(0);opacity:1}100%{transform:translateX(0);opacity:0}}
       @media (prefers-reduced-motion:reduce){
-        #boot-splash .bs-lap,#boot-splash .bs-fill{animation:none}
+        #boot-splash .bs-cap,#boot-splash .bs-bar,#boot-splash .bs-now{animation:none}
       }
     </style>
   </head>
   <body>
-    <div id="boot-splash" role="status" aria-label="시스템 시동을 걸고 있습니다...">
+    <div id="boot-splash" role="status" aria-label="시스템을 준비하고 있습니다...">
       <div class="bs-wrap">
-        <!-- 로고의 F가 트랙이 되고, 막대가 차면서 E가 완성된다. -->
-        <svg class="bs-mark" viewBox="145 118 222 276" aria-hidden="true">
-          <defs><clipPath id="bs-track"><path d="M145 394V158C145 133 160 118 185 118H367V190H217V220H327V292H217V394Z"/></clipPath></defs>
-          <path d="M145 394V158C145 133 160 118 185 118H367V190H217V220H327V292H217V394Z" fill="var(--bs-ink)"/>
-          <path d="M181 394V184Q181 154 211 154H367" fill="none" stroke="var(--bs-dash)" stroke-width="3" stroke-dasharray="14 12" opacity=".55"/>
-          <g clip-path="url(#bs-track)">
-            <g class="bs-lap">
-              <path d="M-34 -15H-28V15H-34Z M28 -16H34V16H28Z" fill="var(--bs-pink)"/>
-              <path d="M-26 -17H-10V-9H-26Z M-26 9H-10V17H-26Z M10 -16H22V-9H10Z M10 9H22V16H10Z" fill="#7c8aa3"/>
-              <path d="M-30 -5L-14 -9H4L12 -4L34 -3V3L12 4L4 9H-14L-30 5Z" fill="var(--bs-pink)"/>
-              <circle cx="-2" cy="0" r="4.5" fill="#fff"/>
+        <!-- F1 키가 눌리면 생산 계획 막대가 채워지고, 현재 시점선이 1의 자리로 온다. -->
+        <svg class="bs-key" viewBox="92 86 328 344" aria-hidden="true">
+          <rect x="96" y="100" width="320" height="328" rx="58" fill="var(--bs-lip)"/>
+          <g class="bs-cap">
+            <rect x="106" y="92" width="300" height="290" rx="50" fill="#fff" stroke="var(--bs-lip)" stroke-width="6"/>
+            <g transform="translate(256 237) scale(.72) translate(-256 -256)" fill="#0f172a">
+              <rect class="bs-bar bs-stem" x="112" y="122" width="64" height="268" rx="10"/>
+              <rect x="190" y="122" width="116" height="64" rx="10" fill="#dbe5fb"/>
+              <rect class="bs-bar" x="190" y="122" width="116" height="64" rx="10"/>
+              <rect x="190" y="218" width="116" height="64" rx="10" fill="#a9c1f5"/>
+              <rect class="bs-bar bs-bar2" x="190" y="218" width="68" height="64" rx="10"/>
+              <path class="bs-now" d="M400 390H336V198L322 206V152L366 122H400Z" fill="#db0060"/>
             </g>
           </g>
-          <path d="M239 322H367V394H239Z" fill="var(--bs-tint)"/>
-          <path class="bs-fill" d="M239 322H367V394H239Z" fill="var(--bs-pink)"/>
         </svg>
         <svg class="bs-word" viewBox="58 -700 3216 703" aria-hidden="true"><path fill="currentColor" d="M215 -693Q271 -693 330 -692Q389 -692 446 -690Q502 -687 548 -681L539 -548H294Q271 -548 258 -536Q246 -525 246 -505V0H58V-544Q58 -611 102 -652Q145 -693 215 -693ZM76 -406H502V-279H76ZM936 -690V0H749V-458Q749 -479 750 -500Q751 -520 756 -540L595 -505L573 -622L749 -690ZM1362 -311V-201H1067V-311ZM1622 -693Q1680 -693 1740 -693Q1801 -693 1860 -690Q1918 -688 1967 -682L1958 -548H1700Q1678 -548 1666 -536Q1654 -525 1654 -505V-185Q1654 -165 1666 -154Q1678 -142 1700 -142H1958L1967 -8Q1918 -3 1860 0Q1801 2 1740 2Q1680 3 1622 3Q1553 3 1510 -38Q1467 -79 1467 -145V-545Q1467 -612 1510 -652Q1553 -693 1622 -693ZM1485 -419H1922V-292H1485ZM2340 -700Q2437 -700 2498 -681Q2559 -662 2588 -618Q2616 -573 2616 -492Q2616 -448 2604 -412Q2591 -376 2561 -354Q2531 -331 2479 -325V-319Q2498 -317 2520 -307Q2541 -297 2560 -274Q2578 -252 2586 -213L2643 0H2446L2397 -207Q2390 -239 2375 -250Q2360 -260 2331 -260Q2259 -261 2212 -261Q2165 -261 2132 -262Q2100 -263 2071 -265L2074 -396H2336Q2372 -396 2392 -403Q2411 -410 2419 -428Q2427 -447 2427 -480Q2427 -514 2419 -532Q2411 -550 2392 -557Q2372 -564 2336 -564Q2237 -564 2168 -563Q2100 -562 2075 -560L2060 -690Q2104 -695 2143 -697Q2182 -699 2228 -700Q2275 -700 2340 -700ZM2244 -690V0H2060V-690ZM3002 -700Q3106 -700 3165 -680Q3224 -659 3249 -609Q3274 -559 3274 -469Q3274 -379 3250 -330Q3227 -280 3173 -260Q3119 -240 3028 -240Q2980 -240 2932 -244Q2885 -249 2844 -256Q2803 -264 2774 -272Q2745 -281 2734 -287L2737 -375Q2799 -375 2866 -375Q2933 -375 2998 -375Q3033 -376 3052 -384Q3071 -391 3078 -412Q3086 -432 3086 -469Q3086 -507 3078 -528Q3071 -549 3052 -556Q3033 -564 2998 -564Q2901 -564 2832 -563Q2763 -562 2738 -559L2723 -690Q2767 -695 2806 -697Q2845 -699 2891 -700Q2937 -700 3002 -700ZM2911 -690V0H2723V-690Z"/></svg>
-        <div class="bs-msg">시스템 시동을 걸고 있습니다...</div>
+        <div class="bs-msg">시스템을 준비하고 있습니다...</div>
       </div>
     </div>
     <div id="root"></div>

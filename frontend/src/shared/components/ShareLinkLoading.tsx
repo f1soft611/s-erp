@@ -13,7 +13,7 @@ export function ShareLinkLoading() {
     <>
       <style>{bootStyles}</style>
       <div className="share-link-splash" data-testid="share-link-loading"
-        data-boot-theme={theme.palette.mode} role="status" aria-label="시스템 시동을 걸고 있습니다..."
+        data-boot-theme={theme.palette.mode} role="status" aria-label="시스템을 준비하고 있습니다..."
         dangerouslySetInnerHTML={{ __html: bootMarkup }} />
     </>
   );

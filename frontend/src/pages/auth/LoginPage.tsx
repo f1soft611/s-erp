@@ -10,6 +10,7 @@ import {
 } from '../../shared/services/authService';
 import { useLoginForm } from './hooks/useLoginForm';
 import { LoginForm } from './components/LoginForm';
+import { PlanBackdrop } from './components/PlanBackdrop';
 
 function LoginPage() {
   const navigate = useNavigate();
@@ -42,9 +43,9 @@ function LoginPage() {
   };
 
   return (
-    <AuthLayout brand>
+    <AuthLayout backdrop={<PlanBackdrop />}>
       {sessionNotice ? (
-        <Alert severity={sessionNoticeSeverity} sx={{ width: '100%', maxWidth: 600, mb: 2 }}>
+        <Alert severity={sessionNoticeSeverity} sx={{ width: '100%', maxWidth: 440, mb: 2 }}>
           {sessionNotice}
         </Alert>
       ) : null}

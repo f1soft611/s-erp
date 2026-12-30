@@ -7,16 +7,23 @@ import { WIDGET_KEYS } from '../src/pages/dashboard/overview/data/widgetCatalog'
 const at = (layout: WidgetItem[]) => Object.fromEntries(layout.map((it) => [it.key, `${it.x},${it.y}`]));
 
 describe('overview widget layout', () => {
-  it('places the default widgets with the three approval lists side by side', () => {
+  it('places the default widgets as the owner arranged them, without final confirmations', () => {
     expect(at(defaultLayout(WIDGET_KEYS))).toEqual({
-      'gw.schedule': '0,0', 'gw.notice': '2,0', 'gw.pending': '0,2', 'gw.draft': '1,2', 'gw.revision': '2,2',
-      'gw.todo': '0,3', 'gw.reference': '1,3', 'gw.final': '2,3',
+      'gw.schedule': '0,0', 'gw.task': '2,0',
+      'gw.pending': '0,2', 'gw.draft': '1,2', 'gw.revision': '2,2',
+      'gw.todo': '0,3', 'gw.reference': '1,3', 'gw.notice': '2,3',
       'sales.summary': '0,5', 'sales.due': '0,6', 'sales.trend': '1,6',
     });
   });
 
+  it('leaves a default-off widget out until the user adds it, and keeps a saved one', () => {
+    expect(at(resolveLayout([], ['gw.pending', 'gw.final']))).toEqual({ 'gw.pending': '0,0' });
+    expect(at(resolveLayout([{ key: 'gw.final', x: 1, y: 0, enabled: true }], ['gw.pending', 'gw.final'])))
+      .toEqual({ 'gw.final': '1,0', 'gw.pending': '0,0' });
+  });
+
   it('keeps an intentional blank so three medium widgets can share a row', () => {
-    let layout = defaultLayout(['sales.trend', 'gw.notice', 'gw.reference', 'gw.final']);
+    let layout = addWidget(defaultLayout(['sales.trend', 'gw.notice', 'gw.reference']), 'gw.final');
     layout = place(layout, 'gw.notice', 1, 2);
     expect(at(layout)).toEqual({
       'sales.trend': '0,0', 'gw.final': '2,0', 'gw.notice': '1,2', 'gw.reference': '0,2',

@@ -29,8 +29,8 @@ function setBootMessage(splash: HTMLElement, message: string) {
 function finishIfReady(splash: HTMLElement, progress: BootProgress) {
   if (!progress.viewReady || progress.pendingMenu) return;
   if (progress.succeeded) {
-    setBootMessage(splash, '출발 준비가 완료되었습니다!');
-    setBootMessage(splash, '곧 출발합니다.');
+    setBootMessage(splash, '준비가 완료되었습니다!');
+    splash.classList.add('is-ready');
   }
   dismissBootSplash();
 }

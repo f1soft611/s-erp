@@ -1,4 +1,4 @@
-import { WIDGET_SPAN, widgetOf, type WidgetKey } from './widgetCatalog';
+import { isDefaultOff, WIDGET_SPAN, widgetOf, type WidgetKey } from './widgetCatalog';
 
 export type WidgetItem = { key: WidgetKey; x: number; y: number };
 export type SavedWidget = { key: string; x: number; y: number; enabled: boolean };
@@ -44,7 +44,8 @@ export function addWidget(layout: WidgetItem[], key: WidgetKey): WidgetItem[] {
   }
 }
 
-export const defaultLayout = (available: WidgetKey[]) => available.reduce<WidgetItem[]>(addWidget, []);
+export const defaultLayout = (available: WidgetKey[]) =>
+  available.filter((key) => !isDefaultOff(key)).reduce<WidgetItem[]>(addWidget, []);
 
 /** 크기가 같은 위젯 하나와 겹치면 자리를 맞바꾸고, 그 밖에는 겹치는 위젯을 아래로 민다. */
 export function place(layout: WidgetItem[], key: WidgetKey, x: number, y: number): WidgetItem[] {
@@ -68,7 +69,7 @@ export function resolveLayout(saved: SavedWidget[], available: WidgetKey[]): Wid
     .flatMap(({ key, x, y, enabled }) => (enabled && isAvailable(key) ? [{ key, x, y }] : []))
     .sort(byPosition)
     .reduce<WidgetItem[]>(pushDown, []);
-  const added = available.filter((key) => !saved.some((row) => row.key === key));
+  const added = available.filter((key) => !isDefaultOff(key) && !saved.some((row) => row.key === key));
   return trimRows(added.reduce(addWidget, placed));
 }
 
