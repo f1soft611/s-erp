@@ -27,7 +27,7 @@ const LABELS: Record<ShortLinkContentType, string> = {
   STOCK_OPENING: '기초재고 문서',
   PRODUCTION_PACKAGE: '포장계획 문서',
   PRODUCTION_BATCH: '배합계획 문서',
-  WORKSPACE_POST: '협업공간 글',
+  WORKSPACE_POST: 'Works 글',
 };
 
 export async function loadShortLinkPreview(code: string): Promise<ShortLinkPreview> {

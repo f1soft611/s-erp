@@ -387,32 +387,41 @@ describe('CommonDialog', () => {
     });
   });
 
-  it('uses full-screen presentation on mobile only when requested', () => {
+  it.each([
+    { name: 'size omitted', props: {}, fullScreen: true },
+    { name: 'sm', props: { size: 'sm' as const }, fullScreen: true },
+    { name: 'xs', props: { size: 'xs' as const }, fullScreen: false },
+    { name: 'xs opted in', props: { size: 'xs' as const, fullScreenOnMobile: true }, fullScreen: true },
+    { name: 'lg opted out', props: { size: 'lg' as const, fullScreenOnMobile: false }, fullScreen: false },
+  ])('applies the mobile full-screen default: $name', ({ props, fullScreen }) => {
     const restoreMatchMedia = matchMobile(true);
 
     try {
-      const { rerender } = render(
-        <CommonDialog
-          open
-          title="모바일 폼"
-          onClose={vi.fn()}
-          fullScreenOnMobile
-        >
+      render(
+        <CommonDialog open title="모바일 폼" onClose={vi.fn()} {...props}>
           <p>본문</p>
         </CommonDialog>,
       );
 
-      expect(screen.getByRole('dialog')).toHaveClass(
-        'MuiDialog-paperFullScreen',
-      );
-      rerender(
-        <CommonDialog open title="폼" onClose={vi.fn()}>
+      expect(screen.getByRole('dialog').classList.contains('MuiDialog-paperFullScreen'))
+        .toBe(fullScreen);
+    } finally {
+      restoreMatchMedia();
+    }
+  });
+
+  it('keeps the footer at the bottom of a mobile full-screen dialog', () => {
+    const restoreMatchMedia = matchMobile(true);
+
+    try {
+      render(
+        <CommonDialog open title="모바일 폼" onClose={vi.fn()}>
           <p>본문</p>
         </CommonDialog>,
       );
-      expect(screen.getByRole('dialog')).not.toHaveClass(
-        'MuiDialog-paperFullScreen',
-      );
+
+      expect(screen.getByRole('dialog').querySelector<HTMLElement>('.MuiDialogContent-root')?.style.flex)
+        .toBe('1 1 auto');
     } finally {
       restoreMatchMedia();
     }

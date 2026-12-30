@@ -268,7 +268,7 @@ describe('purchase outbound stock link (create page)', () => {
     suggestMock.mockResolvedValue(oneLot());
     await loadCandidate();
     fireEvent.doubleClick(await cell('L-A'));
-    fireEvent.click(await screen.findByRole('button', { name: '코드 선택' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'LOT번호 선택' }));
     const dialog = await screen.findByRole('dialog', { name: '출고 LOT 선택' });
     expect(within(dialog).getByLabelText('품목')).toHaveValue('M51 품목 51');
     expect(within(dialog).getByLabelText('출고창고')).toHaveValue('원재료창고');
@@ -289,7 +289,7 @@ describe('purchase outbound stock link (create page)', () => {
     suggestMock.mockResolvedValue(oneLot());
     await loadCandidate();
     fireEvent.doubleClick(await cell('L-A'));
-    fireEvent.click(await screen.findByRole('button', { name: '코드 선택' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'LOT번호 선택' }));
     const dialog = await screen.findByRole('dialog', { name: '출고 LOT 선택' });
     fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '출고 LOT 선택' })).not.toBeInTheDocument());
@@ -314,7 +314,7 @@ describe('purchase outbound stock link (create page)', () => {
     suggestMock.mockResolvedValue(oneLot());
     await loadCandidate();
     fireEvent.doubleClick(await cell('L-A'));
-    fireEvent.click(await screen.findByRole('button', { name: '코드 선택' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'LOT번호 선택' }));
     const picker = await screen.findByRole('dialog', { name: '출고 LOT 선택' });
     fireEvent.doubleClick(await within(picker).findByRole('gridcell', { name: 'L-C' }, { timeout: 4000 }));
     await cell('L-C');
@@ -337,7 +337,7 @@ describe('purchase outbound stock link (create page)', () => {
     suggestMock.mockResolvedValue(oneLot());
     await loadCandidate();
     fireEvent.doubleClick(await cell('L-A'));
-    fireEvent.click(await screen.findByRole('button', { name: '코드 선택' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'LOT번호 선택' }));
     const picker = await screen.findByRole('dialog', { name: '출고 LOT 선택' });
     fireEvent.doubleClick(await within(picker).findByRole('gridcell', { name: 'L-C' }, { timeout: 4000 }));
     await cell('L-C');

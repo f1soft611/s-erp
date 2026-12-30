@@ -8,11 +8,11 @@ import {
 import { Link } from 'react-router-dom';
 import StarOutlineOutlined from '@mui/icons-material/StarOutlineOutlined';
 import type { ModuleItem } from '../types/dashboard';
+import { menuPalette } from './menuPalette';
 
 type DashboardModuleSectionProps = {
   moduleItems: ModuleItem[];
   selectedModuleId: string;
-  isMobile?: boolean;
   hasFavorites?: boolean;
   favoritesSelected?: boolean;
   logoImage?: string;
@@ -23,7 +23,6 @@ type DashboardModuleSectionProps = {
 export function DashboardModuleSection({
   moduleItems,
   selectedModuleId,
-  isMobile = false,
   hasFavorites = false,
   favoritesSelected = false,
   logoImage = '',
@@ -32,27 +31,41 @@ export function DashboardModuleSection({
 }: DashboardModuleSectionProps) {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
-  const railBg = isDark ? '#0b1220' : '#edf3ff';
+  const palette = menuPalette(isDark);
+  const railBg = isDark ? '#0b1220' : '#ffffff';
+  const itemSx = (selected: boolean) => ({
+    flexGrow: 0,
+    flexShrink: 0,
+    width: 64,
+    minWidth: 0,
+    minHeight: 58,
+    px: 0.25,
+    py: 0.5,
+    // 선택 띠는 메뉴와 같이 선택 배경의 왼쪽 끝에 붙인다.
+    borderLeft: `3px solid ${selected ? palette.bar : 'transparent'}`,
+    borderRadius: '4px 12px 12px 4px',
+    color: selected ? palette.selectedText : isDark ? '#cbd5e1' : '#566074',
+    '&:hover': { bgcolor: palette.hover },
+    '&.Mui-selected, &.Mui-selected:hover': { bgcolor: palette.selectedBg },
+  } as const);
 
   return (
     <Box
       component="nav"
       aria-label="모듈 선택"
       sx={{
-        width: isMobile ? '100%' : 92,
+        width: 92,
         minWidth: 0,
         bgcolor: railBg,
-        borderRight: isMobile ? 0 : `1px solid ${theme.palette.divider}`,
-        borderBottom: isMobile ? `1px solid ${theme.palette.divider}` : 0,
+        borderRight: `1px solid ${theme.palette.divider}`,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        pt: isMobile ? 0.5 : 0,
-        pb: isMobile ? 0.5 : 2,
+        pb: 2,
         px: 1,
       }}
     >
-      {!isMobile && <Typography
+      <Typography
         component={Link}
         to="/groupware/overview"
         variant="caption"
@@ -80,10 +93,9 @@ export function DashboardModuleSection({
             sx={{ display: 'block', width: 76, height: 'auto', maxHeight: 40, objectFit: 'contain',
               ...(isDark ? { bgcolor: '#ffffff', borderRadius: 1, p: 0.5 } : {}) }} />
         ) : 'F1-ERP'}
-      </Typography>}
+      </Typography>
 
-      <Stack direction={isMobile ? 'row' : 'column'} spacing={1}
-        sx={{ width: '100%', minWidth: 0, overflowX: isMobile ? 'auto' : 'visible' }}>
+      <Stack spacing={0.25} sx={{ width: '100%', minWidth: 0, alignItems: 'center' }}>
         {moduleItems.map(({ id, name, icon }) => (
           <ListItemButton
             key={id}
@@ -93,48 +105,7 @@ export function DashboardModuleSection({
               onModuleChange(id);
             }}
             aria-label={name}
-            sx={{
-              borderRadius: 1,
-              minHeight: isMobile ? 44 : 56,
-              minWidth: isMobile ? 68 : 0,
-              flexShrink: 0,
-              px: 0.5,
-              py: 0.5,
-              color:
-                selectedModuleId === id
-                  ? isDark
-                    ? '#ffffff'
-                    : '#1d4ed8'
-                  : isDark
-                    ? '#cbd5e1'
-                    : '#475569',
-              background:
-                selectedModuleId === id
-                  ? isDark
-                    ? 'linear-gradient(180deg, rgba(59,130,246,0.30), rgba(30,64,175,0.18))'
-                    : 'linear-gradient(180deg, #dbeafe 0%, #bfdbfe 100%)'
-                  : 'transparent',
-              border:
-                selectedModuleId === id
-                  ? isDark
-                    ? '1px solid rgba(96,165,250,0.6)'
-                    : '1px solid rgba(37,99,235,0.75)'
-                  : '1px solid transparent',
-              boxShadow:
-                selectedModuleId === id && !isDark
-                  ? '0 8px 18px rgba(37, 99, 235, 0.16)'
-                  : 'none',
-              '&:hover': {
-                bgcolor: isDark
-                  ? 'rgba(148, 163, 184, 0.08)'
-                  : 'rgba(96, 165, 250, 0.06)',
-              },
-              '&.Mui-selected': {
-                bgcolor: isDark
-                  ? 'linear-gradient(180deg, rgba(59,130,246,0.30), rgba(30,64,175,0.18))'
-                  : 'linear-gradient(180deg, #dbeafe 0%, #bfdbfe 100%)',
-              },
-            }}
+            sx={itemSx(selectedModuleId === id)}
           >
             <Box
               sx={{
@@ -161,7 +132,7 @@ export function DashboardModuleSection({
               <Typography
                 variant="caption"
                 sx={{
-                  fontSize: '0.6rem',
+                  fontSize: '0.6875rem',
                   fontWeight: 700,
                   lineHeight: 1.1,
                   textAlign: 'center',
@@ -180,20 +151,7 @@ export function DashboardModuleSection({
               onFavoritesSelect?.();
             }}
             aria-label="즐겨찾기"
-            sx={{
-              borderRadius: 1,
-              minHeight: isMobile ? 44 : 56,
-              minWidth: isMobile ? 68 : 0,
-              flexShrink: 0,
-              px: 0.5,
-              py: 0.5,
-              color: favoritesSelected ? '#1d4ed8' : isDark ? '#cbd5e1' : '#475569',
-              '&.Mui-selected': {
-                bgcolor: isDark
-                  ? 'rgba(59,130,246,0.3)'
-                  : 'linear-gradient(180deg, #dbeafe 0%, #bfdbfe 100%)',
-              },
-            }}
+            sx={itemSx(favoritesSelected)}
           >
             <Box
               sx={{
@@ -206,7 +164,7 @@ export function DashboardModuleSection({
               }}
             >
               <StarOutlineOutlined fontSize="medium" />
-              <Typography variant="caption" sx={{ fontSize: '0.6rem', fontWeight: 700 }}>
+              <Typography variant="caption" sx={{ fontSize: '0.6875rem', fontWeight: 700 }}>
                 즐겨찾기
               </Typography>
             </Box>

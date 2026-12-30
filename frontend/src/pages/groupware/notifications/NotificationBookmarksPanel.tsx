@@ -20,7 +20,7 @@ const UNAVAILABLE_TITLE = '접근할 수 없거나 삭제된 문서입니다.';
 const targetIndicators: Record<ReactionTargetType, { label: string; icon: ReactNode }> = {
   DOCUMENT: { label: '문서작성', icon: <DescriptionOutlined fontSize="small" /> },
   NOTICE: { label: '공지사항', icon: <CampaignOutlined fontSize="small" /> },
-  WORKSPACE_POST: { label: '협업공간', icon: <ForumOutlined fontSize="small" /> },
+  WORKSPACE_POST: { label: 'Works', icon: <ForumOutlined fontSize="small" /> },
 };
 
 /** 알림함 `북마크` 탭: 내가 북마크한 문서를 북마크한 순서 최신순으로 보여 주고 클릭하면 그 문서를 연다. */

@@ -146,7 +146,7 @@ public class SystemChangeHistoryApiController {
             @RequestParam(required = false) Integer size,
             @AuthenticationPrincipal LoginVO user) throws Exception {
         ChangeDoc doc = ChangeDoc.fromName(docType);
-        if (doc == null) {
+        if (doc == null || doc == ChangeDoc.WORKS_ROW) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "알 수 없는 문서 종류입니다.");
         }
         if (docId == null || docId < 1L) {

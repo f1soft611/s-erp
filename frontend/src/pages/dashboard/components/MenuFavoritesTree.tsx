@@ -8,8 +8,6 @@ import {
   Typography,
 } from '@mui/material';
 import MoreVertOutlined from '@mui/icons-material/MoreVertOutlined';
-import FolderOutlined from '@mui/icons-material/FolderOutlined';
-import ArticleOutlined from '@mui/icons-material/ArticleOutlined';
 import StarOutlineOutlined from '@mui/icons-material/StarOutlineOutlined';
 import type {
   FavoriteFolder,
@@ -29,7 +27,9 @@ import {
   MenuFavoriteContextMenu,
   type FavoriteContextTarget,
 } from './MenuFavoriteContextMenu';
-import { SimpleTreeView, TreeItem, treeItemClasses } from '@mui/x-tree-view';
+import { menuPalette, menuTreeItemSx } from './menuPalette';
+import { RecentMenuSection, type RecentMenuEntry } from './RecentMenuSection';
+import { SimpleTreeView, TreeItem } from '@mui/x-tree-view';
 import { CommonDialog } from '../../../shared/components/CommonDialog';
 
 type Props = {
@@ -38,6 +38,8 @@ type Props = {
   onMenuSelect: (moduleId: string, menuId: string) => void;
   onRefresh: () => Promise<void>;
   onError: (message: string) => void;
+  recentMenuItems?: RecentMenuEntry[];
+  onRecentMenuSelect?: (path: string) => void;
 };
 
 type ResolvedMenu = { moduleId: string; node: MenuTreeNode };
@@ -69,6 +71,8 @@ export function MenuFavoritesTree({
   onMenuSelect,
   onRefresh,
   onError,
+  recentMenuItems = [],
+  onRecentMenuSelect,
 }: Props) {
   const [target, setTarget] = useState<FavoriteContextTarget | null>(null);
   const [anchorPosition, setAnchorPosition] = useState<{ top: number; left: number } | null>(null);
@@ -129,16 +133,7 @@ export function MenuFavoritesTree({
         key={`favorite-${favorite.favoriteId}`}
         itemId={`favorite-${favorite.favoriteId}`}
         aria-label={`메뉴: ${label}`}
-        sx={(theme) => ({
-          [`& > .${treeItemClasses.content}`]: {
-            minHeight: 36,
-            mb: 0.25,
-            borderRadius: 1,
-            borderLeft: '3px solid transparent',
-            fontSize: '0.875rem',
-            color: theme.palette.mode === 'dark' ? '#dbeafe' : '#475569',
-          },
-        })}
+        sx={(theme) => menuTreeItemSx(theme.palette.mode === 'dark', { group: false })}
         label={
           <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
             <Box
@@ -146,7 +141,6 @@ export function MenuFavoritesTree({
               onClick={() => onMenuSelect(resolved.moduleId, resolved.node.id)}
               sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, minWidth: 0 }}
             >
-              <ArticleOutlined fontSize="small" sx={{ color: 'text.secondary', flexShrink: 0 }} />
               <Box
                 component="span"
                 title={label}
@@ -155,7 +149,6 @@ export function MenuFavoritesTree({
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',
-                  fontWeight: 400,
                 }}
               >
                 {label}
@@ -181,19 +174,9 @@ export function MenuFavoritesTree({
       key={`folder-${folder.folderId}`}
       itemId={`folder-${folder.folderId}`}
       aria-label={`폴더: ${folder.folderName}`}
-      sx={(theme) => ({
-        [`& > .${treeItemClasses.content}`]: {
-          minHeight: 36,
-          mb: 0.25,
-          borderRadius: 1,
-          borderLeft: '3px solid transparent',
-          fontSize: '0.875rem',
-          color: theme.palette.mode === 'dark' ? '#dbeafe' : '#475569',
-        },
-      })}
+      sx={(theme) => menuTreeItemSx(theme.palette.mode === 'dark', { group: true })}
       label={
         <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
-          <FolderOutlined fontSize="small" sx={{ mr: 1, flexShrink: 0 }} />
           <Box
             title={folder.folderName}
             sx={{
@@ -202,7 +185,6 @@ export function MenuFavoritesTree({
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
-              fontWeight: 400,
             }}
           >
             {folder.folderName}
@@ -262,23 +244,20 @@ export function MenuFavoritesTree({
         minWidth: 0,
         minHeight: 0,
         flexDirection: 'column',
-        bgcolor: theme.palette.mode === 'dark' ? '#111827' : '#f7f9fc',
+        bgcolor: menuPalette(theme.palette.mode === 'dark').panelBg,
       })}
     >
       <Box
         onContextMenu={(event) => showMenu(event, { kind: 'root' })}
-        sx={(theme) => ({
+        sx={{
           px: 2,
           height: 'var(--dashboard-header-height)',
           flexShrink: 0,
           boxSizing: 'border-box',
-          borderBottom: 1,
-          borderColor: 'divider',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          bgcolor: theme.palette.mode === 'dark' ? '#0f172a' : '#f1f5f9',
-        })}
+        }}
       >
         <Typography
           component="h2"
@@ -287,9 +266,8 @@ export function MenuFavoritesTree({
             display: 'flex',
             alignItems: 'center',
             fontWeight: 800,
-            color: theme.palette.mode === 'dark' ? '#cbd5e1' : '#475569',
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
+            fontSize: '1.0625rem',
+            color: menuPalette(theme.palette.mode === 'dark').strong,
           })}
         >
           <StarOutlineOutlined fontSize="small" sx={{ mr: 1 }} />
@@ -308,12 +286,13 @@ export function MenuFavoritesTree({
           새 폴더
         </Button>
       </Box>
-      <SimpleTreeView sx={{ flex: 1, overflow: 'auto', p: 1.5 }}>
+      <SimpleTreeView itemChildrenIndentation={0} sx={{ flex: 1, overflow: 'auto', p: 1.5 }}>
         {favorites.favorites
           .filter((favorite) => favorite.folderId === null)
           .map(renderFavorite)}
         {favorites.folders.map(renderFolder)}
       </SimpleTreeView>
+      <RecentMenuSection items={recentMenuItems} onSelect={onRecentMenuSelect} />
       <MenuFavoriteContextMenu
         target={target}
         anchorPosition={anchorPosition}

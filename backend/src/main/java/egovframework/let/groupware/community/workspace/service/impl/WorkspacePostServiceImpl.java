@@ -257,7 +257,7 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
             String summary = commentSummary(body);
             for (Long recipientUserId : recipients) {
                 notificationService.createEvent(user.getTenantId(), recipientUserId, "WORKSPACE_COMMENT_MENTION",
-                        "WORKSPACE_COMMENT", commentId, "협업공간 댓글에 언급되었습니다.", summary);
+                        "WORKSPACE_COMMENT", commentId, "Works 댓글에 언급되었습니다.", summary);
             }
         }
         return loadComment(user, postId, commentId);

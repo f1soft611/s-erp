@@ -98,7 +98,7 @@ describe('F1 Grid test page', () => {
 
     const itemCodeCells = screen.getAllByRole('gridcell', { name: 'ITEM-001' });
     fireEvent.doubleClick(itemCodeCells[0]);
-    fireEvent.click(screen.getByRole('button', { name: '코드 선택' }));
+    fireEvent.click(screen.getByRole('button', { name: '품목코드 선택' }));
     fireEvent.click(
       screen.getByRole('button', {
         name: /ITEM-002: 고내열 실리콘 패킹 가스켓 50A/,

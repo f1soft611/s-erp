@@ -63,7 +63,7 @@ describe('set-product actual shared-picker context protection', () => {
     const grid = within(screen.getByRole('grid', { name: '셋트제품 목록' }));
     const row = (await grid.findAllByRole('row')).find((candidate) => candidate.hasAttribute('data-f1-grid-row-id'))!;
     fireEvent.doubleClick(within(row).getAllByRole('gridcell')[1]);
-    fireEvent.click(await within(row).findByRole('button', { name: '코드 선택' }));
+    fireEvent.click(await within(row).findByRole('button', { name: '품목코드 선택' }));
     const dialog = within(await screen.findByRole('dialog', { name: '품목 선택' }));
     const context = await dialog.findByRole('gridcell', { name: /문맥 전용 제품 품군/ });
     const before = changed.mock.calls.length;

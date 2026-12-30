@@ -124,7 +124,7 @@ try {
       const kind2Index = names.findIndex((name) => name.trim() === '분류2');
       const row = page.locator('[data-f1-grid-row-id="2"]');
       await row.getByRole('gridcell').nth(kind2Index).dblclick();
-      await page.getByRole('button', { name: '코드 선택' }).click();
+      await page.getByRole('button', { name: '분류2 선택' }).click();
       const cellPicker = page.getByRole('dialog', { name: '거래처 분류2 선택' });
       await cellPicker.waitFor();
       await cellPicker.getByRole('grid', { name: '분류 선택 트리' }).getByText('국내매출', { exact: true }).click();

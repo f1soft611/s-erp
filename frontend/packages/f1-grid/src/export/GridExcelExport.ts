@@ -26,6 +26,16 @@ function getNumberOrText(value: unknown): number | string {
   return String(value);
 }
 
+/** 유효숫자 15자리(Excel 숫자 정밀도) 이내인 십진 문자열만 숫자로 바꾼다. 넘으면 원문 문자열을 유지한다. */
+function getExactNumberOrText(value: unknown): number | string {
+  const text = String(value);
+  const digits = text
+    .split(/e/i)[0]
+    .replace(/\D/g, '')
+    .replace(/^0+|0+$/g, '');
+  return digits.length <= 15 ? getNumberOrText(text) : text;
+}
+
 function getDateTimeValue(value: unknown): Date | undefined {
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? undefined : new Date(value.getTime());
@@ -79,9 +89,16 @@ function getNumericFormat<T extends object>(
     column.format !== 'currency' &&
     typeof value === 'number' &&
     Number.isInteger(value);
+  const optional = column.trailingZeros === 'AUTO';
+  // Excel은 '#,##0.###' 서식의 정수를 '4.'처럼 소수점만 남겨 표시하므로 정수 서식을 쓴다.
+  const hasNoFraction =
+    optional &&
+    decimalPlaces !== undefined &&
+    typeof value === 'number' &&
+    Number.isInteger(roundGridNumber(value, decimalPlaces, 'HALF_UP'));
   const digits =
     decimalPlaces !== undefined
-      ? (column.trailingZeros === 'AUTO' ? '#' : '0').repeat(decimalPlaces)
+      ? hasNoFraction ? '' : (optional ? '#' : '0').repeat(decimalPlaces)
       : column.format === 'currency' || isDefaultInteger
         ? ''
         : '#####';
@@ -118,18 +135,16 @@ function getTypedExcelCell<T extends object>(
     case 'number':
     case 'decimal':
     case 'currency': {
-      if (column.exactDecimal) {
-        cell = { value: String(rawValue), numFmt: '@' };
-        break;
-      }
-      const numeric = getNumberOrText(rawValue);
+      const numeric = column.exactDecimal
+        ? getExactNumberOrText(rawValue)
+        : getNumberOrText(rawValue);
       const value =
         column.rounding && typeof numeric === 'number'
           ? roundGridNumber(numeric, column.decimalPlaces ?? 5, column.rounding)
           : numeric;
       cell = {
         value,
-        numFmt: getNumericFormat(column, value),
+        numFmt: typeof value === 'number' ? getNumericFormat(column, value) : '@',
       };
       break;
     }
@@ -183,16 +198,18 @@ export async function exportGridRowsToExcel<T extends object>(
     };
   });
   const addSummaryRow = () => {
-    const values = columns.map((column) =>
-      column.summaryType ? calculateGridSummary(rows, column) : undefined,
-    );
+    const values = columns.map((column) => {
+      const value = column.summaryType ? calculateGridSummary(rows, column) : undefined;
+      return column.exactDecimal && value !== undefined ? getExactNumberOrText(value) : value;
+    });
     const excelRow = worksheet.addRow(values.map((value) => value ?? null));
     columns.forEach((column, index) => {
       const excelCell = excelRow.getCell(index + 1);
       excelCell.font = { bold: true };
       excelCell.alignment = getGridCellAlignment(column);
-      if (values[index] !== undefined) {
-        excelCell.numFmt = column.exactDecimal ? '@' : getNumericFormat(column, values[index]);
+      const value = values[index];
+      if (value !== undefined) {
+        excelCell.numFmt = typeof value === 'number' ? getNumericFormat(column, value) : '@';
       }
     });
   };

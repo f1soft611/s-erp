@@ -610,12 +610,12 @@ describe('menu favorites service', () => {
 
     const rootMenu = screen.getByRole('treeitem', { name: '메뉴: 공지사항' });
     const folder = screen.getByRole('treeitem', { name: '폴더: 공지사항' });
-    expect(within(rootMenu).getByTestId('ArticleOutlinedIcon')).toBeInTheDocument();
+    expect(within(rootMenu).queryByTestId('ArticleOutlinedIcon')).not.toBeInTheDocument();
     expect(within(rootMenu).queryByText('폴더')).not.toBeInTheDocument();
-    expect(within(folder).getByTestId('FolderOutlinedIcon')).toBeInTheDocument();
+    expect(within(folder).queryByTestId('FolderOutlinedIcon')).not.toBeInTheDocument();
     expect(within(folder).getByText('폴더')).toBeInTheDocument();
 
-    fireEvent.click(within(rootMenu).getByTestId('ArticleOutlinedIcon'));
+    fireEvent.click(within(rootMenu).getByText('공지사항'));
     expect(onMenuSelect).toHaveBeenLastCalledWith('groupware', 'notice');
     onMenuSelect.mockClear();
 
@@ -623,7 +623,6 @@ describe('menu favorites service', () => {
     expect(folder).toHaveAttribute('aria-expanded', 'true');
     expect(onMenuSelect).not.toHaveBeenCalled();
     const childMenu = screen.getByRole('treeitem', { name: '메뉴: 결재 바로가기' });
-    expect(within(childMenu).getByTestId('ArticleOutlinedIcon')).toBeInTheDocument();
     fireEvent.click(within(childMenu).getByText('결재 바로가기'));
     expect(onMenuSelect).toHaveBeenLastCalledWith('groupware', 'approval');
     onMenuSelect.mockClear();

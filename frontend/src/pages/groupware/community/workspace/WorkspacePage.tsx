@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
-import { Alert, Box, Button, Card, CardContent, Container, Stack, Typography, useMediaQuery } from '@mui/material';
+import { Alert, Box, Button, Card, Container, Menu, MenuItem, TextField, Typography, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
@@ -10,7 +10,6 @@ import type { PermissionActionGroupDefinition } from '../../../../shared/compone
 import { useCopyWorkspacePostLink } from './hooks/useCopyWorkspacePostLink';
 import { formatDocumentNoSubtitle } from '../../shared/utils/documentNoSubtitle';
 import { PostDetailPanel } from '../../../../shared/components/feed/PostDetailPanel';
-import { ContentSplitLayout } from '../../../../shared/components/view-mode/ContentSplitLayout';
 import type { CommonViewMode } from '../../../../shared/components/view-mode/commonViewTypes';
 import { FeedView } from '../../../../shared/components/view-mode/FeedView';
 import { FeedViewSkeleton } from '../../../../shared/components/view-mode/FeedViewSkeleton';
@@ -47,6 +46,19 @@ type WorkspacePageProps = {
   currentMenuName: string;
   content: PageContent;
   selectedMenuPermissions?: MenuPermission;
+  /** 좌측 메뉴의 업무 표 영역. content가 있으면 방 화면 대신 그 내용을 보여 준다. */
+  sheets?: {
+    /** 검색어로 거른 업무 표 목록. */
+    nav: (keyword: string) => ReactNode;
+    content: ReactNode | null;
+    /** 업무 표를 보는 동안 페이지 머리줄에 놓을 버튼. */
+    actions: PermissionActionGroupDefinition[];
+    /** 업무 표를 닫고 방으로 가도 되는지. 저장하지 않은 변경을 버리지 않으면 false. */
+    onLeave: () => Promise<boolean>;
+    onCreate: () => void;
+    /** 첫 조회 실패 화면에서 다시 시도할 때 업무 표 목록도 다시 읽는다. */
+    onRetry: () => void;
+  };
 };
 
 // 알림 클릭은 주소에 ID를 두지 않고 라우터 state(`workspaceTarget`)로 넘긴다. 기존 `?roomId=`·`?commentId=` 주소도 계속 지원한다.
@@ -74,7 +86,7 @@ const readRequestedCommentId = (target: WorkspaceTargetState): string | null => 
 
 const errorMessage = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
 
-export function WorkspacePage({ selectedModule, currentMenuName, content, selectedMenuPermissions }: WorkspacePageProps) {
+export function WorkspacePage({ selectedModule, currentMenuName, content, selectedMenuPermissions, sheets }: WorkspacePageProps) {
   const { showSuccess, showError } = useNotification();
   const theme = useTheme();
   // 좁은 화면에서는 가로 스크롤 대신 컬럼 탭으로 한 컬럼씩 본다.
@@ -295,6 +307,22 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
       : []),
   ];
 
+  const [menuKeyword, setMenuKeyword] = useState('');
+  const [createAnchor, setCreateAnchor] = useState<HTMLElement | null>(null);
+  const menuFilter = menuKeyword.trim().toLowerCase();
+  const sheetContent = sheets?.content ?? null;
+  const leaveSheet = async () => sheetContent === null || (await sheets!.onLeave());
+  const selectRoom = async (roomId: string) => {
+    if (await leaveSheet()) setSelectedRoomId(roomId);
+  };
+  const createRoom = async () => {
+    if (await leaveSheet()) setSettingsTarget('new');
+  };
+  const pickCreate = (action: () => void) => {
+    setCreateAnchor(null);
+    action();
+  };
+
   const renderEmpty = () => (
     <Box sx={{ py: 6, textAlign: 'center' }}>
       <Typography color="text.secondary">표시할 글이 없습니다.</Typography>
@@ -395,8 +423,8 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
     );
   };
 
-  const renderLeft = () => {
-    if (readDenied) return <Alert severity="warning">조회 권한이 없어 협업공간을 볼 수 없습니다.</Alert>;
+  const renderRoom = () => {
+    if (readDenied) return <Alert severity="warning">조회 권한이 없어 Works를 볼 수 없습니다.</Alert>;
     if (roomsState.error) {
       return (
         <Alert
@@ -423,7 +451,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
         <Box sx={{ py: 6, textAlign: 'center' }}>
           <Typography>참여 중인 협업방이 없습니다.</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            {canCreateRoom ? '오른쪽 \x27방 만들기\x27로 새 협업방을 시작하거나, 방 관리자에게 참여를 요청하세요.' : '방 관리자에게 참여를 요청하세요.'}
+            {canCreateRoom ? '왼쪽 \x27새로 만들기\x27로 새 협업방을 시작하거나, 방 관리자에게 참여를 요청하세요.' : '방 관리자에게 참여를 요청하세요.'}
           </Typography>
         </Box>
       );
@@ -473,26 +501,46 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
     );
   };
 
-  // 우측 패널: 내 협업방 목록과 방 만들기.
-  const renderRight = () => (
-    <Stack spacing={2}>
-      {readDenied ? null : (
-        <Card sx={{ borderRadius: 1, border: '1px solid rgba(148,163,184,0.18)', boxShadow: 'none' }}>
-          <CardContent sx={{ p: 2.5 }}>
-            <Typography variant="h6" sx={{ fontWeight: 700, mb: 1.5 }}>
-              내 협업방
-            </Typography>
-            <RoomList
-              rooms={roomsState.rooms}
-              selectedRoomId={room?.id ?? null}
-              onSelect={setSelectedRoomId}
-              onCreate={() => setSettingsTarget('new')}
-              canCreate={canCreateRoom}
-            />
-          </CardContent>
-        </Card>
-      )}
-    </Stack>
+  // 콘텐츠 왼쪽 패널: 협업방 목록과 업무 표 목록. 좁은 화면에서는 본문 위에 놓인다.
+  const renderMenu = () => (
+    <Card
+      component="aside"
+      aria-label="Works 메뉴"
+      sx={{
+        width: { md: 240 }, flexShrink: 0, m: 2, mr: { md: 0 }, mb: { xs: 0, md: 2 }, p: 1.5, boxSizing: 'border-box',
+        maxHeight: { xs: 240, md: 'none' }, overflowY: 'auto',
+        borderRadius: 1, border: '1px solid rgba(148,163,184,0.18)', boxShadow: 'none',
+      }}
+    >
+      <TextField
+        size="small"
+        fullWidth
+        placeholder="협업방·업무 표 검색"
+        value={menuKeyword}
+        onChange={(event) => setMenuKeyword(event.target.value)}
+        slotProps={{ htmlInput: { 'aria-label': '목록 검색' } }}
+        sx={{ mb: 1.5 }}
+      />
+      {canCreateRoom ? (
+        <Button fullWidth size="small" variant="outlined" startIcon={<AddOutlined />} sx={{ mb: 1.5 }}
+          onClick={(event) => setCreateAnchor(event.currentTarget)}>
+          새로 만들기
+        </Button>
+      ) : null}
+      <Menu anchorEl={createAnchor} open={createAnchor !== null} onClose={() => setCreateAnchor(null)}>
+        <MenuItem onClick={() => pickCreate(() => void createRoom())}>협업방</MenuItem>
+        {sheets ? <MenuItem onClick={() => pickCreate(sheets.onCreate)}>업무 표</MenuItem> : null}
+      </Menu>
+      <Typography variant="caption" color="text.secondary" component="div" sx={{ mb: 0.5, px: 1 }}>
+        협업방
+      </Typography>
+      <RoomList
+        rooms={roomsState.rooms.filter((item) => item.name.toLowerCase().includes(menuFilter))}
+        selectedRoomId={sheetContent === null ? (room?.id ?? null) : null}
+        onSelect={(roomId) => void selectRoom(roomId)}
+      />
+      {sheets?.nav(menuFilter)}
+    </Card>
   );
 
   return (
@@ -503,15 +551,31 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
       <PageHeader
         breadcrumbItems={[selectedModule.name, '커뮤니티', currentMenuName]}
         description={content.description}
-        actionGroups={pageActionGroups}
+        actionGroups={!readDenied && roomsState.pageError ? [] : sheetContent === null ? pageActionGroups : sheets!.actions}
       />
 
-      <PageLoadBoundary error={readDenied ? null : roomsState.pageError} loading={roomsState.pageLoading} label="협업공간" onRetry={() => void roomsState.reload()}>
+      <PageLoadBoundary
+        error={readDenied ? null : roomsState.pageError}
+        loading={roomsState.pageLoading}
+        label="Works"
+        onRetry={() => {
+          void roomsState.reload();
+          sheets?.onRetry();
+        }}
+      >
+      <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: { xs: 'column', md: 'row' } }}>
+      {readDenied ? null : renderMenu()}
+      <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      {sheetContent ?? (
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
         <Container maxWidth="xl" sx={{ p: 2, boxSizing: 'border-box', ...(fillKanban ? { height: '100%' } : { minHeight: '100%' }) }}>
-          {/* 왼쪽은 칸반 4컬럼(250px×4 + 간격 36px)이 들어갈 폭까지만 쓰고, 남는 폭은 오른쪽 패널(최소 320px)이 가져간다. */}
-          <ContentSplitLayout left={renderLeft()} right={renderRight()} leftMaxWidth={1036} rightMinWidth={320} fillHeight={fillKanban} />
+          <Box sx={fillKanban ? { height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 } : {}}>
+            {renderRoom()}
+          </Box>
         </Container>
+      </Box>
+      )}
+      </Box>
       </Box>
       </PageLoadBoundary>
 

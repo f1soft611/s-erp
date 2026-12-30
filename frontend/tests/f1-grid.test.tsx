@@ -2740,7 +2740,7 @@ describe('F1-GRID extended editors', () => {
     );
 
     fireEvent.doubleClick(screen.getByRole('gridcell', { name: 'ITEM-001' }));
-    fireEvent.click(screen.getByRole('button', { name: '코드 선택' }));
+    fireEvent.click(screen.getByRole('button', { name: '품목코드 선택' }));
 
     expect(gridRef.current?.getChanges().updatedRows).toEqual([
       expect.objectContaining({
@@ -2769,7 +2769,7 @@ describe('F1-GRID extended editors', () => {
 
     fireEvent.doubleClick(screen.getByRole('gridcell', { name: 'ITEM-001' }));
 
-    expect(screen.getByRole('button', { name: '코드 선택' })).toHaveStyle({
+    expect(screen.getByRole('button', { name: '품목코드 선택' })).toHaveStyle({
       width: '100%',
     });
   });
@@ -2808,7 +2808,7 @@ describe('F1-GRID extended editors', () => {
       fireEvent.doubleClick(screen.getByRole('gridcell', { name: '101' }));
       expect(
         screen.getByRole(type === 'code' ? 'button' : 'combobox', {
-          ...(type === 'code' ? { name: '코드 선택' } : {}),
+          ...(type === 'code' ? { name: 'Code 선택' } : {}),
         }),
       ).toBeInTheDocument();
 
@@ -2820,7 +2820,7 @@ describe('F1-GRID extended editors', () => {
       fireEvent.mouseUp(clickTarget);
       fireEvent.click(clickTarget);
 
-      expect(screen.queryByRole('button', { name: '코드 선택' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Code 선택' })).toBeNull();
       expect(screen.queryByRole('combobox')).toBeNull();
       expect(screen.getByRole('gridcell', { name: '101' })).toBeVisible();
       expect(gridRef.current?.getChanges().updatedRows).toEqual([]);

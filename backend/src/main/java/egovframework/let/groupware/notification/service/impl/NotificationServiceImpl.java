@@ -48,7 +48,9 @@ public class NotificationServiceImpl implements NotificationService {
                 || ("APPROVAL_WORKFLOW".equals(eventType)
                 && "APPROVAL_STATUS_EVENT".equals(sourceType))
                 || ("SCHEDULE_SHARED".equals(eventType)
-                && "SCHEDULE".equals(sourceType));
+                && "SCHEDULE".equals(sourceType))
+                || ("WORKS_ROW_CHANGED".equals(eventType)
+                && "WORKS_EVENT".equals(sourceType));
         if (tenantId == null || tenantId <= 0 || recipientUserId == null || recipientUserId <= 0
                 || sourceId == null || sourceId <= 0 || !supportedEvent
                 || !StringUtils.hasText(title) || title.length() > 200
@@ -201,6 +203,7 @@ public class NotificationServiceImpl implements NotificationService {
                 && !"DIRECT_MESSAGE_RECEIVED".equals(eventType)
                 && !"APPROVAL_WORKFLOW".equals(eventType)
                 && !"SCHEDULE_SHARED".equals(eventType)
+                && !"WORKS_ROW_CHANGED".equals(eventType)
                 // 알림함의 '멘션' 탭: 멘션 알림 3종을 함께 조회·정리한다.
                 && !"MENTION".equals(eventType)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "알림 구분이 올바르지 않습니다.");

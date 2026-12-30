@@ -524,8 +524,9 @@ function DashboardPage() {
     navigate(nextPath);
   };
 
-  const handleMenuSelect = (menuId: string) => {
-    const targetPath = getMenuRoutePath(selectedModule, menuId);
+  const handleMenuSelect = (menuId: string, moduleId?: string) => {
+    const module = moduleItems.find((item) => item.id === moduleId) ?? selectedModule;
+    const targetPath = getMenuRoutePath(module, menuId);
     navigate(targetPath);
   };
 

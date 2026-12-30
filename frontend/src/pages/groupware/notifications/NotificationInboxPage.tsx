@@ -52,7 +52,7 @@ const notificationTypeIndicators: Record<NotificationEventType, { label: string;
     icon: <DescriptionOutlined fontSize="small" />,
   },
   WORKSPACE_COMMENT_MENTION: {
-    label: '협업공간 멘션',
+    label: 'Works 멘션',
     icon: <DescriptionOutlined fontSize="small" />,
   },
   SALES_COMMENT_MENTION: {
@@ -66,6 +66,10 @@ const notificationTypeIndicators: Record<NotificationEventType, { label: string;
   SCHEDULE_SHARED: {
     label: '일정 공유',
     icon: <EventOutlined fontSize="small" />,
+  },
+  WORKS_ROW_CHANGED: {
+    label: 'Works 업무',
+    icon: <DescriptionOutlined fontSize="small" />,
   },
   DIRECT_MESSAGE_RECEIVED: {
     label: '새 쪽지',
@@ -307,6 +311,7 @@ export function NotificationInboxPage() {
                 { value: 'MENTION', label: '멘션' },
                 { value: 'APPROVAL_WORKFLOW', label: '전자결재' },
                 { value: 'SCHEDULE_SHARED', label: '일정 공유' },
+                { value: 'WORKS_ROW_CHANGED', label: 'Works 업무' },
                 { value: 'DIRECT_MESSAGE_RECEIVED', label: '새 쪽지' },
               ]}
               onChange={setTypeFilter}

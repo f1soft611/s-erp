@@ -7,6 +7,10 @@ const fake = vi.hoisted(() => ({ me: 'u1', store: null as any, listError: null a
 const notify = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn() }));
 const shortLink = vi.hoisted(() => ({ createShortLink: vi.fn() }));
 
+// 대시보드는 Works 화면을 그리므로 업무 표 목록은 빈 값으로 대신한다.
+vi.mock('../src/pages/groupware/community/works/services/works.service', () => ({
+  fetchApps: vi.fn(async () => [{ appId: 1, name: '정비대장', myLevel: 'admin' }]),
+}));
 vi.mock('../src/shared/services/shortLink.service', () => ({ createShortLink: shortLink.createShortLink }));
 
 vi.mock('../src/shared/context/notification', async (importOriginal) => ({
@@ -210,9 +214,9 @@ const renderWorkspace = (
   return render(
     <DashboardContent
       selectedModule={moduleItem}
-      currentMenuName="협업공간"
+      currentMenuName="Works"
       currentPageKey="workspace"
-      breadcrumbItems={['그룹웨어', '협업공간']}
+      breadcrumbItems={['그룹웨어', 'Works']}
       content={pageContentMap.workspace}
       selectedMenuPermissions={permissions}
       isTenantAdmin
@@ -250,7 +254,7 @@ describe('Workspace page', () => {
   });
 
   it('is registered with a title and opens the first room as a kanban board', async () => {
-    expect(pageContentMap.workspace?.title).toBe('협업공간');
+    expect(pageContentMap.workspace?.title).toBe('Works');
     renderWorkspace();
     await openRoom();
     expect(within(columnOf(/요청/)).getByText('견적 문의 - A사')).toBeTruthy();
@@ -268,28 +272,59 @@ describe('Workspace page', () => {
     expect(screen.queryByText('방 정보')).toBeNull();
   });
 
-  it('shows the room list with the create button in the right panel and no development user switch', async () => {
+  it('shows the room list and the table list together in the left menu', async () => {
     renderWorkspace();
     await openRoom();
-    const rightPanel = screen.getByTestId('view-mode-right-slot');
+    const menu = screen.getByRole('complementary', { name: 'Works 메뉴' });
+    expect(screen.queryByTestId('view-mode-right-slot')).toBeNull();
+    // 목록은 페이지 콘텐츠 영역 안의 왼쪽에 둔다(제목·버튼 줄 아래).
+    expect(screen.getByTestId('workspace-page').contains(menu)).toBe(true);
     expect(screen.queryByLabelText('사용자 전환')).toBeNull();
-    expect(screen.queryByText('사용자 전환(개발용)')).toBeNull();
-    const roomsTitle = within(rightPanel).getByText('내 협업방');
-    const roomButton = within(rightPanel).getByRole('button', { name: '영업팀 협업' });
-    const createButton = within(rightPanel).getByRole('button', { name: '방 만들기' });
+    const roomsTitle = within(menu).getByText('협업방');
+    const roomButton = within(menu).getByRole('button', { name: '영업팀 협업' });
+    const createButton = within(menu).getByRole('button', { name: '새로 만들기' });
+    const tablesTitle = within(menu).getByText('업무 표');
     const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(createButton, roomsTitle)).toBe(true);
     expect(before(roomsTitle, roomButton)).toBe(true);
-    expect(before(roomButton, createButton)).toBe(true);
-    // 목록 영역(왼쪽)에는 방 선택이 없다.
-    const leftColumn = rightPanel.previousElementSibling as HTMLElement;
-    expect(within(leftColumn).queryByRole('button', { name: '방 만들기' })).toBeNull();
+    expect(before(roomButton, tablesTitle)).toBe(true);
+    expect(within(menu).queryByRole('button', { name: '방 만들기' })).toBeNull();
   });
 
-  it('switches rooms from the right panel', async () => {
+  it('filters rooms and tables by the menu search box', async () => {
     renderWorkspace(fullPermissions, 'u4');
     await openRoom();
-    const rightPanel = screen.getByTestId('view-mode-right-slot');
-    fireEvent.click(await within(rightPanel).findByRole('button', { name: '전사 자유게시' }));
+    const menu = screen.getByRole('complementary', { name: 'Works 메뉴' });
+    await within(menu).findByRole('button', { name: '정비대장' });
+    const search = within(menu).getByRole('textbox', { name: '목록 검색' });
+    fireEvent.change(search, { target: { value: '정비' } });
+    expect(within(menu).getByRole('button', { name: '정비대장' })).toBeTruthy();
+    expect(within(menu).queryByRole('button', { name: '전사 자유게시' })).toBeNull();
+    fireEvent.change(search, { target: { value: ' 자유 ' } });
+    expect(within(menu).getByRole('button', { name: '전사 자유게시' })).toBeTruthy();
+    expect(within(menu).queryByRole('button', { name: '정비대장' })).toBeNull();
+    fireEvent.change(search, { target: { value: '' } });
+    expect(within(menu).getByRole('button', { name: '정비대장' })).toBeTruthy();
+  });
+
+  it('creates a room or a table from one button', async () => {
+    renderWorkspace();
+    await openRoom();
+    fireEvent.click(screen.getByRole('button', { name: '새로 만들기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '업무 표' }));
+    expect(await screen.findByRole('dialog', { name: '새 업무 표' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '취소' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: '새로 만들기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '협업방' }));
+    expect(await screen.findByRole('dialog', { name: '방 만들기' })).toBeTruthy();
+  });
+
+  it('switches rooms from the left menu', async () => {
+    renderWorkspace(fullPermissions, 'u4');
+    await openRoom();
+    const menu = screen.getByRole('complementary', { name: 'Works 메뉴' });
+    fireEvent.click(await within(menu).findByRole('button', { name: '전사 자유게시' }));
     chooseView('피드형 보기');
     expect(await screen.findByText('점심 메뉴 추천 받습니다')).toBeTruthy();
   });
@@ -523,21 +558,21 @@ describe('Workspace page', () => {
     await openRoom();
     expect(screen.getByRole('button', { name: '새 글' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '방 설정' })).toBeTruthy();
-    // 방 만들기는 메뉴 create 권한이 필요하다.
-    expect(screen.queryByRole('button', { name: '방 만들기' })).toBeNull();
+    // 방·업무 표 만들기는 메뉴 create 권한이 필요하다.
+    expect(screen.queryByRole('button', { name: '새로 만들기' })).toBeNull();
   });
 
   it('explains when the user belongs to no room', async () => {
     renderWorkspace(fullPermissions, 'u5');
     expect(await screen.findByText('참여 중인 협업방이 없습니다.')).toBeTruthy();
-    // 방이 없어도 우측 패널에서 새 방을 만들 수 있다.
-    expect(screen.getByRole('button', { name: '방 만들기' })).toBeTruthy();
+    // 방이 없어도 좌측 패널에서 새 방을 만들 수 있다.
+    expect(screen.getByRole('button', { name: '새로 만들기' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: '새 글' })).toBeNull();
   });
 
   it('warns and shows no rooms when the menu read permission is missing', async () => {
     renderWorkspace({ ...fullPermissions, read: false });
-    expect(await screen.findByText('조회 권한이 없어 협업공간을 볼 수 없습니다.')).toBeTruthy();
+    expect(await screen.findByText('조회 권한이 없어 Works를 볼 수 없습니다.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: '영업팀 협업' })).toBeNull();
   });
 
@@ -556,10 +591,13 @@ describe('Workspace page', () => {
     renderWorkspace();
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('서버에 연결하지 못했습니다.');
+    // 다른 페이지처럼 본문 전체를 덮고, 보던 업무 표와 좌측 목록도 남기지 않는다.
+    expect(screen.queryByRole('complementary', { name: 'Works 메뉴' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '새 글' })).toBeNull();
     fake.listError = null;
     notify.showSuccess.mockClear();
     notify.showError.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: '협업공간 다시 불러오기' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Works 다시 불러오기' }));
     await openRoom();
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -645,9 +683,9 @@ describe('Workspace page', () => {
     view.rerender(
       <DashboardContent
         selectedModule={moduleItem}
-        currentMenuName="협업공간"
+        currentMenuName="Works"
         currentPageKey="workspace"
-        breadcrumbItems={['그룹웨어', '협업공간']}
+        breadcrumbItems={['그룹웨어', 'Works']}
         content={pageContentMap.workspace}
         selectedMenuPermissions={fullPermissions}
         isTenantAdmin
@@ -718,9 +756,9 @@ describe('Workspace page', () => {
     view.rerender(
       <DashboardContent
         selectedModule={moduleItem}
-        currentMenuName="협업공간"
+        currentMenuName="Works"
         currentPageKey="workspace"
-        breadcrumbItems={['그룹웨어', '협업공간']}
+        breadcrumbItems={['그룹웨어', 'Works']}
         content={pageContentMap.workspace}
         selectedMenuPermissions={fullPermissions}
         isTenantAdmin

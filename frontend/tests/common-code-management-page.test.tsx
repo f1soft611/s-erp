@@ -490,7 +490,7 @@ describe('CommonCode management page', () => {
     const beforeOpen = parentRequests();
     const openPicker = async () => {
       fireEvent.doubleClick(screen.getByRole('gridcell', { name: 'Owned old parent' }));
-      fireEvent.click(screen.getByRole('button', { name: '코드 선택' }));
+      fireEvent.click(screen.getByRole('button', { name: '상위코드명 선택' }));
       return screen.findByRole('dialog', { name: '상위코드 선택' });
     };
     const first = await openPicker();

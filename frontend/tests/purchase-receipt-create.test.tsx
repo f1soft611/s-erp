@@ -769,7 +769,7 @@ describe('입고 Location(보관위치)', () => {
 
     async function openLocationPicker(cellName: string) {
       fireEvent.doubleClick(await detailCell(cellName));
-      fireEvent.click(await screen.findByRole('button', { name: '코드 선택' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Location 선택' }));
       const dialog = await screen.findByRole('dialog', { name: '위치 선택' });
       await within(dialog).findByRole('gridcell', { name: 'B구역 2열' }, { timeout: 4000 });
       return dialog;
@@ -852,7 +852,7 @@ describe('입고 Location(보관위치)', () => {
       await waitFor(() => expect(defaultsCalls().at(-1)).toBe(`${DEFAULTS_PATH}?materialIds=171`));
       fireEvent.doubleClick(await detailCell('A구역 1열'));
       await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(screen.queryByRole('button', { name: '코드 선택' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Location 선택' })).not.toBeInTheDocument();
       expect(screen.queryByRole('dialog', { name: '위치 선택' })).not.toBeInTheDocument();
     });
   });

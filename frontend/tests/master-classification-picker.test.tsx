@@ -66,7 +66,7 @@ async function openPicker(kind: 'item' | 'partner', field: string) {
   expect(index).toBeGreaterThan(-1);
   const row = document.querySelector(`[data-f1-grid-row-id="${kind === 'item' ? 12 : 14}"]`) as HTMLElement;
   fireEvent.doubleClick(within(row).getAllByRole('gridcell')[index]);
-  fireEvent.click(screen.getByRole('button', { name: '코드 선택' }));
+  fireEvent.click(screen.getByRole('button', { name: kind === 'item' ? '품목분류 선택' : field === 'businessKind1' ? '분류1 선택' : '분류2 선택' }));
   return screen.findByRole('dialog', { name: kind === 'item' ? '품목분류 선택'
     : field === 'businessKind1' ? '거래처 분류1 선택' : '거래처 분류2 선택' });
 }

@@ -208,8 +208,10 @@ function F1GridInner<T extends object>(
     selectRowOnContextMenu = true,
     canExportExcel = false,
     excelFileName,
+    onExportExcel,
     allowAddRootInContextMenu = true,
     allowAddRowInContextMenu = true,
+    allowInsertRowInContextMenu = true,
     allowDuplicateRowInContextMenu = true,
     allowDeleteRowInContextMenu = true,
     deleteMenuDisabled = false,
@@ -1705,7 +1707,7 @@ function F1GridInner<T extends object>(
         values.forEach((rawValue, valueColumnIndex) => {
           const column =
             visibleColumns[focusedCell.columnIndex + valueColumnIndex];
-          if (!column || !isCellEditable(column, workingRow)) return;
+          if (!column || column.pasteable === false || !isCellEditable(column, workingRow)) return;
           const normalizedValue = normalizeF1GridInput(
             rawValue,
             column.inputFormat,
@@ -2154,9 +2156,8 @@ function F1GridInner<T extends object>(
       } else {
         if (row && column && isCellEditable(column, row)) {
           setData((current) =>
-            updateGridRow(current, rowKey, focusedCell.rowId, {
-              [column.field]: '',
-            } as Partial<T>),
+            updateGridRow(current, rowKey, focusedCell.rowId,
+              column.onClear?.(row) ?? ({ [column.field]: '' } as Partial<T>)),
           );
         }
       }
@@ -2857,6 +2858,10 @@ function F1GridInner<T extends object>(
 
   async function handleExportExcelClick() {
     closeContextMenu();
+    if (onExportExcel) {
+      onExportExcel(visibleColumns);
+      return;
+    }
     const fileName = excelFileName ?? `${ariaLabel}-export`;
     await exportGridRowsToExcel(
       visibleColumns,
@@ -3614,6 +3619,7 @@ function F1GridInner<T extends object>(
         ))}
         {!treeContextMenu &&
         showAddRowInContextMenu &&
+        allowInsertRowInContextMenu &&
         contextMenu?.rowId !== undefined ? (
           <>
             <MenuItem

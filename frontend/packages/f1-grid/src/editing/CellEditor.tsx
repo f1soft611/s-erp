@@ -61,7 +61,7 @@ export function CellEditor<T extends object>({
       />
     );
 
-  if (column.type === 'code') return <CodePickerEditor onPick={onCodePick} />;
+  if (column.type === 'code') return <CodePickerEditor headerName={column.headerName} onPick={onCodePick} />;
   if (column.type === 'autocomplete')
     return (
       <AutocompleteEditor

@@ -764,6 +764,7 @@ it('registers only selected source item rows from multiple orders with their rem
   fireEvent.click(screen.getByRole('button', { name: '수주 선택' }));
   fireEvent.click(screen.getByRole('button', { name: '검색', exact: true }));
   const sourceGrid = await screen.findByRole('grid', { name: '계획대상 수주 품목 목록' });
+  await within(sourceGrid).findByText('품목3', { exact: true });
   const rows = within(sourceGrid).getAllByRole('row');
   const firstRow = rows.find((row) => within(row).queryByText('품목', { exact: true })) as HTMLElement;
   const secondOrderRow = rows.find((row) => within(row).queryByText('품목3', { exact: true })) as HTMLElement;
@@ -806,6 +807,7 @@ it('preserves selected source capacity in a new plan request', async () => {
     fireEvent.click(screen.getByRole('button', { name: '수주 선택' }));
     fireEvent.click(screen.getByRole('button', { name: '검색', exact: true }));
     const grid = await screen.findByRole('grid', { name: '계획대상 수주 품목 목록' });
+    await within(grid).findByText('품목', { exact: true });
     const row = within(grid).getAllByRole('row').find((entry) => within(entry).queryByText('품목', { exact: true }))!;
     expect(within(row).getAllByText('1,234,567,890,123.100001')).toHaveLength(2);
     fireEvent.click(within(row).getByRole('checkbox'));
@@ -831,7 +833,7 @@ it('matches search control dimensions and provides explicit item selection actio
   expect(getComputedStyle(button).minWidth).toBe('88px');
   fireEvent.submit(input.closest('form')!);
   const grid = await within(dialog).findByRole('grid', { name: '계획대상 수주 품목 목록' });
-  expect(within(grid).getAllByRole('checkbox')).toHaveLength(2);
+  await waitFor(() => expect(within(grid).getAllByRole('checkbox')).toHaveLength(2));
   expect(within(dialog).getByRole('button', { name: '선택', exact: true })).toBeDisabled();
   expect(dialog).toBeInTheDocument();
 });

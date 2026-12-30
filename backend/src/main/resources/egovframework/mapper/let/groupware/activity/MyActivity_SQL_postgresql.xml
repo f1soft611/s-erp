@@ -24,6 +24,7 @@
                    h.module_cd, h.doc_type, h.doc_id, h.doc_no, NULL::text AS excerpt, h.changed_at AS occurred_at
             FROM tb_system_change_history h
             WHERE h.tenant_id = #{tenantId}
+              AND h.doc_type &lt;&gt; 'WORKS_ROW'
               AND h.changed_by IN <foreach collection="userIds" item="uid" open="(" separator="," close=")">#{uid}</foreach>
             UNION ALL
             SELECT 'COMMENT', 2, c.comment_id, 'CREATE',

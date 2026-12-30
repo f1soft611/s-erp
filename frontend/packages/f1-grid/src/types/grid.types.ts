@@ -198,6 +198,10 @@ export type F1GridColumn<T extends object> = {
   highlightSearch?: boolean;
   getValue?: (row: T) => unknown;
   onValueChange?: (row: T, value: unknown) => Partial<T>;
+  /** `false`면 붙여넣기에서 이 칸을 건너뛴다. 값과 표시 글자가 따로인 선택창 칸처럼 글자를 그대로 넣으면 안 되는 칸에 쓴다. 기본값 `true`. */
+  pasteable?: boolean;
+  /** Delete 키로 이 칸을 비울 때 대신 적용할 변경분. 표시 글자나 연동 칸까지 함께 비울 때 쓴다. 없으면 이 칸만 빈 값이 된다. */
+  onClear?: (row: T) => Partial<T>;
   width?: number;
   flex?: number;
   maxWidth?: number;
@@ -406,8 +410,12 @@ export type F1GridProps<T extends object> = {
   selectRowOnContextMenu?: boolean;
   canExportExcel?: boolean;
   excelFileName?: string;
+  /** 지정하면 `엑셀 내보내기`가 화면의 행 대신 이 함수를 부른다(서버 전체 결과 내보내기). 화면에 보이는 컬럼(소수점 정책 반영)을 받는다. */
+  onExportExcel?: (columns: F1GridColumn<T>[]) => void;
   allowAddRootInContextMenu?: boolean;
   allowAddRowInContextMenu?: boolean;
+  /** `위에/아래에 행 삽입` 메뉴. 저장 순서가 따로 정해지는 화면은 끈다. 기본값 `true`. */
+  allowInsertRowInContextMenu?: boolean;
   allowDuplicateRowInContextMenu?: boolean;
   allowDeleteRowInContextMenu?: boolean;
   deleteMenuDisabled?: boolean;

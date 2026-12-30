@@ -220,7 +220,7 @@ export const pageContentMap: Record<string, PageContent> = {
     items: [],
   },
   workspace: {
-    title: '협업공간',
+    title: 'Works',
     description: '협업방을 만들어 글과 댓글로 소통하고, 칸반이나 피드로 업무와 자료를 함께 관리합니다.',
     cards: [],
     items: [],
