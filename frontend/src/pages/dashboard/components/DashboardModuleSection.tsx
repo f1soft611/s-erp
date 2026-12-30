@@ -12,7 +12,6 @@ import type { ModuleItem } from '../types/dashboard';
 type DashboardModuleSectionProps = {
   moduleItems: ModuleItem[];
   selectedModuleId: string;
-  isMobile?: boolean;
   hasFavorites?: boolean;
   favoritesSelected?: boolean;
   logoImage?: string;
@@ -23,7 +22,6 @@ type DashboardModuleSectionProps = {
 export function DashboardModuleSection({
   moduleItems,
   selectedModuleId,
-  isMobile = false,
   hasFavorites = false,
   favoritesSelected = false,
   logoImage = '',
@@ -39,20 +37,18 @@ export function DashboardModuleSection({
       component="nav"
       aria-label="모듈 선택"
       sx={{
-        width: isMobile ? '100%' : 92,
+        width: 92,
         minWidth: 0,
         bgcolor: railBg,
-        borderRight: isMobile ? 0 : `1px solid ${theme.palette.divider}`,
-        borderBottom: isMobile ? `1px solid ${theme.palette.divider}` : 0,
+        borderRight: `1px solid ${theme.palette.divider}`,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        pt: isMobile ? 0.5 : 0,
-        pb: isMobile ? 0.5 : 2,
+        pb: 2,
         px: 1,
       }}
     >
-      {!isMobile && <Typography
+      <Typography
         component={Link}
         to="/groupware/overview"
         variant="caption"
@@ -80,10 +76,9 @@ export function DashboardModuleSection({
             sx={{ display: 'block', width: 76, height: 'auto', maxHeight: 40, objectFit: 'contain',
               ...(isDark ? { bgcolor: '#ffffff', borderRadius: 1, p: 0.5 } : {}) }} />
         ) : 'F1-ERP'}
-      </Typography>}
+      </Typography>
 
-      <Stack direction={isMobile ? 'row' : 'column'} spacing={1}
-        sx={{ width: '100%', minWidth: 0, overflowX: isMobile ? 'auto' : 'visible' }}>
+      <Stack spacing={1} sx={{ width: '100%', minWidth: 0 }}>
         {moduleItems.map(({ id, name, icon }) => (
           <ListItemButton
             key={id}
@@ -95,8 +90,8 @@ export function DashboardModuleSection({
             aria-label={name}
             sx={{
               borderRadius: 1,
-              minHeight: isMobile ? 44 : 56,
-              minWidth: isMobile ? 68 : 0,
+              minHeight: 56,
+              minWidth: 0,
               flexShrink: 0,
               px: 0.5,
               py: 0.5,
@@ -182,8 +177,8 @@ export function DashboardModuleSection({
             aria-label="즐겨찾기"
             sx={{
               borderRadius: 1,
-              minHeight: isMobile ? 44 : 56,
-              minWidth: isMobile ? 68 : 0,
+              minHeight: 56,
+              minWidth: 0,
               flexShrink: 0,
               px: 0.5,
               py: 0.5,
