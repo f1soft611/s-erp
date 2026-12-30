@@ -42,10 +42,13 @@ const get = vi.fn<(path: string, signal?: AbortSignal) => Promise<unknown>>();
 const put = vi.mocked(apiPut);
 type Saved = { key: string; x: number; y: number; enabled: boolean };
 let saved: Saved[] | Error = [];
+const todoCalls: string[] = [];
 const off = (...keys: string[]) => keys.map((key) => ({ key, x: 0, y: 0, enabled: false }));
 vi.mocked(apiGet).mockImplementation(((path: string, signal?: AbortSignal) => {
   // 일정 위젯의 조회는 schedule-widget.test.tsx에서 검증하고 여기서는 빈 달력만 돌려준다.
   if (path.includes('/schedules')) return Promise.resolve({ item: { canManageCompany: false, schedules: [] } });
+  // 할 일 위젯의 동작은 todo-widget.test.tsx에서 검증한다.
+  if (path.includes('/todos')) { todoCalls.push(path); return Promise.resolve({ item: { todos: [], lists: [], labels: [] } }); }
   if (!path.endsWith('/widgets')) return get(path, signal);
   return saved instanceof Error ? Promise.reject(saved) : Promise.resolve({ item: { widgets: saved } });
 }) as typeof apiGet);
@@ -77,6 +80,7 @@ describe('real-data overview', () => {
     get.mockReset();
     put.mockReset();
     saved = [];
+    todoCalls.length = 0;
     get.mockImplementation(async (path) => ({ item: path.includes('/sales') ? sales : overview }));
   });
 
@@ -116,6 +120,8 @@ describe('real-data overview', () => {
   });
 
   it('keeps final confirmations independent and refreshes the overview after detail actions', async () => {
+    // 최종 확인 문서는 기본 배치에 없어 사용자가 켠 상태로 둔다.
+    saved = [{ key: 'gw.final', x: 0, y: 0, enabled: true }];
     let confirmed = false;
     get.mockImplementation(async (path) => ({ item: path.includes('/sales') ? sales : {
       ...overview,
@@ -146,6 +152,8 @@ describe('real-data overview', () => {
   });
 
   it('keeps overview and detail visible while a quiet action refresh is pending', async () => {
+    // 최종 확인 문서는 기본 배치에 없어 사용자가 켠 상태로 둔다.
+    saved = [{ key: 'gw.final', x: 0, y: 0, enabled: true }];
     let resolveRefresh: ((value: { item: typeof overview }) => void) | undefined;
     let overviewRequests = 0;
     let salesRequests = 0;
@@ -380,7 +388,8 @@ describe('real-data overview', () => {
     const dialog = await openSettings();
     expect(within(dialog).getByRole('button', { name: '최근 공지 빼기' })).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: /수주 흐름/ })).not.toBeInTheDocument();
-    expect(within(dialog).getByText('모든 위젯을 사용 중입니다.')).toBeInTheDocument();
+    // 기본 배치에서 뺀 위젯만 추가할 수 있게 남는다.
+    expect(within(dialog).getByRole('button', { name: '내가 최종 확인할 문서 추가' })).toBeInTheDocument();
   });
 
   it('saves a switched-off widget and removes it from the screen', async () => {
@@ -467,11 +476,28 @@ describe('real-data overview', () => {
     mount();
     expect(await screen.findByText(/종합현황을 불러오지 못했습니다/)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: '내 일정' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '내 할 일' })).toBeInTheDocument();
+  });
+
+  it('asks for todos only while the widget is on, and again on refresh', async () => {
+    mount();
+    await screen.findByRole('region', { name: '내 할 일' });
+    await waitFor(() => expect(todoCalls).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: '종합현황 새로고침' }));
+    await waitFor(() => expect(todoCalls.length).toBeGreaterThan(1));
+  });
+
+  it('does not call the todo API when the widget is off', async () => {
+    saved = off('gw.task');
+    mount();
+    expect(await screen.findByText('검증용 운영 공지')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '내 할 일' })).not.toBeInTheDocument();
+    expect(todoCalls).toHaveLength(0);
   });
 
   it('explains an empty screen when every widget is switched off', async () => {
     saved = off('gw.pending', 'gw.draft', 'gw.revision', 'gw.todo', 'gw.notice', 'gw.reference', 'gw.final',
-      'sales.summary', 'sales.trend', 'sales.due', 'gw.schedule');
+      'sales.summary', 'sales.trend', 'sales.due', 'gw.schedule', 'gw.task');
     mount();
     expect(await screen.findByText(/켜진 위젯이 없습니다/)).toBeInTheDocument();
   });

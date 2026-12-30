@@ -1926,3 +1926,12 @@ haccp-cloud와 같은 구조다(통합 목적, `tb_<모듈>_` 이름 규칙의 �
 | tb_groupware_works_group_dt | group_id PK, app_id, group_nm, access_level(read/write/admin), sort_order | 권한 그룹 |
 | tb_groupware_works_member_dt | member_id PK, group_id, member_type(USER/DEPARTMENT), user_id, department_id | 그룹 구성원 |
 | tb_groupware_works_row_dt | row_id PK, app_id, values_json JSONB, deleted_yn, updated_at | 행. 값 키는 `c<column_id>` |
+
+## 할 일: tb_groupware_todo_* (20261230_007, 적용 전)
+
+| 테이블 | 컬럼 |
+| --- | --- |
+| `tb_groupware_todo_hd` | `todo_id` PK, `tenant_id`, `user_id`, `parent_todo_id`, `list_id`, `title(300)`, `description(4000)`, `due_dt`, `priority(1~4)`, `sort_no`, `done_at`, `created_at`, `updated_at` |
+| `tb_groupware_todo_list_hd` | `list_id` PK, `tenant_id`, `user_id`, `list_nm(50)`, `color`, `sort_no` — 사용자별 이름 유일(대소문자 무시) |
+| `tb_groupware_todo_label_hd` | `label_id` PK, `tenant_id`, `user_id`, `label_nm(30)` — 사용자별 이름 유일(대소문자 무시) |
+| `tb_groupware_todo_label_dt` | PK `(todo_id, label_id)`, `tenant_id` |

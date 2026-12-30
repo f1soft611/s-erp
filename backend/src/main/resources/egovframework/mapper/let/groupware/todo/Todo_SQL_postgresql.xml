@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="TodoDAO">
+
+    <sql id="columns">
+        t.todo_id AS "todoId", t.parent_todo_id AS "parentTodoId", t.list_id AS "listId", t.title AS "title",
+        t.description AS "description", to_char(t.due_dt, 'YYYY-MM-DD') AS "dueDate",
+        t.priority AS "priority", t.sort_no AS "sortNo",
+        to_char(t.done_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS "doneAt"
+    </sql>
+
+    <sql id="owned">t.tenant_id = #{tenantId} AND t.user_id = #{userId}</sql>
+
+    <!-- 미완료와 오늘 완료, 그리고 그 하위 항목(하위 진행 표시용) -->
+    <select id="selectBoard" resultType="egovframework.let.groupware.todo.domain.model.TodoVO">
+        SELECT <include refid="columns"/>
+        FROM public.tb_groupware_todo_hd t
+        LEFT JOIN public.tb_groupware_todo_hd p
+               ON p.todo_id = t.parent_todo_id AND p.tenant_id = t.tenant_id AND p.user_id = t.user_id
+        WHERE <include refid="owned"/>
+          AND (t.done_at IS NULL OR to_char(t.done_at, 'YYYY-MM-DD') = #{today}
+               OR (p.todo_id IS NOT NULL AND (p.done_at IS NULL OR to_char(p.done_at, 'YYYY-MM-DD') = #{today})))
+        ORDER BY t.sort_no, t.todo_id
+    </select>
+
+    <select id="selectTodo" resultType="egovframework.let.groupware.todo.domain.model.TodoVO">
+        SELECT <include refid="columns"/>
+        FROM public.tb_groupware_todo_hd t
+        WHERE <include refid="owned"/> AND t.todo_id = #{todoId}
+    </select>
+
+    <select id="selectChildren" resultType="egovframework.let.groupware.todo.domain.model.TodoVO">
+        SELECT <include refid="columns"/>
+        FROM public.tb_groupware_todo_hd t
+        WHERE <include refid="owned"/> AND t.parent_todo_id = #{todoId}
+        ORDER BY t.sort_no, t.todo_id
+    </select>
+
+    <select id="selectTodosByIds" resultType="egovframework.let.groupware.todo.domain.model.TodoVO">
+        SELECT <include refid="columns"/>
+        FROM public.tb_groupware_todo_hd t
+        WHERE <include refid="owned"/> AND t.todo_id IN
+        <foreach collection="todoIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="selectCompleted" resultType="egovframework.let.groupware.todo.domain.model.TodoVO">
+        SELECT <include refid="columns"/>
+        FROM public.tb_groupware_todo_hd t
+        WHERE <include refid="owned"/> AND t.done_at IS NOT NULL
+        ORDER BY t.done_at DESC, t.todo_id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countCompleted" resultType="int">
+        SELECT count(*) FROM public.tb_groupware_todo_hd t
+        WHERE <include refid="owned"/> AND t.done_at IS NOT NULL
+    </select>
+
+    <select id="searchTodos" resultType="egovframework.let.groupware.todo.domain.model.TodoVO">
+        SELECT <include refid="columns"/>
+        FROM public.tb_groupware_todo_hd t
+        WHERE <include refid="owned"/>
+          AND (t.title ILIKE #{pattern} OR t.description ILIKE #{pattern})
+        ORDER BY (t.done_at IS NOT NULL), t.done_at DESC, t.sort_no, t.todo_id
+        LIMIT 100
+    </select>
+
+    <select id="countOpen" resultType="int">
+        SELECT count(*) FROM public.tb_groupware_todo_hd t
+        WHERE <include refid="owned"/> AND t.done_at IS NULL
+    </select>
+
+    <select id="insertTodo" parameterType="map" resultType="long" flushCache="true" useCache="false">
+        INSERT INTO public.tb_groupware_todo_hd
+            (tenant_id, user_id, parent_todo_id, list_id, title, description, due_dt, priority, sort_no)
+        SELECT #{tenantId}, #{userId}, CAST(#{parentTodoId,jdbcType=BIGINT} AS bigint),
+               CAST(#{listId,jdbcType=BIGINT} AS bigint), #{title}, #{description,jdbcType=VARCHAR},
+               CAST(#{dueDate,jdbcType=VARCHAR} AS date), #{priority},
+               COALESCE(MAX(t.sort_no), 0) + 1
+        FROM public.tb_groupware_todo_hd t
+        WHERE <include refid="owned"/>
+        RETURNING todo_id
+    </select>
+
+    <update id="updateTodo">
+        UPDATE public.tb_groupware_todo_hd t
+        SET list_id = #{listId,jdbcType=BIGINT}, title = #{title}, description = #{description,jdbcType=VARCHAR},
+            due_dt = CAST(#{dueDate,jdbcType=VARCHAR} AS date), priority = #{priority}, updated_at = CURRENT_TIMESTAMP
+        WHERE <include refid="owned"/> AND t.todo_id = #{todoId}
+    </update>
+
+    <update id="setDone">
+        UPDATE public.tb_groupware_todo_hd t
+        SET done_at = CASE WHEN #{done} THEN COALESCE(t.done_at, CURRENT_TIMESTAMP) ELSE NULL END,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE <include refid="owned"/> AND t.todo_id = #{todoId}
+    </update>
+
+    <update id="completeChildren">
+        UPDATE public.tb_groupware_todo_hd t
+        SET done_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+        WHERE <include refid="owned"/> AND t.parent_todo_id = #{todoId} AND t.done_at IS NULL
+    </update>
+
+    <update id="updateChildrenList">
+        UPDATE public.tb_groupware_todo_hd t
+        SET list_id = #{listId,jdbcType=BIGINT}, updated_at = CURRENT_TIMESTAMP
+        WHERE <include refid="owned"/> AND t.parent_todo_id = #{todoId}
+    </update>
+
+    <update id="updateSortNo">
+        UPDATE public.tb_groupware_todo_hd t SET sort_no = #{sortNo}
+        WHERE <include refid="owned"/> AND t.todo_id = #{todoId}
+    </update>
+
+    <update id="updateDueDate">
+        UPDATE public.tb_groupware_todo_hd t
+        SET due_dt = CAST(#{dueDate,jdbcType=VARCHAR} AS date), updated_at = CURRENT_TIMESTAMP
+        WHERE <include refid="owned"/> AND t.todo_id = #{todoId}
+    </update>
+
+    <delete id="deleteTodoTreeLabels">
+        DELETE FROM public.tb_groupware_todo_label_dt
+        WHERE tenant_id = #{tenantId} AND todo_id IN (
+            SELECT t.todo_id FROM public.tb_groupware_todo_hd t
+            WHERE <include refid="owned"/> AND (t.todo_id = #{todoId} OR t.parent_todo_id = #{todoId}))
+    </delete>
+
+    <delete id="deleteChildren">
+        DELETE FROM public.tb_groupware_todo_hd t
+        WHERE <include refid="owned"/> AND t.parent_todo_id = #{todoId}
+    </delete>
+
+    <delete id="deleteTodo">
+        DELETE FROM public.tb_groupware_todo_hd t
+        WHERE <include refid="owned"/> AND t.todo_id = #{todoId}
+    </delete>
+
+    <select id="selectTodoLabels" resultType="egovframework.let.groupware.todo.domain.model.TodoLabelLinkVO">
+        SELECT todo_id AS "todoId", label_id AS "labelId"
+        FROM public.tb_groupware_todo_label_dt
+        WHERE tenant_id = #{tenantId} AND todo_id IN
+        <foreach collection="todoIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY todo_id, label_id
+    </select>
+
+    <delete id="deleteTodoLabels">
+        DELETE FROM public.tb_groupware_todo_label_dt WHERE tenant_id = #{tenantId} AND todo_id = #{todoId}
+    </delete>
+
+    <insert id="insertTodoLabel">
+        INSERT INTO public.tb_groupware_todo_label_dt (todo_id, label_id, tenant_id)
+        VALUES (#{todoId}, #{labelId}, #{tenantId})
+    </insert>
+
+    <select id="selectLists" resultType="egovframework.let.groupware.todo.domain.model.TodoListVO">
+        SELECT list_id AS "listId", list_nm AS "name", color AS "color", sort_no AS "sortNo"
+        FROM public.tb_groupware_todo_list_hd
+        WHERE tenant_id = #{tenantId} AND user_id = #{userId}
+        ORDER BY sort_no, list_id
+    </select>
+
+    <select id="insertList" parameterType="map" resultType="long" flushCache="true" useCache="false">
+        INSERT INTO public.tb_groupware_todo_list_hd (tenant_id, user_id, list_nm, color, sort_no)
+        SELECT #{tenantId}, #{userId}, #{name}, #{color,jdbcType=VARCHAR}, COALESCE(MAX(sort_no), 0) + 1
+        FROM public.tb_groupware_todo_list_hd
+        WHERE tenant_id = #{tenantId} AND user_id = #{userId}
+        RETURNING list_id
+    </select>
+
+    <update id="updateList">
+        UPDATE public.tb_groupware_todo_list_hd SET list_nm = #{name}, color = #{color,jdbcType=VARCHAR}
+        WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND list_id = #{listId}
+    </update>
+
+    <update id="moveListToInbox">
+        UPDATE public.tb_groupware_todo_hd t SET list_id = NULL, updated_at = CURRENT_TIMESTAMP
+        WHERE <include refid="owned"/> AND t.list_id = #{listId}
+    </update>
+
+    <delete id="deleteList">
+        DELETE FROM public.tb_groupware_todo_list_hd
+        WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND list_id = #{listId}
+    </delete>
+
+    <select id="selectLabels" resultType="egovframework.let.groupware.todo.domain.model.TodoLabelVO">
+        SELECT label_id AS "labelId", label_nm AS "name"
+        FROM public.tb_groupware_todo_label_hd
+        WHERE tenant_id = #{tenantId} AND user_id = #{userId}
+        ORDER BY lower(label_nm), label_id
+    </select>
+
+    <select id="insertLabel" parameterType="map" resultType="long" flushCache="true" useCache="false">
+        INSERT INTO public.tb_groupware_todo_label_hd (tenant_id, user_id, label_nm)
+        VALUES (#{tenantId}, #{userId}, #{name})
+        RETURNING label_id
+    </select>
+
+    <update id="updateLabel">
+        UPDATE public.tb_groupware_todo_label_hd SET label_nm = #{name}
+        WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND label_id = #{labelId}
+    </update>
+
+    <delete id="deleteLabelLinks">
+        DELETE FROM public.tb_groupware_todo_label_dt
+        WHERE tenant_id = #{tenantId} AND label_id IN (
+            SELECT label_id FROM public.tb_groupware_todo_label_hd
+            WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND label_id = #{labelId})
+    </delete>
+
+    <delete id="deleteLabel">
+        DELETE FROM public.tb_groupware_todo_label_hd
+        WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND label_id = #{labelId}
+    </delete>
+</mapper>

@@ -1,0 +1,151 @@
+import { useEffect, useState } from 'react';
+import { Alert, Box, Button, Chip, CircularProgress, Link, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { FormDateField } from '../../../../../shared/components/FormDateField';
+import { useNotification } from '../../../../../shared/context/notification';
+import { useCommonConfirmDialog } from '../../../../../shared/hooks/useCommonConfirmDialog';
+import type { Todos } from '../hooks/useTodos';
+import { fetchTodo, updateTodo } from '../services/todo.service';
+import type { Todo, TodoBoard, TodoPriority } from '../types/todo';
+import { TodoSubtasks } from './TodoSubtasks';
+
+type Form = { title: string; description: string; dueDate: string; priority: TodoPriority; listId: number | null; labelIds: number[] };
+
+const formOf = (todo: Todo): Form => ({
+  title: todo.title, description: todo.description ?? '', dueDate: todo.dueDate ?? '',
+  priority: todo.priority, listId: todo.listId, labelIds: todo.labelIds,
+});
+const same = (a: Form, b: Form) => JSON.stringify(a) === JSON.stringify(b);
+
+export function TodoDetail({ todoId, board, todos, onDirtyChange, onClose }: {
+  todoId: number;
+  board: TodoBoard;
+  todos: Todos;
+  onDirtyChange: (dirty: boolean) => void;
+  onClose: () => void;
+}) {
+  const inBoard = board.todos.find((todo) => todo.todoId === todoId);
+  const [fetched, setFetched] = useState<Todo[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const source = inBoard ?? fetched?.find((todo) => todo.todoId === todoId);
+  const children = (inBoard ? board.todos : fetched ?? []).filter((todo) => todo.parentTodoId === todoId);
+  const [edit, setEdit] = useState<{ base: Form; form: Form; seen: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { showSuccess } = useNotification();
+  const { confirm, dialog } = useCommonConfirmDialog();
+
+  // 완료·검색에서 연 항목은 board에 없으므로 따로 읽는다.
+  useEffect(() => {
+    if (inBoard) return undefined;
+    const request = new AbortController();
+    void fetchTodo(todoId, request.signal)
+      .then((items) => { if (!request.signal.aborted) { setFetched(items); setFailed(false); } })
+      .catch(() => { if (!request.signal.aborted) setFailed(true); });
+    return () => request.abort();
+  }, [todoId, board, Boolean(inBoard)]);
+
+  // 입력 중이 아니면 새로 읽은 값을 따라간다.
+  if (source) {
+    const next = formOf(source);
+    const seen = JSON.stringify(next);
+    // 서버 값이 바뀐 때에만 따라간다. 저장 직후 아직 옛 값인 응답으로 되돌리지 않는다.
+    if (!edit) setEdit({ base: next, form: next, seen });
+    else if (edit.seen !== seen) setEdit(same(edit.form, edit.base) ? { base: next, form: next, seen } : { ...edit, seen });
+  }
+  const dirty = Boolean(edit) && !same(edit!.form, edit!.base);
+  useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
+
+  const remove = async (target: Todo) => {
+    const ok = await confirm({ title: '할 일 삭제', description: target.todoId === todoId && children.length > 0
+      ? `'${target.title}'을(를) 삭제합니다. 하위 항목 ${children.length}건도 함께 삭제합니다.`
+      : `'${target.title}'을(를) 삭제합니다.`, confirmLabel: '삭제' });
+    if (!ok) return;
+    setError(null);
+    try {
+      await todos.remove(target.todoId);
+      showSuccess('할 일을 삭제했습니다.');
+      if (target.todoId === todoId) onClose();
+    } catch (cause) {
+      setError(cause instanceof Error && cause.message ? cause.message : '삭제하지 못했습니다.');
+    }
+  };
+
+  if (!source || !edit) {
+    return (
+      <Box component="section" aria-label="할 일 상세" sx={{ p: 2 }}>
+        {failed ? <Alert severity="warning">할 일을 불러오지 못했습니다.</Alert> : <CircularProgress size={20} aria-label="상세 불러오는 중" />}
+      </Box>
+    );
+  }
+  const { form } = edit;
+  const change = (patch: Partial<Form>) => setEdit((current) => current && { ...current, form: { ...current.form, ...patch } });
+  const links = form.description.match(/https?:\/\/[^\s]+/g) ?? [];
+
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await todos.mutate(() => updateTodo(todoId, {
+        title: form.title.trim(), description: form.description || null, dueDate: form.dueDate || null,
+        priority: form.priority, listId: form.listId,
+        // 고른 뒤 삭제한 라벨은 빼고 보낸다.
+        labelIds: form.labelIds.filter((id) => board.labels.some((label) => label.labelId === id)),
+      }));
+      // 저장하는 동안 더 입력한 값은 남긴다.
+      setEdit((current) => current && { ...current, base: form });
+      showSuccess('할 일을 저장했습니다.');
+    } catch (cause) {
+      setError(cause instanceof Error && cause.message ? cause.message : '저장하지 못했습니다.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Box component="section" aria-label="할 일 상세" sx={{ minWidth: 0, minHeight: 0, overflowY: 'auto', p: 2 }}>
+      <Stack spacing={1.75}>
+        {error ? <Alert severity="error">{error}</Alert> : null}
+        <TextField label="제목" required fullWidth size="small" margin="none" value={form.title} multiline
+          onChange={(event) => change({ title: event.target.value.replace(/\n/g, ' ') })} slotProps={{ htmlInput: { maxLength: 300 } }} />
+        <FormDateField label="기한" required={false} value={form.dueDate} onChange={(value) => change({ dueDate: value })} />
+        <TextField select label="우선순위" fullWidth size="small" margin="none" value={form.priority}
+          onChange={(event) => change({ priority: Number(event.target.value) as TodoPriority })}>
+          {[1, 2, 3, 4].map((value) => <MenuItem key={value} value={value}>{`p${value}`}</MenuItem>)}
+        </TextField>
+        <TextField select label="목록" fullWidth size="small" margin="none" value={form.listId ?? 0}
+          disabled={source.parentTodoId !== null}
+          onChange={(event) => change({ listId: Number(event.target.value) || null })}>
+          <MenuItem value={0}>기본함</MenuItem>
+          {board.lists.map((list) => <MenuItem key={list.listId} value={list.listId}>{list.name}</MenuItem>)}
+        </TextField>
+        {board.labels.length > 0 ? (
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+            {board.labels.map((label) => {
+              const on = form.labelIds.includes(label.labelId);
+              return (
+                <Chip key={label.labelId} size="small" label={`@${label.name}`} aria-pressed={on} color={on ? 'primary' : 'default'}
+                  variant={on ? 'filled' : 'outlined'}
+                  onClick={() => change({ labelIds: on ? form.labelIds.filter((id) => id !== label.labelId) : [...form.labelIds, label.labelId].sort((a, b) => a - b) })} />
+              );
+            })}
+          </Box>
+        ) : null}
+        <TextField label="설명" fullWidth size="small" margin="none" multiline minRows={3} value={form.description}
+          onChange={(event) => change({ description: event.target.value })} slotProps={{ htmlInput: { maxLength: 4000 } }} />
+        {links.map((url, index) => (
+          <Link key={`${url}-${index}`} href={url} target="_blank" rel="noopener noreferrer" sx={{ fontSize: '0.78rem', wordBreak: 'break-all' }}>{url}</Link>
+        ))}
+        {source.parentTodoId === null
+          ? <TodoSubtasks parent={source} items={children} todos={todos} onDelete={(child) => void remove(child)} />
+          : <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>하위 항목입니다.</Typography>}
+        <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
+          <Button color="error" onClick={() => void remove(source)}>삭제</Button>
+          <Button variant="contained" disabled={!dirty || saving || !form.title.trim()} onClick={() => void save()}>
+            {saving ? '저장 중' : '저장'}
+          </Button>
+        </Stack>
+      </Stack>
+      {dialog}
+    </Box>
+  );
+}

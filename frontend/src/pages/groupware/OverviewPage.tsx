@@ -15,6 +15,7 @@ import { SalesDueWidget, SalesSummaryWidget, SalesTrendWidget } from '../dashboa
 import { WidgetBoard } from '../dashboard/overview/components/WidgetBoard';
 import { WidgetSettingsDialog } from '../dashboard/overview/components/WidgetSettingsDialog';
 import { ScheduleWidget } from '../dashboard/overview/schedule/components/ScheduleWidget';
+import { TodoWidget } from '../dashboard/overview/todo/components/TodoWidget';
 import { useScheduleView } from '../dashboard/overview/schedule/hooks/useScheduleView';
 import { SALES_WIDGET_KEYS, WIDGETS, type WidgetKey } from '../dashboard/overview/data/widgetCatalog';
 import { resolveLayout, toSaved } from '../dashboard/overview/data/widgetLayout';
@@ -63,6 +64,8 @@ export function OverviewPage({ selectedModule, currentMenuName }: OverviewPagePr
   }, [location.key]);
   const scheduleEnabled = !widgets.saved.some((row) => row.key === 'gw.schedule' && !row.enabled);
   const scheduleWidget = <ScheduleWidget refreshToken={scheduleVersion} view={scheduleView} />;
+  const todoEnabled = !widgets.saved.some((row) => row.key === 'gw.task' && !row.enabled);
+  const todoWidget = <TodoWidget refreshToken={scheduleVersion} />;
 
   const refresh = () => {
     setScheduleVersion((v) => v + 1);
@@ -84,6 +87,7 @@ export function OverviewPage({ selectedModule, currentMenuName }: OverviewPagePr
     if (key === 'sales.trend') return <SalesTrendWidget {...sales} />;
     if (key === 'sales.due') return <SalesDueWidget {...sales} />;
     if (key === 'gw.schedule') return scheduleWidget;
+    if (key === 'gw.task') return todoWidget;
     return <GroupwareWidget widgetKey={key} overview={overview!} onOpenDocument={setDocumentId} onRetry={data.refresh} />;
   };
 
@@ -148,8 +152,9 @@ export function OverviewPage({ selectedModule, currentMenuName }: OverviewPagePr
           {loading ? <OverviewSkeleton /> : data.overviewError ? (
             <>
               <OverviewError label="종합현황" onRetry={data.refresh} />
-              {/* 일정은 종합현황 권한·조회와 무관하다. */}
+              {/* 일정과 할 일은 종합현황 권한·조회와 무관하다. */}
               {scheduleEnabled ? <Box sx={{ minHeight: 352 }}>{scheduleWidget}</Box> : null}
+              {todoEnabled ? <Box sx={{ height: 352 }}>{todoWidget}</Box> : null}
             </>
           ) : overview && (
             <>
