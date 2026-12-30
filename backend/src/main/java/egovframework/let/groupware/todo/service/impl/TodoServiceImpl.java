@@ -1,6 +1,7 @@
 package egovframework.let.groupware.todo.service.impl;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -81,6 +82,19 @@ public class TodoServiceImpl implements TodoService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<TodoVO> calendar(LoginVO user, String from, String to) throws Exception {
+        long userId = userId(user);
+        date(from);
+        date(to);
+        long days = ChronoUnit.DAYS.between(LocalDate.parse(from), LocalDate.parse(to));
+        if (days < 0 || days > 62) {
+            throw invalid("조회 기간을 확인하세요.");
+        }
+        return dao.selectByDueRange(user.getTenantId(), userId, from, to);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<TodoVO> search(LoginVO user, String keyword) throws Exception {
         long userId = userId(user);
         if (!StringUtils.hasText(keyword)) {
@@ -98,6 +112,7 @@ public class TodoServiceImpl implements TodoService {
     public TodoVO create(LoginVO user, TodoSaveVO input) throws Exception {
         long userId = userId(user);
         validate(input);
+        input.setShowSchedule(input.getDueDate() != null && Boolean.TRUE.equals(input.getShowSchedule()));
         int open = dao.countOpen(user.getTenantId(), userId);
         requireRoom(open, 1);
         if (input.getParentTodoId() != null) {
@@ -125,6 +140,8 @@ public class TodoServiceImpl implements TodoService {
         long userId = userId(user);
         TodoVO current = require(user, userId, todoId);
         validate(input);
+        boolean show = input.getShowSchedule() == null ? current.isShowSchedule() : input.getShowSchedule();
+        input.setShowSchedule(show && input.getDueDate() != null);
         input.setListId(current.getParentTodoId() != null ? current.getListId() : listId(user, userId, input));
         Set<Long> labelIds = labelIds(user, userId, input);
         dao.updateTodo(user.getTenantId(), userId, todoId, input);

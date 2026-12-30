@@ -16,6 +16,8 @@ public class TodoSaveVO {
     private String description;
     @Schema(description = "기한 yyyy-MM-dd")
     private String dueDate;
+    @Schema(description = "일정에 표시(기한이 있어야 한다). 수정에서 생략하면 유지")
+    private Boolean showSchedule;
     @Schema(description = "우선순위 1~4, 기본 4")
     private Integer priority;
     @Schema(description = "목록 ID, 없으면 기본함")

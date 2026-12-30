@@ -1,11 +1,20 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import dayjs from 'dayjs';
-import { Box, Chip, TextField, Typography } from '@mui/material';
+import { Box, Chip, InputAdornment, TextField, Typography } from '@mui/material';
+import AddRounded from '@mui/icons-material/AddRounded';
+import CalendarTodayOutlined from '@mui/icons-material/CalendarTodayOutlined';
+import EventAvailableRounded from '@mui/icons-material/EventAvailableRounded';
+import FlagRounded from '@mui/icons-material/FlagRounded';
+import LocalOfferOutlined from '@mui/icons-material/LocalOfferOutlined';
+import TagRounded from '@mui/icons-material/TagRounded';
 import CancelRounded from '@mui/icons-material/CancelRounded';
 import { parseQuickAdd, type QuickToken } from '../data/quickAdd';
 import { dateTitle } from '../data/todoViews';
+import { NO_PICKS, QuickAddTools, type Picks } from './QuickAddTools';
 import type { TodoInput, TodoLabel, TodoList } from '../types/todo';
 
+const CHIP_COLOR = { date: 'success', list: 'primary', label: 'secondary', priority: 'warning', schedule: 'success' } as const;
+const CHIP_ICON = { date: <CalendarTodayOutlined />, list: <TagRounded />, label: <LocalOfferOutlined />, priority: <FlagRounded />, schedule: <EventAvailableRounded /> } as const;
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 export function QuickAddInput({ today, defaults, lists, labels, onAdd }: {
@@ -20,6 +29,10 @@ export function QuickAddInput({ today, defaults, lists, labels, onAdd }: {
   const [dismissed, setDismissed] = useState<Record<number, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [schedule, setSchedule] = useState(false);
+  const [picks, setPicks] = useState<Picks>(NO_PICKS);
+  /** 도구 줄은 입력을 시작한 뒤에만 보여 위젯의 목록 자리를 남긴다. */
+  const [active, setActive] = useState(false);
   const busy = useRef(false);
 
   const words = text.split(/\s+/).filter(Boolean);
@@ -29,6 +42,7 @@ export function QuickAddInput({ today, defaults, lists, labels, onAdd }: {
   const labelOf = (name: string) => labels.find((label) => same(label.name, name));
 
   const chipText = (token: QuickToken) => {
+    if (token.kind === 'schedule') return '일정에 표시';
     if (token.kind === 'date') return `기한 ${dateTitle(parsed.dueDate!)}`;
     if (token.kind === 'list') return listOf(token.text.slice(1)) ? token.text : `${token.text} (새 목록)`;
     if (token.kind === 'label') return labelOf(token.text.slice(1)) ? token.text : `${token.text} (새 라벨)`;
@@ -45,15 +59,21 @@ export function QuickAddInput({ today, defaults, lists, labels, onAdd }: {
       setError('할 일 제목을 입력해 주세요.');
       return;
     }
+    const showSchedule = schedule || read.showSchedule;
+    if (showSchedule && !(picks.dueDate ?? read.dueDate ?? fallbackDate)) {
+      setError('일정에 표시하려면 기한을 함께 입력해 주세요.');
+      return;
+    }
     const list = read.listName ? listOf(read.listName) : undefined;
     const known = read.labelNames.map(labelOf).flatMap((label) => (label ? [label.labelId] : []));
     const input: TodoInput = {
       title: read.title,
-      dueDate: read.dueDate ?? fallbackDate ?? null,
-      priority: read.priority ?? 4,
-      listId: read.listName ? list?.listId ?? null : defaults?.listId ?? null,
-      newListName: read.listName && !list ? read.listName : null,
-      labelIds: [...new Set([...(defaults?.labelIds ?? []), ...known])],
+      dueDate: picks.dueDate ?? read.dueDate ?? fallbackDate ?? null,
+      priority: picks.priority ?? read.priority ?? 4,
+      showSchedule,
+      listId: picks.listId ?? (read.listName ? list?.listId ?? null : defaults?.listId ?? null),
+      newListName: picks.listId === null && read.listName && !list ? read.listName : null,
+      labelIds: [...new Set([...(defaults?.labelIds ?? []), ...known, ...picks.labelIds])],
       newLabelNames: read.labelNames.filter((name) => !labelOf(name)),
     };
     busy.current = true;
@@ -63,6 +83,8 @@ export function QuickAddInput({ today, defaults, lists, labels, onAdd }: {
       await onAdd(input);
       setText('');
       setDismissed({});
+      setSchedule(false);
+      setPicks(NO_PICKS);
     } catch (cause) {
       setError(cause instanceof Error && cause.message ? cause.message : '저장하지 못했습니다.');
     } finally {
@@ -78,20 +100,40 @@ export function QuickAddInput({ today, defaults, lists, labels, onAdd }: {
     void submit();
   };
 
+  const pick = (patch: Partial<Picks>) => { setPicks((current) => ({ ...current, ...patch })); setError(null); };
+  const picked = [
+    ...(picks.dueDate ? [{ key: 'date', label: `기한 ${dateTitle(picks.dueDate)}`, kind: 'date' as const, clear: () => pick({ dueDate: null }) }] : []),
+    ...(picks.listId !== null ? [{ key: 'list', label: lists.find((list) => list.listId === picks.listId)?.name ?? '', kind: 'list' as const, clear: () => pick({ listId: null }) }] : []),
+    ...picks.labelIds.map((id) => ({ key: `label-${id}`, label: labels.find((label) => label.labelId === id)?.name ?? '', kind: 'label' as const,
+      clear: () => pick({ labelIds: picks.labelIds.filter((other) => other !== id) }) })),
+    ...(picks.priority !== null ? [{ key: 'priority', label: `우선순위 p${picks.priority}`, kind: 'priority' as const, clear: () => pick({ priority: null }) }] : []),
+    ...(schedule ? [{ key: 'schedule', label: '일정에 표시', kind: 'schedule' as const, clear: () => setSchedule(false) }] : []),
+  ];
+
   return (
-    <Box>
+    <Box onFocus={() => setActive(true)}>
       <TextField fullWidth size="small" margin="none" value={text} placeholder="할 일 입력 후 Enter (예: 회신 내일 #영업 p1)"
         onChange={(event) => { setText(event.target.value); setError(null); }} onKeyDown={keyDown}
-        slotProps={{ htmlInput: { 'aria-label': '할 일 입력', readOnly: saving, 'aria-busy': saving } }} />
-      {parsed.tokens.length > 0 ? (
+        sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+        slotProps={{ htmlInput: { 'aria-label': '할 일 입력', readOnly: saving, 'aria-busy': saving },
+          input: { startAdornment: <InputAdornment position="start"><AddRounded color="primary" fontSize="small" /></InputAdornment> } }} />
+      {active || text || picked.length > 0 ? (
+        <QuickAddTools today={today} lists={lists} labels={labels} picks={picks} schedule={schedule} onPick={pick}
+          onSchedule={() => { setSchedule((value) => !value); setError(null); }} />
+      ) : null}
+      {parsed.tokens.length > 0 || picked.length > 0 ? (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.75 }}>
           {parsed.tokens.map((token) => (
-            <Chip key={token.index} size="small" label={chipText(token)}
+            <Chip key={token.index} size="small" variant="outlined" color={CHIP_COLOR[token.kind]} icon={CHIP_ICON[token.kind]} label={chipText(token)}
               onDelete={() => setDismissed((current) => ({
                 ...current,
                 ...Object.fromEntries(token.text.split(' ').map((_, n) => [token.index + n, words[token.index + n]])),
               }))}
               deleteIcon={<CancelRounded titleAccess={`${token.text} 인식 해제`} />} />
+          ))}
+          {picked.map((item) => (
+            <Chip key={item.key} size="small" variant="outlined" color={CHIP_COLOR[item.kind]} icon={CHIP_ICON[item.kind]} label={item.label}
+              onDelete={item.clear} deleteIcon={<CancelRounded titleAccess={`${item.label} 빼기`} />} />
           ))}
         </Box>
       ) : null}

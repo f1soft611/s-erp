@@ -10,6 +10,7 @@ export type Todo = {
   priority: TodoPriority;
   sortNo: number;
   doneAt: string | null;
+  showSchedule?: boolean;
   labelIds: number[];
 };
 
@@ -22,6 +23,7 @@ export type TodoInput = {
   description?: string | null;
   dueDate?: string | null;
   priority?: TodoPriority;
+  showSchedule?: boolean;
   listId?: number | null;
   parentTodoId?: number | null;
   labelIds?: number[];

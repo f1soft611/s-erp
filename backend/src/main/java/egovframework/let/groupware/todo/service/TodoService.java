@@ -19,6 +19,9 @@ public interface TodoService {
 
     TodoPageVO completed(LoginVO user, int page, int size) throws Exception;
 
+    /** 기한이 범위 안인 할 일(완료 포함). 일정 달력에 쓴다. */
+    List<TodoVO> calendar(LoginVO user, String from, String to) throws Exception;
+
     List<TodoVO> search(LoginVO user, String keyword) throws Exception;
 
     TodoVO create(LoginVO user, TodoSaveVO input) throws Exception;

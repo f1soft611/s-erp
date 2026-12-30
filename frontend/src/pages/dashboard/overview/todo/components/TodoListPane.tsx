@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, InputAdornment, TextField, Typography } from '@mui/material';
+import SearchRounded from '@mui/icons-material/SearchRounded';
 import dayjs from 'dayjs';
 import { groupTodos, subProgress, type TodoView } from '../data/todoViews';
 import { useTodoDrag, type DragScope } from '../hooks/useTodoDrag';
@@ -81,10 +82,12 @@ export function TodoListPane({ board, todos, view, hidden, onOpen }: {
     if (view !== 'inbox' && !view.startsWith('list:')) return null;
     return { siblings: shown.filter((other) => other.parentTodoId === todo.parentTodoId) };
   };
+  const labelsOf = (todo: Todo) => board.labels.filter((label) => todo.labelIds.includes(label.labelId)).map((label) => label.name);
+  const listOf = (todo: Todo) => board.lists.find((list) => list.listId === todo.listId);
   const row = (todo: Todo, indent = false, scope: DragScope | null = null) => (
     <TodoRow key={todo.todoId} todo={todo} today={today} indent={indent} onToggle={todos.toggle} onOpen={onOpen}
       handle={scope ? handle(todo, scope) : undefined}
-      listName={board.lists.find((list) => list.listId === todo.listId)?.name}
+      listName={listOf(todo)?.name} listColor={listOf(todo)?.color} labels={labelsOf(todo)} description={todo.description}
       parentTitle={view === 'today' || view === 'upcoming' ? board.todos.find((item) => item.todoId === todo.parentTodoId)?.title : undefined}
       progress={subProgress(todo, board.todos)} />
   );
@@ -94,7 +97,7 @@ export function TodoListPane({ board, todos, view, hidden, onOpen }: {
     const shown = done === undefined ? current : { ...current, doneAt: done ? current.doneAt ?? `${today}T00:00:00` : null };
     return (
       <TodoRow key={item.todoId} todo={shown} today={today} onOpen={onOpen}
-        listName={board.lists.find((list) => list.listId === shown.listId)?.name}
+        listName={listOf(shown)?.name} listColor={listOf(shown)?.color} labels={labelsOf(shown)} description={shown.description}
         onToggle={() => {
           setChecked((value) => ({ ...value, [item.todoId]: !shown.doneAt }));
           void todos.toggle(shown).then((saved) => {
@@ -105,11 +108,21 @@ export function TodoListPane({ board, todos, view, hidden, onOpen }: {
   };
   const empty = <Typography sx={{ py: 3, textAlign: 'center', fontSize: '0.8rem', color: 'text.secondary' }}>할 일이 없습니다.</Typography>;
   const groups = groupTodos(board, view, today);
+  const FIXED_TITLE: Record<string, string> = { today: '오늘', upcoming: '다음', all: '전체', completed: '완료', inbox: '기본함' };
+  const title = searching ? '검색 결과' : FIXED_TITLE[view]
+    ?? board.lists.find((list) => `list:${list.listId}` === view)?.name
+    ?? board.labels.find((label) => `label:${label.labelId}` === view)?.name ?? '';
 
   return (
     <Box data-testid="todo-list" sx={{ minWidth: 0, minHeight: 0, display: hidden ? 'none' : 'flex', flexDirection: 'column', p: 1.5, gap: 1 }}>
-      <TextField size="small" margin="none" fullWidth placeholder="제목·설명 검색" value={keyword}
-        onChange={(event) => setKeyword(event.target.value)} slotProps={{ htmlInput: { 'aria-label': '검색', maxLength: 100 } }} />
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+        <Typography component="h3" noWrap sx={{ fontWeight: 800, fontSize: '1.15rem', minWidth: 0 }}>{title}</Typography>
+        <TextField size="small" margin="none" placeholder="제목·설명 검색" value={keyword} sx={{ flex: '0 1 220px', minWidth: 140,
+          '& .MuiOutlinedInput-root': { borderRadius: 5 } }}
+          onChange={(event) => setKeyword(event.target.value)}
+          slotProps={{ htmlInput: { 'aria-label': '검색', maxLength: 100 },
+            input: { startAdornment: <InputAdornment position="start"><SearchRounded fontSize="small" /></InputAdornment> } }} />
+      </Box>
       {view !== 'completed' && !searching
         ? <QuickAddInput today={today} defaults={defaultsOf(view, today)} lists={board.lists} labels={board.labels} onAdd={todos.add} />
         : null}

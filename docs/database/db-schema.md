@@ -1935,3 +1935,6 @@ haccp-cloud와 같은 구조다(통합 목적, `tb_<모듈>_` 이름 규칙의 �
 | `tb_groupware_todo_list_hd` | `list_id` PK, `tenant_id`, `user_id`, `list_nm(50)`, `color`, `sort_no` — 사용자별 이름 유일(대소문자 무시) |
 | `tb_groupware_todo_label_hd` | `label_id` PK, `tenant_id`, `user_id`, `label_nm(30)` — 사용자별 이름 유일(대소문자 무시) |
 | `tb_groupware_todo_label_dt` | PK `(todo_id, label_id)`, `tenant_id` |
+
+- 2026-12-30: 할 일 테이블이 중앙 DB에 있음을 읽기 전용 조회로 확인했다.
+- 20261230_008(중앙 적용 확인): `tb_groupware_todo_hd.schedule_yn CHAR(1) NOT NULL DEFAULT 'N'` — 내 일정 달력 표시 여부.

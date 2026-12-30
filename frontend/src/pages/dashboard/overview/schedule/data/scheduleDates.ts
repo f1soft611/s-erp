@@ -7,6 +7,8 @@ export const SCOPES: { code: ScheduleScope; label: string; color: string; guide:
   { code: 'COMPANY', label: '전사', color: '#c2410c', guide: '회사의 모든 사용자에게 보입니다.' },
   { code: 'SHARED', label: '공유', color: '#7c3aed', guide: '나와 선택한 사용자만 볼 수 있습니다.' },
 ];
+/** 일정 구분이 아니라 할 일의 기한을 함께 보여 주는 표시 구분. */
+export const TODO_SCOPE = { code: 'TODO' as const, label: '할 일', color: '#0f766e' };
 export const scopeOf = (code: ScheduleScope) => SCOPES.find((scope) => scope.code === code)!;
 
 export function dateKey(date: Date) {

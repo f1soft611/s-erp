@@ -1,18 +1,24 @@
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, Chip, CircularProgress, Link, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, CircularProgress, FormControlLabel, InputAdornment, Link, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material';
+import FlagRounded from '@mui/icons-material/FlagRounded';
+import LocalOfferOutlined from '@mui/icons-material/LocalOfferOutlined';
+import TagRounded from '@mui/icons-material/TagRounded';
+import EventAvailableRounded from '@mui/icons-material/EventAvailableRounded';
 import { FormDateField } from '../../../../../shared/components/FormDateField';
 import { useNotification } from '../../../../../shared/context/notification';
 import { useCommonConfirmDialog } from '../../../../../shared/hooks/useCommonConfirmDialog';
 import type { Todos } from '../hooks/useTodos';
 import { fetchTodo, updateTodo } from '../services/todo.service';
 import type { Todo, TodoBoard, TodoPriority } from '../types/todo';
+import { PRIORITY_COLOR } from './TodoRow';
 import { TodoSubtasks } from './TodoSubtasks';
 
-type Form = { title: string; description: string; dueDate: string; priority: TodoPriority; listId: number | null; labelIds: number[] };
+type Form = { title: string; description: string; dueDate: string; priority: TodoPriority; listId: number | null; labelIds: number[]; showSchedule: boolean };
 
 const formOf = (todo: Todo): Form => ({
   title: todo.title, description: todo.description ?? '', dueDate: todo.dueDate ?? '',
   priority: todo.priority, listId: todo.listId, labelIds: todo.labelIds,
+  showSchedule: todo.showSchedule === true,
 });
 const same = (a: Form, b: Form) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -78,6 +84,7 @@ export function TodoDetail({ todoId, board, todos, onDirtyChange, onClose }: {
     );
   }
   const { form } = edit;
+  const showing = Boolean(form.dueDate) && form.showSchedule;
   const change = (patch: Partial<Form>) => setEdit((current) => current && { ...current, form: { ...current.form, ...patch } });
   const links = form.description.match(/https?:\/\/[^\s]+/g) ?? [];
 
@@ -88,6 +95,7 @@ export function TodoDetail({ todoId, board, todos, onDirtyChange, onClose }: {
       await todos.mutate(() => updateTodo(todoId, {
         title: form.title.trim(), description: form.description || null, dueDate: form.dueDate || null,
         priority: form.priority, listId: form.listId,
+        showSchedule: Boolean(form.dueDate) && form.showSchedule,
         // 고른 뒤 삭제한 라벨은 빼고 보낸다.
         labelIds: form.labelIds.filter((id) => board.labels.some((label) => label.labelId === id)),
       }));
@@ -108,11 +116,29 @@ export function TodoDetail({ todoId, board, todos, onDirtyChange, onClose }: {
         <TextField label="제목" required fullWidth size="small" margin="none" value={form.title} multiline
           onChange={(event) => change({ title: event.target.value.replace(/\n/g, ' ') })} slotProps={{ htmlInput: { maxLength: 300 } }} />
         <FormDateField label="기한" required={false} value={form.dueDate} onChange={(value) => change({ dueDate: value })} />
+        <Box sx={{ border: '1px solid', borderRadius: 1, px: 1.5, borderColor: showing ? 'primary.main' : 'divider',
+          bgcolor: showing ? 'color-mix(in srgb, currentColor 4%, transparent)' : 'transparent', transition: 'border-color .15s' }}>
+          <FormControlLabel labelPlacement="start" disabled={!form.dueDate} sx={{ m: 0, width: '100%', minHeight: 44, gap: 1 }}
+            control={<Switch size="small" checked={showing} slotProps={{ input: { 'aria-label': '일정에 표시' } }}
+              onChange={(event) => change({ showSchedule: event.target.checked })} />}
+            label={(
+              <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <EventAvailableRounded aria-hidden sx={{ fontSize: 18, color: showing ? 'primary.main' : 'text.secondary' }} />
+                <Box component="span" sx={{ minWidth: 0 }}>
+                  <Box component="span" sx={{ display: 'block', fontSize: '0.84rem', fontWeight: showing ? 700 : 500 }}>내 일정에 표시</Box>
+                  {form.dueDate ? null : <Box component="span" sx={{ display: 'block', fontSize: '0.7rem' }}>기한을 넣으면 켤 수 있습니다.</Box>}
+                </Box>
+              </Box>
+            )}
+            slotProps={{ typography: { component: 'span', sx: { flex: 1 } } }} />
+        </Box>
         <TextField select label="우선순위" fullWidth size="small" margin="none" value={form.priority}
+          slotProps={{ input: { startAdornment: <InputAdornment position="start"><FlagRounded sx={{ fontSize: 17, color: PRIORITY_COLOR[form.priority] }} /></InputAdornment> } }}
           onChange={(event) => change({ priority: Number(event.target.value) as TodoPriority })}>
           {[1, 2, 3, 4].map((value) => <MenuItem key={value} value={value}>{`p${value}`}</MenuItem>)}
         </TextField>
         <TextField select label="목록" fullWidth size="small" margin="none" value={form.listId ?? 0}
+          slotProps={{ input: { startAdornment: <InputAdornment position="start"><TagRounded sx={{ fontSize: 17, color: board.lists.find((list) => list.listId === form.listId)?.color || 'text.secondary' }} /></InputAdornment> } }}
           disabled={source.parentTodoId !== null}
           onChange={(event) => change({ listId: Number(event.target.value) || null })}>
           <MenuItem value={0}>기본함</MenuItem>
@@ -123,7 +149,7 @@ export function TodoDetail({ todoId, board, todos, onDirtyChange, onClose }: {
             {board.labels.map((label) => {
               const on = form.labelIds.includes(label.labelId);
               return (
-                <Chip key={label.labelId} size="small" label={`@${label.name}`} aria-pressed={on} color={on ? 'primary' : 'default'}
+                <Chip key={label.labelId} size="small" label={label.name} icon={<LocalOfferOutlined />} aria-pressed={on} color={on ? 'primary' : 'default'}
                   variant={on ? 'filled' : 'outlined'}
                   onClick={() => change({ labelIds: on ? form.labelIds.filter((id) => id !== label.labelId) : [...form.labelIds, label.labelId].sort((a, b) => a - b) })} />
               );

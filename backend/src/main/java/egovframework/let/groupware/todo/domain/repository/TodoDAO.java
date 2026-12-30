@@ -43,6 +43,12 @@ public class TodoDAO extends EgovAbstractMapper {
         return selectOne("TodoDAO.countCompleted", owner(tenantId, userId));
     }
 
+    public List<TodoVO> selectByDueRange(Long tenantId, Long userId, String from, String to) {
+        Map<String, Object> params = params(tenantId, userId, "from", from);
+        params.put("to", to);
+        return selectList("TodoDAO.selectByDueRange", params);
+    }
+
     public List<TodoVO> searchTodos(Long tenantId, Long userId, String pattern) {
         return selectList("TodoDAO.searchTodos", params(tenantId, userId, "pattern", pattern));
     }
@@ -195,6 +201,7 @@ public class TodoDAO extends EgovAbstractMapper {
         params.put("description", input.getDescription());
         params.put("dueDate", input.getDueDate());
         params.put("priority", input.getPriority());
+        params.put("scheduleYn", Boolean.TRUE.equals(input.getShowSchedule()) ? "Y" : "N");
         return params;
     }
 }

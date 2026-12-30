@@ -1,13 +1,14 @@
 import dayjs, { type Dayjs } from 'dayjs';
 import type { TodoPriority } from '../types/todo';
 
-export type QuickToken = { index: number; kind: 'date' | 'list' | 'label' | 'priority'; text: string };
+export type QuickToken = { index: number; kind: 'date' | 'list' | 'label' | 'priority' | 'schedule'; text: string };
 export type QuickAdd = {
   title: string;
   dueDate: string | null;
   listName: string | null;
   labelNames: string[];
   priority: TodoPriority | null;
+  showSchedule: boolean;
   tokens: QuickToken[];
 };
 
@@ -69,6 +70,8 @@ export function parseQuickAdd(text: string, today: string, ignored: ReadonlySet<
       i += date.size - 1;
     } else if (/^[#@].+/.test(word)) {
       found.push({ index: i, kind: word.startsWith('#') ? 'list' : 'label', size: 1, value: word.slice(1), text: word });
+    } else if (word === '*일정') {
+      found.push({ index: i, kind: 'schedule', size: 1, value: 'Y', text: word });
     } else if (/^p[1-4]$/i.test(word)) {
       found.push({ index: i, kind: 'priority', size: 1, value: word.slice(1), text: word });
     }
@@ -84,6 +87,7 @@ export function parseQuickAdd(text: string, today: string, ignored: ReadonlySet<
     listName: value('list'),
     labelNames: used.filter((item) => item.kind === 'label').map((item) => item.value),
     priority: priority === null ? null : Number(priority) as TodoPriority,
+    showSchedule: value('schedule') !== null,
     tokens: used.map(({ index, kind, text: word }) => ({ index, kind, text: word })),
   };
 }

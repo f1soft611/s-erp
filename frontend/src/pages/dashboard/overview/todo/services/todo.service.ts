@@ -24,6 +24,10 @@ export async function fetchCompleted(page: number, signal?: AbortSignal): Promis
     (item) => Array.isArray(item.items));
 }
 
+export async function fetchCalendarTodos(from: string, to: string, signal?: AbortSignal): Promise<Todo[]> {
+  return required(await apiGet<Item<Todo[]>>(`${PATH}/calendar?from=${from}&to=${to}`, signal), Array.isArray);
+}
+
 export async function searchTodos(keyword: string, signal?: AbortSignal): Promise<Todo[]> {
   return required(await apiGet<Item<Todo[]>>(`${PATH}/search?keyword=${encodeURIComponent(keyword)}`, signal), Array.isArray);
 }

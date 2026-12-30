@@ -18,5 +18,6 @@ public class TodoVO {
     private int priority;
     private int sortNo;
     private String doneAt;
+    private boolean showSchedule;
     private List<Long> labelIds = new ArrayList<>();
 }
