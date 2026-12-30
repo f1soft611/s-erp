@@ -18,7 +18,7 @@ function addSplash(opacity: string) {
   const splash = document.createElement('div');
   splash.id = 'boot-splash';
   splash.style.opacity = opacity;
-  splash.innerHTML = '<div class="bs-msg">시스템 시동을 걸고 있습니다...</div>';
+  splash.innerHTML = '<div class="bs-msg">시스템을 준비하고 있습니다...</div>';
   document.body.appendChild(splash);
   return splash;
 }
@@ -77,8 +77,9 @@ describe('boot splash progress', () => {
     expect(splash).not.toHaveClass('is-leaving');
 
     finishBootMenuLoad(token, true);
-    expect(labels).toHaveBeenCalledWith('aria-label', '출발 준비가 완료되었습니다!');
-    expect(labels).toHaveBeenCalledWith('aria-label', '곧 출발합니다.');
+    expect(splash.querySelector('.bs-msg')).toHaveTextContent('준비가 완료되었습니다!');
+    expect(splash).toHaveAttribute('aria-label', '준비가 완료되었습니다!');
+    expect(splash).toHaveClass('is-ready');
     expect(splash).toHaveClass('is-leaving');
   });
 
@@ -106,8 +107,8 @@ describe('boot splash progress', () => {
     markBootViewReady();
     finishBootMenuLoad(token, false);
     expect(splash).toHaveClass('is-leaving');
-    expect(labels).not.toHaveBeenCalledWith('aria-label', '출발 준비가 완료되었습니다!');
-    expect(labels).not.toHaveBeenCalledWith('aria-label', '곧 출발합니다.');
+    expect(labels).not.toHaveBeenCalledWith('aria-label', '준비가 완료되었습니다!');
+    expect(splash).not.toHaveClass('is-ready');
   });
 
   it('ignores a stale cancellation or completion after a new menu load starts', () => {
@@ -129,7 +130,7 @@ describe('boot splash progress', () => {
     markBootViewReady();
     cancelBootMenuLoad(token);
     expect(splash).toHaveClass('is-leaving');
-    expect(labels).not.toHaveBeenCalledWith('aria-label', '출발 준비가 완료되었습니다!');
+    expect(labels).not.toHaveBeenCalledWith('aria-label', '준비가 완료되었습니다!');
   });
 
   it('safely ignores progress when no splash exists', () => {
@@ -158,20 +159,18 @@ describe('index.html boot splash contract', () => {
     expect(indexHtml).toContain('role="status"');
   });
 
-  it('draws the logo as a track with a lapping car and a filling bar', () => {
+  it('draws the plan bars and now line on the F1 key and completes them when ready', () => {
     const doc = new DOMParser().parseFromString(indexHtml, 'text/html');
     const splash = doc.getElementById('boot-splash')!;
-    const track = splash.querySelector('.bs-mark')!;
 
-    expect(track.querySelector('clipPath#bs-track')).not.toBeNull();
-    expect(track.querySelector('g[clip-path="url(#bs-track)"] .bs-lap')).not.toBeNull();
-    expect(track.querySelector('.bs-fill')).not.toBeNull();
+    expect(splash.querySelectorAll('.bs-key .bs-cap .bs-bar')).toHaveLength(3);
+    expect(splash.querySelector('.bs-key .bs-cap .bs-now')).not.toBeNull();
     expect(splash.querySelector('.bs-word')).not.toBeNull();
-    expect(splash.textContent).not.toContain('F1SOFT');
-    expect(indexHtml).toMatch(/prefers-reduced-motion:reduce\)\{\s*#boot-splash \.bs-lap,#boot-splash \.bs-fill\{animation:none\}/);
+    expect(indexHtml).toContain('#boot-splash.is-ready .bs-cap,#boot-splash.is-ready .bs-bar,#boot-splash.is-ready .bs-now{animation:none}');
+    expect(indexHtml).toMatch(/prefers-reduced-motion:reduce\)\{\s*#boot-splash \.bs-cap,#boot-splash \.bs-bar,#boot-splash \.bs-now\{animation:none\}/);
   });
 
-  it('starts with the engine-start message in static HTML', () => {
-    expect(indexHtml).toContain('시스템 시동을 걸고 있습니다...');
+  it('starts with the preparing message in static HTML', () => {
+    expect(indexHtml).toContain('시스템을 준비하고 있습니다...');
   });
 });

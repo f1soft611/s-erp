@@ -44,7 +44,7 @@ function renderWithSplash() {
   const splash = document.createElement('div');
   splash.id = 'boot-splash';
   splash.style.opacity = '1';
-  splash.innerHTML = '<div class="bs-msg">시스템 시동을 걸고 있습니다...</div>';
+  splash.innerHTML = '<div class="bs-msg">시스템을 준비하고 있습니다...</div>';
   document.body.appendChild(splash);
 
   render(
@@ -79,7 +79,7 @@ describe('dashboard boot progress', () => {
     expect(splash).not.toHaveClass('is-leaving');
     await act(async () => { resolveModules([]); });
     await waitFor(() => expect(splash).toHaveClass('is-leaving'));
-    expect(splash).toHaveAttribute('aria-label', '곧 출발합니다.');
+    expect(splash).toHaveAttribute('aria-label', '준비가 완료되었습니다!');
   });
 
   it('exits without claiming success after both menu attempts fail', async () => {
@@ -89,7 +89,6 @@ describe('dashboard boot progress', () => {
     const labels = vi.spyOn(splash, 'setAttribute');
 
     await waitFor(() => expect(splash).toHaveClass('is-leaving'), { timeout: 3000 });
-    expect(labels).not.toHaveBeenCalledWith('aria-label', '출발 준비가 완료되었습니다!');
-    expect(labels).not.toHaveBeenCalledWith('aria-label', '곧 출발합니다.');
+    expect(labels).not.toHaveBeenCalledWith('aria-label', '준비가 완료되었습니다!');
   });
 });

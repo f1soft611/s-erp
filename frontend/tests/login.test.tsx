@@ -62,7 +62,7 @@ describe('Login page', () => {
 
     expect(document.documentElement.style.colorScheme).toBe('dark');
     expect(document.body.style.backgroundColor).toBe('rgb(15, 23, 42)');
-    expect(await screen.findByRole('heading', { name: 'F1-ERP' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument();
   });
 
   it('redirects to login when the stored JWT is expired and no refresh token exists', async () => {

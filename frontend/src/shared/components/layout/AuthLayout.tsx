@@ -4,11 +4,11 @@ import type { ReactNode } from 'react';
 
 interface AuthLayoutProps {
   children: ReactNode;
-  /** 로그인 화면용 단색 배경. 지정하지 않으면 기존 배경을 쓴다. */
-  brand?: boolean;
+  /** 로그인 화면용 배경 무늬. 지정하면 넓은 화면에서 내용을 배경의 현재 시점선 오른쪽에 둔다. */
+  backdrop?: ReactNode;
 }
 
-function AuthLayout({ children, brand = false }: AuthLayoutProps) {
+function AuthLayout({ children, backdrop }: AuthLayoutProps) {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
@@ -24,14 +24,19 @@ function AuthLayout({ children, brand = false }: AuthLayoutProps) {
         justifyContent: 'center',
         overflowY: 'auto',
         boxSizing: 'border-box',
-        bgcolor: brand && !isDark ? '#e6ebf4' : 'background.default',
-        backgroundImage: brand ? 'none' : `radial-gradient(ellipse at 50% 0%, ${alpha(theme.palette.primary.main, isDark ? 0.14 : 0.07)}, transparent 62%)`,
+        bgcolor: 'background.default',
+        backgroundImage: backdrop ? 'none' : `radial-gradient(ellipse at 50% 0%, ${alpha(theme.palette.primary.main, isDark ? 0.14 : 0.07)}, transparent 62%)`,
         px: { xs: 2, sm: 3 },
         py: { xs: 2, sm: 3 },
       }}
     >
-      <Container maxWidth="sm" disableGutters sx={{ my: 'auto' }}>
-        <Stack spacing={0} sx={{ alignItems: 'center' }}>
+      {backdrop}
+      <Container
+        maxWidth={backdrop ? false : 'sm'}
+        disableGutters
+        sx={{ my: 'auto', ...(backdrop ? { position: 'relative', pl: { md: 'calc(40vw + 40px)' } } : {}) }}
+      >
+        <Stack spacing={0} sx={{ alignItems: backdrop ? { xs: 'center', md: 'flex-start' } : 'center' }}>
           {children}
         </Stack>
       </Container>
