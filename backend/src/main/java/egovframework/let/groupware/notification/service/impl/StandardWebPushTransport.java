@@ -6,6 +6,7 @@ import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.security.Provider;
 import java.security.Security;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -22,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.annotation.PostConstruct;
+import javax.annotation.PreDestroy;
 
 import org.apache.http.Header;
 import org.apache.http.HttpEntity;
@@ -103,13 +105,32 @@ public class StandardWebPushTransport implements WebPushTransport {
                 || !isCanonicalBase64Url(vapidPublicKey) || !isCanonicalBase64Url(vapidPrivateKey)) {
             throw new IllegalStateException("Web push VAPID transport configuration is invalid.");
         }
-        if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
-            Security.addProvider(new BouncyCastleProvider());
-        }
+        registerProvider();
         byte[] publicKey = Base64.getUrlDecoder().decode(vapidPublicKey);
         byte[] privateKey = Base64.getUrlDecoder().decode(vapidPrivateKey);
         if (publicKey.length != 65 || publicKey[0] != 4 || privateKey.length != 32) {
             throw new IllegalStateException("Web push VAPID key configuration is invalid.");
+        }
+    }
+
+    /**
+     * 보안 제공자는 JVM 전체에서 하나다. WAR 재배포 뒤에는 내려간 앱의 제공자가 남아
+     * 필요한 클래스를 더 읽지 못하므로, 이 앱이 읽은 클래스가 아니면 바꾼다.
+     */
+    private static synchronized void registerProvider() {
+        Provider current = Security.getProvider(BouncyCastleProvider.PROVIDER_NAME);
+        if (current != null && current.getClass() == BouncyCastleProvider.class) {
+            return;
+        }
+        Security.removeProvider(BouncyCastleProvider.PROVIDER_NAME);
+        Security.addProvider(new BouncyCastleProvider());
+    }
+
+    @PreDestroy
+    void releaseProvider() {
+        Provider current = Security.getProvider(BouncyCastleProvider.PROVIDER_NAME);
+        if (current != null && current.getClass() == BouncyCastleProvider.class) {
+            Security.removeProvider(BouncyCastleProvider.PROVIDER_NAME);
         }
     }
 
