@@ -29,7 +29,9 @@ function isNotificationItem(value: unknown): value is NotificationItem {
     || (value.eventType === 'SCHEDULE_SHARED'
       && value.sourceType === 'SCHEDULE')
     || (value.eventType === 'WORKS_ROW_CHANGED'
-      && value.sourceType === 'WORKS_EVENT');
+      && value.sourceType === 'WORKS_EVENT')
+    || (value.eventType === 'TODO_REMINDER'
+      && value.sourceType === 'TODO_REMINDER');
   return allowedPair
     && Number.isSafeInteger(value.notificationId) && Number(value.notificationId) > 0
     && Number.isSafeInteger(value.sourceId) && Number(value.sourceId) > 0

@@ -63,7 +63,7 @@ describe('todo widget', () => {
     type('회신 내일 #영업 @전화 @긴급 p1');
     enter();
     await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/api/v1/groupware/todos', {
-      title: '회신', dueDate: '2026-12-31', priority: 1, listId: 4, newListName: null, labelIds: [5], newLabelNames: ['긴급'], showSchedule: false,
+      title: '회신', dueDate: '2026-12-31', priority: 1, listId: 4, newListName: null, labelIds: [5], newLabelNames: ['긴급'], showSchedule: false, repeatType: null,
     }));
     await waitFor(() => expect(input()).toHaveValue(''));
   });
@@ -226,5 +226,45 @@ describe('todo widget', () => {
     await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(1));
     expect(vi.mocked(apiPost).mock.calls[0][1]).toMatchObject({ title: '견적 확인', dueDate: '2026-12-31', listId: 4, labelIds: [5], priority: 2 });
     await waitFor(() => expect(screen.queryByRole('button', { name: /기한 12월 31일/ })).not.toBeInTheDocument());
+  });
+
+  it('adds a repeating todo from a word or the repeat button, starting today', async () => {
+    await mount();
+    fireEvent.click(screen.getByRole('button', { name: '전체' }));
+    type('주간 보고 매주');
+    expect(screen.getByText('매주 반복')).toBeInTheDocument();
+    enter();
+    await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(apiPost).mock.calls[0][1]).toMatchObject({ title: '주간 보고', repeatType: 'WEEKLY', dueDate: '2026-12-30' });
+    await waitFor(() => expect(input()).toHaveValue(''));
+    fireEvent.focus(input());
+    type('월 마감');
+    fireEvent.click(screen.getByRole('button', { name: '반복 고르기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '매월' }));
+    enter();
+    await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(apiPost).mock.calls[1][1]).toMatchObject({ title: '월 마감', repeatType: 'MONTHLY', dueDate: '2026-12-30' });
+  });
+
+  it('adds a reminder from a mark or the bell button and refuses a past time', async () => {
+    await mount();
+    type('회신 내일 !14:00');
+    expect(screen.getByText('알림 14:00')).toBeInTheDocument();
+    enter();
+    await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(apiPost).mock.calls[0][1]).toMatchObject({ title: '회신', dueDate: '2026-12-31', remindType: 'SAME_DAY', remindTime: '14:00' });
+    await waitFor(() => expect(input()).toHaveValue(''));
+    fireEvent.focus(input());
+    type('점심 예약');
+    fireEvent.click(screen.getByRole('button', { name: '알림 고르기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '12:00' }));
+    enter();
+    await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(apiPost).mock.calls[1][1]).toMatchObject({ dueDate: '2026-12-30', remindTime: '12:00' });
+    await waitFor(() => expect(input()).toHaveValue(''));
+    type('지난 시각 !08:00');
+    enter();
+    expect(await screen.findByRole('alert')).toHaveTextContent('이미 지난 시각');
+    expect(apiPost).toHaveBeenCalledTimes(2);
   });
 });

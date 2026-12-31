@@ -15,6 +15,7 @@ import { SalesDueWidget, SalesSummaryWidget, SalesTrendWidget } from '../dashboa
 import { WidgetBoard } from '../dashboard/overview/components/WidgetBoard';
 import { WidgetSettingsDialog } from '../dashboard/overview/components/WidgetSettingsDialog';
 import { ScheduleWidget } from '../dashboard/overview/schedule/components/ScheduleWidget';
+import { CalendarTodoDialog } from '../dashboard/overview/todo/components/CalendarTodoDialog';
 import { TodoWidget } from '../dashboard/overview/todo/components/TodoWidget';
 import { useScheduleView } from '../dashboard/overview/schedule/hooks/useScheduleView';
 import { SALES_WIDGET_KEYS, WIDGETS, type WidgetKey } from '../dashboard/overview/data/widgetCatalog';
@@ -61,6 +62,12 @@ export function OverviewPage({ selectedModule, currentMenuName }: OverviewPagePr
     scheduleView.setSelected(date);
     scheduleView.setMonth(date.slice(0, 7));
     scheduleView.setHidden((current) => current.filter((code) => code !== 'SHARED'));
+  }, [location.key]);
+  // 할 일 알림에서 들어오면 그 항목을 연다. 위젯을 꺼 두었어도 열린다.
+  const [alertTodoId, setAlertTodoId] = useState<number | null>(null);
+  useEffect(() => {
+    const todoId: unknown = location.state?.todoTarget?.todoId;
+    setAlertTodoId(typeof todoId === 'number' && Number.isSafeInteger(todoId) && todoId > 0 ? todoId : null);
   }, [location.key]);
   const scheduleEnabled = !widgets.saved.some((row) => row.key === 'gw.schedule' && !row.enabled);
   const scheduleWidget = <ScheduleWidget refreshToken={scheduleVersion} view={scheduleView} />;
@@ -179,6 +186,7 @@ export function OverviewPage({ selectedModule, currentMenuName }: OverviewPagePr
       {settingsOpen && <WidgetSettingsDialog available={available} initial={layout}
         onSave={(next) => widgets.save(toSaved(next, widgets.saved, available))}
         onClose={() => setSettingsOpen(false)} />}
+      {alertTodoId !== null && <CalendarTodoDialog key={alertTodoId} todoId={alertTodoId} onClose={() => setAlertTodoId(null)} />}
       {documentId !== null && <DocumentStatusDetail selectedDocumentId={documentId}
         editingDocument={editingDocument} isComposerOpen={editingDocument !== null} detailRefreshToken={detailVersion}
         onClose={() => { setDocumentId(null); setEditingDocument(null); }}

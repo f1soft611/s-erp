@@ -7,7 +7,10 @@
         t.description AS "description", to_char(t.due_dt, 'YYYY-MM-DD') AS "dueDate",
         t.priority AS "priority", t.sort_no AS "sortNo",
         to_char(t.done_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS "doneAt",
-        (t.schedule_yn = 'Y') AS "showSchedule"
+        (t.schedule_yn = 'Y') AS "showSchedule",
+        t.repeat_type AS "repeatType", t.repeat_day AS "repeatDay",
+        t.remind_type AS "remindType", t.remind_time AS "remindTime",
+        to_char(t.remind_at, 'YYYY-MM-DD HH24:MI') AS "remindAt"
     </sql>
 
     <sql id="owned">t.tenant_id = #{tenantId} AND t.user_id = #{userId}</sql>
@@ -83,10 +86,13 @@
 
     <select id="insertTodo" parameterType="map" resultType="long" flushCache="true" useCache="false">
         INSERT INTO public.tb_groupware_todo_hd
-            (tenant_id, user_id, parent_todo_id, list_id, title, description, due_dt, priority, schedule_yn, sort_no)
+            (tenant_id, user_id, parent_todo_id, list_id, title, description, due_dt, priority, schedule_yn, repeat_type, repeat_day,
+             remind_type, remind_time, remind_at, sort_no)
         SELECT #{tenantId}, #{userId}, CAST(#{parentTodoId,jdbcType=BIGINT} AS bigint),
                CAST(#{listId,jdbcType=BIGINT} AS bigint), #{title}, #{description,jdbcType=VARCHAR},
                CAST(#{dueDate,jdbcType=VARCHAR} AS date), #{priority}, #{scheduleYn},
+               #{repeatType,jdbcType=VARCHAR}, CAST(#{repeatDay,jdbcType=INTEGER} AS smallint),
+               #{remindType,jdbcType=VARCHAR}, #{remindTime,jdbcType=VARCHAR}, CAST(#{remindAt,jdbcType=VARCHAR} AS timestamp),
                COALESCE(MAX(t.sort_no), 0) + 1
         FROM public.tb_groupware_todo_hd t
         WHERE <include refid="owned"/>
@@ -97,7 +103,10 @@
         UPDATE public.tb_groupware_todo_hd t
         SET list_id = #{listId,jdbcType=BIGINT}, title = #{title}, description = #{description,jdbcType=VARCHAR},
             due_dt = CAST(#{dueDate,jdbcType=VARCHAR} AS date), priority = #{priority},
-            schedule_yn = #{scheduleYn}, updated_at = CURRENT_TIMESTAMP
+            schedule_yn = #{scheduleYn}, repeat_type = #{repeatType,jdbcType=VARCHAR},
+            repeat_day = CAST(#{repeatDay,jdbcType=INTEGER} AS smallint),
+            remind_type = #{remindType,jdbcType=VARCHAR}, remind_time = #{remindTime,jdbcType=VARCHAR},
+            remind_at = CAST(#{remindAt,jdbcType=VARCHAR} AS timestamp), updated_at = CURRENT_TIMESTAMP
         WHERE <include refid="owned"/> AND t.todo_id = #{todoId}
     </update>
 
@@ -106,6 +115,12 @@
         SET done_at = CASE WHEN #{done} THEN COALESCE(t.done_at, CURRENT_TIMESTAMP) ELSE NULL END,
             updated_at = CURRENT_TIMESTAMP
         WHERE <include refid="owned"/> AND t.todo_id = #{todoId}
+    </update>
+
+    <update id="clearRepeat">
+        UPDATE public.tb_groupware_todo_hd t
+        SET repeat_type = NULL, repeat_day = NULL, updated_at = CURRENT_TIMESTAMP
+        WHERE <include refid="owned"/> AND t.todo_id = #{todoId} AND t.repeat_type IS NOT NULL
     </update>
 
     <update id="completeChildren">
@@ -127,7 +142,13 @@
 
     <update id="updateDueDate">
         UPDATE public.tb_groupware_todo_hd t
-        SET due_dt = CAST(#{dueDate,jdbcType=VARCHAR} AS date), updated_at = CURRENT_TIMESTAMP
+        SET due_dt = CAST(#{dueDate,jdbcType=VARCHAR} AS date),
+            repeat_day = CASE WHEN t.repeat_type = 'MONTHLY'
+                              THEN CAST(EXTRACT(DAY FROM CAST(#{dueDate,jdbcType=VARCHAR} AS date)) AS smallint) END,
+            remind_type = CASE WHEN CAST(#{dueDate,jdbcType=VARCHAR} AS date) IS NOT NULL THEN t.remind_type END,
+            remind_time = CASE WHEN CAST(#{dueDate,jdbcType=VARCHAR} AS date) IS NOT NULL THEN t.remind_time END,
+            remind_at = CAST(#{remindAt,jdbcType=VARCHAR} AS timestamp),
+            updated_at = CURRENT_TIMESTAMP
         WHERE <include refid="owned"/> AND t.todo_id = #{todoId}
     </update>
 
@@ -224,4 +245,33 @@
         DELETE FROM public.tb_groupware_todo_label_hd
         WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND label_id = #{labelId}
     </delete>
+    <!-- 예약 작업: 사용자와 상관없이 알림 시각이 된 미완료 항목 -->
+    <select id="selectDueReminders" resultType="egovframework.let.groupware.todo.domain.model.TodoReminderVO">
+        SELECT t.tenant_id AS "tenantId", t.user_id AS "userId", t.todo_id AS "todoId", t.title AS "title",
+               to_char(t.remind_at, 'YYYY-MM-DD HH24:MI') AS "remindAt"
+        FROM public.tb_groupware_todo_hd t
+        WHERE t.remind_at IS NOT NULL AND t.done_at IS NULL
+          AND t.remind_at &lt;= CAST(#{now} AS timestamp)
+          AND t.remind_at &gt;= CAST(#{dayStart} AS timestamp)
+          <if test="excludedTenantIds != null and excludedTenantIds.size() > 0">
+          AND t.tenant_id NOT IN
+          <foreach collection="excludedTenantIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+          </if>
+          AND NOT EXISTS (
+              SELECT 1 FROM public.tb_groupware_todo_remind_dt r
+              WHERE r.tenant_id = t.tenant_id AND r.todo_id = t.todo_id AND r.remind_at = t.remind_at)
+        ORDER BY t.remind_at, t.todo_id
+        LIMIT #{limit}
+    </select>
+
+    <select id="insertReminder" parameterType="map" resultType="long" flushCache="true" useCache="false">
+        INSERT INTO public.tb_groupware_todo_remind_dt (tenant_id, todo_id, remind_at)
+        SELECT t.tenant_id, t.todo_id, t.remind_at
+        FROM public.tb_groupware_todo_hd t
+        WHERE <include refid="owned"/> AND t.todo_id = #{todoId}
+          AND t.remind_at = CAST(#{remindAt} AS timestamp) AND t.done_at IS NULL
+        ON CONFLICT (tenant_id, todo_id, remind_at) DO NOTHING
+        RETURNING remind_id
+    </select>
+
 </mapper>

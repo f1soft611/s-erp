@@ -19,5 +19,12 @@ public class TodoVO {
     private int sortNo;
     private String doneAt;
     private boolean showSchedule;
+    private String repeatType;
+    /** 매월 반복의 기준일. */
+    private Integer repeatDay;
+    private String remindType;
+    private String remindTime;
+    /** 다음에 알릴 시각(yyyy-MM-dd HH:mm). 알릴 것이 없으면 null. */
+    private String remindAt;
     private List<Long> labelIds = new ArrayList<>();
 }

@@ -91,6 +91,18 @@ public class TenantDbRoutes {
         return names;
     }
 
+    /** 중앙 DB를 쓰지 않는 테넌트(전용 DB 또는 막힘). 중앙에 남은 옛 자료를 처리하지 않을 때 쓴다. */
+    public List<Long> separatedTenantIds() {
+        List<Long> ids = new ArrayList<>();
+        for (SystemTenantDbVO row : dao.selectTenantDbList()) {
+            Route route = decide(row.getTenantId(), row);
+            if (route.getDbName() != null || route.isBlocked()) {
+                ids.add(row.getTenantId());
+            }
+        }
+        return ids;
+    }
+
     private Route remember(Long tenantId, SystemTenantDbVO row) {
         Route route = decide(tenantId, row);
         remembered.put(tenantId, new Remembered(route, clock.getAsLong()));

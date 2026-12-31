@@ -200,7 +200,7 @@ class TodoServiceTest {
         order.setTodoId(1L);
         order.setDueDate("2027-01-02");
         service.order(user, order);
-        verify(dao).updateDueDate(71L, 9L, 1L, "2027-01-02");
+        verify(dao).updateDueDate(71L, 9L, 1L, "2027-01-02", null);
         verify(dao, never()).updateSortNo(anyLong(), anyLong(), anyLong(), anyInt());
     }
 
@@ -323,5 +323,132 @@ class TodoServiceTest {
         TodoSaveVO cleared = input("b");
         service.update(user, 5L, cleared);
         assertThat(cleared.getShowSchedule()).isFalse();
+    }
+
+    @Test
+    void completingRepeatingTodoMakesTheNextOneWithItsSubtasks() throws Exception {
+        String due = java.time.LocalDate.now().plusDays(1).toString();
+        TodoVO parent = repeating(1L, "WEEKLY", due);
+        parent.setListId(4L);
+        parent.setShowSchedule(true);
+        TodoVO child = todo(2L, 1L, "2026-12-30T09:00:00");
+        child.setTitle("하위");
+        when(dao.selectTodo(71L, 9L, 1L)).thenReturn(parent);
+        when(dao.selectChildren(71L, 9L, 1L)).thenReturn(Collections.singletonList(child));
+        when(dao.clearRepeat(71L, 9L, 1L)).thenReturn(1);
+        service.setDone(user, 1L, true);
+        ArgumentCaptor<TodoSaveVO> captor = ArgumentCaptor.forClass(TodoSaveVO.class);
+        verify(dao, org.mockito.Mockito.times(2)).insertTodo(anyLong(), anyLong(), captor.capture());
+        TodoSaveVO next = captor.getAllValues().get(0);
+        assertThat(next.getDueDate()).isEqualTo(java.time.LocalDate.parse(due).plusWeeks(1).toString());
+        assertThat(next.getRepeatType()).isEqualTo("WEEKLY");
+        assertThat(next.getListId()).isEqualTo(4L);
+        assertThat(next.getShowSchedule()).isTrue();
+        assertThat(captor.getAllValues().get(1).getParentTodoId()).isEqualTo(100L);
+        assertThat(captor.getAllValues().get(1).getTitle()).isEqualTo("하위");
+    }
+
+    @Test
+    void repeatIsNotCopiedTwice() throws Exception {
+        TodoVO parent = repeating(1L, "DAILY", "2026-12-31");
+        when(dao.selectTodo(71L, 9L, 1L)).thenReturn(parent);
+        when(dao.clearRepeat(71L, 9L, 1L)).thenReturn(0);
+        service.setDone(user, 1L, true);
+        parent.setDoneAt("2026-12-31T09:00:00");
+        service.setDone(user, 1L, true);
+        service.setDone(user, 1L, false);
+        verify(dao, never()).insertTodo(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    void repeatNeedsDueDateAndParentAndKeepsTheMonthDay() throws Exception {
+        TodoSaveVO noDate = input("a");
+        noDate.setRepeatType("WEEKLY");
+        service.create(user, noDate);
+        assertThat(noDate.getRepeatType()).isNull();
+
+        TodoVO current = repeating(5L, "MONTHLY", "2027-02-28");
+        current.setRepeatDay(31);
+        when(dao.selectTodo(71L, 9L, 5L)).thenReturn(current);
+        TodoSaveVO rename = input("b");
+        rename.setDueDate("2027-02-28");
+        service.update(user, 5L, rename);
+        assertThat(rename.getRepeatType()).isEqualTo("MONTHLY");
+        assertThat(rename.getRepeatDay()).isEqualTo(31);
+        TodoSaveVO moved = input("b");
+        moved.setDueDate("2027-03-10");
+        service.update(user, 5L, moved);
+        assertThat(moved.getRepeatDay()).isEqualTo(10);
+        TodoSaveVO off = input("b");
+        off.setDueDate("2027-02-28");
+        off.setRepeatType("NONE");
+        service.update(user, 5L, off);
+        assertThat(off.getRepeatType()).isNull();
+        assertThat(off.getRepeatDay()).isNull();
+        TodoSaveVO wrong = input("a");
+        wrong.setDueDate("2027-01-01");
+        wrong.setRepeatType("YEARLY");
+        assertInvalid(wrong);
+    }
+
+    private static TodoVO repeating(Long id, String type, String due) {
+        TodoVO todo = todo(id, null, null);
+        todo.setTitle("반복");
+        todo.setDueDate(due);
+        todo.setPriority(4);
+        todo.setRepeatType(type);
+        return todo;
+    }
+
+    @Test
+    void reminderIsComputedOnlyForFutureTimesOfDatedTodos() throws Exception {
+        TodoSaveVO same = remind("2999-03-10", "SAME_DAY", "14:30");
+        service.create(user, same);
+        assertThat(same.getRemindAt()).isEqualTo("2999-03-10 14:30");
+        TodoSaveVO before = remind("2999-03-01", "DAY_BEFORE", null);
+        service.create(user, before);
+        assertThat(before.getRemindTime()).isEqualTo("09:00");
+        assertThat(before.getRemindAt()).isEqualTo("2999-02-28 09:00");
+        TodoSaveVO past = remind("2020-01-01", "SAME_DAY", "09:00");
+        service.create(user, past);
+        assertThat(past.getRemindType()).isEqualTo("SAME_DAY");
+        assertThat(past.getRemindAt()).isNull();
+        TodoSaveVO noDate = remind(null, "SAME_DAY", "09:00");
+        service.create(user, noDate);
+        assertThat(noDate.getRemindType()).isNull();
+        assertInvalid(remind("2999-03-10", "SAME_DAY", "25:00"));
+        assertInvalid(remind("2999-03-10", "WEEK_BEFORE", "09:00"));
+    }
+
+    @Test
+    void unrelatedEditKeepsTheReminderAndNoneClearsIt() throws Exception {
+        TodoVO current = todo(5L, null, null);
+        current.setDueDate("2020-01-01");
+        current.setRemindType("SAME_DAY");
+        current.setRemindTime("09:00");
+        current.setRemindAt("2020-01-01 09:00");
+        when(dao.selectTodo(71L, 9L, 5L)).thenReturn(current);
+        TodoSaveVO rename = input("b");
+        rename.setDueDate("2020-01-01");
+        service.update(user, 5L, rename);
+        assertThat(rename.getRemindAt()).isEqualTo("2020-01-01 09:00");
+        TodoSaveVO off = remind("2020-01-01", "NONE", null);
+        service.update(user, 5L, off);
+        assertThat(off.getRemindType()).isNull();
+        assertThat(off.getRemindTime()).isNull();
+        assertThat(off.getRemindAt()).isNull();
+        TodoOrderVO move = new TodoOrderVO();
+        move.setTodoId(5L);
+        move.setDueDate("2999-05-05");
+        service.order(user, move);
+        verify(dao).updateDueDate(71L, 9L, 5L, "2999-05-05", "2999-05-05 09:00");
+    }
+
+    private TodoSaveVO remind(String due, String type, String time) {
+        TodoSaveVO input = input("a");
+        input.setDueDate(due);
+        input.setRemindType(type);
+        input.setRemindTime(time);
+        return input;
     }
 }
