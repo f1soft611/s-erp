@@ -96,7 +96,11 @@ export function WorkspaceFeedPost({
   const bodyView = useMemo(() => buildBodyView(post.body), [post.body]);
   const postColumn = room.columns.find((column) => column.id === post.columnId);
   const columnName = postColumn?.name;
-  const statusChip = columnName ? <Chip size="small" variant="outlined" label={columnName} {...columnChipProps(postColumn?.color)} /> : null;
+  const columnChip = columnChipProps(postColumn?.color);
+  // 문서작성·공지사항 상단 칩과 같은 높이·모서리·굵기를 쓴다.
+  const statusChip = columnName ? (
+    <Chip size="small" variant="outlined" label={columnName} {...columnChip} sx={{ ...columnChip.sx, height: 28, borderRadius: '4px', fontWeight: 700 }} />
+  ) : null;
   const commentCount = countComments(post.comments);
   const author = authorLabel(post.authorName);
   const date = formatInboxDateTime(post.createdAt);
