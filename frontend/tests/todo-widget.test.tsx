@@ -153,10 +153,10 @@ describe('todo widget', () => {
     expect(vi.mocked(apiPost).mock.calls[0][1]).toMatchObject({ title: '보고 다음주 금요일', dueDate: '2026-12-30' });
   });
 
-  it('is a one column widget that leaves the list name to the full view', async () => {
+  it('is a one column widget that shows the list name on its rows', async () => {
     expect(widgetOf('gw.task').size).toBe('medium');
     await mount();
-    expect(screen.queryByText('영업')).not.toBeInTheDocument();
+    expect(within(document.querySelector('[data-todo="1"]') as HTMLElement).getByText('영업')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '전체 보기' }));
     const list = within(await screen.findByRole('dialog', { name: '내 할 일' })).getByTestId('todo-list');
     expect(within(list).getByText('영업')).toBeInTheDocument();
