@@ -145,12 +145,17 @@ export function WorksPage(props: Props) {
       <WorkspacePage
         {...props}
         sheets={{
-          nav: (keyword) => (
+          currentName: apps.find((app) => app.appId === selectedAppId)?.name ?? null,
+          listError,
+          nav: (keyword, onPick) => (
             <SheetNav
               apps={apps.filter((app) => app.name.toLowerCase().includes(keyword))}
               selectedAppId={selectedAppId}
               error={listError}
-              onSelect={(appId) => void select(appId)}
+              onSelect={(appId) => {
+                onPick();
+                void select(appId);
+              }}
               onRetry={() => void loadApps()}
             />
           ),
