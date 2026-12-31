@@ -23,8 +23,9 @@ export function TodoWidget({ refreshToken }: { refreshToken: number }) {
   const progress = board ? todayProgress(board.todos, today) : null;
   const groups = board ? groupTodos(board, tab, today).filter((group) => group.todos.length > 0) : [];
   const done = board ? board.todos.filter((todo) => doneOn(todo, today)) : [];
+  const listOf = (todo: Todo) => board?.lists.find((list) => list.listId === todo.listId);
   const row = (todo: Todo, indent = false) => (
-    <TodoRow key={todo.todoId} compact todo={todo} today={today} indent={indent} onToggle={todos.toggle}
+    <TodoRow listName={listOf(todo)?.name} listColor={listOf(todo)?.color}key={todo.todoId} compact todo={todo} today={today} indent={indent} onToggle={todos.toggle}
       onOpen={(item) => setOpened({ todoId: item.todoId })}
       parentTitle={tab !== 'all' && !todo.doneAt ? board?.todos.find((item) => item.todoId === todo.parentTodoId)?.title : undefined}
       labels={board?.labels.filter((label) => todo.labelIds.includes(label.labelId)).map((label) => label.name)}
