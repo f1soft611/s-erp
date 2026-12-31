@@ -2,11 +2,17 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="PushDeliveryDAO">
 
+    <!--
+        같은 DB를 보는 옛 빌드가 새 알림을 가져가지 못하게 상태값을 나눈다.
+        옛 빌드: PENDING → PROCESSING → RETRY_WAIT / 지금: QUEUED → SENDING → RETRY_QUEUED
+        옛 빌드가 적재한 PENDING은 지금 빌드도 가져간다.
+    -->
+
     <insert id="insertOutbox" parameterType="egovframework.let.groupware.notification.domain.model.PushOutboxVO"
             useGeneratedKeys="true"
             keyProperty="outboxId" keyColumn="outbox_id">
-        INSERT INTO public.tb_push_outbox (notification_id)
-        VALUES (#{notificationId, jdbcType=BIGINT})
+        INSERT INTO public.tb_push_outbox (notification_id, status)
+        VALUES (#{notificationId, jdbcType=BIGINT}, 'QUEUED')
         ON CONFLICT (notification_id) DO NOTHING
     </insert>
 
@@ -16,14 +22,14 @@
         WITH candidates AS (
             SELECT outbox_id
             FROM public.tb_push_outbox
-            WHERE status = 'PENDING'
-               OR (status = 'PROCESSING' AND lease_until &lt;= CURRENT_TIMESTAMP)
+            WHERE status IN ('QUEUED', 'PENDING')
+               OR (status = 'SENDING' AND lease_until &lt;= CURRENT_TIMESTAMP)
             ORDER BY created_at, outbox_id
             LIMIT #{limit, jdbcType=INTEGER}
             FOR UPDATE SKIP LOCKED
         )
         UPDATE public.tb_push_outbox AS outbox
-        SET status = 'PROCESSING',
+        SET status = 'SENDING',
             attempt_count = outbox.attempt_count + 1,
             lease_token = #{leaseToken, jdbcType=OTHER},
             lease_until = CURRENT_TIMESTAMP + (#{leaseSeconds, jdbcType=BIGINT} * INTERVAL '1 second'),
@@ -47,7 +53,7 @@
         SET status = 'FAILED',
             updated_at = CURRENT_TIMESTAMP,
             completed_at = CURRENT_TIMESTAMP
-        WHERE status = 'PENDING'
+        WHERE status IN ('QUEUED', 'PENDING')
           AND created_at &lt; CURRENT_TIMESTAMP - (#{maxAgeSeconds, jdbcType=BIGINT} * INTERVAL '1 second')
     </update>
 
@@ -58,7 +64,7 @@
             lease_until = NULL,
             updated_at = CURRENT_TIMESTAMP
         WHERE outbox_id = #{id, jdbcType=BIGINT}
-          AND status = 'PROCESSING'
+          AND status = 'SENDING'
           AND lease_token = #{leaseToken, jdbcType=OTHER}
           AND lease_until > CURRENT_TIMESTAMP
     </update>
@@ -71,7 +77,7 @@
             updated_at = CURRENT_TIMESTAMP,
             completed_at = CURRENT_TIMESTAMP
         WHERE outbox_id = #{id, jdbcType=BIGINT}
-          AND status = 'PROCESSING'
+          AND status = 'SENDING'
           AND lease_token = #{leaseToken, jdbcType=OTHER}
           AND lease_until > CURRENT_TIMESTAMP
     </update>
@@ -96,7 +102,7 @@
               SELECT 1
               FROM public.tb_push_delivery AS delivery
               WHERE delivery.outbox_id = outbox.outbox_id
-                AND delivery.status IN ('PENDING', 'PROCESSING', 'RETRY_WAIT')
+                AND delivery.status IN ('PENDING', 'PROCESSING', 'RETRY_WAIT', 'QUEUED', 'SENDING', 'RETRY_QUEUED')
           )
     </update>
 
@@ -108,17 +114,18 @@
             updated_at = CURRENT_TIMESTAMP,
             completed_at = CURRENT_TIMESTAMP
         WHERE outbox_id = #{id, jdbcType=BIGINT}
-          AND status = 'PROCESSING'
+          AND status = 'SENDING'
           AND lease_token = #{leaseToken, jdbcType=OTHER}
           AND lease_until > CURRENT_TIMESTAMP
     </update>
 
     <insert id="insertDelivery" parameterType="egovframework.let.groupware.notification.domain.model.PushDeliveryVO"
             useGeneratedKeys="true" keyProperty="deliveryId" keyColumn="delivery_id">
-        INSERT INTO public.tb_push_delivery (outbox_id, subscription_id)
+        INSERT INTO public.tb_push_delivery (outbox_id, subscription_id, status)
         VALUES (
             #{outboxId, jdbcType=BIGINT},
-            #{subscriptionId, jdbcType=BIGINT}
+            #{subscriptionId, jdbcType=BIGINT},
+            'QUEUED'
         )
         ON CONFLICT (outbox_id, subscription_id) DO NOTHING
     </insert>
@@ -135,9 +142,9 @@
           AND delivery.outbox_id = #{outboxId, jdbcType=BIGINT}
           AND subscription.status = 'INACTIVE'
           AND (
-              delivery.status IN ('PENDING', 'RETRY_WAIT')
+              delivery.status IN ('QUEUED', 'PENDING', 'RETRY_QUEUED')
               OR (
-                  delivery.status = 'PROCESSING'
+                  delivery.status = 'SENDING'
                   AND delivery.lease_until &lt;= CURRENT_TIMESTAMP
               )
           )
@@ -151,13 +158,13 @@
             FROM public.tb_push_delivery AS delivery
             LEFT JOIN public.tb_push_subscription AS subscription
               ON subscription.subscription_id = delivery.subscription_id
-            WHERE delivery.status = 'PENDING'
+            WHERE delivery.status IN ('QUEUED', 'PENDING')
                OR (
-                   delivery.status = 'RETRY_WAIT'
+                   delivery.status = 'RETRY_QUEUED'
                    AND delivery.next_attempt_at &lt;= CURRENT_TIMESTAMP
                )
                OR (
-                   delivery.status = 'PROCESSING'
+                   delivery.status = 'SENDING'
                    AND delivery.lease_until &lt;= CURRENT_TIMESTAMP
                )
             ORDER BY COALESCE(delivery.next_attempt_at, delivery.created_at), delivery.delivery_id
@@ -165,7 +172,7 @@
             FOR UPDATE OF delivery SKIP LOCKED
         )
         UPDATE public.tb_push_delivery AS delivery
-        SET status = 'PROCESSING',
+        SET status = 'SENDING',
             attempt_count = delivery.attempt_count + 1,
             lease_token = #{leaseToken, jdbcType=OTHER},
             lease_until = CURRENT_TIMESTAMP + (#{leaseSeconds, jdbcType=BIGINT} * INTERVAL '1 second'),
@@ -195,7 +202,7 @@
             updated_at = CURRENT_TIMESTAMP,
             completed_at = CURRENT_TIMESTAMP
         WHERE delivery_id = #{id, jdbcType=BIGINT}
-          AND status = 'PROCESSING'
+          AND status = 'SENDING'
           AND lease_token = #{leaseToken, jdbcType=OTHER}
           AND lease_until > CURRENT_TIMESTAMP
     </update>
@@ -205,21 +212,21 @@
         SET lease_until = CURRENT_TIMESTAMP + (#{leaseSeconds, jdbcType=BIGINT} * INTERVAL '1 second'),
             updated_at = CURRENT_TIMESTAMP
         WHERE delivery_id = #{id, jdbcType=BIGINT}
-          AND status = 'PROCESSING'
+          AND status = 'SENDING'
           AND lease_token = #{leaseToken, jdbcType=OTHER}
           AND lease_until > CURRENT_TIMESTAMP
     </update>
 
     <update id="scheduleDeliveryRetry" parameterType="map">
         UPDATE public.tb_push_delivery
-        SET status = 'RETRY_WAIT',
+        SET status = 'RETRY_QUEUED',
             next_attempt_at = CURRENT_TIMESTAMP + (#{delaySeconds, jdbcType=BIGINT} * INTERVAL '1 second'),
             last_error_code = #{errorCode, jdbcType=VARCHAR},
             lease_token = NULL,
             lease_until = NULL,
             updated_at = CURRENT_TIMESTAMP
         WHERE delivery_id = #{id, jdbcType=BIGINT}
-          AND status = 'PROCESSING'
+          AND status = 'SENDING'
           AND lease_token = #{leaseToken, jdbcType=OTHER}
           AND lease_until > CURRENT_TIMESTAMP
     </update>
@@ -233,7 +240,7 @@
             updated_at = CURRENT_TIMESTAMP,
             completed_at = CURRENT_TIMESTAMP
         WHERE delivery_id = #{id, jdbcType=BIGINT}
-          AND status = 'PROCESSING'
+          AND status = 'SENDING'
           AND lease_token = #{leaseToken, jdbcType=OTHER}
           AND lease_until > CURRENT_TIMESTAMP
     </update>
@@ -247,7 +254,7 @@
             updated_at = CURRENT_TIMESTAMP,
             completed_at = CURRENT_TIMESTAMP
         WHERE delivery_id = #{id, jdbcType=BIGINT}
-          AND status = 'PROCESSING'
+          AND status = 'SENDING'
           AND lease_token = #{leaseToken, jdbcType=OTHER}
           AND lease_until > CURRENT_TIMESTAMP
     </update>
@@ -260,7 +267,7 @@
             updated_at = CURRENT_TIMESTAMP,
             completed_at = CURRENT_TIMESTAMP
         WHERE delivery_id = #{id, jdbcType=BIGINT}
-          AND status = 'PROCESSING'
+          AND status = 'SENDING'
           AND lease_token = #{leaseToken, jdbcType=OTHER}
           AND lease_until > CURRENT_TIMESTAMP
     </update>

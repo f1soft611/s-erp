@@ -1398,6 +1398,7 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 | `tb_push_outbox` | `outbox_id` PK, unique `notification_id` FK, `PENDING`/`PROCESSING`/확장/terminal 상태, attempt count, UUID lease token/기한 |
 | `tb_push_delivery` | `delivery_id` PK, `outbox_id`/`subscription_id` FK, unique 알림 작업·구독 조합, pending/processing/retry/terminal 상태, 시도/재시도/lease/오류 시각 |
 
+- (2026-12-31) 새 빌드의 대기 상태는 outbox `QUEUED`/`SENDING`, delivery `QUEUED`/`SENDING`/`RETRY_QUEUED`다. `PENDING`/`PROCESSING`/`RETRY_WAIT`는 옛 빌드용이다. [변경 이력](20261231/20261231_001_change_push_queue_status.md)
 - tenant/user 소속 FK와 notification FK를 둔다. subscription 삭제는 관련 delivery로, notification 삭제는 outbox 및 delivery로 cascade되어 orphan을 방지한다. 사용자 활성 구독, outbox/delivery due 및 만료 lease 조회 partial index를 포함한다.
 - Terminal outbox/delivery와 inactive subscription 보존 기간은 각각 90일이며, 활성 구독은 비활성 기간이 길다는 이유만으로 정리하지 않는다.
 - [승인 상세사양](../spec/20261103/20261103_005_웹푸시_공통서비스_상세사양서.md), [DDL/rollback/변경 이력](20261103/20261103_001_change_web_push_delivery.md) 및 [backend 사본](../../backend/DATABASE/20261103) 참고. migration/rollback은 실제 DB에 적용하지 않았다.

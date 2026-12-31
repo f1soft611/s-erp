@@ -127,10 +127,10 @@ class PushMapperXmlTest {
 
         assertClaim(outboxClaim);
         assertClaim(deliveryClaim);
-        assertTrue(outboxClaim.contains("status = 'PROCESSING' AND lease_until <= CURRENT_TIMESTAMP"));
-        assertTrue(deliveryClaim.contains("delivery.status = 'PROCESSING' AND delivery.lease_until <= CURRENT_TIMESTAMP"));
+        assertTrue(outboxClaim.contains("status = 'SENDING' AND lease_until <= CURRENT_TIMESTAMP"));
+        assertTrue(deliveryClaim.contains("delivery.status = 'SENDING' AND delivery.lease_until <= CURRENT_TIMESTAMP"));
         assertTrue(deliveryInsert.contains("ON CONFLICT (outbox_id, subscription_id) DO NOTHING"));
-        assertTrue(retry.contains("status = 'RETRY_WAIT'"));
+        assertTrue(retry.contains("SET status = 'RETRY_QUEUED'"));
         assertTrue(retry.contains(
                 "next_attempt_at = CURRENT_TIMESTAMP + (#{delaySeconds, jdbcType=BIGINT} * INTERVAL '1 second')"));
         assertTrue(deliveryClaim.contains("LOCALTIMESTAMP - delivery.created_at"));
@@ -161,9 +161,27 @@ class PushMapperXmlTest {
         String expire = statement(readMapper(DELIVERY_RESOURCE), "update", "expireStaleOutboxes");
 
         assertTrue(expire.contains("SET status = 'FAILED'"));
-        assertTrue(expire.contains("WHERE status = 'PENDING'"));
+        assertTrue(expire.contains("WHERE status IN ('QUEUED', 'PENDING')"));
         assertTrue(expire.contains(
                 "created_at < CURRENT_TIMESTAMP - (#{maxAgeSeconds, jdbcType=BIGINT} * INTERVAL '1 second')"));
+    }
+
+    // 같은 DB를 보는 옛 빌드는 PENDING·PROCESSING·RETRY_WAIT만 가져간다.
+    @Test
+    void newWorkUsesStatusesThatOlderBuildsNeverClaim() throws Exception {
+        Document mapper = readMapper(DELIVERY_RESOURCE);
+
+        assertTrue(statement(mapper, "insert", "insertOutbox").contains("'QUEUED'"));
+        assertTrue(statement(mapper, "insert", "insertDelivery").contains("'QUEUED'"));
+        assertTrue(statement(mapper, "select", "claimOutboxes").contains("SET status = 'SENDING'"));
+        assertTrue(statement(mapper, "select", "claimDeliveries").contains("SET status = 'SENDING'"));
+        for (String id : new String[] {"markOutboxExpanded", "markOutboxNoRecipient", "markOutboxFailed",
+                "markDeliverySent", "renewDeliveryLease", "scheduleDeliveryRetry", "markDeliveryPermanentFailure",
+                "markDeliveryExhausted", "markDeliverySuppressed"}) {
+            assertTrue(statement(mapper, "update", id).contains("AND status = 'SENDING'"), id);
+        }
+        String completed = statement(mapper, "update", "markOutboxCompleted");
+        assertTrue(completed.contains("'QUEUED', 'SENDING', 'RETRY_QUEUED'"));
     }
 
     @Test
