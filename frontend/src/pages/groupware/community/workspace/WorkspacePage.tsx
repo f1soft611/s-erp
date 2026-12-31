@@ -230,8 +230,16 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
     guarded(() => postsState.movePost(postId, columnId), null, '카드를 이동하지 못했습니다.').catch(() => undefined);
   };
 
-  const handleCreatePost = (input: NewPostInput) =>
-    guarded(() => postsState.createPost(input), '글을 등록했습니다.', '글을 등록하지 못했습니다.', false);
+  // 첨부만 실패해 이미 저장된 글(savedPostId)은 새로 만들지 않고 그 글을 수정한다.
+  const handleCreatePost = (input: NewPostInput) => {
+    const { savedPostId } = input;
+    return guarded(
+      () => (savedPostId ? postsState.updatePost(savedPostId, input) : postsState.createPost(input)),
+      '글을 등록했습니다.',
+      '글을 등록하지 못했습니다.',
+      false,
+    );
+  };
 
   const handleUpdatePost = (postId: string, input: NewPostInput) =>
     guarded(() => postsState.updatePost(postId, input), '글을 수정했습니다.', '글을 수정하지 못했습니다.', false);

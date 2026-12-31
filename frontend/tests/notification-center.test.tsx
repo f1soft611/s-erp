@@ -62,6 +62,16 @@ describe('NotificationCenter', () => {
     });
   });
 
+  it('scrolls only the list so the more button stays visible', async () => {
+    render(<MemoryRouter><NotificationCenter /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'notifications' }));
+    await screen.findByText('문서 댓글 멘션');
+
+    const scrollArea = screen.getByRole('list').parentElement as HTMLElement;
+    expect(scrollArea).toHaveStyle({ overflowY: 'auto' });
+    expect(scrollArea).not.toContainElement(screen.getByRole('button', { name: '알림함 더보기' }));
+  });
+
   it('continues navigation when notification read fails', async () => {
     mocks.markNotificationRead.mockRejectedValue(new Error('read failed'));
     render(

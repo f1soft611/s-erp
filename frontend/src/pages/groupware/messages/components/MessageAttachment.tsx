@@ -1,8 +1,8 @@
 import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
-import InsertDriveFileOutlined from '@mui/icons-material/InsertDriveFileOutlined';
 import { Box, Button, ButtonBase, CircularProgress, IconButton, Stack, Typography } from '@mui/material';
 import { useState } from 'react';
 import { CommonDialog } from '../../../../shared/components/CommonDialog';
+import { FileTypeIcon } from '../../../../shared/components/feed/FileTypeIcon';
 import { useNotification } from '../../../../shared/context/notification';
 import { formatFileSize, previewMimeType } from '../data/attachmentPolicy';
 import { downloadAttachment } from '../services/messageService';
@@ -76,7 +76,7 @@ export function MessageAttachment({ attachment, previewUrl, previewFailed }: Mes
         bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 1,
       }}
     >
-      <InsertDriveFileOutlined color="action" />
+      <FileTypeIcon fileName={fileName} />
       <Box sx={{ minWidth: 0 }}>
         <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{fileName}</Typography>
         <Typography variant="caption" color="text.secondary">{formatFileSize(fileSize)}</Typography>

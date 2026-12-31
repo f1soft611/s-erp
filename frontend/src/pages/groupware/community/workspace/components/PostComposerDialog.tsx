@@ -5,6 +5,7 @@ import { Alert, Box, Button, IconButton, Stack, TextField } from '@mui/material'
 import { useTheme } from '@mui/material/styles';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { AttachmentList } from '../../../../../shared/components/feed/AttachmentList';
+import { PostAttachmentError } from '../services/workspace.service';
 import { RichTextEditor, RichTextEditorToolbar } from '../../../../../shared/components/rich-text-editor/RichTextEditor';
 import { richTextEditorIconButtonSx } from '../../../../../shared/components/rich-text-editor/richTextEditorToolbarStyles';
 import { useCommonConfirmDialog } from '../../../../../shared/hooks/useCommonConfirmDialog';
@@ -37,6 +38,7 @@ export function PostComposerDialog({ open, room, post = null, onClose, onSubmit 
   const [editor, setEditor] = useState<Editor | null>(null);
   const [bodyEmpty, setBodyEmpty] = useState(true);
   const [files, setFiles] = useState<File[]>([]);
+  const [savedPostId, setSavedPostId] = useState<string>();
   // 수정할 때 이미 올라가 있던 첨부. 삭제하면 저장 시 빠진다.
   const [keptAttachments, setKeptAttachments] = useState<WorkspaceAttachment[]>([]);
   const [touched, setTouched] = useState(false);
@@ -58,6 +60,7 @@ export function PostComposerDialog({ open, room, post = null, onClose, onSubmit 
     setTouched(false);
     setSaving(false);
     setError(null);
+    setSavedPostId(undefined);
     setSession((current) => current + 1);
   }, [open, room, post]);
 
@@ -105,9 +108,10 @@ export function PostComposerDialog({ open, room, post = null, onClose, onSubmit 
       const body = editor && !editor.isEmpty ? editor.getHTML() : '';
       const keptIds = new Set(keptAttachments.map((attachment) => attachment.fileId));
       const removedAttachmentIds = (post?.attachments ?? []).filter((attachment) => !keptIds.has(attachment.fileId)).map((attachment) => attachment.fileId);
-      await onSubmit({ title: title.trim(), body, columnId, files, removedAttachmentIds });
+      await onSubmit({ title: title.trim(), body, columnId, files, removedAttachmentIds, savedPostId });
       onClose();
     } catch (reason) {
+      if (reason instanceof PostAttachmentError) setSavedPostId(reason.postId);
       setError(reason instanceof Error ? reason.message : '글을 등록하지 못했습니다.');
       setSaving(false);
     }
@@ -262,18 +266,21 @@ export function PostComposerDialog({ open, room, post = null, onClose, onSubmit 
                 testId="workspace-composer-attachments"
                 mode="edit"
                 showImagePreview={false}
+                retryable={false}
                 files={[
                   ...keptAttachments.map((attachment, index) => ({
                     id: `kept-${index}`,
                     name: attachment.name,
                     size: attachment.size,
                     mimeType: attachment.type,
+                    uploadStatus: 'uploaded' as const,
                   })),
                   ...files.map((file, index) => ({
                     id: `new-${index}`,
                     name: file.name,
                     size: file.size,
                     mimeType: file.type,
+                    file,
                   })),
                 ]}
                 onRemove={(id) => {

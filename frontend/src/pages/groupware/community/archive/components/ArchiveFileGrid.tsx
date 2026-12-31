@@ -14,7 +14,7 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material';
-import { getAttachmentIconMeta } from '../../../../../shared/components/feed/attachmentIconMeta';
+import { FileTypeIcon } from '../../../../../shared/components/feed/FileTypeIcon';
 import {
   F1GridHighlightText,
   F1Tree,
@@ -106,32 +106,13 @@ export function ArchiveFileGrid({
               </Stack>
             );
           }
-          const iconMeta = getAttachmentIconMeta(row.file.fileName);
-          const FileIcon = iconMeta.icon;
           return (
             <Stack
               direction="row"
               spacing={1}
               sx={{ alignItems: 'center', minWidth: 0 }}
             >
-              <Box
-                sx={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: 1,
-                  backgroundColor: iconMeta.bg,
-                  color: iconMeta.color,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <FileIcon
-                  fontSize="small"
-                  aria-label={`${iconMeta.label} 파일 아이콘`}
-                />
-              </Box>
+              <FileTypeIcon fileName={row.file.fileName} />
               <Stack sx={{ minWidth: 0 }}>
                 <Button
                   type="button"

@@ -220,6 +220,18 @@ export const updateCommentInTree = (
         },
   );
 
+/** 재시도로 올라간 첨부 한 건을 해당 댓글에 붙인다. */
+export const appendAttachmentInCommentTree = (
+  comments: OwnerCommentItem[] = [],
+  commentId: number | string,
+  attachment: NonNullable<OwnerCommentItem['attachments']>[number],
+): OwnerCommentItem[] =>
+  comments.map((comment) =>
+    String(comment.id) === String(commentId)
+      ? { ...comment, attachments: [...(comment.attachments ?? []), attachment] }
+      : { ...comment, replies: appendAttachmentInCommentTree(comment.replies ?? [], commentId, attachment) },
+  );
+
 export const deleteCommentFromTree = (
   comments: OwnerCommentItem[] = [],
   commentId: number | string,

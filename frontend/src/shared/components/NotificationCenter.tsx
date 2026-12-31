@@ -148,7 +148,13 @@ export function NotificationCenter() {
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         slotProps={{
           paper: {
-            sx: { width: { xs: 'min(360px, calc(100vw - 24px))', sm: 380 }, maxHeight: 480 },
+            sx: {
+              width: { xs: 'min(360px, calc(100vw - 24px))', sm: 380 },
+              maxHeight: 480,
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+            },
           },
         }}
       >
@@ -159,43 +165,45 @@ export function NotificationCenter() {
           </Typography>
         </Box>
         <Divider />
-        {loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
-            <CircularProgress size={24} aria-label="알림 불러오는 중" />
-          </Box>
-        ) : error ? (
-          <Alert severity="error" sx={{ m: 1 }}>{error}</Alert>
-        ) : items.length === 0 ? (
-          <Typography color="text.secondary" sx={{ p: 3, textAlign: 'center' }}>
-            최근 알림이 없습니다.
-          </Typography>
-        ) : (
-          <List disablePadding>
-            {items.map((item) => (
-              <ListItemButton
-                key={item.notificationId}
-                onClick={() => void handleSelect(item)}
-                sx={{ alignItems: 'flex-start', bgcolor: item.readAt === null ? 'action.hover' : undefined }}
-              >
-                <ListItemText
-                  primary={
-                    <Typography component="span" sx={{ fontWeight: item.readAt === null ? 700 : 400 }}>
-                      {item.title}
-                    </Typography>
-                  }
-                  secondary={
-                    <Box component="span" sx={{ display: 'block' }}>
-                      <Box component="span" sx={{ display: 'block' }}>{item.summary}</Box>
-                      <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.75rem' }}>
-                        {new Date(item.createdAt).toLocaleString()}
+        <Box sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
+          {loading ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
+              <CircularProgress size={24} aria-label="알림 불러오는 중" />
+            </Box>
+          ) : error ? (
+            <Alert severity="error" sx={{ m: 1 }}>{error}</Alert>
+          ) : items.length === 0 ? (
+            <Typography color="text.secondary" sx={{ p: 3, textAlign: 'center' }}>
+              최근 알림이 없습니다.
+            </Typography>
+          ) : (
+            <List disablePadding>
+              {items.map((item) => (
+                <ListItemButton
+                  key={item.notificationId}
+                  onClick={() => void handleSelect(item)}
+                  sx={{ alignItems: 'flex-start', bgcolor: item.readAt === null ? 'action.hover' : undefined }}
+                >
+                  <ListItemText
+                    primary={
+                      <Typography component="span" sx={{ fontWeight: item.readAt === null ? 700 : 400 }}>
+                        {item.title}
+                      </Typography>
+                    }
+                    secondary={
+                      <Box component="span" sx={{ display: 'block' }}>
+                        <Box component="span" sx={{ display: 'block' }}>{item.summary}</Box>
+                        <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.75rem' }}>
+                          {new Date(item.createdAt).toLocaleString()}
+                        </Box>
                       </Box>
-                    </Box>
-                  }
-                />
-              </ListItemButton>
-            ))}
-          </List>
-        )}
+                    }
+                  />
+                </ListItemButton>
+              ))}
+            </List>
+          )}
+        </Box>
         <Divider />
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', p: 1 }}>
           <Button size="small" onClick={handleMore}>알림함 더보기</Button>
