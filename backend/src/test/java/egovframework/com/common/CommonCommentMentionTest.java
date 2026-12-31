@@ -229,6 +229,35 @@ class CommonCommentMentionTest {
     }
 
     @Test
+    void mentionTitleFollowsTheDocumentArea() throws Exception {
+        stubCreatedComment(77L);
+        CommonCommentCreateRequest request = request(Arrays.asList(20L), false);
+        request.setOwnerType("purchase_order");
+        controller.createComment(request, user);
+
+        ArgumentCaptor<String> title = ArgumentCaptor.forClass(String.class);
+        verify(notificationService).createEvent(eq(1L), eq(20L), eq("SALES_COMMENT_MENTION"),
+            eq("SALES_COMMENT"), eq(77L), title.capture(), anyString());
+        assertThat(title.getValue()).isEqualTo("구매자재 문서 댓글에 언급되었습니다.");
+    }
+
+    @Test
+    void notificationMapper_joinsEveryCommentOwnerAndProductionDate() throws Exception {
+        String xml = readResource("egovframework/mapper/let/groupware/notification/Notification_SQL_postgresql.xml");
+        for (String id : new String[] {"selectNotifications", "selectOwnedNotification"}) {
+            int start = xml.indexOf("<select id=\"" + id + "\"");
+            String block = xml.substring(start, xml.indexOf("</select>", start)).replaceAll("\\s+", " ");
+            for (egovframework.com.common.service.CommentOwner owner
+                    : egovframework.com.common.service.CommentOwner.values()) {
+                assertThat(block).contains("'" + owner.name() + "'");
+            }
+            assertThat(block).contains("sc.owner_type = 'PRODUCTION_PACKAGE'")
+                .contains("sc.owner_type = 'PRODUCTION_BATCH'")
+                .contains("to_char(COALESCE(sh.schedule_dt, pp.production_dt, pb.production_dt), 'YYYY-MM-DD') AS targetDate");
+        }
+    }
+
+    @Test
     void createEvent_usesFallbackSummaryForEmptyPlainText() throws Exception {
         stubCreatedComment(77L);
         CommonCommentCreateRequest request = request(Arrays.asList(20L), false);

@@ -1,4 +1,6 @@
 import type { NotificationItem } from '../types/notification.types';
+import { searchDestination } from './searchTarget';
+import { SHORT_LINK_DESTINATIONS } from './shortLinkDestinations';
 
 const DOCUMENT_WRITE_PATH = '/groupware/doc/write';
 const MESSAGE_INBOX_PATH = '/groupware/messages';
@@ -13,6 +15,30 @@ const SALES_COMMENT_TARGETS: Record<string, { path: string; param: string }> = {
   SALES_DELIVERY: { path: '/sales/delivery/delivery-status', param: 'deliveryId' },
   SALES_STATEMENT: { path: '/sales/delivery/statement-status', param: 'statementId' },
 };
+
+// 영업 외 문서: 상세를 여는 목적지가 없는 종류는 화면까지만 이동한다.
+const SCREEN_ONLY_TARGETS: Record<string, string> = {
+  SALES_DESTINATION: '/sales/master/destinations',
+  PURCHASE_OUTBOUND: '/materials/outbound/outbound-request-status',
+};
+
+const DETAIL_TARGET_TYPES = [
+  'PURCHASE_REQUEST', 'PURCHASE_ORDER', 'PURCHASE_ARRIVAL', 'PURCHASE_RECEIPT', 'PURCHASE_OUTBOUND_REQUEST',
+  'QUALITY_INSPECTION', 'WORK_STANDARD', 'STOCK_OPENING', 'PRODUCTION_PACKAGE', 'PRODUCTION_BATCH',
+] as const satisfies ReadonlyArray<keyof typeof SHORT_LINK_DESTINATIONS>;
+
+/** 통합검색과 같은 목적지를 쓴다. 알 수 없는 종류는 null. */
+function resolveDocumentCommentTarget(item: NotificationItem): NotificationTarget | null {
+  const docType = item.targetType ?? '';
+  const known = (DETAIL_TARGET_TYPES as readonly string[]).includes(docType)
+    || Object.prototype.hasOwnProperty.call(SCREEN_ONLY_TARGETS, docType);
+  if (!known || !isPositiveId(item.targetId)) return null;
+  const { path, state } = searchDestination({
+    path: SCREEN_ONLY_TARGETS[docType] ?? SHORT_LINK_DESTINATIONS[docType as (typeof DETAIL_TARGET_TYPES)[number]].path,
+    target: { docType, id: item.targetId, openDate: item.targetDate },
+  });
+  return { pathname: path, state: (state ?? {}) as Record<string, unknown> };
+}
 
 export function resolvePushNotificationPath(notificationId: unknown): string | null {
   if (typeof notificationId !== 'number'
@@ -72,7 +98,8 @@ export function resolveNotificationTarget(item: NotificationItem): NotificationT
     const target = typeof item.targetType === 'string'
       && Object.prototype.hasOwnProperty.call(SALES_COMMENT_TARGETS, item.targetType)
       ? SALES_COMMENT_TARGETS[item.targetType] : null;
-    if (!target || !isPositiveId(item.targetId)) return null;
+    if (!target) return resolveDocumentCommentTarget(item);
+    if (!isPositiveId(item.targetId)) return null;
     return { pathname: target.path, state: { shortLinkDetail: { paramName: target.param, contentId: item.targetId } } };
   }
   if (item.sourceType === 'SCHEDULE') {

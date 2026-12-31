@@ -1,6 +1,5 @@
 package egovframework.let.groupware.notification.domain.repository;
 
-import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -75,20 +74,24 @@ public class PushDeliveryDAO extends EgovAbstractMapper {
         return update("PushDeliveryDAO.renewDeliveryLease", params);
     }
 
-    public int scheduleDeliveryRetry(Long deliveryId, UUID leaseToken, LocalDateTime nextAttemptAt,
+    public int scheduleDeliveryRetry(Long deliveryId, UUID leaseToken, long delaySeconds,
             String errorCode) throws Exception {
         Map<String, Object> params = leaseParams(deliveryId, leaseToken);
-        params.put("nextAttemptAt", nextAttemptAt);
+        params.put("delaySeconds", delaySeconds);
         params.put("errorCode", errorCode);
         return update("PushDeliveryDAO.scheduleDeliveryRetry", params);
     }
 
-    public int markDeliveryPermanentFailure(Long deliveryId, UUID leaseToken) throws Exception {
-        return update("PushDeliveryDAO.markDeliveryPermanentFailure", leaseParams(deliveryId, leaseToken));
+    public int markDeliveryPermanentFailure(Long deliveryId, UUID leaseToken, String errorCode) throws Exception {
+        Map<String, Object> params = leaseParams(deliveryId, leaseToken);
+        params.put("errorCode", errorCode);
+        return update("PushDeliveryDAO.markDeliveryPermanentFailure", params);
     }
 
-    public int markDeliveryExhausted(Long deliveryId, UUID leaseToken) throws Exception {
-        return update("PushDeliveryDAO.markDeliveryExhausted", leaseParams(deliveryId, leaseToken));
+    public int markDeliveryExhausted(Long deliveryId, UUID leaseToken, String errorCode) throws Exception {
+        Map<String, Object> params = leaseParams(deliveryId, leaseToken);
+        params.put("errorCode", errorCode);
+        return update("PushDeliveryDAO.markDeliveryExhausted", params);
     }
 
     public int markDeliverySuppressed(Long deliveryId, UUID leaseToken) throws Exception {

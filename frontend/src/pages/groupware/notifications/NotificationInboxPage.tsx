@@ -79,6 +79,14 @@ const notificationTypeIndicators: Record<NotificationEventType, { label: string;
   },
 };
 
+// 영업 댓글 멘션 유형 값은 모든 업무 문서가 함께 쓴다(DB 제약).
+function indicatorOf(item: NotificationItem) {
+  const indicator = notificationTypeIndicators[item.eventType];
+  return item.eventType === 'SALES_COMMENT_MENTION' && item.targetType && !item.targetType.startsWith('SALES_')
+    ? { ...indicator, label: '문서 멘션' }
+    : indicator;
+}
+
 export function NotificationInboxPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -363,7 +371,7 @@ export function NotificationInboxPage() {
                 summary={item.summary}
                 dateTime={item.createdAt}
                 unread={item.readAt === null}
-                category={notificationTypeIndicators[item.eventType]}
+                category={indicatorOf(item)}
                 action={(
                   <Tooltip title="목록에서 숨기기">
                     <span>

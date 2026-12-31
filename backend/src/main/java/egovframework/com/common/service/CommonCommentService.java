@@ -40,5 +40,5 @@ public interface CommonCommentService {
             List<Long> mentionedUserIds, boolean mentionAll) throws Exception;
 
     /** 저장된 댓글의 멘션 알림을 만든다. 알림 실패는 예외 종류만 로그로 남기고 전파하지 않는다. */
-    void notifyMentions(Long tenantId, Long commentId, String content, List<Long> recipientUserIds);
+    void notifyMentions(Long tenantId, String ownerType, Long commentId, String content, List<Long> recipientUserIds);
 }

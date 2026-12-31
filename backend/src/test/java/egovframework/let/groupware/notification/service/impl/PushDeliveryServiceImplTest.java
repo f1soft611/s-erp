@@ -15,16 +15,12 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Constructor;
-import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,8 +54,7 @@ class PushDeliveryServiceImplTest {
     @BeforeEach
     void setUp() throws Exception {
         service = new PushDeliveryServiceImpl(deliveryDAO, notificationDAO, subscriptionDAO, cipher,
-                transport, new PushPayloadFactory(new ObjectMapper()), true,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                transport, new PushPayloadFactory(new ObjectMapper()), true);
         when(deliveryDAO.selectOutbox(11L)).thenReturn(outbox(11L, 123L));
         when(deliveryDAO.claimDeliveries(any(UUID.class), any(Long.class), eq(1)))
                 .thenReturn(Collections.emptyList());
@@ -68,9 +63,9 @@ class PushDeliveryServiceImplTest {
         when(deliveryDAO.markDeliverySent(anyLong(), any(UUID.class))).thenReturn(1);
         when(deliveryDAO.renewDeliveryLease(anyLong(), any(UUID.class), any(Long.class))).thenReturn(1);
         when(deliveryDAO.scheduleDeliveryRetry(anyLong(), any(UUID.class),
-                any(LocalDateTime.class), anyString())).thenReturn(1);
-        when(deliveryDAO.markDeliveryPermanentFailure(anyLong(), any(UUID.class))).thenReturn(1);
-        when(deliveryDAO.markDeliveryExhausted(anyLong(), any(UUID.class))).thenReturn(1);
+                anyLong(), anyString())).thenReturn(1);
+        when(deliveryDAO.markDeliveryPermanentFailure(anyLong(), any(UUID.class), any())).thenReturn(1);
+        when(deliveryDAO.markDeliveryExhausted(anyLong(), any(UUID.class), any())).thenReturn(1);
         when(deliveryDAO.markDeliverySuppressed(anyLong(), any(UUID.class))).thenReturn(1);
     }
 
@@ -100,8 +95,7 @@ class PushDeliveryServiceImplTest {
     @Test
     void leavesOutboxesUntouchedWhenPushIsDisabledSoAnotherServerCanSendThem() throws Exception {
         service = new PushDeliveryServiceImpl(deliveryDAO, notificationDAO, subscriptionDAO, cipher,
-                transport, new PushPayloadFactory(new ObjectMapper()), false,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                transport, new PushPayloadFactory(new ObjectMapper()), false);
 
         assertThat(service.expandDueOutboxes()).isZero();
         assertThat(service.deliverDueNotifications()).isZero();
@@ -189,7 +183,7 @@ class PushDeliveryServiceImplTest {
         service.deliverDueNotifications();
 
         verify(subscriptionDAO).deactivateSubscription(4L, 19L, 31L);
-        verify(deliveryDAO).markDeliveryPermanentFailure(eq(21L), any(UUID.class));
+        verify(deliveryDAO).markDeliveryPermanentFailure(eq(21L), any(UUID.class), eq("HTTP_GONE"));
     }
 
     @Test
@@ -211,7 +205,7 @@ class PushDeliveryServiceImplTest {
         service.deliverDueNotifications();
 
         verify(deliveryDAO).scheduleDeliveryRetry(eq(21L), any(UUID.class),
-                eq(LocalDateTime.ofInstant(NOW, ZoneOffset.UTC).plusSeconds(30)), eq("HTTP_429"));
+                eq(30L), eq("HTTP_429"));
         verify(deliveryDAO).markDeliverySent(eq(22L), any(UUID.class));
     }
 
@@ -232,8 +226,8 @@ class PushDeliveryServiceImplTest {
 
         service.deliverDueNotifications();
 
-        verify(deliveryDAO).markDeliveryPermanentFailure(eq(21L), any(UUID.class));
-        verify(deliveryDAO).markDeliveryExhausted(eq(22L), any(UUID.class));
+        verify(deliveryDAO).markDeliveryPermanentFailure(eq(21L), any(UUID.class), eq("HTTP_403"));
+        verify(deliveryDAO).markDeliveryExhausted(eq(22L), any(UUID.class), eq((String) null));
         verify(transport).send(anyString(), anyString(), anyString(), anyString());
     }
 
@@ -268,9 +262,9 @@ class PushDeliveryServiceImplTest {
 
         service.deliverDueNotifications();
 
-        verify(deliveryDAO).markDeliveryExhausted(eq(21L), any(UUID.class));
+        verify(deliveryDAO).markDeliveryExhausted(eq(21L), any(UUID.class), eq("NETWORK_ERROR"));
         verify(deliveryDAO, never()).scheduleDeliveryRetry(eq(21L), any(UUID.class),
-                any(LocalDateTime.class), anyString());
+                anyLong(), anyString());
     }
 
     @Test
@@ -363,45 +357,63 @@ class PushDeliveryServiceImplTest {
             Constructor<PushDeliveryServiceImpl> constructor = PushDeliveryServiceImpl.class
                     .getDeclaredConstructor(PushDeliveryDAO.class, NotificationDAO.class,
                             PushSubscriptionDAO.class, PushSubscriptionCipher.class, WebPushTransport.class,
-                            PushPayloadFactory.class, boolean.class, Clock.class, int.class, long.class);
+                            PushPayloadFactory.class, boolean.class, int.class, long.class);
             constructor.setAccessible(true);
             constructor.newInstance(deliveryDAO, notificationDAO, subscriptionDAO, cipher,
                     transport, new PushPayloadFactory(new ObjectMapper()), true,
-                    Clock.fixed(NOW, ZoneOffset.UTC), 50, 25L);
+                    50, 25L);
         }).hasCauseInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
-    void refreshesDeliveryLeaseAfterSlowPreparationBeforeNetworkDispatch() throws Exception {
-        MutableClock clock = new MutableClock(NOW);
-        service = new PushDeliveryServiceImpl(deliveryDAO, notificationDAO, subscriptionDAO, cipher,
-                transport, new PushPayloadFactory(new ObjectMapper()), true, clock);
-        AtomicReference<Instant> dispatchTime = new AtomicReference<Instant>();
-        AtomicInteger decryptions = new AtomicInteger();
-        AtomicBoolean preparationDelayApplied = new AtomicBoolean();
-        when(deliveryDAO.claimDeliveries(any(UUID.class), any(Long.class), eq(1)))
-                .thenReturn(Collections.singletonList(delivery(21L, 11L, 31L, 1)),
-                        Collections.emptyList());
-        when(notificationDAO.selectPushNotification(123L)).thenReturn(notification(123L));
-        when(subscriptionDAO.selectSubscriptionForDelivery(31L)).thenReturn(subscription(31L));
-        when(cipher.decrypt(anyString(), any(byte[].class))).thenAnswer(invocation -> {
-            if (preparationDelayApplied.compareAndSet(false, true)) {
-                clock.advanceSeconds(25L);
-            }
-            return decryptions.getAndIncrement() == 0
-                    ? "https://fcm.googleapis.com/send/token" : "p256dh\nauth";
-        });
-        org.mockito.Mockito.doAnswer(invocation -> {
-            dispatchTime.set(clock.instant());
-            return null;
-        }).when(transport).send(anyString(), anyString(), anyString(), anyString());
+    void refreshesDeliveryLeaseAfterPreparationBeforeNetworkDispatch() throws Exception {
+        claimOne(delivery(21L, 11L, 31L, 1), null);
 
         service.deliverDueNotifications();
 
-        ArgumentCaptor<Long> leaseSeconds = ArgumentCaptor.forClass(Long.class);
-        verify(deliveryDAO).renewDeliveryLease(eq(21L), any(UUID.class), leaseSeconds.capture());
-        assertThat(leaseSeconds.getValue()).isEqualTo(30L);
-        assertThat(dispatchTime.get()).isEqualTo(NOW.plusSeconds(25));
+        InOrder order = inOrder(cipher, deliveryDAO, transport);
+        order.verify(cipher, times(2)).decrypt(anyString(), any(byte[].class));
+        order.verify(deliveryDAO).renewDeliveryLease(eq(21L), any(UUID.class), eq(30L));
+        order.verify(transport).send(anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void endsDeliveryOlderThanOneHourByDatabaseAgeWithoutSending() throws Exception {
+        PushDeliveryVO delivery = delivery(21L, 11L, 31L, 2);
+        delivery.setAgeSeconds(3600L);
+        claimOne(delivery, null);
+
+        service.deliverDueNotifications();
+
+        verify(deliveryDAO).markDeliveryExhausted(eq(21L), any(UUID.class), eq((String) null));
+        verify(transport, never()).send(anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void givesUpWhenTheNextRetryWouldPassTheOneHourLimit() throws Exception {
+        PushDeliveryVO delivery = delivery(21L, 11L, 31L, 4);
+        delivery.setAgeSeconds(1800L);
+        claimOne(delivery, new WebPushTransport.TransportException(
+                WebPushTransport.FailureKind.TRANSIENT, "HTTP_503", 503, null));
+
+        service.deliverDueNotifications();
+
+        verify(deliveryDAO).markDeliveryExhausted(eq(21L), any(UUID.class), eq("HTTP_503"));
+        verify(deliveryDAO, never()).scheduleDeliveryRetry(anyLong(), any(UUID.class), anyLong(), anyString());
+    }
+
+    private void claimOne(PushDeliveryVO delivery, WebPushTransport.TransportException failure)
+            throws Exception {
+        when(deliveryDAO.claimDeliveries(any(UUID.class), any(Long.class), eq(1)))
+                .thenReturn(Collections.singletonList(delivery), Collections.emptyList());
+        when(notificationDAO.selectPushNotification(123L)).thenReturn(notification(123L));
+        when(subscriptionDAO.selectSubscriptionForDelivery(31L)).thenReturn(subscription(31L));
+        when(cipher.decrypt(anyString(), any(byte[].class))).thenReturn(
+                "https://fcm.googleapis.com/send/token", "p256dh\nauth");
+        if (failure != null) {
+            org.mockito.Mockito.doThrow(failure)
+                    .when(transport).send(anyString(), anyString(), anyString(), anyString());
+        }
     }
 
     @Test
@@ -451,7 +463,7 @@ class PushDeliveryServiceImplTest {
         delivery.setSubscriptionId(subscriptionId);
         delivery.setAttemptCount(attempts);
         delivery.setLeaseToken(UUID.randomUUID());
-        delivery.setCreatedAt(LocalDateTime.ofInstant(NOW, ZoneOffset.UTC));
+        delivery.setAgeSeconds(0L);
         return delivery;
     }
 
@@ -474,21 +486,5 @@ class PushDeliveryServiceImplTest {
         subscription.setEndpointCiphertext(new byte[] {1});
         subscription.setKeysCiphertext(new byte[] {2});
         return subscription;
-    }
-
-    private static final class MutableClock extends Clock {
-        private Instant instant;
-
-        private MutableClock(Instant instant) {
-            this.instant = instant;
-        }
-
-        private void advanceSeconds(long seconds) {
-            instant = instant.plusSeconds(seconds);
-        }
-
-        @Override public ZoneOffset getZone() { return ZoneOffset.UTC; }
-        @Override public Clock withZone(java.time.ZoneId zone) { return this; }
-        @Override public Instant instant() { return instant; }
     }
 }

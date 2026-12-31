@@ -2,7 +2,8 @@ import LockOutlined from '@mui/icons-material/LockOutlined';
 import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useState, type FormEvent } from 'react';
 import AuthLayout from '../../shared/components/layout/AuthLayout';
-import { logout } from '../../shared/services/authService';
+import { logout, getStoredAuth } from '../../shared/services/authService';
+import { releasePushOnLogout } from '../../shared/services/pushTenant';
 import { changeMyPassword } from '../dashboard/services/profileSettings.service';
 import { useLocation } from 'react-router-dom';
 import { saveShortLinkReturnAfterPasswordChange } from '../../shared/utils/shortLinkPath';
@@ -94,7 +95,7 @@ export function ForcePasswordChangePage() {
               disabled={saving}
             />
             <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
-              <Button onClick={() => logout()} disabled={saving}>로그아웃</Button>
+              <Button onClick={() => { void releasePushOnLogout(getStoredAuth()); logout(); }} disabled={saving}>로그아웃</Button>
               <Button type="submit" variant="contained" disabled={saving}>비밀번호 변경</Button>
             </Stack>
           </Stack>

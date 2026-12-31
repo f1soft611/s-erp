@@ -22,6 +22,8 @@ import ReplayOutlined from '@mui/icons-material/ReplayOutlined';
 import { PageLoadBoundary } from '../../shared/components/PageLoadBoundary';
 import { useInitialLoadState } from '../../shared/hooks/useInitialLoadState';
 import { NotificationCenter } from '../../shared/components/NotificationCenter';
+import { PushEnablePrompt } from '../../shared/components/PushEnablePrompt';
+import { releasePushOnLogout } from '../../shared/services/pushTenant';
 import { MessageCenter } from '../../shared/components/MessageCenter';
 import { UnifiedSearch } from '../../shared/components/search/UnifiedSearch';
 import { UnifiedSearchPage } from '../search/UnifiedSearchPage';
@@ -32,7 +34,7 @@ import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppSettings } from '../../shared/context/appSettings';
-import { logout } from '../../shared/services/authService';
+import { logout, getStoredAuth } from '../../shared/services/authService';
 import {
   buildPageContent,
   buildModuleItems,
@@ -575,6 +577,8 @@ function DashboardPage() {
   const handleLogout = () => {
     clearPageSessionState(COMMON_CODE_PAGE_SESSION_KEY);
     clearPageSessionState(MENU_MANAGEMENT_PAGE_SESSION_KEY);
+    // 로그아웃 전에 세션을 읽어 둔다.
+    void releasePushOnLogout(getStoredAuth());
     logout();
     navigate('/login', { replace: true });
   };
@@ -984,6 +988,7 @@ function DashboardPage() {
                         ))}
                       </Menu>
                       <NotificationCenter />
+                      <PushEnablePrompt />
                       <MessageCenter />
                       <IconButton
                         aria-label="프로필 메뉴 열기"

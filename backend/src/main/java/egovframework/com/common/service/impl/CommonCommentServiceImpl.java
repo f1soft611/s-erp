@@ -40,7 +40,6 @@ public class CommonCommentServiceImpl extends EgovAbstractServiceImpl implements
     private static final String MENTION_INVALID_MESSAGE = "멘션 사용자 정보가 올바르지 않습니다.";
     private static final String MENTION_EVENT_TYPE = "SALES_COMMENT_MENTION";
     private static final String MENTION_SOURCE_TYPE = "SALES_COMMENT";
-    private static final String MENTION_TITLE = "영업 문서 댓글에 언급되었습니다.";
     private static final String MENTION_FALLBACK_SUMMARY = "댓글에서 언급되었습니다.";
 
     private final CommonCommentDAO commonCommentDAO;
@@ -115,17 +114,20 @@ public class CommonCommentServiceImpl extends EgovAbstractServiceImpl implements
     }
 
     @Override
-    public void notifyMentions(Long tenantId, Long commentId, String content, List<Long> recipientUserIds) {
+    public void notifyMentions(Long tenantId, String ownerType, Long commentId, String content,
+            List<Long> recipientUserIds) {
         if (recipientUserIds == null || recipientUserIds.isEmpty() || commentId == null) {
             return;
         }
         String summary = mentionSummary(content);
+        // 대상 종류는 resolveMentionRecipients 에서 이미 검증됐다.
+        String title = CommentOwner.fromName(ownerType).getAreaName() + " 문서 댓글에 언급되었습니다.";
         for (Long recipientUserId : recipientUserIds) {
             try {
                 notificationService.createEvent(tenantId, recipientUserId, MENTION_EVENT_TYPE,
-                    MENTION_SOURCE_TYPE, commentId, MENTION_TITLE, summary);
+                    MENTION_SOURCE_TYPE, commentId, title, summary);
             } catch (Exception e) {
-                LOGGER.error("영업 댓글 멘션 알림 생성 실패: {}", e.getClass().getSimpleName());
+                LOGGER.error("댓글 멘션 알림 생성 실패: {}", e.getClass().getSimpleName());
             }
         }
     }
