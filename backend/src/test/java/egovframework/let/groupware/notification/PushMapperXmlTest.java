@@ -131,7 +131,11 @@ class PushMapperXmlTest {
         assertTrue(deliveryClaim.contains("delivery.status = 'PROCESSING' AND delivery.lease_until <= CURRENT_TIMESTAMP"));
         assertTrue(deliveryInsert.contains("ON CONFLICT (outbox_id, subscription_id) DO NOTHING"));
         assertTrue(retry.contains("status = 'RETRY_WAIT'"));
-        assertTrue(retry.contains("next_attempt_at = #{nextAttemptAt"));
+        assertTrue(retry.contains(
+                "next_attempt_at = CURRENT_TIMESTAMP + (#{delaySeconds, jdbcType=BIGINT} * INTERVAL '1 second')"));
+        assertTrue(deliveryClaim.contains("LOCALTIMESTAMP - delivery.created_at"));
+        assertTrue(statement(mapper, "update", "markDeliveryPermanentFailure").contains("last_error_code"));
+        assertTrue(statement(mapper, "update", "markDeliveryExhausted").contains("last_error_code"));
         assertTrue(retry.contains("lease_token = #{leaseToken"));
         assertTrue(retry.contains("lease_until > CURRENT_TIMESTAMP"));
     }

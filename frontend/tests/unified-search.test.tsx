@@ -25,6 +25,7 @@ function Navigation() {
   const navigate = useNavigate();
   return <>
     <output data-testid="location">{location.pathname}{location.search}</output>
+    <output data-testid="state">{JSON.stringify(location.state)}</output>
     <button onClick={() => navigate(-1)}>뒤로</button>
   </>;
 }
@@ -325,6 +326,94 @@ describe('unified search', () => {
       expect(screen.getByTestId('location')).toHaveTextContent('/search?keyword=');
     },
   );
+
+  const orderDocument = () => {
+    const data = response('연관');
+    data.item.groups[1].items = [{
+      id: 10, type: 'DOCUMENT', title: 'SO-10 연관', description: '영업', path: '/sales/order/status',
+      docTypeLabel: '수주', target: { docType: 'SALES_ORDER', id: 10 },
+    } as never];
+    return data;
+  };
+  const relatedDocuments = { item: {
+    upstream: [],
+    downstream: [{ depth: 1, item: {
+      id: 20, type: 'DOCUMENT', title: 'DN-20', description: '2026-12-10', path: '/sales/delivery/delivery-status',
+      docTypeLabel: '출하등록', target: { docType: 'SALES_DELIVERY', id: 20 },
+    } }],
+    truncated: false,
+  } };
+
+  it('opens the detail of a document result with its target state', async () => {
+    api.apiGet.mockResolvedValue(orderDocument());
+    setup('/search?keyword=연관');
+    fireEvent.click(await screen.findByRole('button', { name: /^문서.*SO-10/ }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/sales/order/status');
+    expect(screen.getByTestId('state')).toHaveTextContent('"paramName":"salesOrderId","contentId":10');
+  });
+
+  it('shows related documents under a result and opens the chosen one', async () => {
+    api.apiGet.mockImplementation(async (url: string) => (
+      url.startsWith('/api/v1/search/related') ? relatedDocuments : orderDocument()));
+    setup('/search?keyword=연관');
+    fireEvent.click(await screen.findByRole('button', { name: 'SO-10 연관 연관 문서' }));
+    const child = await screen.findByRole('button', { name: /DN-20/ });
+    expect(api.apiGet).toHaveBeenCalledWith('/api/v1/search/related?docType=SALES_ORDER&id=10');
+    expect(screen.getByText('하위 문서')).toBeVisible();
+    expect(screen.queryByText('상위 문서')).not.toBeInTheDocument();
+    fireEvent.click(child);
+    expect(screen.getByTestId('state')).toHaveTextContent('"paramName":"deliveryId","contentId":20');
+  });
+
+  it('shows the related document error with retry and the empty state', async () => {
+    let fail = true;
+    api.apiGet.mockImplementation(async (url: string) => {
+      if (!url.startsWith('/api/v1/search/related')) return orderDocument();
+      if (fail) throw new Error('연관 조회 실패');
+      return { item: { upstream: [], downstream: [], truncated: false } };
+    });
+    setup('/search?keyword=연관');
+    fireEvent.click(await screen.findByRole('button', { name: 'SO-10 연관 연관 문서' }));
+    expect(await screen.findByText('연관 조회 실패')).toBeVisible();
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(await screen.findByText('연관 문서가 없습니다.')).toBeVisible();
+  });
+
+  it('offers related documents only on linkable business documents', async () => {
+    setup('/search?keyword=검색');
+    await screen.findByRole('tab', { name: '전체 26' });
+    expect(screen.queryByRole('button', { name: /연관 문서$/ })).not.toBeInTheDocument();
+  });
+
+  it('restores opened related documents and scroll position after going back', async () => {
+    api.apiGet.mockImplementation(async (url: string) => (
+      url.startsWith('/api/v1/search/related') ? relatedDocuments : orderDocument()));
+    setup('/search?keyword=연관');
+    fireEvent.click(await screen.findByRole('button', { name: 'SO-10 연관 연관 문서' }));
+    const child = await screen.findByRole('button', { name: /DN-20/ });
+    screen.getByRole('region', { name: '통합검색' }).scrollTop = 120;
+    fireEvent.click(child);
+    expect(screen.getByText('업무 화면')).toBeInTheDocument();
+
+    // 다시 조회가 끝나기 전에도 떠날 때 모습이 바로 보인다.
+    api.apiGet.mockImplementation(() => new Promise(() => undefined));
+    fireEvent.click(screen.getByRole('button', { name: '뒤로' }));
+    expect(screen.getByRole('button', { name: /DN-20/ })).toBeInTheDocument();
+    expect(screen.queryByText('검색 중입니다.')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '통합검색' }).scrollTop).toBe(120);
+  });
+
+  it('starts collapsed when the same search is submitted again', async () => {
+    api.apiGet.mockImplementation(async (url: string) => (
+      url.startsWith('/api/v1/search/related') ? relatedDocuments : orderDocument()));
+    setup('/search?keyword=연관');
+    fireEvent.click(await screen.findByRole('button', { name: 'SO-10 연관 연관 문서' }));
+    fireEvent.click(await screen.findByRole('button', { name: /DN-20/ }));
+    submit('연관');
+    await screen.findByRole('button', { name: 'SO-10 연관 연관 문서' });
+    expect(screen.queryByRole('button', { name: /DN-20/ })).not.toBeInTheDocument();
+  });
 
   it('opens a selected result in its existing detail route', async () => {
     setup('/search?keyword=검색');

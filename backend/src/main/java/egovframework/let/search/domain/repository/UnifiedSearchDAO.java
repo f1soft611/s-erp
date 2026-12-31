@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import egovframework.let.search.domain.model.BusinessDocumentRowVO;
 import egovframework.let.search.domain.model.CommentMatchVO;
 import egovframework.let.search.domain.model.FileRowVO;
+import egovframework.let.search.domain.model.RelatedLinkVO;
 
 /**
  * 통합검색 업무 문서 조회 DAO. params: tenantId, loginCode, userId(작업표준서 작성자 비교용 uniqId), keyword(escapeLike 적용), types, firstIndex,
@@ -53,6 +54,18 @@ public class UnifiedSearchDAO extends EgovAbstractMapper {
     @SuppressWarnings("unchecked")
     public List<CommentMatchVO> selectMatchedComments(Map<String, Object> params) throws Exception {
         return selectList("UnifiedSearchDAO.selectMatchedComments", params);
+    }
+
+    /** 삭제되지 않은 문서 헤더(작성자 제한 없음). params: tenantId, type(SearchDocType), ids(쉼표 구분). */
+    @SuppressWarnings("unchecked")
+    public List<BusinessDocumentRowVO> selectDocumentHeaders(Map<String, Object> params) throws Exception {
+        return selectList("UnifiedSearchDAO.selectDocumentHeaders", params);
+    }
+
+    /** 문서 연결. params: tenantId, link(RelatedDocLink), ids(쉼표 구분), downstream(ids 가 상위 쪽인지). */
+    @SuppressWarnings("unchecked")
+    public List<RelatedLinkVO> selectRelatedLinks(Map<String, Object> params) throws Exception {
+        return selectList("UnifiedSearchDAO.selectRelatedLinks", params);
     }
 
     /** LIKE 와일드카드 및 이스케이프 문자(\, %, _)를 \ 로 이스케이프한다. null 은 빈 문자열. */

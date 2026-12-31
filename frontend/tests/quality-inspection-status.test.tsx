@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiGet, apiPost, apiPut } from '../src/shared/services/apiClient';
@@ -101,6 +101,17 @@ describe('QualityInspectionStatusPage', () => {
     const listCalls = apiGetMock.mock.calls.map(([path]) => path as string).filter((path) => path.startsWith(STATUS_PATH));
     expect(listCalls.length).toBeGreaterThan(0);
     expect(listCalls.every((path) => path.includes('status=ACTIVE'))).toBe(true);
+  });
+
+  it('reopens the inspection detail after going back', async () => {
+    const { router } = renderPage();
+    const grid = await screen.findByRole('grid', { name: '자재수입검사현황 목록' });
+    await waitFor(() => expect(within(grid).getAllByText('정상').length).toBeGreaterThan(0));
+    fireEvent.click(within(grid).getAllByRole('button', { name: 'QI-20261117-0001 상세 보기' })[0]);
+    await screen.findByText('검사번호: QI-20261117-0001');
+    await act(async () => { await router.navigate('/away'); });
+    await act(async () => { await router.navigate(-1); });
+    expect(await screen.findByText('검사번호: QI-20261117-0001')).toBeInTheDocument();
   });
 
   it('opens the detail from the inspection number and summarizes the quantities and the pass rate', async () => {
@@ -230,10 +241,11 @@ function renderPage(initialEntry = '/') {
         ),
       },
       { path: '/materials/arrival/arrival-status', element: <ArrivalStatusLocation /> },
+      { path: '/away', element: <div>다른 화면</div> },
     ],
     { initialEntries: [initialEntry] },
   );
-  return render(<NotificationProvider><RouterProvider router={router} /></NotificationProvider>);
+  return { ...render(<NotificationProvider><RouterProvider router={router} /></NotificationProvider>), router };
 }
 
 function row(detailId: number): QualityInspectionStatusRow {

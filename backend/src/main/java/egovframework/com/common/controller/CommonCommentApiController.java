@@ -98,7 +98,8 @@ public class CommonCommentApiController {
                 request.getContent(), user.getId(), user.getName(), request.getParentCommentId());
         // 알림은 댓글 저장(트랜잭션 종료) 이후에 만들고, 실패해도 댓글은 유지한다.
         if (!mentionRecipients.isEmpty()) {
-            commonCommentService.notifyMentions(user.getTenantId(), created.getCommentId(), request.getContent(), mentionRecipients);
+            commonCommentService.notifyMentions(user.getTenantId(), request.getOwnerType(), created.getCommentId(),
+                    request.getContent(), mentionRecipients);
         }
         HashMap<String, Object> resultMap = new HashMap<>();
         resultMap.put("item", created);

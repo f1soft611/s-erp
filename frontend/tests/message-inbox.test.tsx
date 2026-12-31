@@ -1,3 +1,4 @@
+import { AwayAndBack, goAway, goBack } from './helpers/awayAndBack';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -469,5 +470,26 @@ describe('MessageInboxPage', () => {
     render(<MemoryRouter><MessageInboxPage /></MemoryRouter>);
     expect(await screen.findByText('쪽지함을 불러오지 못했습니다.')).toBeInTheDocument();
     expect(screen.queryByText(/서버에 연결하지 못했습니다/)).not.toBeInTheDocument();
+  });
+});
+
+describe('MessageInboxPage back navigation', () => {
+  it('reopens the conversation with the reply draft', async () => {
+    mocks.listMessageThreads.mockResolvedValue({
+      resultList: [{
+        threadId: 31, subject: '일정 확인', updatedAt: '2026-10-30T09:30:00', otherUserId: 22, otherUserName: '홍길동',
+        latestContent: '확인', latestMessageAt: '2026-10-30T09:30:00', unreadCount: 0,
+      }],
+    });
+    mocks.getThreadMessages.mockResolvedValue(dayPage([chatMessage(81, '되살릴 대화', '2026-10-30T09:30:00')]));
+    mocks.markThreadRead.mockResolvedValue(undefined);
+    render(<AwayAndBack><MessageInboxPage /></AwayAndBack>);
+    fireEvent.click(await screen.findByRole('button', { name: /홍길동/ }));
+    await screen.findByText('되살릴 대화');
+    fireEvent.change(screen.getByRole('textbox', { name: /답장/ }), { target: { value: '작성 중인 답장' } });
+    goAway();
+    goBack();
+    expect(await screen.findByText('되살릴 대화')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /답장/ })).toHaveValue('작성 중인 답장');
   });
 });

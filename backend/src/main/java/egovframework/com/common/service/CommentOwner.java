@@ -32,6 +32,19 @@ public enum CommentOwner {
         this.menuPath = menuPath;
     }
 
+    /** 알림 문구에 쓰는 업무 이름. */
+    public String getAreaName() {
+        String prefix = name().substring(0, name().indexOf('_'));
+        switch (prefix) {
+            case "SALES": return "영업";
+            case "PURCHASE": return "구매자재";
+            case "QUALITY": return "품질";
+            case "PRODUCTION": return "생산";
+            case "STOCK": return "재고";
+            default: return "기준정보";
+        }
+    }
+
     public String getMenuPath() {
         return menuPath;
     }

@@ -3,6 +3,7 @@ import { Profiler, type ComponentProps } from 'react';
 import { createTheme } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAttachmentIconMeta } from '../src/shared/components/feed/attachmentIconMeta';
+import { MemoryRouter } from 'react-router-dom';
 import { DashboardContent } from '../src/pages/dashboard/components/DashboardContent';
 import type { MenuPermission, ModuleItem } from '../src/pages/dashboard/types/dashboard';
 import { readStoredViewMode } from '../src/shared/components/view-mode/viewModeStorage';
@@ -930,4 +931,34 @@ it('shows all three breadcrumb levels for the archive page', async () => {
     screen.getByText('그룹웨어 > 커뮤니티 > 자료실'),
   ).toBeInTheDocument();
   await screen.findByText('업무 가이드.pdf');
+});
+
+describe('통합검색에서 연 자료실 게시글', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.sessionStorage.clear();
+    archiveServices.getSystemDate.mockResolvedValue('2026-12-31');
+    archiveServices.fetchCommonCodeGroups.mockResolvedValue([{ id: 8, groupCode: 'WF_ARCHIVE_CATEGORY', useAt: 'Y' }]);
+    archiveServices.fetchCommonCodeItems.mockResolvedValue([]);
+    archiveServices.fetchArchiveFiles.mockResolvedValue({ resultCnt: 2, resultList: [
+      { boardFileId: 1, postId: 11, fileName: '대상자료.pdf' },
+      { boardFileId: 2, postId: 12, fileName: '다른자료.pdf' },
+    ] });
+  });
+
+  it('그 게시글의 파일만 보여 주고 전체 보기로 해제한다', async () => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/', state: { shortLinkDetail: { paramName: 'archivePostId', contentId: 11 } } }]}>
+        <DashboardContent selectedModule={moduleItem} currentMenuName="자료실" currentPageKey="archive"
+          breadcrumbItems={['그룹웨어', '자료실']} content={{ title: '자료실', description: '', cards: [], items: [] }}
+          selectedMenuPermissions={adminPermissions} />
+      </MemoryRouter>,
+    );
+    const grid = await archiveGrid();
+    expect(await grid.findByText('대상자료.pdf')).toBeInTheDocument();
+    await waitFor(() => expect(grid.queryByText('다른자료.pdf')).not.toBeInTheDocument());
+    expect(screen.getByText('검색한 게시글의 파일만 표시합니다.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '전체 보기' }));
+    expect(await (await archiveGrid()).findByText('다른자료.pdf')).toBeInTheDocument();
+  });
 });

@@ -3,6 +3,8 @@ import EditNoteOutlined from '@mui/icons-material/EditNoteOutlined';
 import FavoriteBorderOutlined from '@mui/icons-material/FavoriteBorderOutlined';
 import TaskAltOutlined from '@mui/icons-material/TaskAltOutlined';
 import { Alert, Box, Button, CircularProgress, List, MenuItem, TextField } from '@mui/material';
+import { useEntryScroll, useEntryState } from '../../../shared/hooks/useEntryState';
+import { reloadPages } from '../../../shared/utils/reloadPages';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -43,14 +45,16 @@ const MODULES: Array<{ value: string; label: string }> = [
 /** 알림함 `내 활동` 탭: 내가 한 변경·댓글·결재 처리·좋아요/북마크를 최신순으로 보여 준다. */
 export function NotificationMyActivityPanel() {
   const navigate = useNavigate();
-  const [kind, setKind] = useState<KindFilter>('ALL');
-  const [moduleCd, setModuleCd] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [items, setItems] = useState<MyActivityItem[]>([]);
-  const [nextBefore, setNextBefore] = useState<string | null>(null);
-  const [hasNext, setHasNext] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [kind, setKind] = useEntryState<KindFilter>('activity.kind', 'ALL');
+  const [moduleCd, setModuleCd] = useEntryState('activity.moduleCd', '');
+  const [from, setFrom] = useEntryState('activity.from', '');
+  const [to, setTo] = useEntryState('activity.to', '');
+  const [items, setItems] = useEntryState<MyActivityItem[]>('activity.items', []);
+  const [nextBefore, setNextBefore] = useEntryState<string | null>('activity.nextBefore', null);
+  const [hasNext, setHasNext] = useEntryState('activity.hasNext', false);
+  const [loading, setLoading] = useState(items.length === 0);
+  const restored = useRef(items.length > 0 ? { count: items.length, conditions: JSON.stringify([kind, moduleCd, from, to]) } : null);
+  const listRef = useEntryScroll<HTMLUListElement>('inbox.scroll.activity', !loading && items.length > 0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const requestId = useRef(0);
@@ -86,14 +90,30 @@ export function NotificationMyActivityPanel() {
         setLoadingMore(false);
       }
     }
-  }, [filtersOf]);
+  }, [filtersOf, setItems, setHasNext, setNextBefore]);
 
   useEffect(() => {
     // 기간은 시작·종료가 모두 채워졌을 때(또는 모두 비었을 때)만 조회한다.
     if (!periodReady) return undefined;
-    void load();
+    if (restored.current?.conditions === JSON.stringify([kind, moduleCd, from, to])) {
+      const id = ++requestId.current;
+      void reloadPages<MyActivityItem, string>(async (before) => {
+        const page = await listMyActivities(filtersOf(), before);
+        return { items: page.items, next: page.hasNext ? page.nextBefore : null };
+      }, restored.current.count).then((loaded) => {
+        if (id !== requestId.current) return;
+        setItems(loaded.items);
+        setHasNext(loaded.next !== null);
+        setNextBefore(loaded.next);
+      }, () => {
+        if (id === requestId.current) setError('내 활동을 불러오지 못했습니다.');
+      });
+    } else {
+      restored.current = null;
+      void load();
+    }
     return () => { requestId.current += 1; };
-  }, [load, periodReady]);
+  }, [load, periodReady, kind, moduleCd, from, to, filtersOf, setItems, setHasNext, setNextBefore]);
 
   const open = (item: MyActivityItem) => {
     const target = resolveActivityTarget(item);
@@ -138,7 +158,7 @@ export function NotificationMyActivityPanel() {
         ) : items.length === 0 && !error ? (
           <InboxEmptyState>활동 기록이 없습니다.</InboxEmptyState>
         ) : (
-          <List disablePadding>
+          <List disablePadding ref={listRef}>
             {items.map((item) => {
               const openable = resolveActivityTarget(item) !== null;
               const detail = [item.docNo, item.excerpt, openable ? null : '이동할 수 없는 기록입니다.']

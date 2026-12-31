@@ -9,6 +9,8 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import { useInRouterContext } from 'react-router-dom';
+import { useOpenDetailFromQuery } from '../../../../shared/hooks/useOpenDetailFromQuery';
 import { CommonCodeItemHelpDialog } from '../../../../shared/components/common-code/CommonCodeItemHelpDialog';
 import { CommonDialog } from '../../../../shared/components/CommonDialog';
 import { PageHeader } from '../../../../shared/components/PageHeader';
@@ -226,6 +228,12 @@ function buildBrowserRows(
   ];
 }
 
+/** 통합검색에서 넘어온 게시글 ID를 읽는다. */
+function ArchivePostTarget({ onOpen }: { onOpen: (postId: number) => void }) {
+  useOpenDetailFromQuery('archivePostId', onOpen);
+  return null;
+}
+
 export function ArchiveBoardPage({
   selectedModule,
   currentMenuName,
@@ -265,6 +273,9 @@ export function ArchiveBoardPage({
   const [editingFile, setEditingFile] = useState<ArchiveFileRow | null>(null);
   const [deletingFile, setDeletingFile] = useState<ArchiveFileRow | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const inRouter = useInRouterContext();
+  // 값이 있으면 그 게시글의 파일만 보여 준다.
+  const [targetPostId, setTargetPostId] = useState<number | null>(null);
 
   // 읽기·쓰기는 역할별 메뉴 권한을 따른다. 수정·삭제는 여기에 더해 본인이 올린 자료(row.owned)만 가능하다.
   const canCreate = Boolean(selectedMenuPermissions?.create);
@@ -312,6 +323,13 @@ export function ArchiveBoardPage({
     searchSession,
     setSearchSession,
   ]);
+  // 저장된 검색 조건에 걸려 빠지지 않도록 전체에서 찾는다(저장된 조건은 바꾸지 않는다).
+  useEffect(() => {
+    if (targetPostId === null || !defaultsInitialized) return;
+    setCurrentFolderCode('');
+    setSearchDraft('');
+    setArchiveFilters({ keyword: '', folderCode: '', uploadedFrom: '', uploadedTo: '', fileType: 'ALL' });
+  }, [targetPostId, defaultsInitialized, setArchiveFilters]);
   const reloadList = async () => {
     archiveList.retry();
   };
@@ -335,28 +353,53 @@ export function ArchiveBoardPage({
           archiveList.filters.uploadedTo,
           defaultDateRange,
         );
+  const visibleFiles = useMemo(
+    () => (targetPostId === null
+      ? archiveList.rows
+      : archiveList.rows.filter((file) => String(file.postId) === String(targetPostId))),
+    [archiveList.rows, targetPostId],
+  );
   const rows = useMemo(
     () =>
       buildBrowserRows(
         categories.categories,
-        archiveList.rows,
-        currentFolderCode,
+        visibleFiles,
+        // 게시글 파일만 볼 때는 폴더 행 없이 파일 구역만 만든다.
+        targetPostId === null ? currentFolderCode : String(targetPostId),
         archiveList.filters.keyword,
       ),
     [
       archiveList.filters.keyword,
-      archiveList.rows,
+      visibleFiles,
+      targetPostId,
       categories.categories,
       currentFolderCode,
     ],
   );
-  const fileCount = archiveList.rows.length;
+  const fileCount = visibleFiles.length;
+
+  const showAllFiles = () => {
+    setTargetPostId(null);
+    const values = searchSession?.detailValues ?? detailValues;
+    const range = getDateRange(values.uploadedAt);
+    const folderCode = searchSession?.folderCode ?? '';
+    setCurrentFolderCode(folderCode);
+    setSearchDraft(searchSession?.keyword ?? '');
+    setArchiveFilters({
+      keyword: searchSession?.keyword ?? '',
+      folderCode,
+      uploadedFrom: range.from,
+      uploadedTo: range.to,
+      fileType: getFileType(values.fileType),
+    });
+  };
 
   const applySearch = (
     values: Record<string, PageSearchFieldValue>,
     session: ArchiveSearchSession,
   ) => {
     const dateRange = getDateRange(values.uploadedAt);
+    setTargetPostId(null);
     archiveList.setFilters({
       keyword: session.keyword,
       folderCode: session.folderCode,
@@ -370,6 +413,7 @@ export function ArchiveBoardPage({
 
   const handleDefaultSearch = () => {
     if (!defaultsInitialized) return;
+    setTargetPostId(null);
     const session = {
       keyword: searchDraft.trim(),
       folderCode: currentFolderCode,
@@ -401,6 +445,7 @@ export function ArchiveBoardPage({
   };
 
   const handleFolderChange = (folderCode: string) => {
+    setTargetPostId(null);
     setCurrentFolderCode(folderCode);
     const session: ArchiveSearchSession = {
       keyword: archiveList.filters.keyword,
@@ -416,7 +461,7 @@ export function ArchiveBoardPage({
 
   // 트리·그리드 폴더 행·주소 경로가 모두 이 함수를 거쳐 이동 기록에 쌓인다.
   const goToFolder = (folderCode: string) => {
-    if (folderCode === currentFolderCode) return;
+    if (folderCode === currentFolderCode && targetPostId === null) return;
     folderHistory.push(folderCode);
     handleFolderChange(folderCode);
   };
@@ -465,7 +510,7 @@ export function ArchiveBoardPage({
   // 알림이 하나도 없을 때는 래퍼가 간격을 만들지 않게 한다(검색 영역과 탐색기 사이 빈 여백 방지).
   const hasNotice = Boolean(
     defaultsError || showReadDenied || categories.error || archiveList.error
-      || showEmptyNotice || isProcessing,
+      || showEmptyNotice || isProcessing || targetPostId !== null,
   );
 
   return (
@@ -482,6 +527,7 @@ export function ArchiveBoardPage({
         overflow: 'hidden',
       }}
     >
+      {inRouter ? <ArchivePostTarget onOpen={setTargetPostId} /> : null}
       <PageHeader
         breadcrumbItems={[selectedModule.name, '커뮤니티', currentMenuName]}
         description={content.description}
@@ -556,6 +602,7 @@ export function ArchiveBoardPage({
           const range = getDateRange(values.uploadedAt);
           setDetailValues(values);
           setSearchDraft('');
+          setTargetPostId(null);
           const session = {
             keyword: '',
             folderCode: currentFolderCode,
@@ -631,6 +678,11 @@ export function ArchiveBoardPage({
             </Alert>
           ) : null}
           {isProcessing ? <Alert severity="info">요청 처리 중입니다.</Alert> : null}
+          {targetPostId !== null ? (
+            <Alert severity="info" action={<Button color="inherit" size="small" onClick={showAllFiles}>전체 보기</Button>}>
+              검색한 게시글의 파일만 표시합니다.
+            </Alert>
+          ) : null}
           {showEmptyNotice ? (
             <Alert severity="info">조건에 맞는 파일이 없습니다.</Alert>
           ) : null}

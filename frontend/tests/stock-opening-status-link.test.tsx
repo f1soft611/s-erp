@@ -59,6 +59,11 @@ describe('기초재고현황 근거 문서 링크 수신', () => {
     expect(await screen.findByText('문서번호: SB-20261205-0001')).toBeInTheDocument();
   });
 
+  it('통합검색·공유 링크의 state.shortLinkDetail로 들어와도 상세를 연다', async () => {
+    renderPage({ shortLinkDetail: { paramName: 'openingId', contentId: 55 } });
+    expect(await screen.findByText('문서번호: SB-20261205-0001')).toBeInTheDocument();
+  });
+
   it('잘못된 openingId는 무시한다', async () => {
     renderPage({ openingId: 'abc' });
     await screen.findByRole('grid', { name: '기초재고현황 목록' });

@@ -73,6 +73,14 @@ describe('push subscription service', () => {
     apiDelete.mockResolvedValue({ unsubscribed: true });
   });
 
+  it('shares one server call between screens that check the status at the same time', async () => {
+    installBrowser({ permission: 'default' });
+    await Promise.all([getPushSubscriptionStatus(), getPushSubscriptionStatus()]);
+    expect(apiGet).toHaveBeenCalledTimes(1);
+    await getPushSubscriptionStatus();
+    expect(apiGet).toHaveBeenCalledTimes(2);
+  });
+
   it('checks status without requesting notification permission', async () => {
     const browser = installBrowser({ permission: 'default' });
     await getPushSubscriptionStatus();

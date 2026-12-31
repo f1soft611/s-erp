@@ -5,7 +5,7 @@ import {
   type PushSubscriptionStatus,
 } from './pushSubscriptionApi';
 import { getStoredAuth } from './authService';
-import { isOtherTenantSubscription, rememberPushTenant } from './pushTenant';
+import { isOtherOwnerSubscription, rememberPushOwner } from './pushTenant';
 
 export type PushDeviceState = 'loading' | 'enabled' | 'disabled' | 'denied' | 'unsupported' | 'error';
 
@@ -95,7 +95,15 @@ async function currentRegistration(): Promise<PushRegistration | null> {
   return registration && isRegistration(registration) ? registration : null;
 }
 
-export async function getPushSubscriptionStatus(): Promise<PushDeviceStatus> {
+let pendingStatus: Promise<PushDeviceStatus> | null = null;
+
+/** 동시에 묻는 화면은 서버 호출 하나를 함께 쓴다(서버 한도는 사용자당 분당 10회). */
+export function getPushSubscriptionStatus(): Promise<PushDeviceStatus> {
+  pendingStatus ??= readStatus().finally(() => { pendingStatus = null; });
+  return pendingStatus;
+}
+
+async function readStatus(): Promise<PushDeviceStatus> {
   const reason = browserSupportError();
   if (reason) return { state: 'unsupported', reason };
 
@@ -108,6 +116,11 @@ export async function getPushSubscriptionStatus(): Promise<PushDeviceStatus> {
   return Notification.permission === 'denied'
     ? { ...deviceStatus, state: 'denied' }
     : deviceStatus;
+}
+
+function rememberOwner(): void {
+  const auth = getStoredAuth();
+  rememberPushOwner(auth?.tenantCode, auth?.userId);
 }
 
 export async function enablePushOnCurrentDevice(): Promise<PushDeviceStatus> {
@@ -129,13 +142,13 @@ export async function enablePushOnCurrentDevice(): Promise<PushDeviceStatus> {
   );
   if (!status.enabled) throw new Error('웹 푸시 기능을 사용할 수 없습니다.');
   if (subscription && status.currentDevice.subscribed) {
-    rememberPushTenant(getStoredAuth()?.tenantCode);
+    rememberOwner();
     return statusFromApi(status, true);
   }
 
   // 테넌트마다 DB가 달라, 다른 테넌트에서 만든 구독을 그대로 쓰면 그쪽 알림이 계속 온다.
   // 새 주소를 만들면 이전 주소는 만료 응답을 받아 꺼진다.
-  if (subscription && isOtherTenantSubscription(getStoredAuth()?.tenantCode)) {
+  if (subscription && isOtherOwnerSubscription(getStoredAuth()?.tenantCode, getStoredAuth()?.userId)) {
     await subscription.unsubscribe();
     subscription = null;
   }
@@ -152,7 +165,7 @@ export async function enablePushOnCurrentDevice(): Promise<PushDeviceStatus> {
 
   try {
     const registrationResult = await registerPushSubscription(readSubscription(subscription));
-    rememberPushTenant(getStoredAuth()?.tenantCode);
+    rememberOwner();
     return {
       state: 'enabled',
       enabled: true,

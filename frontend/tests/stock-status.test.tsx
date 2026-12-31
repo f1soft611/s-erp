@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StockLedgerPanel } from '../src/pages/stock/status/components/StockLedgerPanel';
@@ -312,10 +312,11 @@ describe('재고현황 화면', () => {
           ),
         },
         { path: '/stock/opening-status', element: <LedgerLocation /> },
+        { path: '/away', element: <div>다른 화면</div> },
       ],
       { initialEntries: ['/'] },
     );
-    return render(<RouterProvider router={router} />);
+    return { ...render(<RouterProvider router={router} />), router };
   }
 
   it('LOT별 현재고를 조회해 소비기한 문구와 총수량을 보여 준다', async () => {
@@ -357,6 +358,15 @@ describe('재고현황 화면', () => {
     await waitFor(() =>
       expect(screen.getByTestId('moved')).toHaveTextContent('/stock/opening-status {"openingId":55}'),
     );
+  });
+
+  it('뒤로 돌아오면 열어 둔 수불 이력을 다시 보여 준다', async () => {
+    const { router } = renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'M-101 수불 이력 보기' }));
+    await screen.findByLabelText('수불 이력 목록');
+    await act(async () => { await router.navigate('/away'); });
+    await act(async () => { await router.navigate(-1); });
+    expect(await screen.findByLabelText('수불 이력 목록')).toHaveTextContent('기초재고');
   });
 
   it('첫 조회가 실패하면 다시 불러오기 안내를 보이고, 다시 시도하면 목록을 보인다', async () => {

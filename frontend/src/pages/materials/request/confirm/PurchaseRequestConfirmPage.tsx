@@ -62,6 +62,7 @@ import type {
   PurchaseRequestConfirmCandidate,
 } from './types/purchaseRequestConfirm.types';
 import { usePageMessages } from '../../../../shared/hooks/usePageMessages';
+import { useOpenDetailFromQuery } from '../../../../shared/hooks/useOpenDetailFromQuery';
 import { useServerDateDefault } from '../../../../shared/hooks/useServerDateDefault';
 import { FormDateField } from '../../../../shared/components/FormDateField';
 import { normalizeFormDate } from '../../../../shared/components/formDateUtils';
@@ -248,6 +249,13 @@ export function PurchaseRequestConfirmPage({
       applyLoaded(await getPurchaseConfirm(item.purchaseConfirmId));
     });
   }, [applyLoaded, runBusy]);
+
+  // 통합검색에서 넘어온 확정을 바로 연다.
+  useOpenDetailFromQuery('purchaseConfirmId', (purchaseConfirmId) => {
+    void runBusy(async () => {
+      applyLoaded(await getPurchaseConfirm(purchaseConfirmId));
+    });
+  });
 
   const handleNew = useCallback(async () => {
     if (busyRef.current) return;

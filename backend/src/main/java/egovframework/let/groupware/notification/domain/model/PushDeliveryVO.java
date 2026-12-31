@@ -17,6 +17,8 @@ public class PushDeliveryVO {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private LocalDateTime completedAt;
+    /** 생성 후 지난 시간(초). 발송 대상을 확보할 때 DB 시계로 잰다. */
+    private Long ageSeconds;
 
     public Long getDeliveryId() { return deliveryId; }
     public void setDeliveryId(Long deliveryId) { this.deliveryId = deliveryId; }
@@ -42,4 +44,6 @@ public class PushDeliveryVO {
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
     public LocalDateTime getCompletedAt() { return completedAt; }
     public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
+    public Long getAgeSeconds() { return ageSeconds; }
+    public void setAgeSeconds(Long ageSeconds) { this.ageSeconds = ageSeconds; }
 }

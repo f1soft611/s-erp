@@ -1,3 +1,4 @@
+import { AwayAndBack, goAway, goBack } from './helpers/awayAndBack';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -106,5 +107,23 @@ describe('NotificationBookmarksPanel', () => {
     expect(await screen.findByText('북마크 목록을 불러오지 못했습니다.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
     expect(await screen.findByText('공지 제목')).toBeInTheDocument();
+  });
+});
+
+describe('NotificationBookmarksPanel back navigation', () => {
+  it('shows the loaded bookmarks again and reloads the same number of rows', async () => {
+    mocks.listBookmarks.mockReset();
+    mocks.listBookmarks.mockImplementation(async (before?: number) => (before
+      ? { items: [item(20, 'NOTICE', 4, '둘째 쪽')], hasNext: false, nextBeforeReactionId: null }
+      : { items: [item(30, 'NOTICE', 3, '첫 쪽')], hasNext: true, nextBeforeReactionId: 30 }));
+    render(<AwayAndBack><NotificationBookmarksPanel /></AwayAndBack>);
+    fireEvent.click(await screen.findByRole('button', { name: '더 보기' }));
+    await screen.findByText('둘째 쪽');
+    goAway();
+    mocks.listBookmarks.mockClear();
+    goBack();
+    expect(screen.getByText('둘째 쪽')).toBeInTheDocument();
+    await waitFor(() => expect(mocks.listBookmarks).toHaveBeenCalledTimes(2));
+    expect(screen.getByText('첫 쪽')).toBeInTheDocument();
   });
 });

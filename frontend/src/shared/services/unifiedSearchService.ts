@@ -1,5 +1,5 @@
 import { apiGet } from './apiClient';
-import type { SearchResponse, SearchType } from '../types/unifiedSearch.types';
+import type { RelatedDocuments, SearchResponse, SearchType } from '../types/unifiedSearch.types';
 
 export async function searchUnified(
   keyword: string,
@@ -13,5 +13,11 @@ export async function searchUnified(
     limit: type === 'ALL' ? '5' : '10',
   });
   const result = await apiGet<{ item: SearchResponse }>(`/api/v1/search?${params}`);
+  return result.item;
+}
+
+export async function fetchRelatedDocuments(docType: string, id: number): Promise<RelatedDocuments> {
+  const params = new URLSearchParams({ docType, id: String(id) });
+  const result = await apiGet<{ item: RelatedDocuments }>(`/api/v1/search/related?${params}`);
   return result.item;
 }

@@ -3,6 +3,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import { Box, IconButton, TextField } from '@mui/material';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useOpenDetailFromQuery } from '../../../../shared/hooks/useOpenDetailFromQuery';
 import { F1Grid } from '@f1soft/f1-grid';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
@@ -86,6 +87,8 @@ export function StockOpeningStatusPage({
     openDetail(requestedOpeningId);
     navigate(location.pathname, { replace: true, state: null });
   }, [location.pathname, navigate, openDetail, requestedOpeningId]);
+  // 통합검색·공유 링크로 들어오면(state.shortLinkDetail) 해당 상세를 연다.
+  useOpenDetailFromQuery('openingId', openDetail);
   const handleSaved = useCallback(() => {
     refreshDetail();
     refreshListQuietly();

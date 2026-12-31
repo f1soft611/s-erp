@@ -1,3 +1,4 @@
+import { AwayAndBack, goAway, goBack } from './helpers/awayAndBack';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -407,5 +408,52 @@ describe('NotificationInboxPage', () => {
     render(<MemoryRouter><NotificationInboxPage /></MemoryRouter>);
     expect(await screen.findByText('알림함을 불러오지 못했습니다.')).toBeInTheDocument();
     expect(screen.queryByText(/서버에 연결하지 못했습니다/)).not.toBeInTheDocument();
+  });
+});
+
+describe('NotificationInboxPage back navigation', () => {
+  const alert = (notificationId: number) => ({
+    notificationId, eventType: 'APPROVAL_WORKFLOW', sourceType: 'APPROVAL_STATUS_EVENT', sourceId: notificationId,
+    targetId: 1, title: `알림 ${notificationId}`, summary: '', createdAt: '2026-10-30T09:30:00',
+    readAt: '2026-10-30T09:32:00',
+  });
+
+  beforeEach(() => {
+    mocks.listNotifications.mockReset();
+  });
+
+  it('keeps the filter and the loaded rows, showing them before the refetch finishes', async () => {
+    mocks.listNotifications.mockImplementation(async (query: { beforeNotificationId?: number }) => (
+      query.beforeNotificationId
+        ? { resultList: [alert(1)], hasNext: false, nextBeforeNotificationId: null }
+        : { resultList: [alert(2)], hasNext: true, nextBeforeNotificationId: 2 }));
+    render(<AwayAndBack><NotificationInboxPage /></AwayAndBack>);
+    await screen.findByText('알림 2');
+    fireEvent.click(screen.getByRole('button', { name: '읽지 않음' }));
+    fireEvent.click(await screen.findByRole('button', { name: '더 보기' }));
+    await screen.findByText('알림 1');
+    goAway();
+
+    mocks.listNotifications.mockReset();
+    mocks.listNotifications.mockImplementation(() => new Promise(() => undefined));
+    goBack();
+    expect(screen.getByText('알림 1')).toBeInTheDocument();
+    expect(screen.getByText('알림 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '읽지 않음' })).toHaveAttribute('aria-pressed', 'true');
+    expect(mocks.listNotifications).toHaveBeenCalledWith(expect.objectContaining({ unreadOnly: true }));
+  });
+
+  it('keeps the selected tab and the activity filter', async () => {
+    mocks.listNotifications.mockResolvedValue({ resultList: [], hasNext: false, nextBeforeNotificationId: null });
+    activityMocks.listMyActivities.mockResolvedValue({ items: [], hasNext: false, nextBefore: null });
+    render(<AwayAndBack><NotificationInboxPage /></AwayAndBack>);
+    fireEvent.click(screen.getByRole('tab', { name: '내 활동' }));
+    fireEvent.click(await screen.findByRole('button', { name: '댓글' }));
+    fireEvent.change(screen.getByLabelText('시작일'), { target: { value: '2026-12-01' } });
+    goAway();
+    goBack();
+    expect(screen.getByRole('tab', { name: '내 활동' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: '댓글' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('시작일')).toHaveValue('2026-12-01');
   });
 });

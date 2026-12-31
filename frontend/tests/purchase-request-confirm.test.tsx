@@ -364,6 +364,13 @@ describe('purchase request confirm page (batch)', () => {
     expect(screen.getByLabelText('요청 건수 / 품목 수')).toHaveValue('1 / 1');
   });
 
+  it('통합검색에서 넘어온 확정 ID의 확정을 바로 연다', async () => {
+    currentConfirm = confirmItem('Y');
+    renderPage({ read: true }, { shortLinkDetail: { paramName: 'purchaseConfirmId', contentId: 9 } });
+    await waitFor(() => expect(screen.getByLabelText('확정번호')).toHaveValue('MC-20261112-0001'));
+    expect(apiGetMock).toHaveBeenCalledWith('/api/v1/materials/purchase-request-confirms/9');
+  });
+
   it('hides write actions without update permission', async () => {
     renderPage({ read: true });
     expect(await screen.findByRole('button', { name: '확정 불러오기' })).toBeInTheDocument();
@@ -372,7 +379,7 @@ describe('purchase request confirm page (batch)', () => {
   });
 });
 
-function renderPage(permissions: { read: boolean; update?: boolean } = { read: true, update: true }) {
+function renderPage(permissions: { read: boolean; update?: boolean } = { read: true, update: true }, state?: unknown) {
   const router = createMemoryRouter([{
     path: '/',
     element: (
@@ -384,7 +391,7 @@ function renderPage(permissions: { read: boolean; update?: boolean } = { read: t
         selectedMenuPermissions={permissions}
       />
     ),
-  }], { initialEntries: ['/'] });
+  }], { initialEntries: [{ pathname: '/', state }] });
   return render(<NotificationProvider><RouterProvider router={router} /></NotificationProvider>);
 }
 

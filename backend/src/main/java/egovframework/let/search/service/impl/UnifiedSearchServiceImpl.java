@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -35,10 +36,9 @@ import egovframework.let.search.domain.model.SearchFileParent;
 import egovframework.let.search.domain.model.SearchGroupVO;
 import egovframework.let.search.domain.model.SearchItemVO;
 import egovframework.let.search.domain.model.SearchResponseVO;
+import egovframework.let.search.domain.model.SearchTargetVO;
 import egovframework.let.search.domain.repository.UnifiedSearchDAO;
 import egovframework.let.search.service.UnifiedSearchService;
-import egovframework.let.system.menus.domain.model.MenuTreeNodeVO;
-import egovframework.let.system.menus.domain.model.MyMenuResponseVO;
 import egovframework.let.system.history.change.service.ChangeDoc;
 import egovframework.let.system.menus.service.SystemMenuService;
 
@@ -50,7 +50,7 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
             Collections.unmodifiableList(Arrays.asList("MENU", "DOCUMENT", "NOTICE", "FILE"));
     /** 결재 목록 서비스가 허용하는 한 번의 최대 조회 건수. */
     private static final int APPROVAL_CHUNK_SIZE = 200;
-    private static final int REMARK_MAX_LENGTH = 30;
+    private static final String ROOM_DOC_TYPE = "WORKSPACE_ROOM";
     private static final int SNIPPET_LEAD_LENGTH = 20;
     private static final int SNIPPET_MAX_LENGTH = 50;
     /** 같은 일시에서 결재를 업무 문서(SearchDocType 선언 순서)보다 앞에 둔다. */
@@ -78,28 +78,14 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
     @Transactional(readOnly = true)
     public SearchResponseVO search(LoginVO user, String keyword, String type, int offset, int limit)
             throws Exception {
-        if (user == null || user.getTenantId() == null || user.getTenantId() <= 0
-                // 18자리 이하로 제한해 SQL 의 CAST(userId AS bigint) 가 넘치지 않게 한다.
-                || user.getUniqId() == null || !user.getUniqId().matches("[1-9][0-9]{0,17}")
-                || !StringUtils.hasText(user.getId())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
-        }
+        SearchAccess.requireLogin(user);
         String text = keyword == null ? "" : keyword.trim();
         if (text.length() < 2 || text.length() > 100 || (!"ALL".equals(type) && !TYPES.contains(type))
                 || offset < 0 || offset > 10000 || limit < 1 || limit > 20
                 || ("ALL".equals(type) && offset != 0)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "검색 조건이 올바르지 않습니다.");
         }
-        MyMenuResponseVO tree = menuService.getMyMenuTree(
-                user.getTenantId(), user.getId(), user.getRoleId(), user.getRoleCode());
-        List<SearchItemVO> menus = new ArrayList<>();
-        if (tree == null || tree.getMenus() == null) {
-            throw new IllegalStateException("검색 권한을 확인할 수 없습니다.");
-        }
-        // The root nodes are modules, not searchable menus.
-        for (MenuTreeNodeVO module : tree.getMenus()) {
-            collectMenus(module.getChildren(), module.getName(), menus);
-        }
+        List<SearchItemVO> menus = SearchAccess.readableMenus(menuService, user);
         Set<String> readablePaths = menus.stream().map(SearchItemVO::getPath).collect(Collectors.toSet());
         List<SearchGroupVO> groups = new ArrayList<>();
         List<String> targets = "ALL".equals(type) ? TYPES : Collections.singletonList(type);
@@ -134,24 +120,6 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
             }
         }
         return new SearchResponseVO(groups);
-    }
-
-    private void collectMenus(List<MenuTreeNodeVO> nodes, String breadcrumb, List<SearchItemVO> result) {
-        if (nodes == null) return;
-        for (MenuTreeNodeVO node : nodes) {
-            String label = node.getName() == null ? "" : node.getName();
-            if (node.getChildren() != null && !node.getChildren().isEmpty()) {
-                collectMenus(node.getChildren(), breadcrumb + " > " + label, result);
-            } else if (node.getMenuId() != null && node.getPermissions() != null
-                    && node.getPermissions().isRead() && internalPath(node.getPath())) {
-                result.add(new SearchItemVO(node.getMenuId(), "MENU", label, breadcrumb, node.getPath()));
-            }
-        }
-    }
-
-    private boolean internalPath(String path) {
-        return path != null && path.startsWith("/") && !path.startsWith("//")
-                && !path.contains("\\") && path.chars().noneMatch(Character::isISOControl);
     }
 
     /**
@@ -194,6 +162,7 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
             params.put("userId", user.getUniqId());
             params.put("keyword", UnifiedSearchDAO.escapeLike(keyword));
             params.put("types", types);
+            params.put("includeRooms", types.contains(SearchDocType.WORKSPACE_POST));
             Map<String, String> commentIds = new HashMap<>();
             for (SearchDocType docType : types) {
                 String ids = joinIds(comments.get(docType.getCommentOwnerType()));
@@ -249,31 +218,28 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
 
     private DocumentCandidate businessCandidate(BusinessDocumentRowVO row, String keyword,
             Map<String, Map<Long, String>> comments) {
+        if (ROOM_DOC_TYPE.equals(row.getDocType())) {
+            return roomCandidate(row);
+        }
         SearchDocType docType;
         try {
             docType = SearchDocType.valueOf(row.getDocType());
         } catch (IllegalArgumentException | NullPointerException e) {
             throw new IllegalStateException("알 수 없는 업무 문서 종류입니다.", e);
         }
-        String date = row.getCreatedAt() == null ? null : new SimpleDateFormat("yyyy-MM-dd").format(row.getCreatedAt());
-        SearchItemVO searchItem = new SearchItemVO(row.getDocId(), "DOCUMENT", row.getDocNo(),
-                description(date, row.getPartnerName(), ellipsis(row.getRemark()),
-                        row.isCommentVisible()
-                                ? commentSnippet(comments.get(docType.getCommentOwnerType()), row.getDocId(), keyword)
-                                : null),
-                docType.getReadMenuPath(), docType.getLabel());
+        SearchItemVO searchItem = BusinessSearchItems.item(row, docType,
+                commentSnippet(comments.get(docType.getCommentOwnerType()), row.getDocId(), keyword));
         return new DocumentCandidate(searchItem, row.getCreatedAt(), docType.ordinal(), row.getDocId());
     }
 
-    private String ellipsis(String text) {
-        if (!StringUtils.hasText(text)) {
-            return null;
-        }
-        String value = text.trim();
-        if (value.codePointCount(0, value.length()) <= REMARK_MAX_LENGTH) {
-            return value;
-        }
-        return value.substring(0, value.offsetByCodePoints(0, REMARK_MAX_LENGTH)) + "…";
+    /** 이름이 일치한 협업방. 방을 여는 결과 1건이다. */
+    private DocumentCandidate roomCandidate(BusinessDocumentRowVO row) {
+        String date = row.getCreatedAt() == null ? null : new SimpleDateFormat("yyyy-MM-dd").format(row.getCreatedAt());
+        SearchItemVO searchItem = new SearchItemVO(row.getDocId(), "DOCUMENT", row.getTitle(), description(date),
+                SearchDocType.WORKSPACE_POST.getReadMenuPath(), "Works 협업방",
+                new SearchTargetVO(ROOM_DOC_TYPE, row.getDocId(), null, null));
+        // 같은 일시에서는 SQL 정렬(type_order 1000)처럼 문서 뒤에 둔다.
+        return new DocumentCandidate(searchItem, row.getCreatedAt(), Integer.MAX_VALUE, row.getDocId());
     }
 
     /** 두 소스 각각의 정렬 순서를 보존하며 병합한다. */
@@ -423,26 +389,55 @@ public class UnifiedSearchServiceImpl implements UnifiedSearchService {
         if (rows == null || count == null) {
             throw new IllegalStateException("파일 검색 결과를 확인할 수 없습니다.");
         }
+        Map<String, BusinessDocumentRowVO> headers = openHeaders(user, rows);
         List<SearchItemVO> items = new ArrayList<>(rows.size());
         for (FileRowVO row : rows) {
-            items.add(fileItem(row));
+            items.add(fileItem(row, headers));
         }
         return new SearchGroupVO("FILE", items, count, offset, limit);
     }
 
-    private SearchItemVO fileItem(FileRowVO row) {
+    /** 첨부의 부모 문서를 여는 데 헤더 값(출고의뢰 ID·생산일)이 필요한 것만 조회한다. */
+    private Map<String, BusinessDocumentRowVO> openHeaders(LoginVO user, List<FileRowVO> rows) throws Exception {
+        Map<SearchDocType, Set<String>> ids = new LinkedHashMap<>();
+        for (FileRowVO row : rows) {
+            SearchFileParent parent = SearchFileParent.fromOwnerType(row.getParentType());
+            SearchDocType type = parent == null ? null : parent.getDocType();
+            if (type != null && row.isParentVisible() && row.getParentId() != null
+                    && (type.getParentIdSql() != null || type.getOpenDateSql() != null)) {
+                ids.computeIfAbsent(type, key -> new LinkedHashSet<>()).add(String.valueOf(row.getParentId()));
+            }
+        }
+        Map<String, BusinessDocumentRowVO> headers = new HashMap<>();
+        for (Map.Entry<SearchDocType, Set<String>> entry : ids.entrySet()) {
+            Map<String, Object> params = new HashMap<>();
+            params.put("tenantId", user.getTenantId());
+            params.put("type", entry.getKey());
+            params.put("ids", String.join(",", entry.getValue()));
+            for (BusinessDocumentRowVO header : searchDAO.selectDocumentHeaders(params)) {
+                headers.put(entry.getKey().name() + header.getDocId(), header);
+            }
+        }
+        return headers;
+    }
+
+    private SearchItemVO fileItem(FileRowVO row, Map<String, BusinessDocumentRowVO> headers) {
         SearchFileParent parent = SearchFileParent.fromOwnerType(row.getParentType());
         boolean navigable = parent != null && row.isParentVisible() && row.getParentId() != null;
         String date = row.getCreatedAt() == null ? null : new SimpleDateFormat("yyyy-MM-dd").format(row.getCreatedAt());
-        String description = java.util.stream.Stream.of(date, navigable ? row.getParentNo() : null)
-                .filter(StringUtils::hasText).collect(Collectors.joining(" · "));
+        String description = description(date, navigable ? row.getParentNo() : null);
+        SearchTargetVO target = null;
+        if (navigable && parent.getDocType() != null) {
+            BusinessDocumentRowVO header = headers.get(parent.getDocType().name() + row.getParentId());
+            target = new SearchTargetVO(parent.getDocType().name(), row.getParentId(),
+                    header == null ? null : header.getParentId(), header == null ? null : header.getOpenDate());
+        }
         return new SearchItemVO(row.getFileId(), "FILE", row.getFileName(), description,
-                navigable ? parent.path(row.getParentId()) : "", parent == null ? null : parent.getLabel());
+                navigable ? parent.path(row.getParentId()) : "", parent == null ? null : parent.getLabel(), target);
     }
 
     private String description(String... parts) {
-        return java.util.stream.Stream.of(parts)
-                .filter(StringUtils::hasText).collect(Collectors.joining(" · "));
+        return BusinessSearchItems.description(parts);
     }
 
     private SearchGroupVO empty(String type, int offset, int limit) {

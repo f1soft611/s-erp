@@ -1,5 +1,5 @@
 import type { LoginFormValues } from '../../pages/auth/types/auth';
-import { dropOtherTenantPushSubscription } from './pushTenant';
+import { dropOtherOwnerPushSubscription } from './pushTenant';
 
 export interface LoginRequest extends LoginFormValues {}
 
@@ -303,7 +303,7 @@ export const login = async (
   setSessionNotice(null);
   window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
   notifyAuthChange();
-  void dropOtherTenantPushSubscription(session.tenantCode);
+  void dropOtherOwnerPushSubscription(session.tenantCode, session.userId);
 
   return {
     message: body.resultMessage || '로그인 성공',

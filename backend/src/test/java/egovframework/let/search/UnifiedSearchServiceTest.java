@@ -584,6 +584,76 @@ class UnifiedSearchServiceTest {
         assertTrue(params.getValue().get("loginCode") instanceof String);
     }
 
+    @Test
+    void worksPostShowsTitleRoomAndNumberAndRoomResultIsLabelled() throws Exception {
+        tree(menu(3L, "협업공간", SearchDocType.WORKSPACE_POST.getReadMenuPath(), true));
+        BusinessDocumentRowVO post = row(SearchDocType.WORKSPACE_POST, 5L, "WS-5", "2026-12-10 10:00:00");
+        post.setTitle("검색 회의록");
+        post.setContextName("개발방");
+        BusinessDocumentRowVO room = row(SearchDocType.WORKSPACE_POST, 8L, null, "2026-12-09 10:00:00");
+        room.setDocType("WORKSPACE_ROOM");
+        room.setTitle("검색방");
+        when(searchDAO.selectBusinessDocuments(anyMap())).thenReturn(Arrays.asList(post, room));
+        when(searchDAO.selectBusinessDocumentCount(anyMap())).thenReturn(2L);
+
+        List<SearchItemVO> items = service.search(user, "검색", "DOCUMENT", 0, 5).getGroups().get(0).getItems();
+
+        assertEquals("검색 회의록", items.get(0).getTitle());
+        assertEquals("2026-12-10 · 개발방 · WS-5", items.get(0).getDescription());
+        assertEquals("WORKSPACE_POST", items.get(0).getTarget().getDocType());
+        assertEquals("검색방", items.get(1).getTitle());
+        assertEquals("Works 협업방", items.get(1).getDocTypeLabel());
+        assertEquals("WORKSPACE_ROOM", items.get(1).getTarget().getDocType());
+        assertEquals(Long.valueOf(8L), items.get(1).getTarget().getId());
+    }
+
+    @Test
+    void businessItemCarriesParentIdAndOpenDate() throws Exception {
+        tree(menu(3L, "출고", SearchDocType.PURCHASE_OUTBOUND.getReadMenuPath(), true));
+        BusinessDocumentRowVO row = row(SearchDocType.PURCHASE_OUTBOUND, 7L, "OUT-7", "2026-12-10 10:00:00");
+        row.setParentId(3L);
+        row.setOpenDate("2026-12-01");
+        when(searchDAO.selectBusinessDocuments(anyMap())).thenReturn(Collections.singletonList(row));
+        when(searchDAO.selectBusinessDocumentCount(anyMap())).thenReturn(1L);
+
+        SearchItemVO item = service.search(user, "검색", "DOCUMENT", 0, 5).getGroups().get(0).getItems().get(0);
+
+        assertEquals("PURCHASE_OUTBOUND", item.getTarget().getDocType());
+        assertEquals(Long.valueOf(7L), item.getTarget().getId());
+        assertEquals(Long.valueOf(3L), item.getTarget().getParentId());
+        assertEquals("2026-12-01", item.getTarget().getOpenDate());
+    }
+
+    @Test
+    void fileOfBusinessDocumentTargetsItsParent() throws Exception {
+        tree(menu(3L, "수주현황", SearchDocType.SALES_ORDER.getReadMenuPath(), true));
+        when(searchDAO.selectFiles(anyMap())).thenReturn(Collections.singletonList(
+                file(30L, "수주첨부.pdf", "SALES_ORDER", "SALES_ORDER", 7L, true, "SO-7")));
+        when(searchDAO.selectFileCount(anyMap())).thenReturn(1L);
+        when(searchDAO.selectDocumentHeaders(anyMap())).thenReturn(Collections.singletonList(
+                row(SearchDocType.SALES_ORDER, 7L, "SO-7", "2026-12-10 10:00:00")));
+
+        SearchItemVO item = service.search(user, "첨부", "FILE", 0, 5).getGroups().get(0).getItems().get(0);
+
+        assertEquals("SALES_ORDER", item.getTarget().getDocType());
+        assertEquals(Long.valueOf(7L), item.getTarget().getId());
+    }
+
+    @Test
+    void fileOfOutboundCarriesItsRequestId() throws Exception {
+        tree(menu(3L, "출고", SearchDocType.PURCHASE_OUTBOUND.getReadMenuPath(), true));
+        when(searchDAO.selectFiles(anyMap())).thenReturn(Collections.singletonList(
+                file(30L, "출고첨부.pdf", "PURCHASE_OUTBOUND", "PURCHASE_OUTBOUND", 7L, true, "OUT-7")));
+        when(searchDAO.selectFileCount(anyMap())).thenReturn(1L);
+        BusinessDocumentRowVO header = row(SearchDocType.PURCHASE_OUTBOUND, 7L, "OUT-7", "2026-12-10 10:00:00");
+        header.setParentId(3L);
+        when(searchDAO.selectDocumentHeaders(anyMap())).thenReturn(Collections.singletonList(header));
+
+        SearchItemVO item = service.search(user, "첨부", "FILE", 0, 5).getGroups().get(0).getItems().get(0);
+
+        assertEquals(Long.valueOf(3L), item.getTarget().getParentId());
+    }
+
     private DocumentApprovalStatusListItemVO approval(Long id, String title, String updatedAt) {
         DocumentApprovalStatusListItemVO item = new DocumentApprovalStatusListItemVO();
         item.setElectronicApprovalId(id);
@@ -635,7 +705,6 @@ class UnifiedSearchServiceTest {
         row.setDocId(id);
         row.setDocNo(docNo);
         row.setCreatedAt(Timestamp.valueOf(sortAt));
-        row.setCommentVisible(true);
         return row;
     }
 
@@ -718,21 +787,6 @@ class UnifiedSearchServiceTest {
 
         assertEquals("댓글: 결재 검색 의견", items.get(0).getDescription());
         assertTrue(items.get(1).getDescription().endsWith(" · 댓글: 수주 검색 의견"));
-    }
-
-    @Test
-    void invisibleCommentIsNotShownInSnippet() throws Exception {
-        tree(menu(3L, "협업공간", SearchDocType.WORKSPACE_POST.getReadMenuPath(), true));
-        when(searchDAO.selectMatchedComments(anyMap()))
-                .thenReturn(Collections.singletonList(comment("WORKSPACE", 5L, "검색 비밀")));
-        BusinessDocumentRowVO post = row(SearchDocType.WORKSPACE_POST, 5L, "WS-5", "2026-12-10 10:00:00");
-        post.setCommentVisible(false);
-        when(searchDAO.selectBusinessDocuments(anyMap())).thenReturn(Collections.singletonList(post));
-        when(searchDAO.selectBusinessDocumentCount(anyMap())).thenReturn(1L);
-
-        SearchItemVO item = service.search(user, "검색", "DOCUMENT", 0, 5).getGroups().get(0).getItems().get(0);
-
-        assertEquals("2026-12-10", item.getDescription());
     }
 
     @Test

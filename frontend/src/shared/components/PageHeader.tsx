@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Box, IconButton, Typography, useTheme } from '@mui/material';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
 import KeyboardArrowUpRoundedIcon from '@mui/icons-material/KeyboardArrowUpRounded';
-import RouteRoundedIcon from '@mui/icons-material/RouteRounded';
+import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
 import {
   PermissionGroupActionBar,
   type PermissionActionGroupDefinition,
@@ -66,9 +66,9 @@ export function PageHeader({
           overflowWrap: 'anywhere',
         }}
       >
-        <RouteRoundedIcon
+        <HomeOutlinedIcon
           aria-hidden="true"
-          sx={{ fontSize: '0.95rem', flexShrink: 0, color: 'text.secondary' }}
+          sx={{ fontSize: '1rem', flexShrink: 0, color: 'text.secondary' }}
         />
         <Box
           component="span"

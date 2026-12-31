@@ -13,6 +13,7 @@ import {
   Typography,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
+import { useEntryScroll, useEntryState } from '../../../shared/hooks/useEntryState';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { CommonDialog } from '../../../shared/components/CommonDialog';
@@ -71,18 +72,20 @@ export function MessageInboxPage() {
   const locationRef = useRef(location);
   locationRef.current = location;
   const [threads, setThreads] = useState<MessageThread[]>([]);
-  const [selectedThreadId, setSelectedThreadId] = useState<number | null>(null);
+  // 뒤로 가기로 돌아오면 열어 둔 대화와 작성 중인 답장을 되살린다.
+  const [selectedThreadId, setSelectedThreadId] = useEntryState<number | null>('messages.threadId', null);
+  const restoreThreadRef = useRef(selectedThreadId);
   const [messages, setMessages] = useState<DirectMessage[]>([]);
   const [oldestMessageDate, setOldestMessageDate] = useState<string | null>(null);
   const [hasPreviousMessages, setHasPreviousMessages] = useState(false);
   const [loadingPreviousMessages, setLoadingPreviousMessages] = useState(false);
   const loadingPreviousRef = useRef(false);
   const [loadingThreads, setLoadingThreads] = useState(true);
-  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [loadingMessages, setLoadingMessages] = useState(selectedThreadId !== null);
   const [threadError, setThreadError] = useState('');
   const { start, succeed, fail, ...initialLoad } = useInitialLoadState({ networkOnly: true });
   const [messageError, setMessageError] = useState('');
-  const [replyText, setReplyText] = useState('');
+  const [replyText, setReplyText] = useEntryState('messages.reply', '');
   const [replying, setReplying] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
   const [users, setUsers] = useState<MessageUserOption[]>([]);
@@ -94,7 +97,8 @@ export function MessageInboxPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const composeFormId = useId();
-  const selectedThreadIdRef = useRef<number | null>(null);
+  const selectedThreadIdRef = useRef<number | null>(selectedThreadId);
+  const threadListRef = useEntryScroll<HTMLUListElement>('messages.scroll.threads', !loadingThreads && threads.length > 0);
   const oldestMessageDateRef = useRef<string | null>(null);
   const quietRefreshingRef = useRef(false);
   const quietPendingRef = useRef(false);
@@ -179,7 +183,22 @@ export function MessageInboxPage() {
     } finally {
       if (mountedRef.current && request === threadRequestRef.current) setLoadingMessages(false);
     }
-  }, [applyDayPage, showError]);
+  }, [applyDayPage, showError, setSelectedThreadId]);
+
+  useEffect(() => {
+    const threadId = restoreThreadRef.current;
+    if (loadingThreads || threadId === null) return;
+    restoreThreadRef.current = null;
+    // 알림으로 특정 쪽지를 열러 온 경우에는 그쪽을 따른다.
+    if (messageSourceId) return;
+    if (threads.some((thread) => thread.threadId === threadId)) {
+      void openThread(threadId);
+    } else {
+      selectedThreadIdRef.current = null;
+      setSelectedThreadId(null);
+      setLoadingMessages(false);
+    }
+  }, [loadingThreads, threads, messageSourceId, openThread, setSelectedThreadId]);
 
   const mergeLatestThreadDay = async (threadId: number) => {
     if (selectedThreadIdRef.current !== threadId) return;
@@ -454,7 +473,7 @@ export function MessageInboxPage() {
           ) : threads.length === 0 && !threadError ? (
             <InboxEmptyState>쪽지가 없습니다.</InboxEmptyState>
           ) : (
-            <List disablePadding>
+            <List disablePadding ref={threadListRef}>
               {threads.map((thread) => (
                 <MessageThreadListItem
                   key={thread.threadId}

@@ -10,20 +10,17 @@
         <result property="remark" column="remark"/>
         <!-- 정렬 기준 시각: GREATEST(created_at, updated_at) -->
         <result property="createdAt" column="sort_at"/>
-        <result property="commentVisible" column="comment_visible"/>
+        <result property="title" column="title"/>
+        <result property="contextName" column="context_name"/>
+        <result property="parentId" column="parent_id"/>
+        <result property="openDate" column="open_date"/>
     </resultMap>
 
     <!--
-      작성자 비교값. 작업표준서(created_by bigint = 사용자 ID)는 userId(LoginVO.uniqId, 서비스가 숫자 검증)를,
-      그 외는 로그인 코드를 바인딩한다. ${type} 은 foreach 항목 이름(t 또는 r.docType)이다.
-    -->
-    <sql id="authorValue"><choose><when test="${type}.authorUserId">CAST(#{userId} AS bigint)</when><otherwise>#{loginCode}</otherwise></choose></sql>
-
-    <!--
       종류별 SELECT 를 UNION ALL 로 결합한다. 식별자(테이블/컬럼/조건)는 SearchDocType 상수의 ${} 이고
-      tenantId, loginCode, keyword 는 모두 #{} 바인딩이다. keyword 는 호출 측에서 escapeLike 를 적용한다.
+      tenantId, loginCode, userId, keyword 는 모두 #{} 바인딩이다. keyword 는 호출 측에서 escapeLike 를 적용한다.
     -->
-    <!-- 협업방의 현재 구성원(사용자 또는 부서)인지. 댓글 일치·발췌는 협업 화면처럼 구성원에게만 허용한다. -->
+    <!-- 협업방의 현재 구성원(사용자 또는 부서)인지. 협업 글·방·첨부는 협업 화면처럼 구성원에게만 허용한다. -->
     <sql id="roomMember">
         EXISTS (SELECT 1
                   FROM tb_groupware_workspace_group g
@@ -37,23 +34,32 @@
                      OR (m.member_type = 'DEPARTMENT' AND m.department_id = u.department_id)))
     </sql>
 
+    <!-- 업무 문서 한 행의 컬럼. 종류는 호출 측의 t(SearchDocType)다. -->
+    <sql id="documentColumns">
+        '${t.name()}'::varchar AS doc_type,
+        ${t.ordinal()} AS type_order,
+        h.${t.idColumn}::bigint AS doc_id,
+        h.${t.numberColumn}::varchar AS doc_no,
+        <if test="t.partnerNameSql != null">(${t.partnerNameSql})::varchar</if><if test="t.partnerNameSql == null">NULL::varchar</if> AS partner_name,
+        <if test="t.hasRemark()">h.remark::varchar</if><if test="!t.hasRemark()">NULL::varchar</if> AS remark,
+        <if test="t.titleSql != null">(${t.titleSql})::varchar</if><if test="t.titleSql == null">NULL::varchar</if> AS title,
+        <if test="t.contextSql != null">(${t.contextSql})::varchar</if><if test="t.contextSql == null">NULL::varchar</if> AS context_name,
+        <if test="t.parentIdSql != null">(${t.parentIdSql})::bigint</if><if test="t.parentIdSql == null">NULL::bigint</if> AS parent_id,
+        <if test="t.openDateSql != null">(${t.openDateSql})::varchar</if><if test="t.openDateSql == null">NULL::varchar</if> AS open_date,
+        GREATEST(h.created_at, h.updated_at) AS sort_at
+    </sql>
+
     <sql id="unionBody">
         <foreach collection="types" item="t" separator=" UNION ALL ">
-            SELECT '${t.name()}'::varchar AS doc_type,
-                   ${t.ordinal()} AS type_order,
-                   h.${t.idColumn}::bigint AS doc_id,
-                   h.${t.numberColumn}::varchar AS doc_no,
-                   <if test="t.partnerNameSql != null">(${t.partnerNameSql})::varchar</if><if test="t.partnerNameSql == null">NULL::varchar</if> AS partner_name,
-                   <if test="t.hasRemark()">h.remark::varchar</if><if test="!t.hasRemark()">NULL::varchar</if> AS remark,
-                   GREATEST(h.created_at, h.updated_at) AS sort_at,
-                   <choose>
-                       <when test="t.name() == 'WORKSPACE_POST'"><include refid="roomMember"/></when>
-                       <otherwise>TRUE</otherwise>
-                   </choose> AS comment_visible
+            SELECT <include refid="documentColumns"/>
               FROM ${t.table} h
              WHERE h.tenant_id = #{tenantId}
-               <!-- 내가 작성했거나 내가 댓글을 단 문서. 협업글의 댓글 참여는 현재도 방 구성원일 때만 인정한다. -->
-               AND (h.${t.authorColumn} = <include refid="authorValue"><property name="type" value="t"/></include>
+               <choose>
+                   <!-- 협업 글은 작성자와 관계없이 현재 방 구성원이면 대상이고, 구성원이 아니면 내 글도 제외한다. -->
+                   <when test="t.name() == 'WORKSPACE_POST'">AND <include refid="roomMember"/></when>
+                   <!-- 자료실은 화면의 열람 범위가 달라 내가 작성했거나 댓글을 단 게시글만. -->
+                   <when test="t.name() == 'BOARD_ARCHIVE'">
+               AND (h.${t.authorColumn} = #{loginCode}
                     OR (EXISTS (SELECT 1 FROM tb_common_comment mc
                                  WHERE mc.tenant_id = h.tenant_id
                                    AND mc.owner_type = '${t.commentOwnerType}'
@@ -61,26 +67,49 @@
                                    AND mc.writer_id = #{loginCode}
                                    AND mc.comment_type = 'USER'
                                    AND mc.deleted_yn = 'N')
-                        <if test="t.name() == 'WORKSPACE_POST'">AND <include refid="roomMember"/></if>
                     ))
+                   </when>
+                   <!-- 업무 문서는 메뉴 READ(서비스가 types 를 거른다)가 있으면 작성자와 관계없이 대상. -->
+               </choose>
                <if test="t.activeCondition != null">AND ${t.activeCondition}</if>
                <if test="keyword != null and keyword != ''">
                AND (h.${t.numberColumn} ILIKE ('%' || #{keyword} || '%') ESCAPE '\'
+                   <if test="t.titleSql != null">OR ${t.titleSql} ILIKE ('%' || #{keyword} || '%') ESCAPE '\'</if>
+                   <if test="t.bodySql != null">OR ${t.bodySql} ILIKE ('%' || #{keyword} || '%') ESCAPE '\'</if>
                    <if test="t.hasRemark()">OR h.remark ILIKE ('%' || #{keyword} || '%') ESCAPE '\'</if>
                    <if test="t.partnerNameSql != null">OR (${t.partnerNameSql}) ILIKE ('%' || #{keyword} || '%') ESCAPE '\'</if>
                    <if test="commentIds != null and commentIds.get(t.name()) != null">
-                       <choose>
-                           <when test="t.name() == 'WORKSPACE_POST'">OR (h.${t.idColumn} = ANY(string_to_array(#{commentIds.${t.name()}}, ',')::bigint[]) AND <include refid="roomMember"/>)</when>
-                           <otherwise>OR h.${t.idColumn} = ANY(string_to_array(#{commentIds.${t.name()}}, ',')::bigint[])</otherwise>
-                       </choose>
+                       OR h.${t.idColumn} = ANY(string_to_array(#{commentIds.${t.name()}}, ',')::bigint[])
                    </if>
                    )
                </if>
         </foreach>
+        <!-- 협업방 이름 일치. 내가 속한 방만. -->
+        <if test="includeRooms != null and includeRooms">
+            UNION ALL
+            SELECT 'WORKSPACE_ROOM'::varchar AS doc_type,
+                   1000 AS type_order,
+                   h.room_id::bigint AS doc_id,
+                   NULL::varchar AS doc_no,
+                   NULL::varchar AS partner_name,
+                   NULL::varchar AS remark,
+                   h.room_nm::varchar AS title,
+                   NULL::varchar AS context_name,
+                   NULL::bigint AS parent_id,
+                   NULL::varchar AS open_date,
+                   GREATEST(h.created_at, h.updated_at) AS sort_at
+              FROM tb_groupware_workspace_room h
+             WHERE h.tenant_id = #{tenantId}
+               AND <include refid="roomMember"/>
+               <if test="keyword != null and keyword != ''">
+               AND h.room_nm ILIKE ('%' || #{keyword} || '%') ESCAPE '\'
+               </if>
+        </if>
     </sql>
 
     <select id="selectBusinessDocuments" parameterType="map" resultMap="businessDocumentRowMap">
-        SELECT d.doc_type, d.doc_id, d.doc_no, d.partner_name, d.remark, d.sort_at, d.comment_visible
+        SELECT d.doc_type, d.doc_id, d.doc_no, d.partner_name, d.remark, d.title, d.context_name, d.parent_id,
+               d.open_date, d.sort_at
           FROM (<include refid="unionBody"/>) d
          ORDER BY sort_at DESC, type_order ASC, doc_id DESC
          LIMIT #{recordCountPerPage} OFFSET #{firstIndex}
@@ -88,6 +117,30 @@
 
     <select id="selectBusinessDocumentCount" parameterType="map" resultType="long">
         SELECT COUNT(*) FROM (<include refid="unionBody"/>) d
+    </select>
+
+    <select id="selectDocumentHeaders" parameterType="map" resultMap="businessDocumentRowMap">
+        <bind name="t" value="type"/>
+        SELECT <include refid="documentColumns"/>
+          FROM ${t.table} h
+         WHERE h.tenant_id = #{tenantId}
+           AND h.${t.idColumn} = ANY(string_to_array(#{ids}, ',')::bigint[])
+           <if test="t.activeCondition != null">AND ${t.activeCondition}</if>
+    </select>
+
+    <resultMap id="relatedLinkMap" type="egovframework.let.search.domain.model.RelatedLinkVO">
+        <result property="fromId" column="from_id"/>
+        <result property="toId" column="to_id"/>
+    </resultMap>
+
+    <!-- link.sql 은 RelatedDocLink 상수다. -->
+    <select id="selectRelatedLinks" parameterType="map" resultMap="relatedLinkMap">
+        SELECT DISTINCT x.from_id, x.to_id
+          FROM (${link.sql}) x
+         WHERE x.tenant_id = #{tenantId}
+           AND x.from_id IS NOT NULL
+           AND x.to_id IS NOT NULL
+           AND <choose><when test="downstream">x.from_id</when><otherwise>x.to_id</otherwise></choose> = ANY(string_to_array(#{ids}, ',')::bigint[])
     </select>
 
     <resultMap id="commentMatchMap" type="egovframework.let.search.domain.model.CommentMatchVO">
@@ -183,11 +236,17 @@
                               AND h.board_type_code = 'NOTICE'
                               AND h.is_deleted = 'N'
                            </when>
+                           <when test="r.ownerType == 'WORKSPACE'">
+                           SELECT 1 FROM tb_groupware_workspace_post h
+                            WHERE h.tenant_id = b.tenant_id
+                              AND h.post_id = b.parent_id
+                              AND <include refid="roomMember"/>
+                           </when>
                            <otherwise>
                            SELECT 1 FROM ${r.docType.table} h
                             WHERE h.tenant_id = b.tenant_id
                               AND h.${r.docType.idColumn} = b.parent_id
-                              AND h.${r.docType.authorColumn} = <include refid="authorValue"><property name="type" value="r.docType"/></include>
+                              <if test="r.ownerType == 'ARCHIVE'">AND h.${r.docType.authorColumn} = #{loginCode}</if>
                               <if test="r.docType.activeCondition != null">AND ${r.docType.activeCondition}</if>
                            </otherwise>
                        </choose>

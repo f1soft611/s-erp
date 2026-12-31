@@ -183,7 +183,8 @@
                   delivery.last_error_code AS lastErrorCode,
                   delivery.created_at AS createdAt,
                   delivery.updated_at AS updatedAt,
-                  delivery.completed_at AS completedAt
+                  delivery.completed_at AS completedAt,
+                  CAST(EXTRACT(EPOCH FROM (LOCALTIMESTAMP - delivery.created_at)) AS BIGINT) AS ageSeconds
     </select>
 
     <update id="markDeliverySent" parameterType="map">
@@ -212,7 +213,7 @@
     <update id="scheduleDeliveryRetry" parameterType="map">
         UPDATE public.tb_push_delivery
         SET status = 'RETRY_WAIT',
-            next_attempt_at = #{nextAttemptAt, jdbcType=TIMESTAMP},
+            next_attempt_at = CURRENT_TIMESTAMP + (#{delaySeconds, jdbcType=BIGINT} * INTERVAL '1 second'),
             last_error_code = #{errorCode, jdbcType=VARCHAR},
             lease_token = NULL,
             lease_until = NULL,
@@ -226,6 +227,7 @@
     <update id="markDeliveryPermanentFailure" parameterType="map">
         UPDATE public.tb_push_delivery
         SET status = 'PERMANENT_FAILURE',
+            last_error_code = COALESCE(#{errorCode, jdbcType=VARCHAR}, last_error_code),
             lease_token = NULL,
             lease_until = NULL,
             updated_at = CURRENT_TIMESTAMP,
@@ -239,6 +241,7 @@
     <update id="markDeliveryExhausted" parameterType="map">
         UPDATE public.tb_push_delivery
         SET status = 'EXHAUSTED',
+            last_error_code = COALESCE(#{errorCode, jdbcType=VARCHAR}, last_error_code),
             lease_token = NULL,
             lease_until = NULL,
             updated_at = CURRENT_TIMESTAMP,

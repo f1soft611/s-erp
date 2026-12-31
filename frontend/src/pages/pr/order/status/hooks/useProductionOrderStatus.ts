@@ -17,6 +17,9 @@ import type {
 
 type SearchValues = Record<string, PageSearchFieldValue>;
 
+/** 통합검색에서 넘어온 생산 문서. 상세 조회 API가 없어 생산일로 목록을 조회한 뒤 연다. */
+export type ProductionSearchTarget = { kind: 'package' | 'batch'; id: number; productionDt: string };
+
 const SEARCH_COLUMNS = createPackageColumns(false);
 
 function toDateRange(values: SearchValues): { from: string; to: string } {
@@ -27,7 +30,9 @@ function toDateRange(values: SearchValues): { from: string; to: string } {
   return { from: '', to: '' };
 }
 
-export function useProductionOrderStatus() {
+export function useProductionOrderStatus(searchTarget?: ProductionSearchTarget) {
+  // 화면이 라우터 state를 지워도 첫 조회까지 유지한다.
+  const targetRef = useRef(searchTarget);
   const { validationMessages, warning, error, setError, clearMessages } = usePageMessages();
   const { showSuccess } = useNotification();
 
@@ -90,6 +95,7 @@ export function useProductionOrderStatus() {
       setBatchBaseline(batches);
       setMaterialSummary(materials);
       setSearched(true);
+      return { packages, batches };
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '생산지시 내역을 불러오지 못했습니다.');
     } finally {
@@ -100,11 +106,29 @@ export function useProductionOrderStatus() {
   // 기본 조회기간(최근 1개월~오늘)이 서버 시간 기준으로 계산되면 바로 한 번 조회한다.
   useEffect(() => {
     if (!defaultValues || defaultsApplied) return;
-    setDetailValues(defaultValues);
-    setAppliedDetailValues(defaultValues);
+    const target = targetRef.current;
+    const values = target
+      ? { ...defaultValues, productionDt: { from: target.productionDt, to: target.productionDt } }
+      : defaultValues;
+    setDetailValues(values);
+    setAppliedDetailValues(values);
     setDefaultsApplied(true);
-    void runSearch(defaultValues);
-  }, [defaultValues, defaultsApplied, runSearch]);
+    void runSearch(values).then((result) => {
+      if (!target || !result) return;
+      const found = target.kind === 'package'
+        ? result.packages.some((row) => row.productionPackageId === target.id)
+        : result.batches.some((row) => row.productionBatchId === target.id);
+      if (!found) {
+        setError('검색한 생산 문서를 찾을 수 없습니다.');
+      } else if (target.kind === 'package') {
+        setTabIndex(0);
+        setSelectedPackageId(target.id);
+      } else {
+        setTabIndex(1);
+        setSelectedBatchId(target.id);
+      }
+    });
+  }, [defaultValues, defaultsApplied, runSearch, setError]);
 
   const applySearch = useCallback((values: SearchValues = detailValues) => {
     setAppliedDetailValues(values);

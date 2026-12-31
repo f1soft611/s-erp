@@ -22,12 +22,13 @@ class SearchDocTypeTest {
             "SALES_ORDER", "SALES_QUOTATION", "SALES_DELIVERY_PLAN", "SALES_DELIVERY", "SALES_STATEMENT",
             "PURCHASE_REQUEST", "PURCHASE_CONFIRM", "PURCHASE_ORDER", "PURCHASE_ARRIVAL", "PURCHASE_RECEIPT",
             "PURCHASE_OUTBOUND_REQUEST", "PURCHASE_OUTBOUND", "QUALITY_INSPECTION", "STOCK_OPENING",
-            "WORK_STANDARD", "BOARD_ARCHIVE", "WORKSPACE_POST");
+            "WORK_STANDARD", "BOARD_ARCHIVE", "WORKSPACE_POST",
+            "PRODUCTION_PACKAGE", "PRODUCTION_BATCH");
 
     @Test
-    void businessTypesContainExactlyTheSeventeenTypesInOrder() {
+    void businessTypesContainExactlyTheNineteenTypesInOrder() {
         List<SearchDocType> types = SearchDocType.businessTypes();
-        assertEquals(17, types.size());
+        assertEquals(19, types.size());
         for (int i = 0; i < EXPECTED.size(); i++) {
             assertEquals(EXPECTED.get(i), types.get(i).getChangeDoc().name());
         }

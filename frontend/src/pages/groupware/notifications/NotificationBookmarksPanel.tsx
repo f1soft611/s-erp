@@ -3,6 +3,8 @@ import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
 import ForumOutlined from '@mui/icons-material/ForumOutlined';
 import CampaignOutlined from '@mui/icons-material/CampaignOutlined';
 import { Alert, Box, Button, CircularProgress, IconButton, List, Tooltip } from '@mui/material';
+import { useEntryScroll, useEntryState } from '../../../shared/hooks/useEntryState';
+import { reloadPages } from '../../../shared/utils/reloadPages';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useNotification } from '../../../shared/context/notification';
@@ -27,10 +29,12 @@ const targetIndicators: Record<ReactionTargetType, { label: string; icon: ReactN
 export function NotificationBookmarksPanel() {
   const navigate = useNavigate();
   const { showSuccess } = useNotification();
-  const [items, setItems] = useState<BookmarkItem[]>([]);
-  const [cursor, setCursor] = useState<number | null>(null);
-  const [hasNext, setHasNext] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useEntryState<BookmarkItem[]>('bookmarks.items', []);
+  const [cursor, setCursor] = useEntryState<number | null>('bookmarks.cursor', null);
+  const [hasNext, setHasNext] = useEntryState('bookmarks.hasNext', false);
+  const [loading, setLoading] = useState(items.length === 0);
+  const restoredCount = useRef(items.length);
+  const listRef = useEntryScroll<HTMLUListElement>('inbox.scroll.bookmarks', !loading && items.length > 0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
@@ -56,12 +60,27 @@ export function NotificationBookmarksPanel() {
         setLoadingMore(false);
       }
     }
-  }, []);
+  }, [setItems, setHasNext, setCursor]);
 
   useEffect(() => {
-    void load();
+    if (restoredCount.current > 0) {
+      const id = ++requestId.current;
+      void reloadPages<BookmarkItem, number>(async (before) => {
+        const page = await listBookmarks(before);
+        return { items: page.items, next: page.hasNext ? page.nextBeforeReactionId : null };
+      }, restoredCount.current).then((loaded) => {
+        if (id !== requestId.current) return;
+        setItems(loaded.items);
+        setHasNext(loaded.next !== null);
+        setCursor(loaded.next);
+      }, () => {
+        if (id === requestId.current) setLoadError('북마크 목록을 불러오지 못했습니다.');
+      });
+    } else {
+      void load();
+    }
     return () => { requestId.current += 1; };
-  }, [load]);
+  }, [load, setItems, setHasNext, setCursor]);
 
   const release = async (item: BookmarkItem) => {
     setReleasingId(item.reactionId);
@@ -99,7 +118,7 @@ export function NotificationBookmarksPanel() {
         ) : items.length === 0 && !loadError ? (
           <InboxEmptyState>북마크한 문서가 없습니다.</InboxEmptyState>
         ) : (
-          <List disablePadding>
+          <List disablePadding ref={listRef}>
             {items.map((item) => (
               <InboxListItem
                 key={item.reactionId}

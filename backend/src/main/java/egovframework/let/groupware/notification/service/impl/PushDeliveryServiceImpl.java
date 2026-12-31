@@ -1,11 +1,10 @@
 package egovframework.let.groupware.notification.service.impl;
 
-import java.time.Clock;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,6 +28,7 @@ import egovframework.let.groupware.notification.service.WebPushTransport.Transpo
 @Service("pushDeliveryService")
 public class PushDeliveryServiceImpl implements PushDeliveryService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(PushDeliveryServiceImpl.class);
     private static final int DEFAULT_BATCH_SIZE = 50;
     private static final int MAX_BATCH_SIZE = 50;
     private static final long MIN_LEASE_SECONDS = 30L;
@@ -43,7 +43,6 @@ public class PushDeliveryServiceImpl implements PushDeliveryService {
     private final WebPushTransport transport;
     private final PushPayloadFactory payloadFactory;
     private final boolean enabled;
-    private final Clock clock;
     private final int batchSize;
     private final long leaseSeconds;
 
@@ -55,20 +54,20 @@ public class PushDeliveryServiceImpl implements PushDeliveryService {
             @Value("$" + "{WEB_PUSH_DELIVERY_BATCH_SIZE:50}") int batchSize,
             @Value("$" + "{WEB_PUSH_LEASE_SECONDS:30}") long leaseSeconds) {
         this(deliveryDAO, notificationDAO, subscriptionDAO, cipher,
-                transports.getIfAvailable(), payloadFactory, enabled, Clock.systemUTC(), batchSize, leaseSeconds);
+                transports.getIfAvailable(), payloadFactory, enabled, batchSize, leaseSeconds);
     }
 
     PushDeliveryServiceImpl(PushDeliveryDAO deliveryDAO, NotificationDAO notificationDAO,
             PushSubscriptionDAO subscriptionDAO, PushSubscriptionCipher cipher,
-            WebPushTransport transport, PushPayloadFactory payloadFactory, boolean enabled, Clock clock) {
+            WebPushTransport transport, PushPayloadFactory payloadFactory, boolean enabled) {
         this(deliveryDAO, notificationDAO, subscriptionDAO, cipher, transport, payloadFactory,
-                enabled, clock, DEFAULT_BATCH_SIZE, 30L);
+                enabled, DEFAULT_BATCH_SIZE, 30L);
     }
 
     private PushDeliveryServiceImpl(PushDeliveryDAO deliveryDAO, NotificationDAO notificationDAO,
             PushSubscriptionDAO subscriptionDAO, PushSubscriptionCipher cipher,
             WebPushTransport transport, PushPayloadFactory payloadFactory, boolean enabled,
-            Clock clock, int batchSize, long leaseSeconds) {
+            int batchSize, long leaseSeconds) {
         if (batchSize < 1 || batchSize > MAX_BATCH_SIZE
                 || leaseSeconds < MIN_LEASE_SECONDS || leaseSeconds > 300) {
             throw new IllegalArgumentException("Invalid web push worker bounds.");
@@ -80,7 +79,6 @@ public class PushDeliveryServiceImpl implements PushDeliveryService {
         this.transport = transport;
         this.payloadFactory = payloadFactory;
         this.enabled = enabled;
-        this.clock = clock;
         this.batchSize = batchSize;
         this.leaseSeconds = leaseSeconds;
     }
@@ -162,7 +160,6 @@ public class PushDeliveryServiceImpl implements PushDeliveryService {
         int attempted = 0;
         while (attempted < batchSize) {
             UUID leaseToken = UUID.randomUUID();
-            LocalDateTime now = now();
             List<PushDeliveryVO> deliveries = deliveryDAO.claimDeliveries(
                     leaseToken, leaseSeconds, 1);
             if (deliveries == null) {
@@ -176,13 +173,13 @@ public class PushDeliveryServiceImpl implements PushDeliveryService {
             }
             PushDeliveryVO delivery = deliveries.get(0);
             requireClaimedDelivery(delivery);
-            processDelivery(delivery, leaseToken, now);
+            processDelivery(delivery, leaseToken);
             attempted++;
         }
         return attempted;
     }
 
-    private void processDelivery(PushDeliveryVO delivery, UUID leaseToken, LocalDateTime now) throws Exception {
+    private void processDelivery(PushDeliveryVO delivery, UUID leaseToken) throws Exception {
         if (delivery.getAttemptCount() == null || delivery.getAttemptCount() < 1) {
             throw new IllegalStateException("Web push delivery attempt count is invalid.");
         }
@@ -200,8 +197,8 @@ public class PushDeliveryServiceImpl implements PushDeliveryService {
             completeOutboxIfTerminal(delivery.getOutboxId());
             return;
         }
-        if (isExhausted(delivery, now)) {
-            requireDeliveryUpdate(deliveryDAO.markDeliveryExhausted(delivery.getDeliveryId(), leaseToken));
+        if (isExhausted(delivery)) {
+            requireDeliveryUpdate(deliveryDAO.markDeliveryExhausted(delivery.getDeliveryId(), leaseToken, null));
             completeOutboxIfTerminal(delivery.getOutboxId());
             return;
         }
@@ -226,7 +223,7 @@ public class PushDeliveryServiceImpl implements PushDeliveryService {
             transport.send(endpoint, p256dh, auth, payload);
             requireDeliveryUpdate(deliveryDAO.markDeliverySent(delivery.getDeliveryId(), leaseToken));
         } catch (TransportException failure) {
-            recordTransportFailure(delivery, subscription, leaseToken, now, failure);
+            recordTransportFailure(delivery, subscription, leaseToken, failure);
         }
         completeOutboxIfTerminal(delivery.getOutboxId());
     }
@@ -240,25 +237,29 @@ public class PushDeliveryServiceImpl implements PushDeliveryService {
     }
 
     private void recordTransportFailure(PushDeliveryVO delivery, PushSubscriptionVO subscription,
-            UUID leaseToken, LocalDateTime now, TransportException failure) throws Exception {
+            UUID leaseToken, TransportException failure) throws Exception {
         FailureKind kind = failure.getFailureKind();
+        String errorCode = failure.getErrorCode();
+        // 주소와 키는 남기지 않고 분류 코드만 남긴다.
+        LOGGER.warn("Web push delivery {} failed: {} {}", delivery.getDeliveryId(), kind, errorCode);
         if (kind == FailureKind.SUBSCRIPTION_GONE) {
             subscriptionDAO.deactivateSubscription(subscription.getTenantId(), subscription.getUserId(),
                     subscription.getSubscriptionId());
             requireDeliveryUpdate(
-                    deliveryDAO.markDeliveryPermanentFailure(delivery.getDeliveryId(), leaseToken));
+                    deliveryDAO.markDeliveryPermanentFailure(delivery.getDeliveryId(), leaseToken, errorCode));
             return;
         }
         if (kind == FailureKind.PERMANENT) {
             requireDeliveryUpdate(
-                    deliveryDAO.markDeliveryPermanentFailure(delivery.getDeliveryId(), leaseToken));
+                    deliveryDAO.markDeliveryPermanentFailure(delivery.getDeliveryId(), leaseToken, errorCode));
             return;
         }
         if (kind != FailureKind.TRANSIENT) {
             throw new IllegalStateException("Web push transport failure classification is invalid.");
         }
-        if (delivery.getAttemptCount() >= MAX_ATTEMPTS || isOlderThanLimit(delivery, now)) {
-            requireDeliveryUpdate(deliveryDAO.markDeliveryExhausted(delivery.getDeliveryId(), leaseToken));
+        if (delivery.getAttemptCount() >= MAX_ATTEMPTS || isOlderThanLimit(delivery)) {
+            requireDeliveryUpdate(
+                    deliveryDAO.markDeliveryExhausted(delivery.getDeliveryId(), leaseToken, errorCode));
             return;
         }
         int delayIndex = Math.min(delivery.getAttemptCount() - 1, RETRY_DELAYS_SECONDS.length - 1);
@@ -266,25 +267,24 @@ public class PushDeliveryServiceImpl implements PushDeliveryService {
         if (failure.getRetryAfterSeconds() != null && failure.getRetryAfterSeconds() > delay) {
             delay = Math.min(failure.getRetryAfterSeconds(), MAX_PENDING_SECONDS);
         }
-        LocalDateTime nextAttempt = now.plusSeconds(delay);
-        LocalDateTime deadline = delivery.getCreatedAt().plusSeconds(MAX_PENDING_SECONDS);
-        if (!nextAttempt.isBefore(deadline)) {
-            requireDeliveryUpdate(deliveryDAO.markDeliveryExhausted(delivery.getDeliveryId(), leaseToken));
+        if (delivery.getAgeSeconds() + delay >= MAX_PENDING_SECONDS) {
+            requireDeliveryUpdate(
+                    deliveryDAO.markDeliveryExhausted(delivery.getDeliveryId(), leaseToken, errorCode));
             return;
         }
         requireDeliveryUpdate(deliveryDAO.scheduleDeliveryRetry(
-                delivery.getDeliveryId(), leaseToken, nextAttempt, failure.getErrorCode()));
+                delivery.getDeliveryId(), leaseToken, delay, errorCode));
     }
 
-    private boolean isExhausted(PushDeliveryVO delivery, LocalDateTime now) {
-        return delivery.getAttemptCount() > MAX_ATTEMPTS || isOlderThanLimit(delivery, now);
+    private boolean isExhausted(PushDeliveryVO delivery) {
+        return delivery.getAttemptCount() > MAX_ATTEMPTS || isOlderThanLimit(delivery);
     }
 
-    private boolean isOlderThanLimit(PushDeliveryVO delivery, LocalDateTime now) {
-        if (delivery.getCreatedAt() == null) {
-            throw new IllegalStateException("Web push delivery creation time is missing.");
+    private boolean isOlderThanLimit(PushDeliveryVO delivery) {
+        if (delivery.getAgeSeconds() == null) {
+            throw new IllegalStateException("Web push delivery age is missing.");
         }
-        return !delivery.getCreatedAt().plusSeconds(MAX_PENDING_SECONDS).isAfter(now);
+        return delivery.getAgeSeconds() >= MAX_PENDING_SECONDS;
     }
 
     private void completeNoRecipient(PushOutboxVO outbox, UUID leaseToken) throws Exception {
@@ -314,9 +314,5 @@ public class PushDeliveryServiceImpl implements PushDeliveryService {
                 || delivery.getSubscriptionId() == null) {
             throw new IllegalStateException("Claimed web push delivery is missing required identifiers.");
         }
-    }
-
-    private LocalDateTime now() {
-        return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
     }
 }
