@@ -4,11 +4,13 @@ import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined';
 import CalendarTodayOutlined from '@mui/icons-material/CalendarTodayOutlined';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import EventAvailableRounded from '@mui/icons-material/EventAvailableRounded';
+import NotificationsNoneRounded from '@mui/icons-material/NotificationsNoneRounded';
+import RepeatRounded from '@mui/icons-material/RepeatRounded';
 import TagRounded from '@mui/icons-material/TagRounded';
 import LocalOfferOutlined from '@mui/icons-material/LocalOfferOutlined';
 import dayjs from 'dayjs';
 import { dateTitle } from '../data/todoViews';
-import type { Todo } from '../types/todo';
+import { REPEAT_LABEL, type Todo } from '../types/todo';
 
 export const PRIORITY_COLOR = { 1: 'error.main', 2: 'warning.main', 3: 'info.main', 4: 'text.disabled' } as const;
 
@@ -58,7 +60,7 @@ export function TodoRow({ todo, today, parentTitle, listName, listColor, labels 
 }) {
   const done = Boolean(todo.doneAt);
   const due = todo.dueDate ? dueOf(todo.dueDate, today, done) : null;
-  const hasMeta = Boolean(due || progress || labels.length || parentTitle || listName);
+  const hasMeta = Boolean(todo.remindType || todo.repeatType || due || progress || labels.length || parentTitle || listName);
   return (
     <Box data-todo={todo.todoId} sx={{ display: 'flex', alignItems: 'flex-start', minWidth: 0, pl: indent ? 3.5 : 0,
       borderBottom: '1px solid', borderColor: 'divider', transition: 'background-color .15s', '&:hover': { bgcolor: 'action.hover' } }}>
@@ -80,6 +82,8 @@ export function TodoRow({ todo, today, parentTitle, listName, listColor, labels 
           <Box component="span" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1.25, rowGap: 0.25, minWidth: 0 }}>
             {progress ? <Meta><AccountTreeOutlined />{`${progress.done}/${progress.total}`}</Meta> : null}
             {due ? <Meta color={due.color}><CalendarTodayOutlined />{due.text}</Meta> : null}
+            {todo.remindType ? <Meta><NotificationsNoneRounded />{todo.remindType === 'DAY_BEFORE' ? `전날 ${todo.remindTime}` : todo.remindTime}</Meta> : null}
+            {todo.repeatType ? <Meta><RepeatRounded />{REPEAT_LABEL[todo.repeatType]}</Meta> : null}
             {todo.showSchedule ? <Meta color="primary.main"><EventAvailableRounded titleAccess="일정에 표시됨" /></Meta> : null}
             {labels.map((label) => <Meta key={label}><LocalOfferOutlined />{label}</Meta>)}
             {parentTitle ? <Meta>{`↳ ${parentTitle}`}</Meta> : null}

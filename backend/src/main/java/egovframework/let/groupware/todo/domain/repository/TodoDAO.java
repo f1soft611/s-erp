@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 import egovframework.let.groupware.todo.domain.model.TodoLabelLinkVO;
 import egovframework.let.groupware.todo.domain.model.TodoLabelVO;
 import egovframework.let.groupware.todo.domain.model.TodoListVO;
+import egovframework.let.groupware.todo.domain.model.TodoReminderVO;
 import egovframework.let.groupware.todo.domain.model.TodoSaveVO;
 import egovframework.let.groupware.todo.domain.model.TodoVO;
 
@@ -73,6 +74,11 @@ public class TodoDAO extends EgovAbstractMapper {
         update("TodoDAO.setDone", params);
     }
 
+    /** 반복 설정이 남아 있을 때만 지운다. 지운 건수를 돌려준다. */
+    public int clearRepeat(Long tenantId, Long userId, Long todoId) {
+        return update("TodoDAO.clearRepeat", params(tenantId, userId, "todoId", todoId));
+    }
+
     public void completeChildren(Long tenantId, Long userId, Long todoId) {
         update("TodoDAO.completeChildren", params(tenantId, userId, "todoId", todoId));
     }
@@ -89,9 +95,10 @@ public class TodoDAO extends EgovAbstractMapper {
         update("TodoDAO.updateSortNo", params);
     }
 
-    public void updateDueDate(Long tenantId, Long userId, Long todoId, String dueDate) {
+    public void updateDueDate(Long tenantId, Long userId, Long todoId, String dueDate, String remindAt) {
         Map<String, Object> params = params(tenantId, userId, "todoId", todoId);
         params.put("dueDate", dueDate);
+        params.put("remindAt", remindAt);
         update("TodoDAO.updateDueDate", params);
     }
 
@@ -175,6 +182,23 @@ public class TodoDAO extends EgovAbstractMapper {
         delete("TodoDAO.deleteLabel", params(tenantId, userId, "labelId", labelId));
     }
 
+    /** 예약 작업 전용. 모든 사용자의 알림 시각이 된 할 일. */
+    public List<TodoReminderVO> selectDueReminders(String now, String dayStart, List<Long> excludedTenantIds, int limit) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("now", now);
+        params.put("dayStart", dayStart);
+        params.put("excludedTenantIds", excludedTenantIds);
+        params.put("limit", limit);
+        return selectList("TodoDAO.selectDueReminders", params);
+    }
+
+    /** 처음 기록한 경우에만 번호를 돌려준다. */
+    public Long insertReminder(TodoReminderVO due) {
+        Map<String, Object> params = params(due.getTenantId(), due.getUserId(), "todoId", due.getTodoId());
+        params.put("remindAt", due.getRemindAt());
+        return selectOne("TodoDAO.insertReminder", params);
+    }
+
     private Map<String, Object> tenant(Long tenantId) {
         Map<String, Object> params = new HashMap<>();
         params.put("tenantId", tenantId);
@@ -197,6 +221,11 @@ public class TodoDAO extends EgovAbstractMapper {
         Map<String, Object> params = owner(tenantId, userId);
         params.put("parentTodoId", input.getParentTodoId());
         params.put("listId", input.getListId());
+        params.put("remindType", input.getRemindType());
+        params.put("remindTime", input.getRemindTime());
+        params.put("remindAt", input.getRemindAt());
+        params.put("repeatType", input.getRepeatType());
+        params.put("repeatDay", input.getRepeatDay());
         params.put("title", input.getTitle());
         params.put("description", input.getDescription());
         params.put("dueDate", input.getDueDate());

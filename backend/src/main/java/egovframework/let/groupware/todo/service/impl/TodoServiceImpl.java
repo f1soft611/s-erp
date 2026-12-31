@@ -1,9 +1,11 @@
 package egovframework.let.groupware.todo.service.impl;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -42,6 +44,8 @@ public class TodoServiceImpl implements TodoService {
     private static final int MAX_LABEL_NAME = 30;
     private static final int MAX_OPEN = 1000;
     private static final int PAGE_SIZE = 50;
+    private static final List<String> REPEATS = Arrays.asList("DAILY", "WEEKDAY", "WEEKLY", "MONTHLY");
+    private static final Pattern TIME = Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
 
     private final TodoDAO dao;
@@ -113,6 +117,8 @@ public class TodoServiceImpl implements TodoService {
         long userId = userId(user);
         validate(input);
         input.setShowSchedule(input.getDueDate() != null && Boolean.TRUE.equals(input.getShowSchedule()));
+        applyRepeat(input, null, input.getParentTodoId() == null);
+        applyRemind(input, null, input.getParentTodoId() == null);
         int open = dao.countOpen(user.getTenantId(), userId);
         requireRoom(open, 1);
         if (input.getParentTodoId() != null) {
@@ -142,6 +148,8 @@ public class TodoServiceImpl implements TodoService {
         validate(input);
         boolean show = input.getShowSchedule() == null ? current.isShowSchedule() : input.getShowSchedule();
         input.setShowSchedule(show && input.getDueDate() != null);
+        applyRepeat(input, current, current.getParentTodoId() == null);
+        applyRemind(input, current, current.getParentTodoId() == null);
         input.setListId(current.getParentTodoId() != null ? current.getListId() : listId(user, userId, input));
         Set<Long> labelIds = labelIds(user, userId, input);
         dao.updateTodo(user.getTenantId(), userId, todoId, input);
@@ -177,6 +185,65 @@ public class TodoServiceImpl implements TodoService {
         if (reopenedParent != null) {
             dao.setDone(user.getTenantId(), userId, reopenedParent, false);
         }
+        // 반복 설정은 새 할 일로 옮긴다. 지운 요청만 만들므로 두 번 눌러도 하나다.
+        if (done && current.getDoneAt() == null && current.getParentTodoId() == null && current.getRepeatType() != null
+                && current.getDueDate() != null && dao.clearRepeat(user.getTenantId(), userId, todoId) == 1) {
+            createNext(user, userId, current);
+        }
+    }
+
+    private void createNext(LoginVO user, long userId, TodoVO done) {
+        List<TodoVO> todos = new ArrayList<>();
+        todos.add(done);
+        todos.addAll(dao.selectChildren(user.getTenantId(), userId, done.getTodoId()));
+        withLabels(user, todos);
+        requireRoom(dao.countOpen(user.getTenantId(), userId), todos.size());
+        TodoSaveVO next = copy(done);
+        next.setDueDate(TodoRepeat.next(done.getRepeatType(), LocalDate.parse(done.getDueDate()), done.getRepeatDay(),
+                LocalDate.now(ZoneId.of("Asia/Seoul"))).toString());
+        next.setShowSchedule(done.isShowSchedule());
+        next.setRepeatType(done.getRepeatType());
+        next.setRepeatDay(done.getRepeatDay());
+        next.setRemindType(done.getRemindType());
+        next.setRemindTime(done.getRemindTime());
+        next.setRemindAt(TodoRemind.upcoming(next.getDueDate(), done.getRemindType(), done.getRemindTime()));
+        Long nextId = dao.insertTodo(user.getTenantId(), userId, next);
+        insertLabels(user, nextId, new LinkedHashSet<>(done.getLabelIds()));
+        for (TodoVO child : todos.subList(1, todos.size())) {
+            TodoSaveVO copy = copy(child);
+            copy.setParentTodoId(nextId);
+            copy.setShowSchedule(false);
+            Long childId = dao.insertTodo(user.getTenantId(), userId, copy);
+            insertLabels(user, childId, new LinkedHashSet<>(child.getLabelIds()));
+        }
+    }
+
+    private TodoSaveVO copy(TodoVO todo) {
+        TodoSaveVO input = new TodoSaveVO();
+        input.setTitle(todo.getTitle());
+        input.setDescription(todo.getDescription());
+        input.setPriority(todo.getPriority());
+        input.setListId(todo.getListId());
+        return input;
+    }
+
+    /** 반복은 기한이 있는 상위 항목에만 둔다. 생략하면 유지하고 NONE은 해제한다. */
+    private void applyRepeat(TodoSaveVO input, TodoVO current, boolean top) {
+        String type = input.getRepeatType() == null && current != null ? current.getRepeatType() : input.getRepeatType();
+        if (type == null || "NONE".equals(type) || !top || input.getDueDate() == null) {
+            type = null;
+        } else if (!REPEATS.contains(type)) {
+            throw invalid("반복 주기를 확인하세요.");
+        }
+        Integer day = null;
+        if ("MONTHLY".equals(type)) {
+            // 기한을 바꾸지 않았으면 짧은 달에서 당겨진 날짜가 기준일이 되지 않게 한다.
+            boolean kept = current != null && type.equals(current.getRepeatType())
+                    && input.getDueDate().equals(current.getDueDate()) && current.getRepeatDay() != null;
+            day = kept ? current.getRepeatDay() : LocalDate.parse(input.getDueDate()).getDayOfMonth();
+        }
+        input.setRepeatType(type);
+        input.setRepeatDay(day);
     }
 
     @Override
@@ -191,9 +258,10 @@ public class TodoServiceImpl implements TodoService {
             if (input.getTodoId() == null) {
                 throw invalid("변경할 할 일이 없습니다.");
             }
-            require(user, userId, input.getTodoId());
+            TodoVO current = require(user, userId, input.getTodoId());
             date(input.getDueDate());
-            dao.updateDueDate(user.getTenantId(), userId, input.getTodoId(), input.getDueDate());
+            dao.updateDueDate(user.getTenantId(), userId, input.getTodoId(), input.getDueDate(),
+                    TodoRemind.upcoming(input.getDueDate(), current.getRemindType(), current.getRemindTime()));
             return;
         }
         if (ids.size() > MAX_OPEN || new LinkedHashSet<>(ids).size() != ids.size() || ids.contains(null)) {
@@ -441,6 +509,28 @@ public class TodoServiceImpl implements TodoService {
         if (input.getPriority() < 1 || input.getPriority() > 4) {
             throw invalid("우선순위를 확인하세요.");
         }
+    }
+
+    /** 알림은 기한이 있는 상위 항목에만 둔다. 생략하면 유지하고 NONE은 해제한다. */
+    private void applyRemind(TodoSaveVO input, TodoVO current, boolean top) {
+        String type = input.getRemindType() == null && current != null ? current.getRemindType() : input.getRemindType();
+        String time = input.getRemindTime() == null && current != null ? current.getRemindTime() : input.getRemindTime();
+        if (type == null || "NONE".equals(type) || !top || input.getDueDate() == null) {
+            input.setRemindType(null);
+            input.setRemindTime(null);
+            input.setRemindAt(null);
+            return;
+        }
+        time = time == null ? "09:00" : time;
+        if (!("SAME_DAY".equals(type) || "DAY_BEFORE".equals(type)) || !TIME.matcher(time).matches()) {
+            throw invalid("알림 설정을 확인하세요.");
+        }
+        // 알림과 상관없는 수정은 잡아 둔 시각을 그대로 둔다.
+        boolean unchanged = current != null && type.equals(current.getRemindType()) && time.equals(current.getRemindTime())
+                && input.getDueDate().equals(current.getDueDate());
+        input.setRemindType(type);
+        input.setRemindTime(time);
+        input.setRemindAt(unchanged ? current.getRemindAt() : TodoRemind.upcoming(input.getDueDate(), type, time));
     }
 
     private String name(String value, int max, String kind) {

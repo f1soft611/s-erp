@@ -109,7 +109,7 @@ describe('todo dialog', () => {
     expect(titleField(detail)).toHaveValue('견적 다시 회신');
     fireEvent.click(within(detail).getByRole('button', { name: '저장' }));
     await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/api/v1/groupware/todos/1', {
-      title: '견적 다시 회신', description: '참고 https://example.com/a', dueDate: '2026-12-30', priority: 4, listId: 4, labelIds: [], showSchedule: false,
+      title: '견적 다시 회신', description: '참고 https://example.com/a', dueDate: '2026-12-30', priority: 4, listId: 4, labelIds: [], showSchedule: false, repeatType: 'NONE', remindType: 'NONE',
     }));
   });
 
@@ -281,5 +281,46 @@ describe('todo dialog', () => {
     fireEvent.click(within(detail).getByRole('switch', { name: '일정에 표시' }));
     fireEvent.click(within(detail).getByRole('button', { name: '저장' }));
     await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/api/v1/groupware/todos/1', expect.objectContaining({ showSchedule: true })));
+  });
+
+  it('sets the repeat in the detail, only with a due date, and marks the row', async () => {
+    const dialog = await open();
+    view(dialog, /^전체/);
+    let detail = await openTodo(dialog, '교육자료 정리');
+    expect(within(detail).getByRole('combobox', { name: '반복' })).toHaveAttribute('aria-disabled', 'true');
+    detail = await openTodo(dialog, '견적서 회신');
+    fireEvent.mouseDown(within(detail).getByRole('combobox', { name: '반복' }));
+    fireEvent.click(await screen.findByRole('option', { name: '매주' }));
+    fireEvent.click(within(detail).getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/api/v1/groupware/todos/1', expect.objectContaining({ repeatType: 'WEEKLY' })));
+  });
+
+  it('shows how often a todo repeats on its row', async () => {
+    get.mockResolvedValue({ item: { ...board, todos: [todo(1, '견적서 회신', { dueDate: '2026-12-30', repeatType: 'WEEKDAY' })] } } as never);
+    const dialog = await open();
+    expect(within(within(dialog).getByTestId('todo-list')).getByText('평일')).toBeInTheDocument();
+  });
+
+  it('sets a reminder in the detail and marks the row', async () => {
+    const dialog = await open();
+    view(dialog, /^전체/);
+    let detail = await openTodo(dialog, '교육자료 정리');
+    expect(within(detail).getByRole('combobox', { name: '알림' })).toHaveAttribute('aria-disabled', 'true');
+    detail = await openTodo(dialog, '견적서 회신');
+    fireEvent.mouseDown(within(detail).getByRole('combobox', { name: '알림' }));
+    fireEvent.click(await screen.findByRole('option', { name: '당일' }));
+    expect(within(detail).getByLabelText('알림 시각')).toHaveValue('09:00');
+    expect(within(detail).getByText('이미 지난 시각이라 알리지 않습니다.')).toBeInTheDocument();
+    fireEvent.change(within(detail).getByLabelText('알림 시각'), { target: { value: '17:30' } });
+    fireEvent.click(within(detail).getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/api/v1/groupware/todos/1',
+      expect.objectContaining({ remindType: 'SAME_DAY', remindTime: '17:30' })));
+  });
+
+  it('shows the reminder time on a row', async () => {
+    get.mockResolvedValue({ item: { ...board, todos: [todo(1, '견적서 회신', { dueDate: '2026-12-30', remindType: 'DAY_BEFORE', remindTime: '18:00' })] } } as never);
+    const dialog = await open();
+    view(dialog, /^전체/);
+    expect(within(within(dialog).getByTestId('todo-list')).getByText('전날 18:00')).toBeInTheDocument();
   });
 });

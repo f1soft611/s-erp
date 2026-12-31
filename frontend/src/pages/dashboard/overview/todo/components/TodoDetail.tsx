@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
+import dayjs from 'dayjs';
 import { Alert, Box, Button, Chip, CircularProgress, FormControlLabel, InputAdornment, Link, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material';
+import NotificationsNoneRounded from '@mui/icons-material/NotificationsNoneRounded';
+import RepeatRounded from '@mui/icons-material/RepeatRounded';
 import FlagRounded from '@mui/icons-material/FlagRounded';
 import LocalOfferOutlined from '@mui/icons-material/LocalOfferOutlined';
 import TagRounded from '@mui/icons-material/TagRounded';
@@ -9,16 +12,18 @@ import { useNotification } from '../../../../../shared/context/notification';
 import { useCommonConfirmDialog } from '../../../../../shared/hooks/useCommonConfirmDialog';
 import type { Todos } from '../hooks/useTodos';
 import { fetchTodo, updateTodo } from '../services/todo.service';
-import type { Todo, TodoBoard, TodoPriority } from '../types/todo';
+import { REMIND_LABEL, REPEAT_LABEL, REPEATS, type Todo, type TodoBoard, type TodoPriority, type TodoRemind, type TodoRepeat } from '../types/todo';
 import { PRIORITY_COLOR } from './TodoRow';
 import { TodoSubtasks } from './TodoSubtasks';
 
-type Form = { title: string; description: string; dueDate: string; priority: TodoPriority; listId: number | null; labelIds: number[]; showSchedule: boolean };
+type Form = { title: string; description: string; dueDate: string; priority: TodoPriority; listId: number | null; labelIds: number[]; showSchedule: boolean; repeat: TodoRepeat | 'NONE'; remind: TodoRemind | 'NONE'; remindTime: string };
 
 const formOf = (todo: Todo): Form => ({
   title: todo.title, description: todo.description ?? '', dueDate: todo.dueDate ?? '',
   priority: todo.priority, listId: todo.listId, labelIds: todo.labelIds,
   showSchedule: todo.showSchedule === true,
+  repeat: todo.repeatType ?? 'NONE',
+  remind: todo.remindType ?? 'NONE', remindTime: todo.remindTime ?? '09:00',
 });
 const same = (a: Form, b: Form) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -84,6 +89,9 @@ export function TodoDetail({ todoId, board, todos, onDirtyChange, onClose }: {
     );
   }
   const { form } = edit;
+  const reminding = Boolean(form.dueDate) && form.remind !== 'NONE';
+  const remindPassed = reminding && `${dayjs(form.dueDate).subtract(form.remind === 'DAY_BEFORE' ? 1 : 0, 'day').format('YYYY-MM-DD')} ${form.remindTime || '09:00'}`
+    <= dayjs().format('YYYY-MM-DD HH:mm');
   const showing = Boolean(form.dueDate) && form.showSchedule;
   const change = (patch: Partial<Form>) => setEdit((current) => current && { ...current, form: { ...current.form, ...patch } });
   const links = form.description.match(/https?:\/\/[^\s]+/g) ?? [];
@@ -96,6 +104,11 @@ export function TodoDetail({ todoId, board, todos, onDirtyChange, onClose }: {
         title: form.title.trim(), description: form.description || null, dueDate: form.dueDate || null,
         priority: form.priority, listId: form.listId,
         showSchedule: Boolean(form.dueDate) && form.showSchedule,
+        repeatType: source.parentTodoId === null ? (form.dueDate ? form.repeat : 'NONE') : undefined,
+        ...(source.parentTodoId === null ? {
+          remindType: form.dueDate ? form.remind : 'NONE' as const,
+          ...(reminding ? { remindTime: form.remindTime || '09:00' } : {}),
+        } : {}),
         // 고른 뒤 삭제한 라벨은 빼고 보낸다.
         labelIds: form.labelIds.filter((id) => board.labels.some((label) => label.labelId === id)),
       }));
@@ -116,6 +129,32 @@ export function TodoDetail({ todoId, board, todos, onDirtyChange, onClose }: {
         <TextField label="제목" required fullWidth size="small" margin="none" value={form.title} multiline
           onChange={(event) => change({ title: event.target.value.replace(/\n/g, ' ') })} slotProps={{ htmlInput: { maxLength: 300 } }} />
         <FormDateField label="기한" required={false} value={form.dueDate} onChange={(value) => change({ dueDate: value })} />
+        {source.parentTodoId === null ? (
+          <TextField select label="반복" fullWidth size="small" margin="none" disabled={!form.dueDate} value={form.dueDate ? form.repeat : 'NONE'}
+            helperText={form.repeat !== 'NONE' && form.dueDate ? '완료하면 다음 기한의 할 일이 생깁니다.' : undefined}
+            slotProps={{ input: { startAdornment: <InputAdornment position="start"><RepeatRounded sx={{ fontSize: 17 }} /></InputAdornment> } }}
+            onChange={(event) => change({ repeat: event.target.value as TodoRepeat | 'NONE' })}>
+            <MenuItem value="NONE">안 함</MenuItem>
+            {REPEATS.map((type) => <MenuItem key={type} value={type}>{REPEAT_LABEL[type]}</MenuItem>)}
+          </TextField>
+        ) : null}
+        {source.parentTodoId === null ? (
+          <Box>
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              <TextField select label="알림" fullWidth size="small" margin="none" disabled={!form.dueDate} value={form.dueDate ? form.remind : 'NONE'}
+                slotProps={{ input: { startAdornment: <InputAdornment position="start"><NotificationsNoneRounded sx={{ fontSize: 17 }} /></InputAdornment> } }}
+                onChange={(event) => change({ remind: event.target.value as TodoRemind | 'NONE' })}>
+                <MenuItem value="NONE">안 함</MenuItem>
+                {(Object.keys(REMIND_LABEL) as TodoRemind[]).map((type) => <MenuItem key={type} value={type}>{REMIND_LABEL[type]}</MenuItem>)}
+              </TextField>
+              {reminding ? (
+                <TextField type="time" label="알림 시각" size="small" margin="none" value={form.remindTime} sx={{ flexShrink: 0, width: 140 }}
+                  slotProps={{ inputLabel: { shrink: true } }} onChange={(event) => change({ remindTime: event.target.value })} />
+              ) : null}
+            </Box>
+            {remindPassed ? <Typography sx={{ mt: 0.5, fontSize: '0.72rem', color: 'warning.main' }}>이미 지난 시각이라 알리지 않습니다.</Typography> : null}
+          </Box>
+        ) : null}
         <Box sx={{ border: '1px solid', borderRadius: 1, px: 1.5, borderColor: showing ? 'primary.main' : 'divider',
           bgcolor: showing ? 'color-mix(in srgb, currentColor 4%, transparent)' : 'transparent', transition: 'border-color .15s' }}>
           <FormControlLabel labelPlacement="start" disabled={!form.dueDate} sx={{ m: 0, width: '100%', minHeight: 44, gap: 1 }}

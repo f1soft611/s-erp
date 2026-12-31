@@ -41,4 +41,21 @@ describe('quick add parser', () => {
       { index: 1, kind: 'date', text: '다음주 금요일' }, { index: 3, kind: 'priority', text: 'p2' },
     ]);
   });
+
+  it.each([['매일', 'DAILY'], ['평일', 'WEEKDAY'], ['매주', 'WEEKLY'], ['매월', 'MONTHLY']])('reads %s as a repeat', (word, repeatType) => {
+    expect(parse(`주간 보고 ${word}`)).toMatchObject({ title: '주간 보고', repeatType, dueDate: null });
+  });
+
+  it('reads the weekday or month day written after the repeat word', () => {
+    expect(parse('회의 매주 금요일')).toMatchObject({ title: '회의', repeatType: 'WEEKLY', dueDate: '2027-01-01' });
+    expect(parse('마감 매월 25일')).toMatchObject({ title: '마감', repeatType: 'MONTHLY', dueDate: '2027-01-25' });
+    expect(parse('마감 매월 31일')).toMatchObject({ dueDate: '2026-12-31' });
+    expect(parse('25일 마감')).toMatchObject({ title: '25일 마감', dueDate: null });
+  });
+
+  it('reads !14:00 as a reminder time and leaves other marks alone', () => {
+    expect(parse('회신 내일 !14:00')).toMatchObject({ title: '회신', remindTime: '14:00' });
+    expect(parse('회신 !9:05').remindTime).toBe('09:05');
+    expect(parse('주의! !25:00 !3시')).toMatchObject({ title: '주의! !25:00 !3시', remindTime: null });
+  });
 });

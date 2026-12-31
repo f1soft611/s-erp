@@ -62,4 +62,19 @@ class TodoMapperTest {
     void calendarReadsOnlyTodosMarkedForSchedule() throws Exception {
         assertThat(sql(configuration(), "TodoDAO.selectByDueRange")).contains("schedule_yn = 'Y'");
     }
+
+    @Test
+    void repeatIsStoredAndClearedOnlyOnce() throws Exception {
+        Configuration configuration = configuration();
+        assertThat(sql(configuration, "TodoDAO.insertTodo")).contains("repeat_type", "repeat_day");
+        assertThat(sql(configuration, "TodoDAO.clearRepeat")).contains("repeat_type IS NOT NULL");
+        assertThat(sql(configuration, "TodoDAO.updateDueDate")).contains("repeat_type");
+    }
+
+    @Test
+    void reminderSendIsRecordedOnce() throws Exception {
+        Configuration configuration = configuration();
+        assertThat(sql(configuration, "TodoDAO.insertReminder")).contains("ON CONFLICT", "done_at IS NULL");
+        assertThat(sql(configuration, "TodoDAO.selectDueReminders")).contains("NOT EXISTS", "done_at IS NULL", "LIMIT");
+    }
 }

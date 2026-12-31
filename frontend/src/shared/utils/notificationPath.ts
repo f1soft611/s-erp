@@ -66,7 +66,7 @@ export function resolveNotificationPath(item: NotificationItem): string | null {
       || !Number.isSafeInteger(item.targetId) || item.targetId <= 0) return null;
     return `${target.path}?${target.param}=${item.targetId}`;
   }
-  if (item.sourceType === 'SCHEDULE') return OVERVIEW_PATH;
+  if (item.sourceType === 'SCHEDULE' || item.sourceType === 'TODO_REMINDER') return OVERVIEW_PATH;
   if (item.sourceType === 'WORKS_EVENT') {
     return item.targetId === null ? null : `${WORKSPACE_PATH}?appId=${item.targetId}`;
   }
@@ -104,6 +104,9 @@ export function resolveNotificationTarget(item: NotificationItem): NotificationT
   }
   if (item.sourceType === 'SCHEDULE') {
     return { pathname: OVERVIEW_PATH, state: item.targetDate ? { scheduleTarget: { date: item.targetDate } } : {} };
+  }
+  if (item.sourceType === 'TODO_REMINDER') {
+    return isPositiveId(item.targetId) ? { pathname: OVERVIEW_PATH, state: { todoTarget: { todoId: item.targetId } } } : null;
   }
   if (item.sourceType === 'WORKS_EVENT') {
     return isPositiveId(item.targetId) ? { pathname: WORKSPACE_PATH, state: { worksTarget: { appId: item.targetId } } } : null;

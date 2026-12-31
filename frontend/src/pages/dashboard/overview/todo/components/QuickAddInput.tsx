@@ -7,14 +7,16 @@ import EventAvailableRounded from '@mui/icons-material/EventAvailableRounded';
 import FlagRounded from '@mui/icons-material/FlagRounded';
 import LocalOfferOutlined from '@mui/icons-material/LocalOfferOutlined';
 import TagRounded from '@mui/icons-material/TagRounded';
+import NotificationsNoneRounded from '@mui/icons-material/NotificationsNoneRounded';
+import RepeatRounded from '@mui/icons-material/RepeatRounded';
 import CancelRounded from '@mui/icons-material/CancelRounded';
 import { parseQuickAdd, type QuickToken } from '../data/quickAdd';
 import { dateTitle } from '../data/todoViews';
 import { NO_PICKS, QuickAddTools, type Picks } from './QuickAddTools';
-import type { TodoInput, TodoLabel, TodoList } from '../types/todo';
+import { REPEAT_LABEL, type TodoInput, type TodoLabel, type TodoList } from '../types/todo';
 
-const CHIP_COLOR = { date: 'success', list: 'primary', label: 'secondary', priority: 'warning', schedule: 'success' } as const;
-const CHIP_ICON = { date: <CalendarTodayOutlined />, list: <TagRounded />, label: <LocalOfferOutlined />, priority: <FlagRounded />, schedule: <EventAvailableRounded /> } as const;
+const CHIP_COLOR = { date: 'success', list: 'primary', label: 'secondary', priority: 'warning', schedule: 'success', repeat: 'primary', remind: 'warning' } as const;
+const CHIP_ICON = { date: <CalendarTodayOutlined />, list: <TagRounded />, label: <LocalOfferOutlined />, priority: <FlagRounded />, schedule: <EventAvailableRounded />, repeat: <RepeatRounded />, remind: <NotificationsNoneRounded /> } as const;
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 export function QuickAddInput({ today, defaults, lists, labels, onAdd }: {
@@ -43,6 +45,8 @@ export function QuickAddInput({ today, defaults, lists, labels, onAdd }: {
 
   const chipText = (token: QuickToken) => {
     if (token.kind === 'schedule') return '일정에 표시';
+    if (token.kind === 'remind') return `알림 ${parsed.remindTime}`;
+    if (token.kind === 'repeat') return `${token.text} 반복`;
     if (token.kind === 'date') return `기한 ${dateTitle(parsed.dueDate!)}`;
     if (token.kind === 'list') return listOf(token.text.slice(1)) ? token.text : `${token.text} (새 목록)`;
     if (token.kind === 'label') return labelOf(token.text.slice(1)) ? token.text : `${token.text} (새 라벨)`;
@@ -60,15 +64,25 @@ export function QuickAddInput({ today, defaults, lists, labels, onAdd }: {
       return;
     }
     const showSchedule = schedule || read.showSchedule;
-    if (showSchedule && !(picks.dueDate ?? read.dueDate ?? fallbackDate)) {
+    const repeatType = picks.repeat ?? read.repeatType;
+    const remindTime = picks.remindTime ?? read.remindTime;
+    // 반복과 알림은 기한이 있어야 해서 적지 않으면 오늘부터다.
+    const dueDate = picks.dueDate ?? read.dueDate ?? fallbackDate ?? (repeatType || remindTime ? now : null);
+    if (showSchedule && !dueDate) {
       setError('일정에 표시하려면 기한을 함께 입력해 주세요.');
+      return;
+    }
+    if (remindTime && `${dueDate} ${remindTime}` <= dayjs().format('YYYY-MM-DD HH:mm')) {
+      setError('이미 지난 시각입니다. 알림 시각이나 기한을 바꿔 주세요.');
       return;
     }
     const list = read.listName ? listOf(read.listName) : undefined;
     const known = read.labelNames.map(labelOf).flatMap((label) => (label ? [label.labelId] : []));
     const input: TodoInput = {
       title: read.title,
-      dueDate: picks.dueDate ?? read.dueDate ?? fallbackDate ?? null,
+      dueDate,
+      repeatType,
+      ...(remindTime ? { remindType: 'SAME_DAY' as const, remindTime } : {}),
       priority: picks.priority ?? read.priority ?? 4,
       showSchedule,
       listId: picks.listId ?? (read.listName ? list?.listId ?? null : defaults?.listId ?? null),
@@ -103,6 +117,8 @@ export function QuickAddInput({ today, defaults, lists, labels, onAdd }: {
   const pick = (patch: Partial<Picks>) => { setPicks((current) => ({ ...current, ...patch })); setError(null); };
   const picked = [
     ...(picks.dueDate ? [{ key: 'date', label: `기한 ${dateTitle(picks.dueDate)}`, kind: 'date' as const, clear: () => pick({ dueDate: null }) }] : []),
+    ...(picks.remindTime ? [{ key: 'remind', label: `알림 ${picks.remindTime}`, kind: 'remind' as const, clear: () => pick({ remindTime: null }) }] : []),
+    ...(picks.repeat ? [{ key: 'repeat', label: `${REPEAT_LABEL[picks.repeat]} 반복`, kind: 'repeat' as const, clear: () => pick({ repeat: null }) }] : []),
     ...(picks.listId !== null ? [{ key: 'list', label: lists.find((list) => list.listId === picks.listId)?.name ?? '', kind: 'list' as const, clear: () => pick({ listId: null }) }] : []),
     ...picks.labelIds.map((id) => ({ key: `label-${id}`, label: labels.find((label) => label.labelId === id)?.name ?? '', kind: 'label' as const,
       clear: () => pick({ labelIds: picks.labelIds.filter((other) => other !== id) }) })),

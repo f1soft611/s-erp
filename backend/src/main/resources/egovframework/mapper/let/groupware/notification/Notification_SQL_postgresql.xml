@@ -18,7 +18,7 @@
                n.source_type AS sourceType,
                n.source_id AS sourceId,
                CASE WHEN n.source_type = 'SCHEDULE' THEN n.source_id
-                    ELSE COALESCE(c.owner_id, wp.room_id, sc.owner_id, wn.app_id) END AS targetId,
+                    ELSE COALESCE(c.owner_id, wp.room_id, sc.owner_id, wn.app_id, tr.todo_id) END AS targetId,
                to_char(COALESCE(sh.schedule_dt, pp.production_dt, pb.production_dt), 'YYYY-MM-DD') AS targetDate,
                sc.owner_type AS targetType,
                n.title,
@@ -64,6 +64,10 @@
           ON n.source_type = 'WORKS_EVENT'
          AND wn.tenant_id = n.tenant_id
          AND wn.notify_id = n.source_id
+        LEFT JOIN public.tb_groupware_todo_remind_dt tr
+          ON n.source_type = 'TODO_REMINDER'
+         AND tr.tenant_id = n.tenant_id
+         AND tr.remind_id = n.source_id
         WHERE n.tenant_id = #{tenantId}
           AND n.recipient_user_id = #{userId}
           AND n.archived_at IS NULL
@@ -94,7 +98,7 @@
                n.source_type AS sourceType,
                n.source_id AS sourceId,
                CASE WHEN n.source_type = 'SCHEDULE' THEN n.source_id
-                    ELSE COALESCE(c.owner_id, wp.room_id, sc.owner_id, wn.app_id) END AS targetId,
+                    ELSE COALESCE(c.owner_id, wp.room_id, sc.owner_id, wn.app_id, tr.todo_id) END AS targetId,
                to_char(COALESCE(sh.schedule_dt, pp.production_dt, pb.production_dt), 'YYYY-MM-DD') AS targetDate,
                sc.owner_type AS targetType,
                n.title,
@@ -140,6 +144,10 @@
           ON n.source_type = 'WORKS_EVENT'
          AND wn.tenant_id = n.tenant_id
          AND wn.notify_id = n.source_id
+        LEFT JOIN public.tb_groupware_todo_remind_dt tr
+          ON n.source_type = 'TODO_REMINDER'
+         AND tr.tenant_id = n.tenant_id
+         AND tr.remind_id = n.source_id
         WHERE n.tenant_id = #{tenantId}
           AND n.recipient_user_id = #{userId}
           AND n.notification_id = #{notificationId}

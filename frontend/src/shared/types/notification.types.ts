@@ -5,6 +5,7 @@ export type NotificationEventType =
   | 'APPROVAL_WORKFLOW'
   | 'SCHEDULE_SHARED'
   | 'WORKS_ROW_CHANGED'
+  | 'TODO_REMINDER'
   | 'DIRECT_MESSAGE_RECEIVED';
 
 export type NotificationSourceType =
@@ -14,6 +15,7 @@ export type NotificationSourceType =
   | 'APPROVAL_STATUS_EVENT'
   | 'SCHEDULE'
   | 'WORKS_EVENT'
+  | 'TODO_REMINDER'
   | 'DIRECT_MESSAGE';
 
 /** 알림함 유형 필터. 'MENTION'은 멘션 알림 3종을 함께 본다. */

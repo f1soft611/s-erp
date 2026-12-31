@@ -1939,3 +1939,13 @@ haccp-cloud와 같은 구조다(통합 목적, `tb_<모듈>_` 이름 규칙의 �
 
 - 2026-12-30: 할 일 테이블이 중앙 DB에 있음을 읽기 전용 조회로 확인했다.
 - 20261230_008(중앙 적용 확인): `tb_groupware_todo_hd.schedule_yn CHAR(1) NOT NULL DEFAULT 'N'` — 내 일정 달력 표시 여부.
+
+### 2026-12-31 할 일 반복 (20261231_002, 중앙 적용 확인)
+
+- `tb_groupware_todo_hd.repeat_type VARCHAR(10) NULL` (DAILY/WEEKDAY/WEEKLY/MONTHLY), `repeat_day SMALLINT NULL`(매월 기준일)
+
+### 2026-12-31 할 일 알림 (20261231_003, 중앙 적용 확인)
+
+- `tb_groupware_todo_hd.remind_type`, `remind_time`, `remind_at` (NULL 허용)
+- `tb_groupware_todo_remind_dt(remind_id, tenant_id, todo_id, remind_at, created_at)`, unique(tenant_id, todo_id, remind_at)
+- `tb_notification`: `TODO_REMINDER` 허용

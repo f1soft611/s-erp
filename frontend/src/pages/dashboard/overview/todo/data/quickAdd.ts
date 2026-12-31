@@ -1,7 +1,7 @@
 import dayjs, { type Dayjs } from 'dayjs';
-import type { TodoPriority } from '../types/todo';
+import { REPEAT_LABEL, REPEATS, type TodoPriority, type TodoRepeat } from '../types/todo';
 
-export type QuickToken = { index: number; kind: 'date' | 'list' | 'label' | 'priority' | 'schedule'; text: string };
+export type QuickToken = { index: number; kind: 'date' | 'list' | 'label' | 'priority' | 'schedule' | 'repeat' | 'remind'; text: string };
 export type QuickAdd = {
   title: string;
   dueDate: string | null;
@@ -9,6 +9,8 @@ export type QuickAdd = {
   labelNames: string[];
   priority: TodoPriority | null;
   showSchedule: boolean;
+  repeatType: TodoRepeat | null;
+  remindTime: string | null;
   tokens: QuickToken[];
 };
 
@@ -21,6 +23,15 @@ function monthDay(today: Dayjs, month: number, day: number): string | null {
   for (const year of [today.year(), today.year() + 1]) {
     const date = dayjs(new Date(year, month - 1, day));
     if (date.month() === month - 1 && date.date() === day && !date.isBefore(today, 'day')) return format(date);
+  }
+  return null;
+}
+
+/** 오늘부터 그 날짜가 있는 첫 달. "매월 25일"의 첫 기한. */
+function dayOfMonth(today: Dayjs, day: number): string | null {
+  for (let ahead = 0; ahead < 3; ahead += 1) {
+    const date = dayjs(new Date(today.year(), today.month() + ahead, day));
+    if (date.date() === day && !date.isBefore(today, 'day')) return format(date);
   }
   return null;
 }
@@ -64,8 +75,16 @@ export function parseQuickAdd(text: string, today: string, ignored: ReadonlySet<
   for (let i = 0; i < words.length; i += 1) {
     if (ignored.has(i)) continue;
     const word = words[i];
-    const date = readDate(words, i, base);
-    if (date) {
+    const monthly = words[i - 1] === '매월' && !ignored.has(i - 1) ? /^(\d{1,2})일$/.exec(word) : null;
+    const monthlyDate = monthly ? dayOfMonth(base, Number(monthly[1])) : null;
+    const date = monthlyDate ? { date: monthlyDate, size: 1 } : readDate(words, i, base);
+    const remind = /^!([01]?\d|2[0-3]):([0-5]\d)$/.exec(word);
+    const repeat = REPEATS.find((type) => REPEAT_LABEL[type] === word);
+    if (remind) {
+      found.push({ index: i, kind: 'remind', size: 1, value: `${remind[1].padStart(2, '0')}:${remind[2]}`, text: word });
+    } else if (repeat) {
+      found.push({ index: i, kind: 'repeat', size: 1, value: repeat, text: word });
+    } else if (date) {
       found.push({ index: i, kind: 'date', size: date.size, value: date.date, text: words.slice(i, i + date.size).join(' ') });
       i += date.size - 1;
     } else if (/^[#@].+/.test(word)) {
@@ -88,6 +107,8 @@ export function parseQuickAdd(text: string, today: string, ignored: ReadonlySet<
     labelNames: used.filter((item) => item.kind === 'label').map((item) => item.value),
     priority: priority === null ? null : Number(priority) as TodoPriority,
     showSchedule: value('schedule') !== null,
+    repeatType: value('repeat') as TodoRepeat | null,
+    remindTime: value('remind'),
     tokens: used.map(({ index, kind, text: word }) => ({ index, kind, text: word })),
   };
 }

@@ -503,4 +503,9 @@ describe('real-data overview', () => {
     mount();
     expect(await screen.findByText(/켜진 위젯이 없습니다/)).toBeInTheDocument();
   });
+
+  it('opens the todo it was sent to by a reminder', async () => {
+    mount('light', { todoTarget: { todoId: 77 } });
+    expect(await screen.findByRole('dialog', { name: '내 할 일' })).toBeInTheDocument();
+  });
 });
