@@ -13,6 +13,8 @@ import {
   Tabs,
   Tooltip,
 } from '@mui/material';
+import { useEntryScroll, useEntryState } from '../../../shared/hooks/useEntryState';
+import { reloadPages } from '../../../shared/utils/reloadPages';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useNotification } from '../../../shared/context/notification';
@@ -81,13 +83,17 @@ export function NotificationInboxPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { showError, showSuccess } = useNotification();
-  const [tab, setTab] = useState<InboxTab>('alerts');
-  const [filter, setFilter] = useState<NotificationFilter>('ALL');
-  const [typeFilter, setTypeFilter] = useState<NotificationTypeFilter>('ALL');
-  const [items, setItems] = useState<NotificationItem[]>([]);
-  const [cursor, setCursor] = useState<number | null>(null);
-  const [hasNext, setHasNext] = useState(false);
-  const [loading, setLoading] = useState(true);
+  // 뒤로 가기로 돌아오면 탭·필터·불러온 목록을 되살린다.
+  const [tab, setTab] = useEntryState<InboxTab>('inbox.tab', 'alerts');
+  const [filter, setFilter] = useEntryState<NotificationFilter>('inbox.filter', 'ALL');
+  const [typeFilter, setTypeFilter] = useEntryState<NotificationTypeFilter>('inbox.typeFilter', 'ALL');
+  const [items, setItems] = useEntryState<NotificationItem[]>('inbox.items', []);
+  const [cursor, setCursor] = useEntryState<number | null>('inbox.cursor', null);
+  const [hasNext, setHasNext] = useEntryState('inbox.hasNext', false);
+  const [loading, setLoading] = useState(items.length === 0);
+  // 되살린 목록의 조건. 이 조건으로 처음 들어온 때는 목록을 비우지 않고 뒤에서 다시 읽는다.
+  const restoredFor = useRef(items.length > 0 ? `${filter}|${typeFilter}` : null);
+  const listRef = useEntryScroll<HTMLUListElement>('inbox.scroll.alerts', !loading && items.length > 0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const { start, succeed, fail, ...initialLoad } = useInitialLoadState({ networkOnly: true });
@@ -179,41 +185,25 @@ export function NotificationInboxPage() {
         setLoadingMore(false);
       }
     }
-  }, [start, succeed, fail]);
+  }, [start, succeed, fail, setItems, setHasNext, setCursor]);
 
-  useEffect(() => {
-    setItems([]);
-    setCursor(null);
-    void load();
-    return () => {
-      requestId.current += 1;
-    };
-  }, [filter, typeFilter, load]);
-
-  useRealtimeRefresh('NOTIFICATION', async () => {
+  const refreshLoaded = useCallback(async () => {
     const activeRequestId = ++requestId.current;
     const currentFilters = filters.current;
     const targetCount = loadedCount.current;
     try {
-      const nextItems: NotificationItem[] = [];
-      let beforeNotificationId: number | undefined;
-      let hasNext = false;
-      let nextCursor: number | null = null;
-      do {
+      const loaded = await reloadPages<NotificationItem, number>(async (beforeNotificationId) => {
         const page = await listNotifications({
           limit: 20, beforeNotificationId,
           unreadOnly: currentFilters.filter === 'UNREAD',
           eventType: currentFilters.typeFilter === 'ALL' ? undefined : currentFilters.typeFilter,
         });
-        if (activeRequestId !== requestId.current) return;
-        nextItems.push(...page.resultList);
-        hasNext = page.hasNext;
-        nextCursor = page.nextBeforeNotificationId;
-        beforeNotificationId = nextCursor ?? undefined;
-      } while (hasNext && beforeNotificationId !== undefined && nextItems.length < targetCount);
-      setItems(nextItems);
-      setHasNext(hasNext);
-      setCursor(nextCursor);
+        return { items: page.resultList, next: page.hasNext ? page.nextBeforeNotificationId : null };
+      }, targetCount);
+      if (activeRequestId !== requestId.current) return;
+      setItems(loaded.items);
+      setHasNext(loaded.next !== null);
+      setCursor(loaded.next);
       setError('');
     } finally {
       if (activeRequestId === requestId.current) {
@@ -221,7 +211,24 @@ export function NotificationInboxPage() {
         setLoadingMore(false);
       }
     }
-  });
+  }, [setItems, setHasNext, setCursor]);
+
+  useEffect(() => {
+    if (restoredFor.current === `${filter}|${typeFilter}`) {
+      // 실패해도 되살린 목록은 그대로 두고 상단에 알린다.
+      void refreshLoaded().catch(() => setError('알림함을 불러오지 못했습니다.'));
+    } else {
+      restoredFor.current = null;
+      setItems([]);
+      setCursor(null);
+      void load();
+    }
+    return () => {
+      requestId.current += 1;
+    };
+  }, [filter, typeFilter, load, refreshLoaded, setItems, setCursor]);
+
+  useRealtimeRefresh('NOTIFICATION', refreshLoaded);
 
   const selectItem = async (item: NotificationItem) => {
     if (item.readAt === null) {
@@ -348,7 +355,7 @@ export function NotificationInboxPage() {
             {filter === 'UNREAD' ? '읽지 않은 알림이 없습니다.' : '알림이 없습니다.'}
           </InboxEmptyState>
         ) : (
-          <List disablePadding>
+          <List disablePadding ref={listRef}>
             {items.map((item) => (
               <InboxListItem
                 key={item.notificationId}

@@ -3,6 +3,7 @@ import { toPageSearchFields } from '../../../../shared/components/page-search/se
 import { useInitialLoadState } from '../../../../shared/hooks/useInitialLoadState';
 import { usePageSearchDefaults } from '../../../../shared/hooks/usePageSearchDefaults';
 import { usePageSessionState } from '../../../../shared/hooks/usePageSessionState';
+import { useEntryState } from '../../../../shared/hooks/useEntryState';
 import { createStockStatusColumns } from '../data/stockStatusColumns';
 import {
   cloneStockStatusSearchValues,
@@ -181,9 +182,10 @@ export function useStockStatusList(filters: StockStatusFilters | null) {
 
 /** 선택한 재고(또는 합산 대상)의 수불 이력 패널 상태를 관리한다. */
 export function useStockLedger() {
-  const [query, setQuery] = useState<StockLedgerQuery | null>(null);
+  // 뒤로 가기로 돌아오면 열어 둔 수불 이력을 다시 연다.
+  const [query, setQuery] = useEntryState<StockLedgerQuery | null>('stock.ledger', null);
   const [result, setResult] = useState<StockLedgerResult | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(query !== null);
   const [error, setError] = useState('');
   const [previousQuery, setPreviousQuery] = useState<StockLedgerQuery | null>(null);
 
@@ -218,12 +220,12 @@ export function useStockLedger() {
   const open = useCallback((next: StockLedgerQuery) => {
     setResult(null);
     setQuery(next);
-  }, []);
+  }, [setQuery]);
   const close = useCallback(() => {
     setQuery(null);
     setResult(null);
     setError('');
-  }, []);
+  }, [setQuery]);
 
   return { query, result, loading, error, open, close };
 }

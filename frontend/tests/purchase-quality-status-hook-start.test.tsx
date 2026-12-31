@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import {
   usePurchaseArrivalStatusDetail,
   usePurchaseArrivalStatusList,
@@ -93,7 +94,7 @@ describe.each(cases)('$name 요청 시작 상태', ({ list, detail, search, get,
 
   it('상세: ID를 고른 첫 commit부터 로딩이고, 같은 ID 재선택은 요청하지 않으며, 닫으면 비운다', async () => {
     get.mockResolvedValue({ [idKey]: 7 });
-    const { result } = renderHook(() => detail());
+    const { result } = renderHook(() => detail(), { wrapper: MemoryRouter });
     expect(result.current.loading).toBe(false);
     act(() => result.current.openDetail(7));
     expect(result.current.loading).toBe(true);
@@ -115,7 +116,7 @@ describe.each(cases)('$name 요청 시작 상태', ({ list, detail, search, get,
 
   it('상세: 오류는 항목을 비우고 오류를 보이며, 다시 열면 오류가 지워진다', async () => {
     get.mockRejectedValueOnce(new Error('불러오기 실패')).mockImplementation(() => never());
-    const { result } = renderHook(() => detail());
+    const { result } = renderHook(() => detail(), { wrapper: MemoryRouter });
     act(() => result.current.openDetail(9));
     await waitFor(() => expect(result.current.error).toBe('불러오기 실패'));
     expect(result.current.item).toBeNull();

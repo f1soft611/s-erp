@@ -1,3 +1,4 @@
+import { useEntryState } from '../../../../../shared/hooks/useEntryState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toPageSearchFields } from '../../../../../shared/components/page-search/searchFields';
 import { useInitialLoadState } from '../../../../../shared/hooks/useInitialLoadState';
@@ -162,9 +163,10 @@ export type QualityInspectionEditorMode = Extract<QualityInspectionPageMode, 'ed
 
 /** 선택한 검사의 상세 패널과 조회/수정 다이얼로그 상태를 관리한다. */
 export function useQualityInspectionStatusDetail() {
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  // 뒤로 가기로 돌아오면 열어 둔 상세를 다시 연다(수정 창은 되살리지 않는다).
+  const [selectedId, setSelectedId] = useEntryState<number | null>('inspection.detailId', null);
   const [item, setItem] = useState<QualityInspectionItem | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(selectedId !== null);
   const [error, setError] = useState('');
   const [refreshToken, setRefreshToken] = useState(0);
   const [editorMode, setEditorMode] = useState<QualityInspectionEditorMode | null>(null);
@@ -202,13 +204,13 @@ export function useQualityInspectionStatusDetail() {
   const openDetail = useCallback((qualityInspectionId: number) => {
     setItem((current) => (current?.qualityInspectionId === qualityInspectionId ? current : null));
     setSelectedId(qualityInspectionId);
-  }, []);
+  }, [setSelectedId]);
   const closeDetail = useCallback(() => {
     setSelectedId(null);
     setItem(null);
     setError('');
     setEditorMode(null);
-  }, []);
+  }, [setSelectedId]);
   const refreshDetail = useCallback(() => setRefreshToken((token) => token + 1), []);
   const openEditor = useCallback((mode: QualityInspectionEditorMode) => setEditorMode(mode), []);
   const closeEditor = useCallback(() => setEditorMode(null), []);

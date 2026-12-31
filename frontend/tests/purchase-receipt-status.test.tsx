@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiGet, apiPost, apiPut } from '../src/shared/services/apiClient';
 import type {
@@ -270,7 +270,7 @@ describe('PurchaseReceiptStatusPage', () => {
         commits.push({ id: receipt.selectedId, loading: receipt.loading, error: receipt.error });
       });
       return receipt;
-    });
+    }, { wrapper: MemoryRouter });
     act(() => result.current.openDetail(900));
     expect(commits.find(({ id }) => id === 900)).toEqual({ id: 900, loading: true, error: '' });
     await act(async () => requests[0].reject(new Error('Owned receipt detail failure')));
@@ -476,6 +476,17 @@ describe('PurchaseReceiptStatusPage', () => {
     );
   });
 
+  it('reopens the receipt detail after going back', async () => {
+    const { router } = renderPage();
+    const grid = await screen.findByRole('grid', { name: '입고현황 목록' });
+    await waitFor(() => expect(within(grid).getAllByText('정상').length).toBeGreaterThan(0));
+    fireEvent.click(within(grid).getAllByRole('button', { name: 'MI-20261117-0001 상세 보기' })[0]);
+    await screen.findByText('입고번호: MI-20261117-0001');
+    await act(async () => { await router.navigate('/away'); });
+    await act(async () => { await router.navigate(-1); });
+    expect(await screen.findByText('입고번호: MI-20261117-0001')).toBeInTheDocument();
+  });
+
   it('opens the receipt detail directly when arriving with a receiptId from the stock status ledger link state', async () => {
     renderPage({ receiptId: 900 });
     expect(await screen.findByText('입고번호: MI-20261117-0001')).toBeInTheDocument();
@@ -524,10 +535,11 @@ function renderPage(state: unknown = null) {
         ),
       },
       { path: '/materials/arrival/arrival-status', element: <ArrivalStatusLocation /> },
+      { path: '/away', element: <div>다른 화면</div> },
     ],
     { initialEntries: [{ pathname: '/', state }] },
   );
-  return render(<NotificationProvider><RouterProvider router={router} /></NotificationProvider>);
+  return { ...render(<NotificationProvider><RouterProvider router={router} /></NotificationProvider>), router };
 }
 
 function row(detailId: number): PurchaseReceiptStatusRow {
