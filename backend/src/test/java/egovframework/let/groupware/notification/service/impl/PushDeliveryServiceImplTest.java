@@ -6,10 +6,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Constructor;
@@ -27,6 +29,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -95,18 +98,41 @@ class PushDeliveryServiceImplTest {
     }
 
     @Test
-    void completesClaimedOutboxUsingWorkerLeaseTokenWhenDatabaseDoesNotEchoToken() throws Exception {
-        PushOutboxVO outbox = outbox(11L, 123L);
-        outbox.setLeaseToken(null);
+    void leavesOutboxesUntouchedWhenPushIsDisabledSoAnotherServerCanSendThem() throws Exception {
         service = new PushDeliveryServiceImpl(deliveryDAO, notificationDAO, subscriptionDAO, cipher,
                 transport, new PushPayloadFactory(new ObjectMapper()), false,
                 Clock.fixed(NOW, ZoneOffset.UTC));
+
+        assertThat(service.expandDueOutboxes()).isZero();
+        assertThat(service.deliverDueNotifications()).isZero();
+
+        verifyNoInteractions(deliveryDAO);
+    }
+
+    @Test
+    void completesClaimedOutboxUsingWorkerLeaseTokenWhenDatabaseDoesNotEchoToken() throws Exception {
+        PushOutboxVO outbox = outbox(11L, 123L);
+        outbox.setLeaseToken(null);
         when(deliveryDAO.claimOutboxes(any(UUID.class), any(Long.class), eq(50)))
                 .thenReturn(Collections.singletonList(outbox));
+        when(notificationDAO.selectPushNotification(123L)).thenReturn(notification(123L));
+        when(subscriptionDAO.selectActiveSubscriptions(4L, 19L)).thenReturn(Collections.emptyList());
 
         service.expandDueOutboxes();
 
         verify(deliveryDAO).markOutboxNoRecipient(eq(11L), any(UUID.class));
+    }
+
+    @Test
+    void expiresStalePendingOutboxesBeforeClaimingNewOnes() throws Exception {
+        when(deliveryDAO.claimOutboxes(any(UUID.class), any(Long.class), eq(50)))
+                .thenReturn(Collections.emptyList());
+
+        service.expandDueOutboxes();
+
+        InOrder order = inOrder(deliveryDAO);
+        order.verify(deliveryDAO).expireStaleOutboxes(3600L);
+        order.verify(deliveryDAO).claimOutboxes(any(UUID.class), any(Long.class), eq(50));
     }
 
     @Test

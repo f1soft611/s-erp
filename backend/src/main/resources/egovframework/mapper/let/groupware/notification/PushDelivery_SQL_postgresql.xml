@@ -41,6 +41,16 @@
                   outbox.completed_at AS completedAt
     </select>
 
+    <!-- 켜진 서버가 없는 동안 쌓인 알림은 뒤늦게 보내지 않는다. 나이는 DB 시계로 잰다. -->
+    <update id="expireStaleOutboxes" parameterType="map">
+        UPDATE public.tb_push_outbox
+        SET status = 'FAILED',
+            updated_at = CURRENT_TIMESTAMP,
+            completed_at = CURRENT_TIMESTAMP
+        WHERE status = 'PENDING'
+          AND created_at &lt; CURRENT_TIMESTAMP - (#{maxAgeSeconds, jdbcType=BIGINT} * INTERVAL '1 second')
+    </update>
+
     <update id="markOutboxExpanded" parameterType="map">
         UPDATE public.tb_push_outbox
         SET status = 'EXPANDED',

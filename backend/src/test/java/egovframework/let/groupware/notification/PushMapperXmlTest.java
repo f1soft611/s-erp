@@ -153,6 +153,16 @@ class PushMapperXmlTest {
 
 
     @Test
+    void staleOutboxExpiryOnlyTouchesPendingRowsAndUsesTheDatabaseClock() throws Exception {
+        String expire = statement(readMapper(DELIVERY_RESOURCE), "update", "expireStaleOutboxes");
+
+        assertTrue(expire.contains("SET status = 'FAILED'"));
+        assertTrue(expire.contains("WHERE status = 'PENDING'"));
+        assertTrue(expire.contains(
+                "created_at < CURRENT_TIMESTAMP - (#{maxAgeSeconds, jdbcType=BIGINT} * INTERVAL '1 second')"));
+    }
+
+    @Test
     void deliveryClaimCanReclaimRowsForInactiveSubscriptionsSoTheyCanBeSuppressed() throws Exception {
         String claim = statement(readMapper(DELIVERY_RESOURCE), "select", "claimDeliveries");
 

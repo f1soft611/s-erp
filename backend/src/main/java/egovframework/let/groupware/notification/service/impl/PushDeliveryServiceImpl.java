@@ -102,6 +102,11 @@ public class PushDeliveryServiceImpl implements PushDeliveryService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int expandDueOutboxes() throws Exception {
+        // 꺼진 서버가 가져가면 같은 DB를 보는 켜진 서버가 보낼 수 없다.
+        if (!enabled) {
+            return 0;
+        }
+        deliveryDAO.expireStaleOutboxes(MAX_PENDING_SECONDS);
         UUID leaseToken = UUID.randomUUID();
         List<PushOutboxVO> outboxes = deliveryDAO.claimOutboxes(
                 leaseToken, leaseSeconds, batchSize);
@@ -111,10 +116,6 @@ public class PushDeliveryServiceImpl implements PushDeliveryService {
         int expanded = 0;
         for (PushOutboxVO outbox : outboxes) {
             requireClaimedOutbox(outbox);
-            if (!enabled) {
-                completeNoRecipient(outbox, leaseToken);
-                continue;
-            }
             PushNotificationVO notification = notificationDAO.selectPushNotification(outbox.getNotificationId());
             if (notification == null || notification.getTenantId() == null
                     || notification.getRecipientUserId() == null) {

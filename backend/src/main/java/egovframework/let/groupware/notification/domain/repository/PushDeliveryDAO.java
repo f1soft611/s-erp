@@ -45,6 +45,12 @@ public class PushDeliveryDAO extends EgovAbstractMapper {
         return update("PushDeliveryDAO.markOutboxFailed", leaseParams(outboxId, leaseToken));
     }
 
+    public int expireStaleOutboxes(long maxAgeSeconds) throws Exception {
+        Map<String, Object> params = new HashMap<String, Object>();
+        params.put("maxAgeSeconds", maxAgeSeconds);
+        return update("PushDeliveryDAO.expireStaleOutboxes", params);
+    }
+
     public int insertDelivery(PushDeliveryVO delivery) throws Exception {
         return insert("PushDeliveryDAO.insertDelivery", delivery);
     }

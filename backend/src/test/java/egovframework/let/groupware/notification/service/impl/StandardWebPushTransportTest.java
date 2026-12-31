@@ -10,6 +10,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.security.Provider;
+import java.security.Security;
 import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.ECPublicKey;
 import java.security.spec.ECGenParameterSpec;
@@ -20,6 +22,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.env.MapPropertySource;
@@ -50,6 +53,25 @@ class StandardWebPushTransportTest {
             assertThat(context.getBean(StandardWebPushTransport.class)).isNotNull();
         } finally {
             context.close();
+        }
+    }
+
+    @Test
+    void replacesAProviderLeftBehindByAnEarlierDeploymentAndRemovesItsOwnOnShutdown() throws Exception {
+        Security.removeProvider("BC");
+        // 재배포 전 앱이 남긴 제공자: 이름은 같고 클래스는 다르다.
+        Security.addProvider(new Provider("BC", 1.0, "stale") { });
+        try {
+            StandardWebPushTransport transport = transport(new RecordingConnection(
+                    new URL("https://fcm.googleapis.com/send/test"), 201));
+
+            assertThat(Security.getProvider("BC")).isInstanceOf(BouncyCastleProvider.class);
+
+            transport.releaseProvider();
+
+            assertThat(Security.getProvider("BC")).isNull();
+        } finally {
+            Security.removeProvider("BC");
         }
     }
 
