@@ -1,3 +1,4 @@
+import { clearEntryMemory } from '../src/shared/hooks/entryMemoryStore';
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -118,3 +119,6 @@ afterEach(() => {
   window.history.pushState({}, '', '/login');
   vi.unstubAllGlobals();
 });
+
+// 방문 기록 보관함은 모듈 전역이라 테스트 사이에 비운다(메모리 라우터의 첫 기록 키가 모두 같다).
+afterEach(() => clearEntryMemory());

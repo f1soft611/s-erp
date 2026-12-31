@@ -17,15 +17,41 @@ public class BusinessDocumentRowVO {
     private String partnerName;
     private String remark;
     private Date createdAt;
-    /** 댓글 발췌를 보여 줄 수 있는지. 협업글은 현재 방 구성원일 때만 true. */
-    private boolean commentVisible;
+    private String title;
+    private String contextName;
+    private Long parentId;
+    private String openDate;
 
-    public boolean isCommentVisible() {
-        return commentVisible;
+    public String getTitle() {
+        return title;
     }
 
-    public void setCommentVisible(boolean commentVisible) {
-        this.commentVisible = commentVisible;
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public String getContextName() {
+        return contextName;
+    }
+
+    public void setContextName(String contextName) {
+        this.contextName = contextName;
+    }
+
+    public Long getParentId() {
+        return parentId;
+    }
+
+    public void setParentId(Long parentId) {
+        this.parentId = parentId;
+    }
+
+    public String getOpenDate() {
+        return openDate;
+    }
+
+    public void setOpenDate(String openDate) {
+        this.openDate = openDate;
     }
 
     public String getDocType() {

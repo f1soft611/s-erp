@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import SearchIcon from '@mui/icons-material/Search';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Alert, Box, Button, Paper, Tab, Tabs,
 } from '@mui/material';
@@ -15,7 +17,7 @@ import { PackageEditorDialog } from './components/PackageEditorDialog';
 import { ProductionBatchDetailPanel } from './components/ProductionBatchDetailPanel';
 import { ProductionOrderStatusSearchArea } from './components/ProductionOrderStatusSearchArea';
 import { ProductionPackageDetailPanel } from './components/ProductionPackageDetailPanel';
-import { useProductionOrderStatus } from './hooks/useProductionOrderStatus';
+import { useProductionOrderStatus, type ProductionSearchTarget } from './hooks/useProductionOrderStatus';
 
 const CREATE_PAGE_KEY = 'create';
 
@@ -41,7 +43,13 @@ const TAB_LABELS = ['포장계획', '배합계획', '계량계획(BOM소요량)'
 export function ProductionOrderStatusPage({
   selectedModule, currentMenuName, content, breadcrumbItems, selectedMenuPermissions,
 }: Props) {
-  const state = useProductionOrderStatus();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const productionTarget = (location.state as { productionTarget?: ProductionSearchTarget } | null)?.productionTarget;
+  const state = useProductionOrderStatus(productionTarget);
+  useEffect(() => {
+    if (productionTarget) navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, navigate, productionTarget]);
   // 수정·삭제 권한은 생산지시등록 메뉴의 UPDATE 권한을 쓴다(발주현황과 같은 방식).
   const createPermissions = findMenuPermissions(selectedModule.tree, CREATE_PAGE_KEY);
   const canEdit = Boolean(createPermissions?.update);

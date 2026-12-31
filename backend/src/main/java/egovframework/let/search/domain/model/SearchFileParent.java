@@ -11,7 +11,7 @@ import egovframework.let.system.history.change.service.ChangeDoc;
  * <p>
  * 전자결재·공지는 전용 규칙(kind)을, 업무 문서는 {@link SearchDocType} 을 쓴다. 업무 문서의 owner_type 은
  * 댓글 등록부(CommentOwner)·ChangeDoc 과 같은 enum 이름이며, 자료실은 ARCHIVE, 협업글은 WORKSPACE 다.
- * 여기에 없는 owner_type(예: DRAFTING_WORK_TEMPLATE, PRODUCTION_BATCH)은 내가 올린 파일일 때만 이동 없이 노출한다.
+ * 여기에 없는 owner_type(예: DRAFTING_WORK_TEMPLATE)은 내가 올린 파일일 때만 이동 없이 노출한다.
  * 모든 값은 하드코딩된 상수이므로 SQL 식별자로 써도 사용자 입력이 섞이지 않는다.
  * @author S-ERP
  * @since 2026.12.16

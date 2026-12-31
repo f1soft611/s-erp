@@ -11,8 +11,7 @@ import egovframework.let.system.history.change.service.ChangeDoc;
  * <p>
  * 새 업무 문서는 상수 한 줄을 추가한다. 모든 SQL 조각은 헤더 테이블 별칭을 {@code h} 로 가정한다.
  * 식별자 값은 하드코딩된 상수이므로 사용자 입력이 섞이지 않는다.
- * 작성자 컬럼에는 로그인 코드(tb_login_account.login_code)가 저장되어 있다. 예외: 작업표준서는 사용자 ID(bigint)
- * ({@link #isAuthorUserId()}).
+ * 업무 문서는 메뉴 READ 가 있으면 작성자와 관계없이 검색한다. 작성자 컬럼은 내 게시글만 찾는 자료실 조건에 쓴다.
  * 삭제는 대부분 use_at='N' 소프트 삭제이며, 자료실은 is_deleted, 작업표준서·협업글은 물리 삭제다.
  * 정렬 기준 시각은 모든 테이블이 가진 created_at / updated_at 을 쓴다.
  * @author S-ERP
@@ -60,7 +59,12 @@ public enum SearchDocType {
             "h.is_deleted = 'N' AND h.board_type_code = 'ARCHIVE'"),
     // 협업글은 작성자 writer_id, 비고 없음, 삭제 컬럼 없음.
     WORKSPACE_POST(ChangeDoc.WORKSPACE_POST, "tb_groupware_workspace_post", "post_id", "doc_no", "writer_id", null,
-            false, null);
+            false, null),
+    // 생산 두 테이블은 이름이 dt 지만 문서 헤더 역할이다.
+    PRODUCTION_PACKAGE(ChangeDoc.PRODUCTION_PACKAGE, "tb_production_package_dt", "production_package_id",
+            "package_no", "created_by", customerInfo("customer_id"), true, "h.use_at = 'Y'"),
+    PRODUCTION_BATCH(ChangeDoc.PRODUCTION_BATCH, "tb_production_batch_dt", "production_batch_id", "batch_no",
+            "created_by", null, true, "h.use_at = 'Y'");
 
     private final ChangeDoc changeDoc;
     private final String table;
@@ -122,17 +126,9 @@ public enum SearchDocType {
         return idColumn;
     }
 
-    /** 작성자 컬럼. 로그인 코드가 저장된다({@link #isAuthorUserId()} 이면 사용자 ID). */
+    /** 작성자 컬럼. */
     public String getAuthorColumn() {
         return authorColumn;
-    }
-
-    /**
-     * 작성자 컬럼이 로그인 코드가 아니라 사용자 ID(tb_user.user_id = LoginVO.uniqId, bigint)인지.
-     * 작업표준서 created_by 는 bigint 사용자 ID다(WorkStandard Mapper 의 creator 조인, MCP 확인).
-     */
-    public boolean isAuthorUserId() {
-        return this == WORK_STANDARD;
     }
 
     /** 거래처명 SQL 표현식(헤더 별칭 h 기준). 거래처가 없는 종류는 null. */
@@ -148,6 +144,44 @@ public enum SearchDocType {
     /** 삭제되지 않은 행 조건(헤더 별칭 h 기준). 삭제 개념이 물리 삭제뿐이면 null. */
     public String getActiveCondition() {
         return activeCondition;
+    }
+
+    /** 문서번호 대신 결과 제목으로 쓰고 검색어와도 비교하는 제목 표현식. 제목이 없는 종류는 null. */
+    public String getTitleSql() {
+        return this == WORKSPACE_POST || this == BOARD_ARCHIVE ? "h.title" : null;
+    }
+
+    /** 검색어와 비교하는 본문 평문 표현식. 본문을 검색하지 않는 종류는 null. */
+    public String getBodySql() {
+        if (this != WORKSPACE_POST) {
+            return null;
+        }
+        // 문단·줄바꿈 태그는 공백으로, 나머지는 지운 뒤 기본 엔티티를 되돌린다(&amp; 는 마지막). 댓글 검색과 같다.
+        return "replace(replace(replace(replace(replace(regexp_replace(regexp_replace(h.contents_html, "
+                + "'</?(p|div|br|li|ul|ol|h[1-6]|tr|td|th|table|blockquote|pre)(\\s[^>]*)?/?>', ' ', 'gi'), "
+                + "'<[^>]*>', '', 'g'), '&nbsp;', ' '), '&lt;', '<'), '&gt;', '>'), '&quot;', '\"'), '&amp;', '&')";
+    }
+
+    /** 설명에만 보여 주는 소속 이름(협업방). 검색어 비교에는 쓰지 않는다. */
+    public String getContextSql() {
+        return this != WORKSPACE_POST ? null
+                : "(SELECT r.room_nm FROM tb_groupware_workspace_room r WHERE r.tenant_id = h.tenant_id "
+                        + "AND r.room_id = h.room_id)";
+    }
+
+    /** 상세를 열 때 필요한 상위 문서 ID. 출고 상세는 출고의뢰 화면에서 연다. */
+    public String getParentIdSql() {
+        return this != PURCHASE_OUTBOUND ? null
+                : "(SELECT rd.purchase_outbound_request_id FROM tb_purchase_outbound_dt od "
+                        + "JOIN tb_purchase_outbound_request_dt rd ON rd.tenant_id = od.tenant_id "
+                        + "AND rd.purchase_outbound_request_detail_id = od.purchase_outbound_request_detail_id "
+                        + "WHERE od.tenant_id = h.tenant_id AND od.purchase_outbound_id = h.purchase_outbound_id "
+                        + "ORDER BY od.line_no LIMIT 1)";
+    }
+
+    /** 상세를 열 때 조회해야 하는 날짜(생산일). 날짜가 필요 없는 종류는 null. */
+    public String getOpenDateSql() {
+        return this == PRODUCTION_PACKAGE || this == PRODUCTION_BATCH ? "to_char(h.production_dt, 'YYYY-MM-DD')" : null;
     }
 
     /** 결재를 제외한 업무 문서 종류를 선언 순서대로 반환한다. */

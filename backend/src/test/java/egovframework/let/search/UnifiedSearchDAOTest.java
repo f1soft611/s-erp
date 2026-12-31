@@ -87,10 +87,16 @@ class UnifiedSearchDAOTest {
         for (SearchFileParent rule : SearchFileParent.all()) {
             assertThat(s).as(rule.getOwnerType()).contains("b.parent_type = '" + rule.getOwnerType() + "'");
             SearchDocType type = rule.getDocType();
-            if (type != null) {
+            if (type == SearchDocType.WORKSPACE_POST) {
+                assertThat(s).contains("FROM tb_groupware_workspace_post h WHERE h.tenant_id = b.tenant_id AND "
+                        + "h.post_id = b.parent_id AND EXISTS (SELECT 1 FROM tb_groupware_workspace_group g");
+            } else if (type != null) {
+                // 업무 문서는 작성자와 관계없이(메뉴 READ 는 ownerRules 에서 거른다), 자료실만 내 게시글.
                 assertThat(s).as(rule.getOwnerType()).contains("FROM " + type.getTable()
-                        + " h WHERE h.tenant_id = b.tenant_id AND h." + type.getIdColumn() + " = b.parent_id AND h."
-                        + type.getAuthorColumn() + (type.isAuthorUserId() ? " = CAST(? AS bigint)" : " = ?"));
+                        + " h WHERE h.tenant_id = b.tenant_id AND h." + type.getIdColumn() + " = b.parent_id"
+                        + (type == SearchDocType.BOARD_ARCHIVE ? " AND h.writer_id = ?" : ""));
+                assertThat(s).as(rule.getOwnerType()).doesNotContain("h." + type.getIdColumn()
+                        + " = b.parent_id AND h.created_by");
                 if (type.getActiveCondition() != null) {
                     assertThat(s).as(rule.getOwnerType()).contains(type.getActiveCondition());
                 }
@@ -129,38 +135,6 @@ class UnifiedSearchDAOTest {
         p.put("sortField", "updatedAt");
         p.put("sortDirection", "DESC");
         return p;
-    }
-
-    @Test
-    void workStandardAuthorIsComparedAsUserIdBigintInDocumentAndFileSql() {
-        // tb_co_work_standard_hd.created_by 는 bigint(tb_user.user_id = LoginVO.uniqId)다. 로그인 코드와 비교하면 타입 오류.
-        assertThat(SearchDocType.WORK_STANDARD.isAuthorUserId()).isTrue();
-        for (SearchDocType type : SearchDocType.values()) {
-            if (type != SearchDocType.WORK_STANDARD) {
-                assertThat(type.isAuthorUserId()).as(type.name()).isFalse();
-            }
-        }
-        Map<String, Object> p = new HashMap<String, Object>();
-        p.put("tenantId", 1L);
-        p.put("loginCode", "12345");
-        p.put("userId", "9");
-        p.put("keyword", "x");
-        p.put("types", Arrays.asList(SearchDocType.WORK_STANDARD));
-        p.put("firstIndex", 0);
-        p.put("recordCountPerPage", 10);
-        org.apache.ibatis.mapping.BoundSql doc = configuration
-                .getMappedStatement("UnifiedSearchDAO.selectBusinessDocuments").getBoundSql(p);
-        assertThat(doc.getSql().replaceAll("\\s+", " ")).contains("h.created_by = CAST(? AS bigint)")
-                .doesNotContain("h.created_by = ?");
-        // loginCode 는 내가 댓글을 단 문서 조건(mc.writer_id)에만 쓰인다.
-        assertThat(doc.getParameterMappings()).extracting("property").contains("userId");
-
-        p.put("drafterId", "12345");
-        p.put("participantUserId", "9");
-        p.put("ownerRules", Collections.singletonList(SearchFileParent.fromOwnerType("WORK_STANDARD")));
-        String file = configuration.getMappedStatement("UnifiedSearchDAO.selectFiles").getBoundSql(p).getSql()
-                .replaceAll("\\s+", " ");
-        assertThat(file).contains("h.work_standard_id = b.parent_id AND h.created_by = CAST(? AS bigint)");
     }
 
     @Test
@@ -223,15 +197,15 @@ class UnifiedSearchDAOTest {
     }
 
     @Test
-    void everyTypeFiltersTenantAuthorAndActiveCondition() {
+    void everyTypeFiltersTenantAndActiveConditionRegardlessOfAuthor() {
         for (SearchDocType type : SearchDocType.values()) {
             String s = sql("UnifiedSearchDAO.selectBusinessDocuments", Arrays.asList(type), "x");
-            assertThat(s).as(type.name()).contains("h.tenant_id = ?");
-            assertThat(s).as(type.name()).contains("h." + type.getAuthorColumn()
-                    + (type.isAuthorUserId() ? " = CAST(? AS bigint)" : " = ?"));
-            assertThat(s).as(type.name()).contains("FROM " + type.getTable() + " h");
+            assertThat(s).as(type.name()).contains("h.tenant_id = ?").contains("FROM " + type.getTable() + " h");
             if (type.getActiveCondition() != null) {
                 assertThat(s).as(type.name()).contains(type.getActiveCondition());
+            }
+            if (type != SearchDocType.BOARD_ARCHIVE && type != SearchDocType.WORKSPACE_POST) {
+                assertThat(s).as(type.name()).doesNotContain("h.created_by =").doesNotContain("tb_common_comment mc");
             }
         }
     }
@@ -295,18 +269,12 @@ class UnifiedSearchDAOTest {
     }
 
     @Test
-    void businessSqlIncludesDocumentsICommented() {
-        for (SearchDocType type : SearchDocType.values()) {
-            String s = sql("UnifiedSearchDAO.selectBusinessDocuments", Arrays.asList(type), "x");
-            assertThat(s).as(type.name())
-                    .contains("(h." + type.getAuthorColumn() + (type.isAuthorUserId() ? " = CAST(? AS bigint)" : " = ?")
-                            + " OR (EXISTS (SELECT 1 FROM tb_common_comment mc")
-                    .contains("mc.tenant_id = h.tenant_id")
-                    .contains("mc.owner_type = '" + type.getCommentOwnerType() + "'")
-                    .contains("mc.owner_id = h." + type.getIdColumn())
-                    .contains("mc.writer_id = ?").contains("mc.comment_type = 'USER'").contains("mc.deleted_yn = 'N'");
-        }
-        assertThat(SearchDocType.BOARD_ARCHIVE.getCommentOwnerType()).isEqualTo("ARCHIVE");
+    void archiveStaysLimitedToPostsIWroteOrCommented() {
+        String s = sql("UnifiedSearchDAO.selectBusinessDocuments", Arrays.asList(SearchDocType.BOARD_ARCHIVE), "x");
+        assertThat(s).contains("(h.writer_id = ? OR (EXISTS (SELECT 1 FROM tb_common_comment mc")
+                .contains("mc.tenant_id = h.tenant_id").contains("mc.owner_type = 'ARCHIVE'")
+                .contains("mc.owner_id = h.post_id").contains("mc.writer_id = ?")
+                .contains("mc.comment_type = 'USER'").contains("mc.deleted_yn = 'N'");
         assertThat(SearchDocType.WORKSPACE_POST.getCommentOwnerType()).isEqualTo("WORKSPACE");
         assertThat(SearchDocType.SALES_ORDER.getCommentOwnerType()).isEqualTo("SALES_ORDER");
     }
@@ -333,7 +301,7 @@ class UnifiedSearchDAOTest {
     }
 
     @Test
-    void formerRoomMemberNeverMatchesOrSeesCommentsOnOwnPost() {
+    void formerRoomMemberNeverSeesPostsEvenOwnOrCommented() {
         Map<String, Object> p = new HashMap<String, Object>();
         p.put("tenantId", 1L);
         p.put("loginCode", "12345");
@@ -345,11 +313,9 @@ class UnifiedSearchDAOTest {
         p.put("recordCountPerPage", 10);
         String s = configuration.getMappedStatement("UnifiedSearchDAO.selectBusinessDocuments").getBoundSql(p)
                 .getSql().replaceAll("\\s+", " ");
-        assertThat(s).contains("OR (h.post_id = ANY(string_to_array(?, ',')::bigint[]) AND EXISTS (SELECT 1 FROM "
-                + "tb_groupware_workspace_group g");
-        assertThat(s).containsPattern("sort_at, EXISTS \\(SELECT 1 FROM tb_groupware_workspace_group g .*?\\) AS comment_visible");
-        assertThat(sql("UnifiedSearchDAO.selectBusinessDocuments", Arrays.asList(SearchDocType.SALES_ORDER), "x"))
-                .contains("TRUE AS comment_visible");
+        assertThat(s).containsPattern(
+                "WHERE h.tenant_id = \\? AND EXISTS \\(SELECT 1 FROM tb_groupware_workspace_group g");
+        assertThat(s).contains("OR h.post_id = ANY(string_to_array(?, ',')::bigint[])");
     }
 
     @Test
