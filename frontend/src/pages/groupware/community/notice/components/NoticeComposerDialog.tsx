@@ -25,10 +25,9 @@ import {
   deleteNoticeEmbeddedImage,
   uploadNoticeEmbeddedImage,
 } from '../services/noticeBoardService';
-import {
-  getAttachmentExtension,
-  getAttachmentIconMeta,
-} from '../../../../../shared/components/feed/attachmentIconMeta';
+import { FileTypeIcon } from '../../../../../shared/components/feed/FileTypeIcon';
+import { isUploaded } from '../../../../../shared/components/feed/attachmentUpload';
+import { UploadStatusBadge } from '../../../../../shared/components/feed/UploadStatusBadge';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { DateEditor } from '@f1soft/f1-grid/editing/DateEditor';
 import { normalizeDateInput } from '@f1soft/f1-grid/editing/dateInput';
@@ -772,8 +771,6 @@ export function NoticeComposerDialog({
               >
                 <Box sx={{ display: 'grid', gap: 1 }}>
                   {attachments.map((file, index) => {
-                    const iconMeta = getAttachmentIconMeta(file.name);
-
                     return (
                       <Box
                         key={`${file.id}-${index}`}
@@ -801,27 +798,7 @@ export function NoticeComposerDialog({
                             flex: 1,
                           }}
                         >
-                          <Box
-                            sx={{
-                              width: 24,
-                              height: 24,
-                              borderRadius: 1,
-                              backgroundColor: iconMeta.bg,
-                              color: iconMeta.color,
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: '0.62rem',
-                              fontWeight: 800,
-                              flexShrink: 0,
-                            }}
-                            data-testid={`attachment-icon-${getAttachmentExtension(file.name)}`}
-                          >
-                            <iconMeta.icon
-                              fontSize="small"
-                              aria-label={`${iconMeta.label} 파일 아이콘`}
-                            />
-                          </Box>
+                          <FileTypeIcon fileName={file.name} />
                           <Typography
                             variant="body2"
                             sx={{
@@ -836,36 +813,43 @@ export function NoticeComposerDialog({
                           </Typography>
                         </Box>
 
-                        <IconButton
-                          size="small"
-                          aria-label="첨부 파일 삭제"
-                          title={file.name}
-                          onClick={() => removeAttachment(file.id)}
-                          sx={{
-                            minWidth: 0,
-                            width: 32,
-                            height: 32,
-                            p: 0,
-                            borderRadius: 1,
-                            borderColor: resolvedDark
-                              ? 'rgba(148,163,184,0.28)'
-                              : 'rgba(148,163,184,0.25)',
-                            color: resolvedDark ? '#e2e8f0' : '#475569',
-                            backgroundColor: resolvedDark
-                              ? 'rgba(15, 23, 42, 0.7)'
-                              : '#f8fafc',
-                            '&:hover': {
+                        <UploadStatusBadge
+                          file={file.file}
+                          status={file.file ? undefined : 'uploaded'}
+                          retryable={false}
+                        />
+                        {isUploaded(file.file) ? null : (
+                          <IconButton
+                            size="small"
+                            aria-label="첨부 파일 삭제"
+                            title={file.name}
+                            onClick={() => removeAttachment(file.id)}
+                            sx={{
+                              minWidth: 0,
+                              width: 32,
+                              height: 32,
+                              p: 0,
+                              borderRadius: 1,
                               borderColor: resolvedDark
-                                ? 'rgba(96,165,250,0.5)'
-                                : 'rgba(59,130,246,0.35)',
+                                ? 'rgba(148,163,184,0.28)'
+                                : 'rgba(148,163,184,0.25)',
+                              color: resolvedDark ? '#e2e8f0' : '#475569',
                               backgroundColor: resolvedDark
-                                ? 'rgba(30,41,59,0.9)'
-                                : '#f1f5f9',
-                            },
-                          }}
-                        >
-                          <DeleteOutlinedIcon fontSize="small" />
-                        </IconButton>
+                                ? 'rgba(15, 23, 42, 0.7)'
+                                : '#f8fafc',
+                              '&:hover': {
+                                borderColor: resolvedDark
+                                  ? 'rgba(96,165,250,0.5)'
+                                  : 'rgba(59,130,246,0.35)',
+                                backgroundColor: resolvedDark
+                                  ? 'rgba(30,41,59,0.9)'
+                                  : '#f1f5f9',
+                              },
+                            }}
+                          >
+                            <DeleteOutlinedIcon fontSize="small" />
+                          </IconButton>
+                        )}
                       </Box>
                     );
                   })}

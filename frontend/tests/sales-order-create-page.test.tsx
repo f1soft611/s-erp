@@ -868,7 +868,7 @@ describe('sales order entry page', () => {
     fireEvent.change(screen.getByTestId('sales-order-attachment-input'), {
       target: { files: [new File(['x'], 'receipt.pdf', { type: 'application/pdf' })] },
     });
-    expect(screen.getByText('저장 대기')).toBeInTheDocument();
+    expect(screen.getByText('대기')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
 
@@ -879,9 +879,9 @@ describe('sales order entry page', () => {
       .toBeLessThan(vi.mocked(uploadCommonFile).mock.invocationCallOrder[0]);
     expect(await screen.findByText('수주는 저장되었으나 첨부파일 1건 업로드에 실패했습니다')).toBeInTheDocument();
     expect(await screen.findByDisplayValue('SO-20261027-0001')).toBeInTheDocument();
-    expect(screen.getByText('업로드 실패')).toBeInTheDocument();
+    expect(screen.getByText('실패')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '재시도' })).toBeInTheDocument();
-    expect(screen.queryByText('저장 대기')).not.toBeInTheDocument();
+    expect(screen.queryByText('대기')).not.toBeInTheDocument();
   }, 20000);
 
   it('keeps entered data and prevents duplicate submits while the save is pending', async () => {
@@ -1189,7 +1189,7 @@ describe('sales order entry page', () => {
     fireEvent.click(save);
 
     await waitFor(() => expect(uploadCommonFile).toHaveBeenCalledWith('SALES_ORDER', 300, expect.objectContaining({ name: 'receipt.pdf' })));
-    expect(await screen.findByText('업로드 실패')).toBeInTheDocument();
+    expect(await screen.findByText('실패')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '재시도' })).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: '수주 수정' })).toBeInTheDocument();
   }, 20000);
@@ -1224,7 +1224,7 @@ describe('sales order entry page', () => {
     expect(await screen.findByText('저장 실패')).toBeInTheDocument();
     expect(uploadCommonFile).not.toHaveBeenCalled();
     expect(screen.getByText('keep.pdf')).toBeInTheDocument();
-    expect(screen.getByText('저장 대기')).toBeInTheDocument();
+    expect(screen.getByText('대기')).toBeInTheDocument();
   }, 20000);
 
   it('shows the order delete success as a toast after the editor dialog closes', async () => {

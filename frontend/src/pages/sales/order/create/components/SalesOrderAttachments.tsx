@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, Chip, CircularProgress, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material';
 import AttachFileOutlinedIcon from '@mui/icons-material/AttachFileOutlined';
 import { AttachmentImagePreviewStrip, type AttachmentImagePreviewItem } from '../../../../../shared/components/feed/AttachmentImagePreviewStrip';
 import { AttachmentList } from '../../../../../shared/components/feed/AttachmentList';
@@ -101,6 +101,7 @@ export function SalesOrderAttachments({ attachments, orderId, mode, busy = false
     name: item.file.name,
     size: item.file.size,
     mimeType: inferImageMimeType(item.file.name, item.file.type),
+    file: item.file,
   });
   // 이미지는 파일 목록 위 미리보기 영역에 모은다(저장된 이미지 + 저장 대기·업로드 실패 이미지 순서).
   const previewImages: AttachmentImagePreviewItem[] = [
@@ -234,7 +235,7 @@ export function SalesOrderAttachments({ attachments, orderId, mode, busy = false
         />
         <AttachmentList
           testId="sales-order-attachments-uploaded"
-          files={uploaded}
+          files={uploaded.map((item) => ({ ...item, uploadStatus: isEdit ? ('uploaded' as const) : undefined }))}
           mode={isEdit ? 'edit' : 'view'}
           showActions={!disabled}
           showImagePreview={false}
@@ -250,7 +251,7 @@ export function SalesOrderAttachments({ attachments, orderId, mode, busy = false
               showActions={!disabled}
               showImagePreview={false}
               onRemove={attachments.removePending}
-              statusBadge={<Chip size="small" label="저장 대기" sx={{ mx: 1 }} />}
+              retryable={false}
             />
             <AttachmentList
               testId="sales-order-attachments-failed"
@@ -259,7 +260,7 @@ export function SalesOrderAttachments({ attachments, orderId, mode, busy = false
               showActions={!disabled}
               showImagePreview={false}
               onRemove={attachments.removePending}
-              statusBadge={<Chip size="small" color="error" label="업로드 실패" sx={{ mx: 1 }} />}
+              retryable={false}
             />
             {failed.length > 0 ? (
               <Alert

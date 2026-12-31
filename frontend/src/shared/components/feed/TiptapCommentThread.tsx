@@ -26,6 +26,9 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import Placeholder from '@tiptap/extension-placeholder';
 import StarterKit from '@tiptap/starter-kit';
 import { AttachmentList } from './AttachmentList';
+import { FileTypeIcon } from './FileTypeIcon';
+import { hasFailed, isSettled } from './attachmentUpload';
+import { UploadStatusBadge } from './UploadStatusBadge';
 import { CommentTime } from './CommentTime';
 import { ProfileAvatar } from '../ProfileAvatar';
 import {
@@ -37,26 +40,6 @@ import {
   type MentionCandidate,
 } from './commentMentions';
 import { isCommentSubmitKey, sanitizeCommentHtml } from './commentThreadUtils';
-
-function getFileBadgeMeta(fileName: string) {
-  const extension = fileName.split('.').pop()?.toLowerCase() ?? '';
-  const map: Record<string, { bg: string; color: string; label: string }> = {
-    pdf: { bg: '#fecaca', color: '#991b1b', label: 'PDF' },
-    xls: { bg: '#bbf7d0', color: '#166534', label: 'XLS' },
-    xlsx: { bg: '#bbf7d0', color: '#166534', label: 'XLSX' },
-    doc: { bg: '#bfdbfe', color: '#1d4ed8', label: 'DOC' },
-    docx: { bg: '#bfdbfe', color: '#1d4ed8', label: 'DOCX' },
-    ppt: { bg: '#fed7aa', color: '#b45309', label: 'PPT' },
-    pptx: { bg: '#fed7aa', color: '#b45309', label: 'PPTX' },
-    png: { bg: '#ddd6fe', color: '#5b21b6', label: 'PNG' },
-    jpg: { bg: '#d1fae5', color: '#065f46', label: 'JPG' },
-    jpeg: { bg: '#d1fae5', color: '#065f46', label: 'JPG' },
-    zip: { bg: '#e5e7eb', color: '#374151', label: 'ZIP' },
-    hwp: { bg: '#dbeafe', color: '#1d4ed8', label: 'HWP' },
-  };
-
-  return map[extension] ?? { bg: '#e2e8f0', color: '#475569', label: 'FILE' };
-}
 
 export type FeedCommentAttachment = {
   id: string;
@@ -220,17 +203,18 @@ function CommentEditor({
       : editor.getHTML();
     const content = sanitizeCommentHtml(editorHtml);
     if (!hasCommentText(content)) return;
+    const submitted = files.filter((file) => !isSettled(file));
     try {
       if (enableMentions) {
         const mentions = resolveSubmittedMentions(
           editor.getText(), mentionedUserIds, mentionOptions, mentionAll,
         );
-        await onSubmit(content, files, mentions.mentionedUserIds, mentions.mentionAll);
+        await onSubmit(content, submitted, mentions.mentionedUserIds, mentions.mentionAll);
       } else {
-        await onSubmit(content, files);
+        await onSubmit(content, submitted);
       }
       editor.commands.clearContent();
-      setFiles([]);
+      setFiles((current) => current.filter((file) => hasFailed([file])));
       setMentionedUserIds([]);
       setMentionAll(false);
     } catch {
@@ -367,7 +351,6 @@ function CommentEditor({
       {files.length > 0 && (
         <Box sx={{ px: 1, pb: 0.75, display: 'grid', gap: 0.75 }}>
           {files.map((file, index) => {
-            const badge = getFileBadgeMeta(file.name);
             return (
               <Box
                 key={`${file.name}-${file.lastModified}-${index}`}
@@ -394,23 +377,7 @@ function CommentEditor({
                     flex: 1,
                   }}
                 >
-                  <Box
-                    sx={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 1,
-                      backgroundColor: badge.bg,
-                      color: badge.color,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '0.62rem',
-                      fontWeight: 800,
-                      flexShrink: 0,
-                    }}
-                  >
-                    {badge.label}
-                  </Box>
+                  <FileTypeIcon fileName={file.name} />
                   <Typography
                     variant="body2"
                     sx={{
@@ -424,6 +391,7 @@ function CommentEditor({
                     {file.name}
                   </Typography>
                 </Box>
+                <UploadStatusBadge file={file} />
                 <IconButton
                   size="small"
                   aria-label={`${file.name} 선택 삭제`}
@@ -946,7 +914,7 @@ function CommentItem({
                 onCancel={() => setEditingCommentId(null)}
                 onSubmit={async (content, files) => {
                   await props.onEditComment?.(comment.id, content, files);
-                  setEditingCommentId(null);
+                  if (!hasFailed(files)) setEditingCommentId(null);
                 }}
               />
             </>
@@ -971,7 +939,7 @@ function CommentItem({
                   await props.onSubmitReply?.(comment.id, content, files, comment.id);
                 }
                 setShowReplies(true);
-                setReplyTargetId(null);
+                if (!hasFailed(files)) setReplyTargetId(null);
               }}
             />
           )}

@@ -1,3 +1,4 @@
+import { uploadEach } from '../../../../../shared/components/feed/attachmentUpload';
 import { getStoredAuth } from '../../../../../shared/services/authService';
 import {
   apiDelete,
@@ -242,20 +243,34 @@ export async function getPost(postId: string): Promise<WorkspacePost> {
 const UPLOAD_FAILED = '첨부 파일을 올리지 못했습니다.';
 const errorText = (reason: unknown) => (reason instanceof Error && reason.message ? reason.message : UPLOAD_FAILED);
 
-async function uploadFiles(path: string, files: File[]): Promise<WorkspaceAttachment[]> {
-  if (files.length === 0) return [];
+async function uploadFile(path: string, file: File): Promise<WorkspaceAttachment[]> {
   const formData = new FormData();
-  files.forEach((file) => formData.append('files', file));
+  formData.append('files', file);
   const result = await apiPostFormData<{ items?: AttachmentApi[] }>(path, formData);
   return (result.items ?? []).map(toAttachment);
 }
 
-// 글·댓글은 먼저 저장되므로 첨부만 실패하면 저장된 사실을 알려 중복 등록을 막는다.
-async function uploadAfterSave(label: string, path: string, files: File[]): Promise<WorkspaceAttachment[]> {
-  try {
-    return await uploadFiles(path, files);
-  } catch (reason) {
-    throw new Error(`${label}은 저장했지만 첨부 파일을 올리지 못했습니다. ${errorText(reason)}`);
+// 글·댓글은 먼저 저장되므로 첨부는 한 건씩 올리고, 실패한 파일만 다시 올릴 수 있게 한다.
+async function uploadAfterSave(path: string, files: File[], onRetried?: () => void) {
+  let reason: unknown;
+  const { uploaded, failed } = await uploadEach(
+    files,
+    (file) => uploadFile(path, file).catch((error) => {
+      reason = error;
+      throw error;
+    }),
+    onRetried,
+  );
+  return { uploaded: uploaded.flat(), failed, reason };
+}
+
+/** 글은 저장됐고 첨부만 실패했다. 창은 postId 를 기억해 새 글을 또 만들지 않는다. */
+export class PostAttachmentError extends Error {
+  readonly postId: string;
+
+  constructor(postId: string, reason: unknown) {
+    super(`글은 저장했지만 첨부 파일을 올리지 못했습니다. ${errorText(reason)}`);
+    this.postId = postId;
   }
 }
 
@@ -274,7 +289,8 @@ export async function createPost(input: PostCreateInput): Promise<WorkspacePost>
     columnId: serverId(input.columnId),
   });
   const post = toPost(result.item);
-  const uploaded = await uploadAfterSave('글', `${API}/posts/${post.id}/attachments`, input.files);
+  const { uploaded, failed, reason } = await uploadAfterSave(`${API}/posts/${post.id}/attachments`, input.files);
+  if (failed.length > 0) throw new PostAttachmentError(post.id, reason);
   return { ...post, attachments: [...post.attachments, ...uploaded] };
 }
 
@@ -295,10 +311,11 @@ export async function updatePost(postId: string, input: PostUpdateInput): Promis
     columnId: serverId(input.columnId),
   });
   const post = toPost(result.item);
+  const { uploaded, failed, reason } = await uploadAfterSave(`${API}/posts/${postId}/attachments`, input.files);
+  if (failed.length > 0) throw new PostAttachmentError(postId, reason);
   for (const fileId of input.removedAttachmentIds) {
     await apiDelete(`${API}/posts/${postId}/attachments/${fileId}`);
   }
-  const uploaded = await uploadAfterSave('글', `${API}/posts/${postId}/attachments`, input.files);
   const removed = new Set(input.removedAttachmentIds);
   return { ...post, attachments: [...post.attachments.filter((item) => !removed.has(item.fileId)), ...uploaded] };
 }
@@ -315,6 +332,7 @@ export async function addComment(
   files: File[] = [],
   mentionedUserIds: number[] = [],
   mentionAll = false,
+  onUploadRetried?: () => void,
 ): Promise<WorkspaceComment> {
   const result = await apiPost<{ item: CommentApi }>(`${API}/posts/${postId}/comments`, {
     parentCommentId: serverId(parentCommentId),
@@ -324,7 +342,7 @@ export async function addComment(
     mentionAll,
   });
   const comment = toComment(result.item);
-  const uploaded = await uploadAfterSave('댓글', `${API}/posts/${postId}/comments/${comment.id}/attachments`, files);
+  const { uploaded } = await uploadAfterSave(`${API}/posts/${postId}/comments/${comment.id}/attachments`, files, onUploadRetried);
   return uploaded.length > 0 ? { ...comment, attachments: [...(comment.attachments ?? []), ...uploaded] } : comment;
 }
 
@@ -333,12 +351,13 @@ export async function updateComment(
   commentId: string,
   body: string,
   files: File[] = [],
+  onUploadRetried?: () => void,
 ): Promise<WorkspaceComment> {
   const result = await apiPut<{ item: CommentApi }>(`${API}/posts/${postId}/comments/${commentId}`, {
     body: body.trim(),
   });
   const comment = toComment(result.item);
-  const uploaded = await uploadAfterSave('댓글', `${API}/posts/${postId}/comments/${commentId}/attachments`, files);
+  const { uploaded } = await uploadAfterSave(`${API}/posts/${postId}/comments/${commentId}/attachments`, files, onUploadRetried);
   return uploaded.length > 0 ? { ...comment, attachments: [...(comment.attachments ?? []), ...uploaded] } : comment;
 }
 

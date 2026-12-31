@@ -3,10 +3,9 @@ import { Box, IconButton, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
-import {
-  getAttachmentExtension,
-  getAttachmentIconMeta,
-} from './attachmentIconMeta';
+import { FileTypeIcon } from './FileTypeIcon';
+import { isUploaded, type UploadStatus } from './attachmentUpload';
+import { UploadStatusBadge } from './UploadStatusBadge';
 
 export type AttachmentListItem = {
   id: string;
@@ -15,6 +14,10 @@ export type AttachmentListItem = {
   extension?: string;
   mimeType?: string;
   previewUrl?: string;
+  /** 저장 전 파일. 있으면 업로드 상태를 보여 준다. */
+  file?: File;
+  /** file 없이 상태만 보여 줄 때 쓴다. */
+  uploadStatus?: UploadStatus;
 };
 
 export type AttachmentListProps = {
@@ -27,6 +30,8 @@ export type AttachmentListProps = {
   onRemove?: (id: string) => void;
   statusBadge?: ReactNode;
   testId?: string;
+  /** 창의 저장 버튼이 재시도를 맡는 화면은 false. */
+  retryable?: boolean;
 };
 
 export function AttachmentList({
@@ -39,6 +44,7 @@ export function AttachmentList({
   onRemove,
   statusBadge,
   testId = 'notice-attachment-list',
+  retryable = true,
 }: AttachmentListProps) {
   const theme = useTheme();
   const isDark = isDarkProp ?? theme.palette.mode === 'dark';
@@ -50,7 +56,6 @@ export function AttachmentList({
   return (
     <Box data-testid={testId} sx={{ display: 'grid', gap: 1 }}>
       {files.map((file, index) => {
-        const iconMeta = getAttachmentIconMeta(file.name);
         const hasImagePreview =
           showImagePreview &&
           file.mimeType?.startsWith('image/') &&
@@ -108,27 +113,7 @@ export function AttachmentList({
                 flex: 1,
               }}
             >
-              <Box
-                sx={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: 1,
-                  backgroundColor: iconMeta.bg,
-                  color: iconMeta.color,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '0.62rem',
-                  fontWeight: 800,
-                  flexShrink: 0,
-                }}
-                data-testid={`attachment-icon-${getAttachmentExtension(file.name)}`}
-              >
-                <iconMeta.icon
-                  fontSize="small"
-                  aria-label={`${iconMeta.label} 파일 아이콘`}
-                />
-              </Box>
+              <FileTypeIcon fileName={file.name} />
               <Typography
                 variant="body2"
                 sx={{
@@ -144,8 +129,11 @@ export function AttachmentList({
             </Box>
 
             {statusBadge}
+            {file.file || file.uploadStatus ? (
+              <UploadStatusBadge file={file.file} status={file.uploadStatus} retryable={retryable} />
+            ) : null}
 
-            {showActions && (
+            {showActions && !(mode === 'edit' && isUploaded(file.file)) && (
               <IconButton
                 size="small"
                 aria-label={

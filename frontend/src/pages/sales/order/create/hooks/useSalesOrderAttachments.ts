@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { trackUpload } from '../../../../../shared/components/feed/attachmentUpload';
 import { inferImageMimeType } from '../../../../../shared/hooks/useAttachmentImageUrls';
 import {
   deleteCommonFile,
@@ -109,7 +110,7 @@ export function useSalesOrderAttachments(orderId: number | null) {
       try {
         for (const item of items) {
           try {
-            await uploadCommonFile(SALES_ORDER_FILE_OWNER_TYPE, targetOrderId, item.file);
+            await trackUpload(item.file, (file) => uploadCommonFile(SALES_ORDER_FILE_OWNER_TYPE, targetOrderId, file));
             succeeded += 1;
           } catch (cause) {
             failures.push({ ...item, errorMessage: errorMessageOf(cause, '업로드에 실패했습니다.') });

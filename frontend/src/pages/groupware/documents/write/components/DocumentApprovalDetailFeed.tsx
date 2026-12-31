@@ -14,6 +14,7 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { AttachmentList } from '../../../../../shared/components/feed/AttachmentList';
+import { uploadEach } from '../../../../../shared/components/feed/attachmentUpload';
 import { AppLoadingSpinner } from '../../../../../shared/components/AppLoadingSpinner';
 import { CommentThread } from '../../../../../shared/components/feed/CommentThread';
 import type { FeedCommentItem } from '../../../../../shared/components/feed/CommentThread';
@@ -933,31 +934,12 @@ export function DocumentApprovalDetailFeed(
     }
   };
 
-  const uploadCommentFiles = async (
-    approvalId: number,
-    commentId: number,
-    files: File[],
-  ): Promise<DocumentApprovalComment['attachments']> => {
-    const uploaded: NonNullable<DocumentApprovalComment['attachments']> = [];
-    try {
-      for (const file of files) {
-        uploaded.push(
-          await uploadApprovalCommentAttachment(approvalId, commentId, file),
-        );
-      }
-    } catch (error) {
-      const cleanupResults = await Promise.allSettled(
-        uploaded.map((file) =>
-          deleteApprovalCommentAttachment(approvalId, commentId, file.fileId),
-        ),
-      );
-      if (cleanupResults.some((result) => result.status === 'rejected')) {
-        showError('일부 댓글 첨부파일 정리에 실패했습니다.');
-      }
-      throw error;
-    }
-    return uploaded;
-  };
+  const uploadCommentFiles = (approvalId: number, commentId: number, files: File[]) =>
+    uploadEach(
+      files,
+      (file) => uploadApprovalCommentAttachment(approvalId, commentId, file),
+      () => void loadComments(),
+    );
 
   const handleAddComment = async (
     content: string,
@@ -987,12 +969,12 @@ export function DocumentApprovalDetailFeed(
       if (parentCommentId == null) {
         setCommentCount((current) => current + 1);
       }
-      const uploadedAttachments = await uploadCommentFiles(
+      const { uploaded: uploadedAttachments, failed } = await uploadCommentFiles(
         electronicApprovalId,
         created.commentId,
         files,
       );
-      if (uploadedAttachments?.length) {
+      if (uploadedAttachments.length) {
         setCommentRecords((current) =>
           current.map((record) =>
             record.commentId === created.commentId
@@ -1007,11 +989,15 @@ export function DocumentApprovalDetailFeed(
           ),
         );
       }
-      showSuccess(
-        parentCommentId == null
-          ? '댓글이 등록되었습니다.'
-          : '답글이 등록되었습니다.',
-      );
+      if (failed.length > 0) {
+        showError(`저장했지만 첨부파일 ${failed.length}건을 올리지 못했습니다. 재시도해 주세요.`);
+      } else {
+        showSuccess(
+          parentCommentId == null
+            ? '댓글이 등록되었습니다.'
+            : '답글이 등록되었습니다.',
+        );
+      }
     } catch (error) {
       showError(
         error instanceof Error ? error.message : '댓글 저장에 실패했습니다.',
@@ -1032,8 +1018,12 @@ export function DocumentApprovalDetailFeed(
         Number(commentId),
         content,
       );
-      await uploadCommentFiles(electronicApprovalId, Number(commentId), files);
-      showSuccess('댓글이 수정되었습니다.');
+      const { failed } = await uploadCommentFiles(electronicApprovalId, Number(commentId), files);
+      if (failed.length > 0) {
+        showError(`저장했지만 첨부파일 ${failed.length}건을 올리지 못했습니다. 재시도해 주세요.`);
+      } else {
+        showSuccess('댓글이 수정되었습니다.');
+      }
       await loadComments();
     } catch (error) {
       await loadComments();

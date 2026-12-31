@@ -1,12 +1,8 @@
-import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
-import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
-import PictureAsPdfOutlinedIcon from '@mui/icons-material/PictureAsPdfOutlined';
-import TableChartOutlinedIcon from '@mui/icons-material/TableChartOutlined';
-import SlideshowOutlinedIcon from '@mui/icons-material/SlideshowOutlined';
 import OpenInNewOutlinedIcon from '@mui/icons-material/OpenInNewOutlined';
 import { Alert, Box, Button, IconButton, Skeleton, Stack, Tooltip, Typography } from '@mui/material';
 import { useEffect, useRef } from 'react';
 import { AppLoadingSpinner } from '../AppLoadingSpinner';
+import { FileTypeIcon } from '../feed/FileTypeIcon';
 import type { CommonFileViewItem } from './commonViewTypes';
 
 type FileViewProps<T extends CommonFileViewItem> = {
@@ -21,15 +17,6 @@ type FileViewProps<T extends CommonFileViewItem> = {
   onOpenSource?: (item: T) => void;
   scrollRoot?: HTMLElement | null;
 };
-
-function FileIcon({ name }: { name: string }) {
-  const extension = name.split('.').pop()?.toLowerCase();
-  if (extension === 'pdf') return <PictureAsPdfOutlinedIcon color="error" />;
-  if (['xlsx', 'xls', 'csv'].includes(extension ?? '')) return <TableChartOutlinedIcon color="success" />;
-  if (['pptx', 'ppt'].includes(extension ?? '')) return <SlideshowOutlinedIcon color="warning" />;
-  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(extension ?? '')) return <ImageOutlinedIcon color="info" />;
-  return <DescriptionOutlinedIcon color="primary" />;
-}
 
 export function FileView<T extends CommonFileViewItem>({
   items, isLoading, hasNext, error, onLoadMore, onRetry, onRefresh,
@@ -65,7 +52,7 @@ export function FileView<T extends CommonFileViewItem>({
           '&:hover': { bgcolor: 'action.hover' },
         }}>
           <Stack direction="row" spacing={1.25} sx={{ minWidth: 0, alignItems: 'center' }}>
-            <FileIcon name={item.name} />
+            <FileTypeIcon fileName={item.name} />
             <Box sx={{ minWidth: 0 }}>
               <Button variant="text" aria-label={`${item.name} 다운로드`}
                 onClick={() => onDownload(item)}
@@ -108,7 +95,7 @@ export function FileView<T extends CommonFileViewItem>({
               borderBottom: 1, borderColor: 'divider', minWidth: 0,
             }}>
               <Stack direction="row" spacing={1.25} sx={{ minWidth: 0, alignItems: 'center' }}>
-                <Skeleton variant="rounded" width={22} height={26} />
+                <Skeleton variant="rounded" width={24} height={24} />
                 <Box sx={{ minWidth: 0, flex: 1 }}>
                   <Skeleton variant="text" width={`${55 + (index % 4) * 10}%`} height={24} />
                   <Skeleton variant="text" width="70%" height={18}

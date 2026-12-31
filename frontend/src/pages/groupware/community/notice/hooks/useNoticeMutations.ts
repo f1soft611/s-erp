@@ -8,8 +8,8 @@ import {
   updateNoticePost,
   uploadNoticeAttachment,
 } from '../services/noticeBoardService';
+import { uploadEach } from '../../../../../shared/components/feed/attachmentUpload';
 import type {
-  NoticeBoardAttachmentApi,
   NoticeBoardPostApi,
   NoticeBoardPostSavePayload,
   NoticeComposerSubmitPayload,
@@ -44,18 +44,6 @@ const toNoticeAttachmentApi = (
   objectKey: attachment.objectKey,
   bucketName: attachment.bucketName,
 });
-
-const deleteUploadedNoticeAttachments = async (
-  postId: number,
-  attachments: NoticeBoardAttachmentApi[],
-) => {
-  await Promise.allSettled(
-    attachments
-      .map((attachment) => attachment.boardFileId)
-      .filter((fileId): fileId is number | string => fileId != null)
-      .map((fileId) => deleteNoticeAttachment(fileId, postId)),
-  );
-};
 
 export function useNoticeMutations({
   setNoticeItems,
@@ -92,6 +80,22 @@ export function useNoticeMutations({
       const updatedDraft = { title: trimmedTitle, body: safeHtml, attachments };
       const existingId = editorDraft.id;
       let attachmentDeletionFailed = false;
+      let failedUploadCount = 0;
+      // 일부가 실패하면 창을 유지한다. 다시 저장하면 같은 글에 실패한 파일만 올린다.
+      const uploadNoticeFiles = async (postId: number) => {
+        const { uploaded, failed } = await uploadEach(
+          attachments
+            .map((attachment) => attachment.file)
+            .filter((file): file is File => Boolean(file)),
+          (file) => uploadNoticeAttachment(postId, file),
+        );
+        failedUploadCount = failed.length;
+        if (failed.length > 0) {
+          await loadNoticePosts({ silent: true });
+          throw new Error('공지 첨부파일 업로드 실패');
+        }
+        return uploaded;
+      };
       const noticePayload: NoticeBoardPostSavePayload = {
         title: trimmedTitle,
         contents: safeHtml,
@@ -111,23 +115,7 @@ export function useNoticeMutations({
             ...noticePayload,
             isPinned: editorDraft.isPinned,
           });
-          const uploadableFiles = attachments
-            .map((attachment) => attachment.file)
-            .filter((file): file is File => Boolean(file));
-          const uploadedAttachments: NoticeBoardAttachmentApi[] = [];
-          try {
-            for (const file of uploadableFiles) {
-              uploadedAttachments.push(
-                await uploadNoticeAttachment(existingId, file),
-              );
-            }
-          } catch (error) {
-            await deleteUploadedNoticeAttachments(
-              existingId,
-              uploadedAttachments,
-            );
-            throw error;
-          }
+          const uploadedAttachments = await uploadNoticeFiles(existingId);
           try {
             for (const boardFileId of removedAttachmentIds) {
               await deleteNoticeAttachment(boardFileId, existingId);
@@ -170,31 +158,19 @@ export function useNoticeMutations({
         } else {
           const created = await createNoticePost(noticePayload);
           const createdId = Number(created.postId ?? 0);
-          const uploadedAttachments: NoticeBoardAttachmentApi[] = [];
           if (createdId > 0) {
-            const uploadableFiles = attachments
-              .map((attachment) => attachment.file)
-              .filter((file): file is File => Boolean(file));
-            try {
-              for (const file of uploadableFiles) {
-                uploadedAttachments.push(
-                  await uploadNoticeAttachment(createdId, file),
-                );
-              }
-            } catch (error) {
-              await deleteUploadedNoticeAttachments(
-                createdId,
-                uploadedAttachments,
-              );
-              throw error;
-            }
+            // 첨부가 실패해도 글은 남는다. 다시 저장할 때 새 글이 생기지 않게 ID를 기억한다.
+            setEditorDraft((current) => ({ ...current, id: createdId }));
+            await uploadNoticeFiles(createdId);
           }
           if (createdId > 0) await loadNoticePosts({ silent: true });
           showSuccess('공지사항이 등록되었습니다.');
         }
       } catch (error) {
         showError(
-          attachmentDeletionFailed
+          failedUploadCount > 0
+            ? `저장했지만 첨부파일 ${failedUploadCount}건을 올리지 못했습니다. 다시 저장하면 실패한 파일만 올립니다.`
+            : attachmentDeletionFailed
             ? '공지사항 첨부파일 삭제에 실패했습니다.'
             : '공지사항 저장에 실패했습니다.',
         );

@@ -15,6 +15,7 @@ import type {
   CommonOwnerType,
 } from '../services/commonContentApi';
 import {
+  appendAttachmentInCommentTree,
   appendCommentToTree,
   deleteCommentFromTree,
   insertReplyAfter,
@@ -24,6 +25,7 @@ import {
   updateCommentInTree,
 } from './ownerCommentTree';
 import type { OwnerCommentItem } from './ownerCommentTree';
+import { uploadEach } from '../components/feed/attachmentUpload';
 
 export type OwnerCommentHost = {
   id: number;
@@ -49,18 +51,12 @@ const adjustCommentCount = (item: OwnerCommentHost, delta: number): number => {
   return Math.max(0, currentCount + delta);
 };
 
-const deleteUploadedCommentFiles = async (
-  fileOwnerType: CommonOwnerType,
-  commentId: number | string,
-  files: CommonFileItem[],
-) => {
-  await Promise.allSettled(
-    files
-      .map((file) => file.fileId)
-      .filter((fileId): fileId is number | string => fileId != null)
-      .map((fileId) => deleteCommonFile(fileOwnerType, commentId, fileId)),
-  );
-};
+const toAttachment = (file: CommonFileItem) => ({
+  id: String(file.fileId ?? file.objectKey ?? file.fileName ?? ''),
+  name: file.fileName ?? '첨부파일',
+  size: Number(file.fileSize ?? 0) || undefined,
+  mimeType: file.mimeType ?? file.contentType ?? undefined,
+});
 
 const toOwnerCommentItem = (
   comment: NonNullable<Parameters<typeof toOwnerCommentTree>[0]>[number],
@@ -74,6 +70,24 @@ export function useOwnerComments<T extends OwnerCommentHost>({
   showSuccess,
   pruneDeletedWithoutReplies = false,
 }: UseOwnerCommentsOptions<T>) {
+  // 첨부는 글·댓글이 저장된 뒤 한 건씩 올린다. 실패한 파일만 입력창에 남아 재시도한다.
+  const uploadCommentFiles = useCallback(
+    (noticeId: number, commentId: number | string, files: File[]) =>
+      uploadEach(
+        files,
+        (file) => uploadCommonFile(fileOwnerType, commentId, file),
+        (uploaded) =>
+          setItems((current) =>
+            current.map((item) =>
+              item.id === noticeId
+                ? { ...item, comments: appendAttachmentInCommentTree(item.comments ?? [], commentId, toAttachment(uploaded)) }
+                : item,
+            ),
+          ),
+      ),
+    [fileOwnerType, setItems],
+  );
+
   const handleAddComment = useCallback(
     async (
       noticeId: number,
@@ -100,25 +114,11 @@ export function useOwnerComments<T extends OwnerCommentHost>({
               parentCommentId,
             );
         const createdId = Number(created.commentId ?? 0);
-        const uploadedFiles: CommonFileItem[] = [];
-        try {
-          for (const file of files) {
-            if (createdId > 0) {
-              uploadedFiles.push(
-                await uploadCommonFile(fileOwnerType, createdId, file),
-              );
-            }
-          }
-        } catch (error) {
-          if (createdId > 0) {
-            await deleteUploadedCommentFiles(
-              fileOwnerType,
-              createdId,
-              uploadedFiles,
-            );
-          }
-          throw error;
-        }
+        const { uploaded: uploadedFiles, failed } = await uploadCommentFiles(
+          noticeId,
+          createdId,
+          createdId > 0 ? files : [],
+        );
         const nextComment = toOwnerCommentItem({
           ...created,
           attachments: uploadedFiles,
@@ -148,11 +148,15 @@ export function useOwnerComments<T extends OwnerCommentHost>({
             }),
           );
         }
-        showSuccess(
-          parentCommentId != null
-            ? '답글이 등록되었습니다.'
-            : '댓글이 등록되었습니다.',
-        );
+        if (failed.length > 0) {
+          showError(`저장했지만 첨부파일 ${failed.length}건을 올리지 못했습니다. 재시도해 주세요.`);
+        } else {
+          showSuccess(
+            parentCommentId != null
+              ? '답글이 등록되었습니다.'
+              : '댓글이 등록되었습니다.',
+          );
+        }
         return nextComment;
       } catch (error) {
         showError(
@@ -163,7 +167,7 @@ export function useOwnerComments<T extends OwnerCommentHost>({
         throw error;
       }
     },
-    [ownerType, fileOwnerType, setItems, showError, showSuccess],
+    [ownerType, setItems, showError, showSuccess, uploadCommentFiles],
   );
 
   const handleUpdateComment = useCallback(
@@ -181,27 +185,8 @@ export function useOwnerComments<T extends OwnerCommentHost>({
           commentId,
           content,
         );
-        const uploadedFiles: CommonFileItem[] = [];
-        try {
-          for (const file of files) {
-            uploadedFiles.push(
-              await uploadCommonFile(fileOwnerType, commentId, file),
-            );
-          }
-        } catch (error) {
-          await deleteUploadedCommentFiles(
-            fileOwnerType,
-            commentId,
-            uploadedFiles,
-          );
-          throw error;
-        }
-        const nextAttachments = uploadedFiles.map((file) => ({
-          id: String(file.fileId ?? file.objectKey ?? file.fileName ?? ''),
-          name: file.fileName ?? '첨부파일',
-          size: Number(file.fileSize ?? 0) || undefined,
-          mimeType: file.mimeType ?? file.contentType ?? undefined,
-        }));
+        const { uploaded, failed } = await uploadCommentFiles(noticeId, commentId, files);
+        const nextAttachments = uploaded.map(toAttachment);
         const nextContent = updated.content ?? content;
         setItems((current) =>
           current.map((item) =>
@@ -218,13 +203,17 @@ export function useOwnerComments<T extends OwnerCommentHost>({
               : item,
           ),
         );
-        showSuccess('댓글이 수정되었습니다.');
+        if (failed.length > 0) {
+          showError(`저장했지만 첨부파일 ${failed.length}건을 올리지 못했습니다. 재시도해 주세요.`);
+        } else {
+          showSuccess('댓글이 수정되었습니다.');
+        }
       } catch (error) {
         showError('댓글 수정에 실패했습니다.');
         throw error;
       }
     },
-    [ownerType, fileOwnerType, setItems, showError, showSuccess],
+    [ownerType, setItems, showError, showSuccess, uploadCommentFiles],
   );
 
   const handleDeleteComment = useCallback(

@@ -4,7 +4,7 @@ import EditOutlined from '@mui/icons-material/EditOutlined';
 import FolderOutlined from '@mui/icons-material/FolderOutlined';
 import { Box, Button, Chip, IconButton, LinearProgress, Stack, Tooltip, Typography } from '@mui/material';
 import { useMemo } from 'react';
-import { getAttachmentIconMeta } from '../../../../../shared/components/feed/attachmentIconMeta';
+import { FileTypeIcon } from '../../../../../shared/components/feed/FileTypeIcon';
 import { usePolicyDecimalRule } from '../../../../../shared/grid-decimal-policy/gridDecimalPolicyContext';
 import { resolveFileSizeRule } from '../../../shared/utils/formatFileSize';
 import { formatSize } from '../data/archiveFormat';
@@ -101,24 +101,9 @@ export function ArchiveIconView({
                 );
               }
               if (row.rowType !== 'file') return null;
-              const meta = getAttachmentIconMeta(row.file.fileName);
-              const FileIcon = meta.icon;
               return (
                 <Box key={row.rowKey} role="listitem" sx={TILE_SX}>
-                  <Box
-                    sx={{
-                      width: 56,
-                      height: 56,
-                      borderRadius: 2,
-                      bgcolor: meta.bg,
-                      color: meta.color,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <FileIcon sx={{ fontSize: 32 }} aria-label={`${meta.label} 파일 아이콘`} />
-                  </Box>
+                  <FileTypeIcon fileName={row.file.fileName} size="large" />
                   <Button
                     type="button"
                     variant="text"

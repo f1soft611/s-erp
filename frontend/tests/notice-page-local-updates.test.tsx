@@ -677,7 +677,7 @@ describe('CommunityNoticePage local updates', () => {
     expect(screen.getByLabelText('제목')).toHaveValue('');
   });
 
-  it('cleans up already uploaded notice files when a later upload fails', async () => {
+  it('keeps uploaded notice files and retries only the failed one on the same post', async () => {
     noticeServiceMocks.uploadNoticeAttachment
       .mockResolvedValueOnce({ boardFileId: 201, fileName: '첫 파일.txt' })
       .mockRejectedValueOnce(new Error('second upload failed'));
@@ -702,17 +702,19 @@ describe('CommunityNoticePage local updates', () => {
     expect(await screen.findByText('one.txt')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
 
-    await waitFor(() =>
-      expect(noticeServiceMocks.deleteNoticeAttachment).toHaveBeenCalledWith(
-        201,
-        2,
-      ),
-    );
     expect(
-      screen.getByText('공지사항 저장에 실패했습니다.'),
+      await screen.findByText(/첨부파일 1건을 올리지 못했습니다/),
     ).toBeInTheDocument();
+    expect(noticeServiceMocks.deleteNoticeAttachment).not.toHaveBeenCalled();
+    expect(screen.getByText('완료')).toBeInTheDocument();
+    expect(screen.getByText('실패')).toBeInTheDocument();
     expect(screen.getByLabelText('제목')).toHaveValue('첨부 rollback 공지');
     expect(screen.getByRole('button', { name: '저장' })).toBeInTheDocument();
+
+    noticeServiceMocks.uploadNoticeAttachment.mockResolvedValueOnce({ boardFileId: 202, fileName: 'two.txt' });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(noticeServiceMocks.uploadNoticeAttachment).toHaveBeenCalledTimes(3));
+    expect(noticeServiceMocks.createNoticePost).toHaveBeenCalledTimes(1);
   });
 
   it('replaces the updated notice without reloading the notice list', async () => {
@@ -1708,7 +1710,7 @@ describe('CommunityNoticePage local updates', () => {
     expect(screen.getAllByText('처음 불러온 이전 댓글')).toHaveLength(1);
   }, 15000);
 
-  it('cleans up already uploaded comment files when a later upload fails', async () => {
+  it('keeps the saved comment and uploaded files when a later upload fails', async () => {
     commentServiceMocks.uploadCommonFile
       .mockResolvedValueOnce({ fileId: 301, fileName: '첫 댓글 파일.txt' })
       .mockRejectedValueOnce(new Error('second upload failed'));
@@ -1730,13 +1732,15 @@ describe('CommunityNoticePage local updates', () => {
     expect(await screen.findByText('comment-one.txt')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '등록' }));
 
-    await waitFor(() =>
-      expect(commentServiceMocks.deleteCommonFile).toHaveBeenCalledWith(
-        'NOTICE_COMMENT',
-        11,
-        301,
-      ),
-    );
+    await waitFor(() => expect(input).not.toHaveTextContent('댓글'));
+    expect(screen.getByRole('button', { name: 'comment-two.txt 업로드 재시도' })).toBeInTheDocument();
+    expect(commentServiceMocks.deleteCommonFile).not.toHaveBeenCalled();
+    expect(input).not.toHaveTextContent('댓글');
+
+    commentServiceMocks.uploadCommonFile.mockResolvedValueOnce({ fileId: 302, fileName: 'comment-two.txt' });
+    fireEvent.click(screen.getByRole('button', { name: 'comment-two.txt 업로드 재시도' }));
+    expect(await screen.findByText('완료')).toBeInTheDocument();
+    expect(commentServiceMocks.createCommonComment).toHaveBeenCalledTimes(1);
   });
 
   it('shows a newly created comment even when the list already has three comments', async () => {

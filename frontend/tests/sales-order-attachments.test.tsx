@@ -184,7 +184,7 @@ describe('수주 첨부파일', () => {
     render(<Harness orderId={null} mode="edit" />);
     const input = screen.getByTestId('sales-order-attachment-input');
     fireEvent.change(input, { target: { files: [file('big.pdf')] } });
-    expect(screen.getByText('저장 대기')).toBeInTheDocument();
+    expect(screen.getByText('대기')).toBeInTheDocument();
   });
 
   it('조회_모드는_삭제_버튼이_없다', async () => {
@@ -203,7 +203,7 @@ describe('수주 첨부파일', () => {
       target: { files: [file('a.pdf'), file('b.pdf')] },
     });
     expect(screen.getByText('a.pdf')).toBeInTheDocument();
-    expect(screen.getAllByText('저장 대기')).toHaveLength(2);
+    expect(screen.getAllByText('대기')).toHaveLength(2);
 
     fireEvent.click(screen.getAllByRole('button', { name: '첨부 파일 삭제' })[0]);
     expect(screen.queryByText('a.pdf')).not.toBeInTheDocument();

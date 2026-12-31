@@ -12,6 +12,8 @@ import {
 import type { WorkspacePost } from '../types/workspace.types';
 
 export type NewPostInput = {
+  /** 첨부만 실패해 이미 저장된 새 글의 ID. */
+  savedPostId?: string;
   title: string;
   body: string;
   columnId: string | null;
@@ -207,14 +209,14 @@ export function useWorkspacePosts(roomId: string | null, mode: WorkspacePostsMod
       mentionedUserIds: number[] = [],
       mentionAll = false,
     ) => {
-      await mutate(() => addCommentRequest(postId, parentCommentId, body, files, mentionedUserIds, mentionAll));
+      await mutate(() => addCommentRequest(postId, parentCommentId, body, files, mentionedUserIds, mentionAll, () => void reloadRef.current()));
     },
     [mutate],
   );
 
   const updateComment = useCallback(
     async (postId: string, commentId: string, body: string, files: File[] = []) => {
-      await mutate(() => updateCommentRequest(postId, commentId, body, files));
+      await mutate(() => updateCommentRequest(postId, commentId, body, files, () => void reloadRef.current()));
     },
     [mutate],
   );
