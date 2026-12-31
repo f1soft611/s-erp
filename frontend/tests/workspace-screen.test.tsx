@@ -1,5 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fetchApps } from '../src/pages/groupware/community/works/services/works.service';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
 // 서버 대신 메모리 저장소로 서비스를 대체한다. 방 권한(myLevel)은 서버처럼 구성원 그룹에서 계산한다.
@@ -10,6 +11,10 @@ const shortLink = vi.hoisted(() => ({ createShortLink: vi.fn() }));
 // 대시보드는 Works 화면을 그리므로 업무 표 목록은 빈 값으로 대신한다.
 vi.mock('../src/pages/groupware/community/works/services/works.service', () => ({
   fetchApps: vi.fn(async () => [{ appId: 1, name: '정비대장', myLevel: 'admin' }]),
+  // 표를 여는 테스트는 화면 이름만 확인하므로 표 내용 조회는 끝나지 않게 둔다.
+  WORKS_PAGE_SIZE: 100,
+  fetchApp: vi.fn(() => new Promise(() => {})),
+  fetchRows: vi.fn(() => new Promise(() => {})),
 }));
 vi.mock('../src/shared/services/shortLink.service', () => ({ createShortLink: shortLink.createShortLink }));
 
@@ -766,5 +771,123 @@ describe('Workspace page', () => {
     );
     await waitFor(() => expect(screen.queryByRole('heading', { level: 3, name: /요청/ })).toBeNull());
     window.history.replaceState({}, '', '/');
+  });
+});
+
+describe('Works 좁은 화면 메뉴', () => {
+  // 화면 회전을 흉내 낼 수 있게 폭 판정을 바꾸고 구독자에게 알린다.
+  let narrow = true;
+  const listeners = new Set<() => void>();
+  const rotate = (next: boolean) => act(() => {
+    narrow = next;
+    listeners.forEach((listener) => listener());
+  });
+  beforeEach(() => {
+    narrow = true;
+    listeners.clear();
+    localStorage.clear();
+    fake.store = createFixtureStore();
+    fake.me = 'u4';
+    fake.listError = null;
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      get matches() {
+        return narrow && query.includes('max-width:899.95px');
+      },
+      media: query,
+      onchange: null,
+      addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }));
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  const menuButton = (current: string) => screen.findByRole('button', { name: `Works 메뉴 열기 (현재: ${current})` });
+  const openMenu = async (current = '영업팀 협업') => {
+    fireEvent.click(await menuButton(current));
+    return screen.findByRole('complementary', { name: 'Works 메뉴' });
+  };
+  const menuClosed = () => waitFor(() => expect(screen.queryByRole('complementary', { name: 'Works 메뉴' })).toBeNull());
+
+  it('shows a menu button instead of the side menu', async () => {
+    renderWorkspace(fullPermissions, 'u4');
+    expect(await menuButton('영업팀 협업')).toBeTruthy();
+    expect(screen.queryByRole('complementary', { name: 'Works 메뉴' })).toBeNull();
+  });
+
+  it('closes the drawer after picking a room', async () => {
+    renderWorkspace(fullPermissions, 'u4');
+    const menu = await openMenu();
+    fireEvent.click(await within(menu).findByRole('button', { name: '전사 자유게시' }));
+    await menuClosed();
+    expect(await menuButton('전사 자유게시')).toBeTruthy();
+  });
+
+  it('closes the drawer after picking a table and names it', async () => {
+    renderWorkspace(fullPermissions, 'u4');
+    const menu = await openMenu();
+    fireEvent.click(await within(menu).findByRole('button', { name: '정비대장' }));
+    await menuClosed();
+    expect(await menuButton('정비대장')).toBeTruthy();
+  });
+
+  it('closes the drawer before the create dialog', async () => {
+    renderWorkspace(fullPermissions, 'u4');
+    const menu = await openMenu();
+    fireEvent.click(within(menu).getByRole('button', { name: '새로 만들기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '협업방' }));
+    expect(await screen.findByRole('dialog', { name: '방 만들기' })).toBeTruthy();
+    await menuClosed();
+  });
+
+  it('keeps the search keyword when reopened', async () => {
+    renderWorkspace(fullPermissions, 'u4');
+    const menu = await openMenu();
+    const search = within(menu).getByRole('textbox', { name: '목록 검색' });
+    fireEvent.change(search, { target: { value: '자유' } });
+    fireEvent.keyDown(search, { key: 'Escape' });
+    await menuClosed();
+    const reopened = await openMenu();
+    expect((within(reopened).getByRole('textbox', { name: '목록 검색' }) as HTMLInputElement).value).toBe('자유');
+  });
+
+  it('does not reopen the drawer after rotating to wide and back', async () => {
+    renderWorkspace(fullPermissions, 'u4');
+    await openMenu();
+    await rotate(false);
+    await rotate(true);
+    await menuClosed();
+  });
+
+  it('points a user with no rooms at the menu button', async () => {
+    fake.store.rooms = [];
+    renderWorkspace(fullPermissions, 'u4');
+    expect(await screen.findByText(/위 메뉴 버튼을 눌러 '새로 만들기'/)).toBeTruthy();
+  });
+
+  it('names the drawer for screen readers', async () => {
+    renderWorkspace(fullPermissions, 'u4');
+    await openMenu();
+    expect(screen.getByRole('dialog', { name: 'Works 메뉴' })).toBeTruthy();
+  });
+
+  it('shows a table list failure and retry without opening the drawer', async () => {
+    vi.mocked(fetchApps).mockRejectedValueOnce(new Error('업무 표 목록을 조회하지 못했습니다.'));
+    renderWorkspace(fullPermissions, 'u4');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('업무 표 목록을 조회하지 못했습니다.');
+    fireEvent.click(within(alert).getByRole('button', { name: '재시도' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('shows no menu button without read permission', async () => {
+    renderWorkspace({ ...fullPermissions, read: false }, 'u4');
+    expect(await screen.findByText('조회 권한이 없어 Works를 볼 수 없습니다.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Works 메뉴 열기/ })).toBeNull();
   });
 });

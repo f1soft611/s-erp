@@ -1020,7 +1020,7 @@ export function NoticeFeedList({
               authorProfileImageUrl={item.writerProfileImage}
               meta={item.meta}
               avatar={item.meta.slice(1, 3)}
-              actions={
+              actions={showManagementActions || item.loginPopupYn === 'Y' ? (
                 <>
                   <NoticeLoginPopupBadge loginPopupYn={item.loginPopupYn} popupEndDate={item.popupEndDate} />
                   {showManagementActions && (
@@ -1101,7 +1101,7 @@ export function NoticeFeedList({
                     </>
                   )}
                 </>
-              }
+              ) : null}
               badges={
                 <NoticeCategoryBadge
                   label={item.state}

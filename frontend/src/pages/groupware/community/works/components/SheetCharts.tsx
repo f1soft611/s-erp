@@ -23,12 +23,15 @@ type Props = {
 };
 
 const FOLDED_KEY = 'works-charts-folded';
+// 고른 적이 없으면 좁은 화면에서는 접고 시작한다. 차트가 세로로 쌓여 표를 밀어내기 때문이다.
 const readFolded = () => {
   try {
-    return localStorage.getItem(FOLDED_KEY) === 'Y';
+    const stored = localStorage.getItem(FOLDED_KEY);
+    if (stored !== null) return stored === 'Y';
   } catch {
-    return false;
+    // 저장소를 쓸 수 없으면 폭 기준 기본값을 쓴다.
   }
+  return window.matchMedia?.('(max-width:899.95px)').matches ?? false;
 };
 const toSpec = ({ groupColumnId, measure, sumColumnId, type }: WorksChart): WorksChartSpec => ({
   groupColumnId,

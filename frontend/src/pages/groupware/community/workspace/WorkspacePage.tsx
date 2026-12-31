@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import AddOutlined from '@mui/icons-material/AddOutlined';
+import ExpandMore from '@mui/icons-material/ExpandMore';
+import MenuIcon from '@mui/icons-material/Menu';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
-import { Alert, Box, Button, Card, Container, Menu, MenuItem, TextField, Typography, useMediaQuery } from '@mui/material';
+import { Alert, Box, Button, Card, Container, Drawer, Menu, MenuItem, TextField, Typography, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
@@ -48,8 +50,12 @@ type WorkspacePageProps = {
   selectedMenuPermissions?: MenuPermission;
   /** 좌측 메뉴의 업무 표 영역. content가 있으면 방 화면 대신 그 내용을 보여 준다. */
   sheets?: {
-    /** 검색어로 거른 업무 표 목록. */
-    nav: (keyword: string) => ReactNode;
+    /** 검색어로 거른 업무 표 목록. 표를 고를 때 onPick 을 부른다. */
+    nav: (keyword: string, onPick: () => void) => ReactNode;
+    /** 열어 둔 업무 표 이름. 좁은 화면의 메뉴 버튼에 보여 준다. */
+    currentName: string | null;
+    /** 업무 표 목록 조회 실패 문구. 좁은 화면에서는 서랍을 열지 않아도 보여 준다. */
+    listError: string | null;
     content: ReactNode | null;
     /** 업무 표를 보는 동안 페이지 머리줄에 놓을 버튼. */
     actions: PermissionActionGroupDefinition[];
@@ -93,6 +99,9 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
   const isNarrow = useMediaQuery(theme.breakpoints.down('sm'));
   // 좌우로 나뉘는 넓이(900px 이상)에서만 칸반이 남은 높이를 채운다. 그보다 좁으면 우측 패널이 아래로 내려간다.
   const isSplit = useMediaQuery(theme.breakpoints.up('md'));
+  // 메뉴가 본문 위에 놓이는 폭(900px 미만)에서는 버튼으로 줄이고 서랍에서 연다.
+  const isCompact = useMediaQuery(theme.breakpoints.down('md'), { noSsr: true });
+  const [menuOpen, setMenuOpen] = useState(false);
   // 글·댓글 작성자 비교와 보기 개인 설정 키에 쓰는 로그인 사용자 코드. 방 권한은 서버가 판정해 room.myLevel로 준다.
   const userId = useMemo(() => getWorkspaceUserId(), []);
   const [defaultMember, setDefaultMember] = useState<WorkspaceMember | null>(null);
@@ -317,10 +326,17 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
 
   const [menuKeyword, setMenuKeyword] = useState('');
   const [createAnchor, setCreateAnchor] = useState<HTMLElement | null>(null);
+  // 화면을 돌려 배치가 바뀌면 열어 둔 서랍·만들기 메뉴를 닫는다. 가리키던 버튼이 사라지기 때문이다.
+  useEffect(() => {
+    setMenuOpen(false);
+    setCreateAnchor(null);
+  }, [isCompact]);
   const menuFilter = menuKeyword.trim().toLowerCase();
   const sheetContent = sheets?.content ?? null;
   const leaveSheet = async () => sheetContent === null || (await sheets!.onLeave());
+  const closeMenu = () => setMenuOpen(false);
   const selectRoom = async (roomId: string) => {
+    closeMenu();
     if (await leaveSheet()) setSelectedRoomId(roomId);
   };
   const createRoom = async () => {
@@ -328,6 +344,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
   };
   const pickCreate = (action: () => void) => {
     setCreateAnchor(null);
+    closeMenu();
     action();
   };
 
@@ -459,7 +476,9 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
         <Box sx={{ py: 6, textAlign: 'center' }}>
           <Typography>참여 중인 협업방이 없습니다.</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            {canCreateRoom ? '왼쪽 \x27새로 만들기\x27로 새 협업방을 시작하거나, 방 관리자에게 참여를 요청하세요.' : '방 관리자에게 참여를 요청하세요.'}
+            {canCreateRoom
+              ? `${isCompact ? '위 메뉴 버튼을 눌러' : '왼쪽'} '새로 만들기'로 새 협업방을 시작하거나, 방 관리자에게 참여를 요청하세요.`
+              : '방 관리자에게 참여를 요청하세요.'}
           </Typography>
         </Box>
       );
@@ -509,15 +528,16 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
     );
   };
 
-  // 콘텐츠 왼쪽 패널: 협업방 목록과 업무 표 목록. 좁은 화면에서는 본문 위에 놓인다.
+  // 콘텐츠 왼쪽 패널: 협업방 목록과 업무 표 목록. 좁은 화면에서는 서랍 안에 놓인다.
   const renderMenu = () => (
     <Card
       component="aside"
       aria-label="Works 메뉴"
       sx={{
-        width: { md: 240 }, flexShrink: 0, m: 2, mr: { md: 0 }, mb: { xs: 0, md: 2 }, p: 1.5, boxSizing: 'border-box',
-        maxHeight: { xs: 240, md: 'none' }, overflowY: 'auto',
-        borderRadius: 1, border: '1px solid rgba(148,163,184,0.18)', boxShadow: 'none',
+        width: isCompact ? '100%' : 240, flexShrink: 0, p: 1.5, boxSizing: 'border-box', overflowY: 'auto', boxShadow: 'none',
+        ...(isCompact
+          ? { height: '100%', borderRadius: 0 }
+          : { m: 2, mr: 0, borderRadius: 1, border: '1px solid rgba(148,163,184,0.18)' }),
       }}
     >
       <TextField
@@ -547,8 +567,37 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
         selectedRoomId={sheetContent === null ? (room?.id ?? null) : null}
         onSelect={(roomId) => void selectRoom(roomId)}
       />
-      {sheets?.nav(menuFilter)}
+      {sheets?.nav(menuFilter, closeMenu)}
     </Card>
+  );
+
+  const currentName = sheetContent === null ? (room?.name ?? '협업방 선택') : (sheets!.currentName ?? '업무 표');
+  const renderCompactMenu = () => (
+    <>
+      <Button
+        variant="outlined"
+        color="inherit"
+        startIcon={<MenuIcon />}
+        endIcon={<ExpandMore />}
+        aria-label={`Works 메뉴 열기 (현재: ${currentName})`}
+        onClick={() => setMenuOpen(true)}
+        sx={{ flexShrink: 0, mx: 2, mt: 1, justifyContent: 'flex-start', minWidth: 0, borderColor: 'divider' }}
+      >
+        <Typography component="span" variant="body2" noWrap sx={{ flex: 1, minWidth: 0, textAlign: 'left', fontWeight: 700 }}>
+          {currentName}
+        </Typography>
+      </Button>
+      {sheets?.listError ? (
+        <Alert severity="error" sx={{ flexShrink: 0, mx: 2, mt: 1 }}
+          action={<Button color="inherit" size="small" onClick={sheets.onRetry}>재시도</Button>}>
+          {sheets.listError}
+        </Alert>
+      ) : null}
+      <Drawer anchor="left" open={menuOpen} onClose={closeMenu}
+        slotProps={{ paper: { 'aria-label': 'Works 메뉴', sx: { width: 'min(280px, 85vw)' } } }}>
+        {renderMenu()}
+      </Drawer>
+    </>
   );
 
   return (
@@ -572,7 +621,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
         }}
       >
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: { xs: 'column', md: 'row' } }}>
-      {readDenied ? null : renderMenu()}
+      {readDenied ? null : isCompact ? renderCompactMenu() : renderMenu()}
       <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       {sheetContent ?? (
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>

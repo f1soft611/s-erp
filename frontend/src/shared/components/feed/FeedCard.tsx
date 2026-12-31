@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Box, Card, CardContent, Stack, Typography } from '@mui/material';
+import { Box, Card, CardContent, Divider, Stack, Typography } from '@mui/material';
 import { ProfileAvatar } from '../ProfileAvatar';
 
 export type FeedCardProps = {
@@ -94,16 +94,25 @@ export function FeedCard({
           {(badges || actions) && (
             <Stack
               direction="row"
-              spacing={0.75}
+              useFlexGap
               sx={{
                 alignItems: 'center',
                 flexWrap: 'wrap',
-                justifyContent: { xs: 'flex-start', sm: 'flex-end' },
+                columnGap: 0.5,
+                justifyContent: 'flex-end',
                 flex: { xs: '1 0 100%', sm: '0 0 auto' },
               }}
             >
-              {actions}
               {badges}
+              {badges && actions ? (
+                <Divider
+                  aria-hidden
+                  data-testid="feed-card-header-divider"
+                  orientation="vertical"
+                  sx={{ height: 20, alignSelf: 'center', flexShrink: 0 }}
+                />
+              ) : null}
+              {actions}
             </Stack>
           )}
         </Box>

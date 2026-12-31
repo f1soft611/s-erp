@@ -23,9 +23,37 @@ beforeEach(() => {
   api.saveCharts.mockResolvedValue(undefined);
   api.resetCharts.mockResolvedValue(undefined);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+const narrowScreen = () => vi.stubGlobal('matchMedia', (query: string) => ({
+  matches: query.includes('max-width:899.95px'),
+  media: query,
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  addListener: () => {},
+  removeListener: () => {},
+}));
 
 describe('업무 표 차트', () => {
+  it('starts folded on a narrow screen until the user unfolds it', async () => {
+    narrowScreen();
+    show();
+    const unfold = screen.getByRole('button', { name: '차트 펼치기' });
+    expect(api.fetchCharts).not.toHaveBeenCalled();
+    fireEvent.click(unfold);
+    expect(await screen.findByRole('group', { name: '상태별 건수' })).toBeTruthy();
+    expect(localStorage.getItem('works-charts-folded')).toBe('N');
+  });
+
+  it('keeps a saved unfolded choice on a narrow screen', async () => {
+    narrowScreen();
+    localStorage.setItem('works-charts-folded', 'N');
+    show();
+    expect(await screen.findByRole('group', { name: '상태별 건수' })).toBeTruthy();
+  });
+
   it('shows each chart for the current search with its values', async () => {
     show();
     const card = await screen.findByRole('group', { name: '상태별 건수' });

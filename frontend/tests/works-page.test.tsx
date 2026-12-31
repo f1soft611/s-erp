@@ -4,14 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorksPage } from '../src/pages/groupware/community/works/WorksPage';
 
 const api = vi.hoisted(() => ({ fetchApps: vi.fn(), saveApp: vi.fn() }));
+const picked = vi.fn();
 vi.mock('../src/pages/groupware/community/works/services/works.service', () => api);
 vi.mock('../src/pages/groupware/community/workspace/services/workspace.service', () => ({
   fetchCurrentMember: vi.fn().mockResolvedValue(null),
 }));
 vi.mock('../src/pages/groupware/community/workspace/WorkspacePage', () => ({
-  WorkspacePage: ({ sheets }: { sheets: { nav: (keyword: string) => React.ReactNode; content: React.ReactNode; onLeave: () => Promise<boolean>; onCreate: () => void } }) => (
+  WorkspacePage: ({ sheets }: { sheets: { nav: (keyword: string, onPick: () => void) => React.ReactNode; content: React.ReactNode; onLeave: () => Promise<boolean>; onCreate: () => void } }) => (
     <div>
-      {sheets.nav('')}
+      {sheets.nav('', picked)}
       <button type="button" onClick={() => void sheets.onLeave()}>영업방</button>
       <button type="button" onClick={() => sheets.onCreate()}>새 표</button>
       {sheets.content ?? <div>협업방 화면</div>}
@@ -109,7 +110,9 @@ describe('WorksPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: '계속 편집' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await screen.findByRole('button', { name: '표 1 수정하기' })).toBeTruthy();
+    picked.mockClear();
     click('점검대장');
+    expect(picked).toHaveBeenCalledTimes(1);
     fireEvent.click(await screen.findByRole('button', { name: '버리고 이동' }));
     expect(await screen.findByRole('button', { name: '표 2 수정하기' })).toBeTruthy();
   });

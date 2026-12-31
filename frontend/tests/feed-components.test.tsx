@@ -24,6 +24,20 @@ import { PostDetailPanel } from '../src/shared/components/feed/PostDetailPanel';
 import { getApprovalSystemEventPresentation } from '../src/pages/groupware/documents/write/data/documentPresentation';
 
 describe('shared feed components', () => {
+  it('orders feed header as badges, divider, then actions', () => {
+    render(<FeedCard author="홍길동" badges={<span>상태</span>} actions={<button type="button">고정</button>} />);
+    const badge = screen.getByText('상태');
+    const divider = screen.getByTestId('feed-card-header-divider');
+    const action = screen.getByRole('button', { name: '고정' });
+    expect(badge.compareDocumentPosition(divider) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(divider.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('omits the feed header divider when there are no actions', () => {
+    render(<FeedCard author="홍길동" badges={<span>상태</span>} actions={null} />);
+    expect(screen.queryByTestId('feed-card-header-divider')).not.toBeInTheDocument();
+  });
+
   it('keeps the committed keyboard submit callback while a later render suspends', async () => {
     const committed = vi.fn();
     const next = vi.fn();
