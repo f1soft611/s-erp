@@ -115,6 +115,9 @@ export function MenuFavoriteEditDialog({
               제거
             </Button>
           )}
+          <Button color="inherit" onClick={close} disabled={submitting}>
+            취소
+          </Button>
         </>
       }
     >

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Box, Chip, Divider, Stack, Typography } from '@mui/material';
+import { Alert, Button, Box, Chip, Divider, Stack, Typography } from '@mui/material';
 import { ProfileAvatar } from '../../../../../shared/components/ProfileAvatar';
 import { PostDetailPanel } from '../../../../../shared/components/feed/PostDetailPanel';
 import { OwnerCommentsSection } from '../../../../../shared/components/feed/OwnerCommentsSection';
@@ -250,6 +250,7 @@ export function WorkStandardStatusDetailPanel({
           open={historyOpen}
           onClose={() => setHistoryOpen(false)}
           title="변경 이력"
+          actions={<Button onClick={() => setHistoryOpen(false)}>닫기</Button>}
           description={`작업표준서 번호: ${item.workStandardNo}`}
           size="lg"
           fullScreenOnMobile

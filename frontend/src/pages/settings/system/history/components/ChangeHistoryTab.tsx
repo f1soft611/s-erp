@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ClearIcon from '@mui/icons-material/Clear';
-import { Alert, Box, FormControlLabel, IconButton, Link, Switch, TextField } from '@mui/material';
+import { Alert, Button, Box, FormControlLabel, IconButton, Link, Switch, TextField } from '@mui/material';
 import { ChangeDiffView } from '../../../../../shared/components/change-history/ChangeDiffView';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { F1Grid, type F1GridColumn } from '@f1soft/f1-grid';
@@ -299,6 +299,7 @@ export function ChangeHistoryTab({ canExportExcel, onSearchAction }: Props) {
         open={selected !== null}
         onClose={() => setSelected(null)}
         title="변경 내용 비교"
+        actions={<Button onClick={() => setSelected(null)}>닫기</Button>}
         size="lg"
         description={selected
           ? `${docTypeLabelOf(selected, codes)} ${selected.docNo ?? selected.docId} · ${actionLabelOf(selected, codes)} · ${formatOccurredAt(selected.changedAt)} · ${whoOf(selected)}`

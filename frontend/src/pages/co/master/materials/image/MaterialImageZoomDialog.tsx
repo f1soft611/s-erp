@@ -4,7 +4,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import ZoomInIcon from '@mui/icons-material/ZoomIn';
 import ZoomOutIcon from '@mui/icons-material/ZoomOut';
-import { Box, IconButton, Typography } from '@mui/material';
+import { Box, Button, IconButton, Typography } from '@mui/material';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import type { MaterialImageItem } from './materialImage';
 
@@ -135,6 +135,7 @@ export function MaterialImageZoomDialog({ open, images, index, onIndexChange, on
       open={open}
       onClose={onClose}
       title={`이미지 확대 · ${current.meta.fileName} (${index + 1}/${count})`}
+      actions={<Button onClick={onClose}>닫기</Button>}
       titleId="material-image-zoom-title"
       closeButtonLabel="이미지 확대 닫기"
       size="xl"

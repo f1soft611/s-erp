@@ -9,6 +9,7 @@ import {
   type SyntheticEvent,
 } from 'react';
 import {
+  Button,
   Box,
   Card,
   CardContent,
@@ -1070,6 +1071,7 @@ export const CommonCodeManagementPanel = forwardRef<
               open={parentPickerOpen}
               onClose={() => setParentPickerOpen(false)}
               title="상위코드 선택"
+              actions={<Button onClick={() => setParentPickerOpen(false)}>취소</Button>}
               size="sm"
             >
               <Box sx={{ mx: { xs: -2, sm: -3 }, my: -2 }}>

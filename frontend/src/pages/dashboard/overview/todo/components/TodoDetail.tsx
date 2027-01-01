@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import dayjs from 'dayjs';
 import { Alert, Box, Button, Chip, CircularProgress, FormControlLabel, InputAdornment, Link, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material';
 import NotificationsNoneRounded from '@mui/icons-material/NotificationsNoneRounded';
@@ -27,12 +28,15 @@ const formOf = (todo: Todo): Form => ({
 });
 const same = (a: Form, b: Form) => JSON.stringify(a) === JSON.stringify(b);
 
-export function TodoDetail({ todoId, board, todos, onDirtyChange, onClose }: {
+export function TodoDetail({ todoId, board, todos, onDirtyChange, onClose, deleteSlot, saveSlot }: {
   todoId: number;
   board: TodoBoard;
   todos: Todos;
   onDirtyChange: (dirty: boolean) => void;
   onClose: () => void;
+  /** 창 하단 버튼 영역. 삭제는 왼쪽, 저장은 오른쪽에 그린다. */
+  deleteSlot: HTMLElement | null;
+  saveSlot: HTMLElement | null;
 }) {
   const inBoard = board.todos.find((todo) => todo.todoId === todoId);
   const [fetched, setFetched] = useState<Todo[] | null>(null);
@@ -203,13 +207,12 @@ export function TodoDetail({ todoId, board, todos, onDirtyChange, onClose }: {
         {source.parentTodoId === null
           ? <TodoSubtasks parent={source} items={children} todos={todos} onDelete={(child) => void remove(child)} />
           : <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>하위 항목입니다.</Typography>}
-        <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
-          <Button color="error" onClick={() => void remove(source)}>삭제</Button>
-          <Button variant="contained" disabled={!dirty || saving || !form.title.trim()} onClick={() => void save()}>
-            {saving ? '저장 중' : '저장'}
-          </Button>
-        </Stack>
       </Stack>
+      {deleteSlot ? createPortal(<Button color="error" onClick={() => void remove(source)}>삭제</Button>, deleteSlot) : null}
+      {saveSlot ? createPortal(
+        <Button variant="contained" disabled={!dirty || saving || !form.title.trim()} onClick={() => void save()}>
+          {saving ? '저장 중' : '저장'}
+        </Button>, saveSlot) : null}
       {dialog}
     </Box>
   );

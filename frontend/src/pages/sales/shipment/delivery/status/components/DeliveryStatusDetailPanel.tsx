@@ -1,6 +1,7 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import {
+  Button,
   Box, Chip, Divider, IconButton, Menu, MenuItem, Stack, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, Typography,
 } from '@mui/material';
@@ -140,7 +141,8 @@ export function DeliveryStatusDetailPanel({ item, loading, loadError, onRetry, c
       </Stack> : null}
     </PostDetailPanel>
     {item ? <CommonDialog open={historyOpen} onClose={() => setHistoryOpen(false)}
-      title="변경 이력" description={`출하번호: ${item.deliveryNo}`} size="lg" fullScreenOnMobile>
+      title="변경 이력"
+      actions={<Button onClick={() => setHistoryOpen(false)}>닫기</Button>} description={`출하번호: ${item.deliveryNo}`} size="lg" fullScreenOnMobile>
       <ChangeHistoryPanel docType="SALES_DELIVERY" docId={item.salesDeliveryId} />
     </CommonDialog> : null}
   </PageAreaOverlay>;

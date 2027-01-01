@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import { Box, IconButton, Menu, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
+import { Box, Button, IconButton, Menu, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
 import { ChangeHistoryPanel } from '../../../shared/components/change-history/ChangeHistoryPanel';
 import { CommonDialog } from '../../../shared/components/CommonDialog';
 import { PageHeader } from '../../../shared/components/PageHeader';
@@ -137,7 +137,7 @@ function PurchaseCalendarDetailOverlay({ selected, tree, onClose }: { selected: 
           onSettled={() => setCommentsId(`${commentTarget.docType}:${commentTarget.docId}`)} /> : null}
       </Stack>
     </PostDetailPanel>
-    {commentTarget ? <CommonDialog open={historyOpen} onClose={() => setHistoryOpen(false)} title="변경 이력" description={subtitle} size="lg" fullScreenOnMobile>
+    {commentTarget ? <CommonDialog open={historyOpen} onClose={() => setHistoryOpen(false)} title="변경 이력" actions={<Button onClick={() => setHistoryOpen(false)}>닫기</Button>} description={subtitle} size="lg" fullScreenOnMobile>
       {commentTarget.docType === 'PURCHASE_ORDER' ? <ChangeHistoryPanel docType="PURCHASE_ORDER" docId={commentTarget.docId} />
         : commentTarget.docType === 'PURCHASE_ARRIVAL' ? <ChangeHistoryPanel docType="PURCHASE_ARRIVAL" docId={commentTarget.docId} />
         : commentTarget.docType === 'QUALITY_INSPECTION' ? <ChangeHistoryPanel docType="QUALITY_INSPECTION" docId={commentTarget.docId} />

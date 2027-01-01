@@ -1,4 +1,5 @@
 import {
+  Button,
   Box, Chip, Divider, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
 } from '@mui/material';
 import { useState, type ReactNode } from 'react';
@@ -177,6 +178,7 @@ export function ProductionBatchDetailPanel({
           open={historyOpen}
           onClose={() => setHistoryOpen(false)}
           title="변경 이력"
+          actions={<Button onClick={() => setHistoryOpen(false)}>닫기</Button>}
           description={`배치번호: ${item.batchNo}`}
           size="lg"
         >
