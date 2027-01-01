@@ -6,7 +6,7 @@
 -- 영향 범위: 신규 테이블만 만든다. 기존 테이블·데이터 변경 없음. 적용 전에 새 백엔드를 띄우면 투표·설문 API만 실패한다.
 -- 선행 스크립트: 없음
 -- rollback: db/migrations/20270101_1600_create_groupware_poll_rollback.sql
--- tenant: V14__create_groupware_poll.sql
+-- tenant: V20__create_groupware_poll.sql
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 
