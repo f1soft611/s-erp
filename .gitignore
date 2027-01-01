@@ -62,6 +62,7 @@ backend/src/main/resources/application-central.properties
 /docs/result/20261204/work-standard-registration/
 /docs/result/20261205/work-standard-full-screen/
 /docs/result/20261205/work-standard-launch/
+/Claude outputs
 
 # 테넌트 SQL 원본 덤프(설정 테이블 데이터)
 db/tenant-source/
