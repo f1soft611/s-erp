@@ -19,6 +19,7 @@ import { FeedCard } from '../../../../../shared/components/feed/FeedCard';
 import { FeedBodyContent } from '../../../../../shared/components/feed/FeedBodyContent';
 import { FEED_COMMENT_LIST_SX, FeedEngagementSection } from '../../../../../shared/components/feed/FeedEngagementSection';
 import { FeedLinkPreviews, type InternalContentPreview } from '../../../../../shared/components/feed/FeedLinkPreviews';
+import { PollSection } from '../../../../../shared/components/poll';
 import { FeedView } from '../../../../../shared/components/view-mode/FeedView';
 import { ImageViewerDialog } from '../../../../../shared/components/ImageViewerDialog';
 import type {
@@ -1307,6 +1308,7 @@ export function NoticeFeedList({
                 resolveNotice={resolveNoticeLinkPreview}
                 onOpenNotice={onOpenNotice}
               />
+              <PollSection ownerType="NOTICE" ownerId={item.id} />
 
               {attachmentFiles.length > 0 && (
                 <Box

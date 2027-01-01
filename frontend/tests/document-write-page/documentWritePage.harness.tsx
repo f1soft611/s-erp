@@ -109,6 +109,11 @@ vi.mock('../../src/pages/dashboard/services/profileSettings.service', () => ({
   fetchMyProfile: composerApi.fetchMyProfile,
 }));
 
+vi.mock('../../src/shared/components/poll/poll.service', async (importOriginal) => ({
+  ...((await importOriginal()) as object),
+  fetchPolls: vi.fn(async () => []),
+}));
+
 vi.mock(
   '../../src/pages/groupware/documents/write/services/documentApproval.service',
   () => ({

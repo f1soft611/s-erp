@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="PollDAO">
+
+    <sql id="pollColumns">
+        h.poll_id AS "pollId", h.owner_type AS "ownerType", h.owner_id AS "ownerId", h.poll_type AS "pollType",
+        h.title AS "title", h.anonymous_yn AS "anonymousYn",
+        to_char(h.end_at, 'YYYY-MM-DD"T"HH24:MI') AS "endAt", h.sort_no AS "sortNo", h.created_by AS "createdBy"
+    </sql>
+
+    <sql id="pollIdIn">
+        <foreach collection="pollIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </sql>
+
+    <sql id="ownerIdIn">
+        <foreach collection="ownerIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </sql>
+
+    <select id="selectPolls" resultType="egovframework.let.groupware.poll.domain.model.PollVO">
+        SELECT <include refid="pollColumns"/>
+        FROM public.tb_groupware_poll_hd h
+        WHERE h.tenant_id = #{tenantId}
+          AND h.owner_type = #{ownerType}
+          AND h.owner_id IN <include refid="ownerIdIn"/>
+          AND h.deleted_yn = 'N'
+        ORDER BY h.owner_id, h.sort_no, h.poll_id
+    </select>
+
+    <select id="selectPollsForUpdate" resultType="egovframework.let.groupware.poll.domain.model.PollVO"
+            flushCache="true" useCache="false">
+        SELECT <include refid="pollColumns"/>
+        FROM public.tb_groupware_poll_hd h
+        WHERE h.tenant_id = #{tenantId}
+          AND h.owner_type = #{ownerType}
+          AND h.owner_id = #{ownerId}
+          AND h.deleted_yn = 'N'
+        ORDER BY h.poll_id
+        FOR UPDATE
+    </select>
+
+    <select id="selectPollForUpdate" resultType="egovframework.let.groupware.poll.domain.model.PollVO"
+            flushCache="true" useCache="false">
+        SELECT <include refid="pollColumns"/>
+        FROM public.tb_groupware_poll_hd h
+        WHERE h.tenant_id = #{tenantId}
+          AND h.poll_id = #{pollId}
+          AND h.deleted_yn = 'N'
+        FOR UPDATE
+    </select>
+
+    <select id="selectQuestions" resultType="egovframework.let.groupware.poll.domain.model.PollQuestionVO">
+        SELECT q.question_id AS "questionId", q.poll_id AS "pollId", q.question_order AS "questionOrder",
+               q.question_type AS "questionType", q.question_text AS "questionText", q.required_yn AS "requiredYn"
+        FROM public.tb_groupware_poll_question_dt q
+        WHERE q.tenant_id = #{tenantId}
+          AND q.poll_id IN <include refid="pollIdIn"/>
+        ORDER BY q.poll_id, q.question_order
+    </select>
+
+    <select id="selectOptions" resultType="egovframework.let.groupware.poll.domain.model.PollOptionVO">
+        SELECT o.option_id AS "optionId", o.question_id AS "questionId", o.option_order AS "optionOrder",
+               o.option_text AS "optionText"
+        FROM public.tb_groupware_poll_option_dt o
+        JOIN public.tb_groupware_poll_question_dt q
+          ON q.tenant_id = o.tenant_id AND q.question_id = o.question_id
+        WHERE o.tenant_id = #{tenantId}
+          AND q.poll_id IN <include refid="pollIdIn"/>
+        ORDER BY o.question_id, o.option_order
+    </select>
+
+    <!-- 익명이면 이름을 꺼내지 않는다 -->
+    <select id="selectResponses" resultType="egovframework.let.groupware.poll.domain.model.PollResponseRowVO">
+        SELECT r.response_id AS "responseId", r.poll_id AS "pollId", r.respondent_user_id AS "respondentUserId",
+               CASE WHEN h.anonymous_yn = 'Y' THEN NULL ELSE u.user_nm END AS "respondentName",
+               to_char(r.updated_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS "respondedAt"
+        FROM public.tb_groupware_poll_response_hd r
+        JOIN public.tb_groupware_poll_hd h
+          ON h.tenant_id = r.tenant_id AND h.poll_id = r.poll_id
+        LEFT JOIN public.tb_user u
+          ON u.tenant_id = r.tenant_id AND u.user_id = r.respondent_user_id
+        WHERE r.tenant_id = #{tenantId}
+          AND r.poll_id IN <include refid="pollIdIn"/>
+        ORDER BY r.poll_id, u.user_nm, r.response_id
+    </select>
+
+    <select id="selectRespondedPollIds" resultType="long">
+        SELECT DISTINCT r.poll_id
+        FROM public.tb_groupware_poll_response_hd r
+        WHERE r.tenant_id = #{tenantId}
+          AND r.poll_id IN <include refid="pollIdIn"/>
+    </select>
+
+    <select id="selectAnswers" resultType="egovframework.let.groupware.poll.domain.model.PollAnswerRowVO">
+        SELECT a.response_id AS "responseId", a.question_id AS "questionId", a.option_id AS "optionId",
+               a.answer_text AS "answerText"
+        FROM public.tb_groupware_poll_answer_dt a
+        JOIN public.tb_groupware_poll_response_hd r
+          ON r.tenant_id = a.tenant_id AND r.response_id = a.response_id
+        WHERE a.tenant_id = #{tenantId}
+          AND r.poll_id IN <include refid="pollIdIn"/>
+        ORDER BY a.response_id, a.answer_id
+    </select>
+
+    <select id="insertPoll" parameterType="map" resultType="long" flushCache="true" useCache="false">
+        INSERT INTO public.tb_groupware_poll_hd
+            (tenant_id, owner_type, owner_id, poll_type, title, anonymous_yn, end_at, sort_no,
+             created_by, updated_by)
+        VALUES (#{tenantId}, #{ownerType}, #{ownerId}, #{pollType}, #{title}, #{anonymousYn},
+                CAST(#{endAt} AS timestamp), #{sortNo}, #{createdBy}, #{createdBy})
+        RETURNING poll_id
+    </select>
+
+    <update id="updatePoll" parameterType="map">
+        UPDATE public.tb_groupware_poll_hd
+           SET poll_type = #{pollType}, title = #{title}, anonymous_yn = #{anonymousYn},
+               end_at = CAST(#{endAt} AS timestamp), sort_no = #{sortNo},
+               updated_by = #{updatedBy}, updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = #{tenantId}
+           AND poll_id = #{pollId}
+           AND deleted_yn = 'N'
+    </update>
+
+    <update id="updatePollSchedule" parameterType="map">
+        UPDATE public.tb_groupware_poll_hd
+           SET end_at = CAST(#{endAt} AS timestamp), sort_no = #{sortNo},
+               updated_by = #{updatedBy}, updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = #{tenantId}
+           AND poll_id = #{pollId}
+           AND deleted_yn = 'N'
+    </update>
+
+    <update id="softDeletePoll" parameterType="map">
+        UPDATE public.tb_groupware_poll_hd
+           SET deleted_yn = 'Y', updated_by = #{updatedBy}, updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = #{tenantId}
+           AND poll_id = #{pollId}
+           AND deleted_yn = 'N'
+    </update>
+
+    <!-- 선택지는 FK ON DELETE CASCADE 로 함께 지운다 -->
+    <delete id="deleteQuestions" parameterType="map">
+        DELETE FROM public.tb_groupware_poll_question_dt
+         WHERE tenant_id = #{tenantId}
+           AND poll_id = #{pollId}
+    </delete>
+
+    <select id="insertQuestion" parameterType="map" resultType="long" flushCache="true" useCache="false">
+        INSERT INTO public.tb_groupware_poll_question_dt
+            (tenant_id, poll_id, question_order, question_type, question_text, required_yn)
+        VALUES (#{tenantId}, #{pollId}, #{questionOrder}, #{questionType}, #{questionText}, #{requiredYn})
+        RETURNING question_id
+    </select>
+
+    <insert id="insertOptions" parameterType="map">
+        INSERT INTO public.tb_groupware_poll_option_dt (tenant_id, question_id, option_order, option_text)
+        VALUES
+        <foreach collection="options" item="o" separator=",">
+            (#{tenantId}, #{questionId}, #{o.optionOrder}, #{o.optionText})
+        </foreach>
+    </insert>
+
+    <!-- 1인 1응답. 다시 제출하면 같은 행을 쓰고 답변은 지운 뒤 다시 넣는다 -->
+    <select id="upsertResponse" parameterType="map" resultType="long" flushCache="true" useCache="false">
+        INSERT INTO public.tb_groupware_poll_response_hd (tenant_id, poll_id, respondent_user_id)
+        VALUES (#{tenantId}, #{pollId}, #{userId})
+        ON CONFLICT (poll_id, respondent_user_id)
+        DO UPDATE SET updated_at = CURRENT_TIMESTAMP
+         WHERE tb_groupware_poll_response_hd.tenant_id = EXCLUDED.tenant_id
+        RETURNING response_id
+    </select>
+
+    <delete id="deleteAnswers" parameterType="map">
+        DELETE FROM public.tb_groupware_poll_answer_dt
+         WHERE tenant_id = #{tenantId}
+           AND response_id = #{responseId}
+    </delete>
+
+    <insert id="insertAnswers" parameterType="map">
+        INSERT INTO public.tb_groupware_poll_answer_dt (tenant_id, response_id, question_id, option_id, answer_text)
+        VALUES
+        <foreach collection="answers" item="a" separator=",">
+            (#{tenantId}, #{responseId}, #{a.questionId}, CAST(#{a.optionId,jdbcType=NUMERIC} AS bigint),
+             #{a.answerText,jdbcType=VARCHAR})
+        </foreach>
+    </insert>
+
+    <select id="selectDocumentOwners" resultType="egovframework.let.groupware.poll.domain.model.PollOwnerRowVO">
+        SELECT m.electronic_approval_id AS "ownerId", m.document_status AS "status", m.drafter_id AS "writerId"
+        FROM public.tb_electronic_approval_main m
+        WHERE m.tenant_id = #{tenantId}
+          AND m.deleted_yn = 'N'
+          AND m.electronic_approval_id IN <include refid="ownerIdIn"/>
+    </select>
+
+    <select id="selectNoticeOwners" resultType="egovframework.let.groupware.poll.domain.model.PollOwnerRowVO">
+        SELECT p.post_id AS "ownerId", p.writer_id AS "writerId"
+        FROM public.tb_board_post p
+        WHERE p.tenant_id = #{tenantId}
+          AND p.board_type_code = 'NOTICE'
+          AND p.is_deleted = 'N'
+          AND p.post_id IN <include refid="ownerIdIn"/>
+    </select>
+</mapper>

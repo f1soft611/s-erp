@@ -78,15 +78,11 @@ function toUserOption(user: DraftFormUserOption): F1GridUserOption {
 }
 
 function getErrorMessage(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : '기안서 작성 정보를 불러오지 못했습니다.';
+  return error instanceof Error ? error.message : '기안서 작성 정보를 불러오지 못했습니다.';
 }
 
 function getTemplateErrorMessage(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : '기안양식 본문을 불러오지 못했습니다.';
+  return error instanceof Error ? error.message : '기안양식 본문을 불러오지 못했습니다.';
 }
 
 function toUserIds(value: F1GridUserValue): string[] {
@@ -98,6 +94,8 @@ export function useDocumentComposer(
   open: boolean,
   onClose: () => void,
   initialDocument: DocumentApprovalDetail | null = null,
+  /** 문서·첨부 저장 뒤, 결재신청 전에 투표·설문을 동기화한다. 실패하면 메시지를 담아 던진다. */
+  syncPolls?: (electronicApprovalId: number) => Promise<unknown>,
 ) {
   const theme = useTheme();
   const { showSuccess } = useNotification();
@@ -850,6 +848,7 @@ export function useDocumentComposer(
         const status = await uploadAttachment(attachment, saved.electronicApprovalId);
         if (status !== 'uploaded') failedCount += 1;
       }
+      await syncPolls?.(saved.electronicApprovalId);
       if (failedCount > 0) {
         setSaveError(
           `문서는 저장되었지만 첨부파일 ${failedCount}건의 상태 확인이 필요합니다.`,
@@ -889,6 +888,7 @@ export function useDocumentComposer(
     imageSaveLifecycle,
     referenceUserIds.length,
     showSuccess,
+    syncPolls,
     uploadAttachment,
   ]);
 

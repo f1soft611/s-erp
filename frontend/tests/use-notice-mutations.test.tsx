@@ -235,4 +235,89 @@ describe('useNoticeMutations', () => {
     expect(result.current.pinnedNoticeItems[0].summary).toBe('수정된 본문');
     expect(result.current.noticeItems).toEqual([]);
   });
+
+  it('syncs polls with the created id and keeps the composer open when poll sync fails', async () => {
+    serviceMocks.createNoticePost.mockResolvedValue({ postId: 41 });
+    const syncPolls = vi.fn().mockRejectedValue(new Error('응답이 있는 투표·설문은 삭제할 수 없습니다.'));
+    const closeComposer = vi.fn();
+    const showError = vi.fn();
+    const showSuccess = vi.fn();
+    const { result } = renderHook(() =>
+      useNoticeMutations({
+        setNoticeItems: vi.fn(),
+        setPinnedNoticeItems: vi.fn(),
+        setServerItemRevision: vi.fn(),
+        loadNoticePosts: vi.fn().mockResolvedValue(undefined),
+        noticeGubunNamesRef: { current: new Map() },
+        editorDraft: { title: '', body: '', attachments: [] },
+        setEditorDraft: vi.fn(),
+        closeComposer,
+        showError,
+        showSuccess,
+      }),
+    );
+
+    await act(async () => {
+      await expect(
+        result.current.handleSaveNotice({
+          title: '투표 공지',
+          noticeGubunCode: 'OPS',
+          loginPopupYn: 'N',
+          popupEndDate: null,
+          body: '<p>본문</p>',
+          attachments: [],
+          removedAttachmentIds: [],
+          embeddedImages: [],
+          temporaryImages: [],
+          syncPolls,
+        }),
+      ).rejects.toThrow();
+    });
+
+    expect(syncPolls).toHaveBeenCalledWith(41);
+    expect(showError).toHaveBeenCalledWith(
+      '공지사항은 저장되었지만 투표·설문을 저장하지 못했습니다. (응답이 있는 투표·설문은 삭제할 수 없습니다.)',
+    );
+    expect(showSuccess).not.toHaveBeenCalled();
+    expect(closeComposer).not.toHaveBeenCalled();
+  });
+
+  it('does not delete removed attachments when poll sync fails while updating', async () => {
+    serviceMocks.updateNoticePost.mockResolvedValue({ postId: 12 });
+    const syncPolls = vi.fn().mockRejectedValue(new Error('종료일시는 현재 이후여야 합니다.'));
+    const { result } = renderHook(() =>
+      useNoticeMutations({
+        setNoticeItems: vi.fn(),
+        setPinnedNoticeItems: vi.fn(),
+        setServerItemRevision: vi.fn(),
+        loadNoticePosts: vi.fn().mockResolvedValue(undefined),
+        noticeGubunNamesRef: { current: new Map() },
+        editorDraft: { id: 12, title: '기존', body: '', attachments: [] },
+        setEditorDraft: vi.fn(),
+        closeComposer: vi.fn(),
+        showError: vi.fn(),
+        showSuccess: vi.fn(),
+      }),
+    );
+
+    await act(async () => {
+      await expect(
+        result.current.handleSaveNotice({
+          title: '기존',
+          noticeGubunCode: 'OPS',
+          loginPopupYn: 'N',
+          popupEndDate: null,
+          body: '<p>본문</p>',
+          attachments: [],
+          removedAttachmentIds: [501],
+          embeddedImages: [],
+          temporaryImages: [],
+          syncPolls,
+        }),
+      ).rejects.toThrow();
+    });
+
+    expect(syncPolls).toHaveBeenCalledWith(12);
+    expect(serviceMocks.deleteNoticeAttachment).not.toHaveBeenCalled();
+  });
 });
