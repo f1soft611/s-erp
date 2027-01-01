@@ -324,6 +324,8 @@ export async function fetchCommonMentionUsers(
       userId?: number | string | null;
       userNm?: string | null;
       departmentNm?: string | null;
+      profileImage?: string | null;
+      self?: boolean;
     }>;
   }>(
     `/api/v1/common/comments/mention-users?ownerType=${encodeURIComponent(String(ownerType))}&ownerId=${encodeURIComponent(String(ownerId))}`,
@@ -336,6 +338,8 @@ export async function fetchCommonMentionUsers(
       userId,
       name: row.userNm ?? '',
       departmentName: row.departmentNm ?? undefined,
+      profileImage: row.profileImage ?? undefined,
+      highlightOnly: row.self === true,
     });
   });
   return options;
@@ -346,12 +350,13 @@ export async function updateCommonComment(
   ownerId: number | string,
   commentId: number | string,
   content: string | CommonCommentWritePayload,
+  mentions?: CommonCommentMentions,
 ): Promise<CommonCommentItem> {
   const commentContent =
     typeof content === 'string' ? content : content.content;
   const result = await apiPut<{ item?: CommonCommentItem }>(
     `/api/v1/common/comments/${encodeURIComponent(String(commentId))}`,
-    { ownerType, ownerId, content: sanitizeHtml(commentContent) },
+    { ownerType, ownerId, content: sanitizeHtml(commentContent), ...mentions },
   );
 
   return (readItem<CommonCommentItem>(result) ?? {

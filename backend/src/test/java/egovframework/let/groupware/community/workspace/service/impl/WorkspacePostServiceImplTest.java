@@ -310,6 +310,17 @@ class WorkspacePostServiceImplTest {
     }
 
     @Test
+    void editingACommentNotifiesMentionedUsers() throws Exception {
+        when(dao.selectCommentById(anyMap())).thenReturn(comment(50L, 5L, "login1", false));
+        when(dao.selectRoomAudienceUserIds(anyMap())).thenReturn(Arrays.asList(7L, 8L));
+
+        service.updateComment(user, 5L, 50L, mentionRequest("<p>@홍길동 확인</p>", false, 8L));
+
+        verify(notifications).createEvent(eq(1L), eq(8L), eq("WORKSPACE_COMMENT_MENTION"), eq("WORKSPACE_COMMENT"),
+                eq(50L), anyString(), eq("@홍길동 확인"));
+    }
+
+    @Test
     void commentUpdateIsOwnerOnlyAndSkipsDeleted() throws Exception {
         when(dao.selectCommentById(anyMap())).thenReturn(comment(50L, 5L, "other", false));
         assertThat(thrown(() -> service.updateComment(user, 5L, 50L, commentRequest("<p>x</p>"))).getStatus())

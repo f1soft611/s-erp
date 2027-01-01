@@ -220,7 +220,8 @@ public class DocumentApprovalInteractionApiController {
             @AuthenticationPrincipal LoginVO user) throws Exception {
         HashMap<String, Object> resultMap = new HashMap<>();
         resultMap.put("item", documentApprovalService.updateApprovalComment(
-                user, electronicApprovalId, commentId, request.getContent()));
+                user, electronicApprovalId, commentId, request.getContent(),
+                request.getMentionedUserIds(), request.isMentionAll()));
         resultMap.put("message", "댓글이 수정되었습니다.");
         return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
     }

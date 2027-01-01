@@ -826,6 +826,21 @@ class DocumentApprovalInteractionServiceImplTest {
     }
 
     @Test
+    void updateApprovalCommentNotifiesMentionedUsers() throws Exception {
+        when(approvalDAO.selectIsDocumentParticipant(anyMap())).thenReturn(true);
+        when(commentDAO.selectApprovalUserCommentById(anyMap()))
+            .thenReturn(approvalComment(55L, author.getId(), "USER"));
+        when(commentDAO.updateApprovalUserComment(anyMap())).thenReturn(1);
+        when(approvalDAO.selectApprovalCommentRecipientUserIds(anyMap())).thenReturn(Arrays.asList(101L, 202L));
+
+        sharedService(notificationService).updateApprovalComment(
+            author, 77L, 55L, "<p>@홍길동 확인</p>", Arrays.asList(202L), false);
+
+        verify(notificationService).createEvent(4L, 202L, "APPROVAL_COMMENT_MENTION",
+            "APPROVAL_COMMENT", 55L, "전자결재 댓글에 언급되었습니다.", "@홍길동 확인");
+    }
+
+    @Test
     void createApprovalCommentRejectsParentOutsideTheApproval() throws Exception {
         when(approvalDAO.selectIsDocumentParticipant(anyMap())).thenReturn(true);
         when(commentDAO.selectApprovalUserCommentById(anyMap())).thenReturn(null);

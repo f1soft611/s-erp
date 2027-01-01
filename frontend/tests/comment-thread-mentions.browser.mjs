@@ -38,7 +38,7 @@ for (const width of [375, 768, 1280]) {
           React.createElement(CommentThread, {
             enableMentions: true,
             mentionOptions: [
-              { userId: 42, name: '홍길동' },
+              { userId: 42, name: '홍길동', profileImage: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="24" height="24"%3E%3Crect width="24" height="24" fill="%231976d2"/%3E%3C/svg%3E' },
               { userId: 7, name: '관리자', departmentName: '경영지원' },
             ],
             onSubmitComment: (...args) => {
@@ -105,6 +105,22 @@ for (const width of [375, 768, 1280]) {
       const filteredComment = await page.evaluate(() => window.submittedComment);
       assert.deepEqual(filteredComment?.[2], [7]);
       assert.equal(filteredComment?.[3], false);
+
+      await editor.click();
+      await page.keyboard.type('첫 줄');
+      await page.keyboard.press('Shift+Enter');
+      await page.keyboard.type('@홍');
+      await page.getByRole('option', { name: /홍길동/ }).click();
+      await page.keyboard.press('Backspace');
+      await page.keyboard.type('님 확인');
+      assert.equal(await editor.locator('.comment-mention').first().textContent(), '@홍길동');
+      if (screenshotDir) {
+        await page.screenshot({ path: path.join(screenshotDir, `comment-mention-suffix-${width}.png`) });
+      }
+      await page.getByRole('button', { name: '등록', exact: true }).click();
+      const suffixComment = await page.evaluate(() => window.submittedComment);
+      assert.deepEqual(suffixComment?.[2], [42]);
+      assert.doesNotMatch(suffixComment?.[0] ?? '', /<span/);
       assert.deepEqual(pageErrors, []);
     } finally {
       await browser.close();

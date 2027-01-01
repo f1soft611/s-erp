@@ -778,6 +778,7 @@
         SELECT u.user_id AS userId,
                u.user_nm AS userNm,
                d.department_nm AS departmentNm,
+               la.profile_image AS profileImage,
                (la.login_code = #{loginCode}) AS self
         FROM public.tb_user u
         JOIN public.tb_login_account la

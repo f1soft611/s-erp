@@ -104,7 +104,7 @@ export function NoticeSummaryPanel({
                     {issue.title}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    조회 {issue.viewCount} · 댓글 {issue.commentCount} · 점수{' '}
+                    읽음 {issue.viewCount} · 댓글 {issue.commentCount} · 점수{' '}
                     {issue.score}
                   </Typography>
                 </Box>

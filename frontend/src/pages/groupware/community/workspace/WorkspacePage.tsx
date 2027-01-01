@@ -277,14 +277,20 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
   };
 
   // 첨부만 실패해 이미 저장된 글(savedPostId)은 새로 만들지 않고 그 글을 수정한다.
-  const handleCreatePost = (input: NewPostInput) => {
+  // 작성 창이 투표·설문을 이어서 저장할 수 있게 저장한 글 번호를 돌려준다.
+  const handleCreatePost = async (input: NewPostInput) => {
     const { savedPostId } = input;
-    return guarded(
-      () => (savedPostId ? postsState.updatePost(savedPostId, input) : postsState.createPost(input)),
+    let postId = savedPostId;
+    await guarded(
+      async () => {
+        if (savedPostId) await postsState.updatePost(savedPostId, input);
+        else postId = (await postsState.createPost(input)).id;
+      },
       '글을 등록했습니다.',
       '글을 등록하지 못했습니다.',
       false,
     );
+    return postId;
   };
 
   const handleUpdatePost = (postId: string, input: NewPostInput) =>
@@ -319,8 +325,15 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
       '댓글을 등록하지 못했습니다.',
     );
 
-  const handleEditComment = (postId: string, commentId: string, html: string, files: File[]) =>
-    guarded(() => postsState.updateComment(postId, commentId, html, files), '댓글을 수정했습니다.', '댓글을 수정하지 못했습니다.');
+  const handleEditComment = (
+    postId: string,
+    commentId: string,
+    html: string,
+    files: File[],
+    mentionedUserIds?: number[],
+    mentionAll?: boolean,
+  ) =>
+    guarded(() => postsState.updateComment(postId, commentId, html, files, mentionedUserIds, mentionAll), '댓글을 수정했습니다.', '댓글을 수정하지 못했습니다.');
 
   const handleDeleteComment = (postId: string, commentId: string) =>
     guarded(() => postsState.deleteComment(postId, commentId), '댓글을 삭제했습니다.', '댓글을 삭제하지 못했습니다.');
@@ -534,6 +547,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
             onDownloadAttachment={handleDownload}
             onEditPost={(target) => setEditingPostId(target.id)}
             onDeletePost={(target) => void handleDeletePost(target)}
+            onSharePost={(target) => void copyPostLink(target.id)}
           />
         )}
       />

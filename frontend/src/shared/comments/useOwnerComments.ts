@@ -176,15 +176,13 @@ export function useOwnerComments<T extends OwnerCommentHost>({
       commentId: number | string,
       content: string,
       files: File[] = [],
+      mentions?: CommonCommentMentions,
     ) => {
       if (!toPlainText(content).trim()) return;
       try {
-        const updated = await updateCommonComment(
-          ownerType,
-          noticeId,
-          commentId,
-          content,
-        );
+        const updated = mentions
+          ? await updateCommonComment(ownerType, noticeId, commentId, content, mentions)
+          : await updateCommonComment(ownerType, noticeId, commentId, content);
         const { uploaded, failed } = await uploadCommentFiles(noticeId, commentId, files);
         const nextAttachments = uploaded.map(toAttachment);
         const nextContent = updated.content ?? content;

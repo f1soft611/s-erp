@@ -10,4 +10,6 @@ public class PollOwnerRowVO {
     private Long ownerId;
     private String status;
     private String writerId;
+    /** Works 글이 속한 방 */
+    private Long roomId;
 }

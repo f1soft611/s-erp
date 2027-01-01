@@ -845,4 +845,16 @@
         ON CONFLICT (tenant_id, user_id, room_id) DO UPDATE SET read_at = EXCLUDED.read_at
     </insert>
 
+    <insert id="insertPostView" parameterType="map">
+        INSERT INTO tb_groupware_workspace_post_view_dt (tenant_id, post_id, user_id)
+        VALUES (#{tenantId}, #{postId}, #{userId})
+        ON CONFLICT (tenant_id, post_id, user_id) DO NOTHING
+    </insert>
+
+    <select id="countPostViews" parameterType="map" resultType="int">
+        SELECT COUNT(*)
+        FROM tb_groupware_workspace_post_view_dt
+        WHERE tenant_id = #{tenantId} AND post_id = #{postId}
+    </select>
+
 </mapper>

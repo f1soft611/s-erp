@@ -1,4 +1,4 @@
-/** 투표·설문이 붙는 글의 종류. 서버 `PollOwnerPolicy` 등록 대상과 같다(`WORKSPACE_POST`는 예약). */
+/** 투표·설문이 붙는 글의 종류. 서버 `PollOwnerPolicy` 등록 대상과 같다(`WORKSPACE_POST`는 Works 글). */
 export type PollOwnerType = 'DOCUMENT' | 'NOTICE' | 'WORKSPACE_POST';
 export type PollType = 'VOTE' | 'SURVEY';
 export type PollQuestionType = 'SINGLE' | 'MULTIPLE' | 'TEXT';

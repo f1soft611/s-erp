@@ -1208,7 +1208,7 @@ describe('Document write page', () => {
     expect(within(authorRow).getByText('결재진행중')).toBeInTheDocument();
     expect(within(authorRow).getByText('기안', { exact: true })).toBeInTheDocument();
     expect(screen.getByTestId('approval-author-meta')).toHaveTextContent(
-      '기안자 · 2026.10.15 · 조회 7',
+      '기안자 · 2026.10.15 · 읽음 7',
     );
     expect(
       getComputedStyle(screen.getByTestId('approval-author-meta')).whiteSpace,

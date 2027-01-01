@@ -70,6 +70,15 @@ public class WorkspaceDAO extends EgovAbstractMapper {
         return selectList("WorkspaceDAO.selectUnreadCounts", params);
     }
 
+    public int insertPostView(Map<String, Object> params) throws Exception {
+        return insert("WorkspaceDAO.insertPostView", params);
+    }
+
+    public int countPostViews(Map<String, Object> params) throws Exception {
+        Integer count = selectOne("WorkspaceDAO.countPostViews", params);
+        return count == null ? 0 : count.intValue();
+    }
+
     public int upsertRead(Map<String, Object> params) throws Exception {
         return insert("WorkspaceDAO.upsertRead", params);
     }

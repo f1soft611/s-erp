@@ -378,8 +378,8 @@ export function OwnerCommentsSection({
                   { mentionedUserIds, mentionAll },
                 );
               }}
-              onEditComment={async (commentId, content, files) => {
-                await handleUpdateComment(ownerId, commentId, content, files);
+              onEditComment={async (commentId, content, files, mentionedUserIds, mentionAll) => {
+                await handleUpdateComment(ownerId, commentId, content, files, { mentionedUserIds, mentionAll });
               }}
               onDeleteComment={async (commentId) => {
                 // 삭제 성공 시 화면(목록)에서만 반영한다. 서버 재조회는 하지 않는다.

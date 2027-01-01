@@ -886,7 +886,7 @@ describe('Document write page', () => {
       const card = cards[index];
       if (!card) throw new Error(`Missing document card ${documentId}.`);
       if (documentId === 1) {
-        expect(card).toHaveTextContent('기안자 · 2026.10.14 · 조회 3');
+        expect(card).toHaveTextContent('기안자 · 2026.10.14 · 읽음 3');
       }
       expect(
         await within(card).findByText(

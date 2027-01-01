@@ -102,7 +102,7 @@ class CommonCommentMentionTest {
 
     @SuppressWarnings("unchecked")
     @Test
-    void mentionUsers_returnsOnlyMenuReaders_excludingSelf() throws Exception {
+    void mentionUsers_returnsMenuReaders_includingSelfForHighlight() throws Exception {
         controller.listMentionUsers("SALES_ORDER", 10L, user);
 
         verify(accessService).requireAccess(user, "SALES_ORDER", 10L);
@@ -115,13 +115,61 @@ class CommonCommentMentionTest {
         ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.forClass(Map.class);
         verify(helper).buildFromMap(body.capture(), eq(ResponseCode.SUCCESS));
         List<CommentMentionUserVO> list = (List<CommentMentionUserVO>) body.getValue().get("resultList");
-        assertThat(list).extracting(CommentMentionUserVO::getUserId).containsExactly(20L, 30L);
+        assertThat(list).extracting(CommentMentionUserVO::getUserId).containsExactly(10L, 20L, 30L);
+        assertThat(list).extracting(CommentMentionUserVO::isSelf).containsExactly(true, false, false);
     }
 
     @Test
     void mentionUsers_rejectsLegacyOwnerType() throws Exception {
         assertStatus(() -> controller.listMentionUsers("NOTICE", 10L, user), HttpStatus.BAD_REQUEST);
         verify(dao, never()).selectMentionCandidates(anyMap());
+    }
+
+    @Test
+    void update_notifiesMentionedUsersAfterSaving() throws Exception {
+        stubUpdatableComment();
+
+        controller.updateComment(77L, updateRequest(Arrays.asList(10L, 20L)), user);
+
+        InOrder order = inOrder(dao, notificationService);
+        order.verify(dao).updateCommonComment(anyMap());
+        order.verify(notificationService).createEvent(eq(1L), eq(20L), eq("SALES_COMMENT_MENTION"),
+            eq("SALES_COMMENT"), eq(77L), anyString(), anyString());
+        verify(notificationService, times(1)).createEvent(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void update_rejectsMentionOutsideCandidatesBeforeSaving() throws Exception {
+        stubUpdatableComment();
+
+        assertStatus(() -> controller.updateComment(77L, updateRequest(Arrays.asList(999L)), user),
+            HttpStatus.BAD_REQUEST);
+
+        verify(dao, never()).updateCommonComment(anyMap());
+    }
+
+    @Test
+    void mentionCandidatesCarryProfileImage() throws Exception {
+        String xml = readResource("egovframework/mapper/com/common/CommonComment_SQL_postgresql.xml");
+        int start = xml.indexOf("<select id=\"selectMentionCandidates\"");
+        assertThat(xml.substring(start, xml.indexOf("</select>", start))).contains("la.profile_image AS profileImage");
+    }
+
+    private void stubUpdatableComment() throws Exception {
+        when(accessService.resolveCommentOwner(1L, 77L))
+            .thenReturn(new egovframework.com.common.service.CommentOwnerRef("SALES_ORDER", 10L, "USER", "login-code"));
+        when(dao.updateCommonComment(anyMap())).thenReturn(1);
+        CommonCommentVO persisted = new CommonCommentVO();
+        persisted.setCommentId(77L);
+        when(dao.selectCommonCommentById(anyMap())).thenReturn(persisted);
+    }
+
+    private CommonCommentApiController.CommonCommentUpdateRequest updateRequest(List<Long> ids) {
+        CommonCommentApiController.CommonCommentUpdateRequest request =
+            new CommonCommentApiController.CommonCommentUpdateRequest();
+        request.setContent("<p>수정</p>");
+        request.setMentionedUserIds(ids);
+        return request;
     }
 
     @Test

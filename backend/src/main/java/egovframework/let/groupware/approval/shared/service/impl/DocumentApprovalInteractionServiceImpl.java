@@ -912,7 +912,13 @@ public class DocumentApprovalInteractionServiceImpl extends EgovAbstractServiceI
         if (created == null) {
             throw new IllegalStateException("등록된 댓글을 다시 조회할 수 없습니다.");
         }
-        String summary = org.jsoup.Jsoup.parse(normalizedContent).text();
+        notifyApprovalCommentMentions(user, recipients, commentId, normalizedContent);
+        return created;
+    }
+
+    private void notifyApprovalCommentMentions(LoginVO user, List<Long> recipients, Long commentId,
+            String content) throws Exception {
+        String summary = org.jsoup.Jsoup.parse(content).text();
         if (summary.length() > 500) {
             summary = summary.substring(0, 497) + "...";
         }
@@ -921,7 +927,6 @@ public class DocumentApprovalInteractionServiceImpl extends EgovAbstractServiceI
                     "APPROVAL_COMMENT_MENTION", "APPROVAL_COMMENT", commentId,
                     "전자결재 댓글에 언급되었습니다.", summary.isEmpty() ? "댓글이 등록되었습니다." : summary);
         }
-        return created;
     }
 
     private List<Long> resolveApprovalCommentRecipients(LoginVO user, Long electronicApprovalId,
@@ -983,9 +988,18 @@ public class DocumentApprovalInteractionServiceImpl extends EgovAbstractServiceI
     @Transactional(rollbackFor = Exception.class)
     public CommonCommentVO updateApprovalComment(LoginVO user, Long electronicApprovalId,
             Long commentId, String content) throws Exception {
+        return updateApprovalComment(user, electronicApprovalId, commentId, content, Collections.emptyList(), false);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonCommentVO updateApprovalComment(LoginVO user, Long electronicApprovalId,
+            Long commentId, String content, List<Long> mentionedUserIds, boolean mentionAll) throws Exception {
         CommonCommentVO comment = requireApprovalUserComment(user, electronicApprovalId, commentId);
         requireApprovalCommentAuthor(user, comment);
         String normalizedContent = normalizeApprovalCommentContent(content);
+        List<Long> recipients = resolveApprovalCommentRecipients(
+                user, electronicApprovalId, mentionedUserIds, mentionAll);
         Map<String, Object> params = commentSupportService.approvalCommentParams(user, electronicApprovalId, commentId);
         params.put("content", normalizedContent);
         params.put("actorId", user.getId());
@@ -996,6 +1010,7 @@ public class DocumentApprovalInteractionServiceImpl extends EgovAbstractServiceI
         comment.setContent(normalizedContent);
         comment.setLastModifiedBy(user.getId());
         comment.setLastModifiedByName(user.getName());
+        notifyApprovalCommentMentions(user, recipients, commentId, normalizedContent);
         return comment;
     }
 

@@ -16,7 +16,7 @@ export const NOTICE_LABELS: Record<string, FieldEntry> = {
   writerProfileImage: HIDDEN('프로필 이미지'),
   lastModifiedBy: HIDDEN('최종수정자 ID'),
   lastModifiedByName: '최종수정자',
-  viewCount: '조회수',
+  viewCount: '읽음 수',
   isPinned: '상단고정',
   loginPopupYn: '로그인 팝업',
   popupEndDate: '팝업 종료일',

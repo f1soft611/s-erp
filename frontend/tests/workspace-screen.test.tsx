@@ -461,10 +461,22 @@ describe('Workspace page', () => {
     const panel = await screen.findByRole('region', { name: '글 상세' });
     notify.showSuccess.mockClear();
     fireEvent.click(within(panel).getByRole('button', { name: '글 더보기' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: '공유하기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '문서 공유하기' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('http://localhost/s/AAAAAAAAAAAAAAAAAAAAAA'));
     expect(shortLink.createShortLink).toHaveBeenCalledWith('WORKSPACE_POST', 1002);
     expect(notify.showSuccess).toHaveBeenCalledWith('문서 링크가 복사되었습니다.');
+  });
+
+  it('offers the share link on a card in the feed view', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    shortLink.createShortLink.mockResolvedValue('http://localhost/s/AAAAAAAAAAAAAAAAAAAAAA');
+    renderWorkspace();
+    await openRoom();
+    fireEvent.click(await screen.findByRole('button', { name: '피드형 보기' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: '글 더보기' }))[0]);
+    fireEvent.click(await screen.findByRole('menuitem', { name: '문서 공유하기' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
   });
 
   it('shows an error when the share link cannot be created', async () => {
@@ -476,7 +488,7 @@ describe('Workspace page', () => {
     const panel = await screen.findByRole('region', { name: '글 상세' });
     notify.showError.mockClear();
     fireEvent.click(within(panel).getByRole('button', { name: '글 더보기' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: '공유하기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '문서 공유하기' }));
     await waitFor(() => expect(notify.showError).toHaveBeenCalled());
   });
 
@@ -701,9 +713,10 @@ describe('Workspace page', () => {
     const observers: Array<{ callback: (entries: Array<{ isIntersecting: boolean }>) => void }> = [];
     class FakeObserver {
       callback: (entries: Array<{ isIntersecting: boolean }>) => void;
-      constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
+      constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void, options?: { rootMargin?: string }) {
         this.callback = callback;
-        observers.push(this);
+        // 글 카드의 읽음 관찰자는 빼고 목록 끝 관찰자만 모은다.
+        if (!options?.rootMargin?.includes('-25%')) observers.push(this);
       }
       observe() {}
       disconnect() {}

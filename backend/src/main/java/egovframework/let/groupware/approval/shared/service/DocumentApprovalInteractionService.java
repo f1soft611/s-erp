@@ -59,6 +59,9 @@ public interface DocumentApprovalInteractionService {
     CommonCommentVO updateApprovalComment(LoginVO user, Long electronicApprovalId,
             Long commentId, String content) throws Exception;
 
+    CommonCommentVO updateApprovalComment(LoginVO user, Long electronicApprovalId, Long commentId,
+            String content, List<Long> mentionedUserIds, boolean mentionAll) throws Exception;
+
     void deleteApprovalComment(LoginVO user, Long electronicApprovalId, Long commentId) throws Exception;
 
     List<CommonFileVO> listApprovalCommentAttachments(LoginVO user, Long electronicApprovalId,

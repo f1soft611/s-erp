@@ -64,13 +64,8 @@ public class CommonCommentServiceImpl extends EgovAbstractServiceImpl implements
 
     @Override
     public List<CommentMentionUserVO> listMentionUsers(Long tenantId, String loginCode, String ownerType) throws Exception {
-        List<CommentMentionUserVO> result = new ArrayList<>();
-        for (CommentMentionUserVO candidate : selectMentionCandidates(tenantId, loginCode, ownerType)) {
-            if (!candidate.isSelf()) {
-                result.add(candidate);
-            }
-        }
-        return result;
+        // 본인도 내려보낸다. 화면은 self 항목을 태그 표시에만 쓰고 후보에서는 뺀다.
+        return selectMentionCandidates(tenantId, loginCode, ownerType);
     }
 
     @Override

@@ -130,9 +130,16 @@ public class CommonCommentApiController {
         if (commentId == null || request == null || !StringUtils.hasText(request.getContent())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "댓글 수정 정보가 올바르지 않습니다.");
         }
-        requireMutableComment(user, commentId);
+        CommentOwnerRef owner = requireMutableComment(user, commentId);
+        List<Long> mentionRecipients = commonCommentService.resolveMentionRecipients(user.getTenantId(), user.getId(),
+                owner.getOwnerType(), request.getMentionedUserIds(), request.isMentionAll());
 
         CommonCommentVO updated = commonCommentService.updateComment(user.getTenantId(), commentId, request.getContent(), user.getId(), user.getName());
+        // 이미 알림을 받은 사람은 알림 테이블에서 중복이 걸러져 새로 태그한 사람에게만 간다.
+        if (!mentionRecipients.isEmpty()) {
+            commonCommentService.notifyMentions(user.getTenantId(), owner.getOwnerType(), commentId,
+                    request.getContent(), mentionRecipients);
+        }
         HashMap<String, Object> resultMap = new HashMap<>();
         resultMap.put("item", updated);
         resultMap.put("message", "댓글이 수정되었습니다.");
@@ -159,12 +166,13 @@ public class CommonCommentApiController {
     }
 
     /** 수정·삭제 대상 댓글의 소유 대상을 확인해 접근 권한을 검사하고, 시스템 댓글은 거부한다. */
-    private void requireMutableComment(LoginVO user, Long commentId) throws Exception {
+    private CommentOwnerRef requireMutableComment(LoginVO user, Long commentId) throws Exception {
         CommentOwnerRef owner = commentOwnerAccessService.resolveCommentOwner(user.getTenantId(), commentId);
         commentOwnerAccessService.requireAccess(user, owner.getOwnerType(), owner.getOwnerId());
         if ("SYSTEM".equalsIgnoreCase(owner.getCommentType())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "시스템 댓글은 수정하거나 삭제할 수 없습니다.");
         }
+        return owner;
     }
 
     public static class CommonCommentCreateRequest {
@@ -191,8 +199,14 @@ public class CommonCommentApiController {
 
     public static class CommonCommentUpdateRequest {
         private String content;
+        private List<Long> mentionedUserIds;
+        private boolean mentionAll;
 
         public String getContent() { return content; }
         public void setContent(String content) { this.content = content; }
+        public List<Long> getMentionedUserIds() { return mentionedUserIds; }
+        public void setMentionedUserIds(List<Long> mentionedUserIds) { this.mentionedUserIds = mentionedUserIds; }
+        public boolean isMentionAll() { return mentionAll; }
+        public void setMentionAll(boolean mentionAll) { this.mentionAll = mentionAll; }
     }
 }

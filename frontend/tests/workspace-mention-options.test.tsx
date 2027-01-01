@@ -20,10 +20,10 @@ describe('useWorkspaceMentionOptions', () => {
     mocks.listMentionUserIds.mockResolvedValue([8, 9]);
   });
 
-  it('keeps only the users who can read the room', async () => {
+  it('offers only users who can read the room and keeps the rest for highlighting', async () => {
     const { result } = renderHook(() => useWorkspaceMentionOptions('7', true));
-    await waitFor(() => expect(result.current).toHaveLength(2));
-    expect(result.current.map((option) => option.name)).toEqual(['이서연', '박민준']);
+    await waitFor(() => expect(result.current).toHaveLength(3));
+    expect(result.current.filter((option) => !option.highlightOnly).map((option) => option.name)).toEqual(['이서연', '박민준']);
     expect(mocks.listMentionUserIds).toHaveBeenCalledWith('7');
   });
 
