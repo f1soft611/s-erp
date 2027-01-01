@@ -9,7 +9,7 @@ import AddOutlined from '@mui/icons-material/AddOutlined';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import MenuIcon from '@mui/icons-material/Menu';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
-import { Alert, Box, Button, Card, Container, Drawer, Stack, TextField, Typography, useMediaQuery } from '@mui/material';
+import { Alert, Box, Button, Card, Drawer, Stack, TextField, Typography, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
@@ -766,11 +766,11 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
       {readDenied ? null : isCompact ? renderCompactMenu() : renderMenu()}
       <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
-        <Container maxWidth="xl" sx={{ p: 2, boxSizing: 'border-box', ...(fillKanban ? { height: '100%' } : { minHeight: '100%' }) }}>
+        <Box sx={{ p: 2, boxSizing: 'border-box', ...(fillKanban ? { height: '100%' } : { minHeight: '100%' }) }}>
           <Box sx={fillKanban ? { height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 } : {}}>
             {renderRoom()}
           </Box>
-        </Container>
+        </Box>
       </Box>
       </Box>
       </Box>

@@ -1,6 +1,5 @@
 import {
   Box,
-  Container,
   useTheme,
 } from '@mui/material';
 import AddOutlined from '@mui/icons-material/AddOutlined';
@@ -379,8 +378,7 @@ export function CommunityNoticePage({
         ref={setScrollRoot}
         sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}
       >
-        <Container
-          maxWidth="xl"
+        <Box
           sx={{
             p: 2,
             pt: errorMessage ? 0 : 2,
@@ -634,7 +632,7 @@ export function CommunityNoticePage({
               }
             />
           )}
-        </Container>
+        </Box>
       </Box>
       </PageLoadBoundary>
 
