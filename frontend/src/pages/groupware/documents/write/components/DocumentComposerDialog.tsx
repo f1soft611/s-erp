@@ -34,6 +34,12 @@ import { DocumentApprovalSettingsDialog } from './DocumentApprovalSettingsDialog
 import { DocumentMetadataFields } from './DocumentMetadataFields';
 import { DocumentReferenceField } from './DocumentReferenceField';
 import { DocumentLinkPreviews } from './DocumentLinkPreviews';
+import {
+  formatPollSyncError,
+  PollDraftList,
+  PollToolbarButtons,
+  usePollDrafts,
+} from '../../../../../shared/components/poll';
 
 const DOCUMENT_CODE_BY_KIND: Record<DocumentKind, ApprovalLineTemplateEabusNo> =
   {
@@ -66,6 +72,19 @@ export function DocumentComposerDialog({
   const [approvalSettingsMode, setApprovalSettingsMode] = useState<
     'approval' | 'reference'
   >('approval');
+  // 저장으로 생긴 새 ID로 다시 불러오면 작성 중인 투표·설문이 사라지므로 수정 대상 문서 ID만 쓴다.
+  const polls = usePollDrafts({
+    ownerType: 'DOCUMENT',
+    ownerId: initialDocument?.electronicApprovalId ?? null,
+    enabled: open,
+  });
+  const syncPolls = async (documentId: number) => {
+    try {
+      await polls.sync(documentId);
+    } catch (error) {
+      throw new Error(formatPollSyncError(error));
+    }
+  };
   const {
     activeDocumentKind,
     requestDocumentKindChange,
@@ -123,7 +142,7 @@ export function DocumentComposerDialog({
     closeComposer: resetComposer,
     editorSurfaceBackground,
     fieldSurfaceBackground,
-  } = useDocumentComposer(open, onClose, initialDocument);
+  } = useDocumentComposer(open, onClose, initialDocument, syncPolls);
   const closeComposer = () => {
     if (linkedDetail && onCloseLinkedDocument) {
       onCloseLinkedDocument();
@@ -170,6 +189,7 @@ export function DocumentComposerDialog({
       >
         <AttachFileOutlinedIcon fontSize="small" />
       </IconButton>
+      <PollToolbarButtons controller={polls} disabled={isComposerLoading || isSaving} />
       <input
         ref={attachmentInputRef}
         type="file"
@@ -205,7 +225,7 @@ export function DocumentComposerDialog({
               saving={isSaving}
               savingLabel="처리 중..."
               onClick={() => void submitDraft()}
-              disabled={!canSubmitDraft}
+              disabled={!canSubmitDraft || polls.loading}
               sx={{
                 borderRadius: 1,
                 fontWeight: 700,
@@ -221,7 +241,7 @@ export function DocumentComposerDialog({
               saving={isSaving}
               savingLabel="저장 중..."
               onClick={() => void saveDraft()}
-              disabled={!canSaveDraft}
+              disabled={!canSaveDraft || polls.loading}
               sx={{
                 borderRadius: 1,
                 fontWeight: 700,
@@ -489,6 +509,18 @@ export function DocumentComposerDialog({
                     }}
                   />
                 </Box>
+                {polls.drafts.length > 0 || polls.loadError ? (
+                  <Box
+                    data-testid="document-composer-polls"
+                    sx={{
+                      borderTop: `1px solid ${panelBorder}`,
+                      p: 1.5,
+                      bgcolor: editorSurfaceBackground,
+                    }}
+                  >
+                    <PollDraftList controller={polls} disabled={isComposerLoading || isSaving} />
+                  </Box>
+                ) : null}
                 {attachments.length > 0 && (
                   <Box
                     data-testid="document-composer-attachments"
