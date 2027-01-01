@@ -35,6 +35,14 @@ describe('PushEnablePrompt', () => {
     expect(status).toHaveBeenCalledTimes(1);
   });
 
+  // 상단바 안에 그리면 상단바의 쌓임 순서에 갇혀 사이드바 밑에 깔린다.
+  it('renders outside its parent so the sidebar cannot cover it', async () => {
+    const { container } = render(<PushEnablePrompt />);
+    const message = await screen.findByText(MESSAGE);
+    expect(container).not.toContainElement(message);
+    expect(document.body).toContainElement(message);
+  });
+
   it('stops asking the server once push is already on', async () => {
     status.mockResolvedValue({ state: 'enabled', enabled: true });
     const first = render(<PushEnablePrompt />);
