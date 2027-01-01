@@ -1,6 +1,6 @@
 import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
-import { Alert, Box, Button, Chip, Container, Stack } from '@mui/material';
+import { Alert, Box, Button, Chip, Stack } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
@@ -213,8 +213,7 @@ export function DocumentWritePage({
 
       <PageLoadBoundary {...initialLoad} label="전자결재 목록" onRetry={retry}>
       <Box ref={setScrollRoot} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
-        <Container
-          maxWidth="xl"
+        <Box
           sx={{
             p: 2,
             minHeight: '100%',
@@ -411,7 +410,7 @@ export function DocumentWritePage({
               </Stack>
             }
           />
-        </Container>
+        </Box>
       </Box>
       </PageLoadBoundary>
 
