@@ -104,6 +104,8 @@ export type NoticeComposerSubmitPayload = {
   temporaryImages: Array<
     Pick<NoticeComposerEmbeddedImage, 'uploadToken' | 'fileName'>
   >;
+  /** 공지 저장·첨부 처리 뒤 호출해 투표·설문을 동기화한다. 실패하면 예외를 던진다. */
+  syncPolls?: (postId: number) => Promise<unknown>;
 };
 
 export type NoticeBoardPostSavePayload = Partial<NoticeBoardPostApi> & {
@@ -126,6 +128,8 @@ export type NoticeComposerDialogProps = {
   defaultPopupEndDate?: string | null;
   defaultBody?: string;
   defaultAttachments?: NoticeComposerDraftAttachment[];
+  /** 수정 중인 공지 ID. 새 공지면 null */
+  pollOwnerId?: number | null;
 };
 
 export type NoticeEditorDraft = {

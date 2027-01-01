@@ -1970,3 +1970,15 @@ haccp-cloud와 같은 구조다(통합 목적, `tb_<모듈>_` 이름 규칙의 �
 ## Works 방 읽음 시각 (2027-01-01, 중앙 적용 전)
 
 `tb_groupware_workspace_read_dt`: tenant_id, user_id, room_id(PK 3개), read_at
+## 에디터 투표·설문: tb_groupware_poll_* (20270101_008, 적용 전)
+
+| 테이블 | 컬럼 |
+| --- | --- |
+| `tb_groupware_poll_hd` | `poll_id` PK, `tenant_id`, `owner_type(30)`(DOCUMENT/NOTICE), `owner_id`, `poll_type`(VOTE/SURVEY), `title(200)`, `anonymous_yn`, `end_at`, `sort_no`, `deleted_yn`, `created_by`, `created_at`, `updated_by`, `updated_at` — 부분 인덱스 `(tenant_id, owner_type, owner_id) WHERE deleted_yn='N'` |
+| `tb_groupware_poll_question_dt` | `question_id` PK, `tenant_id`, `poll_id` FK(CASCADE), `question_order`, `question_type`(SINGLE/MULTIPLE/TEXT), `question_text(300)`, `required_yn` — unique(poll_id, question_order) |
+| `tb_groupware_poll_option_dt` | `option_id` PK, `tenant_id`, `question_id` FK(CASCADE), `option_order`, `option_text(100)` — unique(question_id, option_order) |
+| `tb_groupware_poll_response_hd` | `response_id` PK, `tenant_id`, `poll_id` FK(CASCADE), `respondent_user_id`(tb_user.user_id), `created_at`, `updated_at` — unique(poll_id, respondent_user_id) |
+| `tb_groupware_poll_answer_dt` | `answer_id` PK, `tenant_id`, `response_id` FK(CASCADE), `question_id` FK, `option_id` FK NULL, `answer_text(1000)` NULL — 선택지 또는 주관식 중 하나만 |
+
+- 대상 글과는 다형 연결이라 FK가 없다. 익명이어도 1인 1응답을 위해 응답자 ID를 저장하고, API가 이름을 내보내지 않는다.
+- 테넌트 SQL: `V20__create_groupware_poll.sql`.

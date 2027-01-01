@@ -36,6 +36,11 @@ import type {
   NoticeComposerDraftAttachment,
 } from '../types/community.types';
 import { parseClipboardTextGrid } from '../../../../../shared/components/rich-text-editor/clipboard';
+import {
+  PollDraftList,
+  PollToolbarButtons,
+  usePollDrafts,
+} from '../../../../../shared/components/poll';
 
 export type {
   NoticeComposerDraftAttachment,
@@ -126,8 +131,18 @@ export function NoticeComposerDialog({
   defaultPopupEndDate = '',
   defaultBody,
   defaultAttachments = [],
+  pollOwnerId: pollOwnerIdProp = null,
 }: NoticeComposerDialogProps) {
   const theme = useTheme();
+  // 창을 연 시점의 공지 ID만 쓴다. 저장 중 새 ID가 생겨도 다시 불러오지 않게 한다.
+  const [pollSession, setPollSession] = useState<{ open: boolean; ownerId: number | null }>({
+    open: false,
+    ownerId: null,
+  });
+  if (pollSession.open !== open) {
+    setPollSession({ open, ownerId: open ? pollOwnerIdProp : null });
+  }
+  const polls = usePollDrafts({ ownerType: 'NOTICE', ownerId: pollSession.ownerId, enabled: open });
   const resolvedDark = Boolean(isDark) || theme.palette.mode === 'dark';
   const panelBorder = resolvedDark
     ? 'rgba(148, 163, 184, 0.2)'
@@ -382,6 +397,7 @@ export function NoticeComposerDialog({
             width: image.width ?? null,
           })),
           temporaryImages: snapshot.temporaryImages,
+          syncPolls: polls.sync,
         });
         editorSaveLifecycle.completeSave();
       } catch {
@@ -433,6 +449,7 @@ export function NoticeComposerDialog({
       >
         <AttachFileOutlinedIcon fontSize="small" />
       </IconButton>
+      <PollToolbarButtons controller={polls} disabled={saving || closing} />
     </Box>
   );
 
@@ -448,6 +465,7 @@ export function NoticeComposerDialog({
         disabled={
           saving ||
           closing ||
+          polls.loading ||
           editorSaveLifecycle.uploadingCount > 0 ||
           (title.trim().length === 0 && editorIsEmpty)
         }
@@ -757,6 +775,20 @@ export function NoticeComposerDialog({
                 </Typography>
               )}
             </Box>
+
+            {(polls.drafts.length > 0 || polls.loadError) && (
+              <Box
+                data-testid="notice-poll-list"
+                sx={{
+                  borderTop: `1px solid ${panelBorder}`,
+                  py: 1.25,
+                  px: 2,
+                  backgroundColor: editorSurfaceBackground,
+                }}
+              >
+                <PollDraftList controller={polls} disabled={saving || closing} />
+              </Box>
+            )}
 
             {attachments.length > 0 && (
               <Box

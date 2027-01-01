@@ -36,6 +36,7 @@ import { ChangeHistoryDialog } from '../../../../../shared/components/change-his
 import { DocumentReferenceAddDialog } from './DocumentReferenceAddDialog';
 import { DocumentReferenceParticipants } from './DocumentReferenceParticipants';
 import { DocumentLinkPreviews } from './DocumentLinkPreviews';
+import { PollSection } from '../../../../../shared/components/poll';
 import { buildDocumentShareLink, parseDocumentShareLink, resolveDocumentShareReference } from '../data/documentShareLink';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import MessageOutlinedIcon from '@mui/icons-material/MessageOutlined';
@@ -1969,6 +1970,7 @@ export function DocumentApprovalDetailFeed(
             html={isBodyExpanded ? expandedBodyHtml : collapsedBodyHtml}
             onOpenDocument={onOpenDocument}
           />
+          <PollSection ownerType="DOCUMENT" ownerId={detail.electronicApprovalId} />
           <Box data-testid="approval-feed-footer">
             <Box>
               <AttachmentList

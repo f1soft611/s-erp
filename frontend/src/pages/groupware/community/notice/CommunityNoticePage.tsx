@@ -667,6 +667,7 @@ export function CommunityNoticePage({
         defaultPopupEndDate={editorDraft.popupEndDate}
         defaultBody={editorDraft.body}
         defaultAttachments={editorDraft.attachments}
+        pollOwnerId={editorDraft.id ?? null}
       />
       <UnsavedChangesConfirmDialog
         open={Boolean(pendingPinnedNotice)}
