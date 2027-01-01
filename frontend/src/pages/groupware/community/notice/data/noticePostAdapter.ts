@@ -22,7 +22,7 @@ const formatNoticeMeta = (post: NoticeBoardPostApi): string => {
       })
     : '날짜 미상';
   const viewCount = Number(post.viewCount ?? 0);
-  return `${writerName} · ${createdAt} · 조회 ${viewCount}`;
+  return `${writerName} · ${createdAt} · 읽음 ${viewCount}`;
 };
 
 const countNestedComments = (comments: NoticeCommentItem[] = []): number =>

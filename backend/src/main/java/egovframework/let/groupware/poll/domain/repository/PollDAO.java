@@ -126,6 +126,11 @@ public class PollDAO extends EgovAbstractMapper {
         return selectList("PollDAO.selectNoticeOwners", params(tenantId, "ownerIds", ownerIds));
     }
 
+    /** 미삭제 Works 글(잠금 없음). */
+    public List<PollOwnerRowVO> selectWorkspacePostOwners(Long tenantId, List<Long> ownerIds) {
+        return selectList("PollDAO.selectWorkspacePostOwners", params(tenantId, "ownerIds", ownerIds));
+    }
+
     private Map<String, Object> params(Long tenantId, String key, Object value) {
         Map<String, Object> params = new HashMap<String, Object>();
         params.put("tenantId", tenantId);

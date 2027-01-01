@@ -40,6 +40,15 @@ public class WorkspaceUnreadApiController {
         return resultVoHelper.buildFromMap(result, ResponseCode.SUCCESS);
     }
 
+    @Operation(summary = "글 읽음 처리와 읽음 수", security = @SecurityRequirement(name = "Authorization"))
+    @PutMapping("/posts/{postId}")
+    public ResultVO markPostRead(@PathVariable Long postId,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        HashMap<String, Object> result = new HashMap<>();
+        result.put("readCount", unreadService.markPostRead(user, postId));
+        return resultVoHelper.buildFromMap(result, ResponseCode.SUCCESS);
+    }
+
     @Operation(summary = "방 읽음 처리", security = @SecurityRequirement(name = "Authorization"))
     @PutMapping("/{roomId}")
     public ResultVO markRead(@PathVariable Long roomId,

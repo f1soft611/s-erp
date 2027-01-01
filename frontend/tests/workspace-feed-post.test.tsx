@@ -27,6 +27,12 @@ vi.mock('../src/pages/groupware/documents/write/components/DocumentLinkPreviews'
   DocumentLinkPreviews: (props: { html: string }) => <div data-testid="link-previews-stub">{props.html}</div>,
 }));
 
+vi.mock('../src/shared/components/poll', () => ({
+  PollSection: (props: { ownerType: string; ownerId: number }) => (
+    <div data-testid="poll-section-stub">{props.ownerType}:{props.ownerId}</div>
+  ),
+}));
+
 import { WorkspaceFeedPost } from '../src/pages/groupware/community/workspace/components/WorkspaceFeedPost';
 import { attachment, createFixtureStore } from './fixtures/workspace';
 import type { WorkspacePost } from '../src/pages/groupware/community/workspace/types/workspace.types';
@@ -73,6 +79,11 @@ const renderPost = (
 };
 
 describe('WorkspaceFeedPost', () => {
+  it('shows the polls attached to the post', () => {
+    renderPost(basePost);
+    expect(screen.getByTestId('poll-section-stub')).toHaveTextContent('WORKSPACE_POST:1002');
+  });
+
   it('shows the server like state and saves a toggle, rolling back with an error on failure', async () => {
     reactionApi.setReaction.mockReset();
     reactionApi.setReaction.mockRejectedValueOnce(new Error('boom'));
@@ -175,7 +186,7 @@ describe('WorkspaceFeedPost', () => {
     fireEvent.click(screen.getByRole('button', { name: '글 더보기' }));
     const menu = screen.getByRole('menu');
     expect(within(menu).getAllByRole('menuitem').map((entry) => entry.textContent))
-      .toEqual(['공유하기', '글 수정', '이력보기']);
+      .toEqual(['문서 공유하기', '글 수정', '이력보기']);
     expect(within(menu).getAllByRole('separator')).toHaveLength(1);
     fireEvent.click(within(menu).getByRole('menuitem', { name: '이력보기' }));
     expect(screen.getByTestId('history-panel-stub')).toHaveTextContent(`WORKSPACE_POST:${basePost.id}`);

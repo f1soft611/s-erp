@@ -31,5 +31,10 @@ class WorkspaceUnreadMapperXmlTest {
                     .getBoundSql(new HashMap<String, Object>()).getSql().replaceAll("\\s+", " ");
             assertThat(sql).as(id).contains("tb_groupware_workspace_read_dt", "tenant_id", "user_id");
         }
+        for (String id : new String[] { "insertPostView", "countPostViews" }) {
+            String sql = configuration.getMappedStatement("WorkspaceDAO." + id)
+                    .getBoundSql(new HashMap<String, Object>()).getSql().replaceAll("\\s+", " ");
+            assertThat(sql).as(id).contains("tb_groupware_workspace_post_view_dt", "tenant_id", "post_id");
+        }
     }
 }

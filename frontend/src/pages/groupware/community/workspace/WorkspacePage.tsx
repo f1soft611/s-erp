@@ -277,14 +277,20 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
   };
 
   // 첨부만 실패해 이미 저장된 글(savedPostId)은 새로 만들지 않고 그 글을 수정한다.
-  const handleCreatePost = (input: NewPostInput) => {
+  // 작성 창이 투표·설문을 이어서 저장할 수 있게 저장한 글 번호를 돌려준다.
+  const handleCreatePost = async (input: NewPostInput) => {
     const { savedPostId } = input;
-    return guarded(
-      () => (savedPostId ? postsState.updatePost(savedPostId, input) : postsState.createPost(input)),
+    let postId = savedPostId;
+    await guarded(
+      async () => {
+        if (savedPostId) await postsState.updatePost(savedPostId, input);
+        else postId = (await postsState.createPost(input)).id;
+      },
       '글을 등록했습니다.',
       '글을 등록하지 못했습니다.',
       false,
     );
+    return postId;
   };
 
   const handleUpdatePost = (postId: string, input: NewPostInput) =>
@@ -541,6 +547,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
             onDownloadAttachment={handleDownload}
             onEditPost={(target) => setEditingPostId(target.id)}
             onDeletePost={(target) => void handleDeletePost(target)}
+            onSharePost={(target) => void copyPostLink(target.id)}
           />
         )}
       />

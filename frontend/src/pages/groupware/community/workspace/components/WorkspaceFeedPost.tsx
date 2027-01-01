@@ -15,6 +15,8 @@ import { formatInboxDateTime } from '../../../shared/utils/formatInboxDateTime';
 import { authorLabel, buildBodyView, countComments, toFeedComments } from '../data/workspaceFeedAdapter';
 import { useWorkspaceAttachmentUrls } from '../hooks/useWorkspaceAttachmentUrls';
 import { columnChipProps } from './columnColorStyles';
+import { PollSection } from '../../../../../shared/components/poll';
+import { usePostReadCount } from '../hooks/usePostReadCount';
 import { fieldText, layoutByRole } from '../data/roomFields';
 import { ProgressBar } from './ProgressValue';
 import type { WorkspaceAttachment, WorkspaceComment, WorkspacePost, WorkspaceRoom } from '../types/workspace.types';
@@ -93,6 +95,7 @@ export function WorkspaceFeedPost({
       bookmarked: Boolean(post.bookmarked),
     },
   });
+  const { ref: readRef, readCount } = usePostReadCount(post.id);
   const [showAllComments, setShowAllComments] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -163,7 +166,7 @@ export function WorkspaceFeedPost({
 
   // spacing 대신 useFlexGap(gap)을 써야 아래 구분선에 준 음수 여백이 Stack의 margin 규칙에 덮어써지지 않는다.
   const content = (
-    <Stack spacing={1.5} useFlexGap sx={{ minWidth: 0 }}>
+    <Stack ref={readRef} spacing={1.5} useFlexGap sx={{ minWidth: 0 }}>
       {fieldLines.length > 0 ? (
         <Box component="dl" data-testid="workspace-post-fields" sx={{ display: 'grid', gridTemplateColumns: { xs: 'max-content minmax(0, 1fr)', sm: 'repeat(2, max-content minmax(0, 1fr))' }, alignItems: 'center', columnGap: 1.5, rowGap: 0.5, m: 0 }}>
           {fieldLines.map((line) => (
@@ -195,6 +198,7 @@ export function WorkspaceFeedPost({
         />
       ) : null}
       <DocumentLinkPreviews html={post.body} testId="workspace-post-link-previews" />
+      <PollSection ownerType="WORKSPACE_POST" ownerId={Number(post.id)} />
       <AttachmentList
         testId="workspace-attachment-list"
         files={attachmentFiles}
@@ -277,7 +281,7 @@ export function WorkspaceFeedPost({
     <FeedCard
       author={author}
       authorProfileImageUrl={post.authorProfileImage}
-      meta={date}
+      meta={readCount === null ? date : `${date} · 읽음 ${readCount}`}
       badges={statusChip}
       actions={
         (
@@ -293,7 +297,7 @@ export function WorkspaceFeedPost({
                     onSharePost(post);
                   }}
                 >
-                  공유하기
+                  문서 공유하기
                 </MenuItem>
               ) : null}
               {onSharePost && (canEditPost || canDeletePost) ? <Divider /> : null}

@@ -1970,6 +1970,10 @@ haccp-cloud와 같은 구조다(통합 목적, `tb_<모듈>_` 이름 규칙의 �
 ## Works 방 읽음 시각 (2027-01-01, 중앙 적용 전)
 
 `tb_groupware_workspace_read_dt`: tenant_id, user_id, room_id(PK 3개), read_at
+
+## Works 글 읽음 (2027-01-01, 중앙 적용 전)
+
+`tb_groupware_workspace_post_view_dt`: tenant_id, post_id, user_id(PK 3개), viewed_at
 ## 에디터 투표·설문: tb_groupware_poll_* (20270101_008, 적용 전)
 
 | 테이블 | 컬럼 |

@@ -1393,7 +1393,7 @@ export function DocumentApprovalDetailFeed(
                     variant="caption"
                     color="text.secondary"
                   >
-                    기안자 · {displayDate} · 조회 {detail.viewCount}
+                    기안자 · {displayDate} · 읽음 {detail.viewCount}
                   </Typography>
                 </Box>
               </Stack>
@@ -2114,7 +2114,7 @@ export function DocumentApprovalDetailFeed(
           }
           meta={
             detail
-              ? `기안자 · ${displayDate} · 조회 ${detail.viewCount}`
+              ? `기안자 · ${displayDate} · 읽음 ${detail.viewCount}`
               : props.feedItem.date
           }
           actions={documentToolbar}

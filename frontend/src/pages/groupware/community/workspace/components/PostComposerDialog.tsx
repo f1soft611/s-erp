@@ -8,6 +8,7 @@ import { AttachmentList } from '../../../../../shared/components/feed/Attachment
 import { PostAttachmentError } from '../services/workspace.service';
 import { changedValues, type FieldLabels, type FieldValues } from '../data/roomFields';
 import { PostFieldInputs } from './PostFieldInputs';
+import { formatPollSyncError, PollDraftList, PollToolbarButtons, usePollDrafts } from '../../../../../shared/components/poll';
 import { RichTextEditor, RichTextEditorToolbar } from '../../../../../shared/components/rich-text-editor/RichTextEditor';
 import { richTextEditorIconButtonSx } from '../../../../../shared/components/rich-text-editor/richTextEditorToolbarStyles';
 import { useCommonConfirmDialog } from '../../../../../shared/hooks/useCommonConfirmDialog';
@@ -57,6 +58,9 @@ export function PostComposerDialog({ open, room, post = null, fieldsOnly = false
   // 열 때마다 에디터를 새로 만들어 이전 내용이 남지 않게 한다.
   const [session, setSession] = useState(0);
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
+  // 투표·설문만 저장에 실패해 다시 저장할 때 첨부를 두 번 올리거나 지우지 않는다.
+  const sentRef = useRef({ files: new Set<File>(), removed: new Set<unknown>() });
+  const polls = usePollDrafts({ ownerType: 'WORKSPACE_POST', ownerId: post ? Number(post.id) : null, enabled: open && !fieldsOnly });
   const { confirm, dialog: confirmDialog } = useCommonConfirmDialog();
 
   useEffect(() => {
@@ -70,6 +74,7 @@ export function PostComposerDialog({ open, room, post = null, fieldsOnly = false
     setSaving(false);
     setError(null);
     setSavedPostId(undefined);
+    sentRef.current = { files: new Set(), removed: new Set() };
     setOpened(post);
     setValues(post?.values ?? {});
     setLabels(post?.labels ?? {});
@@ -78,7 +83,7 @@ export function PostComposerDialog({ open, room, post = null, fieldsOnly = false
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, room.id, post?.id]);
 
-  const dirty = isEdit ? touched : title.trim() !== '' || !bodyEmpty || files.length > 0;
+  const dirty = polls.dirty || (isEdit ? touched : title.trim() !== '' || !bodyEmpty || files.length > 0);
 
   const requestClose = async () => {
     if (saving) return;
@@ -123,17 +128,33 @@ export function PostComposerDialog({ open, room, post = null, fieldsOnly = false
       const keptIds = new Set(keptAttachments.map((attachment) => attachment.fileId));
       const removedAttachmentIds = (opened?.attachments ?? []).filter((attachment) => !keptIds.has(attachment.fileId)).map((attachment) => attachment.fileId);
       const changed = changedValues(fields, opened?.values ?? {}, values);
-      await onSubmit({
+      const sent = sentRef.current;
+      const newFiles = files.filter((file) => !sent.files.has(file));
+      const newRemovedIds = removedAttachmentIds.filter((id) => !sent.removed.has(id));
+      const saved = await onSubmit({
         title: title.trim(),
         body,
         columnId,
-        files,
-        removedAttachmentIds,
+        files: newFiles,
+        removedAttachmentIds: newRemovedIds,
         savedPostId,
         ...(Object.keys(changed).length > 0 ? { values: changed } : {}),
         // 첨부만 실패해 다시 저장할 때는 방금 저장한 글의 시각을 알 수 없어 보내지 않는다.
         ...(opened?.updatedAt && !savedPostId ? { updatedAt: opened.updatedAt } : {}),
       });
+      newFiles.forEach((file) => sent.files.add(file));
+      newRemovedIds.forEach((id) => sent.removed.add(id));
+      const postId = post?.id ?? savedPostId ?? (typeof saved === 'string' ? saved : undefined);
+      if (!fieldsOnly && postId) {
+        try {
+          await polls.sync(Number(postId));
+        } catch (reason) {
+          setSavedPostId(postId);
+          setError(formatPollSyncError(reason, '글은'));
+          setSaving(false);
+          return;
+        }
+      }
       onClose();
     } catch (reason) {
       if (reason instanceof PostAttachmentError) setSavedPostId(reason.postId);
@@ -165,6 +186,7 @@ export function PostComposerDialog({ open, room, post = null, fieldsOnly = false
         disabled={saving}
         onChange={handleFiles}
       />
+      <PollToolbarButtons controller={polls} disabled={saving} />
     </Box>
   );
 
@@ -337,6 +359,7 @@ export function PostComposerDialog({ open, room, post = null, fieldsOnly = false
               />
             </Stack>
           ) : null}
+          {polls.drafts.length > 0 || polls.loadError ? <PollDraftList controller={polls} disabled={saving} /> : null}
           </>
           )}
         </Box>

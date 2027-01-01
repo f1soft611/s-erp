@@ -200,4 +200,12 @@
           AND p.is_deleted = 'N'
           AND p.post_id IN <include refid="ownerIdIn"/>
     </select>
+
+    <select id="selectWorkspacePostOwners" resultType="egovframework.let.groupware.poll.domain.model.PollOwnerRowVO">
+        SELECT p.post_id AS "ownerId", p.room_id AS "roomId", p.writer_id AS "writerId"
+        FROM public.tb_groupware_workspace_post p
+        WHERE p.tenant_id = #{tenantId}
+          AND p.deleted_yn = 'N'
+          AND p.post_id IN <include refid="ownerIdIn"/>
+    </select>
 </mapper>

@@ -77,6 +77,8 @@ class PollMapperXmlTest {
         assertThat(sql("selectDocumentOwners")).doesNotContain("FOR UPDATE").contains("m.deleted_yn = 'N'");
         assertThat(sql("selectNoticeOwners")).doesNotContain("FOR UPDATE")
                 .contains("p.board_type_code = 'NOTICE'").contains("p.is_deleted = 'N'");
+        assertThat(sql("selectWorkspacePostOwners")).doesNotContain("FOR UPDATE")
+                .contains("p.tenant_id = ?").contains("p.deleted_yn = 'N'");
     }
 
     @Test

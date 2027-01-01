@@ -441,6 +441,12 @@ export async function updatePost(postId: string, input: PostUpdateInput): Promis
   return { ...post, attachments: [...post.attachments.filter((item) => !removed.has(item.fileId)), ...uploaded] };
 }
 
+/** 글을 읽었다고 남기고 지금까지 읽은 사람 수를 받는다. */
+export async function markPostRead(postId: string): Promise<number> {
+  const result = await apiPut<{ readCount?: number }>(`${API}/unread/posts/${postId}`, {});
+  return Number(result.readCount ?? 0);
+}
+
 export async function deletePost(postId: string): Promise<void> {
   await apiDelete(`${API}/posts/${postId}`);
 }
