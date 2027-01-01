@@ -44,6 +44,11 @@ public class NotificationDAO extends EgovAbstractMapper {
         return selectOne("NotificationDAO.selectPushNotification", notificationId);
     }
 
+    /** 알림과 푸시 대기열을 함께 저장하고 새로 알림을 받은 사용자 ID를 돌려준다. */
+    public List<Long> insertBroadcastNotifications(Map<String, Object> params) throws Exception {
+        return selectList("NotificationDAO.insertBroadcastNotifications", params);
+    }
+
     public int insertNotification(Map<String, Object> params) throws Exception {
         return insert("NotificationDAO.insertNotification", params);
     }

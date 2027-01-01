@@ -317,4 +317,38 @@ class NotificationServiceImplTest {
     private interface ThrowingCall {
         void run() throws Exception;
     }
+
+    @Test
+    void broadcastSavesEveryRecipientWithOneQueryAndSignalsEach() throws Exception {
+        when(notificationDAO.insertBroadcastNotifications(anyMap()))
+                .thenReturn(java.util.Arrays.asList(19L, 20L));
+
+        service.broadcast(4L, "writer", "NOTICE_POSTED", "NOTICE", 42L, "새 공지사항", "점검 안내");
+
+        verify(notificationDAO).insertBroadcastNotifications(argThat(params ->
+                Long.valueOf(4L).equals(params.get("tenantId"))
+                        && "writer".equals(params.get("excludeLoginCode"))
+                        && "NOTICE_POSTED".equals(params.get("eventType"))
+                        && "NOTICE".equals(params.get("sourceType"))
+                        && Long.valueOf(42L).equals(params.get("sourceId"))));
+        verify(notificationDAO, never()).insertNotification(anyMap());
+        verify(realtime).publish(4L, 19L, RealtimeArea.NOTIFICATION);
+        verify(realtime).publish(4L, 20L, RealtimeArea.NOTIFICATION);
+    }
+
+    @Test
+    void broadcastRejectsUnsupportedEvent() {
+        assertThatThrownBy(() -> service.broadcast(4L, "writer", "DIRECT_MESSAGE_RECEIVED", "DIRECT_MESSAGE",
+                42L, "Title", "Summary")).isInstanceOf(ResponseStatusException.class);
+        org.mockito.Mockito.verifyNoInteractions(notificationDAO);
+    }
+
+    @Test
+    void acceptsNoticeFilter() throws Exception {
+        LoginVO user = new LoginVO();
+        user.setTenantId(4L);
+        user.setUniqId("19");
+
+        org.junit.jupiter.api.Assertions.assertEquals(0, service.archiveReadNotifications(user, "NOTICE_POSTED"));
+    }
 }

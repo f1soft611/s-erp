@@ -833,4 +833,32 @@ class NoticeBoardServiceImplTest {
         map.put(secondKey, secondValue);
         return Collections.unmodifiableMap(map);
     }
+
+    @Test
+    void createPostBroadcastsOnlyWhenRequested() throws Exception {
+        for (String flag : new String[] {"Y", "N", null}) {
+            NoticeBoardDAO dao = mock(NoticeBoardDAO.class);
+            CommonCommentService comments = mock(CommonCommentService.class);
+            egovframework.let.groupware.notification.service.NotificationService notifications =
+                    mock(egovframework.let.groupware.notification.service.NotificationService.class);
+            when(dao.insertNoticePost(org.mockito.ArgumentMatchers.anyMap())).thenReturn(42L);
+            when(dao.selectNoticePostById(org.mockito.ArgumentMatchers.anyMap()))
+                    .thenReturn(new NoticeBoardPostVO());
+            NoticeBoardPostSaveRequestVO payload = new NoticeBoardPostSaveRequestVO();
+            payload.setTitle(" 점검 안내 ");
+            payload.setContentsHtml("<p>내용</p>");
+            payload.setNoticeGubunCode("GENERAL");
+            payload.setNotifyAllYn(flag);
+
+            new NoticeBoardServiceImpl(dao, mock(CommonFileService.class), comments, null, null, docNos(), null,
+                    notifications).createPost(1L, payload, "writer", "작성자");
+
+            if ("Y".equals(flag)) {
+                verify(notifications).broadcast(1L, "writer", "NOTICE_POSTED", "NOTICE", 42L,
+                        "새 공지사항", "점검 안내");
+            } else {
+                verifyNoInteractions(notifications);
+            }
+        }
+    }
 }

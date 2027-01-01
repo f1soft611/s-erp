@@ -7,6 +7,7 @@ export type NotificationEventType =
   | 'WORKS_ROW_CHANGED'
   | 'WORKSPACE_POST_CHANGED'
   | 'TODO_REMINDER'
+  | 'NOTICE_POSTED'
   | 'DIRECT_MESSAGE_RECEIVED';
 
 export type NotificationSourceType =
@@ -18,6 +19,7 @@ export type NotificationSourceType =
   | 'WORKS_EVENT'
   | 'WORKSPACE_EVENT'
   | 'TODO_REMINDER'
+  | 'NOTICE'
   | 'DIRECT_MESSAGE';
 
 /** 알림함 유형 필터. 'MENTION'은 멘션 알림 3종을 함께 본다. */

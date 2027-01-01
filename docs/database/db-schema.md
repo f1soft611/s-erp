@@ -1986,3 +1986,4 @@ haccp-cloud와 같은 구조다(통합 목적, `tb_<모듈>_` 이름 규칙의 �
 
 - 대상 글과는 다형 연결이라 FK가 없다. 익명이어도 1인 1응답을 위해 응답자 ID를 저장하고, API가 이름을 내보내지 않는다.
 - 테넌트 SQL: `V20__create_groupware_poll.sql`.
+- 20270101_010(미적용): `tb_notification` 허용 조합 (`NOTICE_POSTED`, `NOTICE`) 추가. 공지 등록 시 전체 알림. 테넌트 V22.

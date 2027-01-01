@@ -83,6 +83,29 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void broadcast(Long tenantId, String excludeLoginCode, String eventType, String sourceType,
+            Long sourceId, String title, String summary) throws Exception {
+        if (tenantId == null || tenantId <= 0 || sourceId == null || sourceId <= 0
+                || !"NOTICE_POSTED".equals(eventType) || !"NOTICE".equals(sourceType)
+                || !StringUtils.hasText(title) || title.length() > 200
+                || !StringUtils.hasText(summary) || summary.length() > 500) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "알림 이벤트 정보가 올바르지 않습니다.");
+        }
+        Map<String, Object> params = new HashMap<>();
+        params.put("tenantId", tenantId);
+        params.put("excludeLoginCode", excludeLoginCode);
+        params.put("eventType", eventType);
+        params.put("sourceType", sourceType);
+        params.put("sourceId", sourceId);
+        params.put("title", title.trim());
+        params.put("summary", summary.trim());
+        for (Long recipientUserId : notificationDAO.insertBroadcastNotifications(params)) {
+            realtime.publish(tenantId, recipientUserId, RealtimeArea.NOTIFICATION);
+        }
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Long unreadCount(LoginVO user) throws Exception {
         Map<String, Object> params = ownerParams(user);
@@ -210,6 +233,7 @@ public class NotificationServiceImpl implements NotificationService {
                 && !"WORKS_ROW_CHANGED".equals(eventType)
                 && !"TODO_REMINDER".equals(eventType)
                 && !"WORKSPACE_POST_CHANGED".equals(eventType)
+                && !"NOTICE_POSTED".equals(eventType)
                 // 알림함의 '멘션' 탭: 멘션 알림 3종을 함께 조회·정리한다.
                 && !"MENTION".equals(eventType)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "알림 구분이 올바르지 않습니다.");

@@ -163,6 +163,8 @@ export function NoticeComposerDialog({
   const [loginPopup, setLoginPopup] = useState(defaultLoginPopupYn === 'Y');
   const [popupEndDate, setPopupEndDate] = useState(defaultPopupEndDate ?? '');
   const [popupDateError, setPopupDateError] = useState(false);
+  const [notifyAll, setNotifyAll] = useState(false);
+  const isNewPost = pollSession.ownerId == null;
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(false);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -187,6 +189,7 @@ export function NoticeComposerDialog({
       setLoginPopup(defaultLoginPopupYn === 'Y');
       setPopupEndDate(defaultPopupEndDate ?? '');
       setPopupDateError(false);
+      setNotifyAll(false);
       setAttachments(defaultAttachments);
       setImageUploadError(null);
       setPasteDebugLog(
@@ -381,6 +384,7 @@ export function NoticeComposerDialog({
           noticeGubunCode,
           loginPopupYn: loginPopup ? 'Y' : 'N',
           popupEndDate: loginPopup ? normalizedPopupEndDate : null,
+          ...(isNewPost ? { notifyAllYn: notifyAll ? 'Y' as const : 'N' as const } : {}),
           body,
           bodyJson: JSON.stringify(snapshot.json),
           bodyText,
@@ -567,18 +571,27 @@ export function NoticeComposerDialog({
         </TextField>
         <Box sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(max-content, 1fr) minmax(0, 1fr)' },
           gap: 1.25,
           flexShrink: 0,
           alignItems: 'start',
         }}>
-          <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, px: 1.25, minHeight: 40, display: 'flex', alignItems: 'center' }}>
+          <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, px: 1.25, /* 날짜 입력칸(small outlined)과 같은 계산식이라 화면 배율을 바꿔도 높이가 같다. */
+            minHeight: 'calc(1.4375rem + 17px)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, '& .MuiCheckbox-root': { py: 0.5 } }}>
             <FormControlLabel
               label="로그인 시 팝업"
               control={<Checkbox checked={loginPopup} disabled={saving || closing}
                 onChange={(event) => { setLoginPopup(event.target.checked); setPopupDateError(false); }} />}
               sx={{ my: 0 }}
             />
+            {isNewPost ? (
+              <FormControlLabel
+                label="전체 알림 보내기"
+                control={<Checkbox checked={notifyAll} disabled={saving || closing}
+                  onChange={(event) => setNotifyAll(event.target.checked)} />}
+                sx={{ my: 0 }}
+              />
+            ) : null}
           </Box>
           <Box component="fieldset" disabled={!loginPopup || saving || closing}
             sx={{ border: 0, p: 0, m: 0, minWidth: 0, opacity: loginPopup ? 1 : 0.6 }}>

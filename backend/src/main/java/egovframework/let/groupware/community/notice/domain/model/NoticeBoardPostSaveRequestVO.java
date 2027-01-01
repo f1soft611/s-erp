@@ -34,9 +34,13 @@ public class NoticeBoardPostSaveRequestVO implements Serializable {
     private String loginPopupYn;
     @Schema(description = "팝업 종료일 YYYY-MM-DD")
     private String popupEndDate;
+    @Schema(description = "등록 시 전체 알림 발송 여부(Y/N). 저장하지 않는다.")
+    private String notifyAllYn;
 
     public String getLoginPopupYn() { return loginPopupYn; }
     public void setLoginPopupYn(String loginPopupYn) { this.loginPopupYn = loginPopupYn; }
+    public String getNotifyAllYn() { return notifyAllYn; }
+    public void setNotifyAllYn(String notifyAllYn) { this.notifyAllYn = notifyAllYn; }
     public String getPopupEndDate() { return popupEndDate; }
     public void setPopupEndDate(String popupEndDate) { this.popupEndDate = popupEndDate; }
     @Schema(description = "첨부파일 ID 목록")
