@@ -1,4 +1,4 @@
-import { Alert, Button, Snackbar } from '@mui/material';
+import { Alert, Button, Portal, Snackbar } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { useNotification } from '../context/notification';
 import { getStoredAuth } from '../services/authService';
@@ -64,21 +64,24 @@ export function PushEnablePrompt() {
   };
 
   return (
-    <Snackbar open={open} anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
-      <Alert
-        severity={failed ? 'error' : 'info'}
-        sx={{ wordBreak: 'keep-all' }}
-        action={(
-          <>
-            <Button color="inherit" size="small" disabled={busy} onClick={() => void enable()}>켜기</Button>
-            <Button color="inherit" size="small" disabled={busy} onClick={close}>닫기</Button>
-          </>
-        )}
-      >
-        {failed
-          ? '웹 푸시를 켜지 못했습니다. 내 정보에서 다시 시도해 주세요.'
-          : '이 기기에서 알림을 받으려면 웹 푸시를 켜 주세요.'}
-      </Alert>
-    </Snackbar>
+    // 상단바(AppBar) 안에 그리면 그 쌓임 순서(1100)에 갇혀 사이드바(1200) 밑에 깔린다.
+    <Portal>
+      <Snackbar open={open} anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
+        <Alert
+          severity={failed ? 'error' : 'info'}
+          sx={{ wordBreak: 'keep-all' }}
+          action={(
+            <>
+              <Button color="inherit" size="small" disabled={busy} onClick={() => void enable()}>켜기</Button>
+              <Button color="inherit" size="small" disabled={busy} onClick={close}>닫기</Button>
+            </>
+          )}
+        >
+          {failed
+            ? '웹 푸시를 켜지 못했습니다. 내 정보에서 다시 시도해 주세요.'
+            : '이 기기에서 알림을 받으려면 웹 푸시를 켜 주세요.'}
+        </Alert>
+      </Snackbar>
+    </Portal>
   );
 }

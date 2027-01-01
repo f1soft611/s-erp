@@ -28,7 +28,7 @@ type PermissionGroupTableProps = {
 
 const LEVEL_OPTIONS: { value: WorkspaceLevel; label: string }[] = [
   { value: 'read', label: '읽기' },
-  { value: 'write', label: '저장 (글·댓글·카드 이동)' },
+  { value: 'write', label: '저장 (글·댓글·이동)' },
   { value: 'admin', label: '방 설정' },
 ];
 
@@ -75,12 +75,31 @@ export function PermissionGroupTable({ groups, onChange, levelOptions = LEVEL_OP
   return (
     <>
       <TableContainer sx={{ overflowX: 'auto' }}>
-        <Table size="small" sx={{ minWidth: 560 }}>
+        <Table
+          size="small"
+          sx={(theme) => ({
+            [theme.breakpoints.up('sm')]: { minWidth: 560 },
+            [theme.breakpoints.down('sm')]: {
+              display: 'block',
+              '& thead': { display: 'none' },
+              '& tbody': { display: 'block' },
+              '& tr': {
+                display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gridTemplateAreas: '"name remove" "members members" "level level"',
+                gap: 1, p: 1.25, mb: 1, borderRadius: 1.5, border: `1px solid ${theme.palette.divider}`,
+              },
+              '& td': { display: 'block', width: 'auto', p: 0, border: 0 },
+              '& td:nth-of-type(1)': { gridArea: 'name' },
+              '& td:nth-of-type(2)': { gridArea: 'members' },
+              '& td:nth-of-type(3)': { gridArea: 'level' },
+              '& td:nth-of-type(4)': { gridArea: 'remove', alignSelf: 'center' },
+            },
+          })}
+        >
           <TableHead>
             <TableRow>
               <TableCell sx={{ width: '24%' }}>그룹 이름</TableCell>
               <TableCell>구성원</TableCell>
-              <TableCell sx={{ width: '28%' }}>권한 수준</TableCell>
+              <TableCell sx={{ width: '34%' }}>권한 수준</TableCell>
               <TableCell sx={{ width: 48 }} />
             </TableRow>
           </TableHead>

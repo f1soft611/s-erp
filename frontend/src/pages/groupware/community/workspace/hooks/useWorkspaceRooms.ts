@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useInitialLoadState } from '../../../../../shared/hooks/useInitialLoadState';
-import { listRooms, saveRoom as saveRoomRequest } from '../services/workspace.service';
+import { deleteRoom as deleteRoomRequest, listRooms, saveRoom as saveRoomRequest } from '../services/workspace.service';
 import type { WorkspaceRoom } from '../types/workspace.types';
 
 export function useWorkspaceRooms() {
@@ -48,5 +48,14 @@ export function useWorkspaceRooms() {
     return saved;
   }, []);
 
-  return { rooms, loading, error, reload, saveRoom, pageError: initialLoad.error, pageLoading: initialLoad.loading };
+  // onDeleted(설정 창 닫기)를 목록 변경과 같은 렌더에 반영해, 열린 창이 다른 방으로 바뀌지 않게 한다.
+  const removeRoom = useCallback(async (roomId: string, onDeleted: () => void) => {
+    await deleteRoomRequest(roomId);
+    onDeleted();
+    // 삭제는 끝났으므로 다시 읽기가 실패해도 지운 방은 목록에 남기지 않는다.
+    setRooms((current) => current.filter((room) => room.id !== roomId));
+    void reloadRef.current();
+  }, []);
+
+  return { rooms, loading, error, reload, saveRoom, removeRoom, pageError: initialLoad.error, pageLoading: initialLoad.loading };
 }

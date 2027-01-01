@@ -11,11 +11,20 @@ import {
 } from '../../../../../shared/services/apiClient';
 import { fetchReactionSummaries } from '../../../../../shared/services/reaction.service';
 import { isHexColor } from '../data/workspaceColors';
+import type { WorksChart, WorksChartSpec } from '../../works/types/works.types';
+import { isViewAvailable } from '../data/roomViews';
 import { defaultPrefs, reconcilePrefs } from '../data/workspacePrefs';
 import type {
   WorkspaceAttachment,
   WorkspaceColumn,
   WorkspaceComment,
+  KanbanGroupPrefs,
+  SheetBatch,
+  SheetQuery,
+  WorkspaceGantt,
+  WorkspaceGanttItem,
+  WorkspaceField,
+  WorkspaceFieldGroup,
   WorkspaceGroup,
   WorkspaceLevel,
   WorkspaceMember,
@@ -49,6 +58,10 @@ type CommentApi = {
   replies?: CommentApi[];
 };
 type PostApi = {
+  updatedAt?: string | null;
+  lastModifiedByName?: string | null;
+  values?: Record<string, unknown> | null;
+  labels?: Record<string, string> | null;
   postId: Id;
   roomId: Id;
   title: string;
@@ -63,12 +76,42 @@ type PostApi = {
   comments?: CommentApi[];
 };
 type MemberApi = { type: 'USER' | 'DEPARTMENT'; id: Id; name?: string };
+type FieldApi = {
+  fieldId: number;
+  name: string;
+  type: WorkspaceField['type'];
+  required?: boolean;
+  bulkEdit?: boolean;
+  options?: WorkspaceField['options'];
+  autoFromFieldId?: number | null;
+};
+
+const fieldKey = (id: Id) => `f${id}`;
+
+const toField = (item: FieldApi): WorkspaceField => ({
+  key: fieldKey(item.fieldId),
+  columnId: item.fieldId,
+  name: item.name,
+  type: item.type,
+  required: Boolean(item.required),
+  bulkEdit: Boolean(item.bulkEdit),
+  options: item.options ?? [],
+  autoFromKey: item.autoFromFieldId ? fieldKey(item.autoFromFieldId) : '',
+});
+
 type RoomApi = {
   roomId: Id;
   name: string;
   defaultView: WorkspaceViewMode;
+  color?: string | null;
   myLevel?: WorkspaceLevel;
   updatedAt?: string;
+  fields?: FieldApi[];
+  assigneeFieldId?: Id | null;
+  startFieldId?: Id | null;
+  endFieldId?: Id | null;
+  progressFieldId?: Id | null;
+  notify?: boolean;
   columns?: Array<{ columnId: Id; name: string; color?: string | null }>;
   groups?: Array<{ groupId: Id; name: string; level: WorkspaceLevel; members?: MemberApi[] }>;
 };
@@ -105,6 +148,9 @@ const toPost = (item: PostApi): WorkspacePost => ({
   authorProfileImage: item.writerProfileImage ?? null,
   createdAt: item.createdAt,
   columnId: item.columnId == null ? null : String(item.columnId),
+  ...(item.updatedAt ? { updatedAt: item.updatedAt } : {}),
+  ...(item.lastModifiedByName ? { lastModifiedByName: item.lastModifiedByName } : {}),
+  ...(item.values && Object.keys(item.values).length > 0 ? { values: item.values, labels: item.labels ?? {} } : {}),
   attachments: (item.attachments ?? []).map(toAttachment),
   comments: (item.comments ?? []).map(toComment),
 });
@@ -129,8 +175,15 @@ const toRoom = (item: RoomApi): WorkspaceRoom => ({
   id: String(item.roomId),
   name: item.name,
   defaultView: item.defaultView,
+  ...(item.color && isHexColor(item.color) ? { color: item.color } : {}),
   ...(item.myLevel ? { myLevel: item.myLevel } : {}),
   ...(item.updatedAt ? { updatedAt: item.updatedAt } : {}),
+  ...(item.fields ? { fields: item.fields.map(toField) } : {}),
+  ...(item.assigneeFieldId ? { assigneeFieldKey: fieldKey(item.assigneeFieldId) } : {}),
+  ...(item.startFieldId ? { startFieldKey: fieldKey(item.startFieldId) } : {}),
+  ...(item.endFieldId ? { endFieldKey: fieldKey(item.endFieldId) } : {}),
+  ...(item.progressFieldId ? { progressFieldKey: fieldKey(item.progressFieldId) } : {}),
+  ...(item.notify ? { notify: true } : {}),
   columns: (item.columns ?? []).map((column) => ({
     id: String(column.columnId),
     name: column.name,
@@ -152,9 +205,37 @@ const toMemberRequest = (member: WorkspaceMember) =>
     ? { type: 'DEPARTMENT' as const, id: Number(member.departmentId) }
     : { type: 'USER' as const, id: Number(member.userId) };
 
+/** 항목 지정은 저장 요청에서 항목 배열의 위치로 보낸다. 종류가 맞지 않으면 지정을 푼다. */
+const toFieldRequest = (room: WorkspaceRoom) => {
+  const fields = room.fields;
+  if (!fields) return {};
+  const indexOf = (key: string | undefined, ...types: WorkspaceField['type'][]) => {
+    const index = fields.findIndex((field) => field.key === key && types.includes(field.type));
+    return index < 0 ? null : index;
+  };
+  return {
+    fields: fields.map((field) => ({
+      ...(field.columnId === undefined ? {} : { fieldId: field.columnId }),
+      name: field.name.trim(),
+      type: field.type,
+      required: field.required,
+      bulkEdit: field.bulkEdit,
+      options: field.type === 'SELECT' ? field.options.map((option) => ({ id: option.id, name: option.name.trim() })) : [],
+      autoFromIndex: field.type === 'DEPARTMENT' ? indexOf(field.autoFromKey, 'USER') : null,
+    })),
+    assigneeFieldIndex: indexOf(room.assigneeFieldKey, 'USER'),
+    startFieldIndex: indexOf(room.startFieldKey, 'DATE'),
+    endFieldIndex: indexOf(room.endFieldKey, 'DATE'),
+    progressFieldIndex: indexOf(room.progressFieldKey, 'PROGRESS', 'NUMBER'),
+  };
+};
+
 const toRoomRequest = (room: WorkspaceRoom) => ({
+  ...toFieldRequest(room),
   name: room.name.trim(),
-  defaultView: room.columns.length === 0 ? 'feed' : room.defaultView,
+  defaultView: isViewAvailable(room, room.defaultView) ? room.defaultView : 'feed',
+  notify: Boolean(room.notify),
+  ...(room.color && isHexColor(room.color) ? { color: room.color } : {}),
   ...(room.updatedAt ? { updatedAt: room.updatedAt } : {}),
   columns: room.columns.map((column: WorkspaceColumn) => ({
     columnId: serverId(column.id),
@@ -191,6 +272,33 @@ export async function saveRoom(room: WorkspaceRoom): Promise<WorkspaceRoom> {
   return toRoom(result.item);
 }
 
+export async function deleteRoom(roomId: string): Promise<void> {
+  await apiDelete(`${API}/rooms/${roomId}`);
+}
+
+export type WorkspaceFavorite = { type: 'ROOM' | 'APP'; id: string };
+
+export async function fetchFavorites(): Promise<WorkspaceFavorite[]> {
+  const result = await apiGet<{ items?: { type: 'ROOM' | 'APP'; id: number }[] }>(`${API}/favorites`);
+  return (result?.items ?? []).map((item) => ({ type: item.type, id: String(item.id) }));
+}
+
+export async function setFavorite(type: WorkspaceFavorite['type'], id: string, on: boolean): Promise<void> {
+  const path = `${API}/favorites/${type}/${id}`;
+  if (on) await apiPut(path, {});
+  else await apiDelete(path);
+}
+
+/** 방별 안 읽은 글 수. */
+export async function fetchUnread(): Promise<{ roomId: string; count: number }[]> {
+  const result = await apiGet<{ items?: { roomId: number; count: number }[] }>(`${API}/unread`);
+  return (result?.items ?? []).map((item) => ({ roomId: String(item.roomId), count: item.count }));
+}
+
+export async function markRoomRead(roomId: string): Promise<void> {
+  await apiPut(`${API}/unread/${roomId}`, {});
+}
+
 export const WORKSPACE_POST_PAGE_SIZE = 20;
 
 export type WorkspacePostPage = {
@@ -207,6 +315,8 @@ export type WorkspacePostPageQuery = {
   size?: number;
   cursor?: string | null;
   columnId?: string | null;
+  /** 칸반을 항목으로 묶었을 때: 이 항목 값(빈 문자열은 미지정)의 글만. */
+  group?: { fieldId: number; value: string };
 };
 
 export async function listPosts(roomId: string, query: WorkspacePostPageQuery = {}): Promise<WorkspacePostPage> {
@@ -214,6 +324,10 @@ export async function listPosts(roomId: string, query: WorkspacePostPageQuery = 
   params.set('size', String(query.size ?? WORKSPACE_POST_PAGE_SIZE));
   if (query.cursor) params.set('cursor', query.cursor);
   if (query.columnId) params.set('columnId', query.columnId);
+  if (query.group) {
+    params.set('groupFieldId', String(query.group.fieldId));
+    params.set('groupValue', query.group.value);
+  }
   const result = await apiGet<{
     items?: PostApi[];
     nextCursor?: string | null;
@@ -275,6 +389,7 @@ export class PostAttachmentError extends Error {
 }
 
 export type PostCreateInput = {
+  values?: Record<string, unknown>;
   roomId: string;
   title: string;
   body: string;
@@ -287,6 +402,7 @@ export async function createPost(input: PostCreateInput): Promise<WorkspacePost>
     title: input.title.trim(),
     body: input.body,
     columnId: serverId(input.columnId),
+    ...(input.values ? { values: input.values } : {}),
   });
   const post = toPost(result.item);
   const { uploaded, failed, reason } = await uploadAfterSave(`${API}/posts/${post.id}/attachments`, input.files);
@@ -296,6 +412,9 @@ export async function createPost(input: PostCreateInput): Promise<WorkspacePost>
 
 export type PostUpdateInput = {
   title: string;
+  values?: Record<string, unknown>;
+  /** 작성 창을 열었을 때의 수정 시각. 그 사이 다른 사람이 고치면 서버가 거절한다. */
+  updatedAt?: string;
   body: string;
   columnId: string | null;
   files: File[];
@@ -309,6 +428,8 @@ export async function updatePost(postId: string, input: PostUpdateInput): Promis
     title: input.title.trim(),
     body: input.body,
     columnId: serverId(input.columnId),
+    ...(input.values ? { values: input.values } : {}),
+    ...(input.updatedAt ? { updatedAt: input.updatedAt } : {}),
   });
   const post = toPost(result.item);
   const { uploaded, failed, reason } = await uploadAfterSave(`${API}/posts/${postId}/attachments`, input.files);
@@ -318,6 +439,76 @@ export async function updatePost(postId: string, input: PostUpdateInput): Promis
   }
   const removed = new Set(input.removedAttachmentIds);
   return { ...post, attachments: [...post.attachments.filter((item) => !removed.has(item.fileId)), ...uploaded] };
+}
+
+export async function deletePost(postId: string): Promise<void> {
+  await apiDelete(`${API}/posts/${postId}`);
+}
+
+export async function listFieldGroups(roomId: string, fieldId: number): Promise<WorkspaceFieldGroup[]> {
+  const result = await apiGet<{ items?: WorkspaceFieldGroup[] }>(`${API}/rooms/${roomId}/fields/${fieldId}/groups`);
+  return result.items ?? [];
+}
+
+/** 항목 값만 바꾼다(칸반 칸 이동). */
+export async function updateValues(postId: string, values: Record<string, unknown>, updatedAt?: string): Promise<void> {
+  await apiPut(`${API}/posts/${postId}/values`, { values, ...(updatedAt ? { updatedAt } : {}) });
+}
+
+export const SHEET_PAGE_SIZE = 100;
+
+const toSheetParams = (query: SheetQuery) => {
+  const params = new URLSearchParams();
+  if (query.keyword) params.set('keyword', query.keyword);
+  if (query.createdFrom) params.set('createdFrom', query.createdFrom);
+  if (query.createdTo) params.set('createdTo', query.createdTo);
+  if (query.filters?.length) params.set('filters', JSON.stringify(query.filters));
+  if (query.statusIds) params.set('statusIds', query.statusIds);
+  return params;
+};
+
+/** 방 표의 차트. 조회 조건은 표와 같고 쪽 번호는 쓰지 않는다. */
+export const roomChartSource = (roomId: string) => ({
+  fetch: (query: SheetQuery) =>
+    apiGet<{ saved: boolean; items: WorksChart[] }>(`${API}/rooms/${roomId}/charts?${toSheetParams(query).toString()}`),
+  save: async (items: WorksChartSpec[]) => {
+    await apiPut(`${API}/rooms/${roomId}/charts`, { items });
+  },
+  reset: async () => {
+    await apiDelete(`${API}/rooms/${roomId}/charts`);
+  },
+});
+
+export async function fetchSheet(roomId: string, query: SheetQuery): Promise<{ items: WorkspacePost[]; total: number }> {
+  const params = toSheetParams(query);
+  params.set('page', String(query.page));
+  const result = await apiGet<{ items?: PostApi[]; total?: number }>(`${API}/rooms/${roomId}/sheet?${params.toString()}`);
+  return { items: (result.items ?? []).map(toPost), total: result.total ?? 0 };
+}
+
+export async function saveSheet(roomId: string, batch: SheetBatch): Promise<void> {
+  await apiPost(`${API}/rooms/${roomId}/sheet`, batch);
+}
+
+export async function importSheet(roomId: string, rows: Array<{ rowNumber: number; values: Record<string, string> }>): Promise<number> {
+  return (await apiPost<{ count: number }>(`${API}/rooms/${roomId}/sheet/import`, { rows })).count;
+}
+
+export async function fetchGantt(roomId: string, from: string, to: string): Promise<WorkspaceGantt> {
+  const result = await apiGet<{
+    items?: Array<Omit<WorkspaceGanttItem, 'postId' | 'columnId'> & { postId: Id; columnId?: Id | null }>;
+    undated?: number;
+    truncated?: boolean;
+  }>(`${API}/rooms/${roomId}/gantt?${new URLSearchParams({ from, to }).toString()}`);
+  return {
+    items: (result.items ?? []).map((item) => ({
+      ...item,
+      postId: String(item.postId),
+      columnId: item.columnId == null ? null : String(item.columnId),
+    })),
+    undated: result.undated ?? 0,
+    truncated: Boolean(result.truncated),
+  };
 }
 
 export async function movePost(postId: string, columnId: string | null): Promise<WorkspacePost> {
@@ -411,6 +602,36 @@ export function loadPrefs(userId: string, room: WorkspaceRoom): WorkspaceViewPre
 export function savePrefs(userId: string, roomId: string, prefs: WorkspaceViewPrefs): void {
   try {
     localStorage.setItem(prefsKey(userId, roomId), JSON.stringify(prefs));
+  } catch {
+    // 저장이 막혀도 화면은 계속 동작한다.
+  }
+}
+
+const groupPrefsKey = (userId: string, roomId: string) =>
+  `s-erp:workspace:${getStoredAuth()?.tenantCode ?? ''}:${userId}:group:${roomId}`;
+
+export function loadGroupPrefs(userId: string, roomId: string | null): KanbanGroupPrefs {
+  const base: KanbanGroupPrefs = { fieldKey: '', colors: {}, collapsed: [] };
+  if (roomId === null) return base;
+  try {
+    const parsed = JSON.parse(localStorage.getItem(groupPrefsKey(userId, roomId)) ?? 'null') as Partial<KanbanGroupPrefs> | null;
+    if (!parsed) return base;
+    return {
+      fieldKey: typeof parsed.fieldKey === 'string' ? parsed.fieldKey : '',
+      colors:
+        parsed.colors && typeof parsed.colors === 'object'
+          ? Object.fromEntries(Object.entries(parsed.colors).filter(([, color]) => isHexColor(color)))
+          : {},
+      collapsed: isStringArray(parsed.collapsed) ? parsed.collapsed : [],
+    };
+  } catch {
+    return base;
+  }
+}
+
+export function saveGroupPrefs(userId: string, roomId: string, prefs: KanbanGroupPrefs): void {
+  try {
+    localStorage.setItem(groupPrefsKey(userId, roomId), JSON.stringify(prefs));
   } catch {
     // 저장이 막혀도 화면은 계속 동작한다.
   }

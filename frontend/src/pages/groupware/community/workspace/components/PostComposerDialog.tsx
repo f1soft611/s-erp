@@ -6,6 +6,8 @@ import { useTheme } from '@mui/material/styles';
 import { CommonDialog } from '../../../../../shared/components/CommonDialog';
 import { AttachmentList } from '../../../../../shared/components/feed/AttachmentList';
 import { PostAttachmentError } from '../services/workspace.service';
+import { changedValues, type FieldLabels, type FieldValues } from '../data/roomFields';
+import { PostFieldInputs } from './PostFieldInputs';
 import { RichTextEditor, RichTextEditorToolbar } from '../../../../../shared/components/rich-text-editor/RichTextEditor';
 import { richTextEditorIconButtonSx } from '../../../../../shared/components/rich-text-editor/richTextEditorToolbarStyles';
 import { useCommonConfirmDialog } from '../../../../../shared/hooks/useCommonConfirmDialog';
@@ -17,6 +19,8 @@ type PostComposerDialogProps = {
   room: WorkspaceRoom;
   /** 지정하면 이 글을 수정하는 작성창으로 열린다. */
   post?: WorkspacePost | null;
+  /** 작성자가 아닌 사람의 수정: 상태·항목 값만 고친다. */
+  fieldsOnly?: boolean;
   onClose: () => void;
   onSubmit: (input: NewPostInput) => Promise<unknown>;
 };
@@ -31,7 +35,7 @@ function hasImageFile(data: DataTransfer | null) {
   );
 }
 
-export function PostComposerDialog({ open, room, post = null, onClose, onSubmit }: PostComposerDialogProps) {
+export function PostComposerDialog({ open, room, post = null, fieldsOnly = false, onClose, onSubmit }: PostComposerDialogProps) {
   const theme = useTheme();
   const [title, setTitle] = useState('');
   const [columnId, setColumnId] = useState<string | null>(room.columns[0]?.id ?? null);
@@ -39,6 +43,11 @@ export function PostComposerDialog({ open, room, post = null, onClose, onSubmit 
   const [bodyEmpty, setBodyEmpty] = useState(true);
   const [files, setFiles] = useState<File[]>([]);
   const [savedPostId, setSavedPostId] = useState<string>();
+  // 창을 열 때의 글. 저장에 실패해 목록을 다시 불러와도 비교 기준과 수정 시각은 바뀌지 않는다.
+  const [opened, setOpened] = useState(post);
+  const [values, setValues] = useState<FieldValues>({});
+  const [labels, setLabels] = useState<FieldLabels>({});
+  const fields = room.fields ?? [];
   // 수정할 때 이미 올라가 있던 첨부. 삭제하면 저장 시 빠진다.
   const [keptAttachments, setKeptAttachments] = useState<WorkspaceAttachment[]>([]);
   const [touched, setTouched] = useState(false);
@@ -61,8 +70,13 @@ export function PostComposerDialog({ open, room, post = null, onClose, onSubmit 
     setSaving(false);
     setError(null);
     setSavedPostId(undefined);
+    setOpened(post);
+    setValues(post?.values ?? {});
+    setLabels(post?.labels ?? {});
     setSession((current) => current + 1);
-  }, [open, room, post]);
+    // 같은 방·같은 글을 다시 불러온 것으로는 입력을 되돌리지 않는다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, room.id, post?.id]);
 
   const dirty = isEdit ? touched : title.trim() !== '' || !bodyEmpty || files.length > 0;
 
@@ -107,8 +121,19 @@ export function PostComposerDialog({ open, room, post = null, onClose, onSubmit 
     try {
       const body = editor && !editor.isEmpty ? editor.getHTML() : '';
       const keptIds = new Set(keptAttachments.map((attachment) => attachment.fileId));
-      const removedAttachmentIds = (post?.attachments ?? []).filter((attachment) => !keptIds.has(attachment.fileId)).map((attachment) => attachment.fileId);
-      await onSubmit({ title: title.trim(), body, columnId, files, removedAttachmentIds, savedPostId });
+      const removedAttachmentIds = (opened?.attachments ?? []).filter((attachment) => !keptIds.has(attachment.fileId)).map((attachment) => attachment.fileId);
+      const changed = changedValues(fields, opened?.values ?? {}, values);
+      await onSubmit({
+        title: title.trim(),
+        body,
+        columnId,
+        files,
+        removedAttachmentIds,
+        savedPostId,
+        ...(Object.keys(changed).length > 0 ? { values: changed } : {}),
+        // 첨부만 실패해 다시 저장할 때는 방금 저장한 글의 시각을 알 수 없어 보내지 않는다.
+        ...(opened?.updatedAt && !savedPostId ? { updatedAt: opened.updatedAt } : {}),
+      });
       onClose();
     } catch (reason) {
       if (reason instanceof PostAttachmentError) setSavedPostId(reason.postId);
@@ -152,7 +177,7 @@ export function PostComposerDialog({ open, room, post = null, onClose, onSubmit 
         description={isEdit ? `${room.name}의 글을 수정합니다.` : `${room.name}에 글을 올립니다.`}
         size="md"
         fullScreenOnMobile
-        footerStart={footerStart}
+        footerStart={fieldsOnly ? undefined : footerStart}
         actions={
           <>
             <Button variant="contained" disabled={title.trim() === '' || saving} onClick={() => void submit()}>
@@ -178,6 +203,7 @@ export function PostComposerDialog({ open, room, post = null, onClose, onSubmit 
           <TextField
             label="제목"
             fullWidth
+            disabled={fieldsOnly}
             size="small"
             value={title}
             onChange={(event) => {
@@ -209,6 +235,23 @@ export function PostComposerDialog({ open, room, post = null, onClose, onSubmit 
             </TextField>
           ) : null}
           </Box>
+          {fields.length > 0 ? (
+            <Box sx={{ pt: 0.5 }}>
+              <PostFieldInputs
+                fields={fields}
+                roles={room}
+                values={values}
+                labels={labels}
+                onChange={(nextValues, nextLabels) => {
+                  setValues(nextValues);
+                  setLabels(nextLabels);
+                  setTouched(true);
+                }}
+              />
+            </Box>
+          ) : null}
+          {fieldsOnly ? <Alert severity="info">제목·본문·첨부는 작성자만 고칠 수 있습니다.</Alert> : (
+          <>
           <Box
             // 첫 줄이 아닌 빈 곳을 눌러도 입력할 수 있게 마지막 위치로 포커스를 옮긴다.
             onMouseDown={(event) => {
@@ -294,6 +337,8 @@ export function PostComposerDialog({ open, room, post = null, onClose, onSubmit 
               />
             </Stack>
           ) : null}
+          </>
+          )}
         </Box>
       </CommonDialog>
       {confirmDialog}

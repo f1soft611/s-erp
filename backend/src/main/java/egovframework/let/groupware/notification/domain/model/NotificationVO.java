@@ -16,6 +16,8 @@ public class NotificationVO {
     private String targetType;
     @Schema(description = "공유 일정 알림의 일정 날짜(yyyy-MM-dd). 삭제된 일정과 다른 알림은 null", nullable = true)
     private String targetDate;
+    @Schema(description = "Works 방 알림이 글 하나를 가리킬 때의 글 ID. 그 외 null", nullable = true)
+    private Long targetPostId;
     private String title;
     private String summary;
     private LocalDateTime createdAt;
@@ -35,6 +37,8 @@ public class NotificationVO {
     public void setTargetType(String targetType) { this.targetType = targetType; }
     public String getTargetDate() { return targetDate; }
     public void setTargetDate(String targetDate) { this.targetDate = targetDate; }
+    public Long getTargetPostId() { return targetPostId; }
+    public void setTargetPostId(Long targetPostId) { this.targetPostId = targetPostId; }
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
     public String getSummary() { return summary; }

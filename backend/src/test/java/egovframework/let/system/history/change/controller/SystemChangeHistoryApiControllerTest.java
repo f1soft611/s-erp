@@ -25,6 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 import egovframework.com.cmm.LoginVO;
 import egovframework.com.cmm.service.ResultVO;
 import egovframework.com.cmm.util.ResultVoHelper;
+import egovframework.let.groupware.community.workspace.service.WorkspacePostService;
 import egovframework.let.system.history.change.domain.model.SystemChangeHistoryRowVO;
 import egovframework.let.system.history.change.domain.model.SystemChangeHistorySearchVO;
 import egovframework.let.system.history.change.service.SystemChangeHistoryService;
@@ -35,8 +36,9 @@ class SystemChangeHistoryApiControllerTest {
 
     private final SystemHistoryAccessGuard guard = mock(SystemHistoryAccessGuard.class);
     private final SystemChangeHistoryService service = mock(SystemChangeHistoryService.class);
+    private final WorkspacePostService workspacePosts = mock(WorkspacePostService.class);
     private final SystemChangeHistoryApiController controller =
-            new SystemChangeHistoryApiController(new ResultVoHelper(), guard, service);
+            new SystemChangeHistoryApiController(new ResultVoHelper(), guard, service, workspacePosts);
 
     private LoginVO user() {
         LoginVO user = new LoginVO();
@@ -54,6 +56,16 @@ class SystemChangeHistoryApiControllerTest {
     private void assertStatus(org.assertj.core.api.ThrowableAssert.ThrowingCallable call, HttpStatus status) {
         assertThatThrownBy(call).isInstanceOfSatisfying(ResponseStatusException.class,
                 e -> assertThat(e.getStatus()).isEqualTo(status));
+    }
+
+    @Test
+    void worksPostHistoryNeedsTheSameRoomAccessAsThePost() throws Exception {
+        stubPage();
+        doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "방을 찾을 수 없습니다."))
+                .when(workspacePosts).getPost(any(LoginVO.class), eq(5L));
+
+        assertStatus(() -> controller.documentHistory("WORKSPACE_POST", 5L, null, null, user()), HttpStatus.NOT_FOUND);
+        verify(service, never()).searchByDocument(any(SystemChangeHistorySearchVO.class));
     }
 
     @Test

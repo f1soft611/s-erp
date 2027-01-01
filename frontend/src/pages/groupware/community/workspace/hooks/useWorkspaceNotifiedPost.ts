@@ -82,5 +82,9 @@ export function useWorkspaceNotifiedPost({ requestedCommentId, requestedPostId =
   }, [listedPosts]);
 
   const clear = useCallback(() => setPost(null), []);
-  return { post, clear };
+  /** 목록 밖의 글을 단건으로 가져온다(표 보기의 상세 열기). */
+  const open = useCallback(async (postId: string) => {
+    setPost(await getPost(postId));
+  }, []);
+  return { post, clear, open };
 }

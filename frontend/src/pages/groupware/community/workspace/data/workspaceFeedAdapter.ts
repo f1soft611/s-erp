@@ -160,14 +160,14 @@ export function formatDotDate(iso: string): string {
 /** 리스트형 보기: 컬럼은 상태 배지, 댓글 수는 보조 배지로 보여준다. */
 export function toListItems(posts: WorkspacePost[], room: WorkspaceRoom): CommonViewItem[] {
   return posts.map((post) => {
-    const columnName = room.columns.find((column) => column.id === post.columnId)?.name;
+    const column = room.columns.find((item) => item.id === post.columnId);
     const commentCount = countComments(post.comments);
     return {
       id: post.id,
       title: post.title,
       authorLabel: authorLabel(post.authorName),
       dateLabel: formatDotDate(post.createdAt),
-      ...(columnName ? { statusLabel: columnName, statusColor: 'info' as const } : {}),
+      ...(column?.name ? { statusLabel: column.name, statusColor: 'info' as const, statusColorHex: column.color } : {}),
       ...(commentCount > 0
         ? { categoryLabel: `댓글 ${commentCount}`, categoryVariant: 'outlined' as const }
         : {}),

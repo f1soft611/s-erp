@@ -23,7 +23,7 @@ function toValues(row: WorksGridRow, columns: WorksColumn[]): Record<string, unk
     const key = valueKey(column.columnId);
     const value = row[key];
     if (value === undefined || value === null || value === '') values[key] = null;
-    else values[key] = column.type === 'NUMBER' ? String(value) : value;
+    else values[key] = column.type === 'NUMBER' || column.type === 'PROGRESS' ? String(value) : value;
   });
   return values;
 }

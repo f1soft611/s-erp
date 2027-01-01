@@ -5,6 +5,7 @@ import java.util.HashMap;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -64,5 +65,14 @@ public class WorkspaceRoomApiController {
         HashMap<String, Object> result = new HashMap<>();
         result.put("item", roomService.updateRoom(user, roomId, request));
         return resultVoHelper.buildFromMap(result, ResponseCode.SUCCESS);
+    }
+
+    @Operation(summary = "협업방 삭제(숨김)", security = @SecurityRequirement(name = "Authorization"))
+    @DeleteMapping("/rooms/{roomId}")
+    public ResultVO deleteRoom(
+            @PathVariable Long roomId,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        roomService.deleteRoom(user, roomId);
+        return resultVoHelper.buildFromMap(new HashMap<String, Object>(), ResponseCode.SUCCESS);
     }
 }

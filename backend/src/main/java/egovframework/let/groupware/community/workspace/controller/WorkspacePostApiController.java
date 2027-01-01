@@ -81,8 +81,11 @@ public class WorkspacePostApiController {
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) Long columnId,
+            @RequestParam(required = false) Long groupFieldId,
+            @RequestParam(required = false) String groupValue,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
-        WorkspacePostPageVO page = postService.listPosts(user, roomId, size, cursor, columnId);
+        WorkspacePostPageVO page = postService.listPosts(user, roomId, size, cursor, columnId, groupFieldId,
+                groupValue);
         HashMap<String, Object> result = new HashMap<>();
         result.put("items", page.getItems());
         result.put("nextCursor", page.getNextCursor());
@@ -103,6 +106,62 @@ public class WorkspacePostApiController {
     public ResultVO updatePost(@PathVariable Long postId, @RequestBody WorkspacePostSaveRequestVO request,
             @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
         return ok("item", postService.updatePost(user, postId, request));
+    }
+
+    @Operation(summary = "글 삭제(숨김)", security = @SecurityRequirement(name = "Authorization"))
+    @DeleteMapping("/posts/{postId}")
+    public ResultVO deletePost(@PathVariable Long postId, @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user)
+            throws Exception {
+        postService.deletePost(user, postId);
+        return ok(null, null);
+    }
+
+    @Operation(summary = "칸반 항목 묶음 조회", security = @SecurityRequirement(name = "Authorization"))
+    @GetMapping("/rooms/{roomId}/fields/{fieldId}/groups")
+    public ResultVO listFieldGroups(@PathVariable Long roomId, @PathVariable Long fieldId,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        return ok("items", postService.listFieldGroups(user, roomId, fieldId));
+    }
+
+    @Operation(summary = "글의 항목 값 변경", security = @SecurityRequirement(name = "Authorization"))
+    @PutMapping("/posts/{postId}/values")
+    public ResultVO updateValues(@PathVariable Long postId, @RequestBody WorkspacePostSaveRequestVO request,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        return ok("item", postService.updateValues(user, postId, request));
+    }
+
+    @Operation(summary = "표 보기 행 조회", security = @SecurityRequirement(name = "Authorization"))
+    @GetMapping("/rooms/{roomId}/sheet")
+    public ResultVO listSheet(@PathVariable Long roomId,
+            @RequestParam(required = false, defaultValue = "1") int page,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String createdFrom,
+            @RequestParam(required = false) String createdTo,
+            @RequestParam(required = false) String filters,
+            @RequestParam(required = false) String statusIds,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        WorkspacePostPageVO rows = postService.listSheet(user, roomId, page, keyword, createdFrom, createdTo, filters, statusIds);
+        HashMap<String, Object> result = new HashMap<>();
+        result.put("items", rows.getItems());
+        result.put("total", rows.getTotalCount());
+        return resultVoHelper.buildFromMap(result, ResponseCode.SUCCESS);
+    }
+
+    @Operation(summary = "표 보기 일괄 저장", security = @SecurityRequirement(name = "Authorization"))
+    @PostMapping("/rooms/{roomId}/sheet")
+    public ResultVO saveSheet(@PathVariable Long roomId,
+            @RequestBody egovframework.let.groupware.community.workspace.domain.model.WorkspaceSheetSaveRequestVO request,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        postService.saveSheet(user, roomId, request);
+        return ok(null, null);
+    }
+
+    @Operation(summary = "표 보기 엑셀 올리기", security = @SecurityRequirement(name = "Authorization"))
+    @PostMapping("/rooms/{roomId}/sheet/import")
+    public ResultVO importSheet(@PathVariable Long roomId,
+            @RequestBody egovframework.let.groupware.community.works.domain.model.WorksImportRequestVO request,
+            @Parameter(hidden = true) @AuthenticationPrincipal LoginVO user) throws Exception {
+        return ok("count", postService.importSheet(user, roomId, request.getRows()));
     }
 
     @Operation(summary = "카드 이동", security = @SecurityRequirement(name = "Authorization"))

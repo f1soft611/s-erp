@@ -4,7 +4,8 @@ import { SheetCharts } from '../src/pages/groupware/community/works/components/S
 import { toSlices } from '../src/pages/groupware/community/works/data/worksCharts';
 
 const api = vi.hoisted(() => ({ fetchCharts: vi.fn(), saveCharts: vi.fn(), resetCharts: vi.fn() }));
-vi.mock('../src/pages/groupware/community/works/services/works.service', () => api);
+// 차트를 읽고 저장하는 곳을 흉내 낸다(방 표 보기는 roomChartSource).
+const source = { fetch: api.fetchCharts, save: api.saveCharts, reset: api.resetCharts };
 
 const column = (columnId: number, name: string, type: string) =>
   ({ columnId, name, type, required: false, bulkEdit: false, options: [], autoFromColumnId: null }) as never;
@@ -14,7 +15,7 @@ const chart = {
   data: [{ key: 'b', label: '완료', value: 5 }, { key: 'a', label: '대기', value: 1 }],
 };
 const query = { page: 1, createdFrom: '2026-12-01', createdTo: '2026-12-30' };
-const show = (version = 1) => render(<SheetCharts appId={7} title="차량 정비대장" columns={columns} query={query} version={version} />);
+const show = (version = 1) => render(<SheetCharts source={source} title="차량 정비대장" columns={columns} query={query} version={version} />);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -57,7 +58,7 @@ describe('업무 표 차트', () => {
   it('shows each chart for the current search with its values', async () => {
     show();
     const card = await screen.findByRole('group', { name: '상태별 건수' });
-    expect(api.fetchCharts).toHaveBeenCalledWith(7, query);
+    expect(api.fetchCharts).toHaveBeenCalledWith(query);
     expect(within(card).getByRole('img', { name: '완료 5' })).toBeTruthy();
     expect(within(card).getByRole('img', { name: '대기 1' })).toBeTruthy();
     fireEvent.click(within(card).getByRole('button', { name: '상태별 건수 표로 보기' }));
@@ -75,7 +76,7 @@ describe('업무 표 차트', () => {
     fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: '값' }));
     fireEvent.click(screen.getByRole('option', { name: '금액 합계' }));
     fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
-    await waitFor(() => expect(api.saveCharts).toHaveBeenCalledWith(7, [
+    await waitFor(() => expect(api.saveCharts).toHaveBeenCalledWith([
       { groupColumnId: 1, measure: 'COUNT', sumColumnId: null, type: 'BAR' },
       { groupColumnId: 2, measure: 'SUM', sumColumnId: 3, type: 'BAR' },
     ]));
@@ -87,9 +88,9 @@ describe('업무 표 차트', () => {
     show();
     const card = await screen.findByRole('group', { name: '상태별 건수' });
     fireEvent.click(within(card).getByRole('button', { name: '상태별 건수 빼기' }));
-    await waitFor(() => expect(api.saveCharts).toHaveBeenCalledWith(7, []));
+    await waitFor(() => expect(api.saveCharts).toHaveBeenCalledWith([]));
     fireEvent.click(await screen.findByRole('button', { name: '기본 차트로' }));
-    await waitFor(() => expect(api.resetCharts).toHaveBeenCalledWith(7));
+    await waitFor(() => expect(api.resetCharts).toHaveBeenCalledWith());
   });
 
   it('keeps what is being chosen while the screen redraws', async () => {
@@ -98,7 +99,7 @@ describe('업무 표 차트', () => {
     const dialog = screen.getByRole('dialog', { name: '차트 바꾸기' });
     fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: '모양' }));
     fireEvent.click(screen.getByRole('option', { name: '도넛' }));
-    view.rerender(<SheetCharts appId={7} title="차량 정비대장" columns={columns} query={{ ...query }} version={1} />);
+    view.rerender(<SheetCharts source={source} title="차량 정비대장" columns={columns} query={{ ...query }} version={1} />);
     expect(within(dialog).getByRole('combobox', { name: '모양' }).textContent).toBe('도넛');
   });
 

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import MoreVert from '@mui/icons-material/MoreVert';
-import { Alert, Box, Chip, Divider, IconButton, Menu, MenuItem, Stack } from '@mui/material';
+import { Alert, Box, Chip, Divider, IconButton, Menu, MenuItem, Stack, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { AttachmentList } from '../../../../../shared/components/feed/AttachmentList';
 import { ChangeHistoryDialog } from '../../../../../shared/components/change-history/ChangeHistoryDialog';
@@ -15,6 +15,8 @@ import { formatInboxDateTime } from '../../../shared/utils/formatInboxDateTime';
 import { authorLabel, buildBodyView, countComments, toFeedComments } from '../data/workspaceFeedAdapter';
 import { useWorkspaceAttachmentUrls } from '../hooks/useWorkspaceAttachmentUrls';
 import { columnChipProps } from './columnColorStyles';
+import { fieldText, layoutByRole } from '../data/roomFields';
+import { ProgressBar } from './ProgressValue';
 import type { WorkspaceAttachment, WorkspaceComment, WorkspacePost, WorkspaceRoom } from '../types/workspace.types';
 
 // 피드 목록과 우측 상세 패널이 같은 카드를 쓴다(상세가 피드와 달라 보이지 않도록 분기를 두지 않는다).
@@ -34,8 +36,10 @@ type WorkspaceFeedPostProps = {
   onEditComment: (postId: string, commentId: string, html: string, files: File[]) => Promise<void> | void;
   onDeleteComment: (postId: string, commentId: string) => Promise<void> | void;
   onDownloadAttachment: (attachment: WorkspaceAttachment) => void;
-  /** 작성자 본인의 글에만 수정 버튼을 보여준다. */
+  /** 작성자, 또는 항목이 있는 방의 작성 권한자에게 수정 버튼을 보여준다. */
   onEditPost?: (post: WorkspacePost) => void;
+  /** 작성자 또는 방 관리자에게 삭제 버튼을 보여준다. */
+  onDeletePost?: (post: WorkspacePost) => void;
   /** 링크 복사. 읽기 권한 구성원도 쓸 수 있어 수정 조건과 별도로 메뉴에 노출한다. */
   onSharePost?: (post: WorkspacePost) => void;
   commentError?: string;
@@ -71,6 +75,7 @@ export function WorkspaceFeedPost({
   onDeleteComment,
   onDownloadAttachment,
   onEditPost,
+  onDeletePost,
   onSharePost,
   commentError,
   mentionOptions = [],
@@ -148,9 +153,29 @@ export function WorkspaceFeedPost({
     </Stack>
   ) : null;
 
+  const fieldLayout = layoutByRole(room.fields ?? [], room);
+  const fieldLines = fieldLayout.fields
+    .map((field) => ({ key: field.key, name: field.name, text: fieldText(field, post.values ?? {}, post.labels ?? {}), progress: field.type === 'PROGRESS' }))
+    .filter((line) => line.text !== '');
+  const isAuthor = post.authorId === currentUserId;
+  const canEditPost = Boolean(onEditPost) && canWrite && (isAuthor || (room.fields?.length ?? 0) > 0);
+  const canDeletePost = Boolean(onDeletePost) && canWrite && (isAuthor || room.myLevel === 'admin');
+
   // spacing 대신 useFlexGap(gap)을 써야 아래 구분선에 준 음수 여백이 Stack의 margin 규칙에 덮어써지지 않는다.
   const content = (
     <Stack spacing={1.5} useFlexGap sx={{ minWidth: 0 }}>
+      {fieldLines.length > 0 ? (
+        <Box component="dl" data-testid="workspace-post-fields" sx={{ display: 'grid', gridTemplateColumns: { xs: 'max-content minmax(0, 1fr)', sm: 'repeat(2, max-content minmax(0, 1fr))' }, alignItems: 'center', columnGap: 1.5, rowGap: 0.5, m: 0 }}>
+          {fieldLines.map((line) => (
+            <Box key={line.key} sx={{ display: 'contents' }}>
+              <Typography component="dt" variant="body2" color="text.secondary" sx={{ gridColumnStart: fieldLayout.rowStarts.has(line.key) ? 1 : undefined }}>{line.name}</Typography>
+              <Typography component="dd" variant="body2" sx={{ m: 0, overflowWrap: 'anywhere' }}>
+                {line.progress ? <Box sx={{ maxWidth: 320 }}><ProgressBar label={line.name} value={Number(line.text)} color={postColumn?.color} /></Box> : line.text}
+              </Typography>
+            </Box>
+          ))}
+        </Box>
+      ) : null}
       {bodyView.expandedHtml || hasImageFiles ? (
         <FeedBodyContent
           hasMore={bodyView.hasMore || hasImageFiles}
@@ -269,8 +294,8 @@ export function WorkspaceFeedPost({
                   공유하기
                 </MenuItem>
               ) : null}
-              {onSharePost && onEditPost && canWrite && post.authorId === currentUserId ? <Divider /> : null}
-              {onEditPost && canWrite && post.authorId === currentUserId ? (
+              {onSharePost && (canEditPost || canDeletePost) ? <Divider /> : null}
+              {canEditPost && onEditPost ? (
                 <MenuItem
                   onClick={() => {
                     setMenuAnchor(null);
@@ -278,6 +303,17 @@ export function WorkspaceFeedPost({
                   }}
                 >
                   글 수정
+                </MenuItem>
+              ) : null}
+              {canDeletePost && onDeletePost ? (
+                <MenuItem
+                  sx={{ color: 'error.main' }}
+                  onClick={() => {
+                    setMenuAnchor(null);
+                    onDeletePost(post);
+                  }}
+                >
+                  삭제
                 </MenuItem>
               ) : null}
               <MenuItem

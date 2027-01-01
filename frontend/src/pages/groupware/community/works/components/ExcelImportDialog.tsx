@@ -7,7 +7,8 @@ import type { WorksApp, WorksImportRow } from '../types/works.types';
 
 type Props = {
   open: boolean;
-  app: WorksApp | null;
+  /** 양식을 만들 이름과 열. 방 표도 같은 창을 쓴다. */
+  app: Pick<WorksApp, 'name' | 'columns'> | null;
   onClose: () => void;
   onImport: (rows: WorksImportRow[]) => Promise<unknown>;
 };

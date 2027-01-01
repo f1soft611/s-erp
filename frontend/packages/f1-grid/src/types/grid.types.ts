@@ -25,6 +25,8 @@ export type F1GridEditorType =
   | 'number'
   | 'decimal'
   | 'currency'
+  /** 0~100 진행률. 편집·정렬·필터는 number와 같고 셀은 막대로 보여 준다. */
+  | 'progress'
   | 'checkbox'
   | 'date'
   | 'datetime'
@@ -209,6 +211,8 @@ export type F1GridColumn<T extends object> = {
   /** 일괄 입력 opt-in. 함수는 기준 행과 대상 행의 업무 호환성을 판정한다. */
   bulkEdit?: boolean | ((row: T, sourceRow: T) => boolean);
   type?: F1GridEditorType;
+  /** `progress` 컬럼의 행별 막대 색(예: 상태 색). 생략하면 기본 파랑·완료 초록이다. */
+  progressColor?: (row: T) => string | undefined;
   format?: string;
   decimalPlaces?: number;
   /** 숫자 원문을 십진 문자열로 보존한다. 기본값은 기존 숫자 변환이다. */

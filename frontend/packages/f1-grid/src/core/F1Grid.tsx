@@ -18,6 +18,7 @@ import { Box, Divider, Menu, MenuItem, useMediaQuery } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { AppLoadingSpinner } from '../common/AppLoadingSpinner.js';
 import { useF1GridDisplayScale } from './gridDisplayScaleContext.js';
+import { GridProgressBar } from './GridProgressBar.js';
 import { GridHeader } from './GridHeader.js';
 import { GridAutoFitMeasure } from './GridAutoFitMeasure.js';
 import { useF1GridDecimalPolicy } from './gridDecimalValueContext.js';
@@ -225,6 +226,18 @@ function F1GridInner<T extends object>(
   const columns = useMemo(
     () =>
       columnsProp.map((column) => {
+        if (column.type === 'progress') {
+          return {
+            ...column,
+            type: 'number' as const,
+            min: column.min ?? 0,
+            max: column.max ?? 100,
+            renderCell: column.renderCell ?? (({ value, row }) =>
+              value === null || value === undefined || value === '' || Number.isNaN(Number(value))
+                ? null
+                : <GridProgressBar label={column.headerName} value={Number(value)} color={column.progressColor?.(row)} />),
+          } satisfies typeof column;
+        }
         if (
           column.type !== 'number' &&
           column.type !== 'decimal' &&

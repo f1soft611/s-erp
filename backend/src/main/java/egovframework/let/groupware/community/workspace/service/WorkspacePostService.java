@@ -34,6 +34,33 @@ public interface WorkspacePostService {
 
     WorkspacePostVO updatePost(LoginVO user, Long postId, WorkspacePostSaveRequestVO request) throws Exception;
 
+    /** 항목 값이 groupValue(빈 문자열은 미지정)인 글만. */
+    WorkspacePostPageVO listPosts(LoginVO user, Long roomId, Integer size, String cursor, Long columnId,
+            Long groupFieldId, String groupValue) throws Exception;
+
+    List<egovframework.let.groupware.community.workspace.domain.model.WorkspaceFieldGroupVO> listFieldGroups(
+            LoginVO user, Long roomId, Long fieldId) throws Exception;
+
+    /** 항목 값만 바꾼다(칸반 칸 이동). */
+    WorkspacePostVO updateValues(LoginVO user, Long postId,
+            egovframework.let.groupware.community.workspace.domain.model.WorkspacePostSaveRequestVO request) throws Exception;
+
+    /** 표 보기의 행(댓글·첨부 없음). 작성일 범위가 없으면 최근 한 달. */
+    egovframework.let.groupware.community.workspace.domain.model.WorkspacePostPageVO listSheet(LoginVO user, Long roomId,
+            int page, String keyword, String createdFrom, String createdTo,
+            String filters, String statusIds) throws Exception;
+
+    /** 한 행이라도 거절되면 전체를 저장하지 않는다. */
+    void saveSheet(LoginVO user, Long roomId,
+            egovframework.let.groupware.community.workspace.domain.model.WorkspaceSheetSaveRequestVO request) throws Exception;
+
+    /** 엑셀 행을 새 글로 등록한다. 한 행이라도 틀리면 아무것도 등록하지 않는다. */
+    int importSheet(LoginVO user, Long roomId,
+            java.util.List<egovframework.let.groupware.community.works.domain.model.WorksImportRowVO> rows) throws Exception;
+
+    /** 작성자 또는 방 관리자. 글은 숨김 처리한다. */
+    void deletePost(LoginVO user, Long postId) throws Exception;
+
     WorkspacePostVO movePost(LoginVO user, Long postId, Long columnId) throws Exception;
 
     WorkspaceCommentVO addComment(LoginVO user, Long postId, WorkspaceCommentSaveRequestVO request) throws Exception;

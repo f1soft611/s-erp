@@ -63,7 +63,6 @@ vi.mock('../src/shared/components/department-picker', () => ({
 
 import { PermissionGroupTable } from '../src/pages/groupware/community/workspace/components/PermissionGroupTable';
 import { PostComposerDialog } from '../src/pages/groupware/community/workspace/components/PostComposerDialog';
-import { RoomList } from '../src/pages/groupware/community/workspace/components/RoomList';
 import { RoomSettingsDialog } from '../src/pages/groupware/community/workspace/components/RoomSettingsDialog';
 import { createFixtureStore } from './fixtures/workspace';
 
@@ -151,15 +150,6 @@ describe('PostComposerDialog', () => {
   });
 });
 
-describe('RoomList', () => {
-  it('selects a room', () => {
-    const onSelect = vi.fn();
-    render(<RoomList rooms={store.rooms} selectedRoomId="1" onSelect={onSelect} />);
-    fireEvent.click(screen.getByRole('button', { name: '설계도면 공유' }));
-    expect(onSelect).toHaveBeenCalledWith('2');
-  });
-});
-
 describe('PermissionGroupTable', () => {
   it('adds a group with read level and removes a group', () => {
     const onChange = vi.fn();
@@ -243,6 +233,42 @@ describe('RoomSettingsDialog', () => {
     return { onSave, onClose };
   };
 
+  it('방 색상을 견본에서 골라 저장한다', async () => {
+    const { onSave } = renderSettings();
+    fireEvent.click(screen.getByRole('button', { name: '방 색상' }));
+    const swatch = screen.getAllByRole('button', { name: /^색상 #/ })[0];
+    const color = swatch.getAttribute('aria-label')!.replace('색상 ', '');
+    fireEvent.click(swatch);
+    fireEvent.click(await screen.findByRole('button', { name: '저장' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].color).toBe(color);
+  });
+
+  it('방 이름을 똑같이 입력해야 삭제한다', async () => {
+    const onDelete = vi.fn().mockResolvedValue(undefined);
+    render(<RoomSettingsDialog open room={salesRoom} defaultMember={null} onClose={vi.fn()} onSave={vi.fn()} onDelete={onDelete} />);
+    fireEvent.click(screen.getByRole('button', { name: '방 삭제' }));
+    const confirm = screen.getByRole('button', { name: '삭제' }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('방 이름 확인'), { target: { value: salesRoom.name } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1));
+  });
+
+  it('삭제에 실패하면 확인 창에 사유를 보인다', async () => {
+    const onDelete = vi.fn().mockRejectedValue(new Error('방 삭제 권한이 없습니다.'));
+    render(<RoomSettingsDialog open room={salesRoom} defaultMember={null} onClose={vi.fn()} onSave={vi.fn()} onDelete={onDelete} />);
+    fireEvent.click(screen.getByRole('button', { name: '방 삭제' }));
+    fireEvent.change(screen.getByLabelText('방 이름 확인'), { target: { value: salesRoom.name } });
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('방 삭제 권한이 없습니다.');
+  });
+
+  it('새 방에는 삭제 버튼이 없다', () => {
+    render(<RoomSettingsDialog open room={null} defaultMember={null} onClose={vi.fn()} onSave={vi.fn()} onDelete={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: '방 삭제' })).toBeNull();
+  });
+
   it('saves the edited room name', async () => {
     const { onSave } = renderSettings();
     fireEvent.change(screen.getByLabelText('방 이름'), { target: { value: '영업 2팀' } });
@@ -270,9 +296,10 @@ describe('RoomSettingsDialog', () => {
   it('lets the admin pick a color per column with the palette and clear it again', async () => {
     const colored = { ...salesRoom, columns: salesRoom.columns.map((column, index) => (index === 1 ? { ...column, color: '#22c55e' } : column)) };
     const { onSave } = renderSettings(undefined, colored);
-    fireEvent.click(screen.getByRole('button', { name: '컬럼 1 색상' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^상태/ }));
+    fireEvent.click(screen.getByRole('button', { name: '상태 1 색상' }));
     fireEvent.click(screen.getByRole('button', { name: '색상 #ef4444' }));
-    fireEvent.click(screen.getByRole('button', { name: '컬럼 2 색상' }));
+    fireEvent.click(screen.getByRole('button', { name: '상태 2 색상' }));
     fireEvent.click(screen.getByRole('button', { name: '기본 색상' }));
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
@@ -290,9 +317,13 @@ describe('RoomSettingsDialog', () => {
   it('adds a column and forces the feed view when all columns are removed', async () => {
     const { onSave } = renderSettings(undefined, designRoom);
     expect((screen.getByRole('button', { name: '칸반' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: '컬럼 추가' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^상태/ }));
+    fireEvent.click(screen.getByRole('button', { name: '상태 추가' }));
+    fireEvent.click(screen.getByRole('tab', { name: '기본' }));
     expect((screen.getByRole('button', { name: '칸반' }) as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: '컬럼 1 삭제' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^상태/ }));
+    fireEvent.click(screen.getByRole('button', { name: '상태 1 삭제' }));
+    fireEvent.click(screen.getByRole('tab', { name: '기본' }));
     expect((screen.getByRole('button', { name: '칸반' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
@@ -305,7 +336,7 @@ describe('RoomSettingsDialog', () => {
       <RoomSettingsDialog open room={null} defaultMember={{ kind: 'user', userId: '3', name: '박지훈' }} onClose={vi.fn()} onSave={onSave} />,
     );
     fireEvent.change(screen.getByLabelText('방 이름'), { target: { value: '새 협업방' } });
-    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    fireEvent.click(screen.getByRole('button', { name: '만들기' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const saved = onSave.mock.calls[0][0];
     expect(saved.name).toBe('새 협업방');

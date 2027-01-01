@@ -32,15 +32,23 @@ import egovframework.let.system.menus.domain.model.MenuPermissionVO;
 public class WorkspaceRoomServiceImpl implements WorkspaceRoomService {
 
     private static final Pattern COLOR = Pattern.compile("^#[0-9a-fA-F]{6}$");
-    private static final Set<String> VIEWS = new HashSet<>(Arrays.asList("kanban", "feed", "list", "file"));
+    private static final Set<String> VIEWS = new HashSet<>(Arrays.asList("kanban", "feed", "list", "file", "grid", "gantt"));
     private static final Set<String> LEVELS = new HashSet<>(Arrays.asList("read", "write", "admin"));
     private static final String USER = "USER";
     private static final String DEPARTMENT = "DEPARTMENT";
 
     private final WorkspaceDAO workspaceDAO;
     private final WorkspaceAccessService accessService;
+    private final WorkspaceFieldSupport fieldSupport;
 
     public WorkspaceRoomServiceImpl(WorkspaceDAO workspaceDAO, WorkspaceAccessService accessService) {
+        this(workspaceDAO, accessService, new WorkspaceFieldSupport(workspaceDAO, null));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public WorkspaceRoomServiceImpl(WorkspaceDAO workspaceDAO, WorkspaceAccessService accessService,
+            WorkspaceFieldSupport fieldSupport) {
+        this.fieldSupport = fieldSupport;
         this.workspaceDAO = workspaceDAO;
         this.accessService = accessService;
     }
@@ -74,9 +82,21 @@ public class WorkspaceRoomServiceImpl implements WorkspaceRoomService {
         Map<String, Object> params = actorParams(user, me);
         params.put("name", request.getName().trim());
         params.put("defaultView", resolveView(request));
+        params.put("color", colorOf(request));
         Long roomId = workspaceDAO.insertRoom(params);
         saveColumns(user, me, roomId, request.getColumns(), new HashSet<Long>());
         saveGroups(user, me, roomId, request.getGroups());
+        fieldSupport.save(actorParams(user, me), roomId, request);
+        // 새 방은 알림이 꺼진 채 만들어지므로, 켜는 경우만 이어서 저장한다.
+        if (Boolean.TRUE.equals(request.getNotify())) {
+            Map<String, Object> notify = actorParams(user, me);
+            notify.put("roomId", roomId);
+            notify.put("name", request.getName().trim());
+            notify.put("defaultView", resolveView(request));
+            notify.put("color", colorOf(request));
+            notify.put("notifyYn", "Y");
+            workspaceDAO.updateRoom(notify);
+        }
         return reload(user, me, roomId);
     }
 
@@ -92,6 +112,8 @@ public class WorkspaceRoomServiceImpl implements WorkspaceRoomService {
         roomParams.put("roomId", roomId);
         roomParams.put("name", request.getName().trim());
         roomParams.put("defaultView", resolveView(request));
+        roomParams.put("color", colorOf(request));
+        roomParams.put("notifyYn", request.getNotify() == null ? null : request.getNotify() ? "Y" : "N");
         roomParams.put("expectedUpdatedAt", StringUtils.hasText(request.getUpdatedAt()) ? request.getUpdatedAt() : null);
         if (workspaceDAO.updateRoom(roomParams) == 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "다른 사용자가 방 설정을 먼저 저장했습니다. 다시 열어 주세요.");
@@ -109,7 +131,23 @@ public class WorkspaceRoomServiceImpl implements WorkspaceRoomService {
         }
         saveColumns(user, me, roomId, request.getColumns(), existingIds);
         saveGroups(user, me, roomId, request.getGroups());
+        fieldSupport.save(actorParams(user, me), roomId, request);
         return reload(user, me, roomId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteRoom(LoginVO user, Long roomId) throws Exception {
+        accessService.requireMenuPermission(user);
+        WorkspaceUserVO me = accessService.requireUser(user);
+        accessService.requireRoomLevel(user, me, roomId, WorkspaceAccessService.LEVEL_ADMIN, "방 삭제 권한이 없습니다.");
+        Map<String, Object> params = actorParams(user, me);
+        params.put("roomId", roomId);
+        workspaceDAO.softDeleteRoom(params);
+    }
+
+    private String colorOf(WorkspaceRoomSaveRequestVO request) {
+        return StringUtils.hasText(request.getColor()) ? request.getColor() : null;
     }
 
     private void validate(LoginVO user, WorkspaceUserVO me, WorkspaceRoomSaveRequestVO request) throws Exception {
@@ -121,6 +159,9 @@ public class WorkspaceRoomServiceImpl implements WorkspaceRoomService {
         }
         if (StringUtils.hasText(request.getDefaultView()) && !VIEWS.contains(request.getDefaultView())) {
             throw badRequest("기본 보기를 확인해 주세요.");
+        }
+        if (StringUtils.hasText(request.getColor()) && !COLOR.matcher(request.getColor()).matches()) {
+            throw badRequest("방 색상 형식이 올바르지 않습니다.");
         }
         if (request.getColumns() == null) {
             request.setColumns(new ArrayList<WorkspaceColumnVO>());
@@ -136,6 +177,7 @@ public class WorkspaceRoomServiceImpl implements WorkspaceRoomService {
                 throw badRequest("컬럼 색상 형식이 올바르지 않습니다.");
             }
         }
+        fieldSupport.validateDefinitions(request);
         validateGroups(user, me, request);
     }
 
@@ -208,10 +250,18 @@ public class WorkspaceRoomServiceImpl implements WorkspaceRoomService {
     }
 
     private String resolveView(WorkspaceRoomSaveRequestVO request) {
-        if (request.getColumns().isEmpty() || !StringUtils.hasText(request.getDefaultView())) {
+        String view = request.getDefaultView();
+        if (!StringUtils.hasText(view)) {
             return "feed";
         }
-        return request.getDefaultView();
+        // 칸반은 상태가, 표는 항목이, 간트는 시작일·종료일 지정이 있어야 한다.
+        if (("kanban".equals(view) && request.getColumns().isEmpty())
+                || ("grid".equals(view) && request.getFields() != null && request.getFields().isEmpty())
+                || ("gantt".equals(view) && request.getFields() != null
+                        && (request.getStartFieldIndex() == null || request.getEndFieldIndex() == null))) {
+            return "feed";
+        }
+        return view;
     }
 
     private void saveColumns(LoginVO user, WorkspaceUserVO me, Long roomId, List<WorkspaceColumnVO> requested,
@@ -310,6 +360,7 @@ public class WorkspaceRoomServiceImpl implements WorkspaceRoomService {
         room.setColumns(columns == null ? new ArrayList<WorkspaceColumnVO>() : columns);
         List<WorkspaceGroupVO> groups = workspaceDAO.selectGroups(params);
         room.setGroups(groups == null ? new ArrayList<WorkspaceGroupVO>() : groups);
+        room.setFields(fieldSupport.load(user.getTenantId(), room.getRoomId()));
         List<Map<String, Object>> members = workspaceDAO.selectMembers(params);
         if (members != null) {
             for (Map<String, Object> row : members) {

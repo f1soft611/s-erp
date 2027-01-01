@@ -1656,11 +1656,13 @@ PLATFORM_ADMIN 전용 시스템 정책 관리 화면의 현재 테넌트 정책 
 
 | 테이블 | 주요 컬럼 | 설명 |
 | --- | --- | --- |
-| tb_groupware_workspace_room | room_id, tenant_id, room_nm, default_view(kanban/feed/list/file), created_by, updated_at | 협업방. `updated_at`은 방 설정 동시 저장 검사(409)에 사용 |
+| tb_groupware_workspace_room | room_id, tenant_id, room_nm, default_view(kanban/feed/list/file), room_color(NULL=기본), deleted_yn, created_by, updated_at | 협업방. `updated_at`은 방 설정 동시 저장 검사(409)에 사용. 삭제는 숨김. `room_color`·`deleted_yn`은 20270101_002(미적용) |
 | tb_groupware_workspace_column | column_id, tenant_id, room_id, column_nm, column_color, sort_order, deleted_yn | 칸반 컬럼(소프트 삭제) |
 | tb_groupware_workspace_group | group_id, tenant_id, room_id, group_nm, access_level(read/write/admin), sort_order | 방 권한 그룹. 설정 저장 시 전체 교체 |
 | tb_groupware_workspace_member | member_id, tenant_id, group_id, member_type(USER/DEPARTMENT), user_id, department_id | 그룹 구성원. 부서는 직속 소속만 조회 시점에 판정 |
-| tb_groupware_workspace_post | post_id, tenant_id, room_id, column_id(NULL 허용), title, contents_html, writer_id, writer_name, doc_no(WS-YYYYMMDD-NNNN, NULL 허용, 부분 UNIQUE) | 글(칸반 카드). 삭제 기능 없음 |
+| tb_groupware_workspace_favorite_dt | tenant_id, user_id, target_type(ROOM/APP), target_id, created_at (PK 앞 4개) | 사용자별 관심 방·업무 표(20270101_001, 미적용) |
+| tb_groupware_workspace_post | post_id, tenant_id, room_id, column_id(NULL 허용), title, contents_html, values_json(키 f<field_id>), deleted_yn, writer_id, writer_name, doc_no(WS-YYYYMMDD-NNNN, NULL 허용, 부분 UNIQUE) | 글(칸반 카드). 삭제는 숨김. values_json·deleted_yn 은 20270101_003(미적용) |
+| tb_groupware_workspace_field_dt | field_id, tenant_id, room_id, field_nm, field_type, required_yn, bulk_edit_yn, options_json, auto_from_field_id, sort_order, deleted_yn | 방의 항목 양식. room 의 assignee/start/end/progress_field_id 로 지정(20270101_003, 미적용) |
 
 - 댓글은 `tb_common_comment`(owner_type `WORKSPACE`), 첨부는 `tb_common_file`(글 `WORKSPACE`, 댓글 `WORKSPACE_COMMENT`)을 재사용한다.
 - 권한: 메뉴 read(진입)·create(방 만들기) 외 쓰기는 방 권한 그룹 수준(read<write<admin)으로 판정한다.
@@ -1949,3 +1951,22 @@ haccp-cloud와 같은 구조다(통합 목적, `tb_<모듈>_` 이름 규칙의 �
 - `tb_groupware_todo_hd.remind_type`, `remind_time`, `remind_at` (NULL 허용)
 - `tb_groupware_todo_remind_dt(remind_id, tenant_id, todo_id, remind_at, created_at)`, unique(tenant_id, todo_id, remind_at)
 - `tb_notification`: `TODO_REMINDER` 허용
+
+## Works 방 차트·알림 (2027-01-01, 중앙 적용)
+
+- `tb_groupware_workspace_chart_dt`: (tenant_id, room_id, user_id) PK, charts_json(jsonb 배열), updated_at
+- `tb_groupware_workspace_notify_dt`: notify_id PK, tenant_id, room_id, post_id, created_at
+- `tb_groupware_workspace_room`: notify_yn(Y/N), default_view 에 grid·gantt 추가
+- `tb_notification`: (WORKSPACE_POST_CHANGED, WORKSPACE_EVENT) 조합 허용
+
+## Works 업무 표 이전 대응 (2027-01-01, 중앙 적용)
+
+- `tb_groupware_works_migration_dt`: (kind APP/COLUMN/GROUP/ROW, old_id) PK, new_id, tenant_id, created_at
+
+## 방 항목 종류 (2027-01-01, 중앙 적용 전)
+
+- `tb_groupware_workspace_field_dt.field_type` 에 `PROGRESS`(0~100) 추가
+
+## Works 방 읽음 시각 (2027-01-01, 중앙 적용 전)
+
+`tb_groupware_workspace_read_dt`: tenant_id, user_id, room_id(PK 3개), read_at

@@ -53,8 +53,11 @@
             UNION ALL
             SELECT w.title
             FROM tb_groupware_workspace_post w
+            JOIN tb_groupware_workspace_room wr
+              ON wr.tenant_id = w.tenant_id AND wr.room_id = w.room_id AND wr.deleted_yn = 'N'
             WHERE r.target_type = 'WORKSPACE_POST'
               AND w.tenant_id = r.tenant_id AND w.post_id = r.target_id
+              AND w.deleted_yn = 'N'
         ) src ON TRUE
         WHERE r.tenant_id = #{tenantId}
           AND r.user_id = #{userId}

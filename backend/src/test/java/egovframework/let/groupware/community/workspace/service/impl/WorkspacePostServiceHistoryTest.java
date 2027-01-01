@@ -73,6 +73,7 @@ class WorkspacePostServiceHistoryTest {
 
     @BeforeEach
     void setUp() throws Exception {
+        when(dao.updatePost(anyMap())).thenReturn(1);
         user.setTenantId(1L);
         user.setId("login1");
         user.setName("사용자");

@@ -4,8 +4,8 @@ import { applyUser, labelKey, valueKey } from './worksRows';
 
 export type CodePick = (column: WorksColumn, applyPatch: (patch: Record<string, unknown>) => void) => void;
 
-const WIDTHS: Record<WorksColumn['type'], number> = { TEXT: 220, NUMBER: 120, DATE: 130, SELECT: 120, USER: 130, DEPARTMENT: 140 };
-const TYPES = { TEXT: 'text', NUMBER: 'number', DATE: 'date', SELECT: 'select', USER: 'code', DEPARTMENT: 'code' } as const;
+const WIDTHS: Record<WorksColumn['type'], number> = { TEXT: 220, NUMBER: 120, PROGRESS: 160, DATE: 130, SELECT: 120, USER: 130, DEPARTMENT: 140 };
+const TYPES = { TEXT: 'text', NUMBER: 'number', PROGRESS: 'progress', DATE: 'date', SELECT: 'select', USER: 'code', DEPARTMENT: 'code' } as const;
 
 export function toSheetColumns(columns: WorksColumn[], editable: boolean, onPick: CodePick): F1GridColumn<WorksGridRow>[] {
   return columns.map((column): F1GridColumn<WorksGridRow> => {

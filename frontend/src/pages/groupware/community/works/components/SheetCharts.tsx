@@ -7,17 +7,24 @@ import ExpandMore from '@mui/icons-material/ExpandMore';
 import TableChartOutlined from '@mui/icons-material/TableChartOutlined';
 import { Alert, Box, Button, Card, IconButton, Stack, Table, TableBody, TableCell, TableRow, Typography } from '@mui/material';
 import { chartTitle, groupColumns, MAX_CHARTS, toSlices } from '../data/worksCharts';
-import { fetchCharts, resetCharts, saveCharts } from '../services/works.service';
-import type { WorksChart, WorksChartSpec, WorksColumn, WorksRowQuery } from '../types/works.types';
+import type { WorksChart, WorksChartSpec, WorksColumn } from '../types/works.types';
 import { ChartDialog } from './ChartDialog';
 import { ChartPlot } from './ChartPlot';
 
-type Props = {
-  appId: number;
-  /** 열어 둔 업무 표 이름. */
+/** 차트를 읽고 저장하는 곳. 표마다 다르다(업무 표, 방). */
+export type ChartSource<Q> = {
+  fetch: (query: Q) => Promise<{ saved: boolean; items: WorksChart[] }>;
+  save: (items: WorksChartSpec[]) => Promise<void>;
+  reset: () => Promise<void>;
+};
+
+type Props<Q> = {
+  /** 값이 바뀌면 새로 읽는다. 컴포넌트를 key 로 다시 만들지 않아도 된다. */
+  source: ChartSource<Q>;
+  /** 차트 영역 제목. */
   title: string;
   columns: WorksColumn[];
-  query: WorksRowQuery;
+  query: Q;
   /** 표를 다시 조회할 때마다 바뀐다. 차트도 같은 조건으로 다시 읽는다. */
   version: number;
 };
@@ -41,7 +48,7 @@ const toSpec = ({ groupColumnId, measure, sumColumnId, type }: WorksChart): Work
 });
 const messageOf = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
 
-export function SheetCharts({ appId, title: sheetTitle, columns, query, version }: Props) {
+export function SheetCharts<Q>({ source, title: sheetTitle, columns, query, version }: Props<Q>) {
   const [result, setResult] = useState<{ saved: boolean; items: WorksChart[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [folded, setFolded] = useState(readFolded);
@@ -51,18 +58,20 @@ export function SheetCharts({ appId, title: sheetTitle, columns, query, version 
   const latest = useRef(0);
   const queryRef = useRef(query);
   queryRef.current = query;
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
 
   const load = useCallback(async () => {
     const call = (latest.current += 1);
     try {
-      const next = await fetchCharts(appId, queryRef.current);
+      const next = await sourceRef.current.fetch(queryRef.current);
       if (call !== latest.current) return;
       setResult(next);
       setError(null);
     } catch (reason) {
       if (call === latest.current) setError(messageOf(reason, '차트를 조회하지 못했습니다.'));
     }
-  }, [appId]);
+  }, []);
 
   useEffect(() => {
     if (!folded) void load();
@@ -89,17 +98,17 @@ export function SheetCharts({ appId, title: sheetTitle, columns, query, version 
 
   const items = result?.items ?? [];
   const specs = items.map(toSpec);
-  const save = (next: WorksChartSpec[]) => change(() => saveCharts(appId, next));
+  const save = (next: WorksChartSpec[]) => change(() => source.save(next));
 
   return (
-    <Box sx={{ px: 2, pt: 2, flexShrink: 0 }}>
+    <Box sx={{ flexShrink: 0 }}>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 0.5 }}>
         <Typography variant="subtitle1" component="h2" noWrap sx={{ flex: 1, minWidth: 0, fontWeight: 700 }}>
           {sheetTitle}
         </Typography>
         {!folded && result ? (
           <>
-            {result.saved ? <Button size="small" onClick={() => void change(() => resetCharts(appId))}>기본 차트로</Button> : null}
+            {result.saved ? <Button size="small" onClick={() => void change(source.reset)}>기본 차트로</Button> : null}
             <Button
               size="small"
               startIcon={<AddOutlined />}

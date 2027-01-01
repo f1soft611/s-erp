@@ -12,7 +12,7 @@ export const SERIES = {
   dark: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23'],
 };
 
-export const groupColumns = (columns: WorksColumn[]) => columns.filter((column) => column.type !== 'NUMBER');
+export const groupColumns = (columns: WorksColumn[]) => columns.filter((column) => column.type !== 'NUMBER' && column.type !== 'PROGRESS');
 export const sumColumns = (columns: WorksColumn[]) => columns.filter((column) => column.type === 'NUMBER');
 
 export function chartTitle(spec: WorksChartSpec, columns: WorksColumn[]): string {

@@ -58,6 +58,14 @@ class WorksValueValidatorTest {
     }
 
     @Test
+    void rejectsProgressOutsideZeroToHundred() {
+        assertThat(reason(column(1, "PROGRESS", false), value("c1", "101"))).isEqualTo("항목1: 0부터 100까지 입력하세요.");
+        assertThat(reason(column(1, "PROGRESS", false), value("c1", "-1"))).startsWith("항목1: ");
+        assertThat(WorksValueValidator.validate(Collections.singletonList(column(1, "PROGRESS", false)), value("c1", "100")))
+                .containsEntry("c1", new BigDecimal("100"));
+    }
+
+    @Test
     void rejectsUnknownOptionAndUnknownKey() {
         assertThat(reason(column(1, "SELECT", false), value("c1", "z"))).startsWith("항목1: ");
         assertThat(reason(column(1, "TEXT", false), value("c9", "x"))).isEqualTo("알 수 없는 항목입니다: c9");

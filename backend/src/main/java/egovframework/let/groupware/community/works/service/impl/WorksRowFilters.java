@@ -16,8 +16,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import egovframework.let.groupware.community.works.domain.model.WorksColumnVO;
 
-/** 컬럼별 상세검색 조건(JSON)을 검사해 Mapper 파라미터로 바꾼다. 컬럼은 그 표의 사용 중인 것만 받는다. */
-final class WorksRowFilters {
+/** 컬럼별 상세검색 조건(JSON)을 검사해 Mapper 파라미터로 바꾼다. 컬럼은 그 표(방)의 사용 중인 것만 받는다. */
+public final class WorksRowFilters {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final int MAX_VALUES = 100;
@@ -26,6 +26,11 @@ final class WorksRowFilters {
     }
 
     static List<Map<String, Object>> parse(List<WorksColumnVO> columns, String json) {
+        return parse(columns, json, "c");
+    }
+
+    /** prefix: 값 저장 키의 앞글자(업무 표 c, 방 항목 f). */
+    public static List<Map<String, Object>> parse(List<WorksColumnVO> columns, String json, String prefix) {
         List<Map<String, Object>> filters = new ArrayList<>();
         if (!StringUtils.hasText(json)) {
             return filters;
@@ -34,6 +39,10 @@ final class WorksRowFilters {
             WorksColumnVO column = column(columns, source);
             Map<String, Object> filter = new HashMap<>();
             String type = column.getType();
+            // 진행률은 숫자와 같이 범위로 찾는다.
+            if ("PROGRESS".equals(type)) {
+                type = "NUMBER";
+            }
             if ("NUMBER".equals(type) || "DATE".equals(type)) {
                 putRange(filter, type, "from", text(source.get("from")));
                 putRange(filter, type, "to", text(source.get("to")));
@@ -56,7 +65,7 @@ final class WorksRowFilters {
                 }
             }
             if (!filter.isEmpty()) {
-                filter.put("key", "c" + column.getColumnId());
+                filter.put("key", prefix + column.getColumnId());
                 filter.put("type", type);
                 filters.add(filter);
             }
@@ -64,7 +73,7 @@ final class WorksRowFilters {
         return filters;
     }
 
-    static String likeEscape(String value) {
+    public static String likeEscape(String value) {
         return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 

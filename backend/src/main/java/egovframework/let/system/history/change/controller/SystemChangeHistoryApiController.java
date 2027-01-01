@@ -24,6 +24,7 @@ import egovframework.com.cmm.LoginVO;
 import egovframework.com.cmm.ResponseCode;
 import egovframework.com.cmm.service.ResultVO;
 import egovframework.com.cmm.util.ResultVoHelper;
+import egovframework.let.groupware.community.workspace.service.WorkspacePostService;
 import egovframework.let.system.history.change.domain.model.SystemChangeHistorySearchVO;
 import egovframework.let.system.history.change.service.ChangeDoc;
 import egovframework.let.system.history.change.service.SystemChangeHistoryService;
@@ -57,8 +58,11 @@ public class SystemChangeHistoryApiController {
     private final SystemHistoryAccessGuard accessGuard;
     private final SystemChangeHistoryService changeHistoryService;
 
+    private final WorkspacePostService workspacePosts;
+
     public SystemChangeHistoryApiController(ResultVoHelper resultVoHelper, SystemHistoryAccessGuard accessGuard,
-            SystemChangeHistoryService changeHistoryService) {
+            SystemChangeHistoryService changeHistoryService, WorkspacePostService workspacePosts) {
+        this.workspacePosts = workspacePosts;
         this.resultVoHelper = resultVoHelper;
         this.accessGuard = accessGuard;
         this.changeHistoryService = changeHistoryService;
@@ -153,6 +157,10 @@ public class SystemChangeHistoryApiController {
             throw badRequest("문서 ID가 올바르지 않습니다.");
         }
         accessGuard.requireRead(user, doc.getReadMenuPath());
+        // Works 글 이력에는 본문이 담기므로 글을 읽을 수 있는 방 구성원에게만 보인다(삭제한 방은 404).
+        if (doc == ChangeDoc.WORKSPACE_POST) {
+            workspacePosts.getPost(user, docId);
+        }
 
         SystemChangeHistorySearchVO search = new SystemChangeHistorySearchVO();
         search.setTenantId(user.getTenantId());

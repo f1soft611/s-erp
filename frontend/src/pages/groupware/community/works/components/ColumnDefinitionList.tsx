@@ -19,6 +19,7 @@ export type ColumnDraft = {
 const TYPES: { value: WorksColumnType; label: string }[] = [
   { value: 'TEXT', label: '텍스트' },
   { value: 'NUMBER', label: '숫자' },
+  { value: 'PROGRESS', label: '진행률' },
   { value: 'DATE', label: '날짜' },
   { value: 'SELECT', label: '선택' },
   { value: 'USER', label: '사용자' },
@@ -32,9 +33,19 @@ export const newColumn = (): ColumnDraft => ({
   key: newKey(), name: '', type: 'TEXT', required: false, bulkEdit: false, options: [], autoFromKey: '',
 });
 
-type Props = { columns: ColumnDraft[]; onChange: (columns: ColumnDraft[]) => void };
+type Props = {
+  columns: ColumnDraft[];
+  onChange: (columns: ColumnDraft[]) => void;
+  /** 줄 이름과 추가 버튼에 쓰는 말. */
+  noun?: string;
+  /** 선택 종류의 선택지를 부르는 말. */
+  optionNoun?: string;
+  /** 남겨야 하는 최소 줄 수. */
+  minimum?: number;
+  showBulkEdit?: boolean;
+};
 
-export function ColumnDefinitionList({ columns, onChange }: Props) {
+export function ColumnDefinitionList({ columns, onChange, noun = '컬럼', optionNoun = '항목', minimum = 1, showBulkEdit = true }: Props) {
   const patch = (key: string, partial: Partial<ColumnDraft>) =>
     onChange(columns.map((column) => (column.key === key ? { ...column, ...partial } : column)));
   const move = (index: number, delta: -1 | 1) => {
@@ -47,7 +58,7 @@ export function ColumnDefinitionList({ columns, onChange }: Props) {
   return (
     <Stack spacing={1}>
       {columns.map((column, index) => {
-        const label = `컬럼 ${index + 1}`;
+        const label = `${noun} ${index + 1}`;
         return (
           <Box key={column.key}>
             <Stack direction="row" spacing={0.5} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
@@ -55,6 +66,7 @@ export function ColumnDefinitionList({ columns, onChange }: Props) {
                 size="small"
                 margin="none"
                 sx={{ flex: '1 1 160px' }}
+                placeholder={`${noun} 이름`}
                 value={column.name}
                 onChange={(event) => patch(column.key, { name: event.target.value })}
                 slotProps={{ htmlInput: { 'aria-label': `${label} 이름`, maxLength: 50 } }}
@@ -77,13 +89,13 @@ export function ColumnDefinitionList({ columns, onChange }: Props) {
                   <Checkbox size="small" checked={column.required} onChange={(event) => patch(column.key, { required: event.target.checked })} />
                 }
               />
-              <FormControlLabel
+              {showBulkEdit ? <FormControlLabel
                 label="일괄 입력"
                 sx={{ m: 0, mr: 0.5 }}
                 control={
                   <Checkbox size="small" checked={column.bulkEdit} onChange={(event) => patch(column.key, { bulkEdit: event.target.checked })} />
                 }
-              />
+              /> : null}
               <IconButton size="small" aria-label={`${label} 위로`} disabled={index === 0} onClick={() => move(index, -1)}>
                 <ArrowUpwardRounded fontSize="small" />
               </IconButton>
@@ -93,7 +105,7 @@ export function ColumnDefinitionList({ columns, onChange }: Props) {
               <IconButton
                 size="small"
                 aria-label={`${label} 삭제`}
-                disabled={columns.length === 1}
+                disabled={columns.length <= minimum}
                 onClick={() => onChange(columns.filter((item) => item.key !== column.key))}
               >
                 <DeleteOutlineRounded fontSize="small" />
@@ -113,11 +125,12 @@ export function ColumnDefinitionList({ columns, onChange }: Props) {
                           options: column.options.map((item) => (item.id === option.id ? { ...item, name: event.target.value } : item)),
                         })
                       }
-                      slotProps={{ htmlInput: { 'aria-label': `${label} 항목 ${optionIndex + 1}` } }}
+                      placeholder={`${optionNoun} ${optionIndex + 1}`}
+                      slotProps={{ htmlInput: { 'aria-label': `${label} ${optionNoun} ${optionIndex + 1}` } }}
                     />
                     <IconButton
                       size="small"
-                      aria-label={`${label} 항목 ${optionIndex + 1} 삭제`}
+                      aria-label={`${label} ${optionNoun} ${optionIndex + 1} 삭제`}
                       onClick={() => patch(column.key, { options: column.options.filter((item) => item.id !== option.id) })}
                     >
                       <DeleteOutlineRounded fontSize="small" />
@@ -125,7 +138,7 @@ export function ColumnDefinitionList({ columns, onChange }: Props) {
                   </Stack>
                 ))}
                 <Button size="small" onClick={() => patch(column.key, { options: [...column.options, { id: newKey(), name: '' }] })}>
-                  항목 추가
+                  {optionNoun} 추가
                 </Button>
               </Stack>
             ) : null}
@@ -139,7 +152,7 @@ export function ColumnDefinitionList({ columns, onChange }: Props) {
                 onChange={(event) => patch(column.key, { autoFromKey: event.target.value })}
                 slotProps={{ select: { native: true }, htmlInput: { 'aria-label': `${label} 자동 입력 기준` } }}
               >
-                <option value="">첫 번째 사용자 컬럼</option>
+                <option value="">첫 번째 사용자 {noun}</option>
                 {users.map((user) => <option key={user.key} value={user.key}>{user.name || '(이름 없음)'}</option>)}
               </TextField>
             ) : null}
@@ -153,7 +166,7 @@ export function ColumnDefinitionList({ columns, onChange }: Props) {
         disabled={columns.length >= 30}
         onClick={() => onChange([...columns, newColumn()])}
       >
-        컬럼 추가
+        {noun} 추가
       </Button>
     </Stack>
   );

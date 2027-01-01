@@ -29,6 +29,7 @@ import {
   movePost,
   savePrefs,
   saveRoom,
+  deleteRoom,
   updateComment,
   updatePost,
 } from '../src/pages/groupware/community/workspace/services/workspace.service';
@@ -122,6 +123,7 @@ describe('workspace service', () => {
     expect(api.apiPost).toHaveBeenCalledWith(`${BASE}/rooms`, {
       name: '새 방',
       defaultView: 'kanban',
+      notify: false,
       columns: [
         { columnId: null, name: '할 일', color: '#22c55e' },
         { columnId: null, name: '메모', color: null },
@@ -431,5 +433,18 @@ describe('워크스페이스 화면 설정의 테넌트 구분', () => {
     window.localStorage.setItem('s-erp-auth', JSON.stringify({ tenantCode: 'T1111111111' }));
     expect(loadPrefs('5', room).keyword).toBe('첫째');
     window.localStorage.clear();
+  });
+});
+
+describe('방 색상과 삭제', () => {
+  it('색상을 읽고 보내며, 삭제는 방 API를 호출한다', async () => {
+    api.apiGet.mockResolvedValueOnce({ items: [{ ...roomApi, color: '#1e88e5' }] });
+    const [room] = await listRooms();
+    expect(room.color).toBe('#1e88e5');
+    api.apiPut.mockResolvedValueOnce({ item: roomApi });
+    await saveRoom(room);
+    expect(api.apiPut.mock.calls.at(-1)?.[1]).toMatchObject({ color: '#1e88e5' });
+    await deleteRoom('7');
+    expect(api.apiDelete).toHaveBeenCalledWith(`${BASE}/rooms/7`);
   });
 });

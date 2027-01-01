@@ -16,7 +16,7 @@ import egovframework.let.groupware.community.works.domain.model.WorksColumnVO;
 import egovframework.let.groupware.community.works.domain.model.WorksOptionVO;
 
 /** 행 값의 형식 검증. 빈 값은 null이다. */
-final class WorksValueValidator {
+public final class WorksValueValidator {
 
     private static final DateTimeFormatter DATE =
             DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT);
@@ -26,19 +26,26 @@ final class WorksValueValidator {
 
     /** 새 행: 사용 중인 모든 컬럼의 값을 돌려준다. */
     static Map<String, Object> validate(List<WorksColumnVO> columns, Map<String, Object> values) {
-        return check(columns, values, false);
+        return check("c", columns, values, false);
     }
 
     /** 기존 행 수정: 보낸 컬럼만 돌려준다. 보내지 않은 컬럼은 저장된 값을 그대로 둔다. */
     static Map<String, Object> validateChanges(List<WorksColumnVO> columns, Map<String, Object> values) {
-        return check(columns, values, true);
+        return check("c", columns, values, true);
     }
 
-    private static Map<String, Object> check(List<WorksColumnVO> columns, Map<String, Object> values, boolean sentOnly) {
+    /** 값 키의 접두어가 다른 곳(방 항목 "f<id>")에서 쓴다. */
+    public static Map<String, Object> validate(String prefix, List<WorksColumnVO> columns, Map<String, Object> values,
+            boolean sentOnly) {
+        return check(prefix, columns, values, sentOnly);
+    }
+
+    private static Map<String, Object> check(String prefix, List<WorksColumnVO> columns, Map<String, Object> values,
+            boolean sentOnly) {
         Map<String, Object> source = values == null ? new LinkedHashMap<String, Object>() : values;
         Map<String, Object> result = new LinkedHashMap<>();
         for (WorksColumnVO column : columns) {
-            String key = "c" + column.getColumnId();
+            String key = prefix + column.getColumnId();
             if (sentOnly && !source.containsKey(key)) {
                 continue;
             }
@@ -65,6 +72,12 @@ final class WorksValueValidator {
         switch (column.getType()) {
             case "NUMBER":
                 return number(column, text);
+            case "PROGRESS":
+                BigDecimal progress = number(column, text);
+                if (progress.signum() < 0 || progress.compareTo(BigDecimal.valueOf(100)) > 0) {
+                    throw invalid(column, "0부터 100까지 입력하세요.");
+                }
+                return progress;
             case "DATE":
                 try {
                     return LocalDate.parse(text, DATE).format(DATE);

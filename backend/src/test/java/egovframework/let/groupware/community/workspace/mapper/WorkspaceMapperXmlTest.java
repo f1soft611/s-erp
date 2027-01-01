@@ -26,6 +26,11 @@ class WorkspaceMapperXmlTest {
 
     private Configuration parse() throws Exception {
         Configuration configuration = new Configuration();
+        // 표 보기 검색이 업무 표의 조건 조각을 함께 써서 먼저 읽는다.
+        String works = "egovframework/mapper/let/groupware/community/works/Works_SQL_postgresql.xml";
+        try (InputStream in = Resources.getResourceAsStream(works)) {
+            new XMLMapperBuilder(in, configuration, works, configuration.getSqlFragments()).parse();
+        }
         try (InputStream in = Resources.getResourceAsStream(RESOURCE)) {
             new XMLMapperBuilder(in, configuration, RESOURCE, configuration.getSqlFragments()).parse();
         }
