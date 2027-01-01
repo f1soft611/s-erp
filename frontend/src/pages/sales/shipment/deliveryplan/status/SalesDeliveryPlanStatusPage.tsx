@@ -407,7 +407,8 @@ export function SalesDeliveryPlanStatusPage({
       </Box>
     </CommonDialog> : null}
     {selected ? <CommonDialog open={historyOpen} onClose={() => setHistoryOpen(false)}
-      title="변경 이력" description={`계획번호: ${selected.planNo}`} size="lg" fullScreenOnMobile>
+      title="변경 이력"
+      actions={<Button onClick={() => setHistoryOpen(false)}>닫기</Button>} description={`계획번호: ${selected.planNo}`} size="lg" fullScreenOnMobile>
       <ChangeHistoryPanel docType="SALES_DELIVERY_PLAN" docId={selected.salesDeliveryPlanId} />
     </CommonDialog> : null}
     {orderDetail.selectedOrderId !== null ? <>

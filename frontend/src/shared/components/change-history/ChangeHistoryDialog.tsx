@@ -1,3 +1,4 @@
+import { Button } from '@mui/material';
 import type { ComponentProps } from 'react';
 import { CommonDialog } from '../CommonDialog';
 import { ChangeHistoryPanel } from './ChangeHistoryPanel';
@@ -17,7 +18,7 @@ type Props = {
 export function ChangeHistoryDialog({ open, onClose, docType, docId, description, fetchPage }: Props) {
   if (docId === null || docId === undefined) return null;
   return (
-    <CommonDialog open={open} onClose={onClose} title="변경 이력" description={description} size="lg">
+    <CommonDialog open={open} onClose={onClose} title="변경 이력" actions={<Button onClick={onClose}>닫기</Button>} description={description} size="lg">
       <ChangeHistoryPanel docType={docType} docId={docId} fetchPage={fetchPage} />
     </CommonDialog>
   );

@@ -1,5 +1,6 @@
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import {
+  Button,
   Alert, Box, Chip, Divider, IconButton, Menu, MenuItem, Stack, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, Typography,
 } from '@mui/material';
@@ -297,6 +298,7 @@ export function StockOpeningStatusDetailPanel({ item, loading, error, canEdit, o
           open={historyOpen}
           onClose={() => setHistoryOpen(false)}
           title="변경 이력"
+          actions={<Button onClick={() => setHistoryOpen(false)}>닫기</Button>}
           description={`문서번호: ${item.openingNo}`}
           size="lg"
           fullScreenOnMobile

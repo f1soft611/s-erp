@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
-import { Box, Chip, Divider, IconButton, Menu, MenuItem, Stack, Table, TableBody,
+import { Box, Button, Chip, Divider, IconButton, Menu, MenuItem, Stack, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
 import { OwnerCommentsSection } from '../../../../../../shared/components/feed/OwnerCommentsSection';
 import { useReloadKey } from '../../../../../../shared/comments/useReloadKey';
@@ -138,7 +138,8 @@ export function StatementDetailPanel({ item, loading, loadError, onRetry, canEdi
       </Stack> : null}
     </PostDetailPanel>
     {item ? <CommonDialog open={historyOpen} onClose={() => setHistoryOpen(false)}
-      title="변경 이력" description={`명세번호: ${item.statementNo}`} size="lg" fullScreenOnMobile>
+      title="변경 이력"
+      actions={<Button onClick={() => setHistoryOpen(false)}>닫기</Button>} description={`명세번호: ${item.statementNo}`} size="lg" fullScreenOnMobile>
       <ChangeHistoryPanel docType="SALES_STATEMENT" docId={item.salesStatementId} />
     </CommonDialog> : null}
   </PageAreaOverlay>;

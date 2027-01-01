@@ -1,4 +1,4 @@
-import { Box } from '@mui/material';
+import { Button, Box } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { CommonDialog } from './CommonDialog';
 
@@ -32,6 +32,7 @@ export function ImageViewerDialog({
       open={open}
       onClose={onClose}
       title={title}
+      actions={<Button onClick={onClose}>닫기</Button>}
       titleId="image-viewer-dialog-title"
       closeButtonLabel="이미지 뷰어 닫기"
       size="xl"

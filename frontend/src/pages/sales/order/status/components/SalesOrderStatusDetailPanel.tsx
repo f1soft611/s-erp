@@ -1,4 +1,5 @@
 import {
+  Button,
   Box,
   Chip,
   Divider,
@@ -343,6 +344,7 @@ export function SalesOrderStatusDetailPanel({
           open={historyOpen}
           onClose={() => setHistoryOpen(false)}
           title="변경 이력"
+          actions={<Button onClick={() => setHistoryOpen(false)}>닫기</Button>}
           description={`수주번호: ${order.orderNo}`}
           size="lg"
         >

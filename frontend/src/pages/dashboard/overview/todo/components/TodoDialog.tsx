@@ -50,12 +50,17 @@ export function TodoDialog({ todos, initialTodoId, onClose }: { todos: Todos; in
     }
   };
 
+  const [deleteSlot, setDeleteSlot] = useState<HTMLElement | null>(null);
+  const [saveSlot, setSaveSlot] = useState<HTMLElement | null>(null);
+
   const showViews = narrow ? choosing && selected === null : !(medium && selected !== null);
   const showList = !narrow || (!choosing && selected === null);
   const showDetail = selected !== null;
 
   return (
-    <CommonDialog open onClose={() => void leave(onClose)} title="내 할 일" size="xl" paperHeight="82vh" bodyMode="fill" disableBodyGutters>
+    <CommonDialog open onClose={() => void leave(onClose)} title="내 할 일" size="xl" paperHeight="82vh" bodyMode="fill" disableBodyGutters
+      footerStart={<Box ref={setDeleteSlot} sx={{ display: 'contents' }} />}
+      actions={<><Box ref={setSaveSlot} sx={{ display: 'contents' }} /><Button onClick={() => void leave(onClose)}>닫기</Button></>}>
       {board === null ? (
         <Box sx={{ p: 3 }}>{todos.error
           ? <Alert severity="warning" action={<Button color="inherit" onClick={todos.reload}>다시 조회</Button>}>할 일을 불러오지 못했습니다.</Alert>
@@ -95,7 +100,7 @@ export function TodoDialog({ todos, initialTodoId, onClose }: { todos: Todos; in
             {showList || narrow ? <TodoListPane hidden={!showList} board={board} todos={todos} view={view}
               onOpen={(todo) => { if (todo.todoId !== selected) void leave(() => setSelected(todo.todoId)); }} /> : null}
             {selected !== null ? <TodoDetail key={selected} todoId={selected} board={board} todos={todos}
-              onDirtyChange={setDirty} onClose={() => { dirty.current = false; setSelected(null); }} /> : null}
+              deleteSlot={deleteSlot} saveSlot={saveSlot} onDirtyChange={setDirty} onClose={() => { dirty.current = false; setSelected(null); }} /> : null}
           </Box>
         </Box>
       )}

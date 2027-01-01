@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
-import { Box, IconButton, Menu, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
+import { Box, Button, IconButton, Menu, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
 import { ChangeHistoryPanel } from '../../../shared/components/change-history/ChangeHistoryPanel';
 import { CommonDialog } from '../../../shared/components/CommonDialog';
 import { PageHeader } from '../../../shared/components/PageHeader';
@@ -134,7 +134,7 @@ function SalesCalendarDetailOverlay({ selected, tree, onClose }: { selected: Sal
         {commentTarget?.docType === 'SALES_ORDER' ? <OwnerCommentsSection ownerType="SALES_ORDER" ownerId={commentTarget.docId} renderContentPreview={renderGroupwareLinkPreview} onSettled={setCommentsId} /> : null}
       </Stack>
     </PostDetailPanel>
-    {commentTarget ? <CommonDialog open={historyOpen} onClose={() => setHistoryOpen(false)} title="변경 이력" description={subtitle} size="lg" fullScreenOnMobile>
+    {commentTarget ? <CommonDialog open={historyOpen} onClose={() => setHistoryOpen(false)} title="변경 이력" actions={<Button onClick={() => setHistoryOpen(false)}>닫기</Button>} description={subtitle} size="lg" fullScreenOnMobile>
       {commentTarget.docType === 'SALES_DELIVERY_PLAN' ? <ChangeHistoryPanel docType="SALES_DELIVERY_PLAN" docId={commentTarget.docId} /> : null}
       {commentTarget.docType === 'SALES_ORDER' ? <ChangeHistoryPanel docType="SALES_ORDER" docId={commentTarget.docId} /> : null}
     </CommonDialog> : null}

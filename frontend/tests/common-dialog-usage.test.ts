@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import ts from 'typescript';
 
 const sourceRoot = path.resolve(process.cwd(), 'src');
 
@@ -49,6 +50,29 @@ describe('common dialog usage', () => {
             : [],
         );
     });
+
+    expect(violations).toEqual([]);
+  });
+});
+
+describe('common dialog footer', () => {
+  it('gives every CommonDialog a bottom actions area', () => {
+    const violations = listSourceFiles(sourceRoot)
+      .filter((filePath) => filePath.endsWith('.tsx'))
+      .flatMap((filePath) => {
+        const file = ts.createSourceFile(filePath, readFileSync(filePath, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+        const found: string[] = [];
+        const visit = (node: ts.Node) => {
+          if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))
+            && node.tagName.getText(file) === 'CommonDialog'
+            && !node.attributes.properties.some((attr) => ts.isJsxAttribute(attr) && attr.name.getText(file) === 'actions')) {
+            found.push(`${path.relative(sourceRoot, filePath)}:${file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1}`);
+          }
+          ts.forEachChild(node, visit);
+        };
+        visit(file);
+        return found;
+      });
 
     expect(violations).toEqual([]);
   });

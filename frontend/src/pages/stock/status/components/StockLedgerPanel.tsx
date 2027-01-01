@@ -1,4 +1,5 @@
 import {
+  Button,
   Alert, Box, Chip, Link, Stack, Typography,
 } from '@mui/material';
 import { useMemo, type ReactNode } from 'react';
@@ -140,6 +141,7 @@ export function StockLedgerPanel({ row, view, asOf, result, loading, error, onCl
       open
       onClose={onClose}
       title="재고 수불 이력"
+      actions={<Button onClick={onClose}>닫기</Button>}
       description={`품목: ${row.materialCode ?? '-'} ${row.materialName ?? ''}`.trim()}
       size="xl"
       bodyMode="fill"

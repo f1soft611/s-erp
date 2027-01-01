@@ -1,4 +1,5 @@
 import {
+  Button,
   Box,
   Divider,
   Stack,
@@ -219,6 +220,7 @@ export function QuotationStatusDetailPanel({
           open={historyOpen}
           onClose={() => setHistoryOpen(false)}
           title="변경 이력"
+          actions={<Button onClick={() => setHistoryOpen(false)}>닫기</Button>}
           description={`견적번호: ${quotation.quotationNo}`}
           size="lg"
           fullScreenOnMobile

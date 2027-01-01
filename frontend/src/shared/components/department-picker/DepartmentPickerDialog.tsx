@@ -163,6 +163,7 @@ export function DepartmentPickerDialog({ open, onClose, onChange, onClear, selec
       size="xs"
       fullScreenOnMobile
       footerStart={onClear ? <Button color="inherit" onClick={() => { onClear(); onClose(); }}>선택 해제</Button> : undefined}
+      actions={<Button onClick={onClose}>취소</Button>}
     >
       <DepartmentPickerBody selectedId={selectedId} onChange={onChange} onPicked={onClose} />
     </CommonDialog>

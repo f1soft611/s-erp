@@ -24,6 +24,7 @@
 ### 공통 다이얼로그 및 확인
 
 - 확인, 입력, 선택, 상세 보기 등 모달 UI는 `shared/components/CommonDialog.tsx`를 사용합니다. 기능 컴포넌트에서 MUI `Dialog`를 직접 렌더링하지 않습니다.
+- 모든 `CommonDialog`는 하단 `actions` 버튼 영역을 가집니다(2027-01-01). 보기 전용 창은 "닫기", 선택 창은 "취소", 입력 창은 주 버튼과 "취소"를 두고 삭제 같은 보조 동작은 `footerStart`에 둡니다. `tests/common-dialog-usage.test.ts`가 검사합니다.
 - 확인이 필요한 작업은 `shared/hooks/useCommonConfirmDialog.tsx`를 사용하고, 확인 결과가 `true`일 때만 원래 동작을 진행합니다.
 - 확인창은 제목과 필요한 짧은 부가설명만 상단에 두고, 확인 사유와 전체 안내문은 본문 영역에 표시합니다. 긴 메시지를 제목 아래에만 두고 본문을 비워 두지 않습니다.
 - 브라우저 기본 `window.alert`, `window.confirm`, `window.prompt`는 사용하지 않습니다. 단순 성공/오류/안내는 기존 알림 컨텍스트 또는 화면 내 `Alert` 패턴을 사용합니다.

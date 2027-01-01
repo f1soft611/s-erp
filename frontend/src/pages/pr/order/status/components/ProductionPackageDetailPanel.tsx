@@ -1,4 +1,5 @@
 import {
+  Button,
   Box, Chip, Divider, Link, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
 } from '@mui/material';
 import { useState, type ReactNode } from 'react';
@@ -207,6 +208,7 @@ export function ProductionPackageDetailPanel({
           open={historyOpen}
           onClose={() => setHistoryOpen(false)}
           title="변경 이력"
+          actions={<Button onClick={() => setHistoryOpen(false)}>닫기</Button>}
           description={`포장계획번호: ${item.packageNo}`}
           size="lg"
         >
