@@ -95,6 +95,8 @@ export type NoticeComposerSubmitPayload = {
   noticeGubunCode: string;
   loginPopupYn: 'Y' | 'N';
   popupEndDate: string | null;
+  /** 새 공지 등록 때만 쓰는 전체 알림 선택 */
+  notifyAllYn?: 'Y' | 'N';
   body: string;
   bodyJson?: string;
   bodyText?: string;
@@ -109,6 +111,7 @@ export type NoticeComposerSubmitPayload = {
 };
 
 export type NoticeBoardPostSavePayload = Partial<NoticeBoardPostApi> & {
+  notifyAllYn?: 'Y' | 'N';
   temporaryImages?: Array<
     Pick<NoticeComposerEmbeddedImage, 'uploadToken' | 'fileName'>
   >;

@@ -23,6 +23,12 @@
              WHERE dn.tenant_id = n.tenant_id
                AND dn.notify_id = n.source_id
                AND er.deleted_yn = 'Y'))
+          AND NOT (n.source_type = 'NOTICE' AND EXISTS (
+              SELECT 1
+              FROM public.tb_board_post np
+             WHERE np.tenant_id = n.tenant_id
+               AND np.post_id = n.source_id
+               AND np.is_deleted = 'Y'))
     </sql>
 
     <select id="selectUnreadCount" parameterType="map" resultType="long">
@@ -41,7 +47,7 @@
                n.event_type AS eventType,
                n.source_type AS sourceType,
                n.source_id AS sourceId,
-               CASE WHEN n.source_type = 'SCHEDULE' THEN n.source_id
+               CASE WHEN n.source_type = 'SCHEDULE' THEN n.source_id WHEN n.source_type = 'NOTICE' THEN n.source_id
                     ELSE COALESCE(c.owner_id, wp.room_id, sc.owner_id, wn.app_id, rn.room_id, tr.todo_id) END AS targetId,
                to_char(COALESCE(sh.schedule_dt, pp.production_dt, pb.production_dt), 'YYYY-MM-DD') AS targetDate,
                sc.owner_type AS targetType,
@@ -127,7 +133,7 @@
                n.event_type AS eventType,
                n.source_type AS sourceType,
                n.source_id AS sourceId,
-               CASE WHEN n.source_type = 'SCHEDULE' THEN n.source_id
+               CASE WHEN n.source_type = 'SCHEDULE' THEN n.source_id WHEN n.source_type = 'NOTICE' THEN n.source_id
                     ELSE COALESCE(c.owner_id, wp.room_id, sc.owner_id, wn.app_id, rn.room_id, tr.todo_id) END AS targetId,
                to_char(COALESCE(sh.schedule_dt, pp.production_dt, pb.production_dt), 'YYYY-MM-DD') AS targetDate,
                sc.owner_type AS targetType,
@@ -247,6 +253,34 @@
                created_at AS createdAt
         FROM public.tb_notification
         WHERE notification_id = #{notificationId}
+    </select>
+
+    <!-- 전체 알림: 알림 행과 푸시 대기열을 인원수와 상관없이 한 문장으로 저장한다. -->
+    <select id="insertBroadcastNotifications" parameterType="map" resultType="long"
+            affectData="true" flushCache="true">
+        WITH inserted AS (
+            INSERT INTO public.tb_notification (
+                tenant_id, recipient_user_id, event_type, source_type, source_id, title, summary
+            )
+            SELECT u.tenant_id, u.user_id, #{eventType}, #{sourceType}, #{sourceId}, #{title}, #{summary}
+            FROM public.tb_user u
+            JOIN public.tb_login_account la
+              ON la.login_id = u.login_id
+             AND la.tenant_id = u.tenant_id
+             AND la.use_at = 'Y'
+            WHERE u.tenant_id = #{tenantId}
+              AND u.use_at = 'Y'
+              <if test="excludeLoginCode != null">
+                  AND la.login_code &lt;&gt; #{excludeLoginCode}
+              </if>
+            ON CONFLICT (tenant_id, recipient_user_id, event_type, source_type, source_id) DO NOTHING
+            RETURNING notification_id, recipient_user_id
+        ), queued AS (
+            INSERT INTO public.tb_push_outbox (notification_id, status)
+            SELECT notification_id, 'QUEUED' FROM inserted
+            ON CONFLICT (notification_id) DO NOTHING
+        )
+        SELECT recipient_user_id FROM inserted
     </select>
 
     <insert id="insertNotification" parameterType="map">

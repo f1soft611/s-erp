@@ -67,6 +67,7 @@ export function useNoticeMutations({
       noticeGubunCode,
       loginPopupYn,
       popupEndDate,
+      notifyAllYn,
       attachments,
       removedAttachmentIds,
       embeddedImages,
@@ -171,7 +172,7 @@ export function useNoticeMutations({
           setServerItemRevision((revision) => revision + 1);
           showSuccess('공지사항이 수정되었습니다.');
         } else {
-          const created = await createNoticePost(noticePayload);
+          const created = await createNoticePost({ ...noticePayload, notifyAllYn });
           const createdId = Number(created.postId ?? 0);
           if (createdId > 0) {
             // 첨부가 실패해도 글은 남는다. 다시 저장할 때 새 글이 생기지 않게 ID를 기억한다.

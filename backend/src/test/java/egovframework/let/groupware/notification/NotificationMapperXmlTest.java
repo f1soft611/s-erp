@@ -124,4 +124,29 @@ class NotificationMapperXmlTest {
             return StreamUtils.copyToString(input, StandardCharsets.UTF_8);
         }
     }
+
+    @Test
+    void broadcastInsertsNotificationsAndPushOutboxInOneStatement() throws Exception {
+        String query = selectBlock(readMapper(), "insertBroadcastNotifications").replaceAll("\\s+", " ");
+
+        assertTrue(query.contains("affectData=\"true\""));
+        assertTrue(query.contains("INSERT INTO public.tb_notification"));
+        assertTrue(query.contains("INSERT INTO public.tb_push_outbox"));
+        assertTrue(query.contains("u.tenant_id = #{tenantId}"));
+        assertTrue(query.contains("u.use_at = 'Y'"));
+        assertTrue(query.contains("la.use_at = 'Y'"));
+        assertTrue(query.contains("la.login_code &lt;&gt; #{excludeLoginCode}"));
+        assertTrue(query.contains("ON CONFLICT"));
+    }
+
+    @Test
+    void noticeNotificationsCarryThePostIdAndHideDeletedPosts() throws Exception {
+        String xml = readMapper();
+        for (String id : new String[] {"selectNotifications", "selectOwnedNotification"}) {
+            assertTrue(selectBlock(xml, id).contains("WHEN n.source_type = 'NOTICE' THEN n.source_id"));
+        }
+        String all = xml.replaceAll("\\s+", " ");
+        assertTrue(all.contains("n.source_type = 'NOTICE' AND EXISTS"));
+        assertTrue(all.contains("np.is_deleted = 'Y'"));
+    }
 }

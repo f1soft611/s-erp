@@ -1,4 +1,5 @@
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
+import CampaignOutlined from '@mui/icons-material/CampaignOutlined';
 import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
 import EventOutlined from '@mui/icons-material/EventOutlined';
 import NotificationsNoneRounded from '@mui/icons-material/NotificationsNoneRounded';
@@ -81,6 +82,10 @@ const notificationTypeIndicators: Record<NotificationEventType, { label: string;
   TODO_REMINDER: {
     label: '할 일 알림',
     icon: <NotificationsNoneRounded fontSize="small" />,
+  },
+  NOTICE_POSTED: {
+    label: '공지사항',
+    icon: <CampaignOutlined fontSize="small" />,
   },
   DIRECT_MESSAGE_RECEIVED: {
     label: '새 쪽지',
@@ -333,6 +338,7 @@ export function NotificationInboxPage() {
               options={[
                 { value: 'ALL', label: '전체 유형' },
                 { value: 'MENTION', label: '멘션' },
+                { value: 'NOTICE_POSTED', label: '공지사항' },
                 { value: 'APPROVAL_WORKFLOW', label: '전자결재' },
                 { value: 'SCHEDULE_SHARED', label: '일정 공유' },
                 { value: 'WORKS_ROW_CHANGED', label: 'Works 업무' },

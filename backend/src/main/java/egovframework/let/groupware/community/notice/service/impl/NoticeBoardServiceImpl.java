@@ -63,6 +63,7 @@ import egovframework.let.groupware.community.notice.service.NoticeBoardService;
 import egovframework.let.groupware.community.common.CommunityCategoryValidator;
 import egovframework.let.common.dto.ListResult;
 import egovframework.let.common.pagination.EgovPaginationSupport;
+import egovframework.let.groupware.notification.service.NotificationService;
 
 @Service("noticeBoardService")
 public class NoticeBoardServiceImpl extends EgovAbstractServiceImpl implements NoticeBoardService {
@@ -78,6 +79,7 @@ public class NoticeBoardServiceImpl extends EgovAbstractServiceImpl implements N
     private final CommunityCategoryValidator categoryValidator;
     private final GroupwareDocumentNoGenerator documentNoGenerator;
     private final SystemChangeHistoryService changeHistory;
+    private final NotificationService notificationService;
 
     @Resource(name = "propertiesService")
     private EgovPropertyService propertyService;
@@ -95,11 +97,20 @@ public class NoticeBoardServiceImpl extends EgovAbstractServiceImpl implements N
                 documentNoGenerator, null);
     }
 
-    @Autowired
     public NoticeBoardServiceImpl(NoticeBoardDAO noticeBoardDAO, CommonFileService commonFileService,
             CommonCommentService commonCommentService, EmbeddedImageStorageService imageStorageService,
             CommunityCategoryValidator categoryValidator, GroupwareDocumentNoGenerator documentNoGenerator,
             SystemChangeHistoryService changeHistory) {
+        this(noticeBoardDAO, commonFileService, commonCommentService, imageStorageService, categoryValidator,
+                documentNoGenerator, changeHistory, null);
+    }
+
+    @Autowired
+    public NoticeBoardServiceImpl(NoticeBoardDAO noticeBoardDAO, CommonFileService commonFileService,
+            CommonCommentService commonCommentService, EmbeddedImageStorageService imageStorageService,
+            CommunityCategoryValidator categoryValidator, GroupwareDocumentNoGenerator documentNoGenerator,
+            SystemChangeHistoryService changeHistory, NotificationService notificationService) {
+        this.notificationService = notificationService;
         this.changeHistory = changeHistory;
         this.documentNoGenerator = documentNoGenerator;
         this.noticeBoardDAO = noticeBoardDAO;
@@ -407,6 +418,11 @@ public class NoticeBoardServiceImpl extends EgovAbstractServiceImpl implements N
         NoticeBoardPostVO stored = selectForHistory(tenantId, postId);
         if (changeHistory != null && stored != null) {
             changeHistory.recordCreate(ChangeDoc.NOTICE, tenantId, actorId, postId, stored.getDocNo(), stored);
+        }
+        if (notificationService != null && "Y".equals(payload.getNotifyAllYn())) {
+            String summary = payload.getTitle().trim();
+            notificationService.broadcast(tenantId, actorId, "NOTICE_POSTED", "NOTICE", postId, "새 공지사항",
+                    summary.length() > 500 ? summary.substring(0, 500) : summary);
         }
         return getPost(tenantId, postId);
     }

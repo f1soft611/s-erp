@@ -6,6 +6,7 @@ const DOCUMENT_WRITE_PATH = '/groupware/doc/write';
 const MESSAGE_INBOX_PATH = '/groupware/messages';
 const WORKSPACE_PATH = '/groupware/community/workspace';
 const OVERVIEW_PATH = '/groupware/overview';
+const NOTICE = SHORT_LINK_DESTINATIONS.NOTICE;
 
 // 영업 문서 종류별 현황 화면 경로와 딥링크 파라미터(사양서 5.5)
 const SALES_COMMENT_TARGETS: Record<string, { path: string; param: string }> = {
@@ -72,6 +73,9 @@ export function resolveNotificationPath(item: NotificationItem): string | null {
     const room = `${WORKSPACE_PATH}?roomId=${item.targetId}`;
     return item.targetPostId ? `${room}&postId=${item.targetPostId}` : room;
   }
+  if (item.sourceType === 'NOTICE') {
+    return isPositiveId(item.targetId) ? `${NOTICE.path}?${NOTICE.param}=${item.targetId}` : null;
+  }
   // 업무 표는 방으로 옮겨 없어졌다. 예전 알림은 내용만 보여 주고 이동하지 않는다.
   if (item.sourceType === 'WORKS_EVENT') {
     return null;
@@ -107,6 +111,11 @@ export function resolveNotificationTarget(item: NotificationItem): NotificationT
     if (!target) return resolveDocumentCommentTarget(item);
     if (!isPositiveId(item.targetId)) return null;
     return { pathname: target.path, state: { shortLinkDetail: { paramName: target.param, contentId: item.targetId } } };
+  }
+  if (item.sourceType === 'NOTICE') {
+    return isPositiveId(item.targetId)
+      ? { pathname: NOTICE.path, state: { shortLinkDetail: { contentType: 'NOTICE', contentId: item.targetId, paramName: NOTICE.param } } }
+      : null;
   }
   if (item.sourceType === 'SCHEDULE') {
     return { pathname: OVERVIEW_PATH, state: item.targetDate ? { scheduleTarget: { date: item.targetDate } } : {} };

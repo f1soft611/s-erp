@@ -9,6 +9,10 @@ public interface NotificationService {
     void createEvent(Long tenantId, Long recipientUserId, String eventType, String sourceType,
             Long sourceId, String title, String summary) throws Exception;
 
+    /** 테넌트의 사용 중 계정 전원(excludeLoginCode 제외)에게 인원수와 상관없이 한 번의 저장으로 알린다. */
+    void broadcast(Long tenantId, String excludeLoginCode, String eventType, String sourceType,
+            Long sourceId, String title, String summary) throws Exception;
+
     Long unreadCount(LoginVO user) throws Exception;
 
     NotificationPageVO list(LoginVO user, Integer limit, Long beforeNotificationId, Boolean unreadOnly,
