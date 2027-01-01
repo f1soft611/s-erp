@@ -543,9 +543,12 @@ export async function updateComment(
   body: string,
   files: File[] = [],
   onUploadRetried?: () => void,
+  mentionedUserIds?: number[],
+  mentionAll?: boolean,
 ): Promise<WorkspaceComment> {
   const result = await apiPut<{ item: CommentApi }>(`${API}/posts/${postId}/comments/${commentId}`, {
     body: body.trim(),
+    ...(mentionedUserIds === undefined ? {} : { mentionedUserIds, mentionAll }),
   });
   const comment = toComment(result.item);
   const { uploaded } = await uploadAfterSave(`${API}/posts/${postId}/comments/${commentId}/attachments`, files, onUploadRetried);
@@ -638,15 +641,15 @@ export function saveGroupPrefs(userId: string, roomId: string, prefs: KanbanGrou
 }
 
 /** 방을 읽을 수 있는 멘션 가능 사용자 ID(본인 제외). */
-export type WorkspaceMentionCandidate = { userId: number; name: string; departmentName: string };
+export type WorkspaceMentionCandidate = { userId: number; name: string; departmentName: string; profileImage?: string };
 
 /** 멘션 후보가 될 수 있는 사원 목록(사원 선택 목록 API). 방 접근 가능 여부는 listMentionUserIds로 거른다. */
 export async function listMentionCandidates(): Promise<WorkspaceMentionCandidate[]> {
-  const result = await apiGet<{ resultList?: Array<{ userId?: unknown; userNm?: unknown; departmentNm?: unknown }> }>(USER_OPTIONS_API);
+  const result = await apiGet<{ resultList?: Array<{ userId?: unknown; userNm?: unknown; departmentNm?: unknown; profileImage?: string | null }> }>(USER_OPTIONS_API);
   return (result.resultList ?? []).flatMap((row) => {
     const userId = Number(row.userId);
     return Number.isSafeInteger(userId) && userId > 0
-      ? [{ userId, name: String(row.userNm ?? ''), departmentName: String(row.departmentNm ?? '') }]
+      ? [{ userId, name: String(row.userNm ?? ''), departmentName: String(row.departmentNm ?? ''), ...(row.profileImage ? { profileImage: row.profileImage } : {}) }]
       : [];
   });
 }

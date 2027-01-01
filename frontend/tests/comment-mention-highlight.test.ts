@@ -1,31 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import { filterMentionCandidates, highlightMentionsInHtml, resolveSubmittedMentions } from '../src/shared/components/feed/commentMentions';
 
+const marked = (html: string, names: string[]) => {
+  const container = document.createElement('div');
+  container.innerHTML = highlightMentionsInHtml(html, names);
+  return Array.from(container.querySelectorAll('span.comment-mention')).map((element) => element.textContent);
+};
+
 describe('highlightMentionsInHtml', () => {
   it('wraps user and @ALL mentions in a styled mention span', () => {
-    const container = document.createElement('div');
-    container.innerHTML = highlightMentionsInHtml('<p>@홍길동, 확인 부탁 @ALL</p>');
-
-    const mentions = Array.from(container.querySelectorAll('span.comment-mention'))
-      .map((element) => element.textContent);
-    expect(mentions).toEqual(['@홍길동', '@ALL']);
-    expect(container.textContent).toBe('@홍길동, 확인 부탁 @ALL');
+    expect(marked('<p>@홍길동, 확인 부탁 @ALL</p>', ['홍길동'])).toEqual(['@홍길동', '@ALL']);
   });
 
   it('does not treat e-mail addresses or link text as mentions', () => {
-    const container = document.createElement('div');
-    container.innerHTML = highlightMentionsInHtml(
-      '<p>user@example.com <a href="https://example.com">@링크</a></p>',
-    );
-
-    expect(container.querySelectorAll('span.comment-mention')).toHaveLength(0);
+    expect(marked('<p>user@example.com <a href="https://example.com">@링크</a></p>', ['링크', 'example'])).toEqual([]);
   });
 
   it('keeps mention text as text so injected markup is not executed', () => {
     const container = document.createElement('div');
-    container.innerHTML = highlightMentionsInHtml('<p>@&lt;img src=x onerror=alert(1)&gt;</p>');
+    container.innerHTML = highlightMentionsInHtml('<p>@&lt;img src=x onerror=alert(1)&gt;</p>', ['<img src=x onerror=alert(1)>']);
 
     expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('marks only known names, including honorific suffixes and names with spaces', () => {
+    expect(marked('<p>@홍길동님 @아무개 @테스트 사용자 01 @allow</p>', ['홍길동', '테스트 사용자 01']))
+      .toEqual(['@홍길동', '@테스트 사용자 01']);
+  });
+
+  it('prefers the longest name', () => {
+    expect(marked('<p>@김철수 확인</p>', ['김철', '김철수'])).toEqual(['@김철수']);
   });
 });
 
@@ -51,24 +55,35 @@ describe('filterMentionCandidates', () => {
   it('matches department names too', () => {
     expect(filterMentionCandidates(options, '영업').map((item) => item.kind === 'user' && item.userId)).toEqual([1]);
   });
+
+  it('leaves out highlight-only users', () => {
+    expect(filterMentionCandidates([{ userId: 9, name: '본인', highlightOnly: true }], '본')).toEqual([]);
+  });
 });
 
 describe('resolveSubmittedMentions', () => {
   const options = [
-    { userId: 1, name: '문서작성 테스트 사용자 01' },
-    { userId: 3, name: '문서작성 테스트 사용자 03' },
-    { userId: 7, name: '관리자' },
+    { userId: 1, name: '홍길동' },
+    { userId: 2, name: '홍길동' },
+    { userId: 3, name: '이서연' },
+    { userId: 4, name: '본인', highlightOnly: true },
   ];
 
-  it('drops selected users whose mention text was removed before submit', () => {
-    expect(resolveSubmittedMentions('@문서작성 테스트 사용자 01 확인 부탁', [3, 1], options, false))
-      .toEqual({ mentionedUserIds: [1], mentionAll: false });
+  it('notifies a unique name even with an honorific or when typed by hand', () => {
+    expect(resolveSubmittedMentions('@이서연님 확인', [], options))
+      .toEqual({ mentionedUserIds: [3], mentionAll: false });
   });
 
-  it('keeps @ALL only while the text still contains it', () => {
-    expect(resolveSubmittedMentions('모두 확인', [], options, true))
-      .toEqual({ mentionedUserIds: [], mentionAll: false });
-    expect(resolveSubmittedMentions('@ALL 확인', [], options, true))
-      .toEqual({ mentionedUserIds: [], mentionAll: true });
+  it('notifies only the picked user among same names', () => {
+    expect(resolveSubmittedMentions('@홍길동 확인', [2], options).mentionedUserIds).toEqual([2]);
+  });
+
+  it('notifies nobody for an ambiguous hand-typed name, a removed pick or a highlight-only user', () => {
+    expect(resolveSubmittedMentions('@홍길동 @본인', [3], options).mentionedUserIds).toEqual([]);
+  });
+
+  it('follows the @ALL text', () => {
+    expect(resolveSubmittedMentions('모두 확인', [], options).mentionAll).toBe(false);
+    expect(resolveSubmittedMentions('@ALL 확인', [], options).mentionAll).toBe(true);
   });
 });

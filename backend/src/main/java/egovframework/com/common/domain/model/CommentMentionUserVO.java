@@ -2,8 +2,6 @@ package egovframework.com.common.domain.model;
 
 import java.io.Serializable;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
-
 import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = "댓글 멘션 후보 사용자")
@@ -16,7 +14,9 @@ public class CommentMentionUserVO implements Serializable {
     private String userNm;
     @Schema(description = "부서명", nullable = true)
     private String departmentNm;
-    @Schema(hidden = true)
+    @Schema(description = "프로필 이미지", nullable = true)
+    private String profileImage;
+    @Schema(description = "본인 여부")
     private boolean self;
 
     public Long getUserId() { return userId; }
@@ -25,7 +25,8 @@ public class CommentMentionUserVO implements Serializable {
     public void setUserNm(String userNm) { this.userNm = userNm; }
     public String getDepartmentNm() { return departmentNm; }
     public void setDepartmentNm(String departmentNm) { this.departmentNm = departmentNm; }
-    @JsonIgnore
+    public String getProfileImage() { return profileImage; }
+    public void setProfileImage(String profileImage) { this.profileImage = profileImage; }
     public boolean isSelf() { return self; }
     public void setSelf(boolean self) { this.self = self; }
 }

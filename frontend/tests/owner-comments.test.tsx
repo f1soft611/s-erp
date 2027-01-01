@@ -76,7 +76,7 @@ describe('commonContentApi mentions', () => {
         { userId: 0, userNm: '무효' },
         { userId: 'abc', userNm: '무효2' },
         { userId: -3, userNm: '무효3' },
-        { userId: '12', userNm: '김철수' },
+        { userId: '12', userNm: '김철수', self: true, profileImage: 'data:image/png;base64,AA==' },
       ],
     });
     const rows = await api.fetchCommonMentionUsers('SALES_ORDER', 3);
@@ -84,8 +84,8 @@ describe('commonContentApi mentions', () => {
       '/api/v1/common/comments/mention-users?ownerType=SALES_ORDER&ownerId=3',
     );
     expect(rows).toEqual([
-      { userId: 11, name: '홍길동', departmentName: '영업팀' },
-      { userId: 12, name: '김철수', departmentName: undefined },
+      { userId: 11, name: '홍길동', departmentName: '영업팀', profileImage: undefined, highlightOnly: false },
+      { userId: 12, name: '김철수', departmentName: undefined, profileImage: 'data:image/png;base64,AA==', highlightOnly: true },
     ]);
   });
 });

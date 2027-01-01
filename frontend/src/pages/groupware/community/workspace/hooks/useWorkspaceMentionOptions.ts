@@ -16,7 +16,8 @@ export function useWorkspaceMentionOptions(roomId: string | null, enabled: boole
       .then(([users, userIds]) => {
         if (!active) return;
         const allowed = new Set(userIds);
-        setOptions(users.filter((user) => allowed.has(user.userId)));
+        // 태그할 수 없는 사용자(본인·방 밖)도 이미 쓴 태그를 표시할 수 있게 남긴다.
+        setOptions(users.map((user) => (allowed.has(user.userId) ? user : { ...user, highlightOnly: true })));
       })
       .catch(() => {
         if (active) setOptions([]);

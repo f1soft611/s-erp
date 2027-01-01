@@ -319,8 +319,15 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
       '댓글을 등록하지 못했습니다.',
     );
 
-  const handleEditComment = (postId: string, commentId: string, html: string, files: File[]) =>
-    guarded(() => postsState.updateComment(postId, commentId, html, files), '댓글을 수정했습니다.', '댓글을 수정하지 못했습니다.');
+  const handleEditComment = (
+    postId: string,
+    commentId: string,
+    html: string,
+    files: File[],
+    mentionedUserIds?: number[],
+    mentionAll?: boolean,
+  ) =>
+    guarded(() => postsState.updateComment(postId, commentId, html, files, mentionedUserIds, mentionAll), '댓글을 수정했습니다.', '댓글을 수정하지 못했습니다.');
 
   const handleDeleteComment = (postId: string, commentId: string) =>
     guarded(() => postsState.deleteComment(postId, commentId), '댓글을 삭제했습니다.', '댓글을 삭제하지 못했습니다.');

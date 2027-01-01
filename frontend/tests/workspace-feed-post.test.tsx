@@ -217,8 +217,8 @@ describe('WorkspaceFeedPost', () => {
     expect(fns.onAddComment).toHaveBeenCalledWith('1002', null, '<p>새 댓글</p>', [file], [], false);
     await thread.props?.onSubmitReply('cm-2', '<p>답글</p>', [], 'cm-2');
     expect(fns.onAddComment).toHaveBeenCalledWith('1002', 'cm-2', '<p>답글</p>', [], [], false);
-    await thread.props?.onEditComment('cm-2', '<p>수정</p>', []);
-    expect(fns.onEditComment).toHaveBeenCalledWith('1002', 'cm-2', '<p>수정</p>', []);
+    await thread.props?.onEditComment('cm-2', '<p>수정</p>', [], [8], false);
+    expect(fns.onEditComment).toHaveBeenCalledWith('1002', 'cm-2', '<p>수정</p>', [], [8], false);
     await thread.props?.onDeleteComment('cm-2');
     expect(fns.onDeleteComment).toHaveBeenCalledWith('1002', 'cm-2');
   });

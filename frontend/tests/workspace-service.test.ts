@@ -400,9 +400,15 @@ describe('workspace service mentions', () => {
   });
 
   it('loads mention candidates from the employee option API and drops rows without a numeric id', async () => {
-    api.apiGet.mockResolvedValue({ resultList: [{ userId: '8', userNm: '이서연', departmentNm: '영업' }, { userId: 'x', userNm: '무효' }] });
-    await expect(listMentionCandidates()).resolves.toEqual([{ userId: 8, name: '이서연', departmentName: '영업' }]);
+    api.apiGet.mockResolvedValue({ resultList: [{ userId: '8', userNm: '이서연', departmentNm: '영업', profileImage: 'p.png' }, { userId: 'x', userNm: '무효' }] });
+    await expect(listMentionCandidates()).resolves.toEqual([{ userId: 8, name: '이서연', departmentName: '영업', profileImage: 'p.png' }]);
     expect(api.apiGet).toHaveBeenCalledWith('/api/v1/co/workflow/forms/users');
+  });
+
+  it('sends mentions when a comment is edited', async () => {
+    api.apiPut.mockResolvedValue({ item: { commentId: 31, writerId: 'kim', body: 'x', createdAt: 'x', replies: [] } });
+    await updateComment('20', '31', '<p>@a</p>', [], undefined, [8], false);
+    expect(api.apiPut).toHaveBeenCalledWith(`${BASE}/posts/20/comments/31`, { body: '<p>@a</p>', mentionedUserIds: [8], mentionAll: false });
   });
 
   it('sends the mentioned user ids and the mention-all flag with a comment', async () => {

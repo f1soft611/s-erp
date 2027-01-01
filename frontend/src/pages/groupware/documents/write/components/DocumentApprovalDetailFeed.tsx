@@ -360,6 +360,7 @@ export function DocumentApprovalDetailFeed(
                 userId,
                 name: user.userNm,
                 departmentName: user.departmentNm,
+                profileImage: user.profileImage,
               }]
             : [];
         }));
@@ -385,9 +386,10 @@ export function DocumentApprovalDetailFeed(
     return () => { active = false; };
   }, [open, electronicApprovalId, approvalLineKey]);
   const documentMentionOptions = useMemo(
-    () => (mentionableUserIds
-      ? commentMentionOptions.filter((option) => mentionableUserIds.has(option.userId))
-      : []),
+    // 태그할 수 없는 사용자도 이미 쓴 태그를 표시할 수 있게 남긴다.
+    () => commentMentionOptions.map((option) => (mentionableUserIds?.has(option.userId)
+      ? option
+      : { ...option, highlightOnly: true })),
     [commentMentionOptions, mentionableUserIds],
   );
   const [reasonPopover, setReasonPopover] = useState<{
@@ -1011,6 +1013,8 @@ export function DocumentApprovalDetailFeed(
     commentId: string | number,
     content: string,
     files: File[],
+    mentionedUserIds?: number[],
+    mentionAll?: boolean,
   ) => {
     if (electronicApprovalId === null) return;
     try {
@@ -1018,6 +1022,8 @@ export function DocumentApprovalDetailFeed(
         electronicApprovalId,
         Number(commentId),
         content,
+        mentionedUserIds,
+        mentionAll,
       );
       const { failed } = await uploadCommentFiles(electronicApprovalId, Number(commentId), files);
       if (failed.length > 0) {

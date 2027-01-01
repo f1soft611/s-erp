@@ -511,13 +511,7 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         params.put("parentCommentId", parentId);
         params.put("body", body == null ? "" : body);
         Long commentId = workspaceDAO.insertComment(params);
-        if (!recipients.isEmpty()) {
-            String summary = commentSummary(body);
-            for (Long recipientUserId : recipients) {
-                notificationService.createEvent(user.getTenantId(), recipientUserId, "WORKSPACE_COMMENT_MENTION",
-                        "WORKSPACE_COMMENT", commentId, "Works 댓글에 언급되었습니다.", summary);
-            }
-        }
+        notifyCommentMentions(user, recipients, commentId, body);
         return loadComment(user, postId, commentId);
     }
 
@@ -572,6 +566,17 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         return new ArrayList<>(recipients);
     }
 
+    private void notifyCommentMentions(LoginVO user, List<Long> recipients, Long commentId, String body) throws Exception {
+        if (recipients.isEmpty()) {
+            return;
+        }
+        String summary = commentSummary(body);
+        for (Long recipientUserId : recipients) {
+            notificationService.createEvent(user.getTenantId(), recipientUserId, "WORKSPACE_COMMENT_MENTION",
+                    "WORKSPACE_COMMENT", commentId, "Works 댓글에 언급되었습니다.", summary);
+        }
+    }
+
     private String commentSummary(String html) {
         String text = html == null ? "" : html.replaceAll("<[^>]*>", "").replace("&nbsp;", " ").trim();
         if (text.length() > 500) {
@@ -586,7 +591,7 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
             throws Exception {
         accessService.requireMenuPermission(user);
         WorkspaceUserVO me = accessService.requireUser(user);
-        requirePost(user, me, postId, WorkspaceAccessService.LEVEL_WRITE, "수정 권한이 없습니다.");
+        WorkspacePostVO post = requirePost(user, me, postId, WorkspaceAccessService.LEVEL_WRITE, "수정 권한이 없습니다.").post;
         WorkspaceCommentVO comment = requireComment(user, postId, commentId);
         if (comment.isDeleted()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다.");
@@ -596,11 +601,13 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         if (isBlank(body)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "댓글 내용을 입력하세요.");
         }
+        List<Long> recipients = resolveMentionRecipients(user, me, post.getRoomId(), request);
         Map<String, Object> params = actor(user, me);
         params.put("postId", postId);
         params.put("commentId", commentId);
         params.put("body", body);
         workspaceDAO.updateComment(params);
+        notifyCommentMentions(user, recipients, commentId, body);
         return loadComment(user, postId, commentId);
     }
 

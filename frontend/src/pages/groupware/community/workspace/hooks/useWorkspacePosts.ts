@@ -257,8 +257,8 @@ export function useWorkspacePosts(
   );
 
   const updateComment = useCallback(
-    async (postId: string, commentId: string, body: string, files: File[] = []) => {
-      await mutate(() => updateCommentRequest(postId, commentId, body, files, () => void reloadRef.current()));
+    async (postId: string, commentId: string, body: string, files: File[] = [], mentionedUserIds?: number[], mentionAll?: boolean) => {
+      await mutate(() => updateCommentRequest(postId, commentId, body, files, () => void reloadRef.current(), mentionedUserIds, mentionAll));
     },
     [mutate],
   );

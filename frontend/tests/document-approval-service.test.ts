@@ -868,7 +868,10 @@ describe('document approval service', () => {
       resultCnt: 2,
     });
     await expect(createApprovalComment(41, '의견', 30)).resolves.toEqual(comment);
-    await expect(updateApprovalComment(41, 31, '수정 의견')).resolves.toEqual(comment);
+    await expect(updateApprovalComment(41, 31, '수정 의견', [8], false)).resolves.toEqual(comment);
+    expect(api.put).toHaveBeenLastCalledWith(expect.stringContaining('/41/comments/31'), {
+      content: '수정 의견', mentionedUserIds: [8], mentionAll: false,
+    });
     await deleteApprovalComment(41, 31);
     await expect(listApprovalCommentAttachments(41, 31)).resolves.toEqual([
       { fileId: 51, fileName: 'evidence.png', fileSize: 10 },
@@ -911,7 +914,7 @@ describe('document approval service', () => {
     );
     expect(api.put).toHaveBeenCalledWith(
       '/api/v1/groupware/approvals/41/comments/31',
-      { content: '수정 의견' },
+      { content: '수정 의견', mentionedUserIds: [8], mentionAll: false },
     );
     expect(api.postFormData).toHaveBeenCalledWith(
       '/api/v1/groupware/approvals/41/comments/31/attachments',

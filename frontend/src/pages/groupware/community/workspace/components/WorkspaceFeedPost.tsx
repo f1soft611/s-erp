@@ -33,7 +33,7 @@ type WorkspaceFeedPostProps = {
     mentionedUserIds: number[],
     mentionAll: boolean,
   ) => Promise<void> | void;
-  onEditComment: (postId: string, commentId: string, html: string, files: File[]) => Promise<void> | void;
+  onEditComment: (postId: string, commentId: string, html: string, files: File[], mentionedUserIds?: number[], mentionAll?: boolean) => Promise<void> | void;
   onDeleteComment: (postId: string, commentId: string) => Promise<void> | void;
   onDownloadAttachment: (attachment: WorkspaceAttachment) => void;
   /** 작성자, 또는 항목이 있는 방의 작성 권한자에게 수정 버튼을 보여준다. */
@@ -245,7 +245,9 @@ export function WorkspaceFeedPost({
           onSubmitReply={(commentId, html, files, _rootCommentId, mentionedUserIds = [], mentionAll = false) =>
             onAddComment(post.id, String(commentId), html, files, mentionedUserIds, mentionAll)
           }
-          onEditComment={(commentId, html, files) => onEditComment(post.id, String(commentId), html, files)}
+          onEditComment={(commentId, html, files, mentionedUserIds, mentionAll) =>
+            onEditComment(post.id, String(commentId), html, files, mentionedUserIds, mentionAll)
+          }
           onDeleteComment={(commentId) => onDeleteComment(post.id, String(commentId))}
           onDownloadAttachment={(commentId, attachmentId) => {
             const attachment = findComment(post.comments, String(commentId))?.attachments?.[Number(attachmentId)];

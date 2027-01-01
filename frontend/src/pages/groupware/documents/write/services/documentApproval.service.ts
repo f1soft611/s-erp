@@ -748,12 +748,14 @@ export async function updateApprovalComment(
   electronicApprovalId: number,
   commentId: number,
   content: string,
+  mentionedUserIds?: number[],
+  mentionAll?: boolean,
 ): Promise<DocumentApprovalComment> {
   requireApprovalId(electronicApprovalId, '문서 ID');
   requireApprovalId(commentId, '댓글 ID');
   const response = await apiPut<{ item?: DocumentApprovalComment }>(
     `${APPROVAL_API}/${electronicApprovalId}/comments/${commentId}`,
-    { content },
+    { content, ...(mentionedUserIds === undefined ? {} : { mentionedUserIds, mentionAll }) },
   );
   if (!isApprovalComment(response.item, electronicApprovalId)) {
     throw new Error('전자결재 댓글 수정 결과를 확인할 수 없습니다.');

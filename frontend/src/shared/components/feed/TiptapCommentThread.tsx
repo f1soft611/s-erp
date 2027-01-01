@@ -37,6 +37,10 @@ import {
   resolveSubmittedMentions,
   highlightMentionsInHtml,
   MentionHighlight,
+  MentionRef,
+  readEditorMentions,
+  unwrapMentionRefs,
+  type MentionOption,
   type MentionCandidate,
 } from './commentMentions';
 import { isCommentSubmitKey, sanitizeCommentHtml } from './commentThreadUtils';
@@ -68,11 +72,7 @@ export type FeedCommentItem = {
   attachments?: FeedCommentAttachment[];
   replies?: FeedCommentItem[];
 };
-export type CommentMentionOption = {
-  userId: number;
-  name: string;
-  departmentName?: string;
-};
+export type CommentMentionOption = MentionOption;
 export type CommentThreadProps = {
   comments?: FeedCommentItem[];
   onSubmitComment?: (
@@ -94,6 +94,8 @@ export type CommentThreadProps = {
     commentId: string | number,
     content: string,
     files: File[],
+    mentionedUserIds?: number[],
+    mentionAll?: boolean,
   ) => Promise<void> | void;
   onDeleteComment?: (commentId: string | number) => Promise<void> | void;
   onDownloadAttachment?: (
@@ -165,17 +167,24 @@ function CommentEditor({
   const [previewHtml, setPreviewHtml] = useState(initialContent);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [mentionActiveIndex, setMentionActiveIndex] = useState(0);
-  const [mentionedUserIds, setMentionedUserIds] = useState<number[]>([]);
-  const [mentionAll, setMentionAll] = useState(false);
+  const mentionNamesRef = useRef<string[]>([]);
+  mentionNamesRef.current = mentionOptions.map((option) => option.name);
   const editor = useEditor({
-    extensions: [StarterKit, Placeholder.configure({ placeholder }), ...(enableMentions ? [MentionHighlight] : [])],
+    extensions: [
+      StarterKit,
+      Placeholder.configure({ placeholder }),
+      ...(enableMentions
+        ? [MentionRef, MentionHighlight.configure({ getNames: () => mentionNamesRef.current })]
+        : []),
+    ],
     content: initialContent || '<p></p>',
     immediatelyRender: false,
     onUpdate: ({ editor: updatedEditor }) => {
       if (renderContentPreview) setPreviewHtml(updatedEditor.getHTML());
       if (enableMentions) {
         const selection = updatedEditor.state.selection.$from;
-        const textBeforeCursor = selection.parent.textBetween(0, selection.parentOffset, '\n');
+        // 네 번째 인자가 없으면 Shift+Enter 줄바꿈이 빠져 "@" 앞이 공백으로 보이지 않는다.
+        const textBeforeCursor = selection.parent.textBetween(0, selection.parentOffset, '\n', '\n');
         const match = /(?:^|\s)@([^\s@]*)$/.exec(textBeforeCursor);
         setMentionQuery(match ? match[1] : null);
         setMentionActiveIndex(0);
@@ -196,27 +205,29 @@ function CommentEditor({
     if (editor.getHTML() !== nextContent)
       editor.commands.setContent(nextContent);
   }, [editor, initialContent]);
+  const mentionNamesKey = mentionNamesRef.current.join('\n');
+  useEffect(() => {
+    // 후보가 늦게 도착해도 이미 쓴 글의 태그 표시를 다시 계산한다.
+    if (editor && enableMentions) editor.view.dispatch(editor.state.tr);
+  }, [editor, enableMentions, mentionNamesKey]);
   const submit = async () => {
     if (!editor) return;
     const editorHtml = editor.isEmpty
       ? editor.view.dom.innerHTML
       : editor.getHTML();
-    const content = sanitizeCommentHtml(editorHtml);
+    const content = sanitizeCommentHtml(unwrapMentionRefs(editorHtml));
     if (!hasCommentText(content)) return;
     const submitted = files.filter((file) => !isSettled(file));
     try {
       if (enableMentions) {
-        const mentions = resolveSubmittedMentions(
-          editor.getText(), mentionedUserIds, mentionOptions, mentionAll,
-        );
+        const { text, pickedUserIds } = readEditorMentions(editor.state.doc, mentionOptions);
+        const mentions = resolveSubmittedMentions(text, pickedUserIds, mentionOptions);
         await onSubmit(content, submitted, mentions.mentionedUserIds, mentions.mentionAll);
       } else {
         await onSubmit(content, submitted);
       }
       editor.commands.clearContent();
       setFiles((current) => current.filter((file) => hasFailed([file])));
-      setMentionedUserIds([]);
-      setMentionAll(false);
     } catch {
       // Keep the editor content and selected files when the API rejects.
     }
@@ -234,15 +245,14 @@ function CommentEditor({
   const selectMention = (candidate: MentionCandidate) => {
     if (!editor || mentionQuery === null) return;
     const cursor = editor.state.selection;
-    const start = cursor.$from.start() + cursor.$from.parentOffset - mentionQuery.length - 1;
-    const text = candidate.kind === 'all' ? '@ALL ' : `@${candidate.name} `;
-    editor.chain().focus().deleteRange({ from: start, to: cursor.from }).insertContent(text).run();
-    if (candidate.kind === 'all') {
-      setMentionAll(true);
-    } else {
-      setMentionedUserIds((current) => current.includes(candidate.userId)
-        ? current : [...current, candidate.userId]);
-    }
+    const start = cursor.from - mentionQuery.length - 1;
+    const content = candidate.kind === 'all'
+      ? '@ALL '
+      : [
+          { type: 'text', text: `@${candidate.name}`, marks: [{ type: 'mentionRef', attrs: { userId: candidate.userId } }] },
+          { type: 'text', text: ' ' },
+        ];
+    editor.chain().focus().deleteRange({ from: start, to: cursor.from }).insertContent(content).run();
     setMentionQuery(null);
   };
   return (
@@ -332,6 +342,7 @@ function CommentEditor({
           <List dense role="listbox" aria-label="멘션 대상">
             {mentionCandidates.map((candidate, index) => (
               <ListItemButton
+                sx={{ gap: 1 }}
                 key={candidate.kind === 'all' ? 'all' : candidate.userId}
                 role="option"
                 aria-selected={index === activeMentionIndex}
@@ -340,6 +351,13 @@ function CommentEditor({
                 onMouseEnter={() => setMentionActiveIndex(index)}
                 onClick={() => selectMention(candidate)}
               >
+                <ProfileAvatar
+                  aria-hidden
+                  name={candidate.kind === 'all' ? 'ALL' : candidate.name}
+                  imageUrl={candidate.kind === 'all' ? null : candidate.profileImage}
+                  fallback={candidate.kind === 'all' ? '@' : candidate.name.slice(0, 2)}
+                  sx={{ width: 24, height: 24, flexShrink: 0, fontSize: '0.6rem', fontWeight: 700 }}
+                />
                 {candidate.kind === 'all'
                   ? '@ALL - 문서 접근 사용자 전체'
                   : `${candidate.name}${candidate.departmentName ? ` · ${candidate.departmentName}` : ''}`}
@@ -691,7 +709,10 @@ function CommentItem({
                 }}
                 dangerouslySetInnerHTML={{
                   __html: props.enableMentions
-                    ? highlightMentionsInHtml(sanitizeCommentHtml(comment.content))
+                    ? highlightMentionsInHtml(
+                        sanitizeCommentHtml(comment.content),
+                        (props.mentionOptions ?? []).map((option) => option.name),
+                      )
                     : sanitizeCommentHtml(comment.content),
                 }}
               />
@@ -910,10 +931,15 @@ function CommentItem({
                 placeholder="줄바꿈 Shift+Enter, 입력 Enter"
                 submitLabel="수정"
                 isDark={isDark}
-                enableMentions={false}
+                enableMentions={props.enableMentions}
+                mentionOptions={props.mentionOptions}
                 onCancel={() => setEditingCommentId(null)}
-                onSubmit={async (content, files) => {
-                  await props.onEditComment?.(comment.id, content, files);
+                onSubmit={async (content, files, mentionedUserIds, mentionAll) => {
+                  if (props.enableMentions) {
+                    await props.onEditComment?.(comment.id, content, files, mentionedUserIds, mentionAll);
+                  } else {
+                    await props.onEditComment?.(comment.id, content, files);
+                  }
                   if (!hasFailed(files)) setEditingCommentId(null);
                 }}
               />
