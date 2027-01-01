@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { normalizeNoticeEmbeddedImage } from '../src/pages/groupware/community/notice/services/noticeBoardService';
 import {
   AuthenticatedNoticeImage,
@@ -13,9 +13,16 @@ import {
 } from '../src/pages/groupware/community/notice/components/noticeFeedUtils';
 import { noticeFeed } from '../src/pages/groupware/community/notice/data/noticeData';
 
-const { apiGetBlob } = vi.hoisted(() => ({ apiGetBlob: vi.fn() }));
+const { apiGet, apiGetBlob } = vi.hoisted(() => ({
+  apiGet: vi.fn(),
+  apiGetBlob: vi.fn(),
+}));
 
-vi.mock('../src/shared/services/apiClient', () => ({ apiGetBlob }));
+vi.mock('../src/shared/services/apiClient', () => ({ apiGet, apiGetBlob }));
+
+beforeEach(() => {
+  apiGet.mockResolvedValue({ resultList: [] });
+});
 
 function stubDecodedImage(
   width: number,
