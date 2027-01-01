@@ -101,6 +101,35 @@ class WorkspaceRoomServiceImplTest {
     }
 
     @Test
+    void savesTheRoomColorAndRejectsABadOne() throws Exception {
+        WorkspaceRoomSaveRequestVO bad = request(group("admin", member("USER", 7L)));
+        bad.setColor("red");
+        assertThat(assertThrows(ResponseStatusException.class, () -> service.createRoom(user, bad)).getReason())
+                .isEqualTo("방 색상 형식이 올바르지 않습니다.");
+
+        WorkspaceRoomSaveRequestVO good = request(group("admin", member("USER", 7L)));
+        good.setColor("#1e88e5");
+        service.createRoom(user, good);
+        ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
+        verify(dao).insertRoom(params.capture());
+        assertThat(params.getValue()).containsEntry("color", "#1e88e5");
+    }
+
+    @Test
+    void onlyARoomAdminDeletesTheRoom() throws Exception {
+        service.deleteRoom(user, 10L);
+        verify(access).requireRoomLevel(user, me, 10L, WorkspaceAccessService.LEVEL_ADMIN, "방 삭제 권한이 없습니다.");
+        ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
+        verify(dao).softDeleteRoom(params.capture());
+        assertThat(params.getValue()).containsEntry("tenantId", 1L).containsEntry("roomId", 10L);
+
+        when(access.requireRoomLevel(any(), any(), anyLong(), anyInt(), anyString()))
+                .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "방 삭제 권한이 없습니다."));
+        assertThat(statusOf(() -> service.deleteRoom(user, 11L))).isEqualTo(HttpStatus.FORBIDDEN);
+        verify(dao).softDeleteRoom(anyMap());
+    }
+
+    @Test
     void createRejectsInvalidSettingsWithSpecMessages() throws Exception {
         WorkspaceRoomSaveRequestVO blank = request(group("admin", member("USER", 7L)));
         blank.setName("  ");

@@ -472,6 +472,7 @@ type F1GridColumnType =
   | 'number'
   | 'decimal'
   | 'currency'
+  | 'progress'
   | 'date'
   | 'datetime'
   | 'time'
@@ -503,6 +504,19 @@ interface F1GridColumn<T> {
   hidden?: boolean;
   pinned?: 'left' | 'right';
 }
+```
+
+## progress 컬럼 (2027-01-01)
+
+`type: 'progress'` 는 0~100 진행률이다. 편집기·정렬·필터·붙여넣기·Excel 내보내기·상세검색은 `number` 와 같고, 셀은 캡슐 막대로 보여 준다(100은 `✓ 완료`, 빈 값은 빈 칸).
+
+- `min`/`max` 를 생략하면 0/100이다.
+- `renderCell` 을 주면 기본 막대 대신 사용한다.
+- `progressColor(row)` 로 행마다 막대 색을 정한다(연한 바탕 + 진한 채움). 생략하거나 `undefined` 를 돌려주면 기본 파랑, 100은 초록이다.
+- 소수점 모듈 정책(`GRID_DECIMAL_*`)은 적용하지 않는다.
+
+```typescript
+{ field: 'progress', headerName: '진행률', type: 'progress', editable: true, width: 160 }
 ```
 
 ## 컬럼 확장 API (표시 커스터마이징)

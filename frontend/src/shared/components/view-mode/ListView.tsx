@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Box, Chip, Stack, Typography } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import type { CommonViewItem } from './commonViewTypes';
 import { ViewModePagination } from './ViewModePagination';
@@ -77,11 +78,15 @@ export function ListView<T extends CommonViewItem>({
             size="small"
             color={item.statusColor ?? 'default'}
             variant={item.statusVariant ?? 'outlined'}
+            data-status-color={item.statusColorHex}
             sx={{
               flexShrink: 0,
               height: 22,
               fontWeight: 700,
               borderRadius: '4px',
+              ...(item.statusColorHex
+                ? { borderColor: item.statusColorHex, color: item.statusColorHex, bgcolor: alpha(item.statusColorHex, 0.08) }
+                : {}),
             }}
           />
         ) : null;

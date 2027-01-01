@@ -30,6 +30,8 @@ function isNotificationItem(value: unknown): value is NotificationItem {
       && value.sourceType === 'SCHEDULE')
     || (value.eventType === 'WORKS_ROW_CHANGED'
       && value.sourceType === 'WORKS_EVENT')
+    || (value.eventType === 'WORKSPACE_POST_CHANGED'
+      && value.sourceType === 'WORKSPACE_EVENT')
     || (value.eventType === 'TODO_REMINDER'
       && value.sourceType === 'TODO_REMINDER');
   return allowedPair

@@ -89,7 +89,7 @@ class UnifiedSearchDAOTest {
             SearchDocType type = rule.getDocType();
             if (type == SearchDocType.WORKSPACE_POST) {
                 assertThat(s).contains("FROM tb_groupware_workspace_post h WHERE h.tenant_id = b.tenant_id AND "
-                        + "h.post_id = b.parent_id AND EXISTS (SELECT 1 FROM tb_groupware_workspace_group g");
+                        + "h.post_id = b.parent_id AND h.deleted_yn = 'N' AND EXISTS (SELECT 1 FROM tb_groupware_workspace_group g");
             } else if (type != null) {
                 // 업무 문서는 작성자와 관계없이(메뉴 READ 는 ownerRules 에서 거른다), 자료실만 내 게시글.
                 assertThat(s).as(rule.getOwnerType()).contains("FROM " + type.getTable()

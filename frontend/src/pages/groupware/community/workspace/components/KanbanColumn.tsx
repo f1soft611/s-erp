@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from 'react';
+import { useState, type DragEvent, type ReactNode } from 'react';
 import UnfoldMoreRounded from '@mui/icons-material/UnfoldMoreRounded';
 import { Box, Button, ButtonBase, Stack, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
@@ -16,6 +16,10 @@ type KanbanColumnProps = {
   onOpenPost: (postId: string) => void;
   currentUserId?: string;
   onEditPost?: (postId: string) => void;
+  /** 항목이 있는 방: 작성자가 아니어도 상태·항목 값을 고친다. */
+  editAnyPost?: boolean;
+  /** 칸 이름 앞에 붙는 것(항목 묶음의 색 고르기·사진). */
+  headerStart?: ReactNode;
   onToggleCollapse?: (columnId: string) => void;
   /** 좁은 화면의 탭 보기에서 한 컬럼을 화면 폭 전체로 보여준다. */
   fullWidth?: boolean;
@@ -38,6 +42,8 @@ export function KanbanColumn({
   onOpenPost,
   currentUserId,
   onEditPost,
+  editAnyPost = false,
+  headerStart,
   onToggleCollapse,
   fullWidth = false,
   totalCount,
@@ -96,6 +102,8 @@ export function KanbanColumn({
         spacing={collapsed ? 1 : 0}
         sx={{ alignItems: 'center', justifyContent: 'space-between', px: 1.25, py: 1 }}
       >
+        <Box sx={{ display: 'flex', flexDirection: collapsed ? 'column' : 'row', alignItems: 'center', gap: 0.75, minWidth: 0, ...(collapsed ? { order: 2 } : {}) }}>
+        {headerStart}
         <Typography
           component="h3"
           variant="subtitle2"
@@ -110,6 +118,7 @@ export function KanbanColumn({
             {totalCount ?? posts.length}
           </Typography>
         </Typography>
+        </Box>
         {onToggleCollapse ? (
           <ButtonBase
             aria-label={collapsed ? `${column.name} 컬럼 펼치기` : `${column.name} 컬럼 접기`}
@@ -134,7 +143,7 @@ export function KanbanColumn({
                 canWrite={canWrite}
                 moveTargets={otherColumns}
                 onOpen={onOpenPost}
-                onEdit={currentUserId && onEditPost && post.authorId === currentUserId ? () => onEditPost(post.id) : undefined}
+                onEdit={currentUserId && onEditPost && (post.authorId === currentUserId || (editAnyPost && canWrite)) ? () => onEditPost(post.id) : undefined}
                 onMove={(columnId) => onMovePost(post.id, columnId)}
               />
             ))

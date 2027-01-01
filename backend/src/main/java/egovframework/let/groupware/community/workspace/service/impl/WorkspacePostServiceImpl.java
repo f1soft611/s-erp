@@ -24,9 +24,15 @@ import egovframework.let.groupware.shared.service.GroupwareDocumentNoGenerator;
 import egovframework.let.system.history.change.service.ChangeDoc;
 import egovframework.let.system.history.change.service.SystemChangeHistoryService;
 import egovframework.let.groupware.shared.service.GroupwareDocumentNoGenerator.DocType;
+import egovframework.let.groupware.community.works.domain.model.WorksImportRowVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceAttachmentVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceColumnCountVO;
+import egovframework.let.groupware.community.works.service.impl.WorksJson;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceColumnVO;
+import egovframework.let.groupware.community.workspace.domain.model.WorkspaceFieldGroupVO;
+import egovframework.let.groupware.community.workspace.domain.model.WorkspaceFieldVO;
+import egovframework.let.groupware.community.workspace.domain.model.WorkspaceRoomVO;
+import egovframework.let.groupware.community.workspace.domain.model.WorkspaceSheetSaveRequestVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentLocationVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentSaveRequestVO;
 import egovframework.let.groupware.community.workspace.domain.model.WorkspaceCommentVO;
@@ -49,6 +55,8 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
     private static final String COMMENT_NOT_FOUND = "댓글을 찾을 수 없습니다.";
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 50;
+    private static final int SHEET_PAGE_SIZE = 100;
+    private static final int SHEET_MAX_BATCH = 500;
     private static final String BAD_CURSOR = "조회 위치가 올바르지 않습니다.";
     private static final java.util.regex.Pattern CURSOR_PATTERN =
             java.util.regex.Pattern.compile("^(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\.\\d{6})\\|(\\d{1,18})$");
@@ -61,6 +69,7 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
 
     private final GroupwareDocumentNoGenerator documentNoGenerator;
     private final SystemChangeHistoryService changeHistory;
+    private final WorkspaceFieldSupport fieldSupport;
 
     public WorkspacePostServiceImpl(WorkspaceDAO workspaceDAO, WorkspaceAccessService accessService,
             CommonFileService commonFileService, RichTextDocumentSanitizer sanitizer,
@@ -68,11 +77,20 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         this(workspaceDAO, accessService, commonFileService, sanitizer, notificationService, documentNoGenerator, null);
     }
 
-    @org.springframework.beans.factory.annotation.Autowired
     public WorkspacePostServiceImpl(WorkspaceDAO workspaceDAO, WorkspaceAccessService accessService,
             CommonFileService commonFileService, RichTextDocumentSanitizer sanitizer,
             NotificationService notificationService, GroupwareDocumentNoGenerator documentNoGenerator,
             SystemChangeHistoryService changeHistory) {
+        this(workspaceDAO, accessService, commonFileService, sanitizer, notificationService, documentNoGenerator,
+                changeHistory, new WorkspaceFieldSupport(workspaceDAO, null));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public WorkspacePostServiceImpl(WorkspaceDAO workspaceDAO, WorkspaceAccessService accessService,
+            CommonFileService commonFileService, RichTextDocumentSanitizer sanitizer,
+            NotificationService notificationService, GroupwareDocumentNoGenerator documentNoGenerator,
+            SystemChangeHistoryService changeHistory, WorkspaceFieldSupport fieldSupport) {
+        this.fieldSupport = fieldSupport;
         this.changeHistory = changeHistory;
         this.documentNoGenerator = documentNoGenerator;
         this.workspaceDAO = workspaceDAO;
@@ -112,6 +130,29 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
     @Override
     public WorkspacePostPageVO listPosts(LoginVO user, Long roomId, Integer size, String cursor, Long columnId)
             throws Exception {
+        return listPosts(user, roomId, size, cursor, columnId, null, null);
+    }
+
+    @Override
+    public List<WorkspaceFieldGroupVO> listFieldGroups(LoginVO user, Long roomId, Long fieldId) throws Exception {
+        accessService.requireMenuPermission(user);
+        WorkspaceUserVO me = accessService.requireUser(user);
+        accessService.requireRoomLevel(user, me, roomId, WorkspaceAccessService.LEVEL_READ, "");
+        return fieldSupport.groups(user.getTenantId(), roomId, requireField(user, roomId, fieldId));
+    }
+
+    private WorkspaceFieldVO requireField(LoginVO user, Long roomId, Long fieldId) throws Exception {
+        for (WorkspaceFieldVO field : fieldSupport.load(user.getTenantId(), roomId)) {
+            if (field.getFieldId().equals(fieldId)) {
+                return field;
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "항목을 확인해 주세요.");
+    }
+
+    @Override
+    public WorkspacePostPageVO listPosts(LoginVO user, Long roomId, Integer size, String cursor, Long columnId,
+            Long groupFieldId, String groupValue) throws Exception {
         accessService.requireMenuPermission(user);
         WorkspaceUserVO me = accessService.requireUser(user);
         accessService.requireRoomLevel(user, me, roomId, WorkspaceAccessService.LEVEL_READ, "");
@@ -127,6 +168,10 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
 
         Map<String, Object> postParams = params(user, "roomId", roomId);
         postParams.put("columnId", columnId);
+        if (groupFieldId != null) {
+            postParams.put("groupKey", "f" + requireField(user, roomId, groupFieldId).getFieldId());
+            postParams.put("groupValue", groupValue == null ? "" : groupValue);
+        }
         Map<String, Object> countParams = new HashMap<>(postParams);
         if (cursorParts != null) {
             postParams.put("cursorCreatedAt", cursorParts[0]);
@@ -159,6 +204,14 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
     public WorkspacePostVO createPost(LoginVO user, Long roomId, WorkspacePostSaveRequestVO request) throws Exception {
         accessService.requireMenuPermission(user);
         WorkspaceUserVO me = accessService.requireUser(user);
+        WorkspaceNotices notices = notices(user, me);
+        WorkspacePostVO created = create(user, me, roomId, request, notices);
+        notices.send();
+        return created;
+    }
+
+    private WorkspacePostVO create(LoginVO user, WorkspaceUserVO me, Long roomId, WorkspacePostSaveRequestVO request,
+            WorkspaceNotices notices) throws Exception {
         accessService.requireRoomLevel(user, me, roomId, WorkspaceAccessService.LEVEL_WRITE, SAVE_DENIED);
         String title = requireTitle(request);
 
@@ -172,14 +225,19 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         params.put("columnId", columnId);
         params.put("title", title);
         params.put("body", sanitizeBody(request.getBody()));
+        List<WorkspaceFieldVO> fields = fieldSupport.load(user.getTenantId(), roomId);
+        params.put("valuesJson", WorksJson.write(fieldSupport.merge(user.getTenantId(), fields,
+                progressFieldId(user, roomId, fields), null, request.getValues())));
         params.put("docNo", documentNoGenerator.issue(DocType.WORKSPACE, user.getTenantId()));
         Long postId = workspaceDAO.insertPost(params);
         WorkspacePostVO created = loadPost(user, postId);
         fillColumnName(columns, created);
+        fillFieldValues(user, fields, created);
         if (changeHistory != null) {
             changeHistory.recordCreate(ChangeDoc.WORKSPACE_POST, user.getTenantId(), user.getId(), postId,
                     created.getDocNo(), created);
         }
+        notices.add(created, WorkspaceNotices.Action.CREATED);
         return created;
     }
 
@@ -187,10 +245,25 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
     @Transactional(rollbackFor = Exception.class)
     public WorkspacePostVO updatePost(LoginVO user, Long postId, WorkspacePostSaveRequestVO request) throws Exception {
         accessService.requireMenuPermission(user);
+        WorkspaceNotices notices = notices(user, accessService.requireUser(user));
+        WorkspacePostVO updated = update(user, postId, request, false, notices);
+        notices.send();
+        return updated;
+    }
+
+    /** keepBody: 표에서 저장할 때는 저장된 본문을 그대로 둔다. */
+    private WorkspacePostVO update(LoginVO user, Long postId, WorkspacePostSaveRequestVO request, boolean keepBody,
+            WorkspaceNotices notices) throws Exception {
+        accessService.requireMenuPermission(user);
         WorkspaceUserVO me = accessService.requireUser(user);
         WorkspacePostVO post = requirePost(user, me, postId, WorkspaceAccessService.LEVEL_WRITE, "수정 권한이 없습니다.").post;
-        requireOwner(user, post.getWriterId(), "수정 권한이 없습니다.");
-        String title = requireTitle(request);
+        List<WorkspaceFieldVO> fields = fieldSupport.load(user.getTenantId(), post.getRoomId());
+        // 항목이 있는 방은 작성자가 아니어도 상태·항목 값을 고친다. 제목·본문은 작성자만.
+        boolean author = user.getId().equals(post.getWriterId());
+        if (!author && fields.isEmpty()) {
+            requireOwner(user, post.getWriterId(), "수정 권한이 없습니다.");
+        }
+        String title = author ? requireTitle(request) : null;
 
         List<WorkspaceColumnVO> columns = columnsOf(user, post.getRoomId());
         Long columnId = post.getColumnId();
@@ -200,14 +273,196 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         Map<String, Object> params = actor(user, me);
         params.put("postId", postId);
         params.put("columnId", columnId);
-        params.put("title", title);
-        params.put("body", sanitizeBody(request.getBody()));
-        workspaceDAO.updatePost(params);
+        params.put("expectedUpdatedAt", StringUtils.hasText(request.getUpdatedAt()) ? request.getUpdatedAt() : null);
+        params.put("valuesJson", request.getValues() == null ? null
+                : WorksJson.write(fieldSupport.merge(user.getTenantId(), fields,
+                        progressFieldId(user, post.getRoomId(), fields), valuesOf(post), request.getValues())));
+        int changed;
+        if (author) {
+            params.put("title", title);
+            params.put("body", keepBody ? post.getBody() : sanitizeBody(request.getBody()));
+            changed = workspaceDAO.updatePost(params);
+        } else {
+            changed = workspaceDAO.updatePostValues(params);
+        }
+        if (changed == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "다른 사용자가 먼저 수정했습니다. 다시 열어 주세요.");
+        }
         WorkspacePostVO updated = loadPost(user, postId);
+        fillFieldValues(user, fields, post);
+        fillFieldValues(user, fields, updated);
         fillColumnName(columns, post);
         fillColumnName(columns, updated);
         recordUpdate(user, postId, post, updated);
+        notifyChange(notices, post, updated);
         return updated;
+    }
+
+    @Override
+    public WorkspacePostPageVO listSheet(LoginVO user, Long roomId, int page, String keyword, String createdFrom,
+            String createdTo, String filters, String statusIds) throws Exception {
+        accessService.requireMenuPermission(user);
+        WorkspaceUserVO me = accessService.requireUser(user);
+        accessService.requireRoomLevel(user, me, roomId, WorkspaceAccessService.LEVEL_READ, "");
+        Map<String, Object> params = WorkspaceSheetCondition.params(fieldSupport, user.getTenantId(), roomId,
+                keyword, createdFrom, createdTo, filters, statusIds);
+        params.put("size", SHEET_PAGE_SIZE);
+        params.put("offset", (Math.max(page, 1) - 1) * SHEET_PAGE_SIZE);
+        List<WorkspacePostVO> rows = workspaceDAO.selectSheetRows(params);
+        if (rows == null) {
+            rows = new ArrayList<>();
+        }
+        fillValues(user, rows);
+        WorkspacePostPageVO result = new WorkspacePostPageVO();
+        result.setItems(rows);
+        result.setTotalCount(workspaceDAO.selectSheetCount(params));
+        return result;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void saveSheet(LoginVO user, Long roomId, WorkspaceSheetSaveRequestVO request) throws Exception {
+        accessService.requireMenuPermission(user);
+        WorkspaceUserVO me = accessService.requireUser(user);
+        accessService.requireRoomLevel(user, me, roomId, WorkspaceAccessService.LEVEL_WRITE, SAVE_DENIED);
+        if (request == null || request.getCreated().size() + request.getUpdated().size()
+                + request.getDeleted().size() > SHEET_MAX_BATCH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "한 번에 500행까지 저장할 수 있습니다.");
+        }
+        WorkspaceNotices notices = notices(user, me);
+        for (WorkspacePostSaveRequestVO row : request.getCreated()) {
+            try {
+                create(user, me, roomId, row, notices);
+            } catch (ResponseStatusException e) {
+                throw named(row.getTitle(), e);
+            }
+        }
+        for (WorkspacePostSaveRequestVO row : request.getUpdated()) {
+            WorkspacePostVO post = requireRow(user, roomId, row.getPostId());
+            try {
+                if (!user.getId().equals(post.getWriterId()) && row.getTitle() != null
+                        && !row.getTitle().trim().equals(post.getTitle())) {
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "제목은 작성자만 바꿀 수 있습니다.");
+                }
+                WorkspacePostSaveRequestVO change = new WorkspacePostSaveRequestVO();
+                change.setTitle(row.getTitle() == null ? post.getTitle() : row.getTitle());
+                change.setColumnId(row.getColumnId() == null ? post.getColumnId() : row.getColumnId());
+                change.setValues(row.getValues());
+                change.setUpdatedAt(row.getUpdatedAt());
+                update(user, row.getPostId(), change, true, notices);
+            } catch (ResponseStatusException e) {
+                throw named(post.getTitle(), e);
+            }
+        }
+        for (WorkspacePostSaveRequestVO row : request.getDeleted()) {
+            WorkspacePostVO post = requireRow(user, roomId, row.getPostId());
+            try {
+                if (row.getUpdatedAt() == null || !row.getUpdatedAt().equals(post.getUpdatedAt())) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "다른 사용자가 먼저 수정했습니다. 다시 조회해 주세요.");
+                }
+                delete(user, me, row.getPostId(), notices);
+            } catch (ResponseStatusException e) {
+                throw named(post.getTitle(), e);
+            }
+        }
+        notices.send();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int importSheet(LoginVO user, Long roomId, List<WorksImportRowVO> rows) throws Exception {
+        accessService.requireMenuPermission(user);
+        WorkspaceUserVO me = accessService.requireUser(user);
+        accessService.requireRoomLevel(user, me, roomId, WorkspaceAccessService.LEVEL_WRITE, SAVE_DENIED);
+        if (rows == null || rows.isEmpty() || rows.size() > SHEET_MAX_BATCH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "한 번에 1~500행을 올릴 수 있습니다.");
+        }
+        List<WorkspacePostSaveRequestVO> requests =
+                fieldSupport.importPosts(user.getTenantId(), roomId, columnsOf(user, roomId), rows);
+        // 화면에서 쓴 글과 같은 경로로 넣어 문서번호와 이력이 똑같이 남는다.
+        WorkspaceNotices notices = notices(user, me);
+        for (WorkspacePostSaveRequestVO request : requests) {
+            create(user, me, roomId, request, notices);
+        }
+        notices.send();
+        return requests.size();
+    }
+
+    /** 요청의 글 번호가 이 방의 글인지 확인한다. */
+    private WorkspacePostVO requireRow(LoginVO user, Long roomId, Long postId) throws Exception {
+        WorkspacePostVO post = postId == null ? null : workspaceDAO.selectPostById(params(user, "postId", postId));
+        if (post == null || !roomId.equals(post.getRoomId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "글을 찾을 수 없습니다.");
+        }
+        return post;
+    }
+
+    private static ResponseStatusException named(String title, ResponseStatusException e) {
+        // 표에는 '다시 열기'가 없으므로 동시 수정 안내는 다시 조회로 알린다.
+        String reason = e.getStatus() == HttpStatus.CONFLICT ? "다른 사용자가 먼저 수정했습니다. 다시 조회해 주세요." : e.getReason();
+        return new ResponseStatusException(e.getStatus(), "'" + (title == null ? "" : title) + "': " + reason);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public WorkspacePostVO updateValues(LoginVO user, Long postId, WorkspacePostSaveRequestVO request) throws Exception {
+        accessService.requireMenuPermission(user);
+        WorkspaceUserVO me = accessService.requireUser(user);
+        WorkspacePostVO post = requirePost(user, me, postId, WorkspaceAccessService.LEVEL_WRITE, SAVE_DENIED).post;
+        List<WorkspaceFieldVO> fields = fieldSupport.load(user.getTenantId(), post.getRoomId());
+        if (fields.isEmpty() || request == null || request.getValues() == null || request.getValues().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "바꿀 항목 값이 없습니다.");
+        }
+        Map<String, Object> sent = new LinkedHashMap<>(request.getValues());
+        fieldSupport.fillDepartments(user.getTenantId(), fields, sent);
+
+        Map<String, Object> params = actor(user, me);
+        params.put("postId", postId);
+        params.put("columnId", post.getColumnId());
+        params.put("expectedUpdatedAt", StringUtils.hasText(request.getUpdatedAt()) ? request.getUpdatedAt() : null);
+        params.put("valuesJson", WorksJson.write(fieldSupport.merge(user.getTenantId(), fields,
+                progressFieldId(user, post.getRoomId(), fields), valuesOf(post), sent)));
+        if (workspaceDAO.updatePostValues(params) == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "다른 사용자가 먼저 수정했습니다. 다시 열어 주세요.");
+        }
+        WorkspacePostVO updated = loadPost(user, postId);
+        List<WorkspaceColumnVO> columns = columnsOf(user, post.getRoomId());
+        fillColumnName(columns, post);
+        fillColumnName(columns, updated);
+        fillFieldValues(user, fields, post);
+        fillFieldValues(user, fields, updated);
+        recordUpdate(user, postId, post, updated);
+        WorkspaceNotices notices = notices(user, me);
+        notifyChange(notices, post, updated);
+        notices.send();
+        return updated;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deletePost(LoginVO user, Long postId) throws Exception {
+        accessService.requireMenuPermission(user);
+        WorkspaceUserVO me = accessService.requireUser(user);
+        WorkspaceNotices notices = notices(user, me);
+        delete(user, me, postId, notices);
+        notices.send();
+    }
+
+    private void delete(LoginVO user, WorkspaceUserVO me, Long postId, WorkspaceNotices notices) throws Exception {
+        RankedPost found = requirePost(user, me, postId, WorkspaceAccessService.LEVEL_WRITE, "삭제 권한이 없습니다.");
+        if (!user.getId().equals(found.post.getWriterId()) && found.rank < WorkspaceAccessService.LEVEL_ADMIN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "삭제 권한이 없습니다.");
+        }
+        fillColumnName(columnsOf(user, found.post.getRoomId()), found.post);
+        fillFieldValues(user, fieldSupport.load(user.getTenantId(), found.post.getRoomId()), found.post);
+        Map<String, Object> params = actor(user, me);
+        params.put("postId", postId);
+        workspaceDAO.softDeletePost(params);
+        if (changeHistory != null) {
+            changeHistory.recordDelete(ChangeDoc.WORKSPACE_POST, user.getTenantId(), user.getId(), postId,
+                    found.post.getDocNo(), found.post);
+        }
+        notices.add(found.post, WorkspaceNotices.Action.DELETED);
     }
 
     @Override
@@ -230,6 +485,9 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         fillColumnName(columns, post);
         fillColumnName(columns, moved);
         recordUpdate(user, postId, post, moved);
+        WorkspaceNotices notices = notices(user, me);
+        notifyChange(notices, post, moved);
+        notices.send();
         return moved;
     }
 
@@ -480,6 +738,19 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         }
     }
 
+    private WorkspaceNotices notices(LoginVO user, WorkspaceUserVO me) {
+        return new WorkspaceNotices(workspaceDAO, notificationService, user, me.getUserId());
+    }
+
+    /** 알림은 상태나 항목 값이 바뀐 경우만. 본문·제목만 고친 것은 알리지 않는다. */
+    private static void notifyChange(WorkspaceNotices notices, WorkspacePostVO before, WorkspacePostVO after)
+            throws Exception {
+        if (!java.util.Objects.equals(before.getColumnId(), after.getColumnId())
+                || !valuesOf(before).equals(valuesOf(after))) {
+            notices.add(after, WorkspaceNotices.Action.UPDATED);
+        }
+    }
+
     /** 이력에 컬럼 ID 대신 보일 상태 이름을 채운다. 저장 시점의 이름을 남긴다. */
     private void fillColumnName(List<WorkspaceColumnVO> columns, WorkspacePostVO post) {
         for (WorkspaceColumnVO column : columns) {
@@ -490,12 +761,48 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         }
     }
 
+    private static Map<String, Object> valuesOf(WorkspacePostVO post) {
+        return WorksJson.readValues(post.getValuesJson());
+    }
+
+    private Long progressFieldId(LoginVO user, Long roomId, List<WorkspaceFieldVO> fields) throws Exception {
+        if (fields.isEmpty()) {
+            return null;
+        }
+        WorkspaceRoomVO room = workspaceDAO.selectRoomById(params(user, "roomId", roomId));
+        return room == null ? null : room.getProgressFieldId();
+    }
+
+    /** 이력에 항목 ID 대신 이름과 보이는 값을 남긴다. */
+    private void fillFieldValues(LoginVO user, List<WorkspaceFieldVO> fields, WorkspacePostVO post) throws Exception {
+        if (!fields.isEmpty()) {
+            post.setFieldValues(fieldSupport.display(user.getTenantId(), fields, valuesOf(post)));
+        }
+    }
+
+    /** 응답의 항목 값과 표시 이름. 항목은 방마다 한 번만 읽는다. */
+    private void fillValues(LoginVO user, List<WorkspacePostVO> posts) throws Exception {
+        Map<Long, List<WorkspaceFieldVO>> byRoom = new HashMap<>();
+        for (WorkspacePostVO post : posts) {
+            List<WorkspaceFieldVO> fields = byRoom.get(post.getRoomId());
+            if (fields == null) {
+                fields = fieldSupport.load(user.getTenantId(), post.getRoomId());
+                byRoom.put(post.getRoomId(), fields);
+            }
+            if (!fields.isEmpty()) {
+                post.setValues(valuesOf(post));
+                post.setLabels(fieldSupport.labels(user.getTenantId(), fields, post.getValues()));
+            }
+        }
+    }
+
     private WorkspacePostVO loadPost(LoginVO user, Long postId) throws Exception {
         WorkspacePostVO post = workspaceDAO.selectPostById(params(user, "postId", postId));
         if (post == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "글을 찾을 수 없습니다.");
         }
         post.setAttachments(toAttachments(commonFileService.listFiles(user.getTenantId(), POST_FILE_OWNER, postId), postId, null));
+        fillValues(user, Collections.singletonList(post));
         return post;
     }
 
@@ -527,6 +834,7 @@ public class WorkspacePostServiceImpl implements WorkspacePostService {
         Map<Long, List<CommonFileVO>> postFiles = commonFileService.listFilesByOwnerIds(user.getTenantId(), POST_FILE_OWNER, postIds);
         Map<Long, List<CommonFileVO>> commentFiles = commonFileService.listFilesByOwnerIds(user.getTenantId(), COMMENT_FILE_OWNER, commentIds);
 
+        fillValues(user, posts);
         Map<Long, WorkspacePostVO> byId = new LinkedHashMap<>();
         for (WorkspacePostVO post : posts) {
             post.setAttachments(toAttachments(postFiles.get(post.getPostId()), post.getPostId(), null));

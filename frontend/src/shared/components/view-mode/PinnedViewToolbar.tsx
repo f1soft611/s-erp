@@ -12,6 +12,8 @@ type PinnedViewToolbarProps = {
   filterAction?: ReactNode;
   enableFileView?: boolean;
   enableKanbanView?: boolean;
+  enableGridView?: boolean;
+  enableGanttView?: boolean;
 };
 
 export function PinnedViewToolbar({
@@ -23,6 +25,8 @@ export function PinnedViewToolbar({
   filterAction,
   enableFileView = false,
   enableKanbanView = false,
+  enableGridView = false,
+  enableGanttView = false,
 }: PinnedViewToolbarProps) {
   return (
     <Box
@@ -41,7 +45,7 @@ export function PinnedViewToolbar({
         </Typography>}
         {filterAction}
       </Box>
-      <ViewModeToggle mode={mode} onChange={onChange} ariaLabel={modeLabel} enableFileView={enableFileView} enableKanbanView={enableKanbanView} />
+      <ViewModeToggle mode={mode} onChange={onChange} ariaLabel={modeLabel} enableFileView={enableFileView} enableKanbanView={enableKanbanView} enableGridView={enableGridView} enableGanttView={enableGanttView} />
     </Box>
   );
 }

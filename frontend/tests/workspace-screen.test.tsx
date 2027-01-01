@@ -1,4 +1,4 @@
-import { fetchApps } from '../src/pages/groupware/community/works/services/works.service';
+import { listRooms } from '../src/pages/groupware/community/workspace/services/workspace.service';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
@@ -8,14 +8,6 @@ const fake = vi.hoisted(() => ({ me: 'u1', store: null as any, listError: null a
 const notify = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn() }));
 const shortLink = vi.hoisted(() => ({ createShortLink: vi.fn() }));
 
-// 대시보드는 Works 화면을 그리므로 업무 표 목록은 빈 값으로 대신한다.
-vi.mock('../src/pages/groupware/community/works/services/works.service', () => ({
-  fetchApps: vi.fn(async () => [{ appId: 1, name: '정비대장', myLevel: 'admin' }]),
-  // 표를 여는 테스트는 화면 이름만 확인하므로 표 내용 조회는 끝나지 않게 둔다.
-  WORKS_PAGE_SIZE: 100,
-  fetchApp: vi.fn(() => new Promise(() => {})),
-  fetchRows: vi.fn(() => new Promise(() => {})),
-}));
 vi.mock('../src/shared/services/shortLink.service', () => ({ createShortLink: shortLink.createShortLink }));
 
 vi.mock('../src/shared/context/notification', async (importOriginal) => ({
@@ -54,6 +46,13 @@ vi.mock('../src/pages/groupware/community/workspace/services/workspace.service',
   return {
     ...actual,
     fetchCurrentMember: vi.fn().mockResolvedValue(null),
+    fetchFavorites: vi.fn().mockResolvedValue([]),
+    fetchUnread: vi.fn().mockResolvedValue([]),
+    markRoomRead: vi.fn().mockResolvedValue(undefined),
+    setFavorite: vi.fn().mockResolvedValue(undefined),
+    deleteRoom: vi.fn(async (roomId: string) => {
+      fake.store.rooms = fake.store.rooms.filter((room: any) => room.id !== roomId);
+    }),
     listRooms: vi.fn(async () => {
       if (fake.listError) throw fake.listError;
       return fake.store.rooms.flatMap((room: any) => {
@@ -70,11 +69,36 @@ vi.mock('../src/pages/groupware/community/workspace/services/workspace.service',
       return saved;
     }),
     // 서버처럼 최신순으로 자르고, 커서는 건너뛴 개수로 흉내 낸다.
-    listPosts: vi.fn(async (roomId: string, query: { size?: number; cursor?: string | null; columnId?: string | null } = {}) => {
+    listFieldGroups: vi.fn(async (roomId: string) => [
+      { value: 'a', label: '정기', totalCount: fake.store.posts.filter((post: any) => post.roomId === roomId && post.values?.f1 === 'a').length },
+      { value: 'b', label: '수시', totalCount: 0 },
+      { value: '', label: '미지정', totalCount: fake.store.posts.filter((post: any) => post.roomId === roomId && !post.values?.f1).length },
+    ]),
+    fetchSheet: vi.fn(async (roomId: string) => {
+      const items = fake.store.posts.filter((post: any) => post.roomId === roomId);
+      return { items: structuredClone(items), total: items.length };
+    }),
+    saveSheet: vi.fn().mockResolvedValue(undefined),
+    roomChartSource: () => ({
+      fetch: async () => ({ saved: false, items: [{ groupColumnId: 1, measure: 'COUNT', sumColumnId: null, type: 'BAR', data: [{ key: 'A', label: 'A', value: 2 }] }] }),
+      save: async () => {},
+      reset: async () => {},
+    }),
+    importSheet: vi.fn().mockResolvedValue(1),
+    fetchGantt: vi.fn(async () => ({
+      items: [{ postId: '1001', title: '견적 문의 - A사', columnId: null, startDate: '2000-01-01', endDate: '2099-12-31', progress: '40',
+        assigneeName: '김담당', assigneePosition: '과장', assigneeImage: null }],
+      undated: 2, truncated: false,
+    })),
+    updateValues: vi.fn(async (postId: string, values: Record<string, unknown>) => {
+      findPost(postId).values = { ...findPost(postId).values, ...values };
+    }),
+    listPosts: vi.fn(async (roomId: string, query: { size?: number; cursor?: string | null; columnId?: string | null; group?: { value: string } } = {}) => {
       const size = query.size ?? 20;
       const start = query.cursor ? Number(query.cursor) : 0;
       const all = structuredClone(
-        fake.store.posts.filter((post: any) => post.roomId === roomId && (!query.columnId || post.columnId === query.columnId)),
+        fake.store.posts.filter((post: any) => post.roomId === roomId && (!query.columnId || post.columnId === query.columnId)
+          && (!query.group || String(post.values?.f1 ?? '') === query.group.value)),
       ).sort((a: any, b: any) => b.createdAt.localeCompare(a.createdAt));
       return {
         items: all.slice(start, start + size),
@@ -277,6 +301,14 @@ describe('Workspace page', () => {
     expect(screen.queryByText('방 정보')).toBeNull();
   });
 
+  it('상태가 없는 방에는 칸반 보기를 두지 않는다', async () => {
+    fake.store.rooms[0].columns = [];
+    renderWorkspace();
+    // 상태 칸이 없으므로 방 이름이 보일 때까지만 기다린다.
+    expect(await screen.findByRole('button', { name: '피드형 보기' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '칸반형 보기' })).toBeNull();
+  });
+
   it('shows the room list and the table list together in the left menu', async () => {
     renderWorkspace();
     await openRoom();
@@ -285,44 +317,34 @@ describe('Workspace page', () => {
     // 목록은 페이지 콘텐츠 영역 안의 왼쪽에 둔다(제목·버튼 줄 아래).
     expect(screen.getByTestId('workspace-page').contains(menu)).toBe(true);
     expect(screen.queryByLabelText('사용자 전환')).toBeNull();
-    const roomsTitle = within(menu).getByText('협업방');
-    const roomButton = within(menu).getByRole('button', { name: '영업팀 협업' });
+    // 만들기 버튼 아래의 한 목록(전체)에 방을 둔다.
     const createButton = within(menu).getByRole('button', { name: '새로 만들기' });
-    const tablesTitle = within(menu).getByText('업무 표');
+    const allTitle = within(menu).getByRole('button', { name: '전체' });
+    const roomButton = within(menu).getByRole('button', { name: '영업팀 협업' });
     const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(before(createButton, roomsTitle)).toBe(true);
-    expect(before(roomsTitle, roomButton)).toBe(true);
-    expect(before(roomButton, tablesTitle)).toBe(true);
+    expect(before(createButton, allTitle)).toBe(true);
+    expect(before(allTitle, roomButton)).toBe(true);
     expect(within(menu).queryByRole('button', { name: '방 만들기' })).toBeNull();
   });
 
-  it('filters rooms and tables by the menu search box', async () => {
+  it('filters rooms by the menu search box', async () => {
     renderWorkspace(fullPermissions, 'u4');
     await openRoom();
     const menu = screen.getByRole('complementary', { name: 'Works 메뉴' });
-    await within(menu).findByRole('button', { name: '정비대장' });
     const search = within(menu).getByRole('textbox', { name: '목록 검색' });
-    fireEvent.change(search, { target: { value: '정비' } });
-    expect(within(menu).getByRole('button', { name: '정비대장' })).toBeTruthy();
-    expect(within(menu).queryByRole('button', { name: '전사 자유게시' })).toBeNull();
     fireEvent.change(search, { target: { value: ' 자유 ' } });
     expect(within(menu).getByRole('button', { name: '전사 자유게시' })).toBeTruthy();
-    expect(within(menu).queryByRole('button', { name: '정비대장' })).toBeNull();
+    expect(within(menu).queryByRole('button', { name: '영업팀 협업' })).toBeNull();
     fireEvent.change(search, { target: { value: '' } });
-    expect(within(menu).getByRole('button', { name: '정비대장' })).toBeTruthy();
+    expect(within(menu).getByRole('button', { name: '영업팀 협업' })).toBeTruthy();
   });
 
-  it('creates a room or a table from one button', async () => {
+  it('새로 만들기는 메뉴 없이 방 만들기 창을 연다', async () => {
     renderWorkspace();
     await openRoom();
     fireEvent.click(screen.getByRole('button', { name: '새로 만들기' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: '업무 표' }));
-    expect(await screen.findByRole('dialog', { name: '새 업무 표' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '취소' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    fireEvent.click(screen.getByRole('button', { name: '새로 만들기' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: '협업방' }));
     expect(await screen.findByRole('dialog', { name: '방 만들기' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: '업무 표' })).toBeNull();
   });
 
   it('switches rooms from the left menu', async () => {
@@ -511,6 +533,28 @@ describe('Workspace page', () => {
     expect(screen.queryByRole('button', { name: '방 설정' })).toBeNull();
   });
 
+  it('removes the room from the screen after the admin deletes it', async () => {
+    renderWorkspace();
+    await openRoom();
+    fireEvent.click(screen.getByRole('button', { name: '방 설정' }));
+    fireEvent.click(await screen.findByRole('button', { name: '방 삭제' }));
+    fireEvent.change(screen.getByLabelText('방 이름 확인'), { target: { value: '영업팀 협업' } });
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: '영업팀 협업', hidden: true })).toBeNull(), { timeout: 5000 });
+    expect(screen.queryByRole('heading', { level: 2, name: '영업팀 협업', hidden: true })).toBeNull();
+  });
+
+  it('closes the settings right away even while the room list is still reloading', async () => {
+    renderWorkspace();
+    await openRoom();
+    fireEvent.click(screen.getByRole('button', { name: '방 설정' }));
+    fireEvent.click(await screen.findByRole('button', { name: '방 삭제' }));
+    fireEvent.change(screen.getByLabelText('방 이름 확인'), { target: { value: '영업팀 협업' } });
+    vi.mocked(listRooms).mockImplementationOnce(() => new Promise(() => {}));
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 5000 });
+  });
+
   it('lets a writer without admin rights post but not open room settings', async () => {
     renderWorkspace(fullPermissions, 'u2');
     await openRoom();
@@ -541,7 +585,8 @@ describe('Workspace page', () => {
     const requestColumnColor = () => document.querySelector('[data-column-id="11"]')?.getAttribute('data-column-color');
     // 방 설정에서 관리자가 컬럼 색을 정한다.
     fireEvent.click(screen.getByRole('button', { name: '방 설정' }));
-    fireEvent.click(await screen.findByRole('button', { name: '컬럼 1 색상' }));
+    fireEvent.click(await screen.findByRole('tab', { name: /^상태/ }));
+    fireEvent.click(screen.getByRole('button', { name: '상태 1 색상' }));
     fireEvent.click(screen.getByRole('button', { name: '색상 #ef4444' }));
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(requestColumnColor()).toBe('#ef4444'));
@@ -563,7 +608,7 @@ describe('Workspace page', () => {
     await openRoom();
     expect(screen.getByRole('button', { name: '새 글' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '방 설정' })).toBeTruthy();
-    // 방·업무 표 만들기는 메뉴 create 권한이 필요하다.
+    // 방 만들기는 메뉴 create 권한이 필요하다.
     expect(screen.queryByRole('button', { name: '새로 만들기' })).toBeNull();
   });
 
@@ -596,7 +641,7 @@ describe('Workspace page', () => {
     renderWorkspace();
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('서버에 연결하지 못했습니다.');
-    // 다른 페이지처럼 본문 전체를 덮고, 보던 업무 표와 좌측 목록도 남기지 않는다.
+    // 다른 페이지처럼 본문 전체를 덮고, 좌측 목록도 남기지 않는다.
     expect(screen.queryByRole('complementary', { name: 'Works 메뉴' })).toBeNull();
     expect(screen.queryByRole('button', { name: '새 글' })).toBeNull();
     fake.listError = null;
@@ -828,19 +873,18 @@ describe('Works 좁은 화면 메뉴', () => {
     expect(await menuButton('전사 자유게시')).toBeTruthy();
   });
 
-  it('closes the drawer after picking a table and names it', async () => {
+  it('closes the drawer after picking a room and names it', async () => {
     renderWorkspace(fullPermissions, 'u4');
     const menu = await openMenu();
-    fireEvent.click(await within(menu).findByRole('button', { name: '정비대장' }));
+    fireEvent.click(await within(menu).findByRole('button', { name: '전사 자유게시' }));
     await menuClosed();
-    expect(await menuButton('정비대장')).toBeTruthy();
+    expect(await menuButton('전사 자유게시')).toBeTruthy();
   });
 
   it('closes the drawer before the create dialog', async () => {
     renderWorkspace(fullPermissions, 'u4');
     const menu = await openMenu();
     fireEvent.click(within(menu).getByRole('button', { name: '새로 만들기' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: '협업방' }));
     expect(await screen.findByRole('dialog', { name: '방 만들기' })).toBeTruthy();
     await menuClosed();
   });
@@ -876,18 +920,263 @@ describe('Works 좁은 화면 메뉴', () => {
     expect(screen.getByRole('dialog', { name: 'Works 메뉴' })).toBeTruthy();
   });
 
-  it('shows a table list failure and retry without opening the drawer', async () => {
-    vi.mocked(fetchApps).mockRejectedValueOnce(new Error('업무 표 목록을 조회하지 못했습니다.'));
-    renderWorkspace(fullPermissions, 'u4');
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('업무 표 목록을 조회하지 못했습니다.');
-    fireEvent.click(within(alert).getByRole('button', { name: '재시도' }));
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-  });
-
   it('shows no menu button without read permission', async () => {
     renderWorkspace({ ...fullPermissions, read: false }, 'u4');
     expect(await screen.findByText('조회 권한이 없어 Works를 볼 수 없습니다.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Works 메뉴 열기/ })).toBeNull();
+  });
+});
+
+describe('칸반 묶음 기준', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    fake.store = createFixtureStore();
+    fake.me = 'u1';
+    fake.listError = null;
+    const room = fake.store.rooms[0];
+    room.fields = [{
+      key: 'f1', columnId: 1, name: '구분', type: 'SELECT', required: false, bulkEdit: false, autoFromKey: '',
+      options: [{ id: 'a', name: '정기' }, { id: 'b', name: '수시' }],
+    }];
+    fake.store.posts.find((post: any) => post.id === '1001').values = { f1: 'a' };
+  });
+
+  const groupBy = async (name: string) => {
+    renderWorkspace();
+    await openRoom();
+    fireEvent.click(screen.getByRole('button', { name: '컬럼 설정' }));
+    fireEvent.click(within(screen.getByRole('group', { name: '칸반 묶음 기준' })).getByRole('button', { name }));
+    fireEvent.keyDown(screen.getByRole('presentation'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('presentation')).toBeNull());
+    await screen.findByRole('heading', { level: 3, name: /정기/ });
+  };
+
+  it('항목 값별 칸으로 나누고 끌어 놓으면 항목 값을 바꾼다. 선택은 기억한다', async () => {
+    await groupBy('구분');
+    await waitFor(() => expect(within(columnOf(/정기/)).getByText('견적 문의 - A사')).toBeTruthy());
+    expect(screen.queryByRole('heading', { level: 3, name: /요청/ })).toBeNull();
+    expect(columnOf(/정기/).getAttribute('data-column-color')).toBeNull();
+
+    const dataTransfer = { setData: vi.fn(), getData: () => '1001', effectAllowed: '', dropEffect: '' };
+    fireEvent.drop(columnOf(/수시/), { dataTransfer });
+    await waitFor(() => expect(within(columnOf(/수시/)).getByText('견적 문의 - A사')).toBeTruthy());
+    expect(fake.store.posts.find((post: any) => post.id === '1001').values).toEqual({ f1: 'b' });
+
+    switchUser('u1');
+    expect(await screen.findByRole('heading', { level: 3, name: /수시/ })).toBeTruthy();
+  });
+
+  it('묶은 칸은 회색이고 칸 머리에서 고른 색은 본인에게 저장한다', async () => {
+    await groupBy('구분');
+    // 칸이 정해진 뒤 글을 다시 불러오는 동안에는 보드가 잠시 비므로 기다린다.
+    await waitFor(() => expect(within(columnOf(/정기/)).getByText('견적 문의 - A사')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: '정기 칸 색상' }));
+    const swatch = within(screen.getByRole('presentation')).getAllByRole('button', { name: /색/ })[1];
+    fireEvent.click(swatch);
+    await waitFor(() => expect(columnOf(/정기/).getAttribute('data-column-color')).toMatch(/^#/));
+    expect(Object.keys(localStorage).some((key) => key.includes(':group:1'))).toBe(true);
+  });
+
+  it('항목이 없는 방에는 묶음 선택이 없다', async () => {
+    fake.store.rooms[0].fields = [];
+    renderWorkspace();
+    await openRoom();
+    fireEvent.click(screen.getByRole('button', { name: '컬럼 설정' }));
+    expect(screen.queryByRole('group', { name: '칸반 묶음 기준' })).toBeNull();
+  });
+});
+
+describe('표 보기', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  beforeEach(() => {
+    localStorage.clear();
+    fake.store = createFixtureStore();
+    fake.me = 'u1';
+    fake.listError = null;
+    fake.store.rooms[0].fields = [
+      { key: 'f1', columnId: 1, name: '고객사', type: 'TEXT', required: false, bulkEdit: false, autoFromKey: '', options: [] },
+    ];
+  });
+
+  const openSheet = async () => {
+    renderWorkspace();
+    await openRoom();
+    chooseView('표형 보기');
+    return screen.findByTestId('workspace-sheet');
+  };
+
+  it('항목이 있는 방에서만 표를 고를 수 있다', async () => {
+    delete fake.store.rooms[0].fields;
+    renderWorkspace();
+    await openRoom();
+    expect(screen.queryByRole('button', { name: '표형 보기' })).toBeNull();
+  });
+
+  it('글을 행으로 보여 주고, 글 작성 대신 행 추가·조회·저장을 쓴다. 바꾸기 전에는 저장할 수 없다', async () => {
+    const sheet = await openSheet();
+    await waitFor(() => expect(within(sheet).getByText('견적 문의 - A사')).toBeTruthy());
+    expect(screen.getByText(/^등록일 \d{4}-\d{2}-\d{2} ~ \d{4}-\d{2}-\d{2}$/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: '행 추가' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: '저장' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: '글 작성' })).toBeNull();
+  });
+
+  it('표 위에 같은 조건의 차트를 보여 주고, 제목은 묶는 기준에 넣지 않는다', async () => {
+    const sheet = await openSheet();
+    expect(await within(sheet).findByRole('group', { name: '고객사별 건수' })).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('button', { name: '차트 추가' }));
+    const dialog = await screen.findByRole('dialog', { name: '차트 추가' });
+    fireEvent.mouseDown(within(dialog).getAllByRole('combobox')[0]);
+    expect(screen.queryByRole('option', { name: '제목' })).toBeNull();
+  });
+
+  it('방 설정에서 알림을 켜서 저장한다', async () => {
+    renderWorkspace();
+    await openRoom();
+    fireEvent.click(screen.getByRole('button', { name: '방 설정' }));
+    const dialog = await screen.findByRole('dialog', { name: '방 설정' });
+    fireEvent.click(within(dialog).getByRole('tab', { name: '권한·알림' }));
+    fireEvent.click(within(dialog).getByRole('switch', { name: '글 등록·변경 알림 사용' }));
+    expect(dialog.textContent).toContain('담당자 항목을 지정하지 않으면');
+    fireEvent.click(within(dialog).getByRole('button', { name: '지정하기' }));
+    expect(within(dialog).getByRole('tab', { name: /^항목/ }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(within(dialog).getByRole('tab', { name: '기본' }));
+    expect((within(dialog).getByRole('button', { name: '간트' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(dialog).getByRole('button', { name: '표' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '방 설정' })).toBeNull());
+    expect(fake.store.rooms[0]).toMatchObject({ notify: true, defaultView: 'grid' });
+  });
+
+  it('다른 보기와 같은 필터 아이콘에서 검색어를 넣어 조회하고, 칩으로 해제한다', async () => {
+    const sheet = await openSheet();
+    await waitFor(() => expect(within(sheet).getByText('견적 문의 - A사')).toBeTruthy());
+    expect(screen.queryByRole('textbox', { name: '표 검색어' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '글 필터' }));
+    fireEvent.change(screen.getByRole('textbox', { name: '표 검색어' }), { target: { value: '없는 글' } });
+    fireEvent.click(within(screen.getByRole('form', { name: '표 필터' })).getByRole('button', { name: '조회' }));
+    expect(await screen.findByText('검색: 없는 글')).toBeTruthy();
+
+    fireEvent.click(await screen.findByLabelText('검색어 필터 해제'));
+    await waitFor(() => expect(screen.queryByText('검색: 없는 글')).toBeNull());
+  });
+
+  it('필터의 선택 항목은 체크박스로 여러 개 고른다', async () => {
+    const sheet = await openSheet();
+    await waitFor(() => expect(within(sheet).getByText('견적 문의 - A사')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: '글 필터' }));
+    fireEvent.mouseDown(within(screen.getByRole('form', { name: '표 필터' })).getByRole('combobox', { name: '상태' }));
+    const options = screen.getAllByRole('option');
+    fireEvent.click(options[0]);
+    fireEvent.click(options[1]);
+    expect(options.slice(0, 2).map((option) => (within(option).getByRole('checkbox') as HTMLInputElement).checked)).toEqual([true, true]);
+  });
+
+  it('방 조회 권한만 있으면 행 추가와 저장이 없다', async () => {
+    fake.store.rooms[0].groups = [{ id: 'g-read', name: '조회', level: 'read', members: [{ kind: 'user', userId: 'u1' }] }];
+    const sheet = await openSheet();
+    await waitFor(() => expect(within(sheet).getByText('견적 문의 - A사')).toBeTruthy());
+    expect(screen.getByText('조회 전용 권한입니다.')).toBeTruthy();
+    expect(sheet.textContent).not.toContain('더블클릭');
+    expect(screen.queryByRole('button', { name: '행 추가' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '저장' })).toBeNull();
+  });
+
+  it('행을 추가하면 저장 전 변경이 보이고, 보기 방식을 바꾸기 전에 확인한다', async () => {
+    const sheet = await openSheet();
+    await waitFor(() => expect(within(sheet).getByText('견적 문의 - A사')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: '행 추가' }));
+    await waitFor(() => expect(within(sheet).getByText('저장 전 변경 1건')).toBeTruthy());
+
+    chooseView('리스트형 보기');
+    fireEvent.click(await screen.findByRole('button', { name: '계속 편집' }));
+    expect(screen.getByTestId('workspace-sheet')).toBeTruthy();
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: '계속 편집' })).toBeNull());
+    fireEvent.click(await screen.findByRole('button', { name: '리스트형 보기' }));
+    fireEvent.click(await screen.findByRole('button', { name: '버리고 이동' }));
+    await waitFor(() => expect(screen.queryByTestId('workspace-sheet')).toBeNull());
+  });
+
+  it('엑셀 올리기 창을 열고 닫는다', async () => {
+    // 휴대폰 폭에서는 올리기를 감추므로 넓은 화면으로 둔다.
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('min-width'), media: query, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    }));
+    const sheet = await openSheet();
+    await waitFor(() => expect(within(sheet).getByText('견적 문의 - A사')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: '엑셀 올리기' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: '양식 내려받기' })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('표 맨 앞의 번호를 누르면 글 상세가 열린다', async () => {
+    const sheet = await openSheet();
+    fireEvent.click((await within(sheet).findAllByRole('button', { name: /상세 보기$/ }))[0]);
+    expect(await screen.findByRole('button', { name: '댓글 등록 대체 버튼' })).toBeTruthy();
+  });
+});
+
+describe('간트 보기', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    fake.store = createFixtureStore();
+    fake.me = 'u1';
+    fake.listError = null;
+    const room = fake.store.rooms[0];
+    room.fields = ['시작일', '종료일'].map((name, index) => (
+      { key: `f${index + 1}`, columnId: index + 1, name, type: 'DATE', required: false, bulkEdit: false, autoFromKey: '', options: [] }
+    ));
+  });
+
+  it('시작일·종료일을 지정한 방에서만 고를 수 있다', async () => {
+    renderWorkspace();
+    await openRoom();
+    expect(screen.queryByRole('button', { name: '간트 보기' })).toBeNull();
+  });
+
+  it('막대와 날짜 없는 건수를 보여 주고, 누르면 상세가 열린다. 지정 안 한 열은 없다', async () => {
+    Object.assign(fake.store.rooms[0], { startFieldKey: 'f1', endFieldKey: 'f2' });
+    renderWorkspace();
+    await openRoom();
+    chooseView('간트 보기');
+    const gantt = await screen.findByTestId('workspace-gantt');
+    expect(await within(gantt).findByText('날짜 없음 2건')).toBeTruthy();
+    expect(within(gantt).queryByText('담당자')).toBeNull();
+    expect(within(gantt).queryByText('진행률')).toBeNull();
+    fireEvent.click(within(gantt).getByRole('button', { name: /^견적 문의 - A사, 2000-01-01 ~ 2099-12-31/ }));
+    expect(await screen.findByRole('button', { name: '댓글 등록 대체 버튼' })).toBeTruthy();
+  });
+});
+
+describe('방 템플릿', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    fake.store = createFixtureStore();
+    fake.me = 'u1';
+    fake.listError = null;
+  });
+
+  it('새 방에서 고르면 이름·상태·항목을 채운다. 기존 방 설정에는 없다', async () => {
+    renderWorkspace();
+    await openRoom();
+    fireEvent.click(screen.getByRole('button', { name: '방 설정' }));
+    let dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByRole('group', { name: '시작 방식' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: '새로 만들기' }));
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: /^클레임 접수/ }));
+    expect((within(dialog).getByRole('textbox', { name: '방 이름' }) as HTMLInputElement).value).toBe('클레임 접수');
+    fireEvent.click(within(dialog).getByRole('tab', { name: /^상태/ }));
+    expect((within(dialog).getByRole('textbox', { name: '상태 1 이름' }) as HTMLInputElement).value).toBe('접수');
+    fireEvent.click(within(dialog).getByRole('tab', { name: /^항목/ }));
+    expect((within(dialog).getByRole('textbox', { name: '항목 1 이름' }) as HTMLInputElement).value).toBe('고객사');
   });
 });

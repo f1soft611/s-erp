@@ -1,4 +1,4 @@
-export type CommonViewMode = 'kanban' | 'feed' | 'list' | 'file';
+export type CommonViewMode = 'kanban' | 'feed' | 'list' | 'file' | 'grid' | 'gantt';
 
 export type CommonFileViewItem = {
   id: string | number;
@@ -22,6 +22,8 @@ export type CommonViewItem = {
   statusLabel?: string;
   statusColor?: 'default' | 'error' | 'info' | 'success' | 'warning';
   statusVariant?: 'filled' | 'outlined';
+  /** 상태 칩에 쓸 사용자 지정 색. 있으면 statusColor 대신 윤곽선·글자·옅은 배경에 쓴다. */
+  statusColorHex?: string;
   metaLabel?: string;
   summary?: string;
 };

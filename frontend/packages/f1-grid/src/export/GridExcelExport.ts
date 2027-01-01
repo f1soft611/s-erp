@@ -132,6 +132,7 @@ function getTypedExcelCell<T extends object>(
 
   let cell: ExportCell;
   switch (column.type) {
+    case 'progress':
     case 'number':
     case 'decimal':
     case 'currency': {

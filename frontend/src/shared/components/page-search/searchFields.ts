@@ -100,6 +100,7 @@ const SEARCH_FIELD_TYPES = new Set<PageSearchFieldType>([
 ]);
 
 function resolveSearchType(type?: F1GridEditorType): PageSearchFieldType {
+  if (type === 'progress') return 'number';
   if (type && SEARCH_FIELD_TYPES.has(type as PageSearchFieldType)) {
     return type as PageSearchFieldType;
   }

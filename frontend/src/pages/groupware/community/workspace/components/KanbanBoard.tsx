@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { Box, Tab, Tabs } from '@mui/material';
 import { edgeScrollStep, scrollEdges } from '../data/workspaceKanbanScroll';
-import type { WorkspacePost, WorkspaceRoom, WorkspaceViewPrefs } from '../types/workspace.types';
+import type { WorkspaceColumn, WorkspacePost, WorkspaceRoom, WorkspaceViewPrefs } from '../types/workspace.types';
 import { KanbanColumn } from './KanbanColumn';
 
 type KanbanBoardProps = {
@@ -15,6 +15,8 @@ type KanbanBoardProps = {
   /** 작성자 본인 카드의 더보기 메뉴에 수정을 보여준다. */
   currentUserId?: string;
   onEditPost?: (postId: string) => void;
+  editAnyPost?: boolean;
+  renderColumnHeader?: (column: WorkspaceColumn) => ReactNode;
   onToggleCollapse?: (columnId: string) => void;
   /** 컬럼별 서버 건수·더 보기 상태(컬럼 ID 기준). */
   columnStats?: Record<string, { totalCount: number; hasMore: boolean; loadingMore: boolean; error: string | null }>;
@@ -44,6 +46,8 @@ export function KanbanBoard({
   onOpenPost,
   currentUserId,
   onEditPost,
+  editAnyPost,
+  renderColumnHeader,
   onToggleCollapse,
   columnStats,
   onLoadMore,
@@ -110,6 +114,7 @@ export function KanbanBoard({
         </Tabs>
         {active ? (
           <KanbanColumn
+            headerStart={renderColumnHeader?.(active)}
             fullWidth
             column={active}
             posts={columnPosts(active.id)}
@@ -120,6 +125,7 @@ export function KanbanBoard({
             onOpenPost={onOpenPost}
             currentUserId={currentUserId}
             onEditPost={onEditPost}
+            editAnyPost={editAnyPost}
             totalCount={columnStats?.[active.id]?.totalCount}
             hasMore={columnStats?.[active.id]?.hasMore}
             loadingMore={columnStats?.[active.id]?.loadingMore}
@@ -158,6 +164,7 @@ export function KanbanBoard({
     >
       {visibleColumns.map((column) => (
         <KanbanColumn
+          headerStart={renderColumnHeader?.(column)}
           key={column.id}
           column={column}
           posts={columnPosts(column.id)}
@@ -168,6 +175,7 @@ export function KanbanBoard({
           onOpenPost={onOpenPost}
             currentUserId={currentUserId}
             onEditPost={onEditPost}
+            editAnyPost={editAnyPost}
           onToggleCollapse={onToggleCollapse}
           totalCount={columnStats?.[column.id]?.totalCount}
           hasMore={columnStats?.[column.id]?.hasMore}

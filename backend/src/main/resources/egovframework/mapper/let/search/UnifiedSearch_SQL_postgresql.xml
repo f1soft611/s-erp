@@ -26,6 +26,8 @@
                   FROM tb_groupware_workspace_group g
                   JOIN tb_groupware_workspace_member m
                     ON m.tenant_id = g.tenant_id AND m.group_id = g.group_id
+                  JOIN tb_groupware_workspace_room wr
+                    ON wr.tenant_id = g.tenant_id AND wr.room_id = g.room_id AND wr.deleted_yn = 'N'
                   JOIN tb_user u
                     ON u.tenant_id = g.tenant_id AND u.user_id = CAST(#{userId} AS bigint)
                  WHERE g.tenant_id = h.tenant_id
@@ -205,6 +207,16 @@
          WHERE f.tenant_id = #{tenantId}
            AND f.deleted_yn = 'N'
            AND f.file_usage_type = 'ATTACHMENT'
+           <!-- 삭제한 Works 방·글의 첨부는 내가 올린 것도 검색하지 않는다. -->
+           AND NOT EXISTS (
+               SELECT 1
+                 FROM tb_groupware_workspace_post dp
+                 JOIN tb_groupware_workspace_room dr
+                   ON dr.tenant_id = dp.tenant_id AND dr.room_id = dp.room_id
+                WHERE f.owner_type IN ('WORKSPACE', 'WORKSPACE_COMMENT')
+                  AND dp.tenant_id = f.tenant_id
+                  AND dp.post_id = CASE WHEN f.owner_type = 'WORKSPACE_COMMENT' THEN c.owner_id ELSE f.owner_id END
+                  AND (dr.deleted_yn = 'Y' OR dp.deleted_yn = 'Y'))
            <if test="keyword != null and keyword != ''">
            AND f.file_name ILIKE ('%' || #{keyword} || '%') ESCAPE '\'
            </if>
@@ -240,6 +252,7 @@
                            SELECT 1 FROM tb_groupware_workspace_post h
                             WHERE h.tenant_id = b.tenant_id
                               AND h.post_id = b.parent_id
+                              AND h.deleted_yn = 'N'
                               AND <include refid="roomMember"/>
                            </when>
                            <otherwise>

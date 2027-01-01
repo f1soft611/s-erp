@@ -3,10 +3,12 @@ import type { WorksColumn, WorksImportRow } from '../types/works.types';
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_ROWS = 500;
 /** 서버가 채우는 기본 컬럼. 내려받은 파일을 다시 올리면 건너뛴다. */
-const SYSTEM_HEADERS = ['작성자', '작성일시'];
+// 예전에 내보낸 파일의 머리말도 가져올 때 건너뛴다.
+const SYSTEM_HEADERS = ['등록자', '등록일시', '작성자', '작성일시'];
 
 const GUIDE: Record<WorksColumn['type'], string> = {
   TEXT: '글자 (1000자 이하)',
+  PROGRESS: '0~100 숫자',
   NUMBER: '숫자',
   DATE: 'YYYY-MM-DD 또는 날짜 셀',
   SELECT: '선택 항목 이름',
@@ -24,7 +26,7 @@ export async function createWorksTemplate(columns: WorksColumn[]): Promise<Blob>
   sheet.columns.forEach((column, index) => {
     column.width = 18;
     // 사번·날짜 앞자리가 바뀌지 않도록 글자 형식으로 둔다.
-    if (columns[index] && columns[index].type !== 'NUMBER') column.numFmt = '@';
+    if (columns[index] && columns[index].type !== 'NUMBER' && columns[index].type !== 'PROGRESS') column.numFmt = '@';
   });
   sheet.getRow(1).font = { bold: true };
   const guide = workbook.addWorksheet('사용 안내');

@@ -22,7 +22,7 @@ import {
   OverviewPage,
   CommunityNoticePage,
   ArchiveBoardPage,
-  WorksPage,
+  WorkspacePage,
   DocumentWritePage,
   DocumentStatusPage,
   MenuManagementPage,
@@ -543,7 +543,7 @@ function DashboardContentView({
 
   if (selectedModule.id === 'groupware' && currentPageKey === 'workspace') {
     return (
-      <WorksPage
+      <WorkspacePage
         selectedModule={selectedModule}
         currentMenuName={currentMenuName}
         content={content}

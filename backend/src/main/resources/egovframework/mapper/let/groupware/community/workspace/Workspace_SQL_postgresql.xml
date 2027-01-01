@@ -13,6 +13,12 @@
         <id property="roomId" column="room_id"/>
         <result property="name" column="room_nm"/>
         <result property="defaultView" column="default_view"/>
+        <result property="color" column="room_color"/>
+        <result property="assigneeFieldId" column="assignee_field_id"/>
+        <result property="startFieldId" column="start_field_id"/>
+        <result property="endFieldId" column="end_field_id"/>
+        <result property="progressFieldId" column="progress_field_id"/>
+        <result property="notify" column="notify"/>
         <result property="updatedAt" column="updated_at_text"/>
     </resultMap>
 
@@ -29,6 +35,263 @@
         <result property="level" column="access_level"/>
     </resultMap>
 
+    <resultMap id="workspaceFieldMap" type="egovframework.let.groupware.community.workspace.domain.model.WorkspaceFieldVO">
+        <id property="fieldId" column="field_id"/>
+        <result property="name" column="field_nm"/>
+        <result property="type" column="field_type"/>
+        <result property="required" column="required"/>
+        <result property="bulkEdit" column="bulk_edit"/>
+        <result property="optionsJson" column="options_json"/>
+        <result property="autoFromFieldId" column="auto_from_field_id"/>
+    </resultMap>
+
+    <select id="selectFields" parameterType="map" resultMap="workspaceFieldMap">
+        SELECT field_id, field_nm, field_type, (required_yn = 'Y') AS required, (bulk_edit_yn = 'Y') AS bulk_edit,
+               options_json::text AS options_json, auto_from_field_id
+        FROM tb_groupware_workspace_field_dt
+        WHERE tenant_id = #{tenantId}
+          AND room_id = #{roomId}
+          AND deleted_yn = 'N'
+        ORDER BY sort_order, field_id
+    </select>
+
+    <select id="insertField" parameterType="map" resultType="long">
+        INSERT INTO tb_groupware_workspace_field_dt (
+            tenant_id, room_id, field_nm, field_type, required_yn, bulk_edit_yn, options_json, sort_order,
+            created_by, last_modified_by
+        ) VALUES (
+            #{tenantId}, #{roomId}, #{name}, #{type}, #{requiredYn}, #{bulkEditYn}, CAST(#{optionsJson} AS jsonb),
+            #{sortOrder}, #{actorId}, #{actorId}
+        )
+        RETURNING field_id
+    </select>
+
+    <update id="updateField" parameterType="map">
+        UPDATE tb_groupware_workspace_field_dt
+        SET field_nm = #{name},
+            field_type = #{type},
+            required_yn = #{requiredYn},
+            bulk_edit_yn = #{bulkEditYn},
+            options_json = CAST(#{optionsJson} AS jsonb),
+            sort_order = #{sortOrder},
+            last_modified_by = #{actorId},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId}
+          AND room_id = #{roomId}
+          AND field_id = #{fieldId}
+    </update>
+
+    <update id="updateFieldAutoFrom" parameterType="map">
+        UPDATE tb_groupware_workspace_field_dt
+        SET auto_from_field_id = #{autoFromFieldId, jdbcType=BIGINT}
+        WHERE tenant_id = #{tenantId}
+          AND room_id = #{roomId}
+          AND field_id = #{fieldId}
+    </update>
+
+    <update id="softDeleteField" parameterType="map">
+        UPDATE tb_groupware_workspace_field_dt
+        SET deleted_yn = 'Y',
+            last_modified_by = #{actorId},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId}
+          AND room_id = #{roomId}
+          AND field_id = #{fieldId}
+    </update>
+
+    <update id="updateRoomDesignations" parameterType="map">
+        UPDATE tb_groupware_workspace_room
+        SET assignee_field_id = #{assigneeFieldId, jdbcType=BIGINT},
+            start_field_id = #{startFieldId, jdbcType=BIGINT},
+            end_field_id = #{endFieldId, jdbcType=BIGINT},
+            progress_field_id = #{progressFieldId, jdbcType=BIGINT}
+        WHERE tenant_id = #{tenantId}
+          AND room_id = #{roomId}
+    </update>
+
+    <select id="countPostsWithValue" parameterType="map" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM tb_groupware_workspace_post
+        WHERE tenant_id = #{tenantId}
+          AND room_id = #{roomId}
+          AND deleted_yn = 'N'
+          AND COALESCE(values_json ->> #{key}, '') &lt;&gt; ''
+        <if test="optionId != null">
+          AND values_json ->> #{key} = #{optionId}
+        </if>
+    </select>
+
+    <select id="countPostsByValue" parameterType="map" resultType="map">
+        SELECT COALESCE(values_json ->> #{key}, '') AS "value", COUNT(*) AS "totalCount"
+        FROM tb_groupware_workspace_post
+        WHERE tenant_id = #{tenantId}
+          AND room_id = #{roomId}
+          AND deleted_yn = 'N'
+        GROUP BY 1
+    </select>
+
+    <select id="selectGroupUsers" parameterType="map" resultType="map">
+        SELECT u.user_id AS "id", u.user_nm AS "name", la.profile_image AS "profileImage"
+        FROM tb_user u
+        LEFT JOIN public.tb_login_account la ON la.tenant_id = u.tenant_id AND la.login_id = u.login_id
+        WHERE u.tenant_id = #{tenantId}
+          AND u.user_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="selectUserDepartmentId" parameterType="map" resultType="java.lang.Long">
+        SELECT department_id
+        FROM tb_user
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+    </select>
+
+    <!-- 차트 집계: 조회 조건은 표와 같고, 페이지가 아니라 전체 행을 센다. 날짜는 월별, 상태는 칸반 컬럼. -->
+    <select id="selectChartData" parameterType="map" resultType="map">
+        SELECT t.group_key,
+        <choose>
+          <when test="sumKey != null">COALESCE(SUM(t.sum_value), 0) AS amount</when>
+          <otherwise>COUNT(*) AS amount</otherwise>
+        </choose>
+        FROM (
+            SELECT
+            <choose>
+              <when test="byStatus">p.column_id::text</when>
+              <when test="monthly">substring(p.values_json ->> #{groupKey} from 1 for 7)</when>
+              <otherwise>p.values_json ->> #{groupKey}</otherwise>
+            </choose> AS group_key
+            <if test="sumKey != null">, (p.values_json ->> #{sumKey})::numeric AS sum_value</if>
+            FROM tb_groupware_workspace_post p
+            <include refid="sheetFilter"/>
+        ) t
+        GROUP BY t.group_key
+        <choose>
+          <when test="monthly">ORDER BY t.group_key DESC</when>
+          <otherwise>ORDER BY amount DESC</otherwise>
+        </choose>
+        LIMIT 500
+    </select>
+
+    <select id="selectChartSettings" parameterType="map" resultType="java.lang.String">
+        SELECT charts_json::text
+        FROM tb_groupware_workspace_chart_dt
+        WHERE tenant_id = #{tenantId}
+          AND room_id = #{roomId}
+          AND user_id = #{userId}
+    </select>
+
+    <insert id="upsertChartSettings" parameterType="map">
+        INSERT INTO tb_groupware_workspace_chart_dt (tenant_id, room_id, user_id, charts_json)
+        VALUES (#{tenantId}, #{roomId}, #{userId}, CAST(#{chartsJson} AS jsonb))
+        ON CONFLICT (tenant_id, room_id, user_id)
+        DO UPDATE SET charts_json = EXCLUDED.charts_json, updated_at = CURRENT_TIMESTAMP
+    </insert>
+
+    <delete id="deleteChartSettings" parameterType="map">
+        DELETE FROM tb_groupware_workspace_chart_dt
+         WHERE tenant_id = #{tenantId}
+           AND room_id = #{roomId}
+           AND user_id = #{userId}
+    </delete>
+
+    <select id="insertNotify" parameterType="map" resultType="long" flushCache="true">
+        INSERT INTO tb_groupware_workspace_notify_dt (tenant_id, room_id, post_id)
+        VALUES (#{tenantId}, #{roomId}, #{postId, jdbcType=BIGINT})
+        RETURNING notify_id
+    </select>
+
+    <select id="selectUserIdByLoginCode" parameterType="map" resultType="java.lang.Long">
+        SELECT u.user_id
+        FROM tb_login_account la
+        JOIN tb_user u ON u.login_id = la.login_id AND u.tenant_id = la.tenant_id
+        WHERE la.tenant_id = #{tenantId}
+          AND la.login_code = #{loginCode}
+        LIMIT 1
+    </select>
+
+    <sql id="sheetFilter">
+        WHERE p.tenant_id = #{tenantId}
+          AND p.room_id = #{roomId}
+          AND p.deleted_yn = 'N'
+          AND p.created_at &gt;= CAST(#{createdFrom} AS date)
+          AND p.created_at &lt; CAST(#{createdTo} AS date) + 1
+        <if test="keyword != null">
+          AND (p.title ILIKE '%' || #{keyword} || '%' OR EXISTS (
+                SELECT 1 FROM tb_groupware_workspace_field_dt c
+                LEFT JOIN tb_user u ON c.field_type = 'USER' AND u.tenant_id = p.tenant_id
+                     AND u.user_id::text = p.values_json ->> ('f' || c.field_id)
+                LEFT JOIN tb_department d ON c.field_type = 'DEPARTMENT' AND d.tenant_id = p.tenant_id
+                     AND d.department_id::text = p.values_json ->> ('f' || c.field_id)
+               WHERE c.tenant_id = p.tenant_id AND c.room_id = p.room_id AND c.deleted_yn = 'N'
+                 AND (CASE c.field_type
+                        WHEN 'USER' THEN u.user_nm
+                        WHEN 'DEPARTMENT' THEN d.department_nm
+                        WHEN 'SELECT' THEN (SELECT o ->> 'name' FROM jsonb_array_elements(c.options_json) o
+                                             WHERE o ->> 'id' = p.values_json ->> ('f' || c.field_id))
+                        ELSE p.values_json ->> ('f' || c.field_id)
+                      END) ILIKE '%' || #{keyword} || '%'))
+        </if>
+        <if test="statusIds != null">
+          AND p.column_id IN
+          <foreach collection="statusIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </if>
+        <!-- 업무 표의 컬럼 조건 조각은 별칭 r 을 쓴다. -->
+        <if test="filters != null">
+          AND EXISTS (SELECT 1 FROM tb_groupware_workspace_post r
+                       WHERE r.tenant_id = p.tenant_id AND r.post_id = p.post_id
+                       <include refid="WorksDAO.columnFilters"/>)
+        </if>
+    </sql>
+
+    <select id="selectSheetRows" parameterType="map" resultMap="workspacePostMap">
+        SELECT <include refid="postColumns"/>
+        FROM tb_groupware_workspace_post p
+        LEFT JOIN public.tb_login_account la ON la.tenant_id = p.tenant_id AND la.login_code = p.writer_id
+        <include refid="sheetFilter"/>
+        ORDER BY p.created_at DESC, p.post_id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="selectSheetCount" parameterType="map" resultType="long">
+        SELECT COUNT(*)
+        FROM tb_groupware_workspace_post p
+        <include refid="sheetFilter"/>
+    </select>
+
+    <!-- 간트: 시작일·종료일 중 있는 값으로 기간을 잡는다(LEAST/GREATEST 는 NULL 을 건너뛴다). -->
+    <select id="selectGanttItems" parameterType="map" resultType="egovframework.let.groupware.community.workspace.domain.model.WorkspaceGanttItemVO">
+        SELECT p.post_id AS "postId", p.title AS "title", p.column_id AS "columnId",
+               p.values_json ->> #{startKey} AS "startDate", p.values_json ->> #{endKey} AS "endDate",
+               p.values_json ->> #{progressKey} AS "progress",
+               u.user_nm AS "assigneeName", pi.item_nm AS "assigneePosition", la.profile_image AS "assigneeImage"
+        FROM tb_groupware_workspace_post p
+        LEFT JOIN tb_user u
+          ON u.tenant_id = p.tenant_id AND u.user_id::text = p.values_json ->> #{assigneeKey}
+        LEFT JOIN public.tb_login_account la
+          ON la.tenant_id = u.tenant_id AND la.login_id = u.login_id
+        LEFT JOIN tb_common_code_group pg
+          ON pg.tenant_id = u.tenant_id AND pg.group_code = 'POSITION'
+        LEFT JOIN tb_common_code_item pi
+          ON pi.group_id = pg.common_code_group_id AND pi.item_code = u.position_code
+        WHERE p.tenant_id = #{tenantId}
+          AND p.room_id = #{roomId}
+          AND p.deleted_yn = 'N'
+          AND LEAST(p.values_json ->> #{startKey}, p.values_json ->> #{endKey}) &lt;= #{to}
+          AND GREATEST(p.values_json ->> #{startKey}, p.values_json ->> #{endKey}) &gt;= #{from}
+        ORDER BY LEAST(p.values_json ->> #{startKey}, p.values_json ->> #{endKey}), p.post_id
+        LIMIT #{limit}
+    </select>
+
+    <select id="countUndatedPosts" parameterType="map" resultType="long">
+        SELECT COUNT(*)
+        FROM tb_groupware_workspace_post p
+        WHERE p.tenant_id = #{tenantId}
+          AND p.room_id = #{roomId}
+          AND p.deleted_yn = 'N'
+          AND p.values_json ->> #{startKey} IS NULL
+          AND p.values_json ->> #{endKey} IS NULL
+    </select>
+
     <resultMap id="workspacePostMap" type="egovframework.let.groupware.community.workspace.domain.model.WorkspacePostVO">
         <id property="postId" column="post_id"/>
         <result property="roomId" column="room_id"/>
@@ -36,6 +299,8 @@
         <result property="title" column="title"/>
         <result property="body" column="contents_html"/>
         <result property="columnId" column="column_id"/>
+        <result property="valuesJson" column="values_json"/>
+        <result property="lastModifiedByName" column="last_modified_by_name"/>
         <result property="writerId" column="writer_id"/>
         <result property="writerName" column="writer_name"/>
         <result property="writerProfileImage" column="writer_profile_image"/>
@@ -81,24 +346,29 @@
     </select>
 
     <select id="selectAccessibleRooms" parameterType="map" resultMap="workspaceRoomMap">
-        SELECT t.room_id, t.room_nm, t.default_view, t.updated_at_text
+        SELECT t.room_id, t.room_nm, t.default_view, t.room_color, t.updated_at_text,
+               t.assignee_field_id, t.start_field_id, t.end_field_id, t.progress_field_id, (t.notify_yn = 'Y') AS notify
         FROM (
-            SELECT r.room_id, r.tenant_id, r.room_nm, r.default_view,
+            SELECT r.room_id, r.tenant_id, r.room_nm, r.default_view, r.room_color,
+                   r.assignee_field_id, r.start_field_id, r.end_field_id, r.progress_field_id, r.notify_yn,
                    to_char(r.updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') AS updated_at_text,
                    <include refid="levelRankSql"/> AS level_rank
             FROM tb_groupware_workspace_room r
             WHERE r.tenant_id = #{tenantId}
+              AND r.deleted_yn = 'N'
         ) t
         WHERE t.level_rank IS NOT NULL
         ORDER BY t.room_nm, t.room_id
     </select>
 
     <select id="selectRoomById" parameterType="map" resultMap="workspaceRoomMap">
-        SELECT r.room_id, r.room_nm, r.default_view,
+        SELECT r.room_id, r.room_nm, r.default_view, r.room_color,
+               r.assignee_field_id, r.start_field_id, r.end_field_id, r.progress_field_id, (r.notify_yn = 'Y') AS notify,
                to_char(r.updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') AS updated_at_text
         FROM tb_groupware_workspace_room r
         WHERE r.tenant_id = #{tenantId}
           AND r.room_id = #{roomId}
+          AND r.deleted_yn = 'N'
     </select>
 
     <select id="selectRoomLevelRank" parameterType="map" resultType="java.lang.Integer">
@@ -106,6 +376,7 @@
         FROM tb_groupware_workspace_room r
         WHERE r.tenant_id = #{tenantId}
           AND r.room_id = #{roomId}
+          AND r.deleted_yn = 'N'
     </select>
 
     <select id="selectColumns" parameterType="map" resultMap="workspaceColumnMap">
@@ -144,22 +415,38 @@
 
     <select id="insertRoom" parameterType="map" resultType="long">
         INSERT INTO tb_groupware_workspace_room (
-            tenant_id, room_nm, default_view, created_by, created_by_name, last_modified_by, last_modified_by_name
+            tenant_id, room_nm, default_view, room_color, created_by, created_by_name, last_modified_by, last_modified_by_name
         ) VALUES (
-            #{tenantId}, #{name}, #{defaultView}, #{actorId}, #{actorName}, #{actorId}, #{actorName}
+            #{tenantId}, #{name}, #{defaultView}, #{color, jdbcType=VARCHAR}, #{actorId}, #{actorName}, #{actorId}, #{actorName}
         )
         RETURNING room_id
     </select>
 
-    <update id="updateRoom" parameterType="map">
+    <update id="softDeleteRoom" parameterType="map">
         UPDATE tb_groupware_workspace_room
-        SET room_nm = #{name},
-            default_view = #{defaultView},
+        SET deleted_yn = 'Y',
             last_modified_by = #{actorId},
             last_modified_by_name = #{actorName},
             updated_at = CURRENT_TIMESTAMP
         WHERE tenant_id = #{tenantId}
           AND room_id = #{roomId}
+    </update>
+
+    <update id="updateRoom" parameterType="map">
+        UPDATE tb_groupware_workspace_room
+        SET room_nm = #{name},
+            default_view = #{defaultView},
+            room_color = #{color, jdbcType=VARCHAR},
+        <!-- 알림 설정을 보내지 않으면 그대로 둔다. -->
+        <if test="notifyYn != null">
+            notify_yn = #{notifyYn},
+        </if>
+            last_modified_by = #{actorId},
+            last_modified_by_name = #{actorName},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenantId}
+          AND room_id = #{roomId}
+          AND deleted_yn = 'N'
         <if test="expectedUpdatedAt != null">
           AND to_char(updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') = #{expectedUpdatedAt}
         </if>
@@ -204,6 +491,7 @@
         WHERE tenant_id = #{tenantId}
           AND room_id = #{roomId}
           AND column_id = #{columnId}
+          AND deleted_yn = 'N'
     </select>
 
     <update id="assignUnplacedPostsToColumn" parameterType="map">
@@ -256,6 +544,8 @@
 
     <sql id="postColumns">
         p.post_id, p.room_id, p.title, p.doc_no, p.contents_html, p.column_id, p.writer_id, p.writer_name,
+        p.values_json::text AS values_json,
+        p.last_modified_by_name,
         la.profile_image AS writer_profile_image,
         to_char(p.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS created_at_text,
         to_char(p.updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') AS updated_at_text,
@@ -265,8 +555,12 @@
     <sql id="postPageFilter">
         WHERE p.tenant_id = #{tenantId}
           AND p.room_id = #{roomId}
+          AND p.deleted_yn = 'N'
         <if test="columnId != null">
           AND p.column_id = #{columnId}
+        </if>
+        <if test="groupKey != null">
+          AND COALESCE(p.values_json ->> #{groupKey}, '') = #{groupValue}
         </if>
     </sql>
 
@@ -293,6 +587,7 @@
         FROM tb_groupware_workspace_post p
         WHERE p.tenant_id = #{tenantId}
           AND p.room_id = #{roomId}
+          AND p.deleted_yn = 'N'
           AND p.column_id IS NOT NULL
         GROUP BY p.column_id
     </select>
@@ -303,14 +598,15 @@
         LEFT JOIN public.tb_login_account la ON la.tenant_id = p.tenant_id AND la.login_code = p.writer_id
         WHERE p.tenant_id = #{tenantId}
           AND p.post_id = #{postId}
+          AND p.deleted_yn = 'N'
     </select>
 
     <select id="insertPost" parameterType="map" resultType="long">
         INSERT INTO tb_groupware_workspace_post (
-            tenant_id, room_id, column_id, title, doc_no, contents_html, writer_id, writer_name,
+            tenant_id, room_id, column_id, title, doc_no, contents_html, values_json, writer_id, writer_name,
             last_modified_by, last_modified_by_name
         ) VALUES (
-            #{tenantId}, #{roomId}, #{columnId, jdbcType=BIGINT}, #{title}, #{docNo}, #{body, jdbcType=VARCHAR},
+            #{tenantId}, #{roomId}, #{columnId, jdbcType=BIGINT}, #{title}, #{docNo}, #{body, jdbcType=VARCHAR}, CAST(#{valuesJson} AS jsonb),
             #{actorId}, #{actorName}, #{actorId}, #{actorName}
         )
         RETURNING post_id
@@ -321,12 +617,46 @@
         SET title = #{title},
             contents_html = #{body, jdbcType=VARCHAR},
             column_id = #{columnId, jdbcType=BIGINT},
+        <if test="valuesJson != null">
+            values_json = CAST(#{valuesJson} AS jsonb),
+        </if>
             last_modified_by = #{actorId},
             last_modified_by_name = #{actorName},
-            updated_at = CURRENT_TIMESTAMP
+            updated_at = clock_timestamp()
         WHERE tenant_id = #{tenantId}
           AND post_id = #{postId}
           AND writer_id = #{actorId}
+          AND deleted_yn = 'N'
+        <if test="expectedUpdatedAt != null">
+          AND to_char(updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') = #{expectedUpdatedAt}
+        </if>
+    </update>
+
+    <update id="updatePostValues" parameterType="map">
+        UPDATE tb_groupware_workspace_post
+        SET column_id = #{columnId, jdbcType=BIGINT},
+        <if test="valuesJson != null">
+            values_json = CAST(#{valuesJson} AS jsonb),
+        </if>
+            last_modified_by = #{actorId},
+            last_modified_by_name = #{actorName},
+            updated_at = clock_timestamp()
+        WHERE tenant_id = #{tenantId}
+          AND post_id = #{postId}
+          AND deleted_yn = 'N'
+        <if test="expectedUpdatedAt != null">
+          AND to_char(updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') = #{expectedUpdatedAt}
+        </if>
+    </update>
+
+    <update id="softDeletePost" parameterType="map">
+        UPDATE tb_groupware_workspace_post
+        SET deleted_yn = 'Y',
+            last_modified_by = #{actorId},
+            last_modified_by_name = #{actorName},
+            updated_at = clock_timestamp()
+        WHERE tenant_id = #{tenantId}
+          AND post_id = #{postId}
     </update>
 
     <update id="updatePostColumn" parameterType="map">
@@ -396,6 +726,7 @@
           AND c.comment_type = 'USER'
           AND c.deleted_yn = 'N'
           AND c.comment_id = #{commentId}
+          AND p.deleted_yn = 'N'
     </select>
 
     <select id="selectCommentById" parameterType="map" resultMap="workspaceCommentMap">
@@ -448,4 +779,70 @@
           AND comment_type = 'USER'
           AND deleted_yn = 'N'
     </update>
+    <select id="selectFavorites" parameterType="map" resultType="egovframework.let.groupware.community.workspace.domain.model.WorkspaceFavoriteVO">
+        SELECT target_type AS "type", target_id AS "id"
+        FROM tb_groupware_workspace_favorite_dt
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+        ORDER BY target_type, target_id
+    </select>
+
+    <insert id="insertFavorite" parameterType="map">
+        INSERT INTO tb_groupware_workspace_favorite_dt (tenant_id, user_id, target_type, target_id)
+        VALUES (#{tenantId}, #{userId}, #{targetType}, #{targetId})
+        ON CONFLICT (tenant_id, user_id, target_type, target_id) DO NOTHING
+    </insert>
+
+    <delete id="deleteFavorite" parameterType="map">
+        DELETE FROM tb_groupware_workspace_favorite_dt
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+          AND target_type = #{targetType}
+          AND target_id = #{targetId}
+    </delete>
+
+    <insert id="insertReadBaselines" parameterType="map">
+        INSERT INTO tb_groupware_workspace_read_dt (tenant_id, user_id, room_id, read_at)
+        SELECT r.tenant_id, #{userId}, r.room_id, clock_timestamp()
+        FROM tb_groupware_workspace_room r
+        WHERE r.tenant_id = #{tenantId}
+          AND r.deleted_yn = 'N'
+          AND <include refid="levelRankSql"/> IS NOT NULL
+        ON CONFLICT (tenant_id, user_id, room_id) DO NOTHING
+    </insert>
+
+    <!-- 마지막으로 연 뒤 다른 사람이 올리거나 고치거나 댓글을 단 글 수. -->
+    <select id="selectUnreadCounts" parameterType="map" resultType="egovframework.let.groupware.community.workspace.domain.model.WorkspaceUnreadVO">
+        SELECT r.room_id AS "roomId", COUNT(p.post_id) AS "count"
+        FROM tb_groupware_workspace_room r
+        JOIN tb_groupware_workspace_read_dt rd
+          ON rd.tenant_id = r.tenant_id AND rd.room_id = r.room_id AND rd.user_id = #{userId}
+        JOIN tb_groupware_workspace_post p
+          ON p.tenant_id = r.tenant_id AND p.room_id = r.room_id AND p.deleted_yn = 'N'
+        WHERE r.tenant_id = #{tenantId}
+          AND r.deleted_yn = 'N'
+          AND <include refid="levelRankSql"/> IS NOT NULL
+          AND (
+               (p.created_at &gt; rd.read_at AND p.writer_id &lt;&gt; #{loginCode})
+            OR (p.updated_at &gt; rd.read_at AND COALESCE(p.last_modified_by, p.writer_id) &lt;&gt; #{loginCode})
+            OR EXISTS (
+                SELECT 1
+                FROM tb_common_comment c
+                WHERE c.tenant_id = p.tenant_id
+                  AND c.owner_type = 'WORKSPACE'
+                  AND c.owner_id = p.post_id
+                  AND c.comment_type = 'USER'
+                  AND c.deleted_yn = 'N'
+                  AND c.created_at &gt; rd.read_at
+                  AND COALESCE(c.writer_id, '') &lt;&gt; #{loginCode})
+          )
+        GROUP BY r.room_id
+    </select>
+
+    <insert id="upsertRead" parameterType="map">
+        INSERT INTO tb_groupware_workspace_read_dt (tenant_id, user_id, room_id, read_at)
+        VALUES (#{tenantId}, #{userId}, #{roomId}, clock_timestamp())
+        ON CONFLICT (tenant_id, user_id, room_id) DO UPDATE SET read_at = EXCLUDED.read_at
+    </insert>
+
 </mapper>

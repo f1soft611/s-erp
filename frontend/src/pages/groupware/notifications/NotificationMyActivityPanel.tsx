@@ -7,6 +7,7 @@ import { useEntryScroll, useEntryState } from '../../../shared/hooks/useEntrySta
 import { reloadPages } from '../../../shared/utils/reloadPages';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { FormDateField } from '../../../shared/components/FormDateField';
 import {
   describeActivity,
   listMyActivities,
@@ -58,18 +59,21 @@ export function NotificationMyActivityPanel() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const requestId = useRef(0);
-  const periodReady = (from === '' && to === '') || (from !== '' && to !== '');
+  // 날짜를 치는 중에는 조회하지 않도록 다 적은 값만 기간으로 쓴다.
+  const periodFrom = /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : '';
+  const periodTo = /^\d{4}-\d{2}-\d{2}$/.test(to) ? to : '';
+  const periodReady = (from === '' && to === '') || (periodFrom !== '' && periodTo !== '');
 
   const filtersOf = useCallback((): MyActivityFilters => {
     const filters: MyActivityFilters = {};
     if (kind !== 'ALL') filters.kind = kind;
     if (moduleCd) filters.moduleCd = moduleCd;
-    if (from && to) {
-      filters.from = from;
-      filters.to = to;
+    if (periodFrom && periodTo) {
+      filters.from = periodFrom;
+      filters.to = periodTo;
     }
     return filters;
-  }, [kind, moduleCd, from, to]);
+  }, [kind, moduleCd, periodFrom, periodTo]);
 
   const load = useCallback(async (before?: string) => {
     const id = ++requestId.current;
@@ -140,8 +144,8 @@ export function NotificationMyActivityPanel() {
         <TextField select size="small" label="모듈" value={moduleCd} onChange={(event) => setModuleCd(event.target.value)} sx={{ minWidth: 130 }}>
           {MODULES.map((module) => <MenuItem key={module.value || 'all'} value={module.value}>{module.label}</MenuItem>)}
         </TextField>
-        <TextField size="small" type="date" label="시작일" value={from} onChange={(event) => setFrom(event.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
-        <TextField size="small" type="date" label="종료일" value={to} onChange={(event) => setTo(event.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+        <Box sx={{ width: 170 }}><FormDateField label="시작일" required={false} value={from} onChange={setFrom} /></Box>
+        <Box sx={{ width: 170 }}><FormDateField label="종료일" required={false} value={to} onChange={setTo} /></Box>
         {(from || to) ? <Button size="small" onClick={() => { setFrom(''); setTo(''); }}>기간 지우기</Button> : null}
       </Box>
       {!periodReady ? <Alert severity="info">시작일과 종료일을 모두 선택하면 기간이 적용됩니다.</Alert> : null}

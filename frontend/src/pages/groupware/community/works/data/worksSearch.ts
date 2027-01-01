@@ -4,7 +4,7 @@ import type { WorksColumn, WorksFilter } from '../types/works.types';
 
 type Values = Record<string, PageSearchFieldValue>;
 
-/** 조회는 항상 작성일 범위 안에서 한다. 처음 값은 최근 한 달. */
+/** 조회는 항상 등록일 범위 안에서 한다. 처음 값은 최근 한 달. */
 export function createdDefaults(now: Date = new Date()) {
   const to = dayjs(now);
   return { created: { from: to.subtract(1, 'month').format('YYYY-MM-DD'), to: to.format('YYYY-MM-DD') } };
@@ -15,7 +15,7 @@ const GROUPS = ['날짜', '선택', '숫자', '텍스트', '담당자·부서'] 
 function fieldsOf(column: WorksColumn): PageSearchField[] {
   const field = `c${column.columnId}`;
   const base = { field, label: column.name, searchSpan: 1 as const };
-  if (column.type === 'NUMBER') {
+  if (column.type === 'NUMBER' || column.type === 'PROGRESS') {
     return [
       { ...base, field: `${field}_from`, label: `${column.name} 최소`, type: 'decimal', group: '숫자' },
       { ...base, field: `${field}_to`, label: `${column.name} 최대`, type: 'decimal', group: '숫자' },
@@ -33,7 +33,7 @@ function fieldsOf(column: WorksColumn): PageSearchField[] {
 export function toSearchFields(columns: WorksColumn[]): PageSearchField[] {
   const fields = columns.flatMap(fieldsOf);
   return [
-    { field: 'created', label: '작성일', type: 'date', required: true, searchSpan: 2, group: '작성일' },
+    { field: 'created', label: '등록일', type: 'date', required: true, searchSpan: 2, group: '등록일' },
     ...GROUPS.flatMap((group) => fields.filter((field) => field.group === group)),
   ];
 }
@@ -46,7 +46,7 @@ export function toFilters(columns: WorksColumn[], values: Values): WorksFilter[]
   return columns.flatMap((column): WorksFilter[] => {
     const field = `c${column.columnId}`;
     const columnId = column.columnId;
-    if (column.type === 'NUMBER' || column.type === 'DATE') {
+    if (column.type === 'NUMBER' || column.type === 'PROGRESS' || column.type === 'DATE') {
       const period = values[field];
       const range = period && typeof period === 'object' ? period : {};
       const from = column.type === 'DATE' ? (range.from ?? '') : text(values[`${field}_from`]);

@@ -5,6 +5,7 @@ export type NotificationEventType =
   | 'APPROVAL_WORKFLOW'
   | 'SCHEDULE_SHARED'
   | 'WORKS_ROW_CHANGED'
+  | 'WORKSPACE_POST_CHANGED'
   | 'TODO_REMINDER'
   | 'DIRECT_MESSAGE_RECEIVED';
 
@@ -15,6 +16,7 @@ export type NotificationSourceType =
   | 'APPROVAL_STATUS_EVENT'
   | 'SCHEDULE'
   | 'WORKS_EVENT'
+  | 'WORKSPACE_EVENT'
   | 'TODO_REMINDER'
   | 'DIRECT_MESSAGE';
 
@@ -29,6 +31,8 @@ export interface NotificationItem {
   targetId: number | null;
   /** 영업 댓글 알림의 대상 문서 종류(SALES_ORDER 등). 다른 알림은 null 또는 없음. */
   targetType?: string | null;
+  /** Works 방 알림이 글 하나를 가리킬 때의 글 ID. */
+  targetPostId?: number | null;
   /** 공유 일정 알림의 일정 날짜(yyyy-MM-dd). 삭제된 일정은 null. */
   targetDate?: string | null;
   title: string;

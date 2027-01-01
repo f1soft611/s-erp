@@ -57,9 +57,9 @@ public enum SearchDocType {
     // 자료실은 공지와 같은 테이블이며 board_type_code 로 구분한다. 작성자는 writer_id.
     BOARD_ARCHIVE(ChangeDoc.BOARD_ARCHIVE, "tb_board_post", "post_id", "doc_no", "writer_id", null, false,
             "h.is_deleted = 'N' AND h.board_type_code = 'ARCHIVE'"),
-    // 협업글은 작성자 writer_id, 비고 없음, 삭제 컬럼 없음.
+    // 협업글은 작성자 writer_id, 비고 없음, 삭제는 숨김.
     WORKSPACE_POST(ChangeDoc.WORKSPACE_POST, "tb_groupware_workspace_post", "post_id", "doc_no", "writer_id", null,
-            false, null),
+            false, "h.deleted_yn = 'N'"),
     // 생산 두 테이블은 이름이 dt 지만 문서 헤더 역할이다.
     PRODUCTION_PACKAGE(ChangeDoc.PRODUCTION_PACKAGE, "tb_production_package_dt", "production_package_id",
             "package_no", "created_by", customerInfo("customer_id"), true, "h.use_at = 'Y'"),

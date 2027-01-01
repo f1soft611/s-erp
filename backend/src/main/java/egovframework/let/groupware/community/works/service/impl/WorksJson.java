@@ -17,7 +17,7 @@ import egovframework.let.groupware.community.works.domain.model.WorksChartVO;
 import egovframework.let.groupware.community.works.domain.model.WorksOptionVO;
 
 /** options_json·values_json 직렬화. 숫자는 BigDecimal 로 읽어 자릿수를 잃지 않는다. */
-final class WorksJson {
+public final class WorksJson {
 
     private static final ObjectMapper MAPPER =
             new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
@@ -25,7 +25,7 @@ final class WorksJson {
     private WorksJson() {
     }
 
-    static String write(Object value) {
+    public static String write(Object value) {
         try {
             return MAPPER.writeValueAsString(value);
         } catch (JsonProcessingException e) {
@@ -33,7 +33,7 @@ final class WorksJson {
         }
     }
 
-    static List<WorksOptionVO> readOptions(String json) {
+    public static List<WorksOptionVO> readOptions(String json) {
         if (!StringUtils.hasText(json)) {
             return new ArrayList<>();
         }
@@ -44,7 +44,7 @@ final class WorksJson {
         }
     }
 
-    static List<WorksChartVO> readCharts(String json) {
+    public static List<WorksChartVO> readCharts(String json) {
         try {
             return MAPPER.readValue(json, new TypeReference<List<WorksChartVO>>() { });
         } catch (IOException e) {
@@ -52,7 +52,7 @@ final class WorksJson {
         }
     }
 
-    static Map<String, Object> readValues(String json) {
+    public static Map<String, Object> readValues(String json) {
         if (!StringUtils.hasText(json)) {
             return new LinkedHashMap<>();
         }

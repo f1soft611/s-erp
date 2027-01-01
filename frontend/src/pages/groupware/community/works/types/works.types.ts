@@ -1,6 +1,6 @@
 import type { WorkspaceGroup, WorkspaceLevel } from '../../workspace/types/workspace.types';
 
-export type WorksColumnType = 'TEXT' | 'NUMBER' | 'DATE' | 'SELECT' | 'USER' | 'DEPARTMENT';
+export type WorksColumnType = 'TEXT' | 'NUMBER' | 'PROGRESS' | 'DATE' | 'SELECT' | 'USER' | 'DEPARTMENT';
 
 export type WorksOption = { id: string; name: string };
 

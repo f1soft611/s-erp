@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { RoomGanttView } from './components/RoomGanttView';
+import { RoomSheetView } from './components/RoomSheetView';
+import { KanbanGroupHeader } from './components/KanbanGroupHeader';
+import { groupColumnId, groupValueOf, useKanbanGroups } from './hooks/useKanbanGroups';
+import { useCommonConfirmDialog } from '../../../../shared/hooks/useCommonConfirmDialog';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import MenuIcon from '@mui/icons-material/Menu';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
-import { Alert, Box, Button, Card, Container, Drawer, Menu, MenuItem, TextField, Typography, useMediaQuery } from '@mui/material';
+import { Alert, Box, Button, Card, Container, Drawer, Stack, TextField, Typography, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { PageHeader } from '../../../../shared/components/PageHeader';
 import { PageLoadBoundary } from '../../../../shared/components/PageLoadBoundary';
@@ -26,10 +31,16 @@ import { useNotification } from '../../../../shared/context/notification';
 import type { MenuPermission, ModuleItem, PageContent } from '../../../dashboard/types/dashboard';
 import { KanbanBoard } from './components/KanbanBoard';
 import { PostComposerDialog } from './components/PostComposerDialog';
-import { RoomList } from './components/RoomList';
+import { RoomNav } from '../works/components/RoomNav';
+import { buildNavSections, navKey, type NavItem } from '../works/data/roomNav';
+import { useRoomFavorites } from '../works/hooks/useRoomFavorites';
+import { useRoomUnread } from '../works/hooks/useRoomUnread';
+import { useRoomNavPrefs } from '../works/hooks/useRoomNavPrefs';
+import { RoomColorMark } from './components/RoomColorMark';
 import { RoomSettingsDialog } from './components/RoomSettingsDialog';
 import { WorkspaceFeedPost } from './components/WorkspaceFeedPost';
 import { WorkspaceColumnSettings } from './components/WorkspaceColumnSettings';
+import { isViewAvailable } from './data/roomViews';
 import { WorkspaceFilterMenu } from './components/WorkspaceFilterMenu';
 import { toFileItems, toListItems, type WorkspaceFileItem } from './data/workspaceFeedAdapter';
 import { applyColumnColors } from './data/workspacePrefs';
@@ -41,34 +52,17 @@ import { useWorkspaceRooms } from './hooks/useWorkspaceRooms';
 import { useWorkspaceViewPrefs } from './hooks/useWorkspaceViewPrefs';
 import { useWorkspaceNotifiedPost } from './hooks/useWorkspaceNotifiedPost';
 import { downloadAttachment, fetchCurrentMember } from './services/workspace.service';
-import type { WorkspaceAttachment, WorkspaceMember, WorkspaceRoom } from './types/workspace.types';
+import type { WorkspaceAttachment, WorkspaceMember, WorkspaceRoom, WorkspacePost } from './types/workspace.types';
 
 type WorkspacePageProps = {
   selectedModule: ModuleItem;
   currentMenuName: string;
   content: PageContent;
   selectedMenuPermissions?: MenuPermission;
-  /** 좌측 메뉴의 업무 표 영역. content가 있으면 방 화면 대신 그 내용을 보여 준다. */
-  sheets?: {
-    /** 검색어로 거른 업무 표 목록. 표를 고를 때 onPick 을 부른다. */
-    nav: (keyword: string, onPick: () => void) => ReactNode;
-    /** 열어 둔 업무 표 이름. 좁은 화면의 메뉴 버튼에 보여 준다. */
-    currentName: string | null;
-    /** 업무 표 목록 조회 실패 문구. 좁은 화면에서는 서랍을 열지 않아도 보여 준다. */
-    listError: string | null;
-    content: ReactNode | null;
-    /** 업무 표를 보는 동안 페이지 머리줄에 놓을 버튼. */
-    actions: PermissionActionGroupDefinition[];
-    /** 업무 표를 닫고 방으로 가도 되는지. 저장하지 않은 변경을 버리지 않으면 false. */
-    onLeave: () => Promise<boolean>;
-    onCreate: () => void;
-    /** 첫 조회 실패 화면에서 다시 시도할 때 업무 표 목록도 다시 읽는다. */
-    onRetry: () => void;
-  };
 };
 
 // 알림 클릭은 주소에 ID를 두지 않고 라우터 state(`workspaceTarget`)로 넘긴다. 기존 `?roomId=`·`?commentId=` 주소도 계속 지원한다.
-type WorkspaceTargetState = { roomId?: unknown; commentId?: unknown } | undefined;
+type WorkspaceTargetState = { roomId?: unknown; commentId?: unknown; postId?: unknown } | undefined;
 
 const readRequestedRoomId = (target: WorkspaceTargetState): string | null => {
   if (typeof target?.roomId === 'string' && target.roomId) return target.roomId;
@@ -90,9 +84,20 @@ const readRequestedCommentId = (target: WorkspaceTargetState): string | null => 
   }
 };
 
+// 방 알림은 글 하나를 가리키면 그 글 상세까지 연다.
+const readRequestedPostId = (target: WorkspaceTargetState): string | null => {
+  try {
+    const value = typeof target?.postId === 'string' ? target.postId
+      : new URLSearchParams(window.location.search).get('postId');
+    return value && /^[1-9][0-9]*$/.test(value) ? value : null;
+  } catch {
+    return null;
+  }
+};
+
 const errorMessage = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
 
-export function WorkspacePage({ selectedModule, currentMenuName, content, selectedMenuPermissions, sheets }: WorkspacePageProps) {
+export function WorkspacePage({ selectedModule, currentMenuName, content, selectedMenuPermissions }: WorkspacePageProps) {
   const { showSuccess, showError } = useNotification();
   const theme = useTheme();
   // 좁은 화면에서는 가로 스크롤 대신 컬럼 탭으로 한 컬럼씩 본다.
@@ -112,7 +117,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
   const requestedPostId =
     sharedPost?.contentType === 'WORKSPACE_POST' && Number.isSafeInteger(sharedPost.contentId) && sharedPost.contentId > 0
       ? String(sharedPost.contentId)
-      : null;
+      : readRequestedPostId(workspaceTarget);
   const requestedRoomId = readRequestedRoomId(workspaceTarget);
   const requestedCommentId = readRequestedCommentId(workspaceTarget);
   // 알림 등으로 요청된 방이 없으면 마지막에 선택한 방을 이어서 연다(보기 방식과 같이 사용자별 localStorage).
@@ -155,6 +160,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
   const canCreateRoom = selectedMenuPermissions ? Boolean(selectedMenuPermissions.create) : true;
 
   const roomsState = useWorkspaceRooms();
+  const { confirm, dialog: confirmDialog } = useCommonConfirmDialog();
   const room: WorkspaceRoom | null =
     roomsState.rooms.find((item) => item.id === selectedRoomId) ?? roomsState.rooms[0] ?? null;
   const level = room?.myLevel ?? null;
@@ -183,14 +189,38 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
   const hasColumns = (room?.columns.length ?? 0) > 0;
   // 방별로 마지막에 고른 보기를 기억한다. 저장된 값이 없으면 방 기본 보기를 쓴다.
   const requestedView = room
-    ? (viewByRoom[room.id] ?? readStoredViewMode(`workspace:${room.id}`) ?? room.defaultView)
+    ? (viewByRoom[room.id] ?? readStoredViewMode(`workspace:${room.id}`, ['kanban', 'feed', 'list', 'file', 'grid', 'gantt']) ?? room.defaultView)
     : 'feed';
-  const view: CommonViewMode = requestedView === 'kanban' && !hasColumns ? 'feed' : requestedView;
+  const hasFields = (room?.fields?.length ?? 0) > 0;
+  const hasPeriod = Boolean(room?.startFieldKey && room?.endFieldKey);
+  const view: CommonViewMode =
+    isViewAvailable(room, requestedView) ? requestedView : 'feed';
+  const [ganttTotal, setGanttTotal] = useState(0);
+  // 표 보기: 저장 전 변경이 있으면 화면을 벗어나기 전에 확인한다.
+  const [sheetDirty, setSheetDirty] = useState(false);
+  const [sheetTotal, setSheetTotal] = useState(0);
+  const [sheetActions, setSheetActions] = useState<PermissionActionGroupDefinition[]>([]);
+  const leaveGrid = async () =>
+    !sheetDirty ||
+    confirm({
+      title: '저장하지 않은 변경이 있습니다',
+      description: '이동하면 표에 입력한 내용이 사라집니다.',
+      confirmLabel: '버리고 이동',
+      cancelLabel: '계속 편집',
+    });
 
   // 칸반 보기는 컬럼별로, 나머지 보기는 방 전체를 20건씩 불러온다. 보기를 바꾸면 해당 방식으로 다시 조회한다.
   const postsMode = view === 'kanban' && hasColumns ? 'columns' : 'flat';
   const columnIds = useMemo(() => (room ? room.columns.map((column) => column.id) : []), [room]);
-  const postsState = useWorkspacePosts(room?.id ?? null, postsMode, columnIds);
+  // 항목으로 묶으면 상태 컬럼 대신 값별 칸을 불러온다.
+  const kanbanGroups = useKanbanGroups(userId, room);
+  const groupField = postsMode === 'columns' ? kanbanGroups.field : null;
+  const boardIds = groupField ? kanbanGroups.columns.map((column) => column.id) : columnIds;
+  const postsState = useWorkspacePosts(room?.id ?? null, postsMode, boardIds, groupField?.columnId ?? null);
+  const reloadGroups = kanbanGroups.reload;
+  useEffect(() => {
+    reloadGroups();
+  }, [postsState.revision, reloadGroups]);
   const { loadMore } = postsState;
   const loadMorePosts = useCallback(() => void loadMore(), [loadMore]);
   const flatPagination = {
@@ -204,7 +234,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
   };
 
   // 칸반(보드) 보기에서는 보드가 남은 높이를 채워 가로 스크롤바가 화면 아래에 놓이게 한다.
-  const fillKanban = view === 'kanban' && isSplit && room !== null && !readDenied;
+  const fillKanban = (view === 'kanban' || view === 'grid' || view === 'gantt') && isSplit && room !== null && !readDenied;
 
   const visiblePosts = useMemo(() => {
     const keyword = prefs.keyword.trim().toLowerCase();
@@ -221,7 +251,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
     view === 'kanban' && hasColumns
       ? Object.values(postsState.columns).reduce((sum, column) => sum + column.totalCount, 0)
       : postsState.flat.totalCount;
-  const postCount = filterActive ? visiblePosts.length : Math.max(serverTotal, visiblePosts.length);
+  const postCount = view === 'grid' ? sheetTotal : view === 'gantt' ? ganttTotal : filterActive ? visiblePosts.length : Math.max(serverTotal, visiblePosts.length);
 
   // 변경 함수는 입력 내용을 유지할 수 있게 오류를 다시 던진다. 창(작성·방 설정)이 없는 동작만 실패를 알림으로 보여주고,
   // 창이 있는 동작은 창 안 메시지로 보여준다.
@@ -236,6 +266,13 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
   };
 
   const handleMovePost = (postId: string, columnId: string) => {
+    if (groupField) {
+      const value = groupValueOf(columnId);
+      const next = value === '' ? null : groupField.type === 'SELECT' ? value : Number(value);
+      const updatedAt = findPost(postId)?.updatedAt;
+      guarded(() => postsState.updateValues(postId, { [groupField.key]: next }, updatedAt), null, '카드를 이동하지 못했습니다.').catch(() => undefined);
+      return;
+    }
     guarded(() => postsState.movePost(postId, columnId), null, '카드를 이동하지 못했습니다.').catch(() => undefined);
   };
 
@@ -252,6 +289,21 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
 
   const handleUpdatePost = (postId: string, input: NewPostInput) =>
     guarded(() => postsState.updatePost(postId, input), '글을 수정했습니다.', '글을 수정하지 못했습니다.', false);
+
+  const handleDeletePost = async (target: WorkspacePost) => {
+    const confirmed = await confirm({
+      title: '글을 삭제할까요?',
+      description: `'${target.title}' 글이 목록과 검색에서 사라집니다.`,
+      confirmLabel: '삭제',
+      cancelLabel: '취소',
+    });
+    if (!confirmed) return;
+    await guarded(() => postsState.deletePost(target.id), '글을 삭제했습니다.', '글을 삭제하지 못했습니다.')
+      .then(() => {
+        if (detailPostId === target.id) closeDetail();
+      })
+      .catch(() => undefined);
+  };
 
   const handleAddComment = (
     postId: string,
@@ -283,6 +335,15 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
     showSuccess('방 설정을 저장했습니다.');
   };
 
+  const handleDeleteRoom = async (roomId: string) => {
+    await roomsState.removeRoom(roomId, () => {
+      setSettingsTarget(null);
+      setDetailPostId(null);
+      setSelectedRoomId(null);
+      showSuccess('방을 삭제했습니다.');
+    });
+  };
+
   // 알림에서 넘어온 글은 최신 20건 밖일 수 있어 단건으로 가져온 글도 같이 찾는다(선택한 방의 글만).
   const copyPostLink = useCopyWorkspacePostLink();
   const notified = useWorkspaceNotifiedPost({
@@ -300,13 +361,19 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
     (notified.post && notified.post.id === postId && notified.post.roomId === room?.id ? notified.post : null);
   const editingPost = findPost(editingPostId);
   const detailPost = findPost(detailPostId);
+  // 표의 행은 불러온 글 목록 밖일 수 있어 단건으로 가져와 연다.
+  const openSheetPost = (postId: string) => {
+    notified.open(postId).then(() => setDetailPostId(postId)).catch((reason) => showError(errorMessage(reason, '글을 열지 못했습니다.')));
+  };
   const closeDetail = () => {
     setDetailPostId(null);
     notified.clear();
   };
 
   const pageActionGroups: PermissionActionGroupDefinition[] = [
-    ...(room && canWrite
+    // 표 보기에서는 글 작성 대신 행 추가·조회·저장을 쓴다.
+    ...(view === 'grid' ? sheetActions : []),
+    ...(room && canWrite && view !== 'grid'
       ? [
           {
             key: 'workspace-post',
@@ -318,36 +385,41 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
       ? [
           {
             key: 'workspace-room',
-            actions: [{ key: 'room-settings', label: '방 설정', icon: SettingsOutlined, onClick: () => setSettingsTarget('edit') }],
+            actions: [{
+              key: 'room-settings',
+              label: '방 설정',
+              icon: SettingsOutlined,
+              onClick: () => void leaveGrid().then((leave) => {
+                if (leave) setSettingsTarget('edit');
+              }),
+            }],
           },
         ]
       : []),
   ];
 
   const [menuKeyword, setMenuKeyword] = useState('');
-  const [createAnchor, setCreateAnchor] = useState<HTMLElement | null>(null);
-  // 화면을 돌려 배치가 바뀌면 열어 둔 서랍·만들기 메뉴를 닫는다. 가리키던 버튼이 사라지기 때문이다.
+  const [sheetFilterSlot, setSheetFilterSlot] = useState<HTMLDivElement | null>(null);
+  // 화면을 돌려 배치가 바뀌면 열어 둔 서랍을 닫는다. 가리키던 버튼이 사라지기 때문이다.
   useEffect(() => {
     setMenuOpen(false);
-    setCreateAnchor(null);
   }, [isCompact]);
-  const menuFilter = menuKeyword.trim().toLowerCase();
-  const sheetContent = sheets?.content ?? null;
-  const leaveSheet = async () => sheetContent === null || (await sheets!.onLeave());
   const closeMenu = () => setMenuOpen(false);
   const selectRoom = async (roomId: string) => {
     closeMenu();
-    if (await leaveSheet()) setSelectedRoomId(roomId);
+    if (await leaveGrid()) setSelectedRoomId(roomId);
   };
   const createRoom = async () => {
-    if (await leaveSheet()) setSettingsTarget('new');
+    if (await leaveGrid()) setSettingsTarget('new');
   };
-  const pickCreate = (action: () => void) => {
-    setCreateAnchor(null);
-    closeMenu();
-    action();
-  };
-
+  const favorites = useRoomFavorites(!readDenied);
+  const unread = useRoomUnread(!readDenied, room?.id ?? null);
+  const selectedKey = room ? navKey({ type: 'ROOM', id: room.id }) : null;
+  const navPrefs = useRoomNavPrefs(userId, selectedKey);
+  const navItems: NavItem[] = [
+    ...roomsState.rooms.map((item): NavItem => ({ type: 'ROOM', id: item.id, name: item.name, color: item.color })),
+  ];
+  const selectNavItem = (item: NavItem) => void selectRoom(item.id);
   const renderEmpty = () => (
     <Box sx={{ py: 6, textAlign: 'center' }}>
       <Typography color="text.secondary">표시할 글이 없습니다.</Typography>
@@ -374,11 +446,31 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
       );
     }
     if (view === 'kanban') {
+      // 항목으로 묶으면 칸을 컬럼처럼 넘기고, 글은 항목 값이 가리키는 칸에 놓는다.
+      const boardRoom = groupField ? { ...activeRoom, columns: kanbanGroups.columns } : activeRoom;
+      const boardPosts = groupField
+        ? visiblePosts.map((post) => ({ ...post, columnId: groupColumnId(groupField.key, post.values?.[groupField.key]) }))
+        : visiblePosts;
+      const boardPrefs = groupField
+        ? { ...prefs, hiddenColumnIds: [], collapsedColumnIds: kanbanGroups.prefs.collapsed, columnOrder: boardIds }
+        : prefs;
+      const toggleIn = (list: string[], id: string) => (list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
       return (
         <KanbanBoard
-          room={activeRoom}
-          posts={visiblePosts}
-          prefs={prefs}
+          room={boardRoom}
+          posts={boardPosts}
+          prefs={boardPrefs}
+          renderColumnHeader={groupField ? (column) => (
+            <KanbanGroupHeader
+              column={column}
+              group={kanbanGroups.groups.find((group) => groupColumnId(groupField.key, group.value) === column.id)}
+              showPhoto={groupField.type === 'USER'}
+              onColorChange={(color) => {
+                const { [column.id]: _previous, ...rest } = kanbanGroups.prefs.colors;
+                kanbanGroups.update({ colors: color ? { ...rest, [column.id]: color } : rest });
+              }}
+            />
+          ) : undefined}
           canWrite={canWrite}
           layout={isNarrow ? 'tabs' : 'board'}
           fillHeight={fillKanban}
@@ -386,14 +478,13 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
           onOpenPost={setDetailPostId}
           currentUserId={userId}
           onEditPost={setEditingPostId}
+          editAnyPost={(activeRoom.fields?.length ?? 0) > 0}
           columnStats={postsState.columns}
           onLoadMore={(columnId) => void loadMore(columnId)}
           onToggleCollapse={(columnId) =>
-            updatePrefs({
-              collapsedColumnIds: prefs.collapsedColumnIds.includes(columnId)
-                ? prefs.collapsedColumnIds.filter((id) => id !== columnId)
-                : [...prefs.collapsedColumnIds, columnId],
-            })
+            groupField
+              ? kanbanGroups.update({ collapsed: toggleIn(kanbanGroups.prefs.collapsed, columnId) })
+              : updatePrefs({ collapsedColumnIds: toggleIn(prefs.collapsedColumnIds, columnId) })
           }
         />
       );
@@ -442,6 +533,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
             onDeleteComment={handleDeleteComment}
             onDownloadAttachment={handleDownload}
             onEditPost={(target) => setEditingPostId(target.id)}
+            onDeletePost={(target) => void handleDeletePost(target)}
           />
         )}
       />
@@ -485,22 +577,41 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
     }
     return (
       <>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1, minWidth: 0 }}>
+          <RoomColorMark color={room.color} />
+          <Typography variant="subtitle1" component="h2" noWrap title={room.name} sx={{ fontWeight: 700 }}>
+            {room.name}
+          </Typography>
+        </Stack>
         <PinnedViewToolbar
-          enableKanbanView
+          enableKanbanView={hasColumns}
           enableFileView
+          enableGridView={hasFields}
+          enableGanttView={hasPeriod}
           pinnedCount={postCount}
           mode={view}
           onChange={(next) => {
-            writeStoredViewMode(`workspace:${room.id}`, next);
-            setViewByRoom((current) => ({ ...current, [room.id]: next }));
+            void leaveGrid().then((leave) => {
+              if (!leave) return;
+              writeStoredViewMode(`workspace:${room.id}`, next);
+              setViewByRoom((current) => ({ ...current, [room.id]: next }));
+            });
           }}
           countLabel="글"
           modeLabel="글 보기 방식"
           filterAction={
             <>
-              <WorkspaceFilterMenu prefs={prefs} onPrefsChange={updatePrefs} />
+              {view === 'grid' || view === 'gantt' ? null : <WorkspaceFilterMenu prefs={prefs} onPrefsChange={updatePrefs} />}
+              {view === 'grid' ? <Box ref={setSheetFilterSlot} sx={{ display: 'flex', minWidth: 0 }} /> : null}
               {view === 'kanban' && hasColumns ? (
-                <WorkspaceColumnSettings prefs={prefs} columns={room.columns} onPrefsChange={updatePrefs} />
+                <WorkspaceColumnSettings
+                  prefs={prefs}
+                  columns={room.columns}
+                  onPrefsChange={updatePrefs}
+                  groupFields={kanbanGroups.fields}
+                  groupKey={kanbanGroups.field?.key ?? ''}
+                  onGroupChange={(fieldKey) => kanbanGroups.update({ fieldKey })}
+                />
               ) : null}
             </>
           }
@@ -523,7 +634,37 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
             {postsState.error}
           </Alert>
         ) : null}
-        {renderPosts(viewRoom ?? room)}
+        {groupField && kanbanGroups.error ? (
+          <Alert severity="error" sx={{ mb: 1.5 }} action={<Button color="inherit" size="small" onClick={kanbanGroups.reload}>재시도</Button>}>
+            {kanbanGroups.error}
+          </Alert>
+        ) : null}
+        {view === 'grid' ? (
+          <RoomSheetView
+            filterSlot={sheetFilterSlot}
+            key={room.id}
+            room={room}
+            userId={userId}
+            canWrite={canWrite}
+            revision={postsState.revision}
+            onOpenPost={openSheetPost}
+            onDirtyChange={setSheetDirty}
+            onTotalChange={setSheetTotal}
+            onSaved={() => {
+              void postsState.reload();
+              kanbanGroups.reload();
+            }}
+            onActionsChange={setSheetActions}
+          />
+        ) : view === 'gantt' ? (
+          <RoomGanttView
+            key={room.id}
+            room={room}
+            revision={postsState.revision}
+            onOpenPost={openSheetPost}
+            onTotalChange={setGanttTotal}
+          />
+        ) : renderPosts(viewRoom ?? room)}
       </>
     );
   };
@@ -543,7 +684,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
       <TextField
         size="small"
         fullWidth
-        placeholder="협업방·업무 표 검색"
+        placeholder="방 검색"
         value={menuKeyword}
         onChange={(event) => setMenuKeyword(event.target.value)}
         slotProps={{ htmlInput: { 'aria-label': '목록 검색' } }}
@@ -551,27 +692,37 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
       />
       {canCreateRoom ? (
         <Button fullWidth size="small" variant="outlined" startIcon={<AddOutlined />} sx={{ mb: 1.5 }}
-          onClick={(event) => setCreateAnchor(event.currentTarget)}>
+          onClick={() => {
+            closeMenu();
+            void createRoom();
+          }}>
           새로 만들기
         </Button>
       ) : null}
-      <Menu anchorEl={createAnchor} open={createAnchor !== null} onClose={() => setCreateAnchor(null)}>
-        <MenuItem onClick={() => pickCreate(() => void createRoom())}>협업방</MenuItem>
-        {sheets ? <MenuItem onClick={() => pickCreate(sheets.onCreate)}>업무 표</MenuItem> : null}
-      </Menu>
-      <Typography variant="caption" color="text.secondary" component="div" sx={{ mb: 0.5, px: 1 }}>
-        협업방
-      </Typography>
-      <RoomList
-        rooms={roomsState.rooms.filter((item) => item.name.toLowerCase().includes(menuFilter))}
-        selectedRoomId={sheetContent === null ? (room?.id ?? null) : null}
-        onSelect={(roomId) => void selectRoom(roomId)}
+      {favorites.error ? (
+        <Alert severity="error" sx={{ mb: 1 }}
+          action={favorites.error.retry
+            ? <Button color="inherit" size="small" onClick={() => void favorites.reload()}>재시도</Button>
+            : undefined}>
+          {favorites.error.text}
+        </Alert>
+      ) : null}
+      <RoomNav
+        sections={buildNavSections(navItems, favorites.favorites, navPrefs.recent, menuKeyword)}
+        keyword={menuKeyword}
+        selectedKey={selectedKey}
+        favorites={favorites.favorites}
+        favoritesLoading={favorites.loading}
+        collapsed={navPrefs.collapsed}
+        onToggleSection={navPrefs.toggleSection}
+        onToggleFavorite={(item) => void favorites.toggle(item)}
+        onSelect={selectNavItem}
+        unread={unread}
       />
-      {sheets?.nav(menuFilter, closeMenu)}
     </Card>
   );
 
-  const currentName = sheetContent === null ? (room?.name ?? '협업방 선택') : (sheets!.currentName ?? '업무 표');
+  const currentName = room?.name ?? '협업방 선택';
   const renderCompactMenu = () => (
     <>
       <Button
@@ -587,12 +738,6 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
           {currentName}
         </Typography>
       </Button>
-      {sheets?.listError ? (
-        <Alert severity="error" sx={{ flexShrink: 0, mx: 2, mt: 1 }}
-          action={<Button color="inherit" size="small" onClick={sheets.onRetry}>재시도</Button>}>
-          {sheets.listError}
-        </Alert>
-      ) : null}
       <Drawer anchor="left" open={menuOpen} onClose={closeMenu}
         slotProps={{ paper: { 'aria-label': 'Works 메뉴', sx: { width: 'min(280px, 85vw)' } } }}>
         {renderMenu()}
@@ -608,22 +753,18 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
       <PageHeader
         breadcrumbItems={[selectedModule.name, '커뮤니티', currentMenuName]}
         description={content.description}
-        actionGroups={!readDenied && roomsState.pageError ? [] : sheetContent === null ? pageActionGroups : sheets!.actions}
+        actionGroups={!readDenied && roomsState.pageError ? [] : pageActionGroups}
       />
 
       <PageLoadBoundary
         error={readDenied ? null : roomsState.pageError}
         loading={roomsState.pageLoading}
         label="Works"
-        onRetry={() => {
-          void roomsState.reload();
-          sheets?.onRetry();
-        }}
+        onRetry={() => void roomsState.reload()}
       >
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: { xs: 'column', md: 'row' } }}>
       {readDenied ? null : isCompact ? renderCompactMenu() : renderMenu()}
       <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-      {sheetContent ?? (
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
         <Container maxWidth="xl" sx={{ p: 2, boxSizing: 'border-box', ...(fillKanban ? { height: '100%' } : { minHeight: '100%' }) }}>
           <Box sx={fillKanban ? { height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 } : {}}>
@@ -631,11 +772,11 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
           </Box>
         </Container>
       </Box>
-      )}
       </Box>
       </Box>
       </PageLoadBoundary>
 
+      {confirmDialog}
       {room ? (
         <PostComposerDialog open={composerOpen} room={room} onClose={() => setComposerOpen(false)} onSubmit={handleCreatePost} />
       ) : null}
@@ -644,6 +785,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
           open
           room={room}
           post={editingPost}
+          fieldsOnly={editingPost.authorId !== userId}
           onClose={() => setEditingPostId(null)}
           onSubmit={(input) => handleUpdatePost(editingPost.id, input)}
         />
@@ -662,6 +804,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
               onDeleteComment={handleDeleteComment}
               onDownloadAttachment={handleDownload}
               onEditPost={(target) => setEditingPostId(target.id)}
+              onDeletePost={(target) => void handleDeletePost(target)}
               onSharePost={(target) => void copyPostLink(target.id)}
             />
           </PostDetailPanel>
@@ -673,6 +816,7 @@ export function WorkspacePage({ selectedModule, currentMenuName, content, select
         defaultMember={defaultMember}
         onClose={() => setSettingsTarget(null)}
         onSave={handleSaveRoom}
+        onDelete={room ? () => handleDeleteRoom(room.id) : undefined}
       />
     </Box>
   );

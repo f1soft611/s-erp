@@ -74,6 +74,10 @@ const notificationTypeIndicators: Record<NotificationEventType, { label: string;
     label: 'Works 업무',
     icon: <DescriptionOutlined fontSize="small" />,
   },
+  WORKSPACE_POST_CHANGED: {
+    label: 'Works 방',
+    icon: <DescriptionOutlined fontSize="small" />,
+  },
   TODO_REMINDER: {
     label: '할 일 알림',
     icon: <NotificationsNoneRounded fontSize="small" />,
@@ -332,6 +336,7 @@ export function NotificationInboxPage() {
                 { value: 'APPROVAL_WORKFLOW', label: '전자결재' },
                 { value: 'SCHEDULE_SHARED', label: '일정 공유' },
                 { value: 'WORKS_ROW_CHANGED', label: 'Works 업무' },
+                { value: 'WORKSPACE_POST_CHANGED', label: 'Works 방' },
                 { value: 'TODO_REMINDER', label: '할 일 알림' },
                 { value: 'DIRECT_MESSAGE_RECEIVED', label: '새 쪽지' },
               ]}

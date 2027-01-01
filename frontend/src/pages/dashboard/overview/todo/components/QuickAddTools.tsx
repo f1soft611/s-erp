@@ -8,6 +8,8 @@ import RepeatRounded from '@mui/icons-material/RepeatRounded';
 import LocalOfferOutlined from '@mui/icons-material/LocalOfferOutlined';
 import TagRounded from '@mui/icons-material/TagRounded';
 import dayjs from 'dayjs';
+import { FormDateField } from '../../../../../shared/components/FormDateField';
+import { normalizeFormDate } from '../../../../../shared/components/formDateUtils';
 import { REPEAT_LABEL, REPEATS, type TodoLabel, type TodoList, type TodoPriority, type TodoRepeat } from '../types/todo';
 import { PRIORITY_COLOR } from './TodoRow';
 
@@ -26,8 +28,14 @@ export function QuickAddTools({ today, lists, labels, picks, schedule, onPick, o
   onSchedule: () => void;
 }) {
   const [menu, setMenu] = useState<{ kind: Kind; anchor: HTMLElement } | null>(null);
-  const close = () => setMenu(null);
+  const [otherDate, setOtherDate] = useState('');
+  const close = () => { setMenu(null); setOtherDate(''); };
   const choose = (patch: Partial<Picks>) => { onPick(patch); close(); };
+  // 다 적었거나 달력에서 고른 날짜만 정한다.
+  const chooseDate = (value: string) => {
+    setOtherDate(value);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value) && normalizeFormDate(value).date && value >= '2000-01-01') choose({ dueDate: value });
+  };
   const button = (kind: Kind, label: string, icon: ReactNode, on: boolean) => (
     <IconButton size="small" aria-label={label} title={label} aria-haspopup="menu" color={on ? 'primary' : 'default'}
       onClick={(event) => setMenu({ kind, anchor: event.currentTarget })}>
@@ -57,9 +65,11 @@ export function QuickAddTools({ today, lists, labels, picks, schedule, onPick, o
       <Menu open={menu !== null} anchorEl={menu?.anchor ?? null} onClose={close}>
         {menu?.kind === 'date' ? [
           ...dates.map((date) => <MenuItem key={date.label} dense onClick={() => choose({ dueDate: date.value })}>{date.label}</MenuItem>),
-          <Box key="other" sx={{ px: 2, pt: 0.5 }} onKeyDown={(event) => { if (event.key !== 'Escape') event.stopPropagation(); }}>
-            <TextField type="date" size="small" margin="none" slotProps={{ htmlInput: { 'aria-label': '다른 날짜' } }}
-              onChange={(event) => { if (event.target.value >= '2000-01-01') choose({ dueDate: event.target.value }); }} />
+          <Box key="other" sx={{ px: 2, pt: 1, width: 200 }} onKeyDown={(event) => {
+            if (event.key !== 'Escape') event.stopPropagation();
+            if (event.key === 'Enter') chooseDate(normalizeFormDate(otherDate).date);
+          }}>
+            <FormDateField label="다른 날짜" required={false} value={otherDate} onChange={chooseDate} />
           </Box>,
         ] : null}
         {menu?.kind === 'remind' ? [

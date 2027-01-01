@@ -67,8 +67,14 @@ export function resolveNotificationPath(item: NotificationItem): string | null {
     return `${target.path}?${target.param}=${item.targetId}`;
   }
   if (item.sourceType === 'SCHEDULE' || item.sourceType === 'TODO_REMINDER') return OVERVIEW_PATH;
+  if (item.sourceType === 'WORKSPACE_EVENT') {
+    if (item.targetId === null) return null;
+    const room = `${WORKSPACE_PATH}?roomId=${item.targetId}`;
+    return item.targetPostId ? `${room}&postId=${item.targetPostId}` : room;
+  }
+  // 업무 표는 방으로 옮겨 없어졌다. 예전 알림은 내용만 보여 주고 이동하지 않는다.
   if (item.sourceType === 'WORKS_EVENT') {
-    return item.targetId === null ? null : `${WORKSPACE_PATH}?appId=${item.targetId}`;
+    return null;
   }
   return `${MESSAGE_INBOX_PATH}?messageId=${item.sourceId}`;
 }
@@ -108,8 +114,14 @@ export function resolveNotificationTarget(item: NotificationItem): NotificationT
   if (item.sourceType === 'TODO_REMINDER') {
     return isPositiveId(item.targetId) ? { pathname: OVERVIEW_PATH, state: { todoTarget: { todoId: item.targetId } } } : null;
   }
+  if (item.sourceType === 'WORKSPACE_EVENT') {
+    if (!isPositiveId(item.targetId)) return null;
+    const workspaceTarget: { roomId: string; postId?: string } = { roomId: String(item.targetId) };
+    if (isPositiveId(item.targetPostId)) workspaceTarget.postId = String(item.targetPostId);
+    return { pathname: WORKSPACE_PATH, state: { workspaceTarget } };
+  }
   if (item.sourceType === 'WORKS_EVENT') {
-    return isPositiveId(item.targetId) ? { pathname: WORKSPACE_PATH, state: { worksTarget: { appId: item.targetId } } } : null;
+    return null;
   }
   return { pathname: MESSAGE_INBOX_PATH, state: { messageTarget: { messageId: item.sourceId } } };
 }
