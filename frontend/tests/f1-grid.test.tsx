@@ -3949,6 +3949,51 @@ describe('F1-GRID row height', () => {
     expect(handles[1]).toHaveAttribute('aria-valuenow', '36');
   });
 
+  function renderResizableRow() {
+    render(
+      <F1Grid
+        rows={[{ id: 'first', code: 'A' }]}
+        columns={[{ field: 'code', headerName: '코드' }]}
+        rowKey="id"
+        minRowHeight={40}
+        maxRowHeight={200}
+      />,
+    );
+    return screen.getByRole('button', { name: /행 높이 조절/ });
+  }
+
+  it('does not resize rows with touch input', () => {
+    const handle = renderResizableRow();
+
+    fireEvent.pointerDown(handle, { clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerMove(window, { clientY: 160, pointerId: 1, pointerType: 'touch' });
+
+    expect(handle).toHaveAttribute('aria-valuenow', '36');
+  });
+
+  it('stops resizing when the browser cancels the pointer', () => {
+    const handle = renderResizableRow();
+
+    fireEvent.pointerDown(handle, { clientY: 100, pointerId: 1, pointerType: 'pen' });
+    fireEvent.pointerCancel(window, { pointerId: 1 });
+    fireEvent.pointerMove(window, { clientY: 160, pointerId: 1 });
+
+    expect(handle).toHaveAttribute('aria-valuenow', '36');
+  });
+
+  it('resizes only with the pointer that started resizing', () => {
+    const handle = renderResizableRow();
+
+    fireEvent.pointerDown(handle, { clientY: 100, pointerId: 1, pointerType: 'mouse' });
+    fireEvent.pointerMove(window, { clientY: 160, pointerId: 2 });
+    fireEvent.pointerUp(window, { pointerId: 2 });
+    expect(handle).toHaveAttribute('aria-valuenow', '36');
+
+    fireEvent.pointerMove(window, { clientY: 110, pointerId: 1 });
+    expect(handle).toHaveAttribute('aria-valuenow', '46');
+    fireEvent.pointerUp(window, { pointerId: 1 });
+  });
+
   it('uses ellipsis by default and wraps configured cells after resizing', () => {
     const longText =
       '셀 안에서 여러 줄로 표시되어야 하는 긴 설명입니다.';

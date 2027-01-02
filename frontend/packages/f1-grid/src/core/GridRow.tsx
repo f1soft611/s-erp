@@ -241,6 +241,7 @@ const GridRowInner = <T extends object>({
   latestPropsRef,
 }: GridRowProps<T>) => {
   const resizeStateRef = useRef<{
+    pointerId: number;
     startY: number;
     startHeight: number;
   } | null>(null);
@@ -365,7 +366,7 @@ const GridRowInner = <T extends object>({
   useEffect(() => {
     function handlePointerMove(event: PointerEvent) {
       const resizeState = resizeStateRef.current;
-      if (!resizeState) return;
+      if (!resizeState || event.pointerId !== resizeState.pointerId) return;
       onUpdateRowHeight(
         rowId,
         Math.min(
@@ -378,15 +379,18 @@ const GridRowInner = <T extends object>({
       );
     }
 
-    function handlePointerUp() {
+    function handlePointerEnd(event: PointerEvent) {
+      if (event.pointerId !== resizeStateRef.current?.pointerId) return;
       resizeStateRef.current = null;
     }
 
     window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointerup', handlePointerEnd);
+    window.addEventListener('pointercancel', handlePointerEnd);
     return () => {
       window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointerup', handlePointerEnd);
+      window.removeEventListener('pointercancel', handlePointerEnd);
     };
   }, [maxRowHeight, minRowHeight, onUpdateRowHeight, rowId]);
 
@@ -630,6 +634,8 @@ const GridRowInner = <T extends object>({
           aria-valuenow={rowHeight}
           onClick={(event) => event.stopPropagation()}
           onPointerDown={(event) => {
+            // 터치는 세로 스크롤과 구분할 수 없어 행 높이를 조절하지 않는다.
+            if (event.pointerType === 'touch') return;
             if (latestPropsRef?.current.isCellSelectionDragging) {
               event.preventDefault();
               event.stopPropagation();
@@ -639,6 +645,7 @@ const GridRowInner = <T extends object>({
             event.preventDefault();
             event.stopPropagation();
             resizeStateRef.current = {
+              pointerId: event.pointerId,
               startY: event.clientY,
               startHeight: rowHeight,
             };
@@ -662,6 +669,8 @@ const GridRowInner = <T extends object>({
             bgcolor: 'transparent',
             cursor: 'row-resize',
             pointerEvents: 'auto',
+            // 터치 기기에서는 핸들이 아래 셀의 터치를 가로채지 않는다.
+            '@media (pointer: coarse)': { pointerEvents: 'none' },
             '[data-f1-grid-selecting="true"] &': {
               cursor: 'default',
               pointerEvents: 'none',
