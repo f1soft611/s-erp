@@ -195,6 +195,40 @@ describe('NotificationInboxPage', () => {
     });
   });
 
+  it('offers one Works category and no retired work-table category', async () => {
+    render(<MemoryRouter><NotificationInboxPage /></MemoryRouter>);
+    const typeFilter = await screen.findByRole('group', { name: '알림 구분' });
+    expect(within(typeFilter).getAllByRole('button').map((button) => button.textContent)).toEqual(
+      ['전체 유형', '멘션', '공지사항', '전자결재', '일정 공유', 'Works', '할 일', '쪽지']);
+    fireEvent.click(within(typeFilter).getByRole('button', { name: 'Works' }));
+    await waitFor(() => expect(mocks.listNotifications)
+      .toHaveBeenLastCalledWith(expect.objectContaining({ eventType: 'WORKSPACE_POST_CHANGED' })));
+  });
+
+  it('picks the category from a dropdown on a narrow screen and archives that category', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('max-width'), media: query, onchange: null,
+      addListener: () => {}, removeListener: () => {},
+      addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    try {
+      render(<MemoryRouter><NotificationInboxPage /></MemoryRouter>);
+      await screen.findByText('문서 댓글 멘션');
+      expect(screen.queryByRole('group', { name: '알림 구분' })).not.toBeInTheDocument();
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: '알림 구분' }));
+      fireEvent.click(await screen.findByRole('option', { name: 'Works' }));
+      await waitFor(() => expect(mocks.listNotifications)
+        .toHaveBeenLastCalledWith(expect.objectContaining({ eventType: 'WORKSPACE_POST_CHANGED' })));
+      fireEvent.click(screen.getByRole('button', { name: '읽은 알림 정리' }));
+      fireEvent.click(screen.getByRole('button', { name: '정리' }));
+      await waitFor(() => expect(mocks.archiveReadNotifications)
+        .toHaveBeenCalledWith('WORKSPACE_POST_CHANGED'));
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it('filters notifications by event type without changing the read filter', async () => {
     render(
       <MemoryRouter>
@@ -285,7 +319,7 @@ describe('NotificationInboxPage', () => {
 
     const typeFilter = screen.getByRole('group', { name: '알림 구분' });
     fireEvent.click(within(typeFilter).getByRole('button', { name: '멘션' }));
-    fireEvent.click(within(typeFilter).getByRole('button', { name: '새 쪽지' }));
+    fireEvent.click(within(typeFilter).getByRole('button', { name: '쪽지' }));
 
     await act(async () => {
       resolveLatest({
