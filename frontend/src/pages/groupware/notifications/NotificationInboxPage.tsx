@@ -11,9 +11,13 @@ import {
   CircularProgress,
   IconButton,
   List,
+  MenuItem,
+  Select,
   Tab,
   Tabs,
   Tooltip,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
 import { useEntryScroll, useEntryState } from '../../../shared/hooks/useEntryState';
 import { reloadPages } from '../../../shared/utils/reloadPages';
@@ -93,6 +97,18 @@ const notificationTypeIndicators: Record<NotificationEventType, { label: string;
   },
 };
 
+// 업무 표 알림(WORKS_ROW_CHANGED)은 더 생기지 않아 필터에 두지 않는다. 남은 것은 '전체 유형'에 보인다.
+const typeFilterOptions: { value: NotificationTypeFilter; label: string }[] = [
+  { value: 'ALL', label: '전체 유형' },
+  { value: 'MENTION', label: '멘션' },
+  { value: 'NOTICE_POSTED', label: '공지사항' },
+  { value: 'APPROVAL_WORKFLOW', label: '전자결재' },
+  { value: 'SCHEDULE_SHARED', label: '일정 공유' },
+  { value: 'WORKSPACE_POST_CHANGED', label: 'Works' },
+  { value: 'TODO_REMINDER', label: '할 일' },
+  { value: 'DIRECT_MESSAGE_RECEIVED', label: '쪽지' },
+];
+
 // 영업 댓글 멘션 유형 값은 모든 업무 문서가 함께 쓴다(DB 제약).
 function indicatorOf(item: NotificationItem) {
   const indicator = notificationTypeIndicators[item.eventType];
@@ -105,6 +121,9 @@ export function NotificationInboxPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { showError, showSuccess } = useNotification();
+  const theme = useTheme();
+  // 좁은 화면은 유형 버튼이 가로로 넘쳐 드롭다운으로 고른다.
+  const isNarrow = useMediaQuery(theme.breakpoints.down('sm'));
   // 뒤로 가기로 돌아오면 탭·필터·불러온 목록을 되살린다.
   const [tab, setTab] = useEntryState<InboxTab>('inbox.tab', 'alerts');
   const [filter, setFilter] = useEntryState<NotificationFilter>('inbox.filter', 'ALL');
@@ -332,22 +351,26 @@ export function NotificationInboxPage() {
               options={[{ value: 'ALL', label: '전체' }, { value: 'UNREAD', label: '읽지 않음' }]}
               onChange={setFilter}
             />
-            <InboxFilterToggle
-              value={typeFilter}
-              ariaLabel="알림 구분"
-              options={[
-                { value: 'ALL', label: '전체 유형' },
-                { value: 'MENTION', label: '멘션' },
-                { value: 'NOTICE_POSTED', label: '공지사항' },
-                { value: 'APPROVAL_WORKFLOW', label: '전자결재' },
-                { value: 'SCHEDULE_SHARED', label: '일정 공유' },
-                { value: 'WORKS_ROW_CHANGED', label: 'Works 업무' },
-                { value: 'WORKSPACE_POST_CHANGED', label: 'Works 방' },
-                { value: 'TODO_REMINDER', label: '할 일 알림' },
-                { value: 'DIRECT_MESSAGE_RECEIVED', label: '새 쪽지' },
-              ]}
-              onChange={setTypeFilter}
-            />
+            {isNarrow ? (
+              <Select
+                size="small"
+                value={typeFilter}
+                onChange={(event) => setTypeFilter(event.target.value as NotificationTypeFilter)}
+                SelectDisplayProps={{ 'aria-label': '알림 구분' }}
+                sx={{ minWidth: 140 }}
+              >
+                {typeFilterOptions.map((option) => (
+                  <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
+                ))}
+              </Select>
+            ) : (
+              <InboxFilterToggle
+                value={typeFilter}
+                ariaLabel="알림 구분"
+                options={typeFilterOptions}
+                onChange={setTypeFilter}
+              />
+            )}
           </Box>
           <Button
             variant="outlined"
