@@ -256,6 +256,8 @@ const currentRows = grid.acceptSavedRows(savedRows);
 - 컬럼 리사이즈와 컬럼 고정 상태가 동시에 동작하며, 마지막 남은 표시 컬럼은 숨길 수 없다.
 - 행 높이 조절 핸들과 키보드 `ArrowUp`/`ArrowDown`으로 `4px` 단위 조절이 가능하다.
 - 셀 범위 드래그 선택 중에는 행 높이 조절 핸들이 비활성화되어 `rowresize` 동작이 발생하지 않는다.
+- 터치 입력으로는 행 높이를 조절하지 않는다. 주 입력이 터치인 기기(`pointer: coarse`)에서는 핸들이 포인터를 받지 않아 아래 셀이 터치를 받는다. 마우스·펜·키보드 조절은 그대로다.
+- 조절은 시작한 포인터의 이동만 반영하며 `pointerup` 또는 `pointercancel`에서 끝난다.
 - `wrapText: true` 옵션이 있는 컬럼은 행 높이가 커질 때 줄바꿈을 허용하고, 기본 컬럼은 한 줄 말줄임 유지한다.
 - `height`, `minHeight`, `maxHeight`를 통해 Grid 컨테이너의 전체 높이와 최소/최대 높이를 제어한다.
 - `columnLine` 기본값은 `true`이며, 컬럼 사이 세로 구분선을 표시한다.
